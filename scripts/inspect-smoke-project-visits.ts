@@ -3,6 +3,7 @@
 
 /** Read-only CLI for the current smoke slot's own Project activity. */
 import { text } from 'node:stream/consumers';
+import { redactErrorText } from '../packages/shared/dist/index.js';
 import type { AccountActivityKind } from '@breatic/shared';
 
 // Follow scripts/seed-smoke-account.ts: services load configuration themselves.
@@ -27,4 +28,4 @@ async function main(): Promise<void> {
   } finally { await core.closeDb(); }
 }
 
-void main().catch((error: unknown) => { console.error(error instanceof Error ? error.message : 'Owned activity inspection failed'); process.exitCode = 1; });
+void main().catch((error: unknown) => { console.error(error instanceof Error ? redactErrorText(error) : 'Owned activity inspection failed'); process.exitCode = 1; });

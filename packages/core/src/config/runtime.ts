@@ -25,6 +25,7 @@
 import { dirname, resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { parseConfig, type CoreConfig } from "@core/config/schema.js";
+import { registerConfiguredSecrets } from "@core/config/secret-registration.js";
 
 /**
  * Find the monorepo root by walking up from this file until
@@ -65,13 +66,15 @@ let _rawEnv: Record<string, string | undefined> | null = null;
  * Call this **once**, as the first statement of each service entry's
  * startup, before any other `@breatic/core` code runs. The raw map
  * is validated via `parseConfig`; on failure this throws (the
- * entry's top-level catch logs + exits).
+ * entry's top-level catch logs + exits). Every secret the map holds is
+ * registered for redaction before validation.
  * @param rawEnv - The application's `process.env` (the entry owns the
  *   read; core only processes the map it is handed).
  * @returns The validated config (also retrievable via {@link getConfig}).
  */
 export function initCore(rawEnv: Record<string, string | undefined>): CoreConfig {
   _rawEnv = rawEnv;
+  registerConfiguredSecrets(rawEnv);
   _config = parseConfig(rawEnv);
   return _config;
 }

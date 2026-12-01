@@ -98,7 +98,7 @@ const UPSTREAMS: Upstream[] = [
 
 const WAVESPEED_KEY: SavedKey = {
   upstream: 'wavespeed',
-  displayHint: 'wsk_3f…9d0e',
+  displayHint: '…9d0e',
   lastConnected: true,
   lastCheckedAt: '2026-11-17T02:00:00.000Z',
   lastBalanceState: 'known',
@@ -113,7 +113,7 @@ const WAVESPEED_KEY: SavedKey = {
 /** An OpenRouter key with no limit of its own, and what it has spent. */
 const OPENROUTER_KEY: SavedKey = {
   upstream: 'openrouter',
-  displayHint: 'sk-or-…a1B2',
+  displayHint: '…a1B2',
   lastConnected: true,
   lastCheckedAt: '2026-11-17T01:00:00.000Z',
   lastBalanceState: 'no_cap',
@@ -127,7 +127,7 @@ const OPENROUTER_KEY: SavedKey = {
 
 const FAL_KEY: SavedKey = {
   upstream: 'fal',
-  displayHint: '8c1e2a…7f3b',
+  displayHint: '…7f3b',
   lastConnected: false,
   lastCheckedAt: '2026-11-17T03:00:00.000Z',
   lastBalanceState: null,
@@ -470,7 +470,7 @@ describe('ByokDialog', () => {
     it('opens on the first added upstream, showing its hint, status, balance and where to get a key', async () => {
       const dialog = await mount();
       const detail = await within(dialog).findByTestId('byok-detail-wavespeed');
-      expect(detail).toHaveTextContent('wsk_3f…9d0e');
+      expect(detail).toHaveTextContent('…9d0e');
       expect(detail).toHaveTextContent('Connected');
       expect(detail).toHaveTextContent('50.25');
       expect(within(detail).getByRole('link', { name: 'Get a key from WaveSpeed' })).toHaveAttribute(
@@ -485,7 +485,7 @@ describe('ByokDialog', () => {
       await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
 
       const detail = within(dialog).getByTestId('byok-detail-fal');
-      expect(detail).toHaveTextContent('8c1e2a…7f3b');
+      expect(detail).toHaveTextContent('…7f3b');
       expect(detail).toHaveTextContent('Not connected');
       expect(detail).toHaveTextContent('The key is invalid or has been revoked.');
     });
@@ -622,7 +622,7 @@ describe('ByokDialog', () => {
 
     it('adds a key for an upstream not yet added, which keeps its place and gets its dot', async () => {
       const user = userEvent.setup();
-      const sandbase: SavedKey = { ...WAVESPEED_KEY, upstream: 'sandbase', displayHint: 'sb-sec…3456', lastBalanceAmount: '42.13' };
+      const sandbase: SavedKey = { ...WAVESPEED_KEY, upstream: 'sandbase', displayHint: '…3456', lastBalanceAmount: '42.13' };
       api.put.mockImplementation(() => {
         serve(view({ keys: [WAVESPEED_KEY, FAL_KEY, sandbase] }));
         return Promise.resolve(sandbase);
@@ -638,7 +638,7 @@ describe('ByokDialog', () => {
       await waitFor(() => expect(added(dialog, 'sandbase')).toBe(true));
       expect(rowOrder(dialog)).toEqual(['openrouter', 'wavespeed', 'fal', 'sandbase']);
       const after = within(dialog).getByTestId('byok-detail-sandbase');
-      expect(after).toHaveTextContent('sb-sec…3456');
+      expect(after).toHaveTextContent('…3456');
       expect(dialog.textContent).not.toContain('sb-secret-123456');
     });
 
@@ -711,7 +711,7 @@ describe('ByokDialog', () => {
 
       it('saves the new key and closes', async () => {
         const user = userEvent.setup();
-        const replaced: SavedKey = { ...WAVESPEED_KEY, displayHint: 'wsk_new…beef' };
+        const replaced: SavedKey = { ...WAVESPEED_KEY, displayHint: '…beef' };
         api.put.mockImplementation(() => {
           serve(view({ keys: [replaced, FAL_KEY] }));
           return Promise.resolve(replaced);
@@ -723,7 +723,7 @@ describe('ByokDialog', () => {
 
         expect(leading(api.put, 2)).toEqual([['/account/byok/keys/wavespeed', { key: 'wsk_new_key_beef' }]]);
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Replace the WaveSpeed key' })).toBeNull());
-        expect(await screen.findByTestId('byok-detail-wavespeed')).toHaveTextContent('wsk_new…beef');
+        expect(await screen.findByTestId('byok-detail-wavespeed')).toHaveTextContent('…beef');
       });
 
       it('keeps the old key and the dialog open, with the reason inline, when the new key does not connect', async () => {
@@ -736,12 +736,12 @@ describe('ByokDialog', () => {
 
         expect(await within(replace).findByText('Could not connect: the key is invalid.')).toBeInTheDocument();
         expect(screen.getByRole('dialog', { name: 'Replace the WaveSpeed key' })).toBeInTheDocument();
-        expect(screen.getByTestId('byok-detail-wavespeed')).toHaveTextContent('wsk_3f…9d0e');
+        expect(screen.getByTestId('byok-detail-wavespeed')).toHaveTextContent('…9d0e');
       });
 
       it('keeps the replace dialog open, waiting, until the settings are read again after a save', async () => {
         const user = userEvent.setup();
-        const replaced: SavedKey = { ...WAVESPEED_KEY, displayHint: 'wsk_new…beef' };
+        const replaced: SavedKey = { ...WAVESPEED_KEY, displayHint: '…beef' };
         let release: () => void = () => undefined;
         api.put.mockImplementation(() => {
           api.get.mockImplementation((url: string) => {
@@ -761,7 +761,7 @@ describe('ByokDialog', () => {
         expect(toasts.success).not.toHaveBeenCalled();
         release();
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Replace the WaveSpeed key' })).toBeNull());
-        expect(screen.getByTestId('byok-detail-wavespeed')).toHaveTextContent('wsk_new…beef');
+        expect(screen.getByTestId('byok-detail-wavespeed')).toHaveTextContent('…beef');
       });
 
       it('opens again with an empty field and no refusal under it', async () => {

@@ -16,6 +16,7 @@ import { readAccountAccess } from "@core/auth/account-access.repo.js";
 import { withActorAdmission, type AccountIdentity, type AccountAccessError } from "@core/auth/account-access.js";
 import { publishSessionsRevoked } from "@core/infra/control-events.js";
 import { redactSessionError } from "@core/infra/session-error.js";
+import { registerLegacyToken } from "@core/secrets/recent-secret-registry.js";
 
 /**
  * Name of the httpOnly session cookie, namespaced per deployment.
@@ -134,6 +135,8 @@ export async function readSessionIdentity(redis: Redis, token: string, onRefused
   }
   const identity = decodeIdentity(value);
   if (identity === null) { onRefused?.("session_ended"); return null; }
+  // Only a token that opened a session is a credential worth remembering.
+  registerLegacyToken(token);
   const access = await readAccountAccess(identity.userId);
   if (access.status === "active" && access.accessVersion === identity.accessVersion) return identity;
   onRefused?.(access.status === "frozen" ? "account_frozen" : "session_ended");

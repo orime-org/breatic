@@ -15,8 +15,8 @@
  * 条测试一条都不红,而空理由正是这次改动要消灭的东西。
  */
 
-import { describe, it, expect } from "vitest";
-import { FAILURE_LINES, NOTHING_SAID_WHY, carrying, wireLineOf } from "@breatic/shared";
+import { afterEach, describe, it, expect } from "vitest";
+import { FAILURE_LINES, NOTHING_SAID_WHY, carrying, clearRegisteredSecrets, registerSecret, wireLineOf } from "@breatic/shared";
 import { InvalidToolInputError, NoSuchToolError } from "ai";
 import type { ToolFailure } from "@breatic/shared";
 import { STOPPED_BY_USER } from "@breatic/domain";
@@ -145,5 +145,28 @@ describe("a call the SDK refused, in either shape it arrives in", () => {
       kind: "tool_failed",
       userKey: FAILURE_LINES.ourFault,
     });
+  });
+});
+
+describe("endingOf redaction (inner#2244)", () => {
+  const KEY = "sk-or-v1-0123456789abcdef0123456789abcdef";
+
+  afterEach(() => {
+    clearRegisteredSecrets();
+  });
+
+  it("takes the secrets out of a failure the tool described itself", () => {
+    registerSecret(KEY);
+    const own: ToolFailure = { kind: "tool_failed", forModel: `The service would not take this media: 401 for ${KEY}.`, userKey: FAILURE_LINES.ourFault };
+    const ending = endingOf(carrying(new Error("refused"), own));
+    expect(ending.forModel).toBe("The service would not take this media: 401 for [Redacted].");
+    expect(ending.kind).toBe("tool_failed");
+  });
+
+  it("tells the model why a call failed with no secret in the words", () => {
+    registerSecret(KEY);
+    const ending = endingOf(new Error(`upstream 401 for ${KEY}`));
+    expect(JSON.stringify(ending)).not.toContain(KEY);
+    expect(JSON.stringify(ending)).toContain("upstream 401");
   });
 });

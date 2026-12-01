@@ -515,6 +515,7 @@ export {
   errorMonitoringDataCollection,
   errorMonitoringEnvironmentName,
   errorMonitoringRelease,
+  eventWithoutSecrets,
   isSentryDsn,
   requestWithoutQuery,
   type ErrorMonitoringDataCollection,
@@ -885,6 +886,19 @@ export { reasonOf } from "@shared/http/reason.js";
 // parameter already had, said out loud.
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
+export {
+  clearRegisteredSecrets,
+  redactErrorInPlace,
+  OWN_TOKEN_PREFIXES,
+  ownTokenFrom,
+  redactErrorText,
+  redactRegistered,
+  redactText,
+  redactValue,
+  registerSecret,
+  unregisterSecret,
+  isRegisteredSecret,
+} from "@shared/secret-redaction.js";
 
 // The one backoff function with a consumer outside this package.
 // `packages/core/src/infra/retry.ts` held a byte-identical copy of the backoff

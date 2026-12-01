@@ -9,8 +9,9 @@
  *   disabled : no email sent, returns false silently. Self-host
  *              default - pair with recovery-code based password reset
  *              for SMTP-less installs.
- *   console  : email content logged to server log (dev: lift magic
- *              link / verify token straight out of stdout). Returns true.
+ *   console  : nothing delivered; the caller logs the recipient and
+ *              subject only, never the body, which carries codes and
+ *              links (inner#2244). Returns true.
  *   smtp     : dispatch via nodemailer using SMTP_* env. Returns true
  *              on success; returns false + warns if SMTP_HOST/USER
  *              not configured (legacy fallback preserved).
@@ -73,7 +74,7 @@ export interface SendMailOptions {
  * `AGENTS.md#library-packages-do-not-log`, the library returns
  * status instead of logging - the application caller (server
  * route handler) decides what to log (e.g. info on `sent`,
- * warn on `smtp_not_configured`, dev-only console dump on
+ * warn on `smtp_not_configured`, recipient and subject on
  * `backend_console`).
  */
 export type SendMailResult =
@@ -150,7 +151,7 @@ export interface MailLogLine {
  */
 export function describeMailResult(result: SendMailResult): MailLogLine | null {
   if (result.status === "backend_console") {
-    return { level: "info", msg: "[console] email", fields: { to: result.to, html: result.html } };
+    return { level: "info", msg: "[console] email", fields: { to: result.to, subject: result.subject } };
   }
   if (result.status === "skipped" && result.reason === "smtp_not_configured") {
     return { level: "warn", msg: "email_not_sent_smtp_not_configured", fields: { to: result.to } };

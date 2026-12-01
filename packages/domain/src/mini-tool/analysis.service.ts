@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, withActorAdmission, env, getMiniToolsConfig, getStorageAdapter, projectAuthService } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import { ceilToCreditCent, t, videoPresentationVersionSchema, type ConsentSnapshot, type VideoPresentationVersion } from "@breatic/shared";
+import { ceilToCreditCent, redactValue, t, videoPresentationVersionSchema, type ConsentSnapshot, type VideoPresentationVersion } from "@breatic/shared";
 import { canonicalMiniToolValue, fingerprintMiniToolAnalysisInput, hashMiniToolValue, miniToolAnalysisInputSchema, miniToolChargeTo, miniToolPresentationRefSchema, miniToolAnalysisRecordSchema, miniToolAnalysisResultSchema, miniToolSourceBindingSchema, projectMiniToolAnalysisInput, trackingClips, videoToolSourceRefSchema, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolSourceBinding } from "@breatic/shared/mini-tools";
 import * as assetRepo from "@domain/asset/asset.repo.js";
 import * as taskRepo from "@domain/task/task.repo.js";
@@ -524,7 +524,8 @@ export async function failMiniToolAnalysisAdmission(taskId: string, error: unkno
 async function failLockedAnalysis(task: taskRepo.AnalysisTaskRow, failure: Record<string, unknown>, tx: DbTx): Promise<MiniToolAnalysisRecord> {
   const current = recordFromTask(task);
   if (current.status === "completed" || current.status === "failed" || current.status === "cancelled") return current;
-  const analysis = miniToolAnalysisRecordSchema.parse({ ...current, status: "failed", error: failure });
+  // The failure's words are stored and shown to the user: no secret in them (inner#2244).
+  const analysis = miniToolAnalysisRecordSchema.parse({ ...current, status: "failed", error: redactValue(failure) });
   const updated = await taskRepo.storeMiniToolAnalysisTransition(task.id, {
     analysis, status: "failed", errorMessage: typeof failure.code === "string" ? failure.code : "mini_tool_analysis_failed", finish: true,
   }, tx);

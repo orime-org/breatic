@@ -221,7 +221,7 @@ test('the models tab points a model at an upstream the account holds a key for',
   let chosen: { model: string; upstream: string }[] = [];
   const settings = (): Record<string, unknown> => ({
     ...real,
-    keys: [{ upstream: 'fal', displayHint: 'fal-…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: true, lastUsageTotal: null, lastUsageMonth: null }],
+    keys: [{ upstream: 'fal', displayHint: '…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: true, lastUsageTotal: null, lastUsageMonth: null }],
     models: chosen,
     choices: { [model.name]: ['fal'] },
   });
@@ -280,7 +280,7 @@ test('an OpenRouter key shows what it has spent, and is offered for a media mode
     json: {
       data: {
         ...real,
-        keys: [{ upstream: 'openrouter', displayHint: 'sk-or-…a1B2', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: 'no_cap', lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: null, lastUsageTotal: '31.6', lastUsageMonth: '6.2' }],
+        keys: [{ upstream: 'openrouter', displayHint: '…a1B2', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: 'no_cap', lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: null, lastUsageTotal: '31.6', lastUsageMonth: '6.2' }],
         models: [],
         choices: { [model.name]: ['openrouter'] },
       },

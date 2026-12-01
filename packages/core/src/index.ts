@@ -133,6 +133,7 @@ export {
 } from "@core/infra/idle-socket-dispatcher.js";
 export type { GracefulShutdownDeps } from "@core/infra/graceful-shutdown.js";
 export { checkInfraReady, withoutPassword } from "@core/infra/connectivity-check.js";
+export { isIgnoredRejection } from "@core/infra/ignored-rejection.js";
 export { InfraNotReadyError, QueuesForbiddenError } from "@core/infra/errors.js";
 export { createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues, forbidQueues, forbiddenQueueAttempts } from "@core/infra/queue.js";
 export {
@@ -376,6 +377,8 @@ export {
   sealProviderKey,
   type ProviderKeyRing,
 } from "@core/secrets/provider-key-box.js";
+export { mintOwnToken } from "@core/secrets/own-token.js";
+export { registerHandoffCode, registerLegacyToken } from "@core/secrets/recent-secret-registry.js";
 
 // HTTP building blocks shared by every service that answers HTTP.
 export { validate, RequestShapeError } from "@core/http/validate.js";

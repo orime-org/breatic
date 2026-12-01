@@ -15,19 +15,16 @@
  * sentence about an invitation they cannot act on.
  */
 
-import { randomBytes } from "node:crypto";
-
-/** Bytes of entropy per token; 32 bytes render as 64 hex characters. */
-const TOKEN_BYTES = 32;
+import { mintOwnToken } from "@breatic/core";
 
 /**
  * Mints a fresh share token.
  *
  * Every request table stores this in a `varchar(64)` column with a unique
- * index, so the width here and the width there have to agree: 32 bytes is
- * exactly 64 hex characters.
- * @returns A 64-character lowercase hex string.
+ * index, so the width here and the width there have to agree: the prefixed
+ * token is 50 characters.
+ * @returns The token, `bshare_` followed by 43 base64url characters.
  */
 export function mintShareToken(): string {
-  return randomBytes(TOKEN_BYTES).toString("hex");
+  return mintOwnToken("share");
 }

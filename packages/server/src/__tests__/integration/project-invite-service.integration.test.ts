@@ -88,6 +88,11 @@ import * as inviteService from "../../modules/project-invite/projectInvite.servi
 import * as invitesRepo from "../../modules/project-invite/projectInvitations.repo.js";
 import * as membersService from "../../modules/project/projectMembers.service.js";
 
+import { OWN_TOKEN_PREFIXES } from "@breatic/shared";
+
+/** A share token as `mintShareToken` issues it. */
+const SHARE_TOKEN_SHAPE = new RegExp(`^${OWN_TOKEN_PREFIXES.share}[A-Za-z0-9_-]{43}$`);
+
 const OWNER = "00000000-0000-0000-0000-0000000c0001";
 const INVITEE = "00000000-0000-0000-0000-0000000c0002";
 const STRANGER = "00000000-0000-0000-0000-0000000c0003";
@@ -245,7 +250,7 @@ describe("createInvite", () => {
       .select({ shareToken: schema.projectInvitations.shareToken })
       .from(schema.projectInvitations)
       .where(eq(schema.projectInvitations.id, invitationId));
-    expect(row?.shareToken).toMatch(/^[0-9a-f]{64}$/);
+    expect(row?.shareToken).toMatch(SHARE_TOKEN_SHAPE);
 
     // The bell payload carries the SAME token.
     const notices = await db

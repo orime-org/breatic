@@ -8,7 +8,6 @@
  * and logout. Sessions are stored in Redis via the session store.
  */
 
-import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 
 import * as userRepo from "@server/modules/auth/user.repo.js";
@@ -20,7 +19,7 @@ import {
 } from "@server/modules/auth/recovery-code.service.js";
 import { buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
 import { isUniqueViolation } from "@server/utils/pg-error.js";
-import { getRedis } from "@breatic/core";
+import { getRedis, mintOwnToken, registerLegacyToken } from "@breatic/core";
 import { sendMail, type SendMailResult } from "@breatic/core";
 import {
   commerceOutboxRepo,
@@ -238,7 +237,7 @@ export class AccountAccessRefused extends UnauthorizedError {
  * @throws {Error} When the account or session store cannot be reached.
  */
 export async function createSession(userId: string, expectedVersion?: number): Promise<string> {
-  const token = crypto.randomUUID();
+  const token = mintOwnToken("session");
   try { await setSession(getRedis(), token, userId, expectedVersion); }
   catch (error) {
     if (error instanceof AccountAccessError) throw new AccountAccessRefused(error.code);
@@ -480,7 +479,7 @@ export async function forgotPassword(
     return { status: "unknown_email" };
   }
 
-  const token = crypto.randomBytes(32).toString("hex");
+  const token = mintOwnToken("reset");
   const redis = getRedis();
   const key = `${env.ENV}:password-reset:${token}`;
   await redis.set(key, user.id, "EX", RESET_TOKEN_TTL);
@@ -501,10 +500,10 @@ export async function forgotPassword(
  * Verify reset token and update password.
  * @param token - One-time reset token from the email link
  * @param newPassword - New plaintext password to hash and store
- * @returns Whether telling collab about the ended sessions failed; the caller logs it.
+ * @returns Whose password it was, and whether telling collab about the ended sessions failed; the caller logs both.
  * @throws {UnauthorizedError} if token is invalid or expired
  */
-export async function resetPassword(token: string, newPassword: string): Promise<RevokeOutcome> {
+export async function resetPassword(token: string, newPassword: string): Promise<{ userId: string } & RevokeOutcome> {
   const redis = getRedis();
   const key = `${env.ENV}:password-reset:${token}`;
   const userId = await redis.get(key);
@@ -512,6 +511,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
   if (!userId) {
     throw new UnauthorizedError(t("server.auth.invalid_reset_token"));
   }
+  registerLegacyToken(token);
 
   const hashed = await hashPassword(newPassword);
   await userRepo.updatePassword(userId, hashed);
@@ -520,7 +520,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
   await redis.del(key);
 
   // Invalidate all existing sessions (security: force re-login)
-  return revokeAllSessions(redis, userId);
+  return { userId, ...(await revokeAllSessions(redis, userId)) };
 }
 
 /**

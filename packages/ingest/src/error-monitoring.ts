@@ -19,7 +19,7 @@ import {
   errorMonitoringRelease,
   isSentryDsn,
   reasonOf,
-  requestWithoutQuery,
+  eventWithoutSecrets,
   type ErrorMonitoringDataCollection,
   type ErrorMonitoringEnvironment,
 } from "@breatic/shared";
@@ -40,7 +40,7 @@ export interface MonitoringOptions {
   release: string | undefined;
   environment: ErrorMonitoringEnvironment;
   dataCollection: ErrorMonitoringDataCollection;
-  beforeSend: typeof requestWithoutQuery;
+  beforeSend: typeof eventWithoutSecrets;
 }
 
 /** Whether this isolate has already said its DSN is not one. */
@@ -82,7 +82,7 @@ export function monitoringOptions(env: MonitoringEnv): MonitoringOptions {
     release: errorMonitoringRelease(env.SENTRY_RELEASE),
     environment: errorMonitoringEnvironmentName(env.SENTRY_ENVIRONMENT) ?? "development",
     dataCollection: errorMonitoringDataCollection(),
-    beforeSend: requestWithoutQuery,
+    beforeSend: eventWithoutSecrets,
   };
 }
 
