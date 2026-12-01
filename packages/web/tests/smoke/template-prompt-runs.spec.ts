@@ -184,22 +184,34 @@ async function applyTemplate(id: string, style?: string): Promise<void> {
   const template = GENERATION_TEMPLATES.find((one) => one.id === id);
   const anchor = template?.nodes.find((node) => node.key === template.anchor);
   const alone = anchor !== undefined && templateGoalsFor(anchor.type as GenerationNodeType).find((one) => one.goal === goal)?.templates.length === 1;
-  const row = alone
-    ? style === undefined
-      ? box
-      : await page.getByTestId(`generate-template-style-${style}`).boundingBox({ timeout: 30_000 })
-    : await page.getByTestId(`generate-template-${id}`).boundingBox();
-  if (!row) throw new Error(`no ${id} row`);
-  // Across into the submenu on the goal row's line first: a slant down to a lower row crosses the goal rows below and closes it.
-  await page.mouse.move(row.x + row.width / 2, box.y + box.height / 2, { steps: 8 });
-  await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2, { steps: 8 });
-  if (style === undefined || alone) {
-    await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
-  } else {
-    const cell = page.getByTestId(`generate-template-style-${style}`);
-    await expect(cell).toBeVisible({ timeout: 30_000 });
-    await cell.click();
+  if (alone && style === undefined) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1500);
+    return;
   }
+  if (!alone) {
+    const row = await page.getByTestId(`generate-template-${id}`).boundingBox();
+    if (!row) throw new Error(`no ${id} row`);
+    // Across into the submenu on the goal row's line first: a slant down to a lower row crosses the goal rows below and closes it.
+    await page.mouse.move(row.x + row.width / 2, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2, { steps: 8 });
+    if (style === undefined) {
+      await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
+      await page.waitForTimeout(1500);
+      return;
+    }
+  }
+  const cell = page.getByTestId(`generate-template-style-${style}`);
+  await expect(cell).toBeVisible({ timeout: 30_000 });
+  if (alone) {
+    const list = await cell.boundingBox();
+    if (!list) throw new Error(`no ${style} style`);
+    // Into the style list on the goal row's line first, for the same reason.
+    await page.mouse.move(list.x + list.width / 2, box.y + box.height / 2, { steps: 8 });
+  }
+  // A style lower in the list sits below its scroll.
+  await cell.scrollIntoViewIfNeeded();
+  await cell.click();
   await page.waitForTimeout(1500);
 }
 

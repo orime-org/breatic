@@ -128,7 +128,8 @@ async function pickStyled(style: string): Promise<void> {
   if (!target) throw new Error(`no ${style} cell`);
   // Across on the goal row's line first: a slant down crosses the goal rows below and closes the submenu.
   await page.mouse.move(target.x + target.width / 2, box.y + box.height / 2, { steps: 8 });
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  // A style lower in the list sits below its scroll.
+  await cell.scrollIntoViewIfNeeded();
   await cell.click();
 }
 
