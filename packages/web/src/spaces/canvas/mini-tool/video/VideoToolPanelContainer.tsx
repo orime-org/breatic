@@ -601,15 +601,16 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
    * audio and start times (execution design §9.1).
    * @param kind - The requested source analysis.
    * @param undo - Whether the user pressed it, so the anchor it freezes is an undo step; false for an automatic one.
+   * @returns Whether a request was started; false when the source, its presentation or the shown frame is not ready yet.
    * @throws {never} Failures are reported by the press.
    */
-  const analyse = React.useCallback((kind: MiniToolAnalysisKind, undo = true): void => {
+  const analyse = React.useCallback((kind: MiniToolAnalysisKind, undo = true): boolean => {
     const shownGrid = presentation?.grid ?? null;
-    if (current === null || stale || disabled || presentation?.status !== 'ready' || shownGrid === null || presentation.sourceURL !== current.source.canonicalURL) return;
+    if (current === null || stale || disabled || presentation?.status !== 'ready' || shownGrid === null || presentation.sourceURL !== current.source.canonicalURL) return false;
     const { presentationRef } = presentation;
-    if (presentationRef === undefined) return;
+    if (presentationRef === undefined) return false;
     const actualTime = presentedTimeOf(presentation);
-    if (kind !== 'scene_cuts' && actualTime === null) return;
+    if (kind !== 'scene_cuts' && actualTime === null) return false;
     // A tracking and an identification anchor on the grid frame the player shows (frames-split §4.3).
     const anchor = actualTime === null ? undefined : { frameIndex: frameIndexOfMediaTime(actualTime, shownGrid) };
     let frozen: VideoToolDraft = current;
@@ -618,14 +619,15 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
       const rows = current as VideoToolDraftById['video.lip-sync'];
       frozen = { ...rows, params: { ...rows.params, anchor, dialogues: resetDialoguePeople(rows.params.dialogues) } };
     }
-    if (!change(frozen, undo)) return;
+    if (!change(frozen, undo)) return false;
     const held = readVideoToolDraft(doc, nodeId, toolId);
-    if (held.state !== 'supported') return;
+    if (held.state !== 'supported') return false;
     const base = { analysisRunId: newId(), projectId, spaceId, hostNodeId: nodeId, draftId: held.draft.draftId, revision: held.draft.revision, source: held.draft.source, presentationRef };
-    if (kind === 'scene_cuts') { startAnalysis({ ...base, kind, params: { range: { start: 0, end: shownGrid.frameCount } } }); return; }
-    if (kind === 'people') { startAnalysis({ ...base, kind, params: { anchor: (held.draft as VideoToolDraftById['video.lip-sync']).params.anchor } }); return; }
+    if (kind === 'scene_cuts') { startAnalysis({ ...base, kind, params: { range: { start: 0, end: shownGrid.frameCount } } }); return true; }
+    if (kind === 'people') { startAnalysis({ ...base, kind, params: { anchor: (held.draft as VideoToolDraftById['video.lip-sync']).params.anchor } }); return true; }
     const { range, anchor: tracked, region, trackingPrompt } = (held.draft as VideoToolDraftById['video.erase']).params;
     startAnalysis({ ...base, kind, params: { range, anchor: tracked, region, trackingPrompt } });
+    return true;
   }, [current, stale, disabled, presentation, change, doc, nodeId, toolId, projectId, spaceId, startAnalysis]);
   /**
    * Runs the whole tracking again for the selection a failed one was made for (execution design §10.3; frames-split §7.19
@@ -644,13 +646,13 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
       kind: 'tracked_mask', params: { range, anchor, region, trackingPrompt } });
   }, [current, stale, disabled, toolId, presentation, projectId, spaceId, nodeId, startAnalysis]);
   // Opening lip-sync identifies people once per draft that has none yet, on the frame the page shows; it is no undo step. A
-  // stale draft starts no identification (frames-split §7.13); after Apply to this video it is identified again.
+  // stale draft starts no identification (frames-split §7.13); after Apply to this video it is identified again. The draft
+  // counts as done only once a request was sent, so a panel opened before the player reports a frame identifies on that frame.
   const autoPeople = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (toolId !== 'video.lip-sync' || current === null || stale || disabled || presentation?.status !== 'ready' || presentation.grid === null || autoPeople.current === current.draftId
       || refs.some((reference) => reference.toolId === toolId && reference.draftId === current.draftId)) return;
-    autoPeople.current = current.draftId;
-    analyse('people', false);
+    if (analyse('people', false)) autoPeople.current = current.draftId;
   }, [toolId, current, stale, disabled, presentation, refs, analyse]);
   // A node picked into a dialogue row's audio slot is copied into the draft as that row's input (canvas design §3 inputs
   // row: `sourceNodeId` keeps the clicked node, as two nodes may hold one file).
