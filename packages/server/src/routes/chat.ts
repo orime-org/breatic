@@ -200,7 +200,6 @@ function shuttingDown(c: Context<{ Variables: AuthVariables }>): Response {
 
 const chat = new Hono<{ Variables: AuthVariables }>();
 
-
 chat.use("*", requireAuth);
 
 /**
