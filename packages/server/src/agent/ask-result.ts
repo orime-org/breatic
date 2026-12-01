@@ -44,10 +44,10 @@ export const UNANSWERED_ASK = "The user did not answer this questionnaire.";
 /** What the model reads for a request to read Spaces that the page never answered. */
 export const UNANSWERED_SPACE_REQUEST = "Nothing was read for this request; call request_space_content again if you still need those Spaces.";
 
-/** What a second question in one step is told, by the model reading it back. */
+/** What a second call in one step that waits (a questionnaire or a read of Spaces) is told. */
 export const SECOND_QUESTION_TURNED_AWAY =
-  "This card was not shown to the user: one card a step, and another one was put to them first. " +
-  "Ask again once that one is answered, if you still need to.";
+  "This call was not run: a step stops at one questionnaire or read of Spaces, and an earlier call in this step already did. " +
+  "Make it again once that one is answered, if you still need it.";
 
 /**
  * The tool message carrying a waiting call's result.

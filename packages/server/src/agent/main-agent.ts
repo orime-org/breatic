@@ -1285,8 +1285,8 @@ export class MainAgent {
           sayThoughtFor(writer);
           // The step stopped at a card when it holds a call to a tool that
           // waits for the user (`AWAITS_USER`) the schema took and nothing
-          // has answered. The first, whichever tool made it, is the card the
-          // user is shown; any later one in the step is turned away. Said on the wire here, while the writer is still open, so
+          // has answered. The first, whichever tool made it, is the one the
+          // turn waits on; any later one in the step is turned away. Said on the wire here, while the writer is still open, so
           // the panel draws the card as waiting rather than as a call that
           // came to nothing -- the rule lives on this side only. Written last,
           // so it is the last part of the segment that asked: the browser
