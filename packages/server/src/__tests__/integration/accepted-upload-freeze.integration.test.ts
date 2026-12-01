@@ -3,6 +3,8 @@
 
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import postgres from "postgres";
 import type * as DomainModule from "@breatic/domain";
@@ -143,7 +145,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => peer.listen(0, "127.0.0.1", resolve));
   const address = peer.address(); if (address === null || typeof address === "string") throw new Error("No loopback peer address");
   base = `http://127.0.0.1:${address.port}`;
-  appendFileSync("/private/tmp/backoffice189-upload-peer-resources.jsonl", `${JSON.stringify({ event: "listen", pid: process.pid, base, at: new Date().toISOString() })}\n`);
+  appendFileSync(join(tmpdir(), "backoffice189-upload-peer-resources.jsonl"), `${JSON.stringify({ event: "listen", pid: process.pid, base, at: new Date().toISOString() })}\n`);
   initCore({ ...process.env, INGEST_BASE_URL: base }); loadLocales(); sql = postgres(inject("DATABASE_URL"), { max: 4 });
   app = (await import("@server/app.js")).createApp();
   finishQueue = createQueue(UPLOAD_FINISH_QUEUE);
@@ -151,7 +153,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await settleAfterReply(); await closeAccountConsumers(); await getCompletionInbox().stop(); await finishQueue?.close(); await sql?.end({ timeout: 1 });
   peer.closeAllConnections(); await new Promise<void>((resolve, reject) => peer.close((error) => error ? reject(error) : resolve()));
-  appendFileSync("/private/tmp/backoffice189-upload-peer-resources.jsonl", `${JSON.stringify({ event: "closed", pid: process.pid, base, at: new Date().toISOString() })}\n`);
+  appendFileSync(join(tmpdir(), "backoffice189-upload-peer-resources.jsonl"), `${JSON.stringify({ event: "closed", pid: process.pid, base, at: new Date().toISOString() })}\n`);
 });
 
 describe("actual MainAgent and its original accepted upload", () => {

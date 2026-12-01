@@ -3,6 +3,8 @@
 
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import postgres from "postgres";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
@@ -469,7 +471,7 @@ describe("Timeline original identity and terminal announcement", () => {
     const taskLate = await sql`explain (analyze,buffers,format json) select id from tasks where user_id=${f.userId} and admitted_access_version<1 and status in ('pending','cancelled') and id>${lateTask}::uuid order by id limit 100`;
     const timelineFirst = await sql`explain (analyze,buffers,format json) select id from timeline_executions where actor_user_id=${f.userId} and admitted_access_version<1 and status in ('awaiting_landing','queued','cancelled') and deleted_at is null order by id limit 100`;
     const timelineLate = await sql`explain (analyze,buffers,format json) select id from timeline_executions where actor_user_id=${f.userId} and admitted_access_version<1 and status in ('awaiting_landing','queued','cancelled') and deleted_at is null and id>${lateTimeline}::uuid order by id limit 100`;
-    writeFileSync("/private/tmp/backoffice189-task-pagination-plans.json", JSON.stringify({ taskFirst, taskLate, timelineFirst, timelineLate }, null, 2));
+    writeFileSync(join(tmpdir(), "backoffice189-task-pagination-plans.json"), JSON.stringify({ taskFirst, taskLate, timelineFirst, timelineLate }, null, 2));
     expect((await runningSlotService.cancelAccountTasksBefore({ userId: f.userId, cutoffVersion: 1 })).cancelled).toBe(103);
     expect((await runningSlotService.cancelAccountTimelineBefore({ userId: f.userId, cutoffVersion: 1 })).cancelled).toBe(103);
     expect(await sql`select count(*)::int as n from tasks where id=any(${old}) and status='cancelled'`).toEqual([{ n: 103 }]);
