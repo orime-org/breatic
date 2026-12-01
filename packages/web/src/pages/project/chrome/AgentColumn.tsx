@@ -63,7 +63,7 @@ export function AgentColumn({ projectId, activeSpace, spaces }: AgentColumnProps
 
   const renameCurrent = React.useCallback(
     (next: string): Promise<void> | undefined =>
-      currentId ? conversationRuntime.rename(projectId, currentId, next) : undefined,
+      currentId ? conversationRuntime.updateProfile(projectId, currentId, { title: next }) : undefined,
     [projectId, currentId],
   );
 

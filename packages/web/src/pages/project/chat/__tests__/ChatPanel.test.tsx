@@ -699,7 +699,7 @@ describe('a failure about a row in the list', () => {
 
     vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('offline'));
     await act(async () => {
-      await expect(conversationRuntime.rename('p1', 'c-1', 'a new name')).rejects.toThrow('offline');
+      await expect(conversationRuntime.updateProfile('p1', 'c-1', { title: 'a new name' })).rejects.toThrow('offline');
     });
 
     await waitFor(() => expect(toastSpy.error).toHaveBeenCalled());

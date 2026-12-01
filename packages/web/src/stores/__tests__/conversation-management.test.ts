@@ -96,7 +96,7 @@ async function hearTitleOnTheRun(conversationId: string, title: string): Promise
     projectId: PROJECT,
     conversationId,
     history: [],
-    onTitled: (named) => conversationRuntime.noteActivity(PROJECT, conversationId, named),
+    onTitled: (named) => conversationRuntime.applyTitle(PROJECT, conversationId, named),
   });
   const reading = readRun(conversationId, () => undefined);
   await vi.waitFor(() => {
@@ -295,7 +295,7 @@ describe('naming a conversation', () => {
       title: 'Storyboard notes',
     } as unknown as Awaited<ReturnType<typeof chatApi.updateConversation>>);
 
-    await conversationRuntime.rename(PROJECT, 'c-1', 'Storyboard notes');
+    await conversationRuntime.updateProfile(PROJECT, 'c-1', { title: 'Storyboard notes' });
 
     const listed = useConversationRuntime.getState().listByProject[PROJECT];
     expect(listed?.[0]?.title).toBe('Storyboard notes');
@@ -307,7 +307,7 @@ describe('naming a conversation', () => {
     vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('offline'));
 
     // The box that took the name shows it until told otherwise (inner#1440).
-    await expect(conversationRuntime.rename(PROJECT, 'c-1', 'never lands')).rejects.toThrow(
+    await expect(conversationRuntime.updateProfile(PROJECT, 'c-1', { title: 'never lands' })).rejects.toThrow(
       'offline',
     );
 
@@ -791,7 +791,7 @@ describe('the name of the conversation on screen', () => {
       id: 'c-old',
       title: '新名字',
     } as unknown as Awaited<ReturnType<typeof chatApi.updateConversation>>);
-    await conversationRuntime.rename(PROJECT, 'c-old', '新名字');
+    await conversationRuntime.updateProfile(PROJECT, 'c-old', { title: '新名字' });
 
     expect(useConversationRuntime.getState().conversations['c-old']?.title).toBe('新名字');
   });

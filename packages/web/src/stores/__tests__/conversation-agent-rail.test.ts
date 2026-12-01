@@ -174,7 +174,7 @@ describe('the order of the rail', () => {
       projectId: PROJECT,
       conversationId: 'c-2',
       history: [],
-      onTitled: (named) => conversationRuntime.noteActivity(PROJECT, 'c-2', named),
+      onTitled: (named) => conversationRuntime.applyTitle(PROJECT, 'c-2', named),
     });
     const reading = readRun('c-2', () => undefined);
     await vi.waitFor(() => {

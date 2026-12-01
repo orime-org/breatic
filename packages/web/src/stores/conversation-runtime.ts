@@ -984,7 +984,9 @@ function navigationEnded(projectId: string, token: number, landed: boolean): voi
 }
 
 /**
- * Write a conversation's name into the list the user chooses from.
+ * Write a conversation's name into the list the user chooses from: the name
+ * the server gives it on the first message, which it mentions nowhere else
+ * on the stream. The rail keeps the Agent where the user put it (inner#2250).
  * @param projectId - The project whose list to change.
  * @param conversationId - The conversation being named.
  * @param title - Its name now, or null if it still has none.
@@ -1008,18 +1010,6 @@ function applyTitle(projectId: string, conversationId: string, title: string | n
       },
     };
   });
-}
-
-/**
- * Record that something was just said in a conversation: the name the server
- * gives it on the first message, which it mentions nowhere else on the
- * stream. The rail keeps the Agent where the user put it (inner#2250).
- * @param projectId - The project the conversation is in.
- * @param conversationId - The conversation just spoken in.
- * @param title - What it is called now, or null if it still has no name.
- */
-function noteActivity(projectId: string, conversationId: string, title: string | null): void {
-  applyTitle(projectId, conversationId, title);
 }
 
 /**
@@ -1489,34 +1479,6 @@ function settleListLoading(projectId: string): void {
 
 
 /**
- * Give a conversation the name its owner typed.
- *
- * The store takes the name the server stored. The box the name was typed into
- * shows it until then, and puts the old one back when this rejects.
- * @param projectId - The project the conversation is in.
- * @param conversationId - The conversation being named.
- * @param title - The name the user typed.
- * @throws {Error} When the server did not store the name, after saying so.
- */
-async function rename(
-  projectId: string,
-  conversationId: string,
-  title: string,
-): Promise<void> {
-  const visit = currentVisit(projectId);
-  try {
-    const renamed = await chatApi.updateConversation(conversationId, projectId, { title });
-    if (visit.signal.aborted) return;
-    applyTitle(projectId, conversationId, renamed.title);
-  } catch (err) {
-    if (!visit.signal.aborted) {
-      tell({ projectId, conversationId, deliberate: true, ...readMishap(err) });
-    }
-    throw err;
-  }
-}
-
-/**
  * Change one row of a project's list and its conversation's profile, if they
  * are held.
  * @param projectId - The project whose list it is.
@@ -1983,14 +1945,13 @@ export const conversationRuntime = {
   conversationForSending,
   stillSendingTo,
   whileSendHeld,
-  noteActivity,
+  applyTitle,
   loadEarlier,
   leaveProject,
   switchTo,
   startNew,
   loadMoreConversations,
   reloadConversationList,
-  rename,
   updateProfile,
   uploadAvatar,
   move,

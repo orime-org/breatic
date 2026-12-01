@@ -157,7 +157,7 @@ export function useChatSession(
   const noteTitle = React.useCallback(
     (id: string) =>
       (title: string | null): void =>
-        conversationRuntime.noteActivity(projectId, id, title),
+        conversationRuntime.applyTitle(projectId, id, title),
     [projectId],
   );
 
