@@ -304,7 +304,7 @@ test('an Agent left mid-run shows it running, then a new result, which goes once
     // reading it: running, then answered and not yet seen until a sync of it.
     let server: 'real' | 'running' | 'ended' = 'real';
     let runIn = '';
-    await page.route(/\/api\/v1\/chat\/running(\?|$)/, async (route: Route) => {
+    await page.route(/\/api\/v1\/chat\/agent-status(\?|$)/, async (route: Route) => {
       if (server === 'real') return route.fallback();
       const data = { running_ids: server === 'running' ? [runIn] : [], awaiting_ids: [], unread_ids: server === 'ended' ? [runIn] : [] };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) });
