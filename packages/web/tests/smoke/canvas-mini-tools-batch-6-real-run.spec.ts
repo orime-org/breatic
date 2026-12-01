@@ -19,6 +19,11 @@
  * shortest erase range the eraser takes, one expansion ratio. `driving.mp4`
  * (a person moving, with sound) is a fixture made with our own generators;
  * this run cuts it short.
+ *
+ * Lip-sync and transitions (inner#2047): transitions join two videos in the
+ * timeline Dialog and export in the ingest Worker's containers; lip-sync
+ * dubs one person of `driving.mp4` with a short cut of `speech.mp3`, also a
+ * fixture of our own, on the only lip-sync model offered.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -30,8 +35,8 @@ import { test } from '../helpers/slot';
 
 import { deleteSpace, visibleSpace } from '../helpers/space';
 import {
-  contentOf, duration, ffmpeg, FRAME, nodeOf, openCanvas as openVideoCanvas, openTool, presentationOf, presented, probe, run, seek, stored,
-  upload, videoStream, type Canvas, type DocNode,
+  contentOf, duration, ffmpeg, FRAME, nodeOf, openCanvas as openVideoCanvas, openTool, presentationOf, presented, probe, run, runBuilding, seek,
+  stored, upload, videoStream, type Canvas, type DocNode,
 } from '../helpers/video-canvas';
 
 /** The fixtures with people in them. */
@@ -58,15 +63,26 @@ function prepareMedia(): string {
   // 30 fps, so most frame starts are not whole microseconds, which the browser rounds a seek target to.
   ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=frequency=370:duration=6',
     ...mp4, join(dir, 'clip6at30.mp4'));
+  // 30000/1001 fps: frame starts fall between whole microseconds, so frame times must stay exact through the export.
+  ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30000/1001:duration=6', '-f', 'lavfi', '-i', 'sine=frequency=390:duration=6',
+    ...mp4, join(dir, 'clip6at2997.mp4'));
   clip('clip3a.mp4', '640x360', 3, 440);
+  clip('clip3b.mp4', '640x360', 3, 550);
   // Part two: a square pattern to widen, and a person to cut out and erase.
   clip('square3.mp4', '480x480', 3, 660);
   ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', ...mp4, join(dir, 'driving3.mp4'));
+  // Lip-sync: the same person at an odd size, and with an alpha channel (VP9 WebM carries both, H.264 neither), and a
+  // two-second line of dialogue.
+  const webm = ['-c:v', 'libvpx-vp9', '-c:a', 'libopus', '-shortest', ...mark];
+  ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', '-vf', 'scale=853:481', '-pix_fmt', 'yuv420p', ...webm, join(dir, 'driving3odd.webm'));
+  ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', '-vf', 'format=yuva420p,geq=lum=\'lum(X,Y)\':cb=\'cb(X,Y)\':cr=\'cr(X,Y)\':a=\'if(lt(X,16),0,255)\'',
+    '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', ...webm, join(dir, 'driving3alpha.webm'));
+  ffmpeg('-i', join(FIXTURES, 'speech.mp3'), '-t', '2', ...mark, join(dir, 'speech2.mp3'));
   return dir;
 }
 
 test.use({ viewport: { width: 1680, height: 950 }, actionTimeout: 20_000 });
-// Each case uploads, prepares presentations and waits for a container run to
+// Each case uploads, prepares presentations and waits for a container or model run to
 // finish.
 test.setTimeout(30 * 60_000);
 
@@ -266,6 +282,338 @@ test('split: a 30 fps video previews a segment between frames and keeps typed ro
 });
 
 /**
+ * Every frame of a stored video, small and grey, so frames of two encodes compare by their mean difference.
+ * @param url - The URL.
+ * @param before - Input options, such as where to start reading.
+ * @returns Each frame's 64 x 36 grey pixels, in order.
+ */
+function greyFrames(url: string, before: string[] = []): Buffer[] {
+  const size = 64 * 36;
+  const all = execFileSync('ffmpeg', ['-v', 'error', ...before, '-i', url, '-vf', 'scale=64:36,format=gray', '-f', 'rawvideo', 'pipe:'], { maxBuffer: 1 << 28 });
+  return Array.from({ length: Math.floor(all.length / size) }, (_, index) => all.subarray(index * size, (index + 1) * size));
+}
+
+/**
+ * The frames of a stored video's last half second, small and grey.
+ * @param url - The URL.
+ * @returns Each frame's 64 x 36 grey pixels, in order.
+ */
+function lastFrames(url: string): Buffer[] {
+  return greyFrames(url, ['-sseof', '-0.5']);
+}
+
+/**
+ * How far two grey frames differ, as the mean of their pixel differences.
+ * @param a - One frame.
+ * @param b - The other, of the same size.
+ * @returns The mean difference, 0 to 255.
+ */
+function pictureDifference(a: Buffer, b: Buffer): number {
+  let sum = 0;
+  for (let index = 0; index < a.length; index += 1) sum += Math.abs(a[index]! - b[index]!);
+  return sum / a.length;
+}
+
+/**
+ * Which of a source's frames a picture is nearest to, among those around the one expected.
+ * @param picture - The picture.
+ * @param source - The source's frames.
+ * @param expected - The frame it should be.
+ * @returns The nearest frame's index.
+ */
+function nearestFrame(picture: Buffer, source: readonly Buffer[], expected: number): number {
+  const near = [expected - 2, expected - 1, expected, expected + 1, expected + 2].filter((index) => index >= 0 && index < source.length);
+  return near.reduce((best, index) => (pictureDifference(picture, source[index]!) < pictureDifference(picture, source[best]!) ? index : best));
+}
+
+/**
+ * Pick a second video into the transitions slot; the pick opens the timeline Dialog.
+ * @param c - The canvas.
+ * @param file - The video picked.
+ * @returns The Dialog.
+ */
+async function pickTransitionVideo(c: Canvas, file: string): Promise<Locator> {
+  await c.page.getByTestId('video-timeline-input').click();
+  await nodeOf(c, file).click();
+  const dialog = c.page.getByTestId('video-timeline-dialog');
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/**
+ * Switch the Dialog's one transition to a crossfade.
+ * @param c - The canvas.
+ * @param dialog - The timeline Dialog.
+ * @returns Its length field.
+ */
+async function crossfade(c: Canvas, dialog: Locator): Promise<Locator> {
+  // The first combobox picks the selected clip, the second the transition's type.
+  await dialog.getByRole('combobox').nth(1).click();
+  await c.page.getByRole('option', { name: 'Crossfade' }).click();
+  const overlap = dialog.getByTestId('video-clip-overlap');
+  await expect(overlap).toBeVisible();
+  return overlap;
+}
+
+/**
+ * The selected clip's in and out points as the Dialog's clip settings show them.
+ * @param dialog - The timeline Dialog.
+ * @returns Seconds on the clip's own source.
+ */
+async function clipRange(dialog: Locator): Promise<{ in: number; out: number }> {
+  const text = (await dialog.getByTestId('video-clip-lengths').textContent()) ?? '';
+  const match = /([\d.]+) s → ([\d.]+) s/.exec(text);
+  if (match === null) throw new Error(`no clip range in "${text}"`);
+  return { in: Number(match[1]), out: Number(match[2]) };
+}
+
+/**
+ * Drag a track handle sideways.
+ * @param page - The page.
+ * @param handle - The handle.
+ * @param toX - Where the pointer is released.
+ */
+async function dragTo(page: Page, handle: Locator, toX: number): Promise<void> {
+  const box = await handle.boundingBox();
+  if (box === null) throw new Error('the handle has no box');
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(toX, y, { steps: 20 });
+  await page.mouse.up();
+}
+
+test('transitions: two videos and a crossfade give one video as long as both less the overlap @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions');
+  try {
+    await upload(c, 'clip3a.mp4', 'clip3b.mp4');
+    await presented(c, 'clip3a.mp4');
+    await presented(c, 'clip3b.mp4');
+    await openTool(c, 'clip3a.mp4', 'video.transitions');
+    // One input slot; the current video is never a slot (canvas design invariant 11.2).
+    const slot = c.page.getByTestId('video-timeline-input');
+    await expect(slot).toHaveCount(1);
+    await expect(c.page.getByTestId('video-timeline-clear')).toHaveCount(0);
+    // Picking the video opens the timeline (canvas design §4 transitions row).
+    const dialog = await pickTransitionVideo(c, 'clip3b.mp4');
+    await expect(c.page.getByTestId('video-timeline-thumbnail')).toHaveCount(1);
+    // Both clips are drawn on the tracks, the current video first.
+    const trackClips = dialog.locator('[data-testid^="timeline-clip-"]');
+    await expect(trackClips).toHaveCount(2);
+    for (const clip of await trackClips.all()) expect((await clip.boundingBox())?.height ?? 0).toBeGreaterThan(0);
+    const firstClip = dialog.locator('[data-track-id="transition-clip-1"]');
+    const secondClip = dialog.locator('[data-track-id="transition-clip-2"]');
+    const firstId = (await firstClip.getAttribute('data-clip-id'))!;
+    const secondId = (await secondClip.getAttribute('data-clip-id'))!;
+    const overlap = await crossfade(c, dialog);
+    await overlap.fill('1');
+    await expect(overlap).toHaveValue('1');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    // The tracks redraw with the two clips overlapping by the transition.
+    const overlapPixels = async (): Promise<number> => {
+      const [a, b] = [await firstClip.boundingBox(), await secondClip.boundingBox()];
+      return (a?.x ?? 0) + (a?.width ?? 0) - (b?.x ?? 0);
+    };
+    await expect.poll(overlapPixels).toBeGreaterThan(50);
+    // Only the selected clip (the first, selected on open) is pressed and carries trim handles; pressing the other moves both.
+    const endOf = (id: string): Locator => dialog.getByTestId(`timeline-trim-end-${id}`);
+    await expect(firstClip).toHaveAttribute('aria-pressed', 'true');
+    await expect(secondClip).toHaveAttribute('aria-pressed', 'false');
+    await expect(endOf(firstId)).toHaveCount(1);
+    await expect(endOf(secondId)).toHaveCount(0);
+    await secondClip.click();
+    await expect(secondClip).toHaveAttribute('aria-pressed', 'true');
+    await expect(endOf(secondId)).toHaveCount(1);
+    await expect(endOf(firstId)).toHaveCount(0);
+    await firstClip.click();
+    await expect(firstClip).toHaveAttribute('aria-pressed', 'true');
+    // Dragging the first clip's end past its start stops at a clip that still has length, with no page error; the clips are
+    // then too short for a transition, which becomes a Cut.
+    const pageErrors: string[] = [];
+    c.page.on('pageerror', (error) => pageErrors.push(error.message));
+    const before = await clipRange(dialog);
+    await dragTo(c.page, endOf(firstId), (await firstClip.boundingBox())!.x - 40);
+    await expect.poll(async () => (await clipRange(dialog)).out).toBeLessThan(before.out);
+    const shortened = await clipRange(dialog);
+    expect(shortened.out).toBeGreaterThan(shortened.in);
+    expect(pageErrors).toEqual([]);
+    await expect(dialog.getByRole('combobox').nth(1)).toHaveText('Cut');
+    await expect(overlap).toHaveCount(0);
+    // Dragging the end past the track's right end gives the clip back its whole source; the crossfade goes back on.
+    const lane = (await dialog.getByTestId('timeline-lane-transition-clip-1').boundingBox())!;
+    await dragTo(c.page, endOf(firstId), lane.x + lane.width + 40);
+    await expect.poll(async () => (await clipRange(dialog)).out).toBe(before.out);
+    await crossfade(c, dialog);
+    await overlap.fill('1');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    await expect.poll(overlapPixels).toBeGreaterThan(50);
+    // A shorter trim of the first clip's end; the export follows what the Dialog now holds.
+    const handle = (await endOf(firstId).boundingBox())!;
+    await dragTo(c.page, endOf(firstId), handle.x + handle.width / 2 - 100);
+    await expect.poll(async () => (await clipRange(dialog)).out).toBeLessThan(before.out);
+    const trimmed = await clipRange(dialog);
+    const firstLength = trimmed.out - trimmed.in;
+    const finalOverlap = Number(await overlap.inputValue());
+    const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+    const [joined] = await stored(c, made);
+    const b = duration(await contentOf(c, 'clip3b.mp4'));
+    expect(Math.abs(duration(joined.content) - (firstLength + b - finalOverlap))).toBeLessThanOrEqual(2 * FRAME);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('transitions: a second video at a lower rate keeps every frame, so the picture lasts as long as the composition @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-rates');
+  try {
+    // 30 fps first sets the output grid; the 25 fps second clip covers more output frames than it has frames of its own.
+    await upload(c, 'clip6at30.mp4', 'clip3a.mp4');
+    await presented(c, 'clip6at30.mp4');
+    await presented(c, 'clip3a.mp4');
+    await openTool(c, 'clip6at30.mp4', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'clip3a.mp4');
+    await expect(dialog.getByText(/30 fps · 9\.0\d s/)).toBeVisible();
+    const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+    const [joined] = await stored(c, made);
+    const whole = duration(await contentOf(c, 'clip6at30.mp4')) + duration(await contentOf(c, 'clip3a.mp4'));
+    expect(Math.abs(Number(videoStream(joined.content).duration) - whole)).toBeLessThanOrEqual(2 * FRAME);
+    // The picture ends on the second video's last frame: the export's last frame is nearer to it than to the frame before.
+    // The export's encode shifts every frame by about the same amount, so the frames are compared with each other.
+    const ending = lastFrames(joined.content).at(-1)!;
+    const [beforeLast, last] = lastFrames(await contentOf(c, 'clip3a.mp4')).slice(-2);
+    expect(pictureDifference(ending, last!)).toBeLessThan(pictureDifference(ending, beforeLast!));
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('transitions: after a crossfade from 30 fps into 25 fps, each output frame shows the second video\'s frame at that moment @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-crossfade-rates');
+  try {
+    await upload(c, 'clip6at30.mp4', 'clip3a.mp4');
+    await presented(c, 'clip6at30.mp4');
+    await presented(c, 'clip3a.mp4');
+    await openTool(c, 'clip6at30.mp4', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'clip3a.mp4');
+    // 0.5 s ends inside the second video's frame 12 (0.48 to 0.52 s), so the chunks after it start inside a source frame.
+    const overlap = await crossfade(c, dialog);
+    await overlap.fill('0.5');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+    const [joined] = await stored(c, made);
+    const output = greyFrames(joined.content);
+    const source = greyFrames(await contentOf(c, 'clip3a.mp4'));
+    // 180 frames of the first video less the 15-frame window, then 75 frames of the second at 30 fps: 255.
+    expect(output).toHaveLength(255);
+    // Output frame k after the window shows the second video's frame covering (k − 165) / 30 s.
+    const wrong = output.slice(180).map((_, at) => ({ k: 180 + at, expected: Math.floor(((15 + at) * 25) / 30) }))
+      .filter(({ k, expected }) => nearestFrame(output[k]!, source, expected) !== expected);
+    expect(wrong).toEqual([]);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('transitions: a crossfade from a 29.97 fps video shows every one of its frames once before the window @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-crossfade-ntsc');
+  try {
+    await upload(c, 'clip6at2997.mp4', 'clip6at30.mp4');
+    await presented(c, 'clip6at2997.mp4');
+    await presented(c, 'clip6at30.mp4');
+    await openTool(c, 'clip6at2997.mp4', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'clip6at30.mp4');
+    const overlap = await crossfade(c, dialog);
+    await overlap.fill('0.5');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+    const [joined] = await stored(c, made);
+    const output = greyFrames(joined.content);
+    const source = greyFrames(await contentOf(c, 'clip6at2997.mp4'));
+    // The output runs on the first video's 29.97 fps grid, so before the window output frame k is its frame k.
+    const wrong = output.slice(0, 150).map((picture, k) => ({ k, shown: nearestFrame(picture, source, k) })).filter(({ k, shown }) => shown !== k);
+    expect(wrong).toEqual([]);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('transitions: a crossfade one output frame long exports @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-one-frame');
+  try {
+    await upload(c, 'clip3a.mp4', 'clip3b.mp4');
+    await presented(c, 'clip3a.mp4');
+    await presented(c, 'clip3b.mp4');
+    await openTool(c, 'clip3a.mp4', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'clip3b.mp4');
+    const overlap = await crossfade(c, dialog);
+    // The shortest length the field takes is one output frame; anything shorter is refused.
+    await overlap.fill('0');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'true');
+    await overlap.fill('0.04');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
+    await expect(dialog).toBeHidden({ timeout: 60_000 });
+    const [joined] = await stored(c, made);
+    // 75 + 75 frames, one of them shared by the crossfade.
+    expect(greyFrames(joined.content)).toHaveLength(149);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('transitions: the preview plays two videos of different sizes, before and after Swap order @needs-ingest @needs-storage', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-preview');
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  try {
+    await upload(c, 'driving3.mp4', 'clip3b.mp4');
+    await presented(c, 'driving3.mp4');
+    await presented(c, 'clip3b.mp4');
+    await openTool(c, 'driving3.mp4', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'clip3b.mp4');
+    const readout = dialog.getByText(/^\d+\.\d{2} \/ \d+\.\d{2} s$/);
+    const played = async (): Promise<number> => Number((await readout.textContent())!.split(' / ')[0]);
+    // The 1280 x 720 clip first: each frame costs the most here, where the preview once failed within a second.
+    for (const step of ['before swap', 'after swap'] as const) {
+      if (step === 'after swap') {
+        await dialog.getByRole('button', { name: 'Swap order' }).click();
+        await dialog.getByRole('button', { name: 'Back to start' }).click();
+        await expect.poll(played).toBe(0);
+      }
+      await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+      await expect.poll(played, { message: step, timeout: 15_000 }).toBeGreaterThan(1.5);
+      await expect(dialog.getByText('Preview unavailable. Try again.'), step).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Pause' }).click();
+    }
+    await dialog.getByRole('button', { name: 'Swap order' }).click();
+    await expect(dialog.getByText('Preview unavailable. Try again.')).toHaveCount(0);
+    // A crossfade length typed key by key keeps every key.
+    const type = dialog.getByRole('combobox').filter({ hasNotText: /^\d+\./ });
+    await type.click();
+    await c.page.getByRole('option', { name: 'Crossfade' }).click();
+    const overlap = dialog.getByTestId('video-clip-overlap');
+    await overlap.click({ clickCount: 3 });
+    await c.page.keyboard.type('0.5');
+    await expect(overlap).toHaveValue('0.5');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    // A length past the limit is refused, Export says why, and Tab from it still goes on to a control rather than the dialog.
+    await overlap.click({ clickCount: 3 });
+    await c.page.keyboard.type('9');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText('Enter a valid number.')).toBeVisible();
+    await c.page.keyboard.press('Tab');
+    expect(await dialog.evaluate((root, field) => document.activeElement !== field && document.activeElement !== root && root.contains(document.activeElement) && document.activeElement instanceof HTMLElement && document.activeElement.tabIndex >= 0, await overlap.elementHandle())).toBe(true);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+/**
  * A node a run built, on the canvas on screen.
  * @param c - The canvas.
  * @param id - The node's id.
@@ -333,6 +681,74 @@ test('remove background: the result node shows a checkerboard and the downloaded
     expect(video.codec_name).toBe('vp9');
     expect(Object.entries(video.tags ?? {}).find(([key]) => key.toLowerCase() === 'alpha_mode')?.[1]).toBe('1');
     expect(alphaRange(file, video.width!, video.height!)).toEqual({ min: 0, max: 255 });
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+/**
+ * Lip-sync one person of a video to one line of dialogue and check the result lasts until the shorter of the two ends.
+ * @param c - The canvas.
+ * @param video - The source video's file name.
+ * @returns The stored result node.
+ */
+async function lipSync(c: Canvas, video: string): Promise<DocNode> {
+  await upload(c, video, 'speech2.mp3');
+  await presented(c, video);
+  await openTool(c, video, 'video.lip-sync');
+  // The panel identifies the people itself once the source is presented.
+  const row = c.page.locator('[data-testid^="video-dialogue-"]');
+  await expect(row).toHaveCount(1);
+  const dialogue = (await row.getAttribute('data-testid'))!.slice('video-dialogue-'.length);
+  const person = c.page.getByTestId(`video-person-${dialogue}`);
+  await expect(person).toBeEnabled({ timeout: 10 * 60_000 });
+  await person.click();
+  await c.page.getByRole('option', { name: 'Person 1' }).click();
+  // The audio slot starts a pick on the canvas; the picked node fills the row, and a second press ends the pick.
+  const audio = c.page.getByTestId(`video-audio-${dialogue}`);
+  await audio.click();
+  await nodeOf(c, 'speech2.mp3').click();
+  await expect(c.page.getByTestId(`video-audio-clear-${dialogue}`)).toBeAttached();
+  await audio.click();
+  // The only lip-sync model offered, at Cut off, the panel's default duration mode.
+  const made = await run(c, 1);
+  await c.page.keyboard.press('Escape');
+  const [synced] = await stored(c, made);
+  // Cut off: the result lasts until the shorter of the video and the dialogue ends.
+  const expected = Math.min(duration(await contentOf(c, video)), duration(await contentOf(c, 'speech2.mp3')));
+  expect(synced.type).toBe('video');
+  expect(Math.abs(duration(synced.content) - expected)).toBeLessThanOrEqual(2 * FRAME);
+  return synced;
+}
+
+test('lip-sync: one person and one line of dialogue give one video as long as the result @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'lip-sync');
+  try {
+    expect((await lipSync(c, 'driving3.mp4')).type).toBe('video');
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// Execution design §9: an odd-sized source's masks and faces are read at the prepared video's size and laid onto the output.
+test('lip-sync: an odd-sized video gives one video as long as the result @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'lip-sync-odd');
+  try {
+    const stream = videoStream((await lipSync(c, 'driving3odd.webm')).content);
+    // An opaque odd side is taken down to even for the H.264 result.
+    expect([stream.width, stream.height]).toEqual([852, 480]);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// Execution design §9: a transparent source gives a VP9 WebM result that keeps its alpha.
+test('lip-sync: a transparent video gives a result that keeps its alpha @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'lip-sync-alpha');
+  try {
+    const stream = videoStream((await lipSync(c, 'driving3alpha.webm')).content);
+    const tags = Object.fromEntries(Object.entries(stream.tags ?? {}).map(([key, value]) => [key.toLowerCase(), value]));
+    expect(/a/.test((stream.pix_fmt ?? '').replace(/^yuv/, '')) || tags.alpha_mode === '1', JSON.stringify(stream)).toBe(true);
   } finally {
     await deleteSpace(page, c.spaceId);
   }
