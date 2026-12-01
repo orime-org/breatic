@@ -18,7 +18,7 @@
 
 import { env, getAgentConfig, getRedis } from "@breatic/core";
 import { REQUEST_SPACE_CONTENT } from "@breatic/domain";
-import { chatQueueKeys } from "@server/modules/chat-queue/chat-queue.service.js";
+import { awaitingCallIdOf, chatQueueKeys } from "@server/modules/chat-queue/chat-queue.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 
@@ -180,7 +180,7 @@ export async function awaitingReadConversationIds(scope: RunningScope): Promise<
   const waitsOn = await redis.mget(unlisted.map((id) => chatQueueKeys(id).awaiting));
   const found: string[] = [];
   for (const [i, id] of unlisted.entries()) {
-    const toolCallId = waitsOn[i];
+    const toolCallId = awaitingCallIdOf(waitsOn[i] ?? null);
     if (toolCallId && (await messageRepo.awaitingCallTool(id, toolCallId)) === REQUEST_SPACE_CONTENT) found.push(id);
   }
   if (found.length > 0) await redis.sadd(key, ...found);

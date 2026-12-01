@@ -78,6 +78,7 @@ import { FINISHED_ASKING_FOR_A_TOOL } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
 import { seedProject, type Seeded } from "./transfer-fixtures.js";
 import { keysOf, sendAndRead, until, untilIdle, type SentAndRead } from "./chat-run-harness.js";
+import { awaitingCallIdOf } from "@server/modules/chat-queue/chat-queue.service.js";
 
 try {
   initCore(process.env);
@@ -373,7 +374,7 @@ describe("a read paused before the list of paused reads was kept", () => {
     const first = await post(chat, { message: "make a poster" });
     expect(first.status).toBe(200);
     await untilIdle(chat.conversationId);
-    expect(await getRedis().get(keysOf(chat.conversationId).awaiting)).toBe("old-ask");
+    expect(awaitingCallIdOf(await getRedis().get(keysOf(chat.conversationId).awaiting))).toBe("old-ask");
 
     expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
     expect(await getRedis().smembers(listKey(chat))).toEqual([]);
