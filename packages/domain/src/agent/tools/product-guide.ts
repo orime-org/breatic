@@ -291,7 +291,7 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
   const rows = goals.map(({ goal, templates }) => {
     const name = quoted(t(`canvas.template.goal.${goal}`));
     /**
-     * A template's line, as its row or its goal's hover shows it.
+     * A template's line, as its row or its goal's row shows it.
      * @param template - The template.
      * @returns The quoted line.
      */
@@ -973,7 +973,7 @@ export function renderProductGuide(): string {
     `Left of that is a button with a layout icon whose tip reads ${quoted(t("canvas.template.title"))}. It ` +
       "opens a list under that heading of creative goals; pointing at a goal that holds more than one template opens them, " +
       "each a name with a line under it, and the goal shows how many it holds; a goal holding one template is that " +
-      "template itself: clicking it applies the template and pointing at it shows the template's line, and a goal whose " +
+      "template itself: its row shows the template's line under the goal's name, clicking it applies the template, and a goal whose " +
       `one template has styles opens its styles when pointed at. ${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
       `${templateMenuLine("audio", "A sound node")} A template whose model this ` +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +

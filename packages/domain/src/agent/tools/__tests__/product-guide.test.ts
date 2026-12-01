@@ -661,10 +661,10 @@ describe("what the guide says", () => {
     expect(list).not.toMatch(/video and sound nodes list none/);
   });
 
-  it("says a goal with one template is that template itself, its line shown on pointing, its styles opened straight away (inner#2274)", () => {
+  it("says a goal with one template is that template itself, its line under the goal's name, its styles opened straight away (inner#2274)", () => {
     const generating = section("Generating");
     const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
-    expect(list).toMatch(/a goal holding one template is that template itself: clicking it applies the template and pointing at it shows the template's line/);
+    expect(list).toMatch(/a goal holding one template is that template itself: its row shows the template's line under the goal's name, clicking it applies the template/);
     expect(list).toMatch(/a goal whose one template has styles opens its styles when pointed at/);
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
     expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}", which is its one template itself ("${t("canvas.template.film-style-still.description")}")`);

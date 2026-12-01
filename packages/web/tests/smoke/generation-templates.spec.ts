@@ -521,8 +521,7 @@ test('a video panel lists the two food videos under the food goal', async () => 
 test('an image panel\'s food goal is the dish hero still itself', async () => {
   await openPanelOnNewNode('image');
   await openGoal('food');
-  await expect(page.getByTestId('generate-template-goal-food')).toHaveText(EN.canvas.template.goal.food ?? '');
-  await expect(page.getByRole('tooltip')).toContainText(EN.canvas.template['dish-hero-still']?.description ?? '', { timeout: 5_000 });
+  await expect(page.getByTestId('generate-template-goal-food')).toHaveText(`${EN.canvas.template.goal.food ?? ''}${EN.canvas.template['dish-hero-still']?.description ?? ''}`);
   await expect(page.getByTestId('generate-template-dish-hero-still')).toHaveCount(0);
   await closeTemplateMenu();
 });
@@ -713,9 +712,8 @@ for (const [kind, goal, id] of [
   test(`${kind === 'video' ? 'a' : 'an'} ${kind} panel's ${goal} goal is its one template, ${id}, itself`, async () => {
     await openPanelOnNewNode(kind);
     await openGoal(goal);
-    // The goal is its one template itself (inner#2274): the row reads the goal's name alone, its hover shows the template's line.
-    await expect(page.getByTestId(`generate-template-goal-${goal}`)).toHaveText(EN.canvas.template.goal[goal] ?? '');
-    await expect(page.getByRole('tooltip')).toContainText(EN.canvas.template[id]?.description ?? '', { timeout: 5_000 });
+    // The goal is its one template itself (inner#2274): the row reads the goal's name with the template's line under it.
+    await expect(page.getByTestId(`generate-template-goal-${goal}`)).toHaveText(`${EN.canvas.template.goal[goal] ?? ''}${EN.canvas.template[id]?.description ?? ''}`);
     await expect(page.getByTestId(`generate-template-${id}`)).toHaveCount(0);
     await closeTemplateMenu();
   });

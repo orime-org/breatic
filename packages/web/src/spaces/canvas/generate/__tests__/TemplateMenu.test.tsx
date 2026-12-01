@@ -119,7 +119,8 @@ describe('TemplateMenu', () => {
     for (const { goal, templates } of templateGoalsFor('image')) {
       const row = screen.getByTestId(`generate-template-goal-${goal}`);
       const name = String(en.canvas.template.goal[goal as keyof typeof en.canvas.template.goal]);
-      expect(row.textContent, goal).toBe(templates.length > 1 ? `${name}${String(templates.length)}` : name);
+      const line = (id: string): string => String((en.canvas.template as Record<string, { description?: string }>)[id]?.description);
+      expect(row.textContent, goal).toBe(templates.length > 1 ? `${name}${String(templates.length)}` : `${name}${line(templates[0]?.id ?? '')}`);
     }
     expect(screen.queryByTestId('generate-template-storyboard-grid-25')).toBeNull();
   });
@@ -237,10 +238,12 @@ describe('TemplateMenu', () => {
     expect(screen.queryByTestId('generate-template-scene-plate')).toBeNull();
   });
 
-  it('shows the one template\'s line when the pointer rests on its goal row', async () => {
+  it('shows the one template\'s line under the goal\'s name, with no tooltip', async () => {
     open('image', EVERY_MODEL);
-    await userEvent.setup().hover(screen.getByTestId('generate-template-goal-drama'));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(en.canvas.template['scene-plate'].description);
+    const row = screen.getByTestId('generate-template-goal-drama');
+    expect(row.textContent).toBe(`${en.canvas.template.goal.drama}${en.canvas.template['scene-plate'].description}`);
+    await userEvent.setup().hover(row);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('shows a goal whose one template this deployment lacks as unavailable and picks nothing', () => {
@@ -257,7 +260,7 @@ describe('TemplateMenu', () => {
     open('image', EVERY_MODEL);
     const row = screen.getByTestId('generate-template-goal-film-styles');
     expect(row).toHaveAttribute('aria-haspopup', 'menu');
-    expect(row.textContent).toBe(en.canvas.template.goal['film-styles']);
+    expect(row.textContent).toBe(`${en.canvas.template.goal['film-styles']}${en.canvas.template['film-style-still'].description}`);
     openGoal('film-styles');
     expect(screen.queryByTestId('generate-template-film-style-still')).toBeNull();
     expect(screen.getByTestId('generate-template-styles-loading')).toBeInTheDocument();

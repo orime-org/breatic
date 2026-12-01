@@ -147,8 +147,9 @@ interface OneTemplateGoalProps {
 
 /**
  * A goal row holding one template, standing for that template (inner#2274):
+ * the goal's name with the template's line under it, as a template row reads;
  * it opens the template's styles when it has some, else picking it applies
- * the template; the template's line shows on hover.
+ * the template.
  * @param root0 - Component props.
  * @param root0.goal - The goal.
  * @param root0.template - Its one template.
@@ -160,19 +161,23 @@ interface OneTemplateGoalProps {
 function OneTemplateGoal({ goal, template, available, styleState, onPick }: OneTemplateGoalProps): React.JSX.Element {
   const t = useTranslation();
   const set = templateStylesOf(template);
-  const name = <span className='min-w-0 flex-1 truncate'>{t(`canvas.template.goal.${goal}`)}</span>;
-  const line = <TooltipContent side='right' className='max-w-64'>{keepHyphenatedWordsWhole(t(`canvas.template.${template.id}.description`))}</TooltipContent>;
+  const label = (
+    <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>
+      <span className='flex w-full items-center justify-between gap-2'>
+        <span>{t(`canvas.template.goal.${goal}`)}</span>
+        {!available && <DropdownMenuTrailing>{t('canvas.template.unavailable')}</DropdownMenuTrailing>}
+      </span>
+      <span className='text-pretty text-xs text-muted-foreground in-data-[highlighted]:text-foreground'>
+        {keepHyphenatedWordsWhole(t(`canvas.template.${template.id}.description`))}
+      </span>
+    </span>
+  );
   if (set !== undefined && available) {
     return (
       <DropdownMenuSub>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='gap-2'>
-              {name}
-            </DropdownMenuSubTrigger>
-          </TooltipTrigger>
-          {line}
-        </Tooltip>
+        <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='items-start gap-2 [&>svg]:mt-0.5'>
+          {label}
+        </DropdownMenuSubTrigger>
         <DropdownMenuSubContent className={set.thumbnails ? 'w-80' : undefined}>
           <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} />
         </DropdownMenuSubContent>
@@ -180,15 +185,9 @@ function OneTemplateGoal({ goal, template, available, styleState, onPick }: OneT
     );
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <DropdownMenuItem data-testid={`generate-template-goal-${goal}`} disabled={!available} onSelect={() => onPick(template)} className='gap-2'>
-          {name}
-          {!available && <DropdownMenuTrailing>{t('canvas.template.unavailable')}</DropdownMenuTrailing>}
-        </DropdownMenuItem>
-      </TooltipTrigger>
-      {line}
-    </Tooltip>
+    <DropdownMenuItem data-testid={`generate-template-goal-${goal}`} disabled={!available} onSelect={() => onPick(template)} className='items-start'>
+      {label}
+    </DropdownMenuItem>
   );
 }
 
@@ -198,8 +197,8 @@ function OneTemplateGoal({ goal, template, available, styleState, onPick }: OneT
  * templates, each opening a submenu of its templates (inner#1807). A goal
  * holding one template is that template itself, so no level lists it alone
  * (inner#2274): picked from the goal row, or opening on its styles, with its
- * line on hover. A template whose model this deployment lacks stays listed
- * but cannot be picked.
+ * line under the goal's name. A template whose model this deployment lacks
+ * stays listed but cannot be picked.
  * @param root0 - Component props.
  * @param root0.nodeType - The panel's node type.
  * @param root0.models - The models this deployment serves for it.
