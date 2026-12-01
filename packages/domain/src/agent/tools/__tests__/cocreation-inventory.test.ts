@@ -28,6 +28,7 @@ import { judgeLikelihood } from "../judge-likelihood.js";
 import { productGuide, renderProductGuide } from "../product-guide.js";
 import { makeProposeCanvasAction } from "../propose-canvas-action.js";
 import { TEMPLATE_CRAFT } from "../template-craft.js";
+import { loadSkills } from "@domain/agent/skills/skill-loader.js";
 
 beforeEach(() => {
   loadLocales();
@@ -153,5 +154,28 @@ describe("propose_canvas_action leaves asking about material to the working rule
 
   it("says takes go out at the lowest value of every setting that sets the price", () => {
     expect(proposeSaid()).toMatch(/takes go out at the lowest value of every setting that sets the price/i);
+  });
+});
+
+describe("the skills say their own way of working, not the co-creation rules' judgements (inner#2139)", () => {
+  const texts = loadSkills().flatMap((skill) => [
+    { where: skill.name, text: flat(skill.body) },
+    ...skill.references.map((file) => ({ where: `${skill.name}/${file}`, text: flat(skill.reference(file)) })),
+  ]);
+
+  it("never hands the creative work to the user", () => {
+    const handing = texts.flatMap(({ where, text }) =>
+      ["the user writes", "the user lists", "the user only writes"].filter((handed) => text.includes(handed)).map((handed) => `${where}: "${handed}"`),
+    );
+    expect(handing).toEqual([]);
+  });
+
+  it("leaves what to ask, how many takes and when to offer to the working rules", () => {
+    const judging = texts.flatMap(({ where, text }) =>
+      [/\bunasked\b/i, /\bask (?:the user|them)\b/i, /\b(?:two|three|2|3) (?:or (?:three|four|3|4) )?takes\b/i, /\boffer (?:it|this|the flow)\b/i]
+        .filter((rule) => rule.test(text))
+        .map((rule) => `${where}: ${String(rule)}`),
+    );
+    expect(judging).toEqual([]);
   });
 });
