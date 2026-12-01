@@ -183,11 +183,20 @@ describe("redactText", () => {
     }
   });
 
-  it("stays fast on long runs shaped like tokens and key blocks", () => {
-    const started = performance.now();
-    redactText("eyJ-".repeat(50_000));
-    redactText("-----BEGIN PRIVATE KEY-----".repeat(8_000));
-    expect(performance.now() - started).toBeLessThan(500);
+  it("grows linearly on long runs shaped like tokens and key blocks", () => {
+    // The fastest of three runs at each size, so a busy machine's pauses do not count.
+    const fastest = (times: number): number => {
+      let best = Infinity;
+      for (let run = 0; run < 3; run++) {
+        const started = performance.now();
+        redactText("eyJ-".repeat(12_500 * times));
+        redactText("-----BEGIN PRIVATE KEY-----".repeat(2_000 * times));
+        best = Math.min(best, performance.now() - started);
+      }
+      return best;
+    };
+    // Four times the text costs about four times the time; a quadratic scan would cost sixteen.
+    expect(fastest(4)).toBeLessThan(fastest(1) * 8);
   });
 
   it("keeps the lines after a credential header whose value is empty", () => {
