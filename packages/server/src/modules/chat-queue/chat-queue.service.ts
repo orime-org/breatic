@@ -294,6 +294,22 @@ export function chatQueueKeys(c: string): ChatQueueKeys {
 }
 
 /**
+ * The id of the call a conversation's stored card waits on, read as the
+ * queue's `cardId` reads it: a card is kept as `{ v: 1, toolCallId, userId,
+ * accessVersion }`, or as the bare call id it was kept as before it carried
+ * its account.
+ * @param raw - The value of the conversation's `awaiting` key.
+ * @returns The call id, or null when no card waits.
+ * @throws {SyntaxError} When a value that opens as a card is not JSON.
+ */
+export function awaitingCallIdOf(raw: string | null): string | null {
+  if (raw === null || raw === "") return null;
+  if (!raw.startsWith("{")) return raw;
+  const card = JSON.parse(raw) as { v?: unknown; toolCallId?: unknown };
+  return card.v === 1 && typeof card.toolCallId === "string" ? card.toolCallId : raw;
+}
+
+/**
  * Parse the stored items of a list.
  * @param raw - JSON strings, as Redis holds them.
  * @returns The items.

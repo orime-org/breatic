@@ -110,18 +110,18 @@ describe('asking which conversations are running (#1394)', () => {
     apiGet.mockClear();
   });
 
-  it('names the project the way the server reads it and hands back the ids', async () => {
-    // `apiGet` hands back the envelope's `data`, so the ids sit one level in.
+  it('names the project the way the server reads it and hands back both lists', async () => {
+    // `apiGet` hands back the envelope's `data`, so the lists sit one level in.
     apiGet.mockImplementationOnce(
-      async () => ({ conversation_ids: ['c-1', 'c-2'] }) as unknown as { conversations: never[]; hasMore: boolean },
+      async () => ({ conversation_ids: ['c-1', 'c-2'], awaiting_conversation_ids: ['c-3'] }) as unknown as { conversations: never[]; hasMore: boolean },
     );
 
-    const ids = await chatApi.running('p-1');
+    const answer = await chatApi.running('p-1');
 
     expect(apiGet).toHaveBeenCalledWith(
       '/chat/running',
       expect.objectContaining({ params: { project_id: 'p-1' } }),
     );
-    expect(ids).toEqual(['c-1', 'c-2']);
+    expect(answer).toEqual({ conversation_ids: ['c-1', 'c-2'], awaiting_conversation_ids: ['c-3'] });
   });
 });

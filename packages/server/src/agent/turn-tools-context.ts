@@ -9,12 +9,11 @@
  * the turn's usage recorder, and the ones that need something of the turn
  * carry it in the shape they use: the save and the canvas proposal the
  * project (inner#1315), the catalog tools the studio whose payer's keys a run goes out on (inner#1953), the 3D generation proposal the project whose images
- * it resolves (inner#1691), the document proposal the open document (inner#1509),
+ * it resolves (inner#1691), the document proposal each document the conversation read (inner#1509, inner#2258),
  * the record tools the user's records (inner#1469), the memory tools the
  * user's memory (#1363), and the page read its rate-limited reader (inner#1664).
  */
 
-import type { ChatSpaceContext } from "@breatic/shared";
 import { canonicalMediaSourceFor } from "@server/agent/canonical-media-source.js";
 import {
   GET_GENERATION_TEMPLATE,
@@ -28,7 +27,7 @@ import {
   UNDERSTAND_MEDIA,
   WEB_FETCH,
   usageContextFor,
-  type OpenDocument,
+  type ReadDocument,
   type AgentMemory,
   type CompletionWaits,
   type ProjectRecords,
@@ -47,8 +46,8 @@ type UsageRecorder = Parameters<typeof usageContextFor>[1];
  * @param turn.studioId - The studio whose material a proposal may name.
  * @param turn.projectId - The project owning the long-media operation, when supplied.
  * @param turn.actorUserId - The user who owns the long-media operation, when supplied.
- * @param turn.openDocument - The document the user has open, which a
- *   document proposal goes to, or null when none can be read.
+ * @param turn.readDocuments - Each document as the conversation last read
+ *   it, which a document proposal goes to.
  * @param turn.records - The user's records this turn may read (inner#1469).
  * @param turn.memory - The user's memory this turn may write and read (#1363).
  * @param turn.readPages - How this turn's page reads are rate limited and sent (inner#1664).
@@ -64,7 +63,7 @@ export function turnToolsContext(
     studioId: string;
     projectId?: string;
     actorUserId?: string;
-    openDocument: OpenDocument | null;
+    readDocuments: readonly ReadDocument[];
     records: ProjectRecords;
     memory: AgentMemory;
     readPages: ReadPages;
@@ -93,7 +92,7 @@ export function turnToolsContext(
     context[PROPOSE_SCENE_GENERATION] = { ...context[PROPOSE_SCENE_GENERATION], projectId: turn.projectId };
   }
   if (context[PROPOSE_DOCUMENT_EDIT]) {
-    context[PROPOSE_DOCUMENT_EDIT] = { ...context[PROPOSE_DOCUMENT_EDIT], openDocument: turn.openDocument };
+    context[PROPOSE_DOCUMENT_EDIT] = { ...context[PROPOSE_DOCUMENT_EDIT], readDocuments: turn.readDocuments };
   }
   for (const name of RECORD_TOOL_NAMES) {
     if (context[name]) context[name] = { ...context[name], records: turn.records };
@@ -102,17 +101,4 @@ export function turnToolsContext(
     if (context[name]) context[name] = { ...context[name], memory: turn.memory };
   }
   return context;
-}
-
-/**
- * The document the user has open this turn, as a document proposal reads
- * it (inner#1509): a loaded document Space and the blocks its browser sent.
- * @param space - The user's Spaces as the message carries them.
- * @returns The document, or null when the open Space is not a loaded document.
- * @throws {never} Never.
- */
-export function openDocumentOf(space: ChatSpaceContext): OpenDocument | null {
-  const open = space.current_space;
-  if (open?.state !== "loaded" || open.kind !== "document" || open.blocks === undefined) return null;
-  return { spaceId: open.id, spaceName: open.name, blocks: open.blocks };
 }

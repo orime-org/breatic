@@ -14,9 +14,6 @@ import type {
   ChatAttachedChip,
   DocumentProposal,
   SceneGenerationProposal,
-  SharedSpace,
-  SpaceRequestInput,
-  SpaceType,
   ToolFailureKind,
 } from '@breatic/shared';
 
@@ -126,37 +123,6 @@ export interface ChatQuestionnaire {
   state: 'awaiting' | 'answered' | 'replied';
   /** The answers given on the card, once it is answered there. */
   answers?: AskUserAnswer['answers'];
-}
-
-/**
- * One requested Space as a settled card lists it: what the server stored of
- * the read, without its content. A Space gone from the project may carry no
- * name or kind.
- */
-export interface ChatSharedSpaceSummary {
-  id: string;
-  name?: string;
-  kind?: SpaceType;
-  part?: SharedSpace['part'];
-  state: SharedSpace['state'];
-}
-
-/**
- * The Agent's request to look at Spaces (inner#1552), with where it stands:
- * waiting for the user, shared, declined, or replied to by a message the
- * user wrote instead.
- */
-export interface ChatSpaceRequest {
-  /** The `request_space_content` call that made it. */
-  toolCallId: string;
-  /** Why the Agent asks. */
-  reason: string;
-  /** The Spaces asked for, each whole or a part, in the order asked. */
-  spaces: SpaceRequestInput['spaces'];
-  /** Where it stands. */
-  state: 'awaiting' | 'shared' | 'declined' | 'replied';
-  /** How each Space was read, once shared. */
-  results?: ChatSharedSpaceSummary[];
 }
 
 /** One tool step that did not finish, as its line says it (inner#1620). */
@@ -331,11 +297,6 @@ export interface ChatMessage {
    * existed is in the reply's words instead.
    */
   questionnaires?: ChatQuestionnaire[];
-  /**
-   * The requests to look at Spaces this turn made (inner#1552), each drawn as
-   * a card. Absent on a turn that asked for none.
-   */
-  spaceRequests?: ChatSpaceRequest[];
   /**
    * The document edits this turn proposed (inner#1509), each drawn as a card
    * the user presses to land it. Rebuilt from the stored tool calls; whether

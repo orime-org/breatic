@@ -4,11 +4,17 @@
 /**
  * Cross-process control-plane events.
  *
- * Five pub/sub channels:
+ * Eight pub/sub channels:
  *
  *   - `activity:new`       — relay a new activity row to the project's
  *                            connected clients
  *   - `asset-peaks:ready`  — an audio's waveform peaks were written, per project
+ *   - `video-presentation:changed` — what users see of a video's
+ *                            presentation changed, per project
+ *   - `scene-look:settled` — how an uploaded 3D part picture was settled, for
+ *                            its uploader, per project
+ *   - `chats:awaiting-read` — an Agent turn paused at a read of Spaces, for
+ *                            its user's page on that project, per deployment
  *   - `connections:close`  — close every connection to a project after a
  *                            duplicate / archive / restore
  *   - `sessions:revoked`   — sessions that ended, per deployment
@@ -32,6 +38,7 @@
  * auth-related DB0 (session / lock / rate-limit).
  */
 
+import { z } from "zod";
 import type { UploadStatus } from "@shared/upload/upload-status.js";
 import type { SceneLookPictureSettlement } from "@shared/scene.js";
 
@@ -259,6 +266,31 @@ export interface UploadEndedEvent {
  */
 export function uploadEndedChannel(prefix: string): string {
   return `${prefix}:uploads:ended`;
+}
+
+/**
+ * An Agent turn settled paused at a read of Spaces (inner#2258), told to the
+ * conversation's user: published once the conversation is released, and
+ * relayed by collab to that user's connections on the project's meta document
+ * as the `chat:awaiting-read` signal, whose page reads the Spaces and answers.
+ */
+export const chatAwaitingReadEventSchema = z.object({
+  type: z.literal("chat:awaiting-read"),
+  /** The conversation's user; nobody else is told. */
+  userId: z.string(),
+  projectId: z.string(),
+  conversationId: z.string(),
+});
+
+export type ChatAwaitingReadEvent = z.infer<typeof chatAwaitingReadEventSchema>;
+
+/**
+ * Pub/sub channel for {@link ChatAwaitingReadEvent}, one per deployment.
+ * @param prefix - Deployment namespace (`REDIS_KEY_PREFIX`, defaults to `ENV`).
+ * @returns The channel name `{prefix}:chats:awaiting-read`.
+ */
+export function chatAwaitingReadChannel(prefix: string): string {
+  return `${prefix}:chats:awaiting-read`;
 }
 
 /**

@@ -489,10 +489,7 @@ describe('SceneLookUploads', () => {
     header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
     new DataView(header.buffer).setUint32(16, 64);
     new DataView(header.buffer).setUint32(20, 64);
-    // jsdom's File has no stream(); a browser's does.
-    const file = Object.assign(new File([header], 'pattern.png', { type: 'image/png' }), {
-      stream: () => new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(header); controller.close(); } }),
-    });
+    const file = new File([header], 'pattern.png', { type: 'image/png' });
     void page().start({ ...startFor(file), objectId: '99999999-9999-4999-8999-999999999999' });
     await vi.waitFor(() => expect(uploadMedia).toHaveBeenCalledTimes(1));
     const [, context, , signal, onRegistering] = vi.mocked(uploadMedia).mock.calls[0]!;
@@ -515,9 +512,7 @@ describe('SceneLookUploads', () => {
     header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
     new DataView(header.buffer).setUint32(16, 64);
     new DataView(header.buffer).setUint32(20, 64);
-    const file = Object.assign(new File([header], 'pattern.png', { type: 'image/png' }), {
-      stream: () => new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(header); controller.close(); } }),
-    });
+    const file = new File([header], 'pattern.png', { type: 'image/png' });
     await fresh.pageSceneLookUploads(client).start({ ...startFor(file), objectId: '99999999-9999-4999-8999-999999999999' });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: projectImagesQueryKey(PROJECT) });
   });

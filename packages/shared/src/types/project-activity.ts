@@ -240,6 +240,18 @@ export interface UploadEndedSignal {
   status: UploadStatus;
 }
 
+/**
+ * Stateless WS signal to one user's connections on a project's meta doc when an Agent turn of theirs paused at a read
+ * of Spaces (inner#2258); their page reads the Spaces and sends them back.
+ */
+export const CHAT_AWAITING_READ_SIGNAL = "chat:awaiting-read" as const;
+
+export interface ChatAwaitingReadSignal {
+  t: typeof CHAT_AWAITING_READ_SIGNAL;
+  projectId: string;
+  conversationId: string;
+}
+
 export interface AssetPeaksReadySignal {
   t: typeof ASSET_PEAKS_READY_SIGNAL;
   projectId: string;

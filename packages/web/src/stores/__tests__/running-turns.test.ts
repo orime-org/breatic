@@ -103,8 +103,7 @@ function answerTheCard(): Promise<void> {
   return chatLive.answerCard({
     projectId: 'p-1',
     conversationId: 'c-1',
-    toolCallId: 'ask-1',
-    card: { answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] } },
+    answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
     spaces: {},
   });
 }
@@ -115,7 +114,7 @@ beforeEach(() => {
     heartbeatIntervalMs: BEAT_MS,
     attachmentMaxChars: 200_000,
     attachmentMaxItems: 10,
-    currentSpaceMaxChars: 100_000,
+    spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200,
     spaceReadTimeoutMs: 10_000,
     runningPollIntervalMs: 5000,

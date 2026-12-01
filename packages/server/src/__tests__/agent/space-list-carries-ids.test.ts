@@ -16,17 +16,11 @@ const cast = { id: "s2", name: "Cast", kind: "canvas" as const };
 const twin = { id: "s3", name: "Cast", kind: "canvas" as const };
 
 describe("the Space list", () => {
-  it("writes each line as name, kind and id, the open one still marked", () => {
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces: [storyboard, cast],
-      spaces_total: 2,
-      current_space: { ...storyboard, state: "loaded", content: "# Scene 1", total_chars: 9 },
-    });
+  it("writes each line as name, kind and id, the current one still marked", () => {
+    const turn = userTurnForModel({ chips: [], message: "hi", spaces: [storyboard, cast], spaces_total: 2, current_space_id: "s1" });
 
     expect(turn).toContain(
-      '## Spaces in this project\n\n- "Storyboard" (document, id: s1) — the user has this one open\n- "Cast" (canvas, id: s2)',
+      '## Spaces in this project\n\n- "Storyboard" (document, id: s1) — the current Space, whose tab the user has showing\n- "Cast" (canvas, id: s2)',
     );
   });
 

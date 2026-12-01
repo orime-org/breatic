@@ -10,10 +10,11 @@ import type { ReplayedRow, ReplayRow, ReplyForModel, RequestPrefix } from "@serv
 import { measureMessages } from "@server/agent/payload-size.js";
 import type { Assembly } from "@server/agent/turn-fold.js";
 
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
   AGENT_TOOL_PICTURE_MARKER: "[Agent pictures from tool results]",
   ASK_USER: "ask_user",
   instructionsText: (instructions: { base: string }): string => instructions.base,
+  readDocumentSchema: (await import("../../../../domain/src/agent/tools/read-document.js")).readDocumentSchema,
 }));
 
 interface Coverage {

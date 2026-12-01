@@ -204,23 +204,25 @@ const agentConfigSchema = z.object({
   attachment_max_items: z.number().int().positive().default(10),
   product_guide_max_chars_per_call: z.number().int().positive().default(48000),
   /**
-   * How long the open Space's content one message carries may be, in
-   * characters (inner#1413). The browser cuts the content to this before
-   * sending, reading the number from `GET /chat/stream-config`, and tells the
-   * model how long it was before the cut.
+   * How long everything one request to read Spaces reads may be, in
+   * characters, all its Spaces together (inner#2258). The browser cuts what
+   * it read to this, reading the number from `GET /chat/stream-config`, and
+   * the route refuses an answer over it.
    */
-  current_space_max_chars: z.number().int().positive().default(100000),
+  space_read_max_chars: z.number().int().positive().default(100000),
   /**
    * How many of the project's Spaces one message may list (inner#1413). The
-   * browser lists the newest this many, reading the number from
+   * browser lists the current Space and the newest others up to this many,
+   * reading the number from
    * `GET /chat/stream-config`, and tells the model how many it left off.
    */
   space_list_max_items: z.number().int().positive().default(200),
   /**
-   * How many Spaces one request to read Spaces may name (inner#1552). The
-   * tool refuses a call over it.
+   * How many nodes selected on the current canvas one message may name
+   * (inner#2258). The browser names the first this many, reading the number
+   * from `GET /chat/stream-config`, and the route refuses a message over it.
    */
-  space_request_max_spaces: z.number().int().positive().default(3),
+  selected_nodes_max_items: z.number().int().positive().default(100),
   /** How many canvas nodes one requested Space may be asked for by id (inner#1552). */
   space_request_max_node_ids: z.number().int().positive().default(100),
   /**

@@ -213,6 +213,12 @@ export interface AskSettlement {
   output: unknown;
   /** The tool result appended to the asking row's `for_model`, as sent to the model. */
   forModel: unknown;
+  /**
+   * The documents a read of Spaces showed, kept in the asking row's
+   * `for_model` under the call's id, beside the messages and never in them
+   * (inner#2258).
+   */
+  readDocuments?: unknown[];
 }
 
 /**
@@ -237,9 +243,12 @@ async function settleInRow(
   const parts = row.parts.map((part) =>
     part.type === "tool" && part.toolCallId === toolCallId ? { ...part, status: "success" as const, output: asStorable(settlement.output) } : part,
   );
-  const kept = row.forModel as { messages?: unknown[] } | null;
+  const kept = row.forModel as { messages?: unknown[]; readDocuments?: Record<string, unknown> } | null;
+  const read = settlement.readDocuments === undefined || settlement.readDocuments.length === 0
+    ? {}
+    : { readDocuments: { ...kept?.readDocuments, [toolCallId]: asStorable(settlement.readDocuments) } };
   const forModel =
-    kept && Array.isArray(kept.messages) ? { ...kept, messages: [...kept.messages, asStorable(settlement.forModel)] } : kept;
+    kept && Array.isArray(kept.messages) ? { ...kept, messages: [...kept.messages, asStorable(settlement.forModel)], ...read } : kept;
   await tx.update(conversationMessages).set({ parts, forModel }).where(eq(conversationMessages.id, row.id));
   return { id: row.id, parts, forModel };
 }
@@ -353,6 +362,38 @@ export async function takenStatus(
   return { answered, unansweredRows };
 }
 
+/**
+ * The live reply of a conversation that holds a call.
+ * @param id - Conversation UUID.
+ * @param toolCallId - The call.
+ * @returns The condition, for a `where`.
+ */
+function replyHolding(id: string, toolCallId: string): SQL | undefined {
+  return and(
+    eq(conversationMessages.conversationId, id),
+    eq(conversationMessages.role, "assistant"),
+    isNull(conversationMessages.deletedAt),
+    sql`${conversationMessages.parts} @> ${JSON.stringify([{ toolCallId }])}::jsonb`,
+  );
+}
+
+/**
+ * The tool of a call the conversation's turn still waits on, as its reply
+ * stores it, found as `answerWaitingAsk` finds the call it settles.
+ * @param id - Conversation UUID.
+ * @param toolCallId - The call.
+ * @returns The tool's name, or null when no live reply holds the call or it no longer waits.
+ */
+export async function awaitingCallTool(id: string, toolCallId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ parts: conversationMessages.parts })
+    .from(conversationMessages)
+    .where(replyHolding(id, toolCallId))
+    .limit(1);
+  const part = row?.parts.find((p) => p.type === "tool" && p.toolCallId === toolCallId);
+  return part?.type === "tool" && part.status === "awaiting" ? part.toolName : null;
+}
+
 /** How an answer to a waiting question was taken. */
 export type AnswerOutcome =
   | { kind: "answered"; turnIndex: number; output: unknown }
@@ -397,14 +438,7 @@ export async function answerWaitingAsk(
         forModel: conversationMessages.forModel,
       })
       .from(conversationMessages)
-      .where(
-        and(
-          eq(conversationMessages.conversationId, id),
-          eq(conversationMessages.role, "assistant"),
-          isNull(conversationMessages.deletedAt),
-          sql`${conversationMessages.parts} @> ${JSON.stringify([{ toolCallId }])}::jsonb`,
-        ),
-      )
+      .where(replyHolding(id, toolCallId))
       .limit(1);
     const part = row?.parts.find((p) => p.type === "tool" && p.toolCallId === toolCallId);
     if (row === undefined || part?.type !== "tool") return { kind: "missing" };
@@ -459,14 +493,7 @@ export async function getReplyRun(id: string, toolCallId: string): Promise<{ mod
   const [row] = await db
     .select({ forModel: conversationMessages.forModel })
     .from(conversationMessages)
-    .where(
-      and(
-        eq(conversationMessages.conversationId, id),
-        eq(conversationMessages.role, "assistant"),
-        isNull(conversationMessages.deletedAt),
-        sql`${conversationMessages.parts} @> ${JSON.stringify([{ toolCallId }])}::jsonb`,
-      ),
-    )
+    .where(replyHolding(id, toolCallId))
     .limit(1);
   const kept = row?.forModel as { modelId?: unknown; servedUpstream?: unknown; keyId?: unknown } | null | undefined;
   return {

@@ -83,6 +83,28 @@ function trackAnimationFrames(): Set<number> {
 const frameWindow = window as typeof window & { pendingAnimationFrames?: Set<number> };
 const pendingAnimationFrames = (frameWindow.pendingAnimationFrames ??= trackAnimationFrames());
 
+// jsdom's Blob has no stream(). Imported without one, `client-zip` puts a
+// read-only stream() on the window's Blob.prototype, and every later file in
+// the process that gives a File its own stream() with `Object.assign` then
+// throws "Cannot assign to read only property 'stream'". A writable one, as a
+// browser's is, is in place before any test file imports `client-zip`. It
+// reads through arrayBuffer(): `new Response(blob)` cannot read a jsdom Blob
+// and streams the text "[object File]" instead.
+if (!('stream' in Blob.prototype)) {
+  Object.defineProperty(Blob.prototype, 'stream', {
+    value(this: Blob): ReadableStream<Uint8Array> {
+      return new ReadableStream<Uint8Array>({
+        start: async (controller): Promise<void> => {
+          controller.enqueue(new Uint8Array(await this.arrayBuffer()));
+          controller.close();
+        },
+      });
+    },
+    writable: true,
+    configurable: true,
+  });
+}
+
 // Auto-clean DOM after each test to prevent leakage across tests.
 // Also reset locale to the default so a test that switched languages
 // doesn't poison the next file in the run.

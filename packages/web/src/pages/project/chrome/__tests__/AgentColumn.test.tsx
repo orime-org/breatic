@@ -28,7 +28,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       renameConversation: vi.fn(),
       deleteConversation: vi.fn(),
       // The open conversation list asks which conversations are running (#1394).
-      running: vi.fn(async () => []),
+      running: vi.fn(async () => ({ conversation_ids: [] })),
       streamConfig: vi.fn(async () => ({ runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       // The conversation on screen asks where it stands (inner#1717); nothing holds it here.
       sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, next_sync_ms: 3000 })),

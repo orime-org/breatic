@@ -227,6 +227,20 @@ function liveInProject(userId: string, projectId: string): SQL[] {
 }
 
 /**
+ * Every live conversation of a user in one project.
+ * @param userId - Their owner.
+ * @param projectId - The project.
+ * @returns Their ids, each once.
+ */
+export async function liveIdsInProject(userId: string, projectId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(...liveInProject(userId, projectId)));
+  return rows.map((row) => row.id);
+}
+
+/**
  * One page of a user's live conversations in a project, newest update first,
  * each with how many turns it holds (inner#1469).
  * @param userId - Their owner.

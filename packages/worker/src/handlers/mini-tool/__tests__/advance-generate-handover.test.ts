@@ -225,8 +225,10 @@ describe("a returned step with no hand-over mark creates its ft_ directly", () =
   });
 
   it("HO08 a crash between the create and the mark is a pickup with no mark: it creates again (the same id) and records the mark", async () => {
-    await pickUp(EARLY());
-    await pickUp(EARLY());
+    // The job is picked up again with the deadline its data holds, not a fresh one.
+    const deadlineAt = EARLY();
+    await pickUp(deadlineAt);
+    await pickUp(deadlineAt);
     expect(h.derivedFetch).toHaveBeenCalledTimes(2);
     expect(h.derivedFetch.mock.calls[1]![0]).toEqual(h.derivedFetch.mock.calls[0]![0]);
   });

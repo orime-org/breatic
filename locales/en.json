@@ -128,8 +128,8 @@
       "message_too_long": "This message is too long. It may hold at most {limit, number} characters; this one holds {actual, number}.",
       "attachments_too_long": "The attached content is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
       "attachments_too_many": "Too many items are attached. At most {limit, number} may be attached; this message has {actual, number}.",
-      "current_space_too_long": "The open Space's content is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
-      "shared_space_too_long": "The content shared from {name} is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
+      "shared_spaces_too_long": "What was read from the Spaces is too long. It may hold at most {limit, number} characters in all; this holds {actual, number}.",
+      "selected_nodes_too_many": "Too many selected nodes are named. At most {limit, number} may be named; this message names {actual, number}.",
       "spaces_too_many": "Too many Spaces are listed. At most {limit, number} may be listed; this message lists {actual, number}.",
       "references_too_many": "Too many references to attachments. A message may carry at most {limit, number}; this one carries {actual, number}.",
       "ask_not_found": "This question card is not in this conversation.",
@@ -326,10 +326,6 @@
       "sending": "Sending",
       "atLimit": "At the {limit, number}-character limit",
       "attach": "Attach files",
-      "spaceContextOn": "The Agent reads this Space · Click to stop",
-      "spaceContextOff": "The Agent doesn't read this Space · Click to allow",
-      "spaceContextOnUnreadable": "The Agent knows this Space is open but can't read its content · Click to stop",
-      "spaceContextOffUnreadable": "The Agent doesn't know this Space is open · Click to allow",
       "removeAttachment": "Remove {name}",
       "attachmentUploading": "Uploading",
       "attachmentFailed": "{reason, select, upload {Upload failed} rate_limited {Too many uploads, try later} extract {Couldn’t read it} too_long {Too long} other {Failed}}",
@@ -456,10 +452,11 @@
         "readMemory": "Reading memory",
         "other": "Calling {tool}",
         "readTemplate": "Reading the template",
-        "requestSpace": "Asking to look at Spaces",
+        "requestSpace": "Reading Spaces",
         "proposeScene": "Drafting a 3D generation"
       },
-      "proposingSceneGeneration": "Drafting a 3D generation"
+      "proposingSceneGeneration": "Drafting a 3D generation",
+      "readGaveUp": "Couldn't read the Spaces. Send a message to carry on."
     },
     "loadEarlier": "Load earlier messages",
     "conversation": {
@@ -555,21 +552,6 @@
       "show": "Show",
       "hide": "Hide",
       "atLeastOne": "Answer at least one question."
-    },
-    "spaceRequest": {
-      "title": "Agent wants to look at",
-      "allow": "Allow",
-      "decline": "Decline",
-      "shared": "Shared with Agent",
-      "declined": "Not shared with Agent",
-      "partBlocks": "{to, select, end {From block {from}} other {Blocks {from}–{to}}}",
-      "partNodes": "{count, plural, one {# node} other {# nodes}}",
-      "state": {
-        "unreadable": "Can't be read",
-        "gone": "Deleted",
-        "timedOut": "Timed out",
-        "failed": "Couldn't read"
-      }
     },
     "sceneProposal": {
       "title": "3D generation",
