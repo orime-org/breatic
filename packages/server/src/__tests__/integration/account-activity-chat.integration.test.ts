@@ -320,7 +320,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
     const response = await app.request("/api/v1/mini-tools/text", {
       method: "POST",
       headers: { Cookie: project.cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({ tool: "polish", document: "Hello", selection: "Hello", project_id: project.projectId, space_id: randomUUID() }),
+      body: JSON.stringify({ tool: "polish", document: "Hello", selection: "Hello", project_id: project.projectId }),
     });
     expect(response.status).toBe(200);
     await response.text();
@@ -380,7 +380,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
     try {
       const response = await app.request("/api/v1/mini-tools/text", {
         method: "POST", headers: { Cookie: project.cookie, "Content-Type": "application/json" },
-        body: JSON.stringify({ tool: "polish", document: "Hello", selection: "Hello", project_id: project.projectId, space_id: randomUUID() }),
+        body: JSON.stringify({ tool: "polish", document: "Hello", selection: "Hello", project_id: project.projectId }),
       });
       expect(response.status).toBe(200);
       const stream = await response.text();

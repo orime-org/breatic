@@ -328,7 +328,7 @@ describe("Idempotency-Key", () => {
           "Content-Type": "application/json",
           ...(header === undefined ? {} : { "Idempotency-Key": header }),
         },
-        body: JSON.stringify({ tool: "generate", instructions: "write something", project_id: fx.projectId, space_id: crypto.randomUUID() }),
+        body: JSON.stringify({ tool: "generate", instructions: "write something", project_id: fx.projectId }),
       });
       expect(res.status, `Idempotency-Key = ${JSON.stringify(header)}`).toBe(200);
     }

@@ -27,6 +27,7 @@ import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { DocumentProjectProvider } from '@web/spaces/document/document-project-context';
 import { useDocumentCanvasInsertPickup } from '@web/spaces/document/use-document-canvas-insert-pickup';
 import { useDocumentProposalPickup } from '@web/spaces/document/use-document-proposal-pickup';
+import { useEndSettingLandingsWhen } from '@web/stores/document-setting-landings';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { bodyLayerMark } from '@web/spaces/document/document-body-focus';
 
@@ -167,6 +168,7 @@ export function DocumentSpace({
   // Cards the user pressed in the chat for this document land here, once
   // there is an editor and the connection has said whether it may write.
   const landed = useDocumentProposalPickup(spaceId, shown, writeAccess, intercepted || unavailable, name);
+  useEndSettingLandingsWhen(spaceId, intercepted || unavailable);
   // Canvas selections inserted into this document land the same way (inner#2226).
   useDocumentCanvasInsertPickup(spaceId, shown, writeAccess, intercepted || unavailable);
 
@@ -244,6 +246,8 @@ export function DocumentSpace({
             landed={landed}
             scope={uploadTarget}
             awareness={provider?.awareness ?? null}
+            spaceId={spaceId}
+            writeAccess={writeAccess}
           />
         </DocumentProjectProvider>
       ) : (

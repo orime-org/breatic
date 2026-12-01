@@ -51,6 +51,9 @@ const TABLE_ATTRIBUTES = ["quoted", "textColor"] as const;
 /** The cell attributes that move onto the paragraphs a converted cell holds. */
 const LINE_ATTRIBUTES = ["textAlignment", "textColor"] as const;
 
+/** A setting card's cell attributes (inner#2142), empty on every converted table. */
+const CARD_CELL_DEFAULTS = { field: "", suggestion: "", suggestionBasis: "" };
+
 /**
  * The value of every attribute the editor gives a default to, per converted
  * node. y-prosemirror fills a missing one in from the schema on the first
@@ -61,9 +64,9 @@ const LINE_ATTRIBUTES = ["textAlignment", "textColor"] as const;
  */
 const DEFAULTS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   paragraph: { backgroundColor: "default", quoted: false, textAlignment: "left", textColor: "default" },
-  docTableCell: { backgroundColor: "default", colspan: 1, rowspan: 1 },
-  docTableHeader: { backgroundColor: "default", colspan: 1, rowspan: 1 },
-  docTable: { quoted: false, textColor: "default" },
+  docTableCell: { ...CARD_CELL_DEFAULTS, backgroundColor: "default", colspan: 1, rowspan: 1 },
+  docTableHeader: { ...CARD_CELL_DEFAULTS, backgroundColor: "default", colspan: 1, rowspan: 1 },
+  docTable: { quoted: false, textColor: "default", settingKind: "", styleName: "", styleText: "", sourceSpaceId: "", scenes: "" },
 };
 
 /**

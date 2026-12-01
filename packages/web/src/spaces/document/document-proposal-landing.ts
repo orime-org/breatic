@@ -52,7 +52,7 @@ type LandingResult =
  * @param handle - The document.
  * @returns The outcome to end with, or null when the write may go.
  */
-function refusedForSize(handle: Landable): LandingResult | null {
+export function refusedForSize(handle: Landable): LandingResult | null {
   const name = docNameOf(handle.undoManager.doc);
   if (name === null) return null;
   const result = checkAdd(name, { notify: false });

@@ -324,17 +324,38 @@ describe("what the guide says", () => {
     expect(doc).not.toMatch(/looks available but does nothing yet/);
   });
 
-  it("says what the shot list command writes and that it is no longer missing", () => {
+  it("names no shot list command in the AI menu: shots come from shot extraction (inner#2142 design 17.3)", () => {
     const doc = section("Document spaces");
-    expect(doc).toMatch(
-      /"Draft a shot list" turns the selection into a shot list: one table with a header row and a row per shot, its columns shot number, shot size, camera angle, camera movement, what is on screen, dialogue and sound, duration in seconds and notes/,
-    );
-    expect(doc).toMatch(/to draft it from the whole text, press Cmd\+A twice first to select the whole body/);
+    expect(doc).not.toMatch(/Draft a shot list|turns the selection into a shot list/);
     expect(doc).toMatch(/"Polish", "Expand", "Shorten", "Translate" and "Change tone" keep the structure/);
-    expect(doc).not.toMatch(/Rewrite the selection|Make something from the selection/);
-    expect(doc).not.toMatch(/The fixed commands keep the structure/);
-    expect(doc).toMatch(/The AI menu has three groups divided by lines: "Polish", "Expand", "Shorten", "Translate" and "Change tone"; "Draft a shot list"; and "Custom instruction…"\./);
     expect(doc).not.toMatch(/illustrat/i);
+  });
+
+  it("puts the comments button first on the body's rail, with no three dots (inner#2142 design 17.4)", () => {
+    const doc = section("Document spaces");
+    expect(doc).not.toMatch(/three dots/);
+    expect(doc).toContain(`"${t("spaces.document.rail.comments")}"`);
+    expect(doc).toMatch(/opens the comments panel/);
+  });
+
+  it("describes four extract buttons, shot extraction among them, each showing only its name on hover (inner#2142 design 17.4)", () => {
+    const cards = section("Document setting cards");
+    expect(cards).toMatch(/four extract buttons/i);
+    expect(cards).not.toMatch(/three extract buttons/i);
+    for (const kind of ["character", "scene", "prop", "shot"]) {
+      expect(cards).toContain(`"${t(`spaces.document.rail.extract.${kind}`)}"`);
+    }
+    expect(cards).not.toMatch(/hovering says what each does/);
+  });
+
+  it("drops the extraction rule and the items left out, and describes shot cards (inner#2142 design 17.1, 17.2)", () => {
+    const cards = section("Document setting cards");
+    expect(cards).not.toMatch(/states the rule/);
+    expect(cards).not.toMatch(/left out by the rule/);
+    expect(cards).toMatch(/shot card/i);
+    for (const field of ["shotSize", "angle", "movement", "picture"]) {
+      expect(cards).toContain(`"${t(`spaces.document.settings.field.${field}`)}"`);
+    }
   });
 
   it("walks through comments in a document: start, post, the panel, resolve and who may delete", () => {
@@ -404,7 +425,8 @@ describe("what the guide says", () => {
     expect(comments).toMatch(/a resolved card takes no replies until it is reopened/);
     // DocumentCommentDraftCard.tsx: the outside-press check is against the whole card.
     expect(comments).toMatch(/With nothing typed yet, clicking anywhere outside its card also drops it/);
-    expect(section("Document spaces")).toMatch(/The three dots are hidden while the comments panel or the snapshots panel is open/);
+    // DocumentBodyTop.tsx, DocumentRail.tsx: the whole rail, the comments button with it, is hidden under either panel (inner#2142).
+    expect(section("Document spaces")).toMatch(/The column is hidden while the comments panel or the snapshots panel is open/);
   });
 
   it("quotes no name the screen only gives a screen reader", () => {
@@ -431,7 +453,6 @@ describe("what the guide says", () => {
       "chat.conversation.rowActions",
       "viewportToolbar.fitAria",
       "viewportToolbar.zoomResetAria",
-      "spaces.document.docMenu.label",
     ]) {
       // Two ids can share a word; the check is on this id's word, so it only
       // counts when no id the guide does quote reads the same.

@@ -102,7 +102,7 @@ export interface DocumentSchema {
  * date did not move would be refused wherever an older one is published.
  */
 export const DOCUMENT_SCHEMA: DocumentSchema = {
-  publishedAt: "2026-11-21T02:00:00Z",
+  publishedAt: "2026-11-29T12:40:00Z",
 
   // Attribute names are here because adding an attribute to a node both sides
   // already know (a heading gaining an alignment, say) leaves no trace in the
@@ -149,9 +149,9 @@ export const DOCUMENT_SCHEMA: DocumentSchema = {
     // children directly and carries the block id itself.
     docColumn: ["id", "width"],
     docColumnList: ["id"],
-    docTable: ["id", "quoted", "textColor"],
-    docTableCell: ["backgroundColor", "colspan", "colwidth", "id", "rowspan"],
-    docTableHeader: ["backgroundColor", "colspan", "colwidth", "id", "rowspan"],
+    docTable: ["id", "quoted", "scenes", "settingKind", "sourceSpaceId", "styleName", "styleText", "textColor"],
+    docTableCell: ["backgroundColor", "colspan", "colwidth", "field", "id", "rowspan", "suggestion", "suggestionBasis"],
+    docTableHeader: ["backgroundColor", "colspan", "colwidth", "field", "id", "rowspan", "suggestion", "suggestionBasis"],
     docTableRow: ["id"],
     hardBreak: [],
     image: [

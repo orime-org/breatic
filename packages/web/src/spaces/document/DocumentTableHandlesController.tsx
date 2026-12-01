@@ -34,6 +34,7 @@ import { HANDLE_THICKNESS } from '@web/spaces/document/document-table-control-pl
 import { DocumentTableHandle } from '@web/spaces/document/DocumentTableHandle';
 import { BlockStrip, type StripHold } from '@web/spaces/document/DocumentBlockHandle';
 import { useTableFullscreen } from '@web/spaces/document/use-table-fullscreen';
+import { isSettingCardBlock } from '@web/spaces/document/document-setting-card';
 
 /** The references the table's strip and its row and column handles are placed by. */
 interface References {
@@ -89,7 +90,7 @@ function referencesOf(editor: HandleEditor, state: TableHandlesState | undefined
 export function DocumentTableHandlesController({ editor }: { editor: HandleEditor }): React.JSX.Element | null {
   const handles = useExtension(documentTableHandlesExtension);
   const sideMenu = useExtension(SideMenuExtension);
-  const state = useExtensionState(documentTableHandlesExtension) as TableHandlesState | undefined;
+  const state = useExtensionState(documentTableHandlesExtension);
   // While one handle's menu is open or its drag runs the others are put away.
   const [only, setOnly] = React.useState<'row' | 'column' | 'table' | undefined>();
   const references = React.useMemo(() => referencesOf(editor, state), [editor, state]);
@@ -118,9 +119,15 @@ export function DocumentTableHandlesController({ editor }: { editor: HandleEdito
   // A table open full screen is edited from inside: its own strip, which acts
   // on it as a block of the body, stays away (#1427 §5.1).
   const fullscreen = useTableFullscreen(editor).table !== null;
+  // A setting card keeps its rows and columns (inner#2142 design 4.3): no
+  // row or column handles; its own strip stays, for dragging and deleting it.
+  // The handles' state holds only the table's id, so the block is read back
+  // from the editor for its card props.
+  const shown = state === undefined ? undefined : editor.getBlock(state.block.id);
+  const card = shown !== undefined && isSettingCardBlock(shown);
   const open = {
-    row: state?.show === true && state.rowIndex !== undefined && (only === undefined || only === 'row'),
-    column: state?.show === true && state.colIndex !== undefined && (only === undefined || only === 'column'),
+    row: state?.show === true && !card && state.rowIndex !== undefined && (only === undefined || only === 'row'),
+    column: state?.show === true && !card && state.colIndex !== undefined && (only === undefined || only === 'column'),
     table: state?.show === true && !fullscreen && (only === undefined || only === 'table'),
   };
   const options = React.useMemo<Record<'row' | 'column', FloatingUIOptions>>(() => {

@@ -46,8 +46,7 @@ describe('a snapshot panel that cannot load', () => {
   it('says so in the panel and closes back to the body', async () => {
     const user = userEvent.setup();
     render(<DocumentEditor handle={handle} scope={{ projectId: 'p', spaceId: 's' }} />);
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-restore-snapshot'));
+    await user.click(screen.getByTestId('doc-rail-snapshots'));
 
     // Fetched once per page: only a reload brings it back, and the panel says so.
     expect(await screen.findByTestId('doc-version-unavailable')).toHaveTextContent('Refresh the page');

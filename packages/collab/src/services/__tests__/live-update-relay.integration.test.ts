@@ -265,21 +265,6 @@ afterAll(async () => {
 });
 
 describe("a bell change", () => {
-  it("relays a saved text result only to its actor across both instances", async () => {
-    const s = await scenario();
-    const ownFirst = await open(I1, s.U, projectMetaDocName(s.P1));
-    const ownSecond = await open(I2, s.U, projectMetaDocName(s.P2));
-    const other = await open(I1, s.V, projectMetaDocName(s.P1));
-    const runId = randomUUID();
-    await notify({ k: "text-tool-run", u: s.U, runId });
-    await arrived(ownFirst, "text-tool-run:changed");
-    await arrived(ownSecond, "text-tool-run:changed");
-    await drainBells();
-    const payload = [{ t: "text-tool-run:changed", runId }];
-    expect(toldOf(ownFirst, "text-tool-run:changed")).toEqual(payload);
-    expect(toldOf(ownSecond, "text-tool-run:changed")).toEqual(payload);
-    expect(toldOf(other, "text-tool-run:changed")).toEqual([]);
-  });
   it("H-01 reaches each of the person's meta connections once, and no one else", async () => {
     const s = await scenario();
     const uOnP1 = await open(I1, s.U, projectMetaDocName(s.P1));

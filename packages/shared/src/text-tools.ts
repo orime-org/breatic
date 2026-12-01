@@ -22,32 +22,3 @@ export type TextToolTone = (typeof TEXT_TOOL_TONES)[number];
 /** The most a custom instruction may say: the box holds no more, the request schema accepts no more. */
 export const TEXT_TOOL_INSTRUCTIONS_MAX = 2_000;
 
-/** A durable text operation's production state, independent of its viewer. */
-export type TextToolRunStatus = "running" | "completed" | "failed" | "aborted";
-
-/** Non-content facts returned by the current person's Project record list. */
-export interface TextToolRunSummary {
-  readonly id: string;
-  readonly spaceId: string;
-  readonly tool: string;
-  readonly status: TextToolRunStatus;
-  readonly createdAt: string;
-  readonly finishedAt: string | null;
-  readonly options: { readonly language?: TextToolLanguage; readonly style?: TextToolTone };
-}
-
-/** Private content read only through the current actor and Project permission. */
-export interface TextToolRunDetail extends TextToolRunSummary {
-  readonly result: string;
-  readonly knownUsage: { readonly tokens: number } | null;
-}
-
-/** A stable opaque cursor is returned without putting the result in the list. */
-export interface TextToolRunPage {
-  readonly runs: readonly TextToolRunSummary[];
-  readonly hasMore: boolean;
-  readonly nextCursor: string | null;
-}
-
-/** A person's SQL result changed; no content or instruction travels on meta. */
-export const TEXT_TOOL_RUN_CHANGED_SIGNAL = "text-tool-run:changed";

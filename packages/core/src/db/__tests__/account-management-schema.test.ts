@@ -19,7 +19,11 @@ describe("account management durable facts", () => {
     expect(columns.admittedAccessVersion).toMatchObject({ notNull: true, default: 0 });
   });
 
-  it.each(["ordinaryMembershipGrants", "accountManagementOperations", "textToolRuns"])("exports the durable %s table", (name) => {
+  it.each(["ordinaryMembershipGrants", "accountManagementOperations"])("exports the durable %s table", (name) => {
     expect(Object.keys(schema)).toContain(name);
+  });
+
+  it("keeps no table of saved text tool results", () => {
+    expect(Object.keys(schema)).not.toContain("textToolRuns");
   });
 });

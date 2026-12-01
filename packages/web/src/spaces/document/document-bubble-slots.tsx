@@ -522,13 +522,13 @@ interface AiRow {
 }
 
 /**
- * The AI menu's seven commands in three groups — rewrites, the shot list, the
- * custom instruction — drawn with a rule between groups, as the block type
- * menu draws its own.
+ * The AI menu's six commands in two groups — rewrites, the custom
+ * instruction — drawn with a rule between groups, as the block type menu
+ * draws its own.
  *
  * Each row spells its key out. A template built from the id would read the
  * same at runtime and vanish from the scan that finds dead catalog entries,
- * so every one of these seven would look unused.
+ * so every one of these six would look unused.
  */
 const AI_GROUPS: ReadonlyArray<readonly AiRow[]> = [
   [
@@ -538,7 +538,6 @@ const AI_GROUPS: ReadonlyArray<readonly AiRow[]> = [
     { id: 'translate', labelKey: 'spaces.document.commands.ai_translate', kind: { opens: 'translate' } },
     { id: 'tone', labelKey: 'spaces.document.commands.ai_tone', kind: { opens: 'tone' } },
   ],
-  [{ id: 'storyboard', labelKey: 'spaces.document.commands.ai_storyboard', kind: { runs: { id: 'storyboard' } } }],
   [{ id: 'custom', labelKey: 'spaces.document.commands.ai_custom', kind: { runs: { id: 'custom' } } }],
 ];
 
@@ -569,7 +568,7 @@ function aiSubItems(which: 'translate' | 'tone', t: (key: string) => string): Ai
  *
  * Its shape is the ruling's (§3.2.1): icon, the word AI, chevron, and hovering
  * it opens a list of commands below. Each opens the AI output dialog
- * (inner#1860, the shot list inner#1130); translate and change tone first
+ * (inner#1860); translate and change tone first
  * open a second level beside their row, for the language or the tone.
  * @param props - See {@link SlotProps}.
  * @returns The slot.

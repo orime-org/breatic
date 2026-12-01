@@ -150,7 +150,7 @@ describe('the editor area in full screen', () => {
     await waitFor(() => expect(document.querySelector('[data-table-fullscreen]')).not.toBeNull());
     // Hidden, still mounted: its folded headings come back with it.
     expect(screen.getByTestId('doc-outline-column')).not.toBeVisible();
-    expect(screen.queryByTestId('doc-doc-menu-trigger')).toBeNull();
+    expect(screen.queryByTestId('doc-rail-comments')).toBeNull();
     const exit = screen.getByTestId('doc-table-fullscreen-exit');
     expect(exit.getAttribute('aria-label')).toBe(t('spaces.document.table.exitFullscreen'));
   });
@@ -308,8 +308,7 @@ describe('round 2 of the implementation review (#1427)', () => {
   it('steps an open comment panel aside and brings it back with the filter the user chose', async () => {
     const { editor, surface } = open();
     render(area(editor, surface, false));
-    await userEvent.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await userEvent.click(await screen.findByTestId('doc-doc-menu-comments'));
+    await userEvent.click(screen.getByTestId('doc-rail-comments'));
     await userEvent.click(await screen.findByTestId('doc-comment-rail-filter-all'));
 
     enter(editor);
@@ -322,13 +321,11 @@ describe('round 2 of the implementation review (#1427)', () => {
   it('opens a closed and reopened comment panel on unresolved comments', async () => {
     const { editor, surface } = open();
     render(area(editor, surface, false));
-    await userEvent.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await userEvent.click(await screen.findByTestId('doc-doc-menu-comments'));
+    await userEvent.click(screen.getByTestId('doc-rail-comments'));
     await userEvent.click(await screen.findByTestId('doc-comment-rail-filter-all'));
 
     await userEvent.click(screen.getByTestId('doc-comment-rail-close'));
-    await userEvent.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await userEvent.click(await screen.findByTestId('doc-doc-menu-comments'));
+    await userEvent.click(screen.getByTestId('doc-rail-comments'));
 
     expect(await screen.findByTestId('doc-comment-rail-filter-open')).toHaveAttribute('aria-pressed', 'true');
   });

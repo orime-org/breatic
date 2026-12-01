@@ -75,6 +75,21 @@ describe('resetProjectUiStores (#1771)', () => {
    * toast, so nothing opens a dialog in the next project (inner#1691, design
    * §6.2 · §8.5).
    */
+  it('forgets setting cards still waiting for another document, saying nothing (inner#2142 design 13.4)', async () => {
+    const storePath = '@web/stores/document-setting-landings';
+    const { useDocumentSettingLandings } = (await import(/* @vite-ignore */ storePath)) as typeof import('@web/stores/document-setting-landings');
+    useDocumentSettingLandings.getState().add({ id: 'l-1', spaceId: 'sp-2', kind: 'character', items: [], style: { name: '', text: '' }, sourceSpaceId: 'sp-1', heading: 'Characters', note: '' });
+    const said = [vi.spyOn(toast, 'warning'), vi.spyOn(toast, 'error')];
+
+    resetProjectUiStores('project-1');
+
+    expect(useDocumentSettingLandings.getState().pending).toEqual({});
+    said.forEach((spy) => {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+  });
+
   it('forgets the 3D proposal receiver and the proposal not yet taken, saying nothing', async () => {
     // Imported by a runtime path so the store's absence fails this case alone,
     // leaving the cases above running.
