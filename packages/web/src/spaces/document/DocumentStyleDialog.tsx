@@ -118,12 +118,12 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='flex max-h-[min(720px,85vh)] w-[440px] max-w-[calc(100vw-2rem)] flex-col p-0' data-testid='doc-style-dialog'>
+      <DialogContent className='grid max-h-[min(720px,85vh)] w-[440px] max-w-[calc(100vw-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] p-0' data-testid='doc-style-dialog'>
         <DialogHeader>
           <DialogTitle>{t('spaces.document.styles.title')}</DialogTitle>
           <DialogDescription>{t('spaces.document.styles.intro')}</DialogDescription>
         </DialogHeader>
-        <ScrollArea className='min-h-0 flex-1'>
+        <ScrollArea>
           <DialogBody>
             {styles.words === 'failed' ? <p className='text-xs text-status-error-foreground'>{t('spaces.document.styles.failed')}</p> : null}
             {deletedNotice ? (

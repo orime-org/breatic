@@ -80,7 +80,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       role='dialog'
       aria-modal='false'
       aria-label={t(`spaces.document.rail.extract.${kind}`)}
-      className='flex max-h-[calc(100vh-11rem)] w-full max-w-[560px] flex-col rounded-content-md border border-border bg-popover text-popover-foreground shadow-md'
+      className='grid max-h-[calc(100vh-11rem)] w-full max-w-[560px] grid-rows-[auto_auto_minmax(0,1fr)_auto] rounded-content-md border border-border bg-popover text-popover-foreground shadow-md'
       data-testid='doc-extract-panel'
       onKeyDown={(event) => {
         // An input method's own Escape cancels its composition, not the panel.
@@ -125,7 +125,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
         </DropdownMenu>
         <span className='text-muted-foreground'>{t('spaces.document.extract.styleNote')}</span>
       </div>
-      <ScrollArea className='min-h-0 flex-1'>
+      <ScrollArea>
         <div className='space-y-2 p-3'>
           {state === 'done' && entries.length === 0 ? (
             <p className='py-8 text-center text-sm text-muted-foreground' data-testid='doc-extract-empty'>{t(`spaces.document.extract.empty.${kind}`)}</p>
