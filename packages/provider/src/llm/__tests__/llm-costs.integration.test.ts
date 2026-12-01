@@ -9,6 +9,8 @@ import { SIDE_REQUEST_MS } from "../../http/request.js";
 import { costsOf, NoUpstreamAvailable, UpstreamRequestRejected } from "../../errors.js";
 import { generateText, streamText, type FinishReason, type LanguageModelUsage } from "ai";
 import { createProvider } from "../../provider.js";
+import type { KeySet } from "../../keys.js";
+import { accountKeys } from "../../__tests__/keys-harness.js";
 import type { CapabilityPolicy, UnderstandAnswer } from "../api.js";
 import type { Reply } from "../../media/__tests__/fake-upstream.js";
 import { yaml } from "../../config/__tests__/shipped.js";
@@ -56,7 +58,7 @@ describe("costOf", () => {
       usage,
       providerMetadata: { breatic: { upstream: "openrouter" }, openrouter: { usage: { cost: 0.000136764 } } },
     });
-    expect(cost).toEqual({ state: "known", usd: 0.000136764, tokens: TOKENS, source: "reported" });
+    expect(cost).toEqual({ state: "known", usd: 0.000136764, tokens: TOKENS, source: "reported", upstream: "openrouter" });
   });
 
   it.each([Number.POSITIVE_INFINITY, Number.NaN, "0.5"])("reads a reported cost of %s as no cost, never a known one", (reported) => {
@@ -87,13 +89,22 @@ describe("costOf", () => {
     expect((cost as { usd: number }).usd).toBeCloseTo((11 * 1.32 + 3 * 3.96) / 1_000_000, 12);
   });
 
+  it.each([undefined, "nowhere"])("answers missing, rated by no upstream, for a finish that names the upstream %s", (upstream) => {
+    const cost = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }, { fees: { openrouter: 0.5 } }).llm.costOf({
+      model: "deepseek/deepseek-v4-pro",
+      usage,
+      providerMetadata: { breatic: upstream === undefined ? {} : { upstream }, openrouter: { usage: { cost: 0.001 } } },
+    });
+    expect(cost).toEqual({ state: "missing", reason: "the call names no upstream", tokens: TOKENS });
+  });
+
   it("answers missing for a direct call whose finish names no send time", () => {
     const cost = llmProvider(fakes, { DEEPSEEK_API_KEY: "ds" }).llm.costOf({
       model: "deepseek/deepseek-v4-pro",
       usage,
       providerMetadata: { breatic: { upstream: "deepseek" } },
     });
-    expect(cost).toEqual({ state: "missing", reason: expect.stringContaining("names no send time"), tokens: TOKENS });
+    expect(cost).toEqual({ state: "missing", reason: expect.stringContaining("names no send time"), tokens: TOKENS, upstream: "deepseek" });
   });
 
   it("answers missing for a direct call of a model without prices", () => {
@@ -111,7 +122,7 @@ describe("costOf", () => {
       usage: { ...usage, inputTokens: 20, inputTokenDetails: { noCacheTokens: 12, cacheReadTokens: 8, cacheWriteTokens: 0 }, outputTokens: 9, outputTokenDetails: { textTokens: 4, reasoningTokens: 5 } },
       providerMetadata: { breatic: { upstream: "openrouter" }, openrouter: { usage: { cost: 0.001 } } },
     });
-    expect(cost).toEqual({ state: "known", usd: 0.001, tokens: { input: 20, cachedInput: 8, output: 9, reasoning: 5 }, source: "reported" });
+    expect(cost).toEqual({ state: "known", usd: 0.001, tokens: { input: 20, cachedInput: 8, output: 9, reasoning: 5 }, source: "reported", upstream: "openrouter" });
   });
 
   it("answers missing, with the tokens, for a finish that names no upstream", () => {
@@ -199,6 +210,7 @@ describe("a direct finish that reports no token usage (critical path)", () => {
       state: "missing",
       reason: "deepseek reported no token usage for deepseek/deepseek-v4-pro",
       tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 },
+      upstream: "deepseek",
     });
   });
 
@@ -208,7 +220,7 @@ describe("a direct finish that reports no token usage (critical path)", () => {
       usage: { inputTokens: 11, inputTokenDetails: { noCacheTokens: 11, cacheReadTokens: 0, cacheWriteTokens: 0 }, outputTokens: undefined, outputTokenDetails: { textTokens: undefined, reasoningTokens: undefined }, totalTokens: 11 },
       providerMetadata: { breatic: { upstream: "deepseek", sentAt: Date.now() } },
     });
-    expect(cost).toEqual({ state: "known", usd: (11 * 1.32) / 1_000_000, tokens: { input: 11, cachedInput: 0, output: 0, reasoning: 0 }, source: "price_table" });
+    expect(cost).toEqual({ state: "known", usd: (11 * 1.32) / 1_000_000, tokens: { input: 11, cachedInput: 0, output: 0, reasoning: 0 }, source: "price_table", upstream: "deepseek" });
   });
 });
 
@@ -332,7 +344,7 @@ describe("a direct price that changes on a stated date (critical path)", () => {
       deadlineAt: CHANGES_AT + 3_600_000,
     });
     expect(Date.now()).toBe(CHANGES_AT + 60_000);
-    expect(answer.costs).toEqual([{ state: "known", usd: (11 * 0.75 + 3 * 3.75) / 1_000_000, tokens: TOKENS, source: "price_table" }]);
+    expect(answer.costs).toEqual([{ state: "known", usd: (11 * 0.75 + 3 * 3.75) / 1_000_000, tokens: TOKENS, source: "price_table", upstream: "google" }]);
   });
   it("books an understand call whose upload and wait for the file span the change at the price in effect when the model request was sent", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: CHANGES_AT - 60_000 });
@@ -362,7 +374,7 @@ describe("a direct price that changes on a stated date (critical path)", () => {
       deadlineAt: CHANGES_AT + 3_600_000,
     });
     expect(generateSentAt).toBe(CHANGES_AT + 30_000);
-    expect(answer.costs).toEqual([{ state: "known", usd: (11 * 1.5 + 3 * 7.5) / 1_000_000, tokens: TOKENS, source: "price_table" }]);
+    expect(answer.costs).toEqual([{ state: "known", usd: (11 * 1.5 + 3 * 7.5) / 1_000_000, tokens: TOKENS, source: "price_table", upstream: "google" }]);
   });
 });
 
@@ -411,7 +423,7 @@ describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00
     const [miss, output] = PEAK[model]!;
     const factor = peak ? 1 : 0.5;
     const cost = provider.llm.costOf({ model, usage, providerMetadata: { breatic: { upstream: "deepseek", sentAt: at } } });
-    expect(cost).toEqual({ state: "known", usd: (11 * (miss * factor) + 3 * (output * factor)) / 1_000_000, tokens: TOKENS, source: "price_table" });
+    expect(cost).toEqual({ state: "known", usd: (11 * (miss * factor) + 3 * (output * factor)) / 1_000_000, tokens: TOKENS, source: "price_table", upstream: "deepseek" });
   });
 
   /** Each model's cache-hit price at peak, per million tokens, as DeepSeek's pricing page states it. */
@@ -429,6 +441,7 @@ describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00
       usd: (12 * (miss * 0.5) + 8 * (PEAK_HIT[model]! * 0.5) + 3 * (output * 0.5)) / 1_000_000,
       tokens: { input: 20, cachedInput: 8, output: 3, reasoning: 0 },
       source: "price_table",
+      upstream: "deepseek",
     });
   });
 
@@ -469,14 +482,14 @@ describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00
     ];
     const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
     const cost = provider.llm.costOf({ model: "deepseek/deepseek-v4-pro", usage, providerMetadata: { breatic: { upstream: "deepseek", sentAt: at } } });
-    expect(cost).toEqual({ state: "known", usd: (11 * (1.32 * factor) + 3 * (3.96 * factor)) / 1_000_000, tokens: TOKENS, source: "price_table" });
+    expect(cost).toEqual({ state: "known", usd: (11 * (1.32 * factor) + 3 * (3.96 * factor)) / 1_000_000, tokens: TOKENS, source: "price_table", upstream: "deepseek" });
   });
 
   it("books a call sent in peak hours and finished off-peak at the peak price", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: MONDAY + 4 * HOUR + MINUTE });
     const provider = createProvider({ config: shippedPrices(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
     const cost = provider.llm.costOf({ model: "deepseek/deepseek-v4-pro", usage, providerMetadata: { breatic: { upstream: "deepseek", sentAt: MONDAY + 3 * HOUR + 59 * MINUTE } } });
-    expect(cost).toEqual({ state: "known", usd: (11 * 1.32 + 3 * 3.96) / 1_000_000, tokens: TOKENS, source: "price_table" });
+    expect(cost).toEqual({ state: "known", usd: (11 * 1.32 + 3 * 3.96) / 1_000_000, tokens: TOKENS, source: "price_table", upstream: "deepseek" });
   });
 
   it.each([
@@ -565,7 +578,7 @@ describe("DeepSeek's off-peak price, half the peak outside 01:00-04:00 and 06:00
     const { cost, breatic } = await bookedCall(provider, shape);
     expect(Date.now()).toBe(MONDAY + 4 * HOUR + MINUTE);
     expect(breatic).toMatchObject({ upstream: "deepseek", sentAt: sent });
-    expect(cost).toEqual({ state: "known", usd: (11 * 1.32 + 3 * 3.96) / 1_000_000, tokens: TOKENS, source: "price_table" });
+    expect(cost).toEqual({ state: "known", usd: (11 * 1.32 + 3 * 3.96) / 1_000_000, tokens: TOKENS, source: "price_table", upstream: "deepseek" });
   });
 });
 
@@ -585,6 +598,7 @@ describe("cost.lookup of answers it cannot read", () => {
       usd: 0.5,
       tokens: { input: 0, cachedInput: 0, output: 3, reasoning: 0 },
       source: "billing",
+      upstream: "openrouter",
     });
   });
 
@@ -593,6 +607,7 @@ describe("cost.lookup of answers it cannot read", () => {
     expect(await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup(lookup, { lastAttempt: false })).toEqual({
       state: "missing",
       reason: "the generation answer is not shaped as a generation",
+      upstream: "openrouter",
     });
   });
 
@@ -606,7 +621,7 @@ describe("cost.lookup", () => {
   it("reads the generation's total cost from OpenRouter", async () => {
     fakes.openrouter.answer(({ path }) => (path === "/api/v1/generation" ? { status: 200, body: { data: { id: "gen-9", total_cost: 0.0002 } } } : undefined));
     const cost = await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup({ upstream: "openrouter", generationId: "gen-9" }, { lastAttempt: false });
-    expect(cost).toEqual({ state: "known", usd: 0.0002, source: "billing", tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 } });
+    expect(cost).toEqual({ state: "known", usd: 0.0002, source: "billing", tokens: { input: 0, cachedInput: 0, output: 0, reasoning: 0 }, upstream: "openrouter" });
     expect(fakes.openrouter.seen[0]?.query).toBe("id=gen-9");
     expect(fakes.openrouter.seen[0]?.authorization).toBe("Bearer or");
   });
@@ -622,7 +637,7 @@ describe("cost.lookup", () => {
     const data = { id: "gen-9", total_cost: 0.0002, native_tokens_prompt: 11, native_tokens_cached: 2, native_tokens_completion: 3, native_tokens_reasoning: 1 };
     fakes.openrouter.answer(({ path }) => (path === "/api/v1/generation" ? { status: 200, body: { data } } : undefined));
     const cost = await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup({ upstream: "openrouter", generationId: "gen-9" }, { lastAttempt: false });
-    expect(cost).toEqual({ state: "known", usd: 0.0002, source: "billing", tokens: { input: 11, cachedInput: 2, output: 3, reasoning: 1 } });
+    expect(cost).toEqual({ state: "known", usd: 0.0002, source: "billing", tokens: { input: 11, cachedInput: 2, output: 3, reasoning: 1 }, upstream: "openrouter" });
   });
 
   it.each([
@@ -671,6 +686,7 @@ describe("cost.lookup", () => {
       state: "missing",
       reason: expect.any(String),
       tokens: { input: 11, cachedInput: 2, output: 3, reasoning: 1 },
+      upstream: "openrouter",
     });
   });
 });
@@ -773,7 +789,7 @@ describe("understand", () => {
       maxOutputTokens: 200,
       deadlineAt: Date.now() + 60_000,
     });
-    expect(answer).toEqual({ text: "ok", finishReason: "stop", costs: [{ state: "known", usd: CHAT_REPLY.usage.cost, tokens: TOKENS, source: "reported" }], upstream: "openrouter" });
+    expect(answer).toEqual({ text: "ok", finishReason: "stop", costs: [{ state: "known", usd: CHAT_REPLY.usage.cost, tokens: TOKENS, source: "reported", upstream: "openrouter" }], upstream: "openrouter" });
     const [body] = posted(fakes.openrouter);
     expect(body).toMatchObject({ model: "google/gemini-3.8-flash", max_tokens: 200, provider: { only: ["google-vertex"], allow_fallbacks: false } });
     const parts = (body as { messages: { content: Record<string, unknown>[] }[] }).messages[0]!.content;
@@ -917,7 +933,7 @@ describe("judge (JEV)", () => {
     const answer = await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.judge(request);
     expect(answer.status).toBe(200);
     expect(JSON.parse(answer.body)).toEqual(body);
-    expect(answer.cost).toEqual({ state: "known", usd: 0.002, source: "reported" });
+    expect(answer.cost).toEqual({ state: "known", usd: 0.002, source: "reported", upstream: "openrouter" });
     expect(answer).toMatchObject({ upstream: "openrouter", model: "typesafe/jev-1.13" });
     expect(posted(fakes.openrouter)[0]).toMatchObject({ model: "typesafe/jev-1.13", state: { a: 1 } });
   });
@@ -1298,6 +1314,30 @@ describe("cheapest mode for LLM calls", () => {
   it("keeps the weight order between equal unit prices", async () => {
     const direct = llmConfig(fakes).llm!.prices!["deepseek/deepseek-v4-pro"]![0];
     expect(await cheapestOn({ input_cache_miss_per_mtok: direct.input_cache_miss_per_mtok, output_per_mtok: direct.output_per_mtok })).toBe("deepseek");
+  });
+
+  it("compares OpenRouter's unit price with its top-up fee on our keys, and without it on an account's", async () => {
+    const direct = llmConfig(fakes).llm!.prices!["deepseek/deepseek-v4-pro"]![0];
+    const config = llmConfig(fakes, false, { openrouter: 0.5 });
+    // 0.8 of the direct price on OpenRouter is 1.2 of it after a 50% fee.
+    config.llm!.openrouter_prices = { "deepseek/deepseek-v4-pro": { input_cache_miss_per_mtok: direct.input_cache_miss_per_mtok * 0.8, output_per_mtok: direct.output_per_mtok * 0.8 } };
+    const provider = createProvider({ config, keyOf: (name) => ({ DEEPSEEK_API_KEY: "ds", OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const account = accountKeys({ deepseek: "acct-ds", openrouter: "acct-or" });
+    /**
+     * The upstream a cheapest call reaches on a key set.
+     * @param keys - The key set; ours when absent.
+     * @returns The upstream that answered.
+     */
+    const served = async (keys?: KeySet): Promise<unknown> => {
+      const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false }, { mode: "cheapest" }, keys);
+      const result = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+      return result.providerMetadata?.breatic?.upstream;
+    };
+    expect(await served()).toBe("deepseek");
+    expect(await served(account)).toBe("openrouter");
+    const order = (keys?: KeySet): string[] => provider.llm.messagesPlan("deepseek/deepseek-v4-pro", { mode: "cheapest" }, keys).candidates.map((c) => c.upstream);
+    expect(order()).toEqual(["deepseek", "openrouter"]);
+    expect(order(account)).toEqual(["openrouter", "deepseek"]);
   });
 
   it("keeps the weight order for a model without a direct price", async () => {

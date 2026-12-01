@@ -1,0 +1,18 @@
+{
+  "source": "https://openrouter.ai/api/v1/videos/models",
+  "price": {
+    "provider_slug": "black-forest-labs",
+    "discount": 0,
+    "pricing_skus": {
+      "cents_per_second_output": "17",
+      "cents_per_second_output_2k": "28",
+      "cents_per_second_output_4k": "41",
+      "cents_per_second_output_720p": "17",
+      "cents_per_second_output_1080p": "29",
+      "cents_per_second_video_continuation_2k": "31",
+      "cents_per_second_video_continuation_4k": "45",
+      "cents_per_second_video_continuation_720p": "41",
+      "cents_per_second_video_continuation_1080p": "53"
+    }
+  }
+}

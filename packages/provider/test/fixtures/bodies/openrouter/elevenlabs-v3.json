@@ -1,0 +1,386 @@
+{
+  "model": "elevenlabs-v3",
+  "upstream": "openrouter",
+  "model_id": "elevenlabs/eleven-v3",
+  "runs": [
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Adam"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "adam",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Alice"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "alice",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Bella"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "bella",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Bill"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "bill",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Brian"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "brian",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Callum"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "callum",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Charlie"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "charlie",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Chris"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "chris",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Daniel"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "daniel",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Eric"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "eric",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "George"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "george",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Harry"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "harry",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Jessica"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "jessica",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Laura"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "laura",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Liam"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "liam",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Lily"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "lily",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Matilda"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "matilda",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "River"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "river",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Roger"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "roger",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Sarah"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "sarah",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    },
+    {
+      "params": {
+        "similarity": 1,
+        "stability": 0.5,
+        "voice_id": "Will"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "will",
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "elevenlabs/eleven-v3"
+      }
+    }
+  ],
+  "steps": []
+}

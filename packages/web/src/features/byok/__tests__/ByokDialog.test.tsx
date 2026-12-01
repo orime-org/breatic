@@ -10,9 +10,8 @@
  * sees, not the name of the api module in between.
  *
  * Contract this file assumes. The view's `enabled`, `keys`, `models` and `choices` follow the server's route tests
- * (`packages/server/src/__tests__/integration/byok-account-routes.integration.test.ts`); `upstreams` (the deployment's
- * list, from `config/provider/upstreams.yaml`) is this file's addition, since the dialog cannot name or group an upstream
- * without it. Model names, modalities and every upstream a model is bound to come from the catalog the panels already
+ * (`packages/server/src/__tests__/integration/byok-account-routes.integration.test.ts`), `upstreams` (the deployment's
+ * list, from `config/provider/upstreams.yaml`, one key each and side by side, inner#2160) among them. Model names, modalities and every upstream a model is bound to come from the catalog the panels already
  * read (`GET /models`).
  *
  *   GET    /account/byok                                       -> ByokView
@@ -58,7 +57,8 @@ import { ApiException } from '@web/data/api/types';
 interface Upstream {
   upstream: string;
   name: string;
-  kind: 'llm' | 'official' | 'reseller';
+  /** Whether its key also runs every language model call. */
+  languageModels: boolean;
   keyUrl: string | null;
 }
 
@@ -74,6 +74,8 @@ interface SavedKey {
   lastFailure: string | null;
   /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
   costsReadable: boolean | null;
+  lastUsageTotal: string | null;
+  lastUsageMonth: string | null;
 }
 
 /** What `GET /account/byok` answers. */
@@ -88,11 +90,10 @@ interface ByokView {
 }
 
 const UPSTREAMS: Upstream[] = [
-  { upstream: 'openrouter', name: 'OpenRouter', kind: 'llm', keyUrl: 'https://openrouter.ai/settings/keys' },
-  { upstream: 'google', name: 'Google', kind: 'official', keyUrl: 'https://aistudio.google.com/apikey' },
-  { upstream: 'wavespeed', name: 'WaveSpeed', kind: 'reseller', keyUrl: 'https://wavespeed.ai/accesskey' },
-  { upstream: 'fal', name: 'fal', kind: 'reseller', keyUrl: 'https://fal.ai/dashboard/keys' },
-  { upstream: 'sandbase', name: 'SandBase', kind: 'reseller', keyUrl: 'https://sandbase.example/keys' },
+  { upstream: 'openrouter', name: 'OpenRouter', languageModels: true, keyUrl: 'https://openrouter.ai/settings/keys' },
+  { upstream: 'wavespeed', name: 'WaveSpeed', languageModels: false, keyUrl: 'https://wavespeed.ai/accesskey' },
+  { upstream: 'fal', name: 'fal', languageModels: false, keyUrl: 'https://fal.ai/dashboard/keys' },
+  { upstream: 'sandbase', name: 'SandBase', languageModels: false, keyUrl: 'https://sandbase.example/keys' },
 ];
 
 const WAVESPEED_KEY: SavedKey = {
@@ -105,6 +106,23 @@ const WAVESPEED_KEY: SavedKey = {
   lastBalanceCurrency: 'USD',
   lastFailure: null,
   costsReadable: null,
+  lastUsageTotal: null,
+  lastUsageMonth: null,
+};
+
+/** An OpenRouter key with no limit of its own, and what it has spent. */
+const OPENROUTER_KEY: SavedKey = {
+  upstream: 'openrouter',
+  displayHint: 'sk-or-…a1B2',
+  lastConnected: true,
+  lastCheckedAt: '2026-11-17T01:00:00.000Z',
+  lastBalanceState: 'no_cap',
+  lastBalanceAmount: null,
+  lastBalanceCurrency: null,
+  lastFailure: null,
+  costsReadable: null,
+  lastUsageTotal: '31.6',
+  lastUsageMonth: '6.2',
 };
 
 const FAL_KEY: SavedKey = {
@@ -117,6 +135,8 @@ const FAL_KEY: SavedKey = {
   lastBalanceCurrency: null,
   lastFailure: 'invalid',
   costsReadable: null,
+  lastUsageTotal: null,
+  lastUsageMonth: null,
 };
 
 /** What each media model's choices are with the WaveSpeed and fal keys saved. */
@@ -151,10 +171,10 @@ function entry(name: string, displayName: string, modality: string, upstreams: s
 const CATALOG = {
   image: [
     { ...entry('seedream-5', 'Seedream 5.0', 'image', ['wavespeed', 'fal']), icon: 'seedream' },
-    entry('nano-banana-pro', 'Nano Banana Pro', 'image', ['google', 'wavespeed']),
-    entry('imagen-4-ultra', 'Imagen 4 Ultra', 'image', ['google', 'sandbase']),
+    entry('nano-banana-pro', 'Nano Banana Pro', 'image', ['openrouter', 'wavespeed']),
+    entry('imagen-4-ultra', 'Imagen 4 Ultra', 'image', ['sandbase']),
   ],
-  video: [entry('veo-3-1', 'Veo 3.1', 'video', ['google', 'fal'])],
+  video: [entry('veo-3-1', 'Veo 3.1', 'video', ['openrouter', 'fal'])],
   audio: [],
   tts: [],
   three_d: [],
@@ -258,6 +278,16 @@ function rowOrder(dialog: HTMLElement): string[] {
 }
 
 /**
+ * Whether an upstream's row carries the dot an added key gets.
+ * @param dialog - The BYOK dialog.
+ * @param upstream - The upstream id.
+ * @returns True when its row shows a status dot.
+ */
+function added(dialog: HTMLElement, upstream: string): boolean {
+  return within(within(dialog).getByTestId(`byok-upstream-${upstream}`)).queryByTestId('byok-status-dot') !== null;
+}
+
+/**
  * Switch to the models tab.
  * @param user - The userEvent session.
  * @param dialog - The BYOK dialog.
@@ -317,16 +347,16 @@ describe('ByokDialog', () => {
   });
 
   describe('upstream keys tab', () => {
-    it('lists added upstreams first, then the rest by language model, official API and reseller', async () => {
+    it('lists the deployment\'s upstreams side by side in its order, with no groups or search, each saying what its key runs', async () => {
       const dialog = await mount();
-      await waitFor(() => expect(rowOrder(dialog)).toEqual(['wavespeed', 'fal', 'openrouter', 'google', 'sandbase']));
+      await waitFor(() => expect(rowOrder(dialog)).toEqual(['openrouter', 'wavespeed', 'fal', 'sandbase']));
 
-      const text = dialog.textContent ?? '';
-      const at = (word: string): number => text.indexOf(word);
-      expect(at('Added')).toBeGreaterThanOrEqual(0);
-      expect(at('Language model')).toBeGreaterThan(at('Added'));
-      expect(at('Official API')).toBeGreaterThan(at('Language model'));
-      expect(at('Reseller')).toBeGreaterThan(at('Official API'));
+      const summary = (upstream: string): string => within(within(dialog).getByTestId(`byok-upstream-${upstream}`)).getByTestId('byok-runs-summary').textContent ?? '';
+      expect(summary('openrouter')).toBe('Language models and 2 media models');
+      expect(summary('wavespeed')).toBe('2 media models');
+      expect(summary('sandbase')).toBe('1 media model');
+      expect(within(dialog).queryByPlaceholderText('Search upstreams')).toBeNull();
+      expect(dialog.textContent).not.toMatch(/Reseller|Official API|Added/);
     });
 
     it('marks each added upstream with a status dot, green when connected and red when not', async () => {
@@ -335,51 +365,81 @@ describe('ByokDialog', () => {
       const fal = within(dialog).getByTestId('byok-upstream-fal');
       expect(within(wavespeed).getByTestId('byok-status-dot')).toHaveAttribute('data-state', 'connected');
       expect(within(fal).getByTestId('byok-status-dot')).toHaveAttribute('data-state', 'failed');
-      expect(within(within(dialog).getByTestId('byok-upstream-sandbase')).queryByTestId('byok-status-dot')).toBeNull();
+      expect(added(dialog, 'sandbase')).toBe(false);
     });
 
-    it('says none are added yet when the account has no key', async () => {
-      serve(view(EMPTY));
-      const dialog = await mount();
-      expect(await within(dialog).findByText('None added yet')).toBeInTheDocument();
-    });
-
-    it('filters the list as the user types in the search box', async () => {
+    it('reads a row\'s summary in the row token when chosen or hovered, so it keeps 4.5:1 on the row fill (inner#2160)', async () => {
       const user = userEvent.setup();
       const dialog = await mount();
-      await within(dialog).findByTestId('byok-upstream-wavespeed');
-
-      await user.type(within(dialog).getByPlaceholderText('Search upstreams'), 'sand');
-
-      expect(rowOrder(dialog)).toEqual(['sandbase']);
+      await user.click(await within(dialog).findByTestId('byok-upstream-openrouter'));
+      const chosen = within(dialog).getByTestId('byok-upstream-openrouter');
+      const other = within(dialog).getByTestId('byok-upstream-wavespeed');
+      expect(chosen).toHaveClass('group/row');
+      expect(within(chosen).getByTestId('byok-runs-summary')).toHaveClass('text-row-foreground-muted');
+      expect(within(other).getByTestId('byok-runs-summary')).toHaveClass('text-muted-foreground', 'group-hover/row:text-row-foreground-muted');
     });
 
-    it('hides the line under the added group when the search hides that group', async () => {
-      const user = userEvent.setup();
-      serve(view(EMPTY));
+    it('centres each row\'s status dot on the row, as the approved demo does (inner#2160)', async () => {
       const dialog = await mount();
-      await within(dialog).findByTestId('byok-upstream-wavespeed');
-      expect(within(dialog).getByTestId('byok-list-separator')).toBeInTheDocument();
-
-      await user.type(within(dialog).getByPlaceholderText('Search upstreams'), 'wave');
-
-      expect(rowOrder(dialog)).toEqual(['wavespeed']);
-      expect(within(dialog).queryByTestId('byok-list-separator')).toBeNull();
+      const row = await within(dialog).findByTestId('byok-upstream-wavespeed');
+      expect(row).toHaveClass('items-center');
+      expect(within(row).getByTestId('byok-status-dot').parentElement).toBe(row);
     });
 
-    it('moves the right pane to the first upstream the search leaves, and empties it when none is left', async () => {
+    it('says on the row that a saved key is not connected, beside its red dot (inner#2160)', async () => {
+      const dialog = await mount();
+      const fal = await within(dialog).findByTestId('byok-upstream-fal');
+      const summary = within(fal).getByTestId('byok-runs-summary');
+      expect(summary).toHaveTextContent('Not connected');
+      expect(summary).toHaveClass('text-status-error-foreground');
+      expect(within(within(dialog).getByTestId('byok-upstream-wavespeed')).getByTestId('byok-runs-summary')).toHaveTextContent('2 media models');
+    });
+
+    it('sets the model groups apart and reads the language-model note as that group\'s content (inner#2160)', async () => {
       const user = userEvent.setup();
+      const dialog = await mount();
+      await user.click(await within(dialog).findByTestId('byok-upstream-openrouter'));
+      const detail = within(dialog).getByTestId('byok-detail-openrouter');
+      const llm = within(detail).getByTestId('byok-runs-llm');
+      expect(llm.parentElement).toHaveClass('gap-4');
+      expect(within(llm).getByText(/every language model/i)).toHaveClass('text-foreground-secondary');
+    });
+
+    it('opens on the first upstream when the account has no key', async () => {
       serve(view(EMPTY));
       const dialog = await mount();
-      await within(dialog).findByTestId('byok-detail-openrouter');
-      const search = within(dialog).getByPlaceholderText('Search upstreams');
+      expect(await within(dialog).findByTestId('byok-detail-openrouter')).toBeInTheDocument();
+    });
 
-      await user.type(search, 'wave');
-      expect(within(dialog).getByTestId('byok-detail-wavespeed')).toBeInTheDocument();
-      expect(within(dialog).queryByTestId('byok-detail-openrouter')).toBeNull();
+    it('lists what an OpenRouter key runs: every language model, then its media models by modality', async () => {
+      const user = userEvent.setup();
+      const dialog = await mount();
+      await user.click(await within(dialog).findByTestId('byok-upstream-openrouter'));
+      const detail = within(dialog).getByTestId('byok-detail-openrouter');
 
-      await user.type(search, 'zz');
-      expect(within(dialog).queryByTestId(/^byok-detail-/)).toBeNull();
+      expect(within(detail).getByTestId('byok-tag')).toHaveTextContent('Language model · Image · Video');
+      expect(within(detail).getByTestId('byok-runs-llm')).toHaveTextContent(/every language model/i);
+      expect(within(detail).getByText('Nano Banana Pro')).toBeInTheDocument();
+      expect(within(detail).getByText('Veo 3.1')).toBeInTheDocument();
+      expect(within(detail).queryByText('Seedream 5.0')).toBeNull();
+    });
+
+    it('shows what is left on an OpenRouter key and what it has spent, in all and this month', async () => {
+      serve(view({ keys: [OPENROUTER_KEY], models: [], choices: {} }));
+      const dialog = await mount();
+      const detail = await within(dialog).findByTestId('byok-detail-openrouter');
+
+      expect(detail).toHaveTextContent('This key has no spending limit.');
+      expect(detail).toHaveTextContent('Used on this key: $31.60, $6.20 this month');
+    });
+
+    it('shows the limit left on an OpenRouter key that has one, and no spending line where the check read none', async () => {
+      serve(view({ keys: [{ ...OPENROUTER_KEY, lastBalanceState: 'known', lastBalanceAmount: '18.4', lastBalanceCurrency: 'USD', lastUsageTotal: null, lastUsageMonth: null }], models: [], choices: {} }));
+      const dialog = await mount();
+      const detail = await within(dialog).findByTestId('byok-detail-openrouter');
+
+      expect(detail).toHaveTextContent('Left on this key: $18.40');
+      expect(detail).not.toHaveTextContent(/Used on this key/);
     });
 
     it('says an OpenRouter key covers every language model, web animation included', async () => {
@@ -536,7 +596,7 @@ describe('ByokDialog', () => {
 
       await user.click(within(detail).getByRole('button', { name: 'Refresh' }));
 
-      await waitFor(() => expect(rowOrder(dialog).indexOf('wavespeed')).toBeGreaterThan(rowOrder(dialog).indexOf('fal')));
+      await waitFor(() => expect(added(dialog, 'wavespeed')).toBe(false));
       expect(toasts.error).not.toHaveBeenCalled();
     });
 
@@ -560,7 +620,7 @@ describe('ByokDialog', () => {
       expect(within(dialog).getByRole('button', { name: 'Refresh' })).not.toHaveAttribute('aria-busy', 'true');
     });
 
-    it('adds a key for an upstream not yet added, and moves it to the added group', async () => {
+    it('adds a key for an upstream not yet added, which keeps its place and gets its dot', async () => {
       const user = userEvent.setup();
       const sandbase: SavedKey = { ...WAVESPEED_KEY, upstream: 'sandbase', displayHint: 'sb-sec…3456', lastBalanceAmount: '42.13' };
       api.put.mockImplementation(() => {
@@ -575,7 +635,8 @@ describe('ByokDialog', () => {
       await user.click(within(detail).getByRole('button', { name: 'Save' }));
 
       expect(leading(api.put, 2)).toEqual([['/account/byok/keys/sandbase', { key: 'sb-secret-123456' }]]);
-      await waitFor(() => expect(rowOrder(dialog).slice(0, 3)).toEqual(['wavespeed', 'fal', 'sandbase']));
+      await waitFor(() => expect(added(dialog, 'sandbase')).toBe(true));
+      expect(rowOrder(dialog)).toEqual(['openrouter', 'wavespeed', 'fal', 'sandbase']);
       const after = within(dialog).getByTestId('byok-detail-sandbase');
       expect(after).toHaveTextContent('sb-sec…3456');
       expect(dialog.textContent).not.toContain('sb-secret-123456');
@@ -625,7 +686,7 @@ describe('ByokDialog', () => {
 
       expect(await within(detail).findByText('Could not connect: the key is invalid.')).toBeInTheDocument();
       expect(within(detail).getByLabelText('API key')).toHaveAttribute('aria-invalid', 'true');
-      expect(rowOrder(dialog).indexOf('sandbase')).toBeGreaterThan(rowOrder(dialog).indexOf('google'));
+      expect(added(dialog, 'sandbase')).toBe(false);
     });
 
     describe('replacing a key', () => {
@@ -757,7 +818,7 @@ describe('ByokDialog', () => {
         await user.click(within(within(dialog).getByTestId('byok-detail-fal')).getByRole('button', { name: 'Delete' }));
         await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
 
-        await waitFor(() => expect(rowOrder(dialog).indexOf('fal')).toBeGreaterThan(rowOrder(dialog).indexOf('google')));
+        await waitFor(() => expect(added(dialog, 'fal')).toBe(false));
       });
 
       it('asks with a destructive confirm button, as other removals do', async () => {
@@ -781,6 +842,19 @@ describe('ByokDialog', () => {
         expect(confirm).toHaveTextContent('Veo 3.1');
         expect(confirm).not.toHaveTextContent('Seedream 5.0');
         expect(api.delete).not.toHaveBeenCalled();
+      });
+
+      it('says deleting the OpenRouter key sends language model calls and the models set to it back to the platform key', async () => {
+        const user = userEvent.setup();
+        serve(view({ keys: [OPENROUTER_KEY], models: [{ model: 'veo-3-1', upstream: 'openrouter' }], choices: { 'nano-banana-pro': ['openrouter'], 'veo-3-1': ['openrouter'] } }));
+        const dialog = await mount();
+        const detail = await within(dialog).findByTestId('byok-detail-openrouter');
+        await user.click(within(detail).getByRole('button', { name: 'Delete' }));
+
+        const confirm = await screen.findByRole('alertdialog');
+        expect(confirm).toHaveTextContent(/language model calls and models set to it go back to the platform key/i);
+        expect(confirm).toHaveTextContent(/also revoke it at OpenRouter/);
+        expect(within(confirm).getByText('Veo 3.1')).toBeInTheDocument();
       });
 
       it('lists the models going back to the platform key by the names the generation panel gives them', async () => {
@@ -843,8 +917,8 @@ describe('ByokDialog', () => {
         await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
         expect(leading(api.delete, 1)).toEqual([['/account/byok/keys/fal']]);
-        await waitFor(() => expect(rowOrder(dialog)[0]).toBe('wavespeed'));
-        await waitFor(() => expect(rowOrder(dialog).indexOf('fal')).toBeGreaterThan(rowOrder(dialog).indexOf('google')));
+        await waitFor(() => expect(added(dialog, 'fal')).toBe(false));
+        expect(added(dialog, 'wavespeed')).toBe(true);
       });
     });
   });
@@ -980,17 +1054,15 @@ describe('ByokDialog', () => {
       );
     });
 
-    it('gives an OpenRouter key no per-model choice: it already covers every language model', async () => {
+    it('offers the account\'s OpenRouter key for a model OpenRouter runs, and lists the models tab with that key alone', async () => {
       const user = userEvent.setup();
-      serve(view({
-        ...EMPTY,
-        keys: [{ ...WAVESPEED_KEY, upstream: 'openrouter', displayHint: 'sk-or-…a1B2', lastBalanceState: 'no_cap', lastBalanceAmount: null }],
-      }));
+      serve(view({ keys: [OPENROUTER_KEY], models: [], choices: { 'nano-banana-pro': ['openrouter'], 'veo-3-1': ['openrouter'] } }));
       const dialog = await mount();
       await openModels(user, dialog);
 
-      expect(await within(dialog).findByText(/Add an upstream key, then choose here/)).toBeInTheDocument();
-      expect(within(dialog).queryByTestId(/^byok-model-/)).toBeNull();
+      expect(await within(dialog).findByTestId('byok-model-nano-banana-pro')).toBeInTheDocument();
+      expect(within(dialog).queryByTestId('byok-model-seedream-5')).toBeNull();
+      expect(await optionsOf(user, 'nano-banana-pro')).toEqual(['Platform key (uses credits)', 'OpenRouter']);
     });
 
     it('points an account with no key back to the upstream keys tab', async () => {

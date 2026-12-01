@@ -1,0 +1,11 @@
+{
+  "source": "https://openrouter.ai/api/v1/models/google/gemini-3.8-flash-tts/endpoints",
+  "price": {
+    "provider_slug": "google-ai-studio",
+    "pricing": {
+      "prompt": "0.0000005",
+      "completion": "0.000009",
+      "discount": 0
+    }
+  }
+}

@@ -99,10 +99,16 @@ describe("a dialogue its upstream cannot take (#1521)", () => {
     expect((await checkedAnswerFor(lines(100), NO_MATERIAL)).placed).toBe(true);
   });
 
-  it("refuses a single voice past WaveSpeed's 8000 characters", async () => {
-    const one: Sent = { nodes: [{ role: "generate", type: "audio", name: "Read", mode: "tts", model: DUO, params: {}, prompt: [{ text: "x".repeat(8001) }] }], edges: [], rationale: "A reading." };
-    const answer = await checkedAnswerFor(one, NO_MATERIAL);
-    expect(answer.placed === false && answer.reason).toMatch(/"Read".*8000 characters/);
+  it("places a single voice of Google's 4,000 bytes, and names the bytes for one past them (inner#2160)", async () => {
+    /**
+     * A single-voice reading of a script.
+     * @param text - The script.
+     * @returns The proposal.
+     */
+    const reading = (text: string): Sent => ({ nodes: [{ role: "generate", type: "audio", name: "Read", mode: "tts", model: DUO, params: {}, prompt: [{ text }] }], edges: [], rationale: "A reading." });
+    expect((await checkedAnswerFor(reading("x".repeat(4000)), NO_MATERIAL)).placed).toBe(true);
+    const answer = await checkedAnswerFor(reading("x".repeat(4001)), NO_MATERIAL);
+    expect(answer.placed === false && answer.reason).toMatch(/"Read".*4000 bytes/);
   });
 
   it("asks about a single voice as it is sent, without the speakers it keeps for the dialogue side", async () => {
