@@ -7,6 +7,9 @@ import { serializeCreditMicro } from "@breatic/shared";
 
 const h = vi.hoisted(() => ({
   stop: null as (() => void | Promise<void>) | null,
+  /** Freeze while the consumer is being registered, before the stream callback runs. */
+  frozenAtStart: false,
+  stopping: null as Promise<void> | void | null,
   active: true,
   released: vi.fn(),
   info: vi.fn(),
@@ -24,6 +27,7 @@ vi.mock("@breatic/core", async (original) => ({
   getRedis: () => ({}),
   registerAccountConsumer: async (input: { stop: () => void | Promise<void> }) => {
     h.stop = input.stop;
+    if (h.frozenAtStart) { h.active = false; h.stopping = input.stop(); }
     return { isActive: (): boolean => h.active, release: async (): Promise<void> => { h.released(); } };
   },
 }));
@@ -59,7 +63,7 @@ import { textToolsRoute } from "@server/routes/text-tools.js";
 let finish!: () => void;
 beforeEach(() => {
   vi.clearAllMocks();
-  h.stop = null; h.active = true; h.signal = null; h.ended = []; h.chunks = 1;
+  h.stop = null; h.active = true; h.signal = null; h.ended = []; h.chunks = 1; h.frozenAtStart = false; h.stopping = null;
   h.gate = new Promise<void>((resolve) => { finish = resolve; });
 });
 
@@ -94,17 +98,20 @@ async function rest(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<st
   }
 }
 
-/** The freeze as the account runtime delivers it: the lease is gone, then the stop hook runs. */
-async function freeze(): Promise<void> {
+/**
+ * The freeze as the account runtime delivers it: the lease is gone, then the stop hook runs.
+ * @returns The stop hook's promise, which the runtime awaits before acknowledging the freeze.
+ */
+function freeze(): Promise<void> {
   h.active = false;
-  await h.stop!();
+  return Promise.resolve(h.stop!());
 }
 
 describe("a frozen account stops its text run", () => {
   it("aborts the model run, reads it to its end so it is charged, and sends the account nothing more", async () => {
     const { reader, seen } = await start();
     expect(seen).not.toContain("accepted");
-    await freeze();
+    void freeze();
     expect(h.signal?.aborted).toBe(true);
     finish();
     const after = await rest(reader).catch(() => "");
@@ -122,18 +129,42 @@ describe("a frozen account stops its text run", () => {
     expect(h.ended).toEqual(["drained"]);
   });
 
+  it("acknowledges the freeze only once the run has been read to its end and charged", async () => {
+    await start();
+    let acknowledged = false;
+    const stopping = freeze().then(() => { acknowledged = true; });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(h.signal?.aborted).toBe(true);
+    expect(acknowledged).toBe(false);
+    finish();
+    await stopping;
+    expect(h.ended).toEqual(["drained"]);
+  });
+
+  it("stops a run whose account is frozen while it is being admitted", async () => {
+    h.frozenAtStart = true;
+    finish();
+    const response = await textToolsRoute.request("/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tool: "polish", project_id: "00000000-0000-4000-8000-000000000189", selection: "Words", document: "Words" }) });
+    expect(await response.text()).toBe("");
+    expect(h.signal?.aborted).toBe(true);
+    await h.stopping;
+    expect(h.ended).toEqual(["drained"]);
+    expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ tokens: 1 }), "text_tool_aborted");
+    expect(h.released).toHaveBeenCalledTimes(1);
+  });
+
   it("settles at once when the page is open but no longer reading", async () => {
     h.chunks = 50;
     await start();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    await freeze();
+    void freeze();
     finish();
     await vi.waitFor(() => expect(h.ended).toEqual(["drained"]), { timeout: 1_000 });
   });
 
   it("logs the stopped run's usage", async () => {
     await start();
-    await freeze();
+    void freeze();
     finish();
     await vi.waitFor(() => expect(h.ended).toEqual(["drained"]));
     await vi.waitFor(() => expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ tokens: 1 }), "text_tool_aborted"));

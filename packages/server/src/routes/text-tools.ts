@@ -160,18 +160,24 @@ textTools.post(
      * @param err - The original diagnostic cause.
      */
     const report = (err: unknown): void => { logger.error({ err, userId: user.id, projectId, tool }, "text_tool_consumer_failed"); };
-    // A freeze stops the model run and closes the output, the same as a departure.
+    // A freeze closes the output, which stops the model run the same as a departure; the account runtime
+    // acknowledges the freeze once the run has been read to its end and charged.
     const frozen = new AbortController();
+    let drained!: () => void;
+    const done = new Promise<void>((resolve) => { drained = resolve; });
     let consumer: AccountConsumer;
     try {
-      consumer = await registerAccountConsumer({ ...c.get("accountIdentity"), kind: "text", stop: (): void => frozen.abort(), onError: report });
+      consumer = await registerAccountConsumer({
+        ...c.get("accountIdentity"), kind: "text", onError: report,
+        stop: async (): Promise<void> => { frozen.abort(); await done; },
+      });
     } catch (err) {
       if (err instanceof AccountAccessError) throw new UnauthorizedError(t("server.auth.token_expired"));
       throw err;
     }
     let ended = false;
     return streamUntilClientLeaves(c, async (s, stopped) => {
-      /** Close the output, letting go of a write held by a page that stopped reading. */
+      /** Close the output, letting go of a write held by a page that stopped reading; this raises `stopped`. */
       const close = (): void => { if (!s.closed) s.abort(); };
       if (frozen.signal.aborted) close();
       else frozen.signal.addEventListener("abort", close, { once: true });
@@ -188,7 +194,7 @@ textTools.post(
           projectId,
           tool,
           params,
-          AbortSignal.any([stopped, frozen.signal]),
+          stopped,
           operationKey,
           keys,
         )) {
@@ -215,6 +221,7 @@ textTools.post(
           );
         }
       } finally {
+        drained();
         await consumer.release().catch(report);
       }
     }, async (err, s) => {
