@@ -1445,6 +1445,27 @@ describe('VideoGeneratePanelContainer', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
+    it('asks for an image or a video when the model needs one of the two, as Seedance 2.0 Fast does', async () => {
+      // Its group leaves audio out, so the sentence names the kinds that count.
+      const grouped: ModelEntry = {
+        ...REF,
+        params: {
+          ...REF.params,
+          images: { ...REF.params.images!, optional: true },
+          videos: { description: '', type: 'list', max_items: 2, default: null, fill: 'pool', accepts: 'video', optional: true },
+        },
+        source_groups: [{ mode: 'ref', any_of: ['images', 'videos'] }],
+      };
+      await openRefPanel([], {}, { ...catalog(), video: [grouped] });
+      const create = vi.spyOn(canvasApi, 'createTask');
+      fireEvent.click(screen.getByTestId('generate-video-execute'));
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(toast.warning).mock.calls[0]![0]).toBe(
+        'Still missing a reference image or video — connect one to this node and type @ in the prompt to use it',
+      );
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it('refuses more images than the model takes, and says how many', async () => {
       // Knowing the limit is the difference between removing one and guessing.
       // The model in this catalog takes two; the prompt mentions three.
