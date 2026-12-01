@@ -18,7 +18,7 @@ const modelRun = vi.hoisted((): { parts: unknown[]; prompt: unknown; queue: unkn
   queue: [],
   prompts: [],
 }));
-const sectioning = vi.hoisted(() => ({ chars: 4000, context: 800 }));
+const sectioning = vi.hoisted(() => ({ chars: 4000, context: 800, gleanings: 0 }));
 const charge = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
@@ -79,7 +79,12 @@ vi.mock("@server/config/text-tools.js", async (importOriginal) => {
   return {
     ...real,
     getModelForTool: () => "google/gemini-3.8-flash",
-    getTextToolsConfig: () => ({ ...real.getTextToolsConfig(), extract_section_chars: sectioning.chars, extract_context_chars: sectioning.context }),
+    getTextToolsConfig: () => ({
+      ...real.getTextToolsConfig(),
+      extract_section_chars: sectioning.chars,
+      extract_context_chars: sectioning.context,
+      extract_max_gleanings: sectioning.gleanings,
+    }),
   };
 });
 
@@ -143,6 +148,8 @@ beforeEach(() => {
   modelRun.prompts = [];
   sectioning.chars = 4000;
   sectioning.context = 800;
+  // The follow-up calls are switched off except where a test is about them.
+  sectioning.gleanings = 0;
   charge.calls = [];
 });
 
@@ -388,5 +395,146 @@ describe("extracting a long document section by section (inner#2142 design 17.6)
 
     expect(events.map((e) => e.type)).toEqual(["item", "item", "error"]);
     expect(modelRun.prompts).toHaveLength(2);
+  });
+});
+
+describe("asking again within a section for what the first call missed (inner#2142 design 17.6)", () => {
+  const SCENE_1 = "# Scene 1\nLin Xia and Old Zhou meet at the gate.\n";
+  const SCENE_2 = "# Scene 2\nThe gate closes at dusk.\n";
+  const SHOT = { name: "Shot 1", scenes: "1", fields: { shotSize: "wide", angle: "", movement: "", picture: "gate", sound: "", duration: "", notes: "" }, suggestions: [] };
+
+  /**
+   * One model answer with a list.
+   * @param items - The items it returns.
+   * @returns Its stream parts.
+   */
+  async function answer(items: unknown[]): Promise<unknown[]> {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    return [...textParts(JSON.stringify({ elements: items })), finishing("stop", 10)];
+  }
+
+  /**
+   * One plain-text model answer, as to the yes-or-no question.
+   * @param text - What it says.
+   * @returns Its stream parts.
+   */
+  async function says(text: string): Promise<unknown[]> {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    return [...textParts(text), finishing("stop", 1)];
+  }
+
+  /**
+   * What one model call was sent.
+   * @param at - Which call.
+   * @returns Its prompt, serialised.
+   */
+  function sentTo(at: number): string {
+    return JSON.stringify(modelRun.prompts[at]);
+  }
+
+  beforeEach(() => {
+    sectioning.gleanings = 2;
+  });
+
+  it("asks two follow-ups by default", async () => {
+    const actual = await vi.importActual<{ getTextToolsConfig: () => { extract_max_gleanings: number } }>("@server/config/text-tools.js");
+
+    expect(actual.getTextToolsConfig().extract_max_gleanings).toBe(2);
+  });
+
+  it("follows the first call up in the same conversation, with its answer and a request for what is not listed", async () => {
+    modelRun.queue = [await answer([LIN]), await answer([]), await says("N")];
+
+    await run("character", SCENE_1);
+
+    expect(modelRun.prompts.length).toBeGreaterThanOrEqual(2);
+    const second = sentTo(1);
+    expect(second).toContain("Lin Xia and Old Zhou meet");
+    expect(second).toContain('"role":"assistant"');
+    expect(second).toContain(JSON.stringify(LIN.name));
+    expect(second).toMatch(/not listed above/i);
+    expect(second).toMatch(/tells? them apart/i);
+  });
+
+  it("asks the yes-or-no question after an empty follow-up, and stops on N", async () => {
+    modelRun.queue = [await answer([LIN]), await answer([]), await says("N")];
+
+    const events = await run("character", SCENE_1);
+
+    expect(modelRun.prompts).toHaveLength(3);
+    expect(sentTo(2)).toMatch(/single letter, Y or N/i);
+    expect(sentTo(2)).toMatch(/tells? them apart/i);
+    expect(events.map((e) => e.type)).toEqual(["item", "done"]);
+  });
+
+  it("asks again on Y, and asks no question after the last follow-up", async () => {
+    modelRun.queue = [await answer([LIN]), await answer([]), await says("Y"), await answer([ZHOU])];
+
+    const events = await run("character", SCENE_1);
+
+    expect(modelRun.prompts).toHaveLength(4);
+    expect(sentTo(3)).toMatch(/not listed above/i);
+    expect(events).toEqual([
+      { type: "item", item: LIN, section: 0 },
+      { type: "item", item: ZHOU, section: 2 },
+      expect.objectContaining({ type: "done" }),
+    ]);
+  });
+
+  it("asks no follow-up when the setting is 0", async () => {
+    sectioning.gleanings = 0;
+    modelRun.queue = [await answer([LIN])];
+
+    await run("character", SCENE_1);
+
+    expect(modelRun.prompts).toHaveLength(1);
+  });
+
+  it("numbers each call, so a follow-up's item of the same name is listed once to later sections", async () => {
+    sectioning.chars = SCENE_1.length + 2;
+    const again = { ...LIN, scenes: "5, 9", fields: { ...LIN.fields, look: "short hair" }, suggestions: [] };
+    modelRun.queue = [await answer([LIN]), await answer([again]), await says("N"), await answer([]), await answer([]), await says("N")];
+
+    const events = await run("character", SCENE_1 + SCENE_2);
+
+    expect(events.filter((e) => e.type === "item")).toEqual([
+      { type: "item", item: LIN, section: 0 },
+      { type: "item", item: again, section: 1 },
+    ]);
+    const nextSection = sentTo(3);
+    expect(nextSection).toContain("The gate closes at dusk");
+    expect(nextSection.match(/Lin Xia/g)).toHaveLength(1);
+    expect(nextSection).toContain("1, 3, 5, 9");
+  });
+
+  it("goes on with the shots after the last one, and the next section numbers on from every shot so far", async () => {
+    sectioning.chars = SCENE_1.length + 2;
+    modelRun.queue = [await answer([SHOT]), await answer([{ ...SHOT, name: "Shot 2" }]), await says("N"), await answer([]), await answer([]), await says("N")];
+
+    const events = await run("shot", SCENE_1 + SCENE_2);
+
+    expect(sentTo(1)).toMatch(/after the last shot above/i);
+    expect(sentTo(2)).toMatch(/stop short of the end of this part/i);
+    expect(events.filter((e) => e.type === "item").map((e) => (e.item as { name: string }).name)).toEqual(["Shot 1", "Shot 2"]);
+    expect(sentTo(3)).toMatch(/number the shots from 3/i);
+    expect(sentTo(3)).toContain("Shot 2");
+  });
+
+  it("fails the whole run when a follow-up fails", async () => {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    modelRun.queue = [await answer([LIN]), [...textParts(`{"elements":[${JSON.stringify(ZHOU)},{"name":"Mei`), finishing("length", 10)]];
+
+    const events = await run("character", SCENE_1);
+
+    expect(events.map((e) => e.type)).toEqual(["item", "item", "error"]);
+  });
+
+  it("calls nothing more once the user stops during a follow-up", async () => {
+    modelRun.queue = [await answer([]), await answer([LIN]), await says("Y"), await answer([])];
+
+    const events = await run("character", SCENE_1, true);
+
+    expect(modelRun.prompts).toHaveLength(2);
+    expect(events.at(-1)?.type).toBe("aborted");
   });
 });
