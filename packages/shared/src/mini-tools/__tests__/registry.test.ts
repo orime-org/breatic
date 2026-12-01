@@ -208,7 +208,8 @@ describe("MINI_TOOLS registry", () => {
 
 describe("miniToolsFor", () => {
   it("lists a modality's tools in registry order", () => {
-    expect(miniToolsFor("image").map((tool) => tool.id)).toEqual(BATCH_ONE.image);
+    // A retired tool stays declared and is offered by no node (inner#2222).
+    expect(miniToolsFor("image").map((tool) => tool.id)).toEqual(BATCH_ONE.image.filter((id) => miniToolById(id)?.retired !== true));
     expect(miniToolsFor("video").map((tool) => tool.id)).toEqual(BATCH_ONE.video);
     expect(miniToolsFor("audio").map((tool) => tool.id)).toEqual(BATCH_ONE.audio);
   });
@@ -249,7 +250,6 @@ describe("servedMiniToolsFor", () => {
       "image.crop",
       "image.rotate",
       "image.adjust",
-      "image.mark",
       "image.grid",
       "image.upscale",
     ]);
@@ -260,7 +260,6 @@ describe("servedMiniToolsFor", () => {
       "image.crop",
       "image.rotate",
       "image.adjust",
-      "image.mark",
       "image.grid",
     ]);
   });
