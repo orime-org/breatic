@@ -719,20 +719,23 @@ for (const [kind, goal, id] of [
   });
 }
 
-test('an image panel\'s film styles goal opens on the styles straight away, and a video or a sound panel has no film styles goal', async () => {
+test('an image panel\'s film styles goal opens on the styles straight away', async () => {
   await openPanelOnNewNode('image');
   await openGoal('film-styles');
   await expect(page.getByTestId('generate-template-style-impasto-oil')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('generate-template-film-style-still')).toHaveCount(0);
   await closeTemplateMenu();
-  for (const kind of ['video', 'audio'] as const) {
+});
+
+for (const kind of ['video', 'audio'] as const) {
+  test(`${kind === 'video' ? 'a' : 'an'} ${kind} panel has no film styles goal`, async () => {
     await openPanelOnNewNode(kind);
     await page.getByTestId('generate-template-trigger').click();
     await expect(page.getByTestId('generate-template-goal-music-video')).toBeVisible();
     await expect(page.getByTestId('generate-template-goal-film-styles')).toHaveCount(0);
     await closeTemplateMenu();
-  }
-});
+  });
+}
 
 test('picking music for your video places the video it asks for, wired into the anchor, and notes to pick it into the Video slot', async () => {
   await openPanelOnNewNode('audio');
