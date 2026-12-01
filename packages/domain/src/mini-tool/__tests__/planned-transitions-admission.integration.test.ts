@@ -242,11 +242,9 @@ describe("transition length bounds (§13.5 类型与时长 row)", () => {
     await admit(await seed({ kind: "fade", duration: 1 }, { currentOut: 400, pickedOut: 400 }));
   });
 
-  it("TD02 refuses a later clip shorter than one frame of the output grid, and admits it two output frames long", async () => {
-    // The output grid is the earlier clip's 25 fps; one 200 fps frame of the later clip (5 ms) shows on no 40 ms output frame.
-    const short = await seed(CUT, { currentOut: 100, pickedOut: 1, current: AT_25 });
-    await refusal(short);
-    await admit(await seed(CUT, { currentOut: 100, pickedOut: 16, current: AT_25 }));
+  it("TD02 admits a later clip one frame long on a faster grid, which covers one frame of the output grid", async () => {
+    // The output grid is the earlier clip's 25 fps; one 200 fps frame of the later clip (5 ms) rounds up to one 40 ms output frame (§7.16).
+    await admit(await seed(CUT, { currentOut: 100, pickedOut: 1, current: AT_25 }));
   });
 
   it("TD03 admits a later clip whose rate differs and whose In point is not 0, with in and out on its own grid", async () => {

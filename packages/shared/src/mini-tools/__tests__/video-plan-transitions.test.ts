@@ -34,7 +34,6 @@ interface PlanApi {
   planVideoTimeline: (clips: readonly Clip[], rates: Rates) => FrameTimeline;
   clipFrameOnOutput: (clip: { startFrame: number; inFrame: number; fps: Rational }, k: number, outputFps: Rational) => number;
   transitionProgress: (window: { startFrame: number; frameCount: number }, k: number) => number;
-  timelineClipLacksOutputFrame: (clip: Pick<Clip, "in" | "out">, clipFps: Rational, outputFps: Rational) => boolean;
 }
 
 const api = miniTools as unknown as PlanApi;
@@ -270,14 +269,5 @@ describe("the shared transition progress (§13.5; frames-split §5.4)", () => {
       expect(progress).toBeGreaterThanOrEqual(0);
       expect(progress).toBeLessThan(1);
     }), { seed: 204703, numRuns: 200 });
-  });
-});
-
-// The restore DD's timelineClipLacksOutputFrame row: the first clip's grid is the output grid, so any out > in has a frame.
-describe("a trimmed clip with no output frame (§13.5 类型与时长 row)", () => {
-  it("never finds a first clip on the output grid without a frame while out > in", () => {
-    fc.assert(fc.property(fc.constantFrom(FPS24, FPS30, NTSC), fc.integer({ min: 0, max: 10_000 }), fc.integer({ min: 1, max: 10_000 }), (rate, start, length) => {
-      expect(api.timelineClipLacksOutputFrame({ in: start, out: start + length }, rate, rate)).toBe(false);
-    }), { seed: 204704, numRuns: 100 });
   });
 });
