@@ -18,7 +18,6 @@ import { keysById, taskRepo, taskService, upstreamCloneRepo } from "@breatic/dom
 import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, type KeySet } from "@breatic/provider";
 
 import {
-  cellAnswered,
   endOnOutputMismatch,
   handOverCell,
   handOverReturned,
@@ -29,7 +28,8 @@ import {
   type TaskJobData,
 } from "@worker/handlers/dispatch.js";
 import { absorb, doneOf, MediaRunFailed, sendSyncStep, type SyncDeps, type SyncRun } from "@worker/handlers/media-run.js";
-import { cellTickets, mediaRunner } from "@worker/handlers/model-task.js";
+import { mediaRunner, stepTickets } from "@worker/handlers/model-task.js";
+import { cellAnswered, cellStep } from "@worker/handlers/result-step.js";
 import type { ProviderSyncJobData, SyncOutcome } from "@worker/handlers/provider-sync-wait.js";
 
 /** What the job reads and writes. */
@@ -40,11 +40,11 @@ export interface ProviderSyncDeps extends SyncDeps {
    */
   keysOf(keyId: string | null): Promise<KeySet | undefined>;
   /**
-   * The ticket store of one cell: its result step.
+   * The ticket store on one cell's result step.
    * @param taskId - The task.
-   * @param cell - The cell.
+   * @param stepId - The cell's result step.
    */
-  cellTickets(taskId: string, cell: number): Promise<SyncDeps["tickets"]>;
+  stepTickets(taskId: string, stepId: string): SyncDeps["tickets"];
 }
 
 /**
@@ -57,7 +57,7 @@ function liveDeps(): ProviderSyncDeps {
     tickets: taskRepo,
     clones: upstreamCloneRepo,
     keysOf: async (keyId) => (keyId === null ? undefined : (await keysById(keyId))?.keys),
-    cellTickets,
+    stepTickets,
   };
 }
 
@@ -83,8 +83,8 @@ function thrownOutcome(error: unknown): SyncOutcome {
  * @param job - The provider-sync job.
  * @param deps - What it reads and writes; this process's by default.
  * @returns What the tasks job reads back.
- * @throws {Error} When the task row, the ticket store or storage cannot be reached before the vendor answered; the
- *   job fails and its tasks job reads it as a send with no answer.
+ * @throws {Error} When the task row, the cell's result step, the ticket store or storage cannot be reached before the
+ *   vendor answered; the job fails and its tasks job reads it as a send with no answer.
  */
 export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: ProviderSyncDeps = liveDeps()): Promise<SyncOutcome> {
   const data = job.data;
@@ -92,9 +92,11 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   // A delivery after the vendor answered, or after the task was settled, has nothing left to send.
   const row = await taskService.getByIdInternal(taskId);
   if (row !== null && settledAtOf(row.result)) return { state: "answered" };
-  const answered = cell === undefined ? row !== null && runDoneOf(row.result) !== null : await cellAnswered(taskId, cell.index);
+  const step = cell === undefined ? undefined : await cellStep(taskId, cell.index);
+  if (cell !== undefined && step === undefined) throw new Error(`task ${taskId} has no result step ${cell.index}`);
+  const answered = step === undefined ? row !== null && runDoneOf(row.result) !== null : cellAnswered(step);
   if (answered) return { state: "answered" };
-  const tickets = cell === undefined ? deps.tickets : await deps.cellTickets(taskId, cell.index);
+  const tickets = step === undefined ? deps.tickets : deps.stepTickets(taskId, step.id);
   const sending: ProviderSyncDeps = { ...deps, tickets };
   const held = await tickets.getProviderTicket(taskId);
   const ticket = held.ticket;
@@ -135,8 +137,8 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   const task = data.task as unknown as TaskJobData;
   const runEnd = runContextOf(task, getStreamRedis());
   const waiter = { queue: "tasks" as const, jobId: data.parentJobId };
-  if (cell !== undefined) {
-    await handOverCell({ runEnd, taskType: task.taskType, deadlineAt: data.deadlineAt, index: cell.index, fact: produce.fact!, waiter });
+  if (step !== undefined) {
+    await handOverCell({ runEnd, taskType: task.taskType, deadlineAt: data.deadlineAt, step, fact: produce.fact!, waiter });
     return { state: "answered" };
   }
   // A settled failure is on the row either way; the tasks job's re-entry replays its closing effects.

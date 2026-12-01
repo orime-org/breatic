@@ -1153,27 +1153,6 @@ async function storeCellOutputs(handover: CellHandover): Promise<CellStanding> {
 }
 
 /**
- * A cell's result step.
- * @param taskId - The task.
- * @param index - The cell.
- * @returns The step, or undefined when the task has none at that place.
- */
-async function cellStep(taskId: string, index: number): Promise<upstreamStepRepo.UpstreamStep | undefined> {
-  return (await upstreamStepRepo.listSteps(taskId)).find((step) => step.position === index && step.output.type === RESULT_STEP);
-}
-
-/**
- * Whether a cell is past its send: its vendor returned, or it ended.
- * @param taskId - The task.
- * @param index - The cell.
- * @returns True when nothing is left to send for it.
- */
-export async function cellAnswered(taskId: string, index: number): Promise<boolean> {
-  const step = await cellStep(taskId, index);
-  return step !== undefined && (step.status === "done" || step.status === "failed" || (step.output as CellOutput).runDone !== undefined);
-}
-
-/**
  * The vendor-returned step of one cell, in the provider-sync job the vendor answered in (inner#2037, inner#2160): the
  * cell's fact is written on its result step, then its outputs are handed to storage naming the tasks job as their
  * waiter, since bytes the vendor answered inline exist only in this process.
@@ -1181,23 +1160,21 @@ export async function cellAnswered(taskId: string, index: number): Promise<boole
  * @param returned.runEnd - The run.
  * @param returned.taskType - Its task type.
  * @param returned.deadlineAt - Its deadline.
- * @param returned.index - The cell.
+ * @param returned.step - The cell's result step.
  * @param returned.fact - The cell's vendor-returned fact and inline bytes.
  * @param returned.waiter - The generation job.
  * @returns Nothing; the tasks job reads where the cell stands from its step.
- * @throws {Error} When the task has no result step for the cell, or a step write fails before the fact is written.
+ * @throws {Error} When a step write fails before the fact is written.
  */
 export async function handOverCell(returned: {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  index: number;
+  step: CellHandover["step"];
   fact: NonNullable<RunProduce["fact"]>;
   waiter: CompletionWaiter;
 }): Promise<void> {
-  const { runEnd, index, fact } = returned;
-  const step = await cellStep(runEnd.taskId, index);
-  if (step === undefined) throw new Error(`task ${runEnd.taskId} has no result step ${index}`);
+  const { runEnd, step, fact } = returned;
   await upstreamStepRepo.mergeStepOutput(runEnd.taskId, step.id, { runDone: fact.runDone });
   await storeCellOutputs({ ...returned, step, runDone: fact.runDone, inline: fact.inline });
 }

@@ -18,7 +18,7 @@ import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breati
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
-import { RESULT_STEP } from "@worker/handlers/result-step.js";
+import { cellStep, RESULT_STEP } from "@worker/handlers/result-step.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
@@ -211,15 +211,24 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
  * @throws {Error} When the task has no result step at that position.
  */
 export async function cellTickets(taskId: string, cell: number): Promise<MediaRunDeps["tickets"]> {
-  const step = (await upstreamStepRepo.listSteps(taskId)).find((s) => s.position === cell && s.output.type === RESULT_STEP);
+  const step = await cellStep(taskId, cell);
   if (step === undefined) throw new Error(`task ${taskId} has no result step ${cell}`);
-  const stepId = step.id;
+  return stepTickets(taskId, step.id);
+}
+
+/**
+ * The ticket store on one result step the caller has already read.
+ * @param taskId - The task.
+ * @param stepId - The result step.
+ * @returns The store; each call fails once the task no longer owns the step.
+ */
+export function stepTickets(taskId: string, stepId: string): MediaRunDeps["tickets"] {
   /**
    * Fail a call on a step the task no longer owns.
    * @throws {Error} Always.
    */
   const gone = (): never => {
-    throw new Error(`task ${taskId} no longer owns result step ${cell}`);
+    throw new Error(`task ${taskId} no longer owns result step ${stepId}`);
   };
   return {
     getProviderTicket: async () => (await upstreamStepRepo.getStepTicket(taskId, stepId)) ?? gone(),
