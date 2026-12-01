@@ -52,18 +52,6 @@ export type UploadLanding =
   | { kind: "studio_avatar"; studioId: string }
   | { kind: "conversation_avatar"; conversationId: string; userId: string };
 
-/** A landing on a project's cover, a studio's avatar or an Agent's avatar; every landing is one today. */
-export type PictureLanding = UploadLanding;
-
-/**
- * Whether a landing points a project, a studio or a conversation at a picture.
- * @param landing - The grant's landing.
- * @returns True for a cover or an avatar.
- */
-export function isPictureLanding(landing: UploadLanding | null | undefined): landing is PictureLanding {
-  return landing?.kind === "project_cover" || landing?.kind === "studio_avatar" || landing?.kind === "conversation_avatar";
-}
-
 /**
  * A row of the upload-grant ledger.
  *

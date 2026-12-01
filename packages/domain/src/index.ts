@@ -167,7 +167,6 @@ export type {
   SpaceUploadTarget,
   FinalizeClaim,
   FinalizeRefusal,
-  PictureLanding,
   UploadLanding,
 } from "@domain/asset/upload-grant.repo.js";
 export * as uploadLandingService from "@domain/asset/upload-landing.service.js";

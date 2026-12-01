@@ -26,7 +26,7 @@ import {
 } from "@breatic/core";
 import { t } from "@breatic/shared";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
-import { isPictureLanding, type PictureLanding, type UploadGrant } from "@domain/asset/upload-grant.repo.js";
+import type { UploadGrant, UploadLanding } from "@domain/asset/upload-grant.repo.js";
 import * as conversationRepo from "@domain/agent/conversation.repo.js";
 import * as projectRepo from "@domain/project/project.repo.js";
 import * as studioRepo from "@domain/studio/studio.repo.js";
@@ -55,7 +55,7 @@ async function pictureUrl(studioId: string, assetId: string, tx: DbTx): Promise<
  * @throws {ConflictError} When the project was archived since its check.
  * @throws {NotFoundError} When the studio or the conversation is gone.
  */
-export async function markPendingPicture(landing: PictureLanding, storageKey: string, tx: DbTx): Promise<void> {
+export async function markPendingPicture(landing: UploadLanding, storageKey: string, tx: DbTx): Promise<void> {
   if (landing.kind === "project_cover") {
     if (!await projectRepo.markCoverPending(landing.projectId, storageKey, tx)) {
       throw new ConflictError(t("server.project.archived"));
@@ -82,7 +82,7 @@ export async function markPendingPicture(landing: PictureLanding, storageKey: st
  */
 export async function landPicture(grant: UploadGrant, assetId: string, tx: DbTx): Promise<"archived" | null> {
   const landing = grant.landing;
-  if (!isPictureLanding(landing)) return null;
+  if (landing == null) return null;
   const asset = await assetRepo.findLiveInStudio(grant.studioId, assetId, tx);
   if (asset === null || asset.kind !== "image") return null;
   if (landing.kind === "conversation_avatar") {
@@ -119,7 +119,7 @@ export async function releasePendingPicture(grant: UploadGrant, tx: DbTx): Promi
  * @returns The studio id.
  * @throws {NotFoundError} When the Agent's conversation is gone.
  */
-async function landingStudioId(landing: PictureLanding): Promise<string> {
+async function landingStudioId(landing: UploadLanding): Promise<string> {
   if (landing.kind === "studio_avatar") return landing.studioId;
   if (landing.kind === "project_cover") return resolveOwnerStudioId(landing.projectId);
   const projectId = await conversationRepo.projectOf(landing.conversationId, landing.userId);
@@ -138,7 +138,7 @@ async function landingStudioId(landing: PictureLanding): Promise<string> {
  *   the studio is gone.
  * @throws {ConflictError} When the project was archived since its check.
  */
-export async function pointAtPicture(landing: PictureLanding, assetId: string): Promise<string> {
+export async function pointAtPicture(landing: UploadLanding, assetId: string): Promise<string> {
   const studioId = await landingStudioId(landing);
   return db.transaction(async (tx) => {
     const url = await pictureUrl(studioId, assetId, tx);
