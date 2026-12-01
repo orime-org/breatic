@@ -102,4 +102,15 @@ describe("a Space whose content cannot be read", () => {
     expect(content).toMatch(/- "Scene" \(3d, id: s1\)[^\n]*cannot be read/);
     expect(content).not.toMatch(/- "Script" \(document, id: d1\)[^\n]*cannot be read/);
   });
+
+  it("when current, also has a section of its own saying its content cannot be read", () => {
+    const cut = { id: "t1", name: "Cut", kind: "timeline" as const };
+    const section = '## The Space the user has open: "Cut" (timeline)\n\nThe content of a timeline Space cannot be read.';
+    const turn = userTurnForModel({ chips: [], message: "trim it to 30s", spaces: [cut, script], spaces_total: 2, current_space_id: "t1" });
+    const resumed = continuationMessageForModel("clock", { spaces: [cut, script], spaces_total: 2, current_space_id: "t1" });
+
+    expect(turn).toContain(section);
+    expect(resumed).toContain(section);
+    expect(turnText({ current_space_id: "c1" })).not.toContain("## The Space the user has open");
+  });
 });

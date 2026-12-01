@@ -79,8 +79,24 @@ function selectedNodesSection(nodes: readonly ChatSelectedNode[], total: number)
 }
 
 /**
+ * The current Space's own section when its content cannot be read. Marked
+ * only in the list, a model told a timeline was empty without reading it in 2
+ * of 20 co-create runs, and in none of 20 with this section (inner#2258).
+ * @param current - The current Space.
+ * @returns The section.
+ * @throws {never} Never.
+ */
+function unreadableCurrentSection(current: ChatSpace): string {
+  return (
+    `## The Space the user has open: ${JSON.stringify(current.name)} (${current.kind})\n\n` +
+    `The content of a ${current.kind} Space cannot be read.`
+  );
+}
+
+/**
  * The Spaces a message carries: the project's list with the current one
- * marked, then the nodes selected on it.
+ * marked, the current one again when it cannot be read, then the nodes
+ * selected on it.
  * @param space - The user's Spaces.
  * @returns The sections, in order; none when there are no Spaces.
  * @throws {never} Never.
@@ -89,6 +105,8 @@ function spaceSections(space: ChatSpaceContext): string[] {
   const { spaces = [], spaces_total: spacesTotal = spaces.length, current_space_id: currentId, selected_nodes: selected = [] } = space;
   const sections: string[] = [];
   if (spaces.length > 0) sections.push(spaceListSection(spaces, spacesTotal, currentId));
+  const current = spaces.find((s) => s.id === currentId);
+  if (current !== undefined && !spaceContentReadable(current.kind)) sections.push(unreadableCurrentSection(current));
   if (selected.length > 0) sections.push(selectedNodesSection(selected, space.selected_nodes_total ?? selected.length));
   return sections;
 }
