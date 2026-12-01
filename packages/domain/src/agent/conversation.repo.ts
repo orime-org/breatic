@@ -115,6 +115,26 @@ function roleColumns(role: AgentRole): { rolePreset: string; rolePrompt: string 
 }
 
 /**
+ * A name cut to what the column stores, counted in characters: `slice` on the
+ * string counts UTF-16 code units and could cut between the halves of one
+ * character.
+ * @param title - The name.
+ * @returns At most `CONVERSATION_TITLE_MAX_CHARS` characters of it.
+ */
+function cutTitle(title: string): string {
+  return [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("");
+}
+
+/**
+ * The newest turn of a conversation that has an answer, 0 for none; a column
+ * expression over the `conversations` row in the query.
+ */
+const NEWEST_ANSWERED_TURN = sql`coalesce((
+  SELECT max(m.turn_index) FROM conversation_messages m
+  WHERE m.conversation_id = conversations.id AND m.role = 'assistant' AND m.deleted_at IS NULL
+), 0)`;
+
+/**
  * Create a new conversation.
  *
  * Without a title it has no name yet: one arrives later, from the first thing
@@ -131,7 +151,7 @@ export async function createConversation(fields: NewConversation, tx?: DbTx): Pr
     .insert(conversations)
     .values({
       ...rest,
-      ...(title === undefined ? {} : { title: [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("") }),
+      ...(title === undefined ? {} : { title: cutTitle(title) }),
       ...(avatarEmoji === undefined ? {} : { avatarEmoji }),
       ...roleColumns(role),
     })
@@ -533,8 +553,8 @@ export async function touchUsed(tx: DbTx, id: string): Promise<void> {
  * @returns The name it goes by now, or null when it is not there any more
  */
 export async function nameIfUnnamed(id: string, title: string): Promise<string | null> {
-  const cut = [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("");
-  // `updated_at` set to itself for the same reason as in `updateTitle`:
+  const cut = cutTitle(title);
+  // `updated_at` set to itself for the same reason as in `updateProfile`:
   // naming a conversation is not using it.
   const [named] = await db
     .update(conversations)
@@ -581,10 +601,7 @@ export async function updateProfile(id: string, patch: ProfilePatch): Promise<Co
     .update(conversations)
     .set({
       updatedAt: sql`${conversations.updatedAt}`,
-      // Counted in characters, because that is what the column counts:
-      // `slice` counts UTF-16 code units and could cut between the halves of
-      // one character.
-      ...(title === undefined ? {} : { title: [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("") }),
+      ...(title === undefined ? {} : { title: cutTitle(title) }),
       ...(avatarEmoji === undefined ? {} : { avatarEmoji, avatarAssetId: null, avatarPendingKey: null }),
       ...(role === undefined ? {} : roleColumns(role)),
     })
@@ -605,11 +622,7 @@ export async function readMarks(userId: string, projectId: string): Promise<Arra
   return db
     .select({
       id: conversations.id,
-      // Written out rather than interpolated, as in `listWithTurnCounts`.
-      unread: sql<boolean>`coalesce((
-        SELECT max(m.turn_index) FROM conversation_messages m
-        WHERE m.conversation_id = conversations.id AND m.role = 'assistant' AND m.deleted_at IS NULL
-      ), 0) > ${conversations.readTurnIndex}`,
+      unread: sql<boolean>`${NEWEST_ANSWERED_TURN} > ${conversations.readTurnIndex}`,
     })
     .from(conversations)
     .where(and(...liveInProject(userId, projectId)));
@@ -623,10 +636,7 @@ export async function readMarks(userId: string, projectId: string): Promise<Arra
  * @throws {Error} When the database rejects the write.
  */
 export async function markReadToNewestAnswer(id: string): Promise<boolean> {
-  const newest = sql`coalesce((
-    SELECT max(m.turn_index) FROM conversation_messages m
-    WHERE m.conversation_id = conversations.id AND m.role = 'assistant' AND m.deleted_at IS NULL
-  ), 0)`;
+  const newest = NEWEST_ANSWERED_TURN;
   const moved = await db
     .update(conversations)
     .set({ readTurnIndex: sql`${newest}`, updatedAt: sql`${conversations.updatedAt}` })
