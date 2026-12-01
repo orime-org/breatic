@@ -24,12 +24,11 @@ export interface TokenBuckets {
 export type Payer = "deployment" | "account";
 
 /**
- * What one paid call cost. `payer` says whose keys paid it: every cost an account's keys paid carries `account`, and a
- * cost the deployment's keys paid carries `deployment` when it sits beside an account's (a media run whose description
- * ran on other keys than its media steps); without it the deployment paid. An account's pending lookup also carries
- * `payer: "account"`, and is looked up only with that account's keys. An account-paid cost of a media run's description
- * step names the `upstream` that billed it (a pending one names it in its lookup), so the caller can tell it from the
- * media steps' costs when each part ran on another of the account's keys.
+ * What one paid call cost. `payer` says whose keys paid it: every cost an account's keys paid carries `account`;
+ * without it the deployment paid (`deployment` is still read). An account's pending lookup also carries
+ * `payer: "account"`, and is looked up only with that account's keys. A cost may name the `upstream` that billed it
+ * (a pending one names it in its lookup); the worker sets it on each result cell's costs, so every cell is recorded
+ * under the upstream that served it.
  */
 export type Cost =
   | { state: "known"; usd: number; tokens?: TokenBuckets; source: "reported" | "billing" | "price_table"; payer?: Payer; upstream?: string }

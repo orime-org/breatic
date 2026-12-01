@@ -188,7 +188,7 @@ interface Step {
   output?: StepOutput;
 }
 
-/** A ticket as provider reads it; its owners say whose keys each part runs on, never the keys. */
+/** A ticket as provider reads it; its owner says whose keys its steps run on, never the keys. */
 interface Ticket extends TicketOwners {
   version: number;
   model: string;
