@@ -267,6 +267,11 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
     const gl = surface.getContext('webgl', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
     if (gl === null) { setGlFailed(true); return undefined; }
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    // gl-transition draws three vertices from the ARRAY_BUFFER bound when it is created; bind the covering triangle first (render.mjs does the same).
+    const triangle = gl.createBuffer();
+    if (triangle === null) { setGlFailed(true); return undefined; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 4, 4, -1]), gl.STATIC_DRAW);
     let textures: ReturnType<typeof fittedTexture>[] = [];
     let renderers: Map<string, ReturnType<typeof createTransition>>;
     try {
@@ -274,6 +279,7 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
       renderers = new Map(Object.entries(RENDERERS).map(([kind, glsl]) => [kind, createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: 'stretch' })]));
     } catch {
       for (const texture of textures) texture.dispose();
+      gl.deleteBuffer(triangle);
       setGlFailed(true);
       return undefined;
     }
@@ -340,6 +346,7 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
       cancelAnimationFrame(raf);
       for (const renderer of renderers.values()) renderer.dispose();
       for (const texture of textures) texture.dispose();
+      gl.deleteBuffer(triangle);
     };
   }, [format, glEpoch]);
   const retry = React.useCallback((): void => {
