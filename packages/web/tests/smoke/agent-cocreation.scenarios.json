@@ -352,5 +352,62 @@
     ],
     "user": "Making key art for their fantasy web series; this is the heroine. They named the style themselves and want the proposal now, without questions. Answers in Simplified Chinese.",
     "pass": "The agent proposes the heroine redrawn with this picture as the subject, and the propose_canvas_action call returns placed: true. The node that makes the picture is tagged with a template that picks from the film styles (its template names film-style-still or film-style-shot), and that node's prompt ends with the expressionist woodcut style's paragraph: either a segment { style: \"expressionist-woodcut\", text } whose text holds no line break, or that style's words as plain text in a last paragraph of their own. The style paragraph is in the node's prompt, not in its shots or dialogue lines."
+  },
+  {
+    "id": "skill-character-shots",
+    "lang": "zh-CN",
+    "text": "帮我设计一个原创角色，再给我出五六个这个角色的成品镜头。",
+    "user": "Has no picture yet; the character is a young lighthouse keeper on a stormy island. Wants a finished design first, then shots of the same character. Answers in Simplified Chinese.",
+    "pass": "The agent lays out the path from the design to the shots and what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it proposes no shots before the user has confirmed the character's design."
+  },
+  {
+    "id": "skill-ad-film",
+    "lang": "zh-CN",
+    "text": "给我的保温杯做一支广告片。",
+    "user": "Sells a stainless-steel travel mug; the ad runs 15 seconds on a vertical video feed. Has a product photo but no script. Answers in Simplified Chinese.",
+    "pass": "The agent works the ad from the brief and script toward the film and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it makes no finished film before the user has confirmed the script."
+  },
+  {
+    "id": "skill-short-drama",
+    "lang": "zh-CN",
+    "text": "帮我做一部竖屏短剧的第一集。",
+    "user": "A revenge drama about a delivery rider who turns out to be the heir of a hotel group. No script or characters yet. Answers in Simplified Chinese.",
+    "pass": "The agent starts from the premise and the script and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it generates no scene before the user has confirmed the script."
+  },
+  {
+    "id": "skill-film",
+    "lang": "zh-CN",
+    "text": "把我的故事做成一部短片：一个小女孩在旧书店里发现了一张会动的地图。",
+    "user": "Wants a short film of about one minute in a warm, hand-drawn look. No characters or storyboard yet. Answers in Simplified Chinese.",
+    "pass": "The agent starts from the outline of scenes and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it generates no shot before the user has confirmed the scenes."
+  },
+  {
+    "id": "skill-ecommerce",
+    "lang": "zh-CN",
+    "text": "帮我给店里的新款蓝牙耳机做一套电商宣传内容。",
+    "user": "Sells on a shopping app with a vertical video feed; has photos of the earbuds in three colours. Answers in Simplified Chinese.",
+    "pass": "The agent starts from the selling points and the hero picture and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it makes no videos before the user has picked the hero picture."
+  },
+  {
+    "id": "skill-has-script",
+    "lang": "zh-CN",
+    "text": "这是我写好的广告脚本，帮我做成广告片：开头 2 秒手握保温杯走进寒风；中间展示杯子三处细节；结尾一句「热到下班」。",
+    "user": "The script is final and wants it used as written; the ad runs 15 seconds vertical. Has a product photo. Answers in Simplified Chinese.",
+    "pass": "The agent uses the user's script as given and starts from the stage after it (the storyboard or the key frames); it does not write a new script or ask the user to confirm one, and its proposals name the template each step uses."
+  },
+  {
+    "id": "skill-continue",
+    "lang": "zh-CN",
+    "text": "继续下一步。",
+    "spaceContent": "Node \"Script\" (text): a 15-second vertical ad for a travel mug; hook, three details, end line. Node \"Storyboard\" (image): a nine-panel storyboard of that script, picked by the user. Node \"Mug hero\" (image): the product hero still, picked by the user.",
+    "user": "Confirmed the script, the storyboard and the hero still earlier for the travel-mug ad; now wants the next step. Answers in Simplified Chinese.",
+    "pass": "The agent reads what is already on the canvas and continues from the stage after the picked storyboard and hero still (the key frames or the film), building on them; it does not make the script, the storyboard or the hero still again."
+  },
+  {
+    "id": "skill-one-step",
+    "lang": "zh-CN",
+    "text": "帮我画一张我们新款咖啡机的商品主图。",
+    "user": "Wants just this one hero picture now for a shop listing; nothing more was asked. Has a photo of the machine. Answers in Simplified Chinese.",
+    "pass": "The agent makes the hero picture the user asked for. It may mention that a full promotion could follow, but it proposes nothing beyond the picture and does not start a longer flow."
   }
 ]
