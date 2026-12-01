@@ -899,7 +899,7 @@
         "pronunciation": "読み"
       },
       "storyboard": {
-        "shots": "マルチショット",
+        "shots": "ショット",
         "shot": "ショット {n, number}",
         "removeShot": "削除",
         "addShot": "ショットを追加",

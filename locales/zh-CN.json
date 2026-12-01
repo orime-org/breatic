@@ -899,7 +899,7 @@
         "pronunciation": "读作"
       },
       "storyboard": {
-        "shots": "多镜头",
+        "shots": "镜头",
         "shot": "镜头 {n, number}",
         "removeShot": "删除",
         "addShot": "添加镜头",

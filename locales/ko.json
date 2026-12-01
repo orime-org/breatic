@@ -899,7 +899,7 @@
         "pronunciation": "읽는 법"
       },
       "storyboard": {
-        "shots": "멀티샷",
+        "shots": "샷",
         "shot": "샷 {n, number}",
         "removeShot": "삭제",
         "addShot": "샷 추가",
