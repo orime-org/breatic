@@ -766,6 +766,94 @@ describe('the page coming back into view', () => {
   });
 });
 
+/**
+ * Put the tab in or out of view, telling the page as the browser does.
+ * @param hidden - Whether the tab goes out of view.
+ * @param event - The event the browser fires for it.
+ */
+function tabTurns(hidden: boolean, event: 'visibilitychange' | 'resume' | null = 'visibilitychange'): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+  if (event !== null) document.dispatchEvent(new Event(event));
+}
+
+describe('a page in the background', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+
+  it('leaves a paused read announced while hidden, and answers it once the tab is back in view', async () => {
+    await openPage();
+    tabTurns(true);
+    running.awaiting_conversation_ids = ['c-1'];
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await settle(10);
+    expect(chatApi.readConversation).not.toHaveBeenCalled();
+    expect(runningReads()).toBe(1);
+
+    tabTurns(false);
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(answers()[0]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
+    expect(runningReads()).toBe(2);
+  });
+
+  it('opened while hidden, as when the meta connection comes back, reads no list until the tab is in view', async () => {
+    tabTurns(true, null);
+    running.awaiting_conversation_ids = ['c-2'];
+
+    await openPage();
+    expect(runningReads()).toBe(0);
+
+    tabTurns(false);
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(runningReads()).toBe(1);
+  });
+
+  it('reads nothing when a frozen tab resumes still hidden, and reads the list when it resumes in view', async () => {
+    await openPage();
+    tabTurns(true);
+    running.awaiting_conversation_ids = ['c-3'];
+
+    tabTurns(true, 'resume');
+    await settle(10);
+    expect(runningReads()).toBe(1);
+
+    tabTurns(false, 'resume');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(runningReads()).toBe(2);
+  });
+
+  it('reads nothing when shown from the back/forward cache while hidden', async () => {
+    await openPage();
+    tabTurns(true);
+    running.awaiting_conversation_ids = ['c-4'];
+
+    pageShown(true);
+    await settle(10);
+
+    expect(runningReads()).toBe(1);
+    expect(answers()).toEqual([]);
+  });
+
+  it('reads nothing on going out of view, or on coming back after the watcher closed', async () => {
+    await openPage();
+    tabTurns(true);
+    await settle(10);
+    expect(runningReads()).toBe(1);
+
+    close?.();
+    close = undefined;
+    tabTurns(false);
+    tabTurns(false, 'resume');
+    await settle(10);
+
+    expect(runningReads()).toBe(1);
+  });
+});
+
 describe('an answer that resumes a turn', () => {
   it('tells whoever listens which conversation it resumed', async () => {
     const resumed: string[] = [];

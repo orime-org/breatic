@@ -11,11 +11,14 @@
  * publishes that; collab relays it only to this user's connections on the
  * project's meta document as `chat:awaiting-read`, which the Project page
  * hands here. This watcher lives as long as the Project page, not the Agent
- * column, and learns of a paused turn three ways: that message, the paused
- * conversations `GET /chat/running` lists when the watcher opens (a turn
- * paused at the old card before the server kept that list included), and the
- * same read once more when the page comes back from the back/forward cache.
- * For each it reads the conversation's history, reads the Spaces the waiting
+ * column, and answers only while the tab is in view: a hidden tab may be
+ * throttled, frozen or discarded by the browser, so what waits then is
+ * answered once the tab is back. It learns of a paused turn two ways: that
+ * message, and the paused conversations `GET /chat/running` lists (a turn
+ * paused at the old card before the server kept that list included), read
+ * when the watcher opens, when the tab comes back into view or resumes from
+ * frozen, and when the page comes back from the back/forward cache, each only
+ * in view. For each it reads the conversation's history, reads the Spaces the waiting
  * call asks for and sends them back as `shared_spaces`, with no card. One
  * answer of a conversation runs at a time; announced again meanwhile, it runs
  * once more when that one is over, reading the history afresh. Each waiting
@@ -30,8 +33,8 @@
  * that read, and the reply's reading line says so (design 5.5). A list of the
  * waiting conversations that could not be read tells nobody, as no read may
  * wait at all; the reads waiting then say so on their replies. A message lost
- * while the page is closed or offline is made up only by the list reads at
- * opening and on pageshow.
+ * while the page is closed, offline or hidden is made up only by those list
+ * reads.
  */
 import { newId, spaceRequestInputSchema } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
@@ -260,10 +263,22 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
 }
 
 /**
- * Read which conversations of this project are paused at a read, and answer each.
+ * Whether the tab is in view; a hidden tab answers no read, as the browser
+ * may throttle, freeze or discard it, and the list read on its return makes
+ * up what it left.
+ * @returns True when it is.
+ */
+function tabVisible(): boolean {
+  return document.visibilityState !== 'hidden';
+}
+
+/**
+ * Read which conversations of this project are paused at a read, and answer
+ * each, if the tab is in view.
  * @param page - The page open now.
  */
 function answerListed(page: Opened): void {
+  if (!tabVisible()) return;
   void chatApi
     .running(page.projectId)
     .then((listed) => {
@@ -284,7 +299,8 @@ function answerListed(page: Opened): void {
 export const spaceReadWatcher = {
   /**
    * Open the watcher for the Project page, and answer each conversation the
-   * server lists as paused at a read.
+   * server lists as paused at a read, now if the tab is in view and otherwise
+   * once it is.
    * @param projectId - The project.
    * @param answerer - How the page reads Spaces.
    * @returns A close, for when the page goes.
@@ -302,10 +318,22 @@ export const spaceReadWatcher = {
     const onPageShow = (event: PageTransitionEvent): void => {
       if (event.persisted) answerListed(page);
     };
+    /**
+     * A tab back in view answers what waited while it was hidden. A frozen tab
+     * may resume still hidden, and one shown straight from frozen may fire
+     * `resume` and `pageshow` with no `visibilitychange`, so both are heard
+     * and the list is read only in view.
+     * @returns Nothing.
+     */
+    const onShown = (): void => answerListed(page);
     window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onShown);
+    document.addEventListener('resume', onShown);
     answerListed(page);
     return () => {
       window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('visibilitychange', onShown);
+      document.removeEventListener('resume', onShown);
       if (opened !== page) return;
       page.stop.abort();
       opened = null;
@@ -314,12 +342,13 @@ export const spaceReadWatcher = {
     };
   },
   /**
-   * Answer a conversation the server says paused at a read of Spaces.
+   * Answer a conversation the server says paused at a read of Spaces, if the
+   * tab is in view; a hidden one reads the list once back in view.
    * @param projectId - The project the message was relayed on.
    * @param conversationId - The conversation.
    */
   awaitingRead(projectId: string, conversationId: string): void {
-    if (opened?.projectId === projectId) void answer(opened, conversationId);
+    if (opened?.projectId === projectId && tabVisible()) void answer(opened, conversationId);
   },
   /**
    * Be told when an answer of this watcher resumed a turn, so the page showing
