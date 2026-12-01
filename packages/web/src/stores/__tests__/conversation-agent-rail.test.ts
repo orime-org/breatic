@@ -89,11 +89,12 @@ function row(id: string, sortOrder: number, over: Record<string, unknown> = {}):
  * Answer `/chat/open` with these rows, in the order given, landing on one.
  * @param rows - The first page, in sort order.
  * @param currentId - The conversation it lands on.
+ * @param hasMore - More rows follow the first page.
  */
-function opensWith(rows: Row[], currentId: string): void {
+function opensWith(rows: Row[], currentId: string, hasMore = false): void {
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations: rows,
-    hasMoreConversations: false,
+    hasMoreConversations: hasMore,
     current: { conversation: { ...rows.find((r) => r.id === currentId)!, agentModel: MODEL }, messages: [], hasMore: false },
   } as never);
 }
@@ -223,6 +224,47 @@ describe('moving an Agent', () => {
     expect(chatApi.moveConversation).toHaveBeenCalledWith('c-1', PROJECT, null);
   });
 
+  it('keeps the rows of later pages after a move and numbers the held rows as the server does', async () => {
+    opensWith([row('c-1', 0), row('c-2', 1)], 'c-1', true);
+    await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(chatApi.listConversations).mockResolvedValueOnce({ conversations: [row('c-3', 2)], hasMore: true } as never);
+    await conversationRuntime.loadMoreConversations(PROJECT);
+    vi.mocked(chatApi.moveConversation).mockResolvedValue(undefined);
+
+    await conversationRuntime.move(PROJECT, { id: 'c-3', beforeId: 'c-1' });
+
+    expect(railIds()).toEqual(['c-3', 'c-1', 'c-2']);
+    // The server renumbers the order 0..n-1 on a move, and the held rows are its top.
+    expect(['c-3', 'c-1', 'c-2'].map((id) => railRow(id)?.sortOrder)).toEqual([0, 1, 2]);
+    // Only the page the user scrolled to was read; the rail is not cut back to the first page.
+    expect(chatApi.listConversations).toHaveBeenCalledTimes(1);
+  });
+
+  it('places an Agent dropped below the last held row above the first Agent not yet loaded', async () => {
+    opensWith([row('c-1', 0), row('c-2', 1), row('c-3', 2)], 'c-1', true);
+    await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(chatApi.listConversations).mockResolvedValueOnce({ conversations: [row('c-4', 3)], hasMore: false } as never);
+    vi.mocked(chatApi.moveConversation).mockResolvedValue(undefined);
+
+    await conversationRuntime.move(PROJECT, { id: 'c-1', beforeId: null });
+
+    expect(vi.mocked(chatApi.listConversations).mock.calls[0]![1]).toEqual({ sortOrder: 2, id: 'c-3' });
+    expect(chatApi.moveConversation).toHaveBeenCalledWith('c-1', PROJECT, 'c-4');
+    expect(railIds()).toEqual(['c-2', 'c-3', 'c-1']);
+  });
+
+  it('puts an Agent dropped below the last held row back when the next Agent cannot be read', async () => {
+    opensWith([row('c-1', 0), row('c-2', 1), row('c-3', 2)], 'c-1', true);
+    await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(chatApi.listConversations).mockRejectedValueOnce(new Error('offline'));
+
+    await conversationRuntime.move(PROJECT, { id: 'c-1', beforeId: null }).catch(() => undefined);
+
+    expect(chatApi.moveConversation).not.toHaveBeenCalled();
+    expect(railIds()).toEqual(['c-1', 'c-2', 'c-3']);
+    expect(toastSpy.error).toHaveBeenCalledTimes(1);
+  });
+
   it('puts the order back and says so in a toast when the server refuses the move', async () => {
     opensWith([row('c-1', 0), row('c-2', 1), row('c-3', 2)], 'c-1');
     await conversationRuntime.ensureLoaded(PROJECT);
@@ -348,6 +390,19 @@ describe('creating an Agent', () => {
     expect(profileArg).not.toHaveProperty('avatarImage');
   });
 
+  it('shows the upload spinner on the new Agent while the picture chosen in the dialog uploads', async () => {
+    opensWith([row('c-1', 0)], 'c-1');
+    await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(chatApi.createConversation).mockResolvedValue({ ...row('c-new', -1), agentModel: MODEL } as never);
+    const upload = deferred<never>();
+    vi.mocked(uploadMedia).mockReturnValue(upload.promise);
+
+    await conversationRuntime.startNew(PROJECT, { avatarImage: new Blob(['png'], { type: 'image/png' }) });
+
+    expect(railRow('c-new')?.uploadingAvatar).toBe(true);
+    expect(useConversationRuntime.getState().conversations['c-new']?.profile.uploadingAvatar).toBe(true);
+  });
+
   it('uploads nothing when no picture was chosen', async () => {
     opensWith([row('c-1', 0)], 'c-1');
     await conversationRuntime.ensureLoaded(PROJECT);
@@ -364,8 +419,9 @@ describe('uploading an avatar', () => {
     opensWith([row('c-1', 0), row('c-2', 1)], 'c-1');
     await conversationRuntime.ensureLoaded(PROJECT);
     vi.mocked(uploadMedia).mockResolvedValue(undefined as never);
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [row('c-1', 0), row('c-2', 1, { avatar: { kind: 'image', url: 'https://cdn.example/a.png' } })],
+    vi.mocked(chatApi.readConversation).mockResolvedValue({
+      conversation: { ...row('c-2', 1, { avatar: { kind: 'image', url: 'https://cdn.example/a.png' } }), agentModel: MODEL },
+      messages: [],
       hasMore: false,
     } as never);
 
@@ -378,11 +434,30 @@ describe('uploading an avatar', () => {
       purpose: 'conversation_avatar',
     });
     // The server pointed the conversation at the picture when it registered;
-    // the rail reads it back and shows the picture.
+    // the rail reads that Agent back and shows the picture.
     await vi.waitFor(() => {
       expect(railRow('c-2')?.avatar).toEqual({ kind: 'image', url: 'https://cdn.example/a.png' });
     });
     expect(toastSpy.error).not.toHaveBeenCalled();
+  });
+
+  it('updates only the uploaded Agent, keeping the rows of later pages', async () => {
+    opensWith([row('c-1', 0), row('c-2', 1)], 'c-1', true);
+    await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(chatApi.listConversations).mockResolvedValueOnce({ conversations: [row('c-3', 2)], hasMore: false } as never);
+    await conversationRuntime.loadMoreConversations(PROJECT);
+    vi.mocked(uploadMedia).mockResolvedValue(undefined as never);
+    vi.mocked(chatApi.readConversation).mockResolvedValue({
+      conversation: { ...row('c-3', 2, { avatar: { kind: 'image', url: 'https://cdn.example/c3.png' } }), agentModel: MODEL },
+      messages: [],
+      hasMore: false,
+    } as never);
+
+    await conversationRuntime.uploadAvatar(PROJECT, 'c-3', new Blob(['png'], { type: 'image/png' }));
+
+    expect(railIds()).toEqual(['c-1', 'c-2', 'c-3']);
+    expect(railRow('c-3')).toMatchObject({ avatar: { kind: 'image', url: 'https://cdn.example/c3.png' }, uploadingAvatar: false });
+    expect(chatApi.listConversations).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the previous avatar and says so in a toast when the upload fails', async () => {

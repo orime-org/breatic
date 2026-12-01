@@ -1187,9 +1187,6 @@ async function startNew(projectId: string, agent: NewAgent = {}): Promise<boolea
       if (created === null) return false;
       if (visit.signal.aborted) return false;
       const made = created;
-      // The picture follows the conversation it names, the way a server's
-      // icon is uploaded once the server exists.
-      if (avatarImage !== undefined) void uploadAvatar(projectId, made.id, avatarImage);
       // A switch started before this press may still be out. It was asked for
       // first and will answer whenever it answers, but this is what the user
       // asked for last, so the row it creates is the one to land on -- and the
@@ -1215,8 +1212,15 @@ async function startNew(projectId: string, agent: NewAgent = {}): Promise<boolea
             ? { ...s.listHasMore, [projectId]: true }
             : s.listHasMore,
       }));
-      if (!stillAwaited(projectId, nav)) return true;
+      // The picture follows the conversation it names, the way a server's
+      // icon is uploaded once the server exists; its spinner needs the row
+      // and the held conversation to be there first.
+      if (!stillAwaited(projectId, nav)) {
+        if (avatarImage !== undefined) void uploadAvatar(projectId, made.id, avatarImage);
+        return true;
+      }
       adoptConversation(projectId, { conversation: made, messages: [], hasMore: false });
+      if (avatarImage !== undefined) void uploadAvatar(projectId, made.id, avatarImage);
       landed = true;
       return true;
     } catch (err) {
@@ -1571,7 +1575,7 @@ async function updateProfile(projectId: string, conversationId: string, patch: A
 /**
  * Upload a cropped picture as an Agent's avatar (inner#2250). The avatar
  * shows a spinner meanwhile; the server points the conversation at the
- * picture when the upload registers, and the list is read again to show it.
+ * picture when the upload registers, and that Agent is read again to show it.
  * A failure leaves the avatar as it was and says so in a toast.
  * @param projectId - The project the conversation is in.
  * @param conversationId - The conversation.
@@ -1585,8 +1589,9 @@ async function uploadAvatar(projectId: string, conversationId: string, picture: 
     const file = new File([picture], `avatar.${picture.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: picture.type });
     await uploadMedia(file, { projectId, conversationId, purpose: 'conversation_avatar' });
     if (visit.signal.aborted) return;
-    patchRow(projectId, conversationId, { uploadingAvatar: false });
-    await reloadConversationList(projectId);
+    const { conversation: saved } = await chatApi.readConversation(conversationId);
+    if (visit.signal.aborted) return;
+    patchRow(projectId, conversationId, { ...profileOf(saved), uploadingAvatar: false });
   } catch (err) {
     if (visit.signal.aborted) return;
     patchRow(projectId, conversationId, { uploadingAvatar: false });
@@ -1631,12 +1636,24 @@ async function move(projectId: string, { id, beforeId }: { id: string; beforeId:
   const visit = currentVisit(projectId);
   useStore.setState((s) => ({ listByProject: { ...s.listByProject, [projectId]: moved } }));
   try {
-    await chatApi.moveConversation(id, projectId, beforeId);
+    // Below the last held row is above the first row not loaded yet; the
+    // server reads a null neighbour as the end of every Agent the user has.
+    let above = beforeId;
+    const last = held[held.length - 1];
+    if (above === null && useStore.getState().listHasMore[projectId] && last !== undefined) {
+      const next = await chatApi.listConversations(projectId, { sortOrder: last.sortOrder, id: last.id }, visit.signal);
+      if (visit.signal.aborted) return;
+      above = next.conversations[0]?.id ?? null;
+    }
+    await chatApi.moveConversation(id, projectId, above);
     if (visit.signal.aborted) return;
-    // The server renumbers the whole order on a move, so the held rows' orders
-    // no longer name where the next page starts; a list that pages on reads
-    // its first page again.
-    if (useStore.getState().listHasMore[projectId]) await reloadConversationList(projectId);
+    // The server renumbers the whole order 0..n-1 on a move, and the held rows
+    // are its top, so their place in the rail is their order: the next page's
+    // cursor stays right.
+    useStore.setState((s) => {
+      const rail = s.listByProject[projectId];
+      return rail === undefined ? s : { listByProject: { ...s.listByProject, [projectId]: rail.map((c, at) => ({ ...c, sortOrder: at })) } };
+    });
   } catch {
     if (visit.signal.aborted) return;
     useStore.setState((s) => {
