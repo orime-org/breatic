@@ -159,7 +159,7 @@ export function HoverPreview({
   const player = React.useRef<MediaPlayerHandle>(null);
   // A press on the trigger lands outside the card, which the card would read as leaving it: it would close, and open
   // again under the pointer still on the trigger.
-  const trigger = React.useRef<HTMLElement>(null);
+  const trigger = React.useRef<HTMLAnchorElement>(null);
   const fullscreenLayer = useMediaFullscreen({
     name: alt,
     currentSrc: src,
