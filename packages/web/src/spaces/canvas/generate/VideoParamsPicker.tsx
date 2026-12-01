@@ -163,7 +163,7 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
  * order, the current ratio, resolution and duration, the Shots choice unless
  * it is Single shot, the sound switch while it is on, and the model's own
  * controls; it opens a popover with the first three as identically-shaped
- * option rows, then the Shots row with the held choice's hint where the model
+ * option rows, then the Shots row, with Multi-shot's hint while it is held, where the model
  * takes shots in the mode, followed by the sound switch and the controls only
  * this model has.
  *

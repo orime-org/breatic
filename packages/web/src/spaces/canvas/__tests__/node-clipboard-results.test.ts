@@ -5,8 +5,7 @@
  * Copying a node that holds several results (inner#2037, design 4.3).
  *
  * The done results and which one is selected are content and go with the
- * copy; a failed cell is the run's state, like `errorMessage`, and the split
- * mark belongs to the original's split, so neither is copied.
+ * copy; a failed cell is the run's state, like `errorMessage`, so it is not copied.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';

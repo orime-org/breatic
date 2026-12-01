@@ -1384,8 +1384,8 @@ describe('VideoGeneratePanelContainer', () => {
     });
 
     it('prices the run with the image the prompt @-mentions, as the submit sends it (inner#1953)', async () => {
-      // A charged step on a mentioned image (a description of it) shows in the estimate only if the
-      // estimate is asked with the images the run will send.
+      // The estimate is asked with the images the run will send, so a price that depends on the
+      // references matches what the submit is charged.
       await openRefPanel(['ref-b']);
       await waitFor(() => expect(estimated.at(-1)?.params.images).toEqual(['https://cdn/b.png']));
     });

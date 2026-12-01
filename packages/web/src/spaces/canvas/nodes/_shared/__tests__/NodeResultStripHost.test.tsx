@@ -95,10 +95,9 @@ describe('NodeResultStripHost', () => {
     await vi.waitFor(() => expect(showSplitGroup).toHaveBeenCalledExactlyOnceWith('orig', GROUP));
   });
 
-  it('splits again on every press, the button never giving way to a done mark', async () => {
+  it('splits again on every press', async () => {
     splitNodeResults.mockReturnValue(GROUP);
-    // A node an earlier split left a mark on reads the same as any other.
-    const showSplitGroup = mount({ results: TWO, selectedResult: 0, resultsSplit: true });
+    const showSplitGroup = mount({ results: TWO, selectedResult: 0 });
     const button = screen.getByTestId('node-result-split');
 
     fireEvent.click(button);

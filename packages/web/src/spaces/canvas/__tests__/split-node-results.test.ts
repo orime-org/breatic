@@ -229,7 +229,7 @@ describe('splitNodeResults — a sound node (music and sound effects)', () => {
   });
 });
 
-describe('splitNodeResults — group, edges and mark', () => {
+describe('splitNodeResults — group and edges', () => {
   it('puts the new nodes in one group named SPLIT-<name> and wires the original to each', () => {
     const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
 
@@ -273,7 +273,6 @@ describe('splitNodeResults — group, edges and mark', () => {
     splitNodeResults(PID, SID, 'orig', 'u2');
 
     const data = originalData(doc);
-    expect(data.has('resultsSplit')).toBe(false);
     expect(data.get('results')).toEqual(results);
     expect(data.get('content')).toBe('https://assets.example.test/r0.png');
     expect(data.get('selectedResult')).toBe(0);
@@ -337,14 +336,6 @@ describe('splitNodeResults — splitting again', () => {
     expect(members(first!.id).filter((id) => members(second!.id).includes(id))).toEqual([]);
     const targets = [...doc.getMap<Y.Map<unknown>>('edgesMap').values()].map((edge) => edge.get('target') as string);
     expect(targets.sort()).toEqual([...members(first!.id), ...members(second!.id)].sort());
-  });
-
-  it('splits a node an earlier split marked, as any other', () => {
-    const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
-    originalData(doc).set('resultsSplit', true);
-
-    expect(splitNodeResults(PID, SID, 'orig', 'u2')).toBeDefined();
-    expect(splitByContent(doc).size).toBe(2);
   });
 
   it('puts the next group right of a group the user moved away from, whichever is further right', () => {

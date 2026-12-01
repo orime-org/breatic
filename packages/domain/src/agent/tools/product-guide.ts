@@ -935,9 +935,9 @@ export function renderProductGuide(): string {
       "below the node, one per result (a sound shows a music note), a failed one marked and saying why when pointed " +
       "at; pointing at one shows it larger, a video or sound playable there, and clicking one puts that result on the " +
       "node, which is also what connected nodes then use. The row is not drawn while the canvas is zoomed out too far " +
-      "to click it. With two or more results, the last " +
-      `square in the row, whose tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with the number of ` +
-      "results, puts each result in a node of its own to the right, named such as SPLIT-1- and the node's name, in one " +
+      "to click it. With two or more results that succeeded, the last " +
+      `square in the row, whose tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with the number that ` +
+      "succeeded, puts each successful result in a node of its own to the right, named such as SPLIT-1- and the node's name, in one " +
       "new group named SPLIT- and the node's name, with a line from the node to " +
       "each. It can be pressed again at any time, each press making another such group further right, so a split " +
       "whose group was deleted can be made again. The row hides while a panel is open on the node and comes back " +
@@ -1183,7 +1183,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.duration"))}, shown where the model takes shots in the mode: ` +
       "text to video, image to video and reference to video on the models that take shots, never in first-last frame, " +
       `image animation or talking head. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))} ` +
-      `and ${quoted(t("canvas.generatePanel.storyboard.multi"))}, with the picked one's description under the row; the settings ` +
+      `and ${quoted(t("canvas.generatePanel.storyboard.multi"))}, with Multi-shot's description under the row while it is picked; the settings ` +
       `pill adds the picked one's name (16:9 · 720p · 8s · ${t("canvas.generatePanel.storyboard.multi")}) while it is not ` +
       `${quoted(t("canvas.generatePanel.storyboard.single"))}, which sends the prompt box as one shot. ` +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} (${t("canvas.generatePanel.storyboard.multiHint")}): ` +
@@ -1214,7 +1214,7 @@ export function renderProductGuide(): string {
       "An image-to-video model also shows its first frame slot here, and a reference model takes the nodes the " +
       "shots mention. The run sends the shots and the nodes mentioned in them. Picking " +
       `${quoted(t("canvas.generatePanel.storyboard.single"))} brings the prompt box back with its words, and the ` +
-      "shots are kept for next time; a mode or model that takes no shots hides the pill and the shots, and one " +
+      "shots are kept for next time; a mode or model that takes no shots hides the Shots row and the shots, and one " +
       "that takes them shows them again.",
     `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. Here only a ` +
       "connected text node can be mentioned; a connected sound, video or picture shows as a faded chip; these go in " +

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The result counts a canvas image or video generation may ask for in one task
+ * The result counts a canvas image, video, music or sound-effect generation may ask for in one task
  * (inner#2037): the panel, the submit schema, the estimate and the Agent's
  * proposal check all read this one list, so it is exported from the main entry.
  */

@@ -4,7 +4,7 @@
 /**
  * The video panel's Shots choices are value names (what was picked), which stay
  * English in every locale (packages/web/AGENTS.md#product-terms-are-never-translated); the
- * hints under them say what a choice does and are translated.
+ * hint under Multi-shot says what it does and is translated.
  */
 
 import { describe, expect, it } from 'vitest';
