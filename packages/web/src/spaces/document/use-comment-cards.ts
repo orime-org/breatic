@@ -84,7 +84,6 @@ export interface CommentCards {
 const NO_CARDS: CommentCards = { unresolved: [], resolved: [] };
 
 
-
 /**
  * Reads one comment into what its entry shows.
  * @param comment - The comment.
