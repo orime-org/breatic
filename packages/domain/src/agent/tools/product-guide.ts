@@ -1087,9 +1087,10 @@ export function renderProductGuide(): string {
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
       "and folds the open one. The style box is the open one when the panel opens.",
     "The bottom row, left to right: the mode, named in English on every screen (for example Text to Image); the " +
-      "model's maker icon and name; a pill showing the current settings (for example 1k · 1:1 · Medium, or " +
+      "model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · Medium, or " +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
-      "when there is nothing to list yet); then at the right end the credit " +
+      "when there is nothing to list yet; when the model's name or the pill is cut short, hovering it shows the " +
+      "whole name or every setting); then at the right end the credit " +
       "estimate, a star with a number that may read ≥ or ≤ a number, or so much per 1K characters, and is missing " +
       "when no estimate is available; and the round button with an upward arrow. On the picture panel a model " +
       `with no settings shows the pill as ${quoted(t("canvas.generatePanel.imageParams"))}; on the video and ` +
