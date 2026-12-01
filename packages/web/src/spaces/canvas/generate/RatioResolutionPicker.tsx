@@ -25,7 +25,7 @@ import {
   type ParamOption,
 } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { paramValues } from '@breatic/shared';
-import { PARAMS_PILL_CLASS } from '@web/spaces/canvas/generate/generate-tools';
+import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate-tools';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { modelControls, optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
@@ -145,25 +145,27 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
   );
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          type='button'
-          variant={null}
-          size={null}
-          data-testid='generate-ratio-trigger'
-          className={PARAMS_PILL_CLASS}
-        >
-          {/* truncate: catalog aspect_ratio/resolution values carry no length
-              cap at the sanitize boundary — unbounded, a verbose value would
-              stretch the panel footer row (same class as the ModelPicker
-              display_name fix). */}
-          <span className='truncate'>{label}</span>
-          <ChevronDown
-            className='h-3.5 w-3.5 shrink-0 opacity-60'
-            aria-hidden='true'
-          />
-        </Button>
-      </PopoverTrigger>
+      <ToolTip tip={label}>
+        <PopoverTrigger asChild>
+          <Button
+            type='button'
+            variant={null}
+            size={null}
+            data-testid='generate-ratio-trigger'
+            className={PARAMS_PILL_CLASS}
+          >
+            {/* truncate: catalog aspect_ratio/resolution values carry no length
+                cap at the sanitize boundary — unbounded, a verbose value would
+                stretch the panel footer row (same class as the ModelPicker
+                display_name fix). */}
+            <span className='truncate'>{label}</span>
+            <ChevronDown
+              className='h-3.5 w-3.5 shrink-0 opacity-60'
+              aria-hidden='true'
+            />
+          </Button>
+        </PopoverTrigger>
+      </ToolTip>
       <PopoverContent
         ref={firstPanelRef}
         side='top'

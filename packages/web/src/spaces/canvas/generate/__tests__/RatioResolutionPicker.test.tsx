@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
 
 import { RatioResolutionPicker } from '@web/spaces/canvas/generate/RatioResolutionPicker';
+import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { resolveParamsForModel } from '@web/spaces/canvas/generate/model-params';
 import { expectAriaCurrentChosenFill } from '@web/test-utils/selection-fill';
 
@@ -124,6 +125,12 @@ describe('RatioResolutionPicker — ratio + resolution from the current model pa
     fireEvent.click(screen.getByTestId('generate-resolution-option-4k'));
     // The label is what reads on screen; the value sent stays the catalog's.
     expect(onChange).toHaveBeenCalledWith({ resolution: '4k' });
+  });
+
+  it('reads the whole summary on hover, where the pill cuts it short', async () => {
+    render(<RatioResolutionPicker mode='t2i' model={FULL} value={{ aspect_ratio: '16:9', resolution: '2K' }} onChange={() => {}} />);
+    fireEvent.pointerMove(screen.getByTestId('generate-ratio-trigger'), { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('2K · 16:9');
   });
 
   it('picking a resolution fires onChange with the resolution', () => {

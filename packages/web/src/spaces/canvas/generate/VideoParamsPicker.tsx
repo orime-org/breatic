@@ -18,7 +18,7 @@ import {
   ParamOptionGroup,
   type ParamOption,
 } from '@web/spaces/canvas/generate/ParamOptionGroup';
-import { PARAMS_PILL_CLASS } from '@web/spaces/canvas/generate/generate-tools';
+import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate-tools';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { paramValues } from '@breatic/shared';
 import { modelControls } from '@web/spaces/canvas/generate/model-controls';
@@ -278,25 +278,27 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type='button'
-          variant={null}
-          size={null}
-          data-testid='generate-video-params-trigger'
-          // shrink-0: a full settings row must not squeeze the pill down to its
-          // chevron; the label truncates inside the pill's own max width.
-          className={cn(PARAMS_PILL_CLASS, 'shrink-0')}
-        >
-          {/* truncate: catalog values carry no length cap at the sanitize
-              boundary — unbounded, a verbose value would stretch the footer. */}
-          <span className='truncate'>{label}</span>
-          <ChevronDown
-            className='h-3.5 w-3.5 shrink-0 opacity-60'
-            aria-hidden='true'
-          />
-        </Button>
-      </PopoverTrigger>
+      <ToolTip tip={label}>
+        <PopoverTrigger asChild>
+          <Button
+            type='button'
+            variant={null}
+            size={null}
+            data-testid='generate-video-params-trigger'
+            // shrink-0: a full settings row must not squeeze the pill down to its
+            // chevron; the label truncates inside the pill's own max width.
+            className={cn(PARAMS_PILL_CLASS, 'shrink-0')}
+          >
+            {/* truncate: catalog values carry no length cap at the sanitize
+                boundary — unbounded, a verbose value would stretch the footer. */}
+            <span className='truncate'>{label}</span>
+            <ChevronDown
+              className='h-3.5 w-3.5 shrink-0 opacity-60'
+              aria-hidden='true'
+            />
+          </Button>
+        </PopoverTrigger>
+      </ToolTip>
       <PopoverContent
         side='top'
         align='center'

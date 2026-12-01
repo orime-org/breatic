@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
 
 import { VideoParamsPicker } from '@web/spaces/canvas/generate/VideoParamsPicker';
+import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { resolveParamsForModel } from '@web/spaces/canvas/generate/model-params';
 
 /**
@@ -156,6 +157,13 @@ describe('VideoParamsPicker', () => {
     expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('16:9 · 4K · 6s');
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     expect(screen.getByTestId('generate-video-resolution-option-4k')).toHaveTextContent(/^4K$/);
+  });
+
+  it('reads the whole summary on hover, where the pill cuts it short', async () => {
+    const own = model({ ...FULL.params, dynamic_range: { description: '', label: 'Dynamic range', values: ['sdr', 'hdr'], default: 'sdr', fill: 'panel', value_labels: { sdr: 'SDR', hdr: 'HDR' } } });
+    render(<VideoParamsPicker mode='t2v' model={own} params={{ aspect_ratio: '16:9', resolution: '720p', duration: 6, dynamic_range: 'hdr' }} onChange={() => {}} />);
+    fireEvent.pointerMove(screen.getByTestId('generate-video-params-trigger'), { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('16:9 · 720p · 6s · HDR');
   });
 
   it('holds back totals below one second per shot (#2218)', () => {
