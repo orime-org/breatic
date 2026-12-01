@@ -180,11 +180,11 @@ describe("POST /canvas/runs", () => {
     const key = crypto.randomUUID();
     expect((await runChain(chain, key)).status).toBe(201);
     expect((await runChain(chain, key)).status).toBe(201);
-    const [{ rows }] = await sql<{ rows: string }[]>`select count(*)::text as rows from node_tasks where node_id in (${chain.nodeA}, ${chain.nodeB})`;
-    expect(rows).toBe("2");
-    const [{ holds }] = await sql<{ holds: string }[]>`
+    const [written] = await sql<{ rows: string }[]>`select count(*)::text as rows from node_tasks where node_id in (${chain.nodeA}, ${chain.nodeB})`;
+    expect(written?.rows).toBe("2");
+    const [held] = await sql<{ holds: string }[]>`
       select count(*)::text as holds from credit_holds h join node_tasks n on n.task_id::text = h.reference_id::text where n.node_id in (${chain.nodeA}, ${chain.nodeB})`;
-    expect(holds).toBe("1");
+    expect(held?.holds).toBe("1");
   });
 
   it("runs a card again as a new run on a new press", async () => {
@@ -236,8 +236,8 @@ describe("releasing a waiting step", () => {
     const b = await stepOn(chain.nodeB);
     const outcomes = await Promise.all([runStepService.takeRunStep(b.taskId), runStepService.takeRunStep(b.taskId)]);
     expect(outcomes.map((one) => one.outcome).sort()).toEqual(["admitted", "nothing"]);
-    const [{ holds }] = await sql<{ holds: string }[]>`select count(*)::text as holds from credit_holds where reference_id = ${b.taskId}`;
-    expect(holds).toBe("1");
+    const [held] = await sql<{ holds: string }[]>`select count(*)::text as holds from credit_holds where reference_id = ${b.taskId}`;
+    expect(held?.holds).toBe("1");
   });
 
   it("ends it with upstream_failed when a step it waits on failed, holding nothing", async () => {
