@@ -616,6 +616,7 @@
         "pickEmoji": "Pick an emoji",
         "random": "Random",
         "upload": "Upload picture",
+        "change": "Change",
         "reset": "Reset to default",
         "uploadFailed": "The avatar was not updated. Try again."
       },

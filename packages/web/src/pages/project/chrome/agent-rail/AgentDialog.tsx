@@ -170,6 +170,15 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
                 <PopoverTrigger asChild>
                   <Button type='button' variant={null} size={null} data-testid='dialog-avatar' className='group/avatar relative rounded-full'>
                     <AgentAvatar avatar={preview} name={name} color={editing?.avatarColor ?? color} size='xl' uploading={editing?.uploadingAvatar} />
+                    {/* Black over a picture reads the same in both themes, as the
+                        upload spinner's dimming does. */}
+                    <span
+                      data-testid='dialog-avatar-hover'
+                      aria-hidden
+                      className='absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-xs text-white opacity-0 transition-opacity group-hover/avatar:opacity-100'
+                    >
+                      {t('chat.agent.avatar.change')}
+                    </span>
                     {/* Always shown, so the avatar reads as something to change. */}
                     <span
                       data-testid='dialog-avatar-edit'

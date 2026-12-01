@@ -595,7 +595,7 @@ describe('creating an Agent', () => {
   it.each([
     ['create', 'rail-new'],
     ['edit', 'rail-menu-edit'],
-  ] as const)('marks the avatar in the %s dialog as changeable with a pencil on its corner', async (_mode, open) => {
+  ] as const)('marks the avatar in the %s dialog as changeable with a pencil on its corner and a hover cover', async (_mode, open) => {
     const user = userEvent.setup();
     opensWith(FIVE, 'c-1');
     await openRail();
@@ -605,6 +605,8 @@ describe('creating an Agent', () => {
 
     const avatar = within(dialog()).getByTestId('dialog-avatar');
     expect(within(avatar).getByTestId('dialog-avatar-edit')).toBeInTheDocument();
+    // The demo's hover cover: dimmed, with the word to change it.
+    expect(within(avatar).getByTestId('dialog-avatar-hover')).toHaveTextContent(t('chat.agent.avatar.change'));
 
     await user.click(within(avatar).getByTestId('dialog-avatar-edit'));
     expect(await screen.findByTestId('avatar-picker')).toBeInTheDocument();

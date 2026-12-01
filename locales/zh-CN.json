@@ -616,6 +616,7 @@
         "pickEmoji": "选一个表情",
         "random": "随机换一个",
         "upload": "上传图片",
+        "change": "更换",
         "reset": "恢复默认",
         "uploadFailed": "头像没有更新，请重试"
       },

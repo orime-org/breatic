@@ -455,8 +455,9 @@ export function renderProductGuide(): string {
       "memory, and only the user who made it sees it. A narrow column of round avatars runs down the panel's " +
       "left edge, one per Agent, in the order the user arranges. At its top a plus sign (hovering it shows " +
       `${quoted(t("chat.agent.new"))}) opens the dialog of that name: a name, which can stay empty until the ` +
-      "first message names the Agent; an avatar with a small pencil at its bottom right, which opens the avatar " +
-      "choices when clicked; and a role, picked from five templates, " +
+      "first message names the Agent; an avatar with a small pencil at its bottom right, which dims on hover and " +
+      `shows ${quoted(t("chat.agent.avatar.change"))}, and opens the avatar choices when clicked; and a role, ` +
+      "picked from five templates, " +
       `${quoted(t("chat.agent.role.general"))}, ${quoted(t("chat.agent.role.screenwriter"))}, ` +
       `${quoted(t("chat.agent.role.director"))}, ${quoted(t("chat.agent.role.art_director"))} and ` +
       `${quoted(t("chat.agent.role.storyboard_artist"))}, each card with a line on what that role is good at. ` +
