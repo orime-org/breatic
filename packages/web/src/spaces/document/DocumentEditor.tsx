@@ -636,7 +636,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     <DocumentMediaPicker files={readOnly ? null : files}>
       {/* The AI output dialog, reached from the bubble bar's AI menu
           (inner#1860). */}
-      <DocumentAiDialog editor={handle.editor} viewport={viewport} scope={scope}>
+      <DocumentAiDialog editor={handle.editor} viewport={viewport}>
         {chrome}
       </DocumentAiDialog>
     </DocumentMediaPicker>

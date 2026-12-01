@@ -14,20 +14,7 @@
  * can never reach the dialog.
  */
 
-import type { TextToolLanguage, TextToolTone, TextToolRunSummary } from '@breatic/shared';
-
-/**
- * Restore the original display command without creating a new request.
- * @param run - The run's stored safe choices.
- * @returns Its display command.
- */
-export function commandOfTextToolRun(run: TextToolRunSummary): AiCommand {
-  if (run.tool === 'polish') return { id: 'refine' };
-  if (run.tool === 'expand' || run.tool === 'shorten') return { id: run.tool };
-  if (run.tool === 'translate') return { id: 'translate', language: run.options.language ?? 'en' };
-  if (run.tool === 'rewrite') return { id: 'tone', style: run.options.style ?? 'professional' };
-  return { id: 'custom' };
-}
+import type { TextToolLanguage, TextToolTone } from '@breatic/shared';
 
 /** A command the AI menu runs. */
 export type AiCommand =
@@ -48,14 +35,11 @@ export interface AiSession {
   readonly instructions: string | null;
   /** The number of the session's current request, growing across sessions. */
   readonly seq: number;
-  /** A durable result is read only until a current target is explicitly chosen. */
-  readonly runId?: string;
 }
 
 /** What reaches the session: the user's presses, the stream, the body. */
 export type AiSessionEvent =
   | { readonly type: 'open'; readonly command: AiCommand }
-  | { readonly type: 'restoreResult'; readonly runId: string; readonly command: AiCommand; readonly terminal: 'completed' | 'failed' | 'aborted'; readonly result: string }
   | { readonly type: 'submit'; readonly instructions: string }
   | { readonly type: 'delta'; readonly seq: number; readonly text: string }
   | { readonly type: 'done'; readonly seq: number }
@@ -156,19 +140,6 @@ function written(session: AiSession, event: AiSessionEvent & { type: 'insert' | 
  */
 export function reduceAiSession(session: AiSession | null, event: AiSessionEvent): AiStep {
   if (event.type === 'open') return open(session, event.command);
-  if (event.type === 'restoreResult') {
-    return {
-      session: {
-        state: event.terminal === 'completed' ? 'done' : event.terminal === 'aborted' ? 'stopped' : 'failed',
-        command: event.command,
-        result: event.terminal === 'failed' ? '' : event.result,
-        instructions: null,
-        runId: event.runId,
-        seq: (session?.seq ?? 0) + 1,
-      },
-      effects: session?.state === 'streaming' ? [{ kind: 'abort', seq: session.seq }] : [],
-    };
-  }
   if (session === null || session.state === 'closed') return unchanged(session);
   const { state } = session;
   const finished = state === 'stopped' || state === 'done';
@@ -184,7 +155,7 @@ export function reduceAiSession(session: AiSession | null, event: AiSessionEvent
         ? { session: { ...session, state: 'stopped' }, effects: [{ kind: 'abort', seq: session.seq }] }
         : unchanged(session);
     case 'retry':
-      return session.runId === undefined && (finished || state === 'failed') ? request(session, session.instructions) : unchanged(session);
+      return finished || state === 'failed' ? request(session, session.instructions) : unchanged(session);
     case 'insert':
     case 'replace':
       return finished ? written(session, event) : unchanged(session);
@@ -222,7 +193,6 @@ export interface AiButtonInputs {
   /** Whether replace can be written over the original words (`aiCoverIn` is not null). */
   readonly replaceable: boolean;
   readonly insertBlockPresent: boolean;
-  readonly recovery?: boolean;
 }
 
 /**
@@ -233,10 +203,9 @@ export interface AiButtonInputs {
  * @param inputs.revealed - Whether all of the result is on screen.
  * @param inputs.replaceable - Whether replace can be written (`aiCoverIn` is not null).
  * @param inputs.insertBlockPresent - Whether the insert block is in the body.
- * @param inputs.recovery - Whether the result came from a saved run.
  * @returns The buttons.
  */
-export function aiDialogButtons({ state, resultEmpty, revealed, replaceable, insertBlockPresent, recovery = false }: AiButtonInputs): AiDialogButtons {
+export function aiDialogButtons({ state, resultEmpty, revealed, replaceable, insertBlockPresent }: AiButtonInputs): AiDialogButtons {
   const finished = state === 'stopped' || state === 'done';
   const writable = finished && !resultEmpty && revealed;
   // The block gone says more than the words gone: neither can be written.
@@ -245,7 +214,7 @@ export function aiDialogButtons({ state, resultEmpty, revealed, replaceable, ins
     // An answer the server has finished can still be being written on
     // screen; until it is all shown, that is still the output, and stop applies.
     stop: state === 'streaming' || (finished && !revealed),
-    retry: !recovery && ((finished && revealed) || state === 'failed'),
+    retry: (finished && revealed) || state === 'failed',
     insert: writable ? { disabled: !insertBlockPresent, reason: insertBlockPresent ? null : 'insertBlockGone' } : null,
     replace: writable ? { disabled: !replaceable, reason: replaceReason } : null,
   };

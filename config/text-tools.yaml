@@ -38,5 +38,3 @@ extract_context_chars: 800
 # question and stops on anything but Y. 0 asks no follow-up.
 extract_max_gleanings: 2
 
-# Current-person result metadata returned by one read.
-runs_page_size: 25

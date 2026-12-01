@@ -43,7 +43,7 @@ import { RotateCcw, Sparkles, Square, X } from 'lucide-react';
 import { useSmoothText } from 'use-smooth-text';
 import * as Y from 'yjs';
 
-import { documentBodyFragment, encodeTaskFailure, TEXT_TOOL_INSTRUCTIONS_MAX, type TextToolRunDetail } from '@breatic/shared';
+import { documentBodyFragment, encodeTaskFailure, TEXT_TOOL_INSTRUCTIONS_MAX } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { WaitingDot } from '@web/components/WaitingDot';
@@ -71,7 +71,6 @@ import { aiCapture, aiContextOf } from '@web/spaces/document/document-ai-launch'
 import { aiCoverIn, aiRangeIn, DOCUMENT_AI_RANGE, onAiEscape } from '@web/spaces/document/document-ai-range';
 import {
   aiDialogButtons,
-  commandOfTextToolRun,
   reduceAiSession,
   type AiButtonReason,
   type AiCommand,
@@ -96,9 +95,6 @@ import { mediaUrlsOf, ourMediaPrefix, ourMediaPrefixReady, withMediaUrls } from 
 import { inPlaceOf } from '@web/spaces/document/document-preview-styles';
 import { frameStaticTable } from '@web/spaces/document/document-table-nodes';
 import { onEditorSettled, useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
-import type { DocumentScope } from '@web/data/api/documents';
-import { useDocumentTextResults } from '@web/spaces/document/use-document-text-results';
-import { useTextResults } from '@web/features/text-results/text-results-context';
 
 /** How often, at most, the preview parses the result while it streams. */
 const PREVIEW_THROTTLE_MS = 80;
@@ -125,7 +121,7 @@ interface Opened {
   /** Counts openings, so each gets a panel of its own. */
   readonly key: number;
   /** What every request of the session sends besides its command. */
-  readonly base: { readonly project_id: string; readonly space_id: string; readonly selection: string; readonly document: string };
+  readonly base: { readonly project_id: string; readonly selection: string; readonly document: string };
   /** The block a result is inserted under. */
   readonly insertBlockId: string;
   /** The point a select-all pinned the panel to, in viewport coordinates. */
@@ -190,7 +186,6 @@ interface DocumentAiDialogProps {
   viewport: HTMLElement | null;
   /** The editor's chrome, where the bubble bar reaches the launcher. */
   children: React.ReactNode;
-  scope?: DocumentScope | null;
 }
 
 /**
@@ -199,16 +194,13 @@ interface DocumentAiDialogProps {
  * @param props.editor - The document editor.
  * @param props.viewport - The body's scroller viewport.
  * @param props.children - The editor's chrome.
- * @param props.scope - The original Project and Document source IDs.
  * @returns The chrome, with the dialog when one is open.
  */
-export function DocumentAiDialog({ editor, viewport, children, scope = null }: DocumentAiDialogProps): React.JSX.Element {
+export function DocumentAiDialog({ editor, viewport, children }: DocumentAiDialogProps): React.JSX.Element {
   const t = useTranslation();
   const keyWords = useKeyFailureWords();
   const projectId = useDocumentProjectId();
   const { writeAccess } = useSpaceConnection();
-  const records = useTextResults();
-  const clearSavedTarget = records?.clearTarget;
   const writeAccessRef = React.useRef(writeAccess);
   writeAccessRef.current = writeAccess;
 
@@ -248,14 +240,6 @@ export function DocumentAiDialog({ editor, viewport, children, scope = null }: D
       perform.current(effect, dispatch);
     });
   }, []);
-  /** Use the restoration event to stop any old transient stream before binding a new result. */
-  const prepareRecovery = React.useCallback((run: TextToolRunDetail): void => {
-    if (run.status === 'running') return;
-    dispatch({ type: 'restoreResult', runId: run.id, command: commandOfTextToolRun(run), terminal: run.status, result: run.result });
-    openedRef.current = null; setOpened(null);
-    endsWithEditor.current?.(); endsWithEditor.current = null;
-  }, [dispatch]);
-  useDocumentTextResults(editor, scope, viewport !== null, writeAccess, prepareRecovery);
 
   /**
    * Reports how a write ended.
@@ -284,7 +268,6 @@ export function DocumentAiDialog({ editor, viewport, children, scope = null }: D
           onEvent: (event) => {
             if (event.type === 'text_delta') send({ type: 'delta', seq, text: event.text });
             else if (event.type === 'done') send({ type: 'done', seq });
-            else if (event.type === 'aborted') send({ type: 'stop' });
             else if (event.type === 'error') {
               // A failure of the payer's own key names the key, the upstream and why, as a canvas task does (inner#1953).
               const keyFailure = event.keyFailure;
@@ -344,8 +327,7 @@ export function DocumentAiDialog({ editor, viewport, children, scope = null }: D
   };
 
   const launch = React.useCallback<AiLaunch>((command, opener) => {
-    if (projectId === null || scope === null) return;
-    clearSavedTarget?.();
+    if (projectId === null) return;
     const pending = (configRequest.current ??= textToolsApi.config());
     void pending.then((config) => {
       const view = viewOf(editor);
@@ -364,7 +346,7 @@ export function DocumentAiDialog({ editor, viewport, children, scope = null }: D
       openings.current += 1;
       const next: Opened = {
         key: openings.current,
-        base: { project_id: projectId, space_id: scope.spaceId, selection: sent, document: aiContextOf(editor, config.contextMaxChars) },
+        base: { project_id: projectId, selection: sent, document: aiContextOf(editor, config.contextMaxChars) },
         revealCharsPerSecond: config.revealCharsPerSecond,
         insertBlockId: captured.insertId,
         frozen: bar === null ? null : { x: bar.left, y: bar.bottom },
@@ -388,7 +370,7 @@ export function DocumentAiDialog({ editor, viewport, children, scope = null }: D
       configRequest.current = null;
       toast.error(t('server.text_tool.failed'));
     });
-  }, [dispatch, editor, projectId, scope, clearSavedTarget, t]);
+  }, [dispatch, editor, projectId, t]);
 
   // The original range is the dialog's for as long as it is open.
   const state = session?.state ?? null;
@@ -960,7 +942,7 @@ function Preview({
   scroll,
   openingKey,
 }: {
-  editor: ViewedEditor | null;
+  editor: ViewedEditor;
   ourPrefix: string | null;
   insertBlockId: string;
   text: string;
@@ -995,7 +977,7 @@ function Preview({
     const parse = (): void => {
       timer.current = null;
       const shown = latest.current;
-      const read = aiAnswer(parser, (editor ?? parser).prosemirrorState, shown, ourPrefix, insertBlockId);
+      const read = aiAnswer(parser, editor.prosemirrorState, shown, ourPrefix, insertBlockId);
       const blocks = read.preview;
       const next = blocks.length === 0 ? '' : parser.blocksToFullHTML(blocks as never);
       // Every parse gives the blocks new ids, so a body change elsewhere (a
@@ -1008,7 +990,7 @@ function Preview({
       parse();
       // The first block's format and a cell's unfolding follow the range: read
       // again after the body's changes, at most once per interval.
-      return editor?.onChange(() => {
+      return editor.onChange(() => {
         timer.current ??= window.setTimeout(parse, PREVIEW_THROTTLE_MS);
       });
     }
@@ -1050,8 +1032,7 @@ function Preview({
     const only = template.content.childElementCount === 1 ? template.content.firstElementChild : null;
     const content = only instanceof HTMLElement ? only : document.createElement('div');
     if (content !== only) content.append(template.content);
-    const view = editor === null ? null : viewOf(editor);
-    if (editor === null) content.classList.add('doc-body');
+    const view = viewOf(editor);
     element.append(view === null ? content : inPlaceOf(view, content, null));
     // The copies keep the body's `contenteditable`; the preview is read only.
     content.contentEditable = 'false';
@@ -1077,18 +1058,6 @@ function Preview({
       <div ref={host} data-testid='doc-ai-preview' />
     </ScrollArea>
   );
-}
-
-/**
- * Draw a saved result with the same parser and preview as a new Document answer.
- * @param props - The saved model output; a current editor is optional.
- * @param props.text - The saved model output.
- * @returns A read-only preview that works on a Canvas-only Project.
- */
-export function DocumentAiResultPreview({ text }: { text: string }): React.JSX.Element {
-  const scroll = React.useRef<PreviewScroll | null>(null);
-  const prefix = useOurMediaPrefix();
-  return <Preview editor={null} ourPrefix={prefix} insertBlockId='' text={text} streaming={false} running={false} scroll={scroll} openingKey={0} />;
 }
 
 /** Where the answer's media of ours stand: joining this Project, failed to join, or ready to be written. */

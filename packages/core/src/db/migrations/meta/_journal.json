@@ -1072,6 +1072,13 @@
       "when": 1796100481614,
       "tag": "0152_byok_hint_last_four",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796111063794,
+      "tag": "0153_drop_text_tool_runs",
+      "breakpoints": true
     }
   ]
 }
