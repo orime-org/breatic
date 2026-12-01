@@ -11,7 +11,7 @@ import {
 const SETTLE_MS = 300;
 
 /**
- * Live check for a project or collection slug.
+ * Live check for a project slug.
  *
  * These slugs are not unique (an id tells two items apart), so the check is
  * the local shape rule alone. It waits for typing to pause, as the studio

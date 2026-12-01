@@ -367,7 +367,7 @@ async function stoppedAt(card: (typeof CARDS)[number], toolCallId: string): Prom
   script.calls = [card.asks(toolCallId)];
   await send(app, who, { message: "ask me", spaces: [SPACE], spaces_total: 1 });
   await untilIdle(who.conversationId);
-  expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe(toolCallId);
+  expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId, userId: who.userId, accessVersion: 0 });
   script.calls = [];
   script.count = 0;
   script.prompts = [];
@@ -484,7 +484,7 @@ describe("a run's opening stage answers only once it is done", () => {
     const credits = held();
     gate.credits = () => credits.promise;
     const mine = (): boolean => pendingAfterReply().some((p) => p.conversationId === who.conversationId);
-    const { opened } = startRun({
+    const { opened } = startRun({ accessVersion: 0,
       conversationId: who.conversationId,
       projectId: who.projectId,
       userId: who.userId,
@@ -875,7 +875,7 @@ describe("the end of a run with a message waiting", () => {
     expect(frames.some((f) => f.type === "data-next-run")).toBe(false);
     await untilIdle(who.conversationId);
     const k = keysOf(who.conversationId);
-    expect(await getRedis().get(k.awaiting)).toBe("ps8");
+    expect(JSON.parse((await getRedis().get(k.awaiting))!)).toEqual({ v: 1, toolCallId: "ps8", userId: who.userId, accessVersion: 0 });
     expect(await idsIn(k.queue)).toEqual([m2]);
     script.calls = [];
     script.count = 0;
@@ -946,7 +946,7 @@ describe("a shutdown before a run's running stage", () => {
     if (claimed.status !== "start") throw new Error("no run claimed");
     const head = vi.spyOn(chatQueue(), "head");
     markShuttingDown();
-    const { opened } = startRun({
+    const { opened } = startRun({ accessVersion: 0,
       conversationId: who.conversationId,
       projectId: who.projectId,
       userId: who.userId,
@@ -1015,7 +1015,9 @@ describe("a shutdown before a run's running stage", () => {
     expect(order).toEqual(["settle", "closeDb"]);
     expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
     expect(await idsIn(keysOf(who.conversationId).taken)).toEqual([id]);
-    expect(((await (await synced).json()) as { data: { running: boolean } }).data.running).toBe(true);
+    expect(((await (await synced).json()) as { data: { running: boolean } }).data.running).toBe(false);
+    expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
+    expect(leases.held).toEqual([]);
   });
 });
 

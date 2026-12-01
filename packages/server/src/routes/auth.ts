@@ -38,7 +38,7 @@ import {
   desktopExchangeSchema,
 } from "@server/routes/schemas.js";
 import { z } from "zod";
-import { requireAuth } from "@server/middleware/auth.js";
+import { requireAuth, sessionEndedResponse } from "@server/middleware/auth.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { authService, desktopHandoffService, googleLoginService, invitationService, signupCodeService, studioService } from "@server/modules";
 import { randomUUID } from "node:crypto";
@@ -619,7 +619,7 @@ auth.post("/logout", requireAuth, async (c) => {
     logRevocationSignalFailure(signalFailure, c.get("user").id);
   }
   clearSessionCookie(c);
-  return c.json({ message: t("server.auth.logout_success") });
+  return sessionEndedResponse(c);
 });
 
 /**
@@ -703,19 +703,13 @@ auth.post(
   validate("json", resetPasswordSchema),
   async (c) => {
     const { token, password } = c.req.valid("json");
-    const { signalFailure } = await authService.resetPassword(token, password);
+    const { userId, signalFailure } = await authService.resetPassword(token, password);
+    // Both lines name the user, as user_logged_in does; no part of the
+    // reset token is ever logged (inner#2244).
     if (signalFailure !== undefined) {
-      logger.error({ err: signalFailure, tokenPrefix: token.slice(0, 8) }, "session_revocation_signal_failed");
+      logger.error({ err: signalFailure, userId }, "session_revocation_signal_failed");
     }
-    // Audit log moved from auth.service.ts (17B mandate). The
-    // service deliberately does not return userId here (token is
-    // single-use + already consumed at this point), so we log
-    // the token prefix to keep correlation across logs without
-    // re-exposing the full reset token.
-    logger.info(
-      { tokenPrefix: token.slice(0, 8) },
-      "password_reset_completed",
-    );
+    logger.info({ userId }, "password_reset_completed");
     return c.json({ message: t("server.auth.reset_success") });
   },
 );

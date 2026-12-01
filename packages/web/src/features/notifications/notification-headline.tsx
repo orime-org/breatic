@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { parseCreditDecimal } from '@breatic/shared';
+import { parseCreditDecimal, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection, getLocale } from '@breatic/shared';
 
 import * as React from 'react';
 import { Link } from 'react-router-dom';
@@ -288,6 +288,13 @@ export function notificationHeadline(
   resolved: NotificationResolved,
   t: ReturnType<typeof useTranslation>,
 ): React.ReactNode {
+  if (n.type === 'membership.subscription_settled') {
+    const parsed = membershipSubscriptionSettledSchema.safeParse(n.payload);
+    const projection = parsed.success
+      ? membershipSubscriptionSettledProjection(parsed.data, t, (instant) => new Date(instant).toLocaleString(getLocale()))
+      : { title: t('notifications.subscriptionSettled.title'), body: [t('notifications.subscriptionSettled.unavailable')] };
+    return <><span className='block'>{projection.title}</span><span className='block text-xs font-normal text-muted-foreground'>{projection.body.join(' ')}</span></>;
+  }
   // A refund outcome (inner#1410 §8): nobody to name, nothing to open; the
   // credits tell one refunded purchase from another.
   if (n.type === 'credit.refund_completed') {

@@ -36,6 +36,8 @@
       "invalid_credentials": "メールアドレスまたはパスワードが正しくありません",
       "email_taken": "このメールアドレスは既に登録されています",
       "token_expired": "セッションが期限切れです。再度ログインしてください",
+      "account_frozen": "アカウントは凍結されています。サポートにお問い合わせください。",
+      "session_ended": "セッションが終了しました。もう一度ログインしてください。",
       "logout_success": "ログアウトしました",
       "logout_others_success": "他のデバイスからログアウトしました",
       "not_authenticated": "認証されていません",
@@ -175,6 +177,10 @@
         "transfer": "この引き継ぎリクエストは {days, plural, other {# 日}}後に期限切れになります。心当たりがない場合は、このメールを無視してください。",
         "request": "この申請は {days, plural, other {# 日}}後に期限切れになります。心当たりがない場合は、このメールを無視してください。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "{tier} メンバーシップが終了しました",
         "lead": "<b>{tier}</b> メンバーシップが終了しました。アカウントは無料プランになっています。",
@@ -272,6 +278,7 @@
         "item_characters_max": "{model} の{field}は1件あたり最大 {max, number} 文字です。",
         "lines_max": "{model} の{field}は最大 {max, number} 行です。",
         "chinese_characters_max": "{model} の{field}は漢字最大 {max, number} 文字です。",
+        "bytes_max": "{model} の{field}は最大 {max, number} バイトです（漢字・かな・ハングルは1文字3バイト、英字は1文字1バイト）。",
         "seconds_max": "{model} の{field}は1回あたり最大 {max, number} 秒です。",
         "seconds_min": "{model} の{field}は1回あたり {min, number} 秒以上必要です。",
         "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。"
@@ -1160,13 +1167,6 @@
         },
         "upscale": {
           "label": "アップスケール"
-        },
-        "digital-human": {
-          "label": "デジタルヒューマン",
-          "slot": {
-            "audio": "声に使う音声ノードを選んでください"
-          },
-          "prompt": "表情や動きを入力"
         },
         "inpaint": {
           "label": "部分修正",
@@ -3449,7 +3449,10 @@
         "spaceDrag": "Space + ドラッグ",
         "pinch": "ピンチ",
         "wheel": "ホイール"
-      }
+      },
+      "onSelect": "ノードを選択したとき",
+      "generateBelow": "生成パネルをノードの下に表示",
+      "toolsAbove": "ツールをノードの上に表示"
     },
     "textFullscreen": {
       "edit": "全画面で編集",
@@ -3458,6 +3461,9 @@
       "exit": "全画面を終了",
       "inProgress": "全画面で編集中",
       "readOnly": "読み取り専用"
+    },
+    "toolsBar": {
+      "more": "その他"
     }
   },
   "auth": {
@@ -3793,7 +3799,6 @@
       "description": "Space タイプを選んで名前を付ける",
       "typeLabel": "タイプ",
       "typeAria": "Space タイプ",
-      "notAvailable": "未実装",
       "nameLabel": "名前",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {残り # 文字}}",
@@ -4062,6 +4067,34 @@
       },
       "slashMenu": {
         "empty": "一致する項目がありません"
+      },
+      "records": {
+        "projectEntry": "自分の生成記録",
+        "documentEntry": "生成記録",
+        "projectScope": "この Project の記録",
+        "documentScope": "現在の Document",
+        "refresh": "再読み込み",
+        "empty": "この範囲に生成記録はありません。",
+        "next": "さらに表示",
+        "result": "AI テキストの結果",
+        "reading": "読み込み中…",
+        "running": "生成中です。後で再読み込みしてください。",
+        "completed": "生成が完了しました",
+        "failed": "生成に失敗しました",
+        "aborted": "停止しました。途中の結果は保存されています。",
+        "readFailed": "読み込めませんでした。再読み込みしてください。",
+        "knownReadFailed": "再読み込みに失敗しました。前回の結果を保持しています。",
+        "unavailable": "この記録を表示できません。ログインと Project の権限を確認してください。",
+        "sourceMissing": "元の Document は利用できません",
+        "billing": "使用量はクレジット記録を確認してください。",
+        "bind": "現在の対象を使用",
+        "insert": "現在の段落の後に挿入",
+        "replace": "現在の選択範囲を置換",
+        "needDocument": "書き込み可能な Document を開いて結果を適用してください。",
+        "targetRequired": "現在の Document で文字を選択するかカーソルを置き、現在の対象を使用してください。",
+        "cursorTarget": "現在の段落を選択しました。挿入のみ可能です。",
+        "rangeTarget": "現在の文字を選択しました。",
+        "otherTool": "テキスト生成"
       },
       "settings": {
         "kind": {
@@ -4633,6 +4666,27 @@
     "loading": "読み込み中…",
     "markRead": "既読にする",
     "markAllRead": "すべて既読にする",
+    "subscriptionSettled": {
+      "title": "サブスクリプション関連のメンバーシップ情報を更新しました",
+      "effective": "{asOf} 時点のメンバーシップ：{tier}。",
+      "unavailable": "通知の詳細を一時的に表示できません。",
+      "situation": {
+        "none": "有効なサブスクリプションはありません。",
+        "firstPaymentUnsettled": "初回のお支払いが完了していません。",
+        "active": "サブスクリプションは有効です。",
+        "cancelling": "サブスクリプションは現在の期間の終了時に解約されます。",
+        "upgradePending": "サブスクリプションのアップグレードはお支払い待ちです。",
+        "retrying": "サブスクリプションのお支払いを再試行中です。",
+        "unexpected": "サブスクリプションの状態を一時的に確認できません。"
+      },
+      "source": {
+        "manual": "手動で付与された {tier} の有効期限：{expiresAt}。",
+        "subscription": "サブスクリプションによる {tier} の特典が有効です。",
+        "subscriptionUntil": "サブスクリプションによる {tier} の有効期限：{expiresAt}。",
+        "enterprise": "契約による {tier} の有効期限：{expiresAt}。",
+        "self_hosted": "デプロイの特典：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} さんが {project} の Editor 権限をリクエストしました",
       "roleUpgradeApproved": "{actor} さんが {project} の Editor 権限を承認しました",
@@ -4695,16 +4749,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近の Projects",
-      "collectionsTitle": "最近の Collections",
-      "emptyProjects": "最近の Projects はまだありません。",
-      "emptyCollections": "最近の Collections はまだありません。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "最近編集・参加した Projects と Collections —— すべての Studio を横断し、新しい順に表示。",
+      "subtitle": "最近編集・参加した Projects —— すべての Studio を横断し、新しい順に表示。",
       "emptyTitle": "最近のコンテンツはまだありません",
       "emptyHint": "まだ Project を作成・参加していません。最初の Project を作成するか、Studio を開いて始めましょう —— 編集した内容がここに表示されます。",
       "loadError": "最近の Projects を読み込めませんでした。ページを再読み込みしてください。",
@@ -4735,7 +4786,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "メンバー",
         "credits": "クレジット",
@@ -4757,8 +4807,6 @@
         "memberCount": "メンバー {count} 人"
       },
       "badge": {
-        "visibilityStudio": "Studio 内に表示",
-        "visibilityPrivate": "非公開",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4769,7 +4817,6 @@
         "kindAudio": "音声"
       },
       "card": {
-        "assetCount": "アセット {count} 個",
         "more": "その他の操作",
         "createdAt": "作成：{time}",
         "rename": "名前を変更",
@@ -4800,11 +4847,6 @@
         "createError": "Project を作成できませんでした",
         "emptyTitle": "Projects がまだありません",
         "emptyHint": "Project は無限 Canvas で創作する場所です。最初の Project を作成して始めましょう。"
-      },
-      "collections": {
-        "new": "Collection を新規作成",
-        "emptyTitle": "Collections がまだありません",
-        "emptyHint": "Collection は Projects 間で再利用する素材のまとまり(画像 / 動画 / 音声)です。バックエンド機能が公開されると、作成した Collection がここに表示されます。"
       },
       "credits": {
         "spendableLabel": "この Studio で使えるクレジット",
@@ -4915,7 +4957,7 @@
         "description": "説明",
         "dangerTitle": "危険な操作",
         "transfer": "Studio を譲渡",
-        "dangerHint": "譲渡すると Studio（Projects・Collections）が別のメンバーに移ります。先にこの Studio に割り当てたクレジットパックを解除してください。Slug を変更すると既存のリンクはすべて無効になります。Admin のみ可能です。",
+        "dangerHint": "譲渡すると Studio（Projects を含む）が別のメンバーに移ります。先にこの Studio に割り当てたクレジットパックを解除してください。Slug を変更すると既存のリンクはすべて無効になります。Admin のみ可能です。",
         "dangerHintPersonal": "Slug はあなたの @handle であり、この Studio のアドレスでもあります。変更は元に戻せません。",
         "transferTitle": "Studio の所有権を委譲",
         "transferBody": "新しい Admin になる Maintainer を選びます。相手が承認すると委譲が有効になり、あなたは Maintainer になります。",
@@ -4966,7 +5008,6 @@
       },
       "dialog": {
         "newProjectTitle": "Project を新規作成",
-        "newCollectionTitle": "Collection を新規作成",
         "newStudioTitle": "Studio を新規作成",
         "studioLabel": "Studio",
         "nameLabel": "名前",
@@ -4974,7 +5015,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "空欄なら名前から自動で作られます",
         "slugHelperProject": "Project のURLの一部です。空欄の場合は名前から自動で作られます。{min}〜{max} 文字、小文字で始め、小文字・数字・ハイフンのみ使えます。",
-        "slugHelperCollection": "Collection のURLの一部です。空欄の場合は名前から自動で作られます。{min}〜{max} 文字、小文字で始め、小文字・数字・ハイフンのみ使えます。",
         "create": "作成",
         "cancel": "キャンセル",
         "slugFormat": "小文字で始め、小文字・数字・ハイフンのみ使えます。ハイフンは連続や末尾には使えません。",
@@ -4985,9 +5025,7 @@
         "slugAvailable": "この Slug は利用できます",
         "createStudioError": "Studio を作成できませんでした",
         "namePlaceholderStudio": "マイ Studio",
-        "namePlaceholderCollection": "マイ Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "空欄なら名前から自動で作られます",
         "slugHelperStudio": "この Studio のウェブアドレスの一部です（/studio/…）。{min}〜{max} 文字、小文字で始め、小文字・数字・ハイフンのみ使えます。",
         "nameRequired": "名前を入力してください。",
         "slugRequired": "Slug を入力してください。",
@@ -4997,7 +5035,6 @@
       },
       "toolbar": {
         "sortLabel": "並び替え",
-        "sortValue": "最近開いた順",
         "sort": {
           "opened": "最近開いた順",
           "edited": "最近編集した順",
@@ -5054,9 +5091,7 @@
     "rail": {
       "navLabel": "Studio ナビゲーション",
       "createProject": "Project を新規作成",
-      "createCollection": "Collection を新規作成",
       "createStudio": "Studio を新規作成",
-      "comingSoon": "近日公開",
       "recent": "最近",
       "personalStudio": "個人 Studio",
       "personalStudioEmpty": "個人 Studio がまだありません",
@@ -5352,20 +5387,14 @@
     "heading": "BYOK 設定",
     "tabKeys": "アップストリームのキー",
     "tabModels": "モデル",
-    "searchUpstreams": "アップストリームを検索",
-    "added": "追加済み",
-    "noneAdded": "まだ追加されていません",
-    "notAddedGroup": "未追加 · {group}",
-    "groupLanguageModel": "言語モデル",
-    "groupOfficial": "公式 API",
-    "groupReseller": "リセラー",
-    "noUpstreamMatch": "一致するアップストリームはありません",
+    "languageModel": "言語モデル",
     "connected": "接続済み",
     "notConnected": "未接続",
     "lastChecked": "前回の確認 {time}",
     "lastCheckedToday": "前回の確認 今日 {time}",
     "balance": "残高 {amount}",
     "balanceKeyLimit": "このキーの残り上限 {amount}",
+    "keyUsage": "このキーの利用額 {total}（今月 {month}）",
     "balanceForbidden": "このキーには残高を確認する権限がありません。請求の権限があるキーを使うと表示されます。",
     "balanceNoCap": "このキーには利用上限が設定されていません。",
     "balanceUnsupported": "このアップストリームは残高を確認できません。",
@@ -5387,12 +5416,14 @@
     "getKey": "{upstream} でキーを取得",
     "runsModels": "実行できるモデル",
     "runsNone": "このキーで実行できるモデルはありません。",
+    "runsSummary": "メディアモデル {count} 件",
+    "runsSummaryOpenRouter": "言語モデルとメディアモデル {count} 件",
     "openrouterNote": "ウェブアニメーションを含むすべての言語モデルの呼び出しにこのキーを使い、クレジットは消費しません。ウェブアニメーションのレンダリングにはクレジットを消費します。",
     "replaceTitle": "{upstream} のキーを置き換え",
     "replaceBody": "保存する前に新しいキーが接続できるか確認します。置き換えると、古いキーを使用中のタスクは中断または失敗することがあります。古いキーが漏えいした場合は、{upstream} でも無効にしてください。",
     "deleteTitle": "{upstream} のキーを削除しますか？",
     "deleteBody": "削除すると、このキーを使用中のタスクは中断または失敗することがあり、このキーに設定したモデルはプラットフォームのキーに戻ります。キーが漏えいした場合は、{upstream} でも無効にしてください。",
-    "deleteBodyLanguage": "削除すると、このキーを使用中のタスクは中断または失敗することがあり、言語モデルの呼び出しはプラットフォームのキーに戻ります。キーが漏えいした場合は、{upstream} でも無効にしてください。",
+    "deleteBodyOpenRouter": "削除すると、このキーを使用中のタスクは中断または失敗することがあり、言語モデルの呼び出しとこのキーに設定したモデルはプラットフォームのキーに戻ります。キーが漏えいした場合は、{upstream} でも無効にしてください。",
     "platformKey": "プラットフォームのキー（クレジットを消費）",
     "modelsIntro": "未設定のモデルはプラットフォームのキーを使い、クレジットを消費します。追加したアップストリームで実行できるモデルだけを表示しています。",
     "modelsEmpty": "アップストリームのキーを追加すると、ここで各モデルが使うアップストリームを選べます。未設定のモデルはプラットフォームのキーを使います。",

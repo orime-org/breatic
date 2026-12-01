@@ -21,21 +21,10 @@ interface ConnectionBannerProps {
 type BannerTone = 'error' | 'warning';
 
 /**
- * Banner-internal button. It is the `Button` primitive at `outline`, toned
- * with the same status triple as the banner surface (#1549): the identity
- * color carries the text + border, hover recesses with the tint.
- *
- * Only the variant's bare `border` survives; every coloured token it brings is
- * replaced, because they fight the banner-local colors (2026-05-26 user
- * smoke). `bg-transparent` replaces `bg-background`, which would otherwise
- * paint an opaque page-colored box on top of the tinted banner; the per-tone
- * border replaces `border-border`; and the per-tone `hover:bg-*` /
- * `hover:text-*` replace `hover:bg-accent` / `hover:text-accent-foreground`,
- * which would drop the identity color on hover. The variant is still the right
- * one to start from — it is the bordered, unfilled shape this button wants.
- *
- * Tailwind classes are written out per tone — no template-assembled class
- * names (they would be purged).
+ * Banner actions keep their ordinary foreground on the tinted surface.
+ * The tone supplies the border, hover tint and focus ring; explicit styling
+ * keeps these treatments stable across Button variant defaults.
+ * Literal tone classes let Tailwind emit both status palettes.
  */
 interface BannerButtonProps {
   tone: BannerTone;
@@ -69,11 +58,11 @@ function BannerButton({
       data-testid={testId}
       className={cn(
         'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3',
-        'text-sm font-medium transition-colors duration-150',
+        'text-sm font-medium text-foreground transition-colors duration-150',
         'focus-visible:outline-none focus-visible:ring-1',
         tone === 'error'
-          ? 'border-status-error-border text-status-error-foreground hover:bg-status-error-bg focus-visible:ring-status-error'
-          : 'border-status-warning-border text-status-warning-foreground hover:bg-status-warning-bg focus-visible:ring-status-warning',
+          ? 'border-status-error-border hover:bg-status-error-bg focus-visible:ring-status-error'
+          : 'border-status-warning-border hover:bg-status-warning-bg focus-visible:ring-status-warning',
       )}
     >
       {children}
@@ -105,9 +94,9 @@ function BannerButton({
  * Structure is two layers: the outer fixed shell paints the opaque page
  * surface (the status `-bg` tints are 14% translucent by design — painted
  * directly on a fixed element they would ghost the TopBar underneath),
- * and the inner surface carries the tint + bottom border + identity text.
- * Both layers adapt to light/dark automatically through the palette's
- * dark overrides — the banner no longer opts out of theming.
+ * and the inner surface carries the tint, bottom border and ordinary text.
+ * Status icons use the palette identity foreground. Both layers follow the
+ * palette's light and dark theme values.
  * @param root0 - Component props.
  * @param root0.status - Current Hocuspocus connection status driving the banner's visibility and color.
  * @param root0.onReload - Click handler for the reload / reconnect CTA (refresh window).
@@ -129,6 +118,7 @@ export function ConnectionBanner({
   }
   const isAuthFailed = status === 'authFailed';
   const tone: BannerTone = isAuthFailed ? 'error' : 'warning';
+  const iconTone = isAuthFailed ? 'text-status-error-foreground' : 'text-status-warning-foreground';
 
   // `fixed top-0 left-0 right-0 z-50` - banner sits OUTSIDE the
   // document flow, overlaying the very top of the viewport. TopBar
@@ -151,17 +141,17 @@ export function ConnectionBanner({
       <div
         data-testid='connection-banner-surface'
         className={cn(
-          'flex items-center justify-between gap-3 border-b px-4 py-2 text-sm',
+          'flex items-center justify-between gap-3 border-b px-4 py-2 text-sm text-foreground',
           tone === 'error'
-            ? 'bg-status-error-bg text-status-error-foreground border-status-error-border'
-            : 'bg-status-warning-bg text-status-warning-foreground border-status-warning-border',
+            ? 'bg-status-error-bg border-status-error-border'
+            : 'bg-status-warning-bg border-status-warning-border',
         )}
       >
         <div className='flex min-w-0 items-center gap-2'>
           {isAuthFailed ? (
-            <AlertTriangle className='h-4 w-4 shrink-0' aria-hidden />
+            <AlertTriangle className={cn('h-4 w-4 shrink-0', iconTone)} aria-hidden />
           ) : (
-            <Loader2 className='h-4 w-4 shrink-0 animate-spin' aria-hidden />
+            <Loader2 className={cn('h-4 w-4 shrink-0 animate-spin', iconTone)} aria-hidden />
           )}
           <span className='truncate font-medium'>
             {isAuthFailed
@@ -185,7 +175,7 @@ export function ConnectionBanner({
               onClick={onReload}
               testId='connection-banner-reload'
             >
-              <RefreshCw className='h-3.5 w-3.5' aria-hidden />
+              <RefreshCw className={cn('h-3.5 w-3.5', iconTone)} aria-hidden />
               {t('connection.banner.reload')}
             </BannerButton>
           ) : null}

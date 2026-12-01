@@ -19,6 +19,7 @@
  */
 
 import { and, eq, gt, inArray, isNull, lt, or, desc, sql, type SQL } from "drizzle-orm";
+import { redactValue } from "@breatic/shared";
 import { db } from "@core/db/client.js";
 import type { DbTx } from "@core/db/client.js";
 import { projectActivities, studios } from "@core/db/schema.js";
@@ -292,7 +293,8 @@ export const projectActivitiesRepo = {
         spaceId: activity.spaceId ?? null,
         nodeId: activity.nodeId ?? null,
         taskId: activity.taskId,
-        payload: activity.payload,
+        // The failure's words are shown in the feed: no secret in them (inner#2244).
+        payload: redactValue(activity.payload),
       })
       .onConflictDoNothing({
         target: projectActivities.taskId,

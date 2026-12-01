@@ -66,9 +66,11 @@ const VIDEO = "seedance-2.5-image-to-video";
 const SCENE = "nano-banana-pro-edit-ultra";
 
 describe("the cost of one apply when not every node is exactly priced", () => {
-  it("says at least the sum of the priced nodes when one node has no price", async () => {
+  it("says at least the sum of the priced nodes when one node has no price, and names that node (inner#2160)", async () => {
     PRICES.set(SCENE, { credits: 12.5, bound: "exact" });
-    expect(await read("carried-object-transition")).toContain(`At its settings this template costs at least ${formatCredits(25, "en-US")} credits.`);
+    const answer = await read("carried-object-transition");
+    expect(answer).toContain(`At its settings this template costs at least ${formatCredits(25, "en-US")} credits, plus 1 generation not in this sum.`);
+    expect(answer).toContain(`(${VIDEO}): no price on this deployment.`);
   });
 
   it("says at least the sum when one node's estimate is not exact", async () => {

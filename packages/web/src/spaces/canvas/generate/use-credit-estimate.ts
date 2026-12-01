@@ -10,7 +10,7 @@ import { ownKeyCredit, useKeyPlan } from '@web/features/byok/byok-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { creditEstimateText } from '@web/spaces/canvas/generate/credit-estimate-text';
 
-/** The route a run takes when the user names none: the deployment's weights. */
+/** The route a run takes when the user names none: the cheapest upstream after its fee, equal prices by weight (inner#2160). */
 const DEFAULT_ROUTE: RunRoute = { mode: 'default' };
 
 /** What provider's rules say about one run as set up. */
@@ -114,7 +114,7 @@ export interface RunCheck {
  * @param input - The run as it will be sent.
  * @param creditMultiplier - Credits per US cent, off the catalog.
  * @param projectId - The project the entry is in, whose key plan decides whose key runs it; empty or undefined reads
- *   none and prices on the deployment's weights.
+ *   none and prices on the default route.
  * @returns The estimate's text, the refusal sentence and a ref to the latest one.
  */
 export function useRunCheck(

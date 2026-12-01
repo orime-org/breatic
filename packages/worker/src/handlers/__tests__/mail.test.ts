@@ -48,12 +48,12 @@ describe("a mail job", () => {
     expect(logger.info).toHaveBeenCalledWith(CTX, "email_sent");
   });
 
-  it("dumps the mail on the console backend", async () => {
+  it("logs the recipient and subject on the console backend, never the body", async () => {
     sendMail.mockResolvedValue({ status: "backend_console", to: MAIL.to, subject: "s", html: MAIL.html });
 
     await runMail(job());
 
-    expect(logger.info).toHaveBeenCalledWith({ ...CTX, to: MAIL.to, html: MAIL.html }, "[console] email");
+    expect(logger.info).toHaveBeenCalledWith({ ...CTX, to: MAIL.to, subject: "s" }, "[console] email");
     expect(logger.info).not.toHaveBeenCalledWith(CTX, "email_sent");
   });
 

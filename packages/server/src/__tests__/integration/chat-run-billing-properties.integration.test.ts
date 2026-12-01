@@ -11,8 +11,9 @@
  * opening row is written, inside the model call (before it is charged),
  * between the charge and the reply, between the reply and the ack, or
  * between the ack and the settle. A crash leaves the run stuck where it is,
- * forever, and deletes `active`, which is what a lease running out looks
- * like. After 0 to 3 crashes the opening is answered by a run that is let
+ * forever, ends its database backend when the crash holds an admission
+ * transaction, and deletes `active`, as process death and lease expiry do.
+ * After 0 to 3 crashes the opening is answered by a run that is let
  * through, or was already answered by the crash's run.
  *
  * The run that writes the opening row is charged under the turn's key; every
@@ -28,6 +29,7 @@ type CrashPoint = "beforeOpening" | "inModelCall" | "billToReply" | "replyToAck"
 const gate = vi.hoisted(() => ({
   mode: null as null | string,
   reached: false,
+  backendPid: null as number | null,
 }));
 
 /** Output tokens each call reports: enough that every call costs well above the smallest charge. */
@@ -107,7 +109,13 @@ vi.mock("@server/modules/chat-queue/chat-queue.service.js", async (importOrigina
       return {
         ...real,
         settle: async (...args: Parameters<typeof real.settle>) => {
-          if (dieHere("ackToSettle")) await forever();
+          if (dieHere("ackToSettle")) {
+            const { db } = await import("@breatic/core");
+            const { sql: query } = await import("drizzle-orm");
+            const rows = await db.execute<{ pid: number }>(query`select pg_backend_pid() as pid`);
+            gate.backendPid = rows[0]!.pid;
+            await forever();
+          }
           return real.settle(...args);
         },
       };
@@ -235,6 +243,7 @@ describe("the runs that answer one opening, across crashes (inner#1717)", () => 
           const next = async (point: CrashPoint | null, open: () => Promise<Response>): Promise<void> => {
             gate.mode = point;
             gate.reached = false;
+            gate.backendPid = null;
             const answered = open();
             if (point === "beforeOpening") void answered.catch(() => undefined);
             else expect((await answered).status).toBe(200);
@@ -242,6 +251,14 @@ describe("the runs that answer one opening, across crashes (inner#1717)", () => 
           await next(crashes[0] ?? null, () => send(app, who, { id, message: "hello" }));
           for (let i = 0; i < crashes.length; i += 1) {
             await until(() => gate.reached);
+            if (crashes[i] === "ackToSettle") {
+              await until(() => gate.backendPid !== null);
+              const locks = await sql`select 1 from pg_locks where pid=${gate.backendPid} and locktype='advisory' and granted`;
+              expect(locks).toHaveLength(1);
+              const [ended] = await sql<{ ended: boolean }[]>`select pg_terminate_backend(${gate.backendPid}) as ended`;
+              expect(ended?.ended).toBe(true);
+              await until(async () => (await sql`select 1 from pg_locks where pid=${gate.backendPid} and locktype='advisory' and granted`).length === 0);
+            }
             await getRedis().del(keysOf(c).active);
             await next(crashes[i + 1] ?? null, () => sync(app, who));
           }
@@ -274,7 +291,7 @@ describe("the runs that answer one opening, across crashes (inner#1717)", () => 
           gate.mode = null;
         }
       }),
-      { numRuns: 100 },
+      { numRuns: 100, examples: [[["ackToSettle"]]] },
     );
   }, 900_000);
 });

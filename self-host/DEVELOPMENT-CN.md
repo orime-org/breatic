@@ -70,10 +70,10 @@ REDIS_STREAM_URL=redis://localhost:6379/2
 REDIS_COLLAB_URL=redis://localhost:6379/3
 REDIS_KEY_PREFIX=local-breatic
 CHARGING_ENABLED=false
-EMAIL_BACKEND=console
+EMAIL_BACKEND=disabled
 ```
 
-`CHARGING_ENABLED=false` 关闭积分记账和对应扣费检查，**不会免除外部 AI 服务费用**。`EMAIL_BACKEND=console` 将邮件内容输出到本机日志，不投递真实邮件；邮箱密码注册可用，不需要 Google OAuth。注册时需要输入 6 位验证码，`console` 模式下验证码在 server 日志的 `[console] email` 那一行里。`EMAIL_BACKEND=disabled` 时没有验证码这一步，注册后会显示恢复码，请自行保存。
+`CHARGING_ENABLED=false` 关闭积分记账和对应扣费检查，**不会免除外部 AI 服务费用**。`EMAIL_BACKEND=disabled` 不发邮件；邮箱密码注册可用，不需要 Google OAuth，没有验证码这一步，注册后会显示恢复码，请自行保存。想在本机收到注册和重置密码邮件，用 `pnpm dev:mailpit` 代替 `pnpm dev` 启动，到 http://127.0.0.1:8025（`MAILPIT_HTTP_PORT`）看邮件。
 
 本文假设本机只有一套 Breatic。需要空闲端口：`5432`、`6379`、`3000`、`3001`、`1234`、`1235`、`9101`、`8000`、`8787`；`INTERNAL_API_ENABLED=true` 时还要 `3002`。如果已有其他实例，先停止自己不再使用的实例，不要让新实例误连已有业务数据。多实例隔离说明见 `.env.dev` 文件头。
 
@@ -172,9 +172,9 @@ INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 
 ## 5. 配置需要使用的 AI 功能
 
-所有模型调用都经过 provider 层：它按权重依次尝试一个模型的各家上游，跳过没配密钥的那家。每家上游读的环境变量名写在 `config/provider/upstreams.yaml` 的 `key_env`。在 `.env` 中填写自己的 `OPENROUTER_API_KEY`，并确认该账户有可用额度、能访问配置中的模型：文本模型配了厂商自己的密钥就走厂商官方 API，否则走 OpenRouter（`config/provider/llm.yaml`）。不准备使用的 `OPENAI_API_KEY`、`GOOGLE_API_KEY`、`ANTHROPIC_API_KEY`、`DEEPSEEK_API_KEY` 请留空。
+所有模型调用都经过 provider 层：文本模型按权重依次尝试各家上游，媒体模型从算上充值手续费后最便宜的那家开始，没配密钥的那家跳过。每家上游读的环境变量名写在 `config/provider/upstreams.yaml` 的 `key_env`。在 `.env` 中填写自己的 `OPENROUTER_API_KEY`，并确认该账户有可用额度、能访问配置中的模型：文本模型配了厂商自己的密钥就走厂商官方 API，否则走 OpenRouter（`config/provider/llm.yaml`）。不准备使用的 `OPENAI_API_KEY`、`GOOGLE_API_KEY`、`ANTHROPIC_API_KEY`、`DEEPSEEK_API_KEY` 请留空。
 
-图像、视频、音频、语音和 3D 生成不由一个文本密钥覆盖。这些模型各自的上游列在 `config/provider/media/<类型>.yaml`，至少配上其中一家的密钥，例如 `WAVESPEED_API_KEY` 或 `FAL_KEY`。无论配了什么，模型都会出现在列表里；一家可用上游都没有的模型，发起生成时会被拒绝，并写明缺哪些环境变量。没配的模型不作为本次验收项。
+OpenRouter 的密钥也能跑绑在 OpenRouter 上的图像、视频、音频和语音模型，其余模型要靠别家上游。这些模型各自的上游列在 `config/provider/media/<类型>.yaml`，至少配上其中一家的密钥，例如 `WAVESPEED_API_KEY`、`FAL_KEY` 或 `OPENROUTER_API_KEY`。无论配了什么，模型都会出现在列表里；一家可用上游都没有的模型，发起生成时会被拒绝，并写明缺哪些环境变量。没配的模型不作为本次验收项。
 
 Google 登录、真实 SMTP 邮件和 Brave 搜索是独立可选集成，不是启动前置条件。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`COMMERCE_API_URL` 留空、不出售积分或会员（LICENSE 第 10、11 条）。需要这些功能时，再按 `.env.dev` 对应配置段提供凭据；不要通过打开 `CHARGING_ENABLED` 来解决 AI 供应商额度问题。
 
@@ -327,7 +327,7 @@ pnpm dev
 | 媒体验证或语音样本开发提示找不到 ffmpeg / ffprobe | 在运行开发检查的同一终端核对两个宿主机命令 |
 | AI 功能报密钥、余额或权限错误 | 检查所选模型对应 provider、真实额度，清空未使用的假密钥；查看 API / Worker 日志 |
 | 登录后又回到登录页 | 保持 `ENV=dev`、`COOKIE_DOMAIN` 为空，统一使用 `localhost:8000` |
-| 收不到邮件 | `console` 模式只打印日志；真实投递需配置 `EMAIL_BACKEND=smtp` 和 SMTP 参数 |
+| 收不到邮件 | `disabled` 和 `console` 都不投递（`console` 只在日志里记每封邮件的收件人和主题）；本机看邮件用 `pnpm dev:mailpit`，真实投递需配置 `EMAIL_BACKEND=smtp` 和 SMTP 参数 |
 
 排查基础设施日志：`docker compose logs --tail=100 postgres redis`。应用日志首先看 `pnpm dev` 终端及 `logs/`。分享日志前去掉密钥、cookie 和签名上传令牌。
 

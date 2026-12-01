@@ -5,7 +5,7 @@
  * The per-conversation run queue against a real Redis (inner#1717).
  *
  * Every operation is one Lua script, so whether it is atomic, and what it
- * leaves in the five keys, only shows on a server that runs it. Each case uses
+ * leaves in the six keys, only shows on a server that runs it. Each case uses
  * a fresh conversation id, puts every key it reads in place first, and checks
  * the keys straight off Redis; an assertion that a key "did not change" takes
  * a snapshot of all five before and after.
@@ -64,6 +64,7 @@ function item(id: string): QueueItem {
     id,
     sentAt: "2026-11-12T08:00:00.000Z",
     userId: "u-1",
+    accessVersion: 0,
     acceptLanguage: "ja",
     message: `words of ${id}`,
     attached_chips: [],
@@ -106,7 +107,7 @@ async function putList(key: string, list: readonly string[]): Promise<void> {
 }
 
 /**
- * Type, content and remaining life of each of the five keys.
+ * Type, content and remaining life of each of the six keys.
  * @param k - The keys.
  * @returns A comparable snapshot.
  */
@@ -291,21 +292,21 @@ describe("resume", () => {
   it("takes the conversation for a card answer (RQ-15)", async () => {
     const { c, k } = fresh();
     await getRedis().set(k.awaiting, "T1");
-    expect(await q.resume(c, "R2")).toEqual({ status: "start", awaiting: "T1" });
+    expect(await q.resume(c, "R2", { userId: "u-1", accessVersion: 0 })).toEqual({ status: "start", awaiting: "T1" });
     expect(await getRedis().get(k.active)).toBe("R2");
     expect(await getRedis().exists(k.awaiting)).toBe(0);
   });
 
   it("answers that no card was waiting when none was (RQ-15b)", async () => {
     const { c } = fresh();
-    expect(await q.resume(c, "R2")).toEqual({ status: "start", awaiting: null });
+    expect(await q.resume(c, "R2", { userId: "u-1", accessVersion: 0 })).toEqual({ status: "start", awaiting: null });
   });
 
   it("answers busy while a dead run's taken messages wait to be settled, and changes nothing", async () => {
     const { c, k } = fresh();
     await putList(k.taken, ["m1", "m2"]);
     const before = await snapshot(k);
-    expect(await q.resume(c, "R2")).toEqual({ status: "busy" });
+    expect(await q.resume(c, "R2", { userId: "u-1", accessVersion: 0 })).toEqual({ status: "busy" });
     expect(await snapshot(k)).toEqual(before);
   });
 
@@ -313,7 +314,7 @@ describe("resume", () => {
     const { c, k } = fresh();
     await getRedis().set(k.active, "R1");
     await getRedis().set(k.awaiting, "T1");
-    expect(await q.resume(c, "R2")).toEqual({ status: "busy" });
+    expect(await q.resume(c, "R2", { userId: "u-1", accessVersion: 0 })).toEqual({ status: "busy" });
     expect(await getRedis().get(k.active)).toBe("R1");
     expect(await getRedis().get(k.awaiting)).toBe("T1");
   });
@@ -323,15 +324,15 @@ describe("giveBack", () => {
   it("frees the conversation and puts the card back when nothing waits (RQ-16c)", async () => {
     const { c, k } = fresh();
     await getRedis().set(k.awaiting, "T1");
-    await q.resume(c, "R2");
+    await q.resume(c, "R2", { userId: "u-1", accessVersion: 0 });
     expect(await q.giveBack(c, "R2", "T1")).toBeNull();
     expect(await getRedis().exists(k.active)).toBe(0);
-    expect(await getRedis().get(k.awaiting)).toBe("T1");
+    expect(JSON.parse((await getRedis().get(k.awaiting))!)).toEqual({ v: 1, toolCallId: "T1", userId: "u-1", accessVersion: 0 });
   });
 
   it("frees the conversation and leaves no card when none was waiting (RQ-16d)", async () => {
     const { c, k } = fresh();
-    await q.resume(c, "R2");
+    await q.resume(c, "R2", { userId: "u-1", accessVersion: 0 });
     expect(await q.giveBack(c, "R2", null)).toBeNull();
     expect(await getRedis().exists(k.active)).toBe(0);
     expect(await getRedis().exists(k.awaiting)).toBe(0);
@@ -341,7 +342,7 @@ describe("giveBack", () => {
     for (const list of ["queue", "taken"] as const) {
       const { c, k } = fresh();
       await getRedis().set(k.awaiting, "T1");
-      await q.resume(c, "R2");
+      await q.resume(c, "R2", { userId: "u-1", accessVersion: 0 });
       await putList(k[list], ["m1"]);
       const next = await q.giveBack(c, "R2", "T1");
       expect(next).toEqual(expect.any(String));
@@ -548,7 +549,7 @@ describe("settle", () => {
     await getRedis().set(k.active, "R1");
     await putList(k.queue, ["m1"]);
     expect(await q.settle(c, "R1", { kind: "awaiting", toolCallId: "T1" })).toBeNull();
-    expect(await getRedis().get(k.awaiting)).toBe("T1");
+    expect(JSON.parse((await getRedis().get(k.awaiting))!)).toEqual({ v: 1, toolCallId: "T1", userId: "", accessVersion: 0 });
     expect(await getRedis().exists(k.active)).toBe(0);
     expect(await listIds(k.queue)).toEqual(["m1"]);
   });

@@ -106,8 +106,9 @@ vi.mock("@breatic/domain", async () => {
 vi.mock("@server/modules", async (importOriginal) => {
   const { serverModulesMock } = await import("../helpers/mock-core.js");
   const actual = await importOriginal<Record<string, unknown>>();
+  const { textRunServiceMock } = await import("../helpers/mock-text-run.js");
   // The real service: billing and the model call are what this suite is about.
-  return { ...(await serverModulesMock(async () => actual)), textToolService: actual.textToolService };
+  return { ...(await serverModulesMock(async () => actual)), textToolService: actual.textToolService, textToolRunService: await textRunServiceMock() };
 });
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -202,7 +203,7 @@ async function post(body: Record<string, unknown>, headers: Record<string, strin
  * @returns The body.
  */
 function bodyFor(tool: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { ...BODIES[tool], project_id: PID, ...extra };
+  return { ...BODIES[tool], project_id: PID, space_id: PID, ...extra };
 }
 
 /**

@@ -7,19 +7,11 @@ import { render, screen } from '@testing-library/react';
 import {
   RoleBadge,
   StudioTypePill,
-  VisibilityBadge,
 } from '@web/pages/studio/shared/badges';
 
 // Boot locale is English (vitest.setup seeds en + setLocale('en')). Every
 // badge must carry TEXT, not color alone (spec §3.5 a11y).
 describe('studio badges (spec §3.5)', () => {
-  it('visibility badge labels studio-visible and private', () => {
-    const { rerender } = render(<VisibilityBadge visibility='studio' />);
-    expect(screen.getByText('Studio-visible')).toBeInTheDocument();
-    rerender(<VisibilityBadge visibility='private' />);
-    expect(screen.getByText('Private')).toBeInTheDocument();
-  });
-
   it('role badge labels the role', () => {
     const { rerender } = render(<RoleBadge itemRole='owner' />);
     expect(screen.getByText('Owner')).toBeInTheDocument();

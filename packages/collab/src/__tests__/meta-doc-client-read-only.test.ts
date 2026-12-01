@@ -57,6 +57,10 @@ vi.mock("@breatic/core", async (importOriginal) => {
       debug: vi.fn(),
     }),
     getSession: getSessionMock,
+    readSessionIdentity: async (...args: unknown[]) => {
+      const userId: unknown = await getSessionMock(...args);
+      return userId ? { userId, accessVersion: 0 } : null;
+    },
     sessionCookieName: () => "sid",
     projectAuthService: { loadProjectRole: loadProjectRoleMock },
     projectActivitiesRepo: {

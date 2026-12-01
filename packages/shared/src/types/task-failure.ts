@@ -336,7 +336,7 @@ function isLimit(value: unknown): value is InputLimitShape {
   const bound = (n: unknown): boolean => n === undefined
     || (typeof n === "number" && n >= 0 && (seconds ? Number.isFinite(n) : Number.isInteger(n)));
   return typeof l.field === "string"
-    && (seconds || l.measure === "characters" || l.measure === "lines" || l.measure === "chinese_characters")
+    && (seconds || l.measure === "characters" || l.measure === "lines" || l.measure === "chinese_characters" || l.measure === "bytes")
     && bound(l.max) && bound(l.min) && ((l.max === undefined) !== (l.min === undefined))
     && (l.per === undefined || l.per === "line" || l.per === "item");
 }

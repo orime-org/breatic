@@ -4,7 +4,7 @@
 /**
  * Slug validation for the create dialogs (spec §3.12 / URL design §5.7).
  * Studio slugs are globally unique (length 6–39) and checked against reserved
- * words; project / collection slugs are NOT unique (uuid disambiguates) and
+ * words; project slugs are NOT unique (uuid disambiguates) and
  * only need to be well-formed (length 6–50).
  *
  * The studio rule itself — character shape, bounds, reserved words — is NOT
@@ -93,7 +93,7 @@ export function validateStudioSlug(
 }
 
 /**
- * Validate a project / collection slug — shape only (not unique; uuid
+ * Validate a project slug — shape only (not unique; uuid
  * disambiguates, §5.7, so no reserved / taken checks).
  * @param value the candidate slug.
  * @returns the shape failure reason, or `null` when well-formed.
@@ -103,15 +103,14 @@ export function validateItemSlug(value: string): SlugError {
 }
 
 /**
- * A project or collection slug made from its name, for when the user leaves
- * the slug empty (inner#1463). Only Latin letters and digits carry over, with
- * accents dropped; the item's id is what finds it, so a name with none of
- * those (all Chinese, emoji) gets the plain fallback word.
- * @param name - The item's name as typed.
- * @param fallback - The word used when the name yields too little: `project` or `collection`.
+ * A project slug made from its name, for when the user leaves the slug empty
+ * (inner#1463). Only Latin letters and digits carry over, with accents
+ * dropped; the project's id is what finds it, so a name with none of those
+ * (all Chinese, emoji) gets the plain word `project`.
+ * @param name - The project's name as typed.
  * @returns A slug that passes {@link validateItemSlug}.
  */
-export function itemSlugFromName(name: string, fallback: string): string {
+export function itemSlugFromName(name: string): string {
   let slug = name
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
@@ -124,5 +123,5 @@ export function itemSlugFromName(name: string, fallback: string): string {
     const cut = slug.slice(0, ITEM_SLUG_BOUNDS.max + 1).lastIndexOf('-');
     slug = cut >= ITEM_SLUG_BOUNDS.min ? slug.slice(0, cut) : slug.slice(0, ITEM_SLUG_BOUNDS.max);
   }
-  return slug.length < ITEM_SLUG_BOUNDS.min ? fallback : slug;
+  return slug.length < ITEM_SLUG_BOUNDS.min ? 'project' : slug;
 }

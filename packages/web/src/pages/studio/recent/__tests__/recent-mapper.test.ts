@@ -18,11 +18,10 @@ const WIRE: RecentFeedItem = {
 };
 
 describe('toRecentItemView', () => {
-  it('maps a wire row to the card view model (projectId → id, kind = project)', () => {
+  it('maps a wire row to the card view model (projectId → id)', () => {
     const view = toRecentItemView(WIRE);
     expect(view).toEqual({
       id: 'p-123',
-      kind: 'project',
       slug: 'my-project',
       name: 'My Project',
       thumbnailUrl: 'https://cdn/x.png',

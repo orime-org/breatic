@@ -16,7 +16,7 @@
  * background. The whole run is after-reply work, from its first line, so a
  * shutdown waits for it before closing the pools it needs.
  */
-import { AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
+import { AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
 import { SMALLEST_CREDIT } from "@breatic/domain";
 import type { ChatSpaceContext } from "@breatic/shared";
 import type { UIMessageChunk } from "ai";
@@ -24,6 +24,7 @@ import { conversationService, precheckCredits, projectService, runningTurnsServi
 import { chatQueue, type RunEnding } from "@server/modules/chat-queue/chat-queue.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import { runAfterReply } from "@server/utils/after-reply.js";
+import { ACCOUNT_FROZEN_STOP } from "@server/agent/account-run-access.js";
 import { MainAgent } from "@server/agent/main-agent.js";
 import { runWire } from "@server/agent/run-wire.js";
 import { chatSubscriber, runStreams } from "@server/agent/run-stream.js";
@@ -58,6 +59,8 @@ export interface RunStart {
   userId: string;
   /** The run id the queue just wrote into the conversation's `active`. */
   runId: string;
+  /** Account epoch fixed at queue/card admission. */
+  accessVersion: number;
   entrance: RunEntrance;
 }
 
@@ -132,9 +135,57 @@ export function startRun(start: RunStart): { opened: Promise<{ running: boolean 
  * @param open - Says how the opening went.
  */
 async function runIt(start: RunStart, open: (running: boolean) => void): Promise<void> {
+  const stop = new AbortController();
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => { finish = resolve; });
+  let consumer: AccountConsumer | undefined;
+  try {
+    consumer = await registerAccountConsumer({
+      userId: start.userId, accessVersion: start.accessVersion, kind: "agent",
+      stop: async () => { stop.abort(ACCOUNT_FROZEN_STOP); await finished; },
+      onError: (error) => logger.error({ err: error, runId: start.runId, userId: start.userId }, "agent_account_consumer_failed"),
+    });
+    await runAdmitted(start, open, stop, consumer);
+  } catch (error) {
+    if (error instanceof AccountAccessError || stop.signal.reason === ACCOUNT_FROZEN_STOP) await discardOldRun(start);
+    else throw error;
+  } finally {
+    finish();
+    await consumer?.release();
+  }
+}
+
+/**
+ * Remove original-version queue work without touching a restored new run.
+ * @param start - The original admitted run, never a replacement identity.
+ */
+async function discardOldRun(start: RunStart): Promise<void> {
+  const access = await readAccountAccess(start.userId);
+  await chatQueue().discardBefore(start.conversationId, start.userId, access.accessVersion ?? start.accessVersion + 1);
+}
+
+/**
+ * Execute one run only after its consumer has been authoritatively registered.
+ * @param start - The fixed run admission.
+ * @param open - The opening-stage completion boundary.
+ * @param stop - Ordinary and account stops share the original first abort reason.
+ * @param consumer - The registered local execution guard.
+ */
+async function runAdmitted(start: RunStart, open: (running: boolean) => void, stop: AbortController, consumer: AccountConsumer): Promise<void> {
   const { conversationId, projectId, userId, runId, entrance } = start;
   const queue = chatQueue();
   const ctx = { userId, conversationId, projectId };
+  /** Admit a fresh execution boundary; accepted finalizers do not use this guard. */
+  const admit = async (): Promise<void> => {
+    try {
+      if (!consumer.isActive()) throw new AccountAccessError("session_ended");
+      await withActorAdmission(userId, async () => {}, start.accessVersion);
+      stop.signal.throwIfAborted();
+    } catch (error) {
+      if (error instanceof AccountAccessError) stop.abort(ACCOUNT_FROZEN_STOP);
+      throw error;
+    }
+  };
 
   if (isShuttingDown()) {
     if (entrance.kind === "card") await storeShutdownEnding(conversationId, entrance.turnIndex);
@@ -173,7 +224,10 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
   let alsoTaken: TakenMessage[] = [];
   let operationKey: string | undefined;
   if (entrance.kind === "head") {
-    let taken = await queue.head(conversationId, runId);
+    let taken = await withActorAdmission(userId, async () => {
+      await queue.discardBefore(conversationId, userId, start.accessVersion);
+      return queue.head(conversationId, runId);
+    }, start.accessVersion);
     let status: Awaited<ReturnType<typeof messageRepo.takenStatus>> | undefined;
     // What is taken goes until what is left can open the run: one answered
     // already, and an opening whose id a row no new message can take already
@@ -195,7 +249,7 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
     if (reused !== undefined) operationKey = `turn:${conversationId}:${String(reused)}:run:${runId}`;
     if (taken.length === 0) {
       // A message sent since the head was read is handed to the next run.
-      const next = await queue.settle(conversationId, runId, { kind: "done" });
+      const next = await withActorAdmission(userId, async () => queue.settle(conversationId, runId, { kind: "done" }), start.accessVersion);
       if (next !== null) startRun({ ...start, runId: next, entrance: { kind: "head" } });
       return;
     }
@@ -203,7 +257,6 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
     alsoTaken = taken.slice(1).map(takenMessageOf);
   }
 
-  const stop = new AbortController();
   const untrack = trackRun(stop);
   let ended: TurnEnded | undefined;
   const held: { lease: runningTurnsService.RunningLease | null } = { lease: null };
@@ -233,9 +286,12 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
      * @throws {RunNotOpened} When the server began shutting down meanwhile.
      */
     const beforeStream = async (): Promise<void> => {
+      await admit();
       try {
         held.lease = await runningTurnsService.holdRunning({ ...ctx, runId });
       } catch (err) {
+        // This is the UI running-list lease. The authoritative account
+        // consumer was already required before the run could open.
         logger.error({ err, ...ctx, runId }, "chat_running_lease_failed");
       }
       const produced = await runStreams().createNewResumableStream(runId, () =>
@@ -262,7 +318,12 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
     };
     const agent = new MainAgent();
     const hooks = {
-      drain: async () => (await queue.drain(conversationId, runId)).map(takenMessageOf),
+      drain: async () => {
+        await admit();
+        return withActorAdmission(userId, async () => (await queue.drain(conversationId, runId)).map(takenMessageOf), start.accessVersion);
+      },
+      admit,
+      accountIdentity: { userId, accessVersion: start.accessVersion },
       beforeStream,
       onEnded: (e: TurnEnded) => {
         ended = e;
@@ -304,7 +365,8 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
     if (!streamOpened) {
       logger.error({ err, ...ctx, runId }, "chat_run_open_failed");
       turnReady(SILENT());
-      await queue.settle(conversationId, runId, { kind: "unsaved" });
+      if (stop.signal.reason === ACCOUNT_FROZEN_STOP) await discardOldRun(start);
+      else await queue.settle(conversationId, runId, { kind: "unsaved" });
     } else {
       await wireEnded;
     }
@@ -325,8 +387,17 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
 async function afterTurn(start: RunStart, ended: TurnEnded | undefined): Promise<string | null> {
   const queue = chatQueue();
   const ending = endingOf(ended);
-  if (ending.kind !== "unsaved") await queue.ack(start.conversationId, start.runId, ended?.recorded ?? []);
-  const next = await queue.settle(start.conversationId, start.runId, ending);
+  let next: string | null;
+  try {
+    next = await withActorAdmission(start.userId, async () => {
+      if (ending.kind !== "unsaved") await queue.ack(start.conversationId, start.runId, ended?.recorded ?? []);
+      return queue.settle(start.conversationId, start.runId, ending);
+    }, start.accessVersion);
+  } catch (error) {
+    if (!(error instanceof AccountAccessError)) throw error;
+    await discardOldRun(start);
+    return null;
+  }
   if (next === null) return null;
   const { opened } = startRun({ ...start, runId: next, entrance: { kind: "head" } });
   return (await opened).running ? next : null;

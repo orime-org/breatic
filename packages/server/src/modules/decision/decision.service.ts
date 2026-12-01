@@ -25,7 +25,7 @@
  */
 
 import { projectRepo, studioRepo, decisionRepo } from "@breatic/domain";
-import { projectMembersRepo } from "@breatic/core";
+import { projectMembersRepo, registerLegacyToken } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
 import type {
   DecisionAction,
@@ -132,6 +132,7 @@ export async function viewByToken(
 ): Promise<DecisionView | null> {
   const found = await decisionRepo.resolveByToken(token);
   if (!found) return null;
+  registerLegacyToken(token);
 
   const detail = await decisionRepo.readDetail(found.kind, found.id);
   if (!detail) return null;
@@ -358,6 +359,7 @@ export async function respond(
 ): Promise<DecisionResult> {
   const found = await decisionRepo.resolveByToken(token);
   if (!found) throw new NotFoundError(t("server.error.not_found"));
+  registerLegacyToken(token);
   if (role !== undefined && !(found.kind === "project_join" && action === "confirm")) {
     throw new ValidationError(t("server.error.validation"));
   }

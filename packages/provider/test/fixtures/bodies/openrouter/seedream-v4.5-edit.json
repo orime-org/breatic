@@ -1,0 +1,32 @@
+{
+  "model": "seedream-v4.5-edit",
+  "upstream": "openrouter",
+  "model_id": "bytedance-seed/seedream-4.5",
+  "runs": [
+    {
+      "params": {
+        "images": [
+          "https://example.com/images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seedream-4.5"
+      }
+    }
+  ],
+  "steps": []
+}

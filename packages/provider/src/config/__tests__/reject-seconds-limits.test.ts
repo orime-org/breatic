@@ -71,4 +71,18 @@ describe("seconds limits", () => {
     expect(uncounted).toBeDefined();
     expect(provider.inputLimits(uncounted!.model)).toEqual(modelRejects().filter((r) => r.model === uncounted!.model && r.reject.limit !== undefined).map((r) => r.reject.limit));
   });
+
+  it("hands over a limit announced for a date only from that date on, as the estimate holds it (inner#2160)", () => {
+    const config = structuredClone(shipped()) as unknown as { media: { models: Record<string, { rejects?: unknown[] }> } };
+    const model = config.media.models["sam3-video-rle"]!;
+    model.rejects = [
+      ...(model.rejects ?? []),
+      { when: "$length(prompt) > 10", reason: "past", source: "https://example.com/a", from: "2020-01-01T00:00:00Z", limit: { field: "prompt", measure: "characters", max: 10 } },
+      { when: "$length(prompt) > 20", reason: "future", source: "https://example.com/b", from: "2999-01-01T00:00:00Z", limit: { field: "prompt", measure: "characters", max: 20 } },
+    ];
+    const provider = createProvider({ config: config as unknown as ReturnType<typeof shipped>, keyOf: () => undefined, llmMaxRetries: 0, cleanText: (text) => text });
+    expect(provider.inputLimits("sam3-video-rle")).toEqual([
+      { field: "video", measure: "seconds", max: 600 }, { field: "prompt", measure: "characters", max: 10 },
+    ]);
+  });
 });

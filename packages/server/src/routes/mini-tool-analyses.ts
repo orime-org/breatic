@@ -70,7 +70,7 @@ analyses.post(
           },
           logTag: "mini_tool_analysis", logContext: { kind: body.kind },
         });
-      }, (taskId, credits, tx) => reserveForRunIn(tx, body.projectId, user.id, taskId, credits));
+      }, (taskId, credits, tx) => reserveForRunIn(tx, body.projectId, user.id, taskId, credits), c.get("accountIdentity").accessVersion);
       return c.json({ data: record }, 201);
     } catch (thrown) {
       const err = await explainHoldRefusal(thrown);

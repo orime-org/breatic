@@ -50,6 +50,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["The top bar", "the project name, members, sharing, credits and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
+      ["Saved text results", "reading your saved text runs and applying a result to a current Document target"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
     ],
@@ -906,7 +907,10 @@ export function renderProductGuide(): string {
       "list of the canvas's keyboard shortcuts and pointer gestures in groups: editing, grouping, selecting and " +
       "moving, the view, drawing tools, and leaving a mode. Each entry names an action and its keys, two entries " +
       "to a line, with the ⌘ and ⇧ symbols on a Mac and Ctrl+ and Shift+ elsewhere. A viewer can open it too and " +
-      "sees only the entries that work for them.",
+      "sees only the entries that work for them. Below a line at its bottom, " +
+      `${quoted(t("canvas.shortcuts.onSelect"))} has two switches, ${quoted(t("canvas.shortcuts.generateBelow"))} and ` +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))}, both on until turned off; each account keeps them in its own ` +
+      "browser, and a viewer does not see them.",
     "",
     "## Moving around the canvas",
     "At the bottom right of a canvas is a bar, left to right: " +
@@ -944,8 +948,11 @@ export function renderProductGuide(): string {
     "## Generating",
     generatingLine(),
     `Right-click such a node and choose ${quoted(t("canvas.nodeMenu.generate"))}: the ` +
-      "generation panel opens just below the node. Clicking a node selects it without opening the " +
-      "panel. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
+      "generation panel opens just below the node. A click that leaves a picture, video or sound node the only " +
+      "one selected (sticky notes beside it do not count) opens it too, unless " +
+      `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the shortcuts list; dragging a node, drawing a box ` +
+      "or clicking with Cmd/Ctrl or Shift held selects without opening it. The canvas does not move when it opens: " +
+      "if part of it is out of view, drag the canvas. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
       "panel opens on the canvas, or when the node stops being selected; while you are picking nodes for it, " +
       "clicking other nodes keeps it open. Esc inside the panel does not close it; right after the node itself " +
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
@@ -1116,9 +1123,11 @@ export function renderProductGuide(): string {
       `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
       `${quoted(t("canvas.generatePanel.usesOwnKeyProcessing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyProcessing"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
-      "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
-      "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +
-      "with a key runs it. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
+      "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
+      "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
+      "OpenRouter serves; the key of each other upstream runs the picture, video, sound and 3D models it serves. An " +
+      "OpenRouter key also shows what is left on it and how much it has spent, in all and this month. The dialog's " +
+      "other tab picks, model by model, which upstream holding a key runs it, OpenRouter included. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
       "studio, the Studio Admin's on a team studio. A run on such a key takes no credits for its model calls, but an " +
       "Agent message or a web animation run still needs credits above zero, since web search, image search and page " +
       "reading, and a web animation's rendering, are paid in credits; with none the message or run is turned away " +
@@ -1415,6 +1424,12 @@ export function renderProductGuide(): string {
       "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
       `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
       `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
+    "A click that leaves a picture, video or sound node the only one selected also shows a bar of these tools above " +
+      "it: the first five tools of the right-click list, and " +
+      `${quoted(t("canvas.toolsBar.more"))} for a menu of the rest. The bar does not show ` +
+      "while the node holds nothing yet or while one of its tools is open on it, and not when " +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))} is off in the shortcuts list. It follows the node; if part of it is ` +
+      "out of view, drag the canvas.",
     "Choosing a tool opens its panel under the node, in the place the generation panel opens; the two never show " +
       "together. The panel is headed with the tool's name and holds that tool's settings, a box to pick a second " +
       "piece of media from the canvas when the tool needs one (picking works as in the generation panel, and a " +
@@ -2446,6 +2461,23 @@ export function renderProductGuide(): string {
       "this browser and applies to every document. With no headings yet the column says " +
       `${quoted(t("spaces.document.outline.empty"))}.`,
     "",
+    "## Saved text results",
+    `- ${quoted(t("spaces.document.records.projectEntry"))} on the Project toolbar opens your own saved text results ` +
+      `even when this Project has only a Canvas or is read-only. The Document menu's ${quoted(t("spaces.document.records.documentEntry"))} ` +
+      `opens the same records for the current Document; choose ${quoted(t("spaces.document.records.projectScope"))} ` +
+      `or ${quoted(t("spaces.document.records.documentScope"))} to change that scope. Pick a row to read its result. ` +
+      `${quoted(t("spaces.document.records.refresh"))} reads the saved run again and does not generate or charge it again; ` +
+      `${quoted(t("spaces.document.records.next"))} reads the next page. If an account freeze closes an already accepted ` +
+      `text output, that computation still saves its result and settles its original usage. After access is restored, ` +
+      `sign in again to read it here. A normal stop or departure keeps the existing cancellation behaviour. ` +
+      `A deleted source is shown as ${quoted(t("spaces.document.records.sourceMissing"))}, without losing your result. ` +
+      `To use a completed or stopped partial result, open a currently writable Document, select words or put the cursor ` +
+      `in a paragraph, then press ${quoted(t("spaces.document.records.bind"))}. ` +
+      `${quoted(t("spaces.document.records.insert"))} inserts below the chosen paragraph; ` +
+      `${quoted(t("spaces.document.records.replace"))} replaces the chosen words and needs a selection. ` +
+      `Both use the current Document's write permission and each is one undo step. Switching Space clears the target; ` +
+      `the Project's saved result remains available. Generating again starts from a fresh selection through the AI menu.`,
+    "",
     "## Document formulas",
     "A formula is LaTeX: $$x$$ typed in a line becomes a formula of x as the closing $$ is typed (a single $ stays " +
       `text, and Cmd+Z takes it back), and ${quoted(t("spaces.document.commands.formula"))} in the insert menu puts ` +
@@ -2614,9 +2646,9 @@ export function renderProductGuide(): string {
       `${quoted(t("studio.topBar.logoutOthers"))}, which signs out every device except the one it is pressed on, and ` +
       `${quoted(t("studio.topBar.notices"))}, which opens ${quoted(t("studio.topBar.noticesLicense"))}, ` +
       `${quoted(t("studio.topBar.noticesTrademarks"))} and ${quoted(t("studio.topBar.noticesThirdParty"))} in a new tab -- ` +
-      "and also when the user was " +
-      "removed from the project: if signing in again does not let them back in, they were removed, and the " +
-      "project's owner can say why. With a document open, " +
+      "and also when the user was removed from the project or account access was restricted. " +
+      "If signing in again does not let them back in, ask the project's owner about Project access " +
+      "or the operator about an account restriction. With a document open, " +
       `${quoted(t("spaces.document.refusedNotice"))} also shows for a moment; nothing typed after it is saved, ` +
       "but the keyboard still reaches the document: press Cmd/Ctrl+A twice, then Cmd/Ctrl+C, to copy it out " +
       "before signing in again or reloading.",

@@ -615,7 +615,7 @@ describe("settling a terminal report", () => {
     }));
   });
 
-  it("reads a report from a Worker deployed before the plan: a dollar cost is known, none is a logged zero row", async () => {
+  it("reads a report from a Worker deployed before the plan: every call is a logged zero row, missing its cost", async () => {
     const fx = await seed("running");
     const ingest = installFakeIngest(fx);
     ingest.read = () => json(report(fx, "failed", { calls: [LEGACY_CALLS.completed, LEGACY_CALLS.interrupted] }));
@@ -623,12 +623,10 @@ describe("settling a terminal report", () => {
     const models = (await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model");
     // Such a Worker sends every call to OpenRouter.
     expect(models.map((r) => [r.cost_identity, r.provider, r.cost_source, r.cost_usd, r.input_tokens])).toEqual([
-      [`timeline:${fx.execution.id}:1`, "openrouter", "provider", 0.0125, 1_200],
+      [`timeline:${fx.execution.id}:1`, "openrouter", "missing", 0, 1_200],
       [`timeline:${fx.execution.id}:3`, "openrouter", "missing", 0, 900],
     ]);
-    expect(errorLogs()).toContainEqual(
-      expect.objectContaining({ executionId: fx.execution.id, seq: 3, outcome: "interrupted" }),
-    );
+    for (const seq of [1, 3]) expect(errorLogs()).toContainEqual(expect.objectContaining({ executionId: fx.execution.id, seq }));
     expect(await queuedLookup(fx)).toBeUndefined();
   });
 

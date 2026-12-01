@@ -50,7 +50,7 @@ timeline.post(
   runOnce("timeline-execution"),
   async (c) => {
     const { projectId, request } = c.req.valid("json");
-    const { row, created } = await executions.accept(c.get("user").id, { ...request, projectId });
+    const { row, created } = await executions.accept(c.get("user").id, { ...request, projectId }, c.get("accountIdentity").accessVersion);
     return c.json({ data: row }, created ? 201 : 200);
   },
 );

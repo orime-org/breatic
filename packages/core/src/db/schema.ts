@@ -44,6 +44,7 @@ import type { AdsConversionJob } from "@core/ads/ads-types.js";
 import type { CreditGrantResult, CreditGrantWrite } from "@core/credit/credit-grant-contract.js";
 import type { EnterpriseCreditPurchaseResult, EnterpriseCreditPurchaseWrite } from "@core/credit/enterprise-credit-purchase-contract.js";
 import type { EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@core/auth/enterprise-membership-contract.js";
+import type { AccountManagementWrite, AccountManagementDecision, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
 import type { ReclaimScope, ReclaimDecision, ReclaimControlDecision, ReclaimItemResult, ReclaimRun } from "@core/maintenance/types.js";
 import { PROJECT_NAME_MAX_CHARS } from "@breatic/shared";
 
@@ -111,6 +112,10 @@ export const users = pgTable(
     membershipTier: varchar("membership_tier", { length: 16 })
       .default("base")
       .notNull(),
+    frozenAt: timestamp("frozen_at", { withTimezone: true }),
+    freezeReason: text("freeze_reason"),
+    accessVersion: integer("access_version").default(0).notNull(),
+    accountRevision: integer("account_revision").default(0).notNull(),
     // The Agent model this account last picked (0114, #1363). Only a new
     // conversation reads it, as its starting model; each conversation keeps
     // its own pick in `conversations.agent_model`. Null until the first pick.
@@ -770,6 +775,7 @@ export const tasks = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    admittedAccessVersion: integer("admitted_access_version").default(0).notNull(),
     projectId: uuid("project_id").references(() => projects.id, {
       onDelete: "set null",
     }),
@@ -1313,6 +1319,9 @@ export const accountProviderKeys = pgTable(
     lastFailure: text("last_failure"),
     /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
     lastCostsReadable: boolean("last_costs_readable"),
+    /** What the key has spent in USD, in all and this month, where its upstream states it (OpenRouter); null otherwise (0149). */
+    lastUsageTotal: numeric("last_usage_total"),
+    lastUsageMonth: numeric("last_usage_month"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -1754,6 +1763,10 @@ export const agentUsageRecords = pgTable(
     reasoningTokens: integer("reasoning_tokens"),
     requestCount: integer("request_count"),
     costUsd: numeric("cost_usd", { precision: 20, scale: 8 }).notNull(),
+    // What the upstream itself charged, before our top-up fee raised
+    // `cost_usd` (inner#2160); equal to it where no fee applied, null on rows
+    // written before 0149.
+    upstreamCostUsd: numeric("upstream_cost_usd", { precision: 20, scale: 8 }),
     // `provider` / `price_table` / `generation_lookup` / `computed` /
     // `missing`.
     costSource: varchar("cost_source", { length: 20 }).notNull(),
@@ -2089,6 +2102,7 @@ export const timelineExecutions = pgTable(
     actorUserId: uuid("actor_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    admittedAccessVersion: integer("admitted_access_version").default(0).notNull(),
     kind: text("kind").notNull(),
     actionId: text("action_id").notNull(),
     input: jsonb("input").$type<Record<string, unknown>>().notNull(),
@@ -2416,6 +2430,7 @@ export const notifications = pgTable(
      * - 'project.join_approved' - the owner let the requester in (0082)
      * - 'project.join_rejected' - the owner turned the request down (0082)
      * - 'membership.ended' - the account fell back to the free tier (0056)
+     * - 'membership.subscription_settled' - event-time subscription and entitlement facts
      * - 'membership.upgrade_incomplete' - an upgrade's invoice went unpaid (0056)
      * - 'storage.quota_exceeded' - a write was refused because the admin's
      *   account is out of storage (0060)
@@ -3470,6 +3485,54 @@ export const analyticsMilestones = pgTable("analytics_milestones", {
   key: varchar("key", { length: 255 }).primaryKey(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/** An explicit ordinary grant remains present after revocation or expiry. */
+export const ordinaryMembershipGrants = pgTable("ordinary_membership_grants", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "restrict" }),
+  tier: varchar("tier", { length: 16 }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  entryTimezone: varchar("entry_timezone", { length: 64 }).notNull(),
+  revision: integer("revision").notNull(),
+  grantedAt: timestamp("granted_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastOperationKey: text("last_operation_key").notNull(),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+/** The immutable account decision is separate from monotone effect progress. */
+export const accountManagementOperations = pgTable("account_management_operations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  targetUserId: uuid("target_user_id").notNull(),
+  requestedBy: varchar("requested_by", { length: 255 }).notNull(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  requestBody: jsonb("request_body").$type<AccountManagementWrite>().notNull(),
+  decision: jsonb("decision").$type<AccountManagementDecision>().notNull(),
+  cutoffVersion: integer("cutoff_version"),
+  effects: varchar("effects", { length: 16 }).notNull(),
+  effectProgress: jsonb("effect_progress").$type<AccountEffectsProgress>().notNull().default({ sessions: false, tasks: false, agent: false, connections: false }),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("account_management_operations_history_idx").on(t.targetUserId, desc(t.createdAt), desc(t.key))]);
+
+/** Private text production survives an account freeze independently of its output. */
+export const textToolRuns = pgTable("text_tool_runs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorUserId: uuid("actor_user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "restrict" }),
+  spaceId: uuid("space_id").notNull(),
+  admittedAccessVersion: integer("admitted_access_version").notNull(),
+  tool: text("tool").notNull(),
+  options: jsonb("options").$type<Record<string, unknown>>().notNull(),
+  status: varchar("status", { length: 16 }).default("running").notNull(),
+  result: text("result").default("").notNull(),
+  knownUsage: jsonb("known_usage").$type<Record<string, unknown> | null>(),
+  outputStopReason: varchar("output_stop_reason", { length: 32 }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("text_tool_runs_actor_project_page_idx").on(t.actorUserId, t.projectId, desc(t.createdAt), desc(t.id))]);
 
 /** Negotiated membership facts, keyed by the account that owns the agreement. */
 export const enterpriseMemberships = pgTable("enterprise_memberships", {

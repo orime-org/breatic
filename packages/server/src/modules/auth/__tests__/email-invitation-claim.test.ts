@@ -132,7 +132,7 @@ describe("Verified account invitation compensation", () => {
 
     expect(result.user).toEqual(user);
     expect(mocks.claimEmailInvitations).toHaveBeenCalledWith(user);
-    expect(mocks.setSession).toHaveBeenCalledWith(mocks.redis, result.token, user.id);
+    expect(mocks.setSession).toHaveBeenCalledWith(mocks.redis, result.token, user.id, undefined);
   });
 
   it("does not claim on an unverified email login", async () => {
@@ -143,7 +143,7 @@ describe("Verified account invitation compensation", () => {
 
     expect(result.user).toEqual(user);
     expect(mocks.claimEmailInvitations).not.toHaveBeenCalled();
-    expect(mocks.setSession).toHaveBeenCalledWith(mocks.redis, result.token, user.id);
+    expect(mocks.setSession).toHaveBeenCalledWith(mocks.redis, result.token, user.id, undefined);
   });
 
   it("uses the newly verified stored identity when an existing Google account signs in", async () => {

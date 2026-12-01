@@ -116,7 +116,7 @@ describe("switching before the first content", () => {
     const prepared = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }, { llmMaxRetries: 2 }).llm.prepare("no/such-model", THINK);
     const error = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(NoUpstreamAvailable);
-    expect((error as NoUpstreamAvailable).reasons).toContainEqual({ upstream: "openrouter", kind: "failed", failure: "model_not_found" });
+    expect((error as NoUpstreamAvailable).reasons).toContainEqual({ upstream: "openrouter", kind: "failed", failure: "model_not_found", said: expect.any(String) });
     expect(posted(fakes.openrouter)).toHaveLength(1);
   });
 
@@ -417,7 +417,7 @@ describe("an upstream's answer that the account has no balance moves the call on
     fakes.openrouter.answer(() => ({ status: 402, body: { error: { message: "Insufficient credits", code: 402 } } }));
     const outcome = await run({ OPENROUTER_API_KEY: "or" }, "meta/llama-x", 2);
     expect(outcome).toBeInstanceOf(NoUpstreamAvailable);
-    expect((outcome as NoUpstreamAvailable).reasons).toEqual([{ upstream: "openrouter", kind: "failed", failure: "insufficient_balance" }]);
+    expect((outcome as NoUpstreamAvailable).reasons).toEqual([{ upstream: "openrouter", kind: "failed", failure: "insufficient_balance", said: expect.any(String) }]);
     expect(posted(fakes.openrouter)).toHaveLength(1);
   });
 
@@ -429,7 +429,7 @@ describe("an upstream's answer that the account has no balance moves the call on
     }));
     const outcome = await run({ OPENROUTER_API_KEY: "or" }, "meta/llama-x", 2);
     expect(outcome).toBeInstanceOf(NoUpstreamAvailable);
-    expect((outcome as NoUpstreamAvailable).reasons).toEqual([{ upstream: "openrouter", kind: "failed", failure: "insufficient_balance" }]);
+    expect((outcome as NoUpstreamAvailable).reasons).toEqual([{ upstream: "openrouter", kind: "failed", failure: "insufficient_balance", said: expect.any(String) }]);
   });
 });
 
@@ -710,8 +710,8 @@ describe("the reasons of a call no upstream served", () => {
     const outcome = await run(BOTH, "deepseek/deepseek-v4-pro", 0);
     expect(outcome).toBeInstanceOf(NoUpstreamAvailable);
     expect((outcome as NoUpstreamAvailable).reasons).toEqual([
-      { upstream: "deepseek", kind: "failed", failure: "http_status", status: 503 },
-      { upstream: "openrouter", kind: "failed", failure: "http_status", status: 429 },
+      { upstream: "deepseek", kind: "failed", failure: "http_status", status: 503, said: expect.any(String) },
+      { upstream: "openrouter", kind: "failed", failure: "http_status", status: 429, said: expect.any(String) },
     ]);
   });
 });

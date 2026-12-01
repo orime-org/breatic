@@ -22,8 +22,7 @@ import { toRecentItemView } from '@web/pages/studio/recent/recent-mapper';
  * wire row to the card view model. Distinct states: a spinner while loading, a
  * muted error line on failure (the rail still lets the user create — they are
  * not blocked), and the data-driven landing on success (which itself shows the
- * shared empty state when the viewer has opened nothing yet). Collections are
- * deferred (V2) — that section stays empty.
+ * shared empty state when the viewer has opened nothing yet).
  * @returns the cross-studio recent landing content.
  */
 export default function StudioRecentPage(): React.JSX.Element {
@@ -54,7 +53,7 @@ export default function StudioRecentPage(): React.JSX.Element {
     </div>
   ) : (
     <ScrollArea className='h-full'>
-      <RecentLanding projects={projects} collections={[]} />
+      <RecentLanding projects={projects} />
     </ScrollArea>
   );
 }

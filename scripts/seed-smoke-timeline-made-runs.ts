@@ -8,6 +8,7 @@
  * moved.
  */
 import { text } from 'node:stream/consumers';
+import { redactErrorText } from '../packages/shared/dist/index.js';
 
 // Follow scripts/seed-smoke-account.ts: services load configuration themselves.
 // Neither the test nor the agent opens or prints the runtime environment file.
@@ -46,4 +47,4 @@ async function main(): Promise<void> {
   } finally { await core.closeDb(); }
 }
 
-void main().catch((error: unknown) => { console.error(error instanceof Error ? error.message : 'Moving the smoke runs failed'); process.exitCode = 1; });
+void main().catch((error: unknown) => { console.error(error instanceof Error ? redactErrorText(error) : 'Moving the smoke runs failed'); process.exitCode = 1; });

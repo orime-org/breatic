@@ -50,6 +50,8 @@ describe("inputRefusalText", () => {
       .toBe("Gemini 3.8 Flash TTS takes at most 5,000 characters in the lyrics.");
     expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "chinese_characters", max: 2500 } }, model))
       .toBe("Gemini 3.8 Flash TTS takes at most 2,500 Chinese characters in the text.");
+    expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "bytes", max: 4000 } }, model))
+      .toBe("Gemini 3.8 Flash TTS takes at most 4,000 bytes in the text (a Chinese, Japanese or Korean character counts as 3, an English letter as 1).");
   });
 
   it("names a media param's length per call in seconds, of its video or its audio (inner#1306 §11.5)", () => {
@@ -88,6 +90,7 @@ describe("inputRefusalText", () => {
         { reason: "r", limit: { field: "multi_prompt", measure: "characters", max: 1, per: "item" } },
         { reason: "r", limit: { field: "prompt", measure: "lines", max: 1 } },
         { reason: "r", limit: { field: "prompt", measure: "chinese_characters", max: 1 } },
+        { reason: "r", limit: { field: "prompt", measure: "bytes", max: 1 } },
         { reason: "r" },
       ] as const) {
         const text = inputRefusalText(refusal, model);

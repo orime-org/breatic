@@ -36,6 +36,8 @@
       "invalid_credentials": "이메일 또는 비밀번호가 올바르지 않습니다",
       "email_taken": "이미 등록된 이메일입니다",
       "token_expired": "세션이 만료되었습니다. 다시 로그인해 주세요",
+      "account_frozen": "계정이 동결되었습니다. 지원팀에 문의해 주세요.",
+      "session_ended": "세션이 종료되었습니다. 다시 로그인해 주세요.",
       "logout_success": "로그아웃되었습니다",
       "logout_others_success": "다른 기기에서 로그아웃되었습니다",
       "not_authenticated": "인증되지 않았습니다",
@@ -175,6 +177,10 @@
         "transfer": "이 이전 요청은 {days, plural, other {#일}} 후에 만료됩니다. 예상하지 못한 메일이라면 무시하셔도 됩니다.",
         "request": "이 요청은 {days, plural, other {#일}} 후에 만료됩니다. 예상하지 못한 메일이라면 무시하셔도 됩니다."
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "{tier} 멤버십이 종료되었습니다",
         "lead": "<b>{tier}</b> 멤버십이 종료되었습니다. 계정은 무료 플랜으로 전환되었습니다.",
@@ -272,6 +278,7 @@
         "item_characters_max": "{model}의 {field}은(는) 항목마다 최대 {max, number}자입니다.",
         "lines_max": "{model}의 {field}은(는) 최대 {max, number}줄입니다.",
         "chinese_characters_max": "{model}의 {field}은(는) 한자 최대 {max, number}자입니다.",
+        "bytes_max": "{model}의 {field}은(는) 최대 {max, number}바이트입니다(한중일 문자는 한 글자에 3바이트, 영문자는 1바이트).",
         "seconds_max": "{model}의 {field}은(는) 호출당 최대 {max, number}초입니다.",
         "seconds_min": "{model}의 {field}은(는) 호출당 {min, number}초 이상이어야 합니다.",
         "unsupported": "{model}은(는) 현재 설정으로 실행할 수 없습니다. 설정을 바꾸거나 다른 모델을 선택하세요."
@@ -1160,13 +1167,6 @@
         },
         "upscale": {
           "label": "업스케일"
-        },
-        "digital-human": {
-          "label": "디지털 휴먼",
-          "slot": {
-            "audio": "목소리로 쓸 오디오 노드를 선택하세요"
-          },
-          "prompt": "표정과 움직임을 입력하세요"
         },
         "inpaint": {
           "label": "부분 수정",
@@ -3449,7 +3449,10 @@
         "spaceDrag": "Space + 드래그",
         "pinch": "핀치",
         "wheel": "휠"
-      }
+      },
+      "onSelect": "노드를 선택하면",
+      "generateBelow": "생성 패널을 노드 아래에 표시",
+      "toolsAbove": "도구를 노드 위에 표시"
     },
     "textFullscreen": {
       "edit": "전체 화면으로 편집",
@@ -3458,6 +3461,9 @@
       "exit": "전체 화면 종료",
       "inProgress": "전체 화면에서 편집 중",
       "readOnly": "읽기 전용"
+    },
+    "toolsBar": {
+      "more": "더보기"
     }
   },
   "auth": {
@@ -3793,7 +3799,6 @@
       "description": "Space 유형을 선택하고 이름을 입력하세요",
       "typeLabel": "유형",
       "typeAria": "Space 유형",
-      "notAvailable": "사용 불가",
       "nameLabel": "이름",
       "namePlaceholder": "예: Cyberpunk Concept",
       "nameRemaining": "{count, plural, one {# 글자 남음} other {# 글자 남음}}",
@@ -4062,6 +4067,34 @@
       },
       "slashMenu": {
         "empty": "일치하는 항목이 없습니다"
+      },
+      "records": {
+        "projectEntry": "내 생성 기록",
+        "documentEntry": "생성 기록",
+        "projectScope": "이 Project의 기록",
+        "documentScope": "현재 Document",
+        "refresh": "다시 읽기",
+        "empty": "이 범위에는 생성 기록이 없습니다.",
+        "next": "기록 더 보기",
+        "result": "AI 텍스트 결과",
+        "reading": "읽는 중…",
+        "running": "생성 중입니다. 나중에 다시 읽으세요.",
+        "completed": "생성이 완료되었습니다",
+        "failed": "생성에 실패했습니다",
+        "aborted": "중지되었습니다. 일부 결과가 저장되었습니다.",
+        "readFailed": "읽지 못했습니다. 다시 읽으세요.",
+        "knownReadFailed": "다시 읽지 못했습니다. 마지막으로 확인한 결과를 유지합니다.",
+        "unavailable": "이 기록을 볼 수 없습니다. 로그인과 Project 권한을 확인하세요.",
+        "sourceMissing": "원래 Document를 사용할 수 없습니다",
+        "billing": "사용량은 크레딧 기록을 확인하세요.",
+        "bind": "현재 대상 사용",
+        "insert": "현재 문단 뒤에 삽입",
+        "replace": "현재 선택 영역 바꾸기",
+        "needDocument": "결과를 적용하려면 편집 가능한 Document를 여세요.",
+        "targetRequired": "현재 Document에서 텍스트를 선택하거나 커서를 놓고 현재 대상을 사용하세요.",
+        "cursorTarget": "현재 문단이 선택되었습니다. 삽입만 가능합니다.",
+        "rangeTarget": "현재 텍스트가 선택되었습니다.",
+        "otherTool": "텍스트 생성"
       },
       "settings": {
         "kind": {
@@ -4633,6 +4666,27 @@
     "loading": "불러오는 중…",
     "markRead": "읽음으로 표시",
     "markAllRead": "모두 읽음으로 표시",
+    "subscriptionSettled": {
+      "title": "구독 관련 멤버십 상태가 업데이트되었습니다",
+      "effective": "{asOf} 기준 실제 멤버십: {tier}.",
+      "unavailable": "알림 상세 정보를 일시적으로 확인할 수 없습니다.",
+      "situation": {
+        "none": "유효한 구독이 없습니다.",
+        "firstPaymentUnsettled": "첫 결제가 완료되지 않았습니다.",
+        "active": "구독이 유효합니다.",
+        "cancelling": "현재 기간이 끝나면 구독이 종료됩니다.",
+        "upgradePending": "구독 업그레이드 결제를 기다리고 있습니다.",
+        "retrying": "구독 결제를 재시도하고 있습니다.",
+        "unexpected": "구독 상태를 일시적으로 확인할 수 없습니다."
+      },
+      "source": {
+        "manual": "수동 {tier} 권한 유효 기한: {expiresAt}.",
+        "subscription": "구독으로 {tier} 권한이 제공됩니다.",
+        "subscriptionUntil": "구독 {tier} 권한 유효 기한: {expiresAt}.",
+        "enterprise": "계약 {tier} 권한 유효 기한: {expiresAt}.",
+        "self_hosted": "배포 권한: {tier}."
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor}님이 {project}의 Editor 액세스를 요청했습니다",
       "roleUpgradeApproved": "{actor}님이 {project}의 Editor 액세스를 승인했습니다",
@@ -4695,16 +4749,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "최근 Projects",
-      "collectionsTitle": "최근 Collections",
-      "emptyProjects": "아직 최근 Projects가 없습니다.",
-      "emptyCollections": "아직 최근 Collections이 없습니다.",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "최근",
-      "subtitle": "최근 편집하거나 참여한 Projects와 에셋 모음 —— 모든 Studio에 걸쳐 최신순으로 표시됩니다.",
+      "subtitle": "최근 편집하거나 참여한 Projects —— 모든 Studio에 걸쳐 최신순으로 표시됩니다.",
       "emptyTitle": "아직 최근 항목이 없습니다",
       "emptyHint": "아직 Project를 만들거나 참여하지 않았습니다. 첫 Project를 만들거나 Studio를 열어 시작하세요 —— 편집한 내용이 여기에 표시됩니다.",
       "loadError": "최근 Projects를 불러오지 못했습니다. 페이지를 새로고침해 주세요.",
@@ -4735,7 +4786,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "멤버",
         "credits": "크레딧",
@@ -4757,8 +4807,6 @@
         "memberCount": "멤버 {count}명"
       },
       "badge": {
-        "visibilityStudio": "Studio 내 공개",
-        "visibilityPrivate": "비공개",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4769,7 +4817,6 @@
         "kindAudio": "오디오"
       },
       "card": {
-        "assetCount": "에셋 {count}개",
         "more": "더보기",
         "createdAt": "{time}에 생성",
         "rename": "이름 변경",
@@ -4800,11 +4847,6 @@
         "createError": "Project를 만들지 못했습니다",
         "emptyTitle": "아직 Projects가 없습니다",
         "emptyHint": "Project는 무한 Canvas에서 창작하는 공간입니다. 첫 Project를 만들어 시작하세요."
-      },
-      "collections": {
-        "new": "새 Collection",
-        "emptyTitle": "아직 에셋 모음이 없습니다",
-        "emptyHint": "에셋 모음은 Projects 간에 재사용하는 소재 모음(이미지 / 동영상 / 오디오)입니다. 백엔드 기능이 출시되면 만든 에셋 모음이 여기에 표시됩니다."
       },
       "credits": {
         "spendableLabel": "이 Studio에서 쓸 수 있는 크레딧",
@@ -4915,7 +4957,7 @@
         "description": "설명",
         "dangerTitle": "위험 영역",
         "transfer": "Studio 양도",
-        "dangerHint": "양도하면 Studio(Projects, Collections)가 다른 멤버에게 이전됩니다. 먼저 이 Studio에 지정한 크레딧 팩을 해제하세요. Slug를 변경하면 기존 링크가 모두 끊어집니다. Admin만 가능합니다.",
+        "dangerHint": "양도하면 Studio(Projects 포함)가 다른 멤버에게 이전됩니다. 먼저 이 Studio에 지정한 크레딧 팩을 해제하세요. Slug를 변경하면 기존 링크가 모두 끊어집니다. Admin만 가능합니다.",
         "dangerHintPersonal": "Slug는 회원님의 @handle이자 이 Studio의 주소입니다. 변경은 되돌릴 수 없습니다.",
         "transferTitle": "Studio 소유권 이전",
         "transferBody": "새 Admin이 될 Maintainer를 선택하세요. 상대가 수락해야 이전이 적용되며, 당신은 Maintainer가 됩니다.",
@@ -4966,7 +5008,6 @@
       },
       "dialog": {
         "newProjectTitle": "새 Project",
-        "newCollectionTitle": "새 Collection",
         "newStudioTitle": "새 Studio",
         "studioLabel": "Studio",
         "nameLabel": "이름",
@@ -4974,7 +5015,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "비워 두면 이름에 따라 자동으로 만들어집니다",
         "slugHelperProject": "Project 주소의 일부로, 비워 두면 이름에 따라 자동으로 만들어집니다. {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있습니다.",
-        "slugHelperCollection": "Collection 주소의 일부로, 비워 두면 이름에 따라 자동으로 만들어집니다. {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있습니다.",
         "create": "만들기",
         "cancel": "취소",
         "slugFormat": "소문자로 시작하고 소문자, 숫자, 하이픈만 사용하세요. 하이픈은 연속하거나 끝에 둘 수 없습니다.",
@@ -4985,9 +5025,7 @@
         "slugAvailable": "사용 가능한 Slug입니다",
         "createStudioError": "Studio를 만들지 못했습니다",
         "namePlaceholderStudio": "내 Studio",
-        "namePlaceholderCollection": "내 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "비워 두면 이름에 따라 자동으로 만들어집니다",
         "slugHelperStudio": "이 Studio 웹 주소의 일부입니다(/studio/…). {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있습니다.",
         "nameRequired": "이름을 입력해 주세요.",
         "slugRequired": "Slug를 입력해 주세요.",
@@ -4997,7 +5035,6 @@
       },
       "toolbar": {
         "sortLabel": "정렬",
-        "sortValue": "최근 연 순",
         "sort": {
           "opened": "최근 연 순",
           "edited": "최근 수정 순",
@@ -5054,9 +5091,7 @@
     "rail": {
       "navLabel": "Studio 탐색",
       "createProject": "새 Project",
-      "createCollection": "새 Collection",
       "createStudio": "새 Studio",
-      "comingSoon": "곧 출시",
       "recent": "최근",
       "personalStudio": "개인 Studio",
       "personalStudioEmpty": "아직 개인 Studio가 없습니다",
@@ -5352,20 +5387,14 @@
     "heading": "BYOK 설정",
     "tabKeys": "업스트림 키",
     "tabModels": "모델",
-    "searchUpstreams": "업스트림 검색",
-    "added": "추가됨",
-    "noneAdded": "아직 추가한 키가 없습니다",
-    "notAddedGroup": "추가 안 됨 · {group}",
-    "groupLanguageModel": "언어 모델",
-    "groupOfficial": "공식 API",
-    "groupReseller": "리셀러",
-    "noUpstreamMatch": "일치하는 업스트림이 없습니다",
+    "languageModel": "언어 모델",
     "connected": "연결됨",
     "notConnected": "연결 안 됨",
     "lastChecked": "마지막 확인 {time}",
     "lastCheckedToday": "마지막 확인 오늘 {time}",
     "balance": "잔액 {amount}",
     "balanceKeyLimit": "이 키의 남은 한도 {amount}",
+    "keyUsage": "이 키 사용액 {total}, 이번 달 {month}",
     "balanceForbidden": "이 키로는 잔액을 조회할 권한이 없습니다. 결제 권한이 있는 키를 사용하면 볼 수 있습니다.",
     "balanceNoCap": "이 키에는 사용 한도가 설정되어 있지 않습니다.",
     "balanceUnsupported": "이 업스트림은 잔액을 조회할 수 없습니다.",
@@ -5387,12 +5416,14 @@
     "getKey": "{upstream}에서 키 받기",
     "runsModels": "실행할 수 있는 모델",
     "runsNone": "이 키로 실행할 수 있는 모델이 없습니다.",
+    "runsSummary": "미디어 모델 {count}개",
+    "runsSummaryOpenRouter": "언어 모델과 미디어 모델 {count}개",
     "openrouterNote": "웹 애니메이션을 포함한 모든 언어 모델 호출에 이 키를 사용하며 크레딧이 차감되지 않습니다. 웹 애니메이션 렌더링에는 크레딧이 차감됩니다.",
     "replaceTitle": "{upstream} 키 교체",
     "replaceBody": "저장하기 전에 새 키가 연결되는지 확인합니다. 교체하면 기존 키를 사용 중인 작업이 중단되거나 실패할 수 있습니다. 기존 키가 유출되었다면 {upstream}에서도 폐기하세요.",
     "deleteTitle": "{upstream} 키를 삭제할까요?",
     "deleteBody": "삭제하면 이 키를 사용 중인 작업이 중단되거나 실패할 수 있고, 이 키로 설정한 모델은 플랫폼 키로 돌아갑니다. 키가 유출되었다면 {upstream}에서도 폐기하세요.",
-    "deleteBodyLanguage": "삭제하면 이 키를 사용 중인 작업이 중단되거나 실패할 수 있고, 언어 모델 호출은 플랫폼 키로 돌아갑니다. 키가 유출되었다면 {upstream}에서도 폐기하세요.",
+    "deleteBodyOpenRouter": "삭제하면 이 키를 사용 중인 작업이 중단되거나 실패할 수 있고, 언어 모델 호출과 이 키로 설정한 모델은 플랫폼 키로 돌아갑니다. 키가 유출되었다면 {upstream}에서도 폐기하세요.",
     "platformKey": "플랫폼 키(크레딧 차감)",
     "modelsIntro": "설정하지 않은 모델은 플랫폼 키를 사용하고 크레딧이 차감됩니다. 추가한 업스트림에서 실행할 수 있는 모델만 표시합니다.",
     "modelsEmpty": "업스트림 키를 추가하면 여기서 모델마다 사용할 업스트림을 고를 수 있습니다. 설정하지 않은 모델은 플랫폼 키를 사용합니다.",

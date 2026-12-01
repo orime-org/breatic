@@ -35,6 +35,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import fc from "fast-check";
 import * as decoding from "lib0/decoding";
 import * as Y from "yjs";
+import { admittedPeerFixture } from "../../__tests__/helpers/account-consumer-fixture.js";
 
 const h = vi.hoisted(() => ({
   serverSpy: vi.fn(),
@@ -42,6 +43,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class {} }));
+
+vi.mock("@collab/infra/upgrade-session-gate.js", async () => ({
+  createUpgradeSessionGate: (await import("../../__tests__/helpers/account-consumer-fixture.js")).createPostUpgradeSessionGateFixture,
+}));
 
 vi.mock("@hocuspocus/server", async (importOriginal) => ({
   ...(await importOriginal<typeof HocuspocusServerModule>()),
@@ -55,6 +60,8 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModule>()),
+  createAccountConsumerRuntime: (await import("../../__tests__/helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
+  withActorAdmission: (await import("../../__tests__/helpers/account-consumer-fixture.js")).withAdmittedAccountFixture,
   createLogger: () => h.logs,
   createRedisClient: vi.fn(() => ({ on: vi.fn(), subscribe: vi.fn(async () => 1), unsubscribe: vi.fn(async () => 1) })),
   getRedis: vi.fn(() => ({ on: vi.fn() })),
@@ -125,7 +132,7 @@ interface FakePeer {
 interface FakeConnection {
   socketId: string;
   readOnly: boolean;
-  context: { user: { id: string; role: string }; seatCap: null; arrivedAtMs: number };
+  context: { user: { id: string; role: string }; accountIdentity: { userId: string; accessVersion: number }; seatCap: null; arrivedAtMs: number };
   close: ReturnType<typeof vi.fn>;
   send: ReturnType<typeof vi.fn>;
   sendStateless: ReturnType<typeof vi.fn>;
@@ -280,7 +287,7 @@ function connection(socketId: string, name: string): FakeConnection {
   return {
     socketId,
     readOnly: false,
-    context: { user: { id: "u1", role: "editor" }, seatCap: null, arrivedAtMs: 0 },
+    context: { user: { id: "u1", role: "editor" }, accountIdentity: { userId: "u1", accessVersion: 0 }, seatCap: null, arrivedAtMs: 0 },
     close: vi.fn(),
     send: vi.fn(),
     sendStateless: vi.fn(),
@@ -445,7 +452,7 @@ async function open(shape: DocShape, band: Band, offset: number, withAck = false
     name,
     doc,
     client,
-    peer: { remoteAddress: "10.0.0.1", _hocuspocus: { socketId }, close: vi.fn(), send: vi.fn() },
+    peer: admittedPeerFixture(socketId),
     conn: connection(socketId, name),
     nextClientId: 100,
     deletes: [],
@@ -943,7 +950,7 @@ async function openAckRun(shape: DocShape, start: number, count: number): Promis
   const members: Member[] = [];
   for (let i = 0; i < count; i++) {
     const socketId = `ack${seq}-${i}`;
-    const m: Member = { peer: { remoteAddress: "10.0.0.1", _hocuspocus: { socketId }, close: vi.fn(), send: vi.fn() }, conn: connection(socketId, name), maxAck: -1 };
+    const m: Member = { peer: admittedPeerFixture(socketId), conn: connection(socketId, name), maxAck: -1 };
     await attach(name, doc, m.conn);
     members.push(m);
   }

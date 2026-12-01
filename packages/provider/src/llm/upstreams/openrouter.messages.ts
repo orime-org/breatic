@@ -3,6 +3,7 @@
 
 /** OpenRouter's Anthropic-compatible Messages endpoint, and its refusal forms, which its chat endpoint shares. */
 
+import { charge } from "@provider/cost.js";
 import { errorOf, messageOf, messagesTokens, type MessagesSpeaker, type Refusal } from "@provider/llm/upstreams/common.js";
 
 /**
@@ -13,20 +14,24 @@ import { errorOf, messageOf, messagesTokens, type MessagesSpeaker, type Refusal 
  */
 export function openRouterRefusal(status: number, body: unknown): Refusal | undefined {
   // The missing model measured 2026-10-26; 402 and the 403 of a spent key, workspace or guardrail budget, which names
-  // its `metadata.limit_source`, from OpenRouter's error docs.
+  // its `metadata.limit_source`, from OpenRouter's error docs (https://openrouter.ai/docs/api-reference/errors).
   if (status === 400 && messageOf(body).endsWith(" is not a valid model ID")) return "model_not_found";
-  if (status === 403) return typeof limitSourceOf(body) === "string" ? "insufficient_balance" : undefined;
-  return status === 402 ? "insufficient_balance" : undefined;
+  if (status === 403) return typeof metadataOf(body, "limit_source") === "string" ? "insufficient_balance" : undefined;
+  // A 402 naming `metadata.provider_name` is that provider's, behind OpenRouter: measured 2026-11-29, OpenAI out of
+  // its own credits while the OpenRouter account had them (inner#2160).
+  if (status === 402) return typeof metadataOf(body, "provider_name") === "string" ? "provider_unavailable" : "insufficient_balance";
+  return undefined;
 }
 
 /**
- * The `error.metadata.limit_source` of a parsed OpenRouter error body.
+ * One field of the `error.metadata` of a parsed OpenRouter error body.
  * @param body - The parsed body.
- * @returns The limit source, when the body names one.
+ * @param field - The field.
+ * @returns Its value, when the body names one.
  */
-function limitSourceOf(body: unknown): unknown {
+function metadataOf(body: unknown, field: "limit_source" | "provider_name"): unknown {
   const metadata = errorOf(body).metadata;
-  return typeof metadata === "object" && metadata !== null ? (metadata as { limit_source?: unknown }).limit_source : undefined;
+  return typeof metadata === "object" && metadata !== null ? (metadata as Record<string, unknown>)[field] : undefined;
 }
 
 export const openRouterMessages: MessagesSpeaker = {
@@ -44,10 +49,10 @@ export const openRouterMessages: MessagesSpeaker = {
     const reported = call.usage?.["cost"];
     if (call.usage !== undefined && typeof reported === "number" && Number.isFinite(reported) && reported >= 0) {
       const { written: _written, ...tokens } = messagesTokens(call.usage);
-      return { state: "known", usd: reported, source: "reported", tokens };
+      return charge.known(reported, "reported", tokens);
     }
     // Its message id is the generation its cost is looked up by.
-    if (call.messageId?.startsWith("gen-") === true) return { state: "pending", lookup: { upstream: call.upstream, generationId: call.messageId } };
-    return { state: "missing", reason: `${call.upstream} reported no cost and no generation for the call` };
+    if (call.messageId?.startsWith("gen-") === true) return charge.pending({ upstream: call.upstream, generationId: call.messageId });
+    return charge.missing(`${call.upstream} reported no cost and no generation for the call`);
   },
 };

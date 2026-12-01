@@ -20,6 +20,10 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   createQueue: h.createQueue,
 }));
 
+// Loaded at the top level, as worker-queues.test.ts does, so the module graph's
+// load time is not charged to the case's own timeout.
+const { removeRetiredSchedulers } = await import("@worker/queues.js");
+
 const entry = readFileSync(resolve(import.meta.dirname, "../index.ts"), "utf-8")
   .split("\n")
   .filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*"))
@@ -28,7 +32,6 @@ const entry = readFileSync(resolve(import.meta.dirname, "../index.ts"), "utf-8")
 describe("the retired long-media dispatch sweep", () => {
   it("is removed from the long-media-dispatch queue by removeRetiredSchedulers", async () => {
     h.createQueue.mockReturnValue({ removeJobScheduler: h.removeJobScheduler });
-    const { removeRetiredSchedulers } = await import("@worker/queues.js");
 
     await removeRetiredSchedulers();
 
