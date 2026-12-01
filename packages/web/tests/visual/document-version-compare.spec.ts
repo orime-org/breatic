@@ -68,10 +68,11 @@ test('marks a comparison in the palette colours, selects both rows and folds wha
   await page.keyboard.type(lines.join('\n'));
   await expect(page.locator(`${EDITOR} p`)).toHaveCount(lines.length);
 
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-save-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
+  await page.getByTestId('doc-version-save').click();
   await page.getByTestId('doc-snapshot-name-submit').click();
   await expect(page.getByTestId('doc-snapshot-name-dialog')).toHaveCount(0, { timeout: 15_000 });
+  await page.getByTestId('doc-version-close').click();
 
   // Change the last line: everything above it is one unchanged stretch.
   const last = page.locator(`${EDITOR} p`).last();
@@ -81,8 +82,7 @@ test('marks a comparison in the palette colours, selects both rows and folds wha
   await page.keyboard.type('O');
   await expect(last).toHaveText('indiO');
 
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-restore-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
   const row = page.locator('[data-testid^="doc-version-row-"]:not([data-testid="doc-version-row-current"])').first();
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.click();

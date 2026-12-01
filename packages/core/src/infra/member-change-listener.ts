@@ -71,7 +71,6 @@ export const LIVE_UPDATES_CHANNEL = "live_updates";
 export type LiveUpdate =
   | { k: "notifications"; u: string }
   | { k: "project-transfer"; p: string }
-  | { k: "text-tool-run"; u: string; runId: string }
   | { k: "credits"; s: string };
 
 /** What a live-updates listener calls. */
@@ -97,7 +96,6 @@ const liveUpdateSchema = z.discriminatedUnion("k", [
   z.strictObject({ k: z.literal("notifications"), u: z.string().regex(CANONICAL_UUID) }),
   z.strictObject({ k: z.literal("project-transfer"), p: z.string().regex(CANONICAL_UUID) }),
   z.strictObject({ k: z.literal("credits"), s: z.string().regex(CANONICAL_UUID) }),
-  z.strictObject({ k: z.literal("text-tool-run"), u: z.string().regex(CANONICAL_UUID), runId: z.string().regex(CANONICAL_UUID) }),
 ]);
 
 /**

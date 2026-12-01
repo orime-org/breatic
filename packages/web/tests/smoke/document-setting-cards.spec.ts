@@ -1,0 +1,231 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Extracting setting cards in a document (inner#2142 design 14): extract,
+ * insert at the end, change a field, extract again after the script changed,
+ * insert again: a fresh card goes at the end, the card already there keeps
+ * the user's words, and one undo takes the fresh card away. Shot extraction
+ * makes shot cards whose prompt follows their fields, and the comments button
+ * at the top of the rail opens the comment panel (design 17). The text tool is
+ * answered with fixed frames; the editor, the panel, the cards and the
+ * collaboration underneath are the real ones.
+ */
+import { expect, type Locator, type Page, type Route } from 'playwright/test';
+
+import { openFreshDocument, test } from '../helpers/bubble-bar';
+import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
+
+/**
+ * A character item as the extract tool streams it.
+ * @param fields - The fields it fills.
+ * @returns The item.
+ */
+function lin(fields: Record<string, string>): Record<string, unknown> {
+  return {
+    name: 'Lin Xia',
+    scenes: '1, 2',
+    fields: { age: '', gender: '', identity: '', look: '', outfit: '', personality: '', ...fields },
+    suggestions: [],
+  };
+}
+
+/**
+ * Answers the next extract requests with these items, in order.
+ * @param page - The page.
+ * @param answers - One list of items per request.
+ * @returns The request bodies seen.
+ */
+async function answerExtract(page: Page, answers: Record<string, unknown>[][]): Promise<Record<string, unknown>[]> {
+  const seen: Record<string, unknown>[] = [];
+  await page.route('**/mini-tools/text', (route: Route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    seen.push(route.request().postDataJSON() as Record<string, unknown>);
+    const items = answers[Math.min(seen.length - 1, answers.length - 1)] ?? [];
+    const body = items.map((item) => `event: item\ndata: ${JSON.stringify({ item })}\n\n`).join('') + 'event: done\ndata: {"type":"done"}\n\n';
+    return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body });
+  });
+  return seen;
+}
+
+/**
+ * The text of one field of a card.
+ * @param page - The page.
+ * @param field - The field.
+ * @param card - Which card, in document order.
+ * @returns Its text.
+ */
+async function fieldText(page: Page, field: string, card = 0): Promise<string> {
+  return (await page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`).nth(card).locator(`td[data-card-field="${field}"] .doc-card-field-content`).first().innerText()).trim();
+}
+
+test('extract, insert, change a field, extract again and put a fresh card at the end', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFreshDocument(page);
+  await page.keyboard.type('Scene 1. Lin Xia waits at the gate.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Scene 2. Lin Xia runs home.');
+  const seen = await answerExtract(page, [[lin({ age: '17', outfit: 'uniform' })], [lin({ age: '18', outfit: 'coat' })]]);
+
+  await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
+  const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+  await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+  expect(seen[0]).toMatchObject({ tool: 'extract', kind: 'character' });
+  expect(seen[0]).not.toHaveProperty('existing');
+
+  await panel.getByTestId('doc-extract-insert').click();
+  await page.getByTestId('doc-extract-insert-here').click();
+  await expect(panel).toHaveCount(0);
+  const cards = page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`);
+  await expect(cards).toHaveCount(1);
+  expect(await fieldText(page, 'age')).toBe('17');
+  await expect(page.locator(`${DOCUMENT_EDITOR} [data-testid="doc-card-head"]`)).toHaveCount(1);
+
+  // The user changes the outfit in the card.
+  await page.locator(`${DOCUMENT_EDITOR} td[data-card-field="outfit"] .doc-card-field-content p`).first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(', red scarf');
+  await expect.poll(() => fieldText(page, 'outfit')).toBe('uniform, red scarf');
+
+  // The script changed: the extract comes back checked, and goes in as a fresh card at the end.
+  await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
+  await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+  await expect(panel.getByTestId('doc-extract-item').first().getByRole('checkbox')).toBeChecked();
+  await panel.getByTestId('doc-extract-insert').click();
+  await page.getByTestId('doc-extract-insert-here').click();
+
+  await expect(cards).toHaveCount(2);
+  expect(await fieldText(page, 'age', 0)).toBe('17');
+  expect(await fieldText(page, 'outfit', 0)).toBe('uniform, red scarf');
+  expect(await fieldText(page, 'age', 1)).toBe('18');
+  expect(await fieldText(page, 'outfit', 1)).toBe('coat');
+
+  // One undo takes the fresh card away and leaves the first as the user left it.
+  await page.locator(`${DOCUMENT_EDITOR} p`).first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(cards).toHaveCount(1);
+  expect(await fieldText(page, 'outfit', 0)).toBe('uniform, red scarf');
+});
+
+test('inserts into another document as new cards at its end, switching to it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFreshDocument(page);
+  await page.keyboard.type('Scene 1. Lin Xia waits at the gate.');
+  const other = `cards-${Date.now()}`;
+  const otherId = await createSpace(page, 'document', other);
+  try {
+    // Back to the first document, whose tab comes before the new one.
+    await page.locator('[data-testid^="space-tab-name-"]').filter({ hasText: /^bubble-/ }).first().click();
+    await answerExtract(page, [[lin({ age: '17' })]]);
+    await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
+    const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+    await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+    await panel.getByTestId('doc-extract-insert').click();
+    await page.getByTestId(`doc-extract-insert-${otherId}`).click();
+
+    // The other document comes to the front holding the card.
+    await expect(page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`)).toHaveCount(1, { timeout: 15_000 });
+    expect(await fieldText(page, 'name')).toBe('Lin Xia');
+  } finally {
+    await deleteSpace(page, otherId);
+  }
+});
+
+test('extracts shots, inserts a shot card and its prompt follows a field the user fills (design 17.2)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFreshDocument(page);
+  await page.keyboard.type('Scene 1. Lin Xia waits at the gate as the bell rings.');
+  const shot = {
+    name: 'Shot 1 Lin Xia waits at the gate',
+    scenes: '1',
+    fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+    suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+  };
+  const seen = await answerExtract(page, [[shot]]);
+
+  await visibleSpace(page).getByTestId('doc-rail-extract-shot').click();
+  const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+  await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+  expect(seen[0]).toMatchObject({ tool: 'extract', kind: 'shot' });
+
+  await panel.getByTestId('doc-extract-insert').click();
+  await page.getByTestId('doc-extract-insert-here').click();
+  await expect(page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`)).toHaveCount(1);
+  expect(await fieldText(page, 'name')).toBe('Shot 1 Lin Xia waits at the gate');
+  expect(await fieldText(page, 'shotSize')).toBe('wide');
+  const prompt = visibleSpace(page).getByTestId('doc-card-prompt');
+  await expect(prompt).toContainText('wide');
+  await expect(prompt).toContainText('Lin Xia at the gate');
+  await expect(prompt).not.toContainText('low angle');
+
+  await page.locator(`${DOCUMENT_EDITOR} td[data-card-field="angle"] .doc-card-field-content p`).first().click();
+  await page.keyboard.type('low angle');
+  await expect.poll(() => fieldText(page, 'angle')).toBe('low angle');
+  await expect(prompt).toContainText('wide, low angle, static, Lin Xia at the gate');
+});
+
+test('the comments button opens the comment panel, the rail steps away and comes back when it closes (design 17.4)', async ({ page }) => {
+  await openFreshDocument(page);
+  const space = visibleSpace(page);
+  await expect(space.getByTestId('doc-rail')).toBeVisible();
+
+  await space.getByTestId('doc-rail-comments').click();
+  await expect(space.getByTestId('doc-comment-rail')).toBeVisible();
+  await expect(space.getByTestId('doc-rail')).toHaveCount(0);
+
+  await space.getByTestId('doc-comment-rail-close').click();
+  await expect(space.getByTestId('doc-comment-rail')).toHaveCount(0);
+  await expect(space.getByTestId('doc-rail')).toBeVisible();
+});
+
+/**
+ * How far the scroller inside a panel has moved.
+ * @param panel - The panel.
+ * @returns Its scroller's scrollTop.
+ */
+async function scrolledIn(panel: Locator): Promise<number> {
+  return panel.locator('[data-radix-scroll-area-viewport]').first().evaluate((el) => el.scrollTop);
+}
+
+test('a long extract list scrolls inside the panel under the wheel, not the body behind it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFreshDocument(page);
+  await page.keyboard.type('Scene 1. Lin Xia waits at the gate as the bell rings.');
+  const shots = Array.from({ length: 30 }, (_, i) => ({
+    name: `Shot ${i + 1} Lin Xia waits at the gate`,
+    scenes: '1',
+    fields: { shotSize: 'wide', angle: 'eye level', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+    suggestions: [],
+  }));
+  await answerExtract(page, [shots]);
+
+  await visibleSpace(page).getByTestId('doc-rail-extract-shot').click();
+  const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+  await expect(panel.getByTestId('doc-extract-item')).toHaveCount(30);
+  await panel.getByTestId('doc-extract-item').nth(1).hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => scrolledIn(panel)).toBeGreaterThan(0);
+  await expect(panel.getByTestId('doc-extract-insert')).toBeInViewport();
+  await panel.getByTestId('doc-extract-close').click();
+});
+
+test('the style dialog scrolls inside itself when the window is short', async ({ page }) => {
+  await openFreshDocument(page);
+  // Short enough that the dialog's own content runs past its cap. The rail
+  // sits below the fold at this height, so the button is pressed from script;
+  // the dialog's scrolling is what is under test.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 180 });
+  await visibleSpace(page).getByTestId('doc-rail-styles').evaluate((el) => (el as HTMLElement).click());
+  const dialog = page.getByTestId('doc-style-dialog');
+  await expect(dialog).toBeVisible();
+  const box = dialog.locator('[data-radix-scroll-area-viewport]').first();
+  expect(await box.evaluate((el) => (el.firstElementChild as HTMLElement).getBoundingClientRect().height - el.getBoundingClientRect().height)).toBeGreaterThan(0);
+  await box.hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => scrolledIn(dialog)).toBeGreaterThan(0);
+  await expect(dialog.getByTestId('doc-style-done')).toBeInViewport();
+  // The Space is removed after the test through the rail, which needs the window back.
+  await dialog.getByTestId('doc-style-done').click();
+  if (size !== null) await page.setViewportSize(size);
+});

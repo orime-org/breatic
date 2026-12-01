@@ -4,8 +4,9 @@
 /**
  * Text mini-tool configuration.
  *
- * The model, its thinking level, the two length budgets and the pace the
- * user's screen shows the answer at are loaded from
+ * The model, its thinking level, the two length budgets, the pace the
+ * user's screen shows the answer at and how the extract tool cuts a long
+ * document are loaded from
  * `config/text-tools.yaml`. System prompts are defined inline (not
  * user-configurable).
  */
@@ -23,7 +24,9 @@ const textToolsConfigSchema = z
     selection_max_chars: z.number().int().positive().default(40000),
     context_max_chars: z.number().int().positive().default(200000),
     reveal_chars_per_second: z.number().int().positive().default(60),
-    runs_page_size: z.number().int().positive().max(100).default(25),
+    extract_section_chars: z.number().int().positive().default(4000),
+    extract_context_chars: z.number().int().positive().default(800),
+    extract_max_gleanings: z.number().int().nonnegative().default(2),
   })
   .refine((config) => config.selection_max_chars <= config.context_max_chars, {
     message: "selection_max_chars must not exceed context_max_chars",
@@ -121,17 +124,18 @@ const PROMPTS: Record<string, string> = {
     "character description including appearance, personality, background, motivations, " +
     "and notable traits. Make the character vivid and memorable.",
 
-  storyboard:
-    "You are a professional storyboard artist. Break the selected text into the shots a film crew " +
-    "would shoot, in story order, using the surrounding document only for context such as who the " +
-    "characters are and where the story takes place. Make shots for the selected text only, never " +
-    "for any other part of the document. The selected text is Markdown. " +
-    "Return ONLY one Markdown table, with nothing before or after it: a header row, then the " +
-    "delimiter row (| --- | once per column), then one row per shot. The table has exactly these " +
-    "eight columns, in this order: shot number, shot size, camera angle, camera movement, what is on " +
-    "screen, dialogue and sound, duration in seconds, notes. Write the column names, like every cell, " +
-    "in the language of the selected text. Every cell has content, and no cell contains a line break " +
-    "or a pipe character.",
+  extract:
+    "You read a whole script or story document and list every item of the kind the request " +
+    "names, one item each: every character, scene or prop that appears in the document, however " +
+    "often it appears; for shots, break the whole document into the shots a film crew would " +
+    "shoot, in story order, each named by its shot number and a one-line summary. Fill each field " +
+    "only from what the document says, and leave it as an empty string when the document does not " +
+    "say it; never invent a value. For each empty field, add a suggestion with a value and its " +
+    "basis: quote the document, or say what the suggestion is inferred from. scenes lists the " +
+    "scene numbers it appears in, such as \"1, 3, 5\"; when the document does not number its scenes, number " +
+    "them in story order from 1, a new scene at each change of place or time. Write every value in the language of the " +
+    "document. A long document comes one part at a time: the request then says which part it is " +
+    "and what the earlier parts found, and you list only what this part holds.",
 
   script:
     "You are a professional screenwriter. Write dialogue and stage directions in " +
@@ -140,10 +144,11 @@ const PROMPTS: Record<string, string> = {
 };
 
 /**
- * Tools whose output language is set by the request itself, so the
- * same-language instruction would contradict it.
+ * Tools whose prompt or request sets the output language itself, so the
+ * same-language instruction would contradict it: extract writes in the
+ * document's language, as it has no selection.
  */
-const LANGUAGE_FROM_REQUEST = new Set(["translate", "custom"]);
+const LANGUAGE_FROM_REQUEST = new Set(["translate", "custom", "extract"]);
 
 /**
  * Get the model string for a text tool.
@@ -176,7 +181,7 @@ const LANGUAGE_INSTRUCTION =
  * Get the system prompt for a text tool.
  *
  * Appends the language-matching instruction, except for the tools whose
- * request names the output language (translate, custom).
+ * prompt or request sets the output language (translate, custom, extract).
  * @param toolName - Tool name (e.g. "polish", "generate")
  * @returns System prompt string
  */

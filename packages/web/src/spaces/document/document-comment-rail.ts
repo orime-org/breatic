@@ -5,7 +5,7 @@
  * How the panel orders and groups its cards (#18, A4 · A5 · A9).
  *
  * Two answers come out of one reading: the cards in body order (A4), and the
- * resolved ones in their own group (A9). The dot on the `⋯` button is the
+ * resolved ones in their own group (A9). The dot on the comments button is the
  * first group's length, counted where it is drawn.
  *
  * Which group a thread is in is whether it has been settled, and nothing
@@ -39,7 +39,7 @@ export interface RailCard {
   readonly settled: boolean;
 }
 
-/** What the panel and the `⋯` button draw, off one reading. */
+/** What the panel and the comments button draw, off one reading. */
 export interface CommentRail {
   /** Open cards, in body order. */
   readonly unresolved: readonly RailCard[];

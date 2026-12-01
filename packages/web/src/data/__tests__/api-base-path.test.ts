@@ -73,7 +73,7 @@ describe('the API prefix has one definition', () => {
 
   it('the text mini-tool stream opens under it', async () => {
     await textToolsApi.stream(
-      { tool: 'polish', project_id: 'p-1', space_id: 'space-one', selection: 'text', document: 'text' },
+      { tool: 'polish', project_id: 'p-1', selection: 'text', document: 'text' },
       { onEvent: () => undefined },
     );
     expect(lastStreamUrl()).toBe(`${API_BASE_PATH}/mini-tools/text`);

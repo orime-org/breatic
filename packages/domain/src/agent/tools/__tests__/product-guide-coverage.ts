@@ -10,7 +10,7 @@
  * screens fails the coverage test until someone decides where it belongs.
  */
 
-import { TEMPLATE_STYLE_SETS, templateStyleKey } from "@breatic/shared";
+import { SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateStyleKey } from "@breatic/shared";
 
 /** Why a message is not in the guide. */
 export const REASONS = {
@@ -76,6 +76,17 @@ const STYLE_SET_WORDS: Readonly<Record<string, Described>> = Object.fromEntries(
   ]),
 );
 
+/**
+ * Each setting card field's name (inner#2142), drawn above its field and in the extract panel's rows; a shot
+ * card's fields are quoted, as the guide lists them to say what a shot card holds (design 17.2).
+ */
+const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntries(
+  ["name", ...Object.entries(SETTING_FIELDS).flatMap(([kind, fields]) => (kind === "shot" ? [] : fields))].map((field) => [
+    `spaces.document.settings.field.${field}`,
+    { excluded: REASONS.FILLS_A_VALUE },
+  ]),
+);
+
 /** Every message the guide does not quote, and what the guide does with it. */
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.analysisFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
@@ -113,6 +124,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "desktopDownloads.savedIn": { described: /a finished row names the folder it was saved in/ },
   "desktopDownloads.failedRow": { described: /a failed row says the download failed and to download it again/ },
   ...STYLE_SET_WORDS,
+  ...SETTING_FIELD_NAMES,
   // inner#1968: waiting for a running-task slot, and the spend-limit refusals.
   "canvas.task.waitReason": { described: /starts by itself when an earlier one ends|waits its turn/ },
   "canvas.task.waitReasonOther": { described: /a row someone else started says so of that person/ },
@@ -1781,7 +1793,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.media.captionPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "spaces.document.media.captionReadOnly": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.document.versions_full": { described: /full, a notice says to delete old ones first/ },
-  "spaces.document.versions.close": { excluded: REASONS.SCREEN_READER, look: /snapshots panel is open; its X brings them back/ },
+  "spaces.document.versions.close": { excluded: REASONS.SCREEN_READER, look: /snapshots panel is open; that panel's X brings it back/ },
   "spaces.document.versions.more": { excluded: REASONS.SCREEN_READER, look: /Hovering a row shows three dots/ },
   "spaces.document.versions.viewing": { described: /shows it in the body's place, read-only, under a bar/ },
   "spaces.document.versions.comparing": { excluded: REASONS.FILLS_A_VALUE },
@@ -1818,26 +1830,64 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.ai.instruction": { described: /the instruction\s+then stays as a line above the result/ },
   "spaces.document.ai.instructionsPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "spaces.document.ai.notWritable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.empty": { excluded: REASONS.EMPTY_OR_SEARCH },
-  "spaces.document.records.result": { excluded: REASONS.FILLS_A_VALUE },
-  "spaces.document.records.reading": { excluded: REASONS.PASSING },
-  "spaces.document.records.running": { excluded: REASONS.PASSING },
-  "spaces.document.records.completed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.aborted": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.readFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
-  "spaces.document.records.knownReadFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.unavailable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.billing": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.needDocument": { excluded: REASONS.SAYS_WHAT_TO_PICK },
-  "spaces.document.records.targetRequired": { excluded: REASONS.SAYS_WHAT_TO_PICK },
-  "spaces.document.records.cursorTarget": { excluded: REASONS.ECHO },
-  "spaces.document.records.rangeTarget": { excluded: REASONS.ECHO },
-  "spaces.document.records.otherTool": { excluded: REASONS.FILLS_A_VALUE },
   "spaces.document.ai.selectionTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.document.comment.closeRail": { excluded: REASONS.SCREEN_READER, look: /and an X that closes it/ },
   "spaces.document.comment.deleteReply": { excluded: REASONS.SCREEN_READER, look: /each later reply has a small X/ },
-  "spaces.document.docMenu.label": { excluded: REASONS.SCREEN_READER, look: /Three dots at the top right open/ },
+  // inner#2142: the rail, the extract panel, setting cards and the style settings.
+  "spaces.document.extract.read": { described: /read the whole document with AI/ },
+  "spaces.document.extract.close": { excluded: REASONS.SCREEN_READER, look: /An X at the top right of the extract panel/ },
+  "spaces.document.extract.reading": { excluded: REASONS.PASSING },
+  "spaces.document.extract.scenes": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.extract.empty.character": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.empty.scene": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.empty.prop": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.empty.shot": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.stylesLoading": { excluded: REASONS.PASSING },
+  "spaces.document.extract.stylesFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "spaces.document.extract.stylesGroup": { described: /picks one of the Project's styles/ },
+  "spaces.document.extract.styleNote": { described: /written into every card inserted/ },
+  "spaces.document.extract.picked": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.extract.herePaused": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.noOtherDocument": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.failed": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "spaces.document.extract.emptyDocument": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.tooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.inserted": { excluded: REASONS.ECHO },
+  "spaces.document.extract.insertedOther": { excluded: REASONS.ECHO },
+  "spaces.document.extract.insertFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.otherGone": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.settings.heading.character": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.heading.scene": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.heading.prop": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.heading.shot": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.sourceNote": { described: /and a line saying where they were extracted from/ },
+  "spaces.document.settings.kind.character": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.kind.scene": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.kind.prop": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.source": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.scenesOnly": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.separator": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.suggestion": { described: /An empty field shows the AI's suggestion/ },
+  "spaces.document.settings.basis": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.noSuggestion": { described: /or a line saying the script does not say/ },
+  "spaces.document.settings.styleNote": { described: /shows the style chosen when the card was extracted/ },
+  "spaces.document.settings.noStyle": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.settings.promptStyle": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.placeholder": { described: /an empty field stands in it as its name in brackets/ },
+  "spaces.document.settings.copied": { excluded: REASONS.ECHO },
+  "spaces.document.styles.intro": { described: /style settings, "[^"]+", shared by every document/ },
+  "spaces.document.styles.name": { excluded: REASONS.SCREEN_READER, look: /beside a box for its name/ },
+  "spaces.document.styles.text": { excluded: REASONS.SCREEN_READER, look: /a larger one for its description/ },
+  "spaces.document.styles.customName": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.styles.loading": { excluded: REASONS.PASSING },
+  "spaces.document.styles.full": { described: /up to four styles/ },
+  "spaces.document.styles.changeFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.failed": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "spaces.document.styles.limit": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.gone": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.added": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.picker.count": { described: /the same set as canvas templates/ },
+  "spaces.document.styles.picker.writeNote": { described: /adds a style the user names and describes/ },
   "spaces.document.schemaOutdated.published": { excluded: REASONS.FILLS_A_VALUE },
   "spaces.document.schemaOutdated.risksLead": { described: /warns above the button that/ },
   "spaces.document.table.cellMenu": { excluded: REASONS.SCREEN_READER, look: /a small box with a down arrow/ },

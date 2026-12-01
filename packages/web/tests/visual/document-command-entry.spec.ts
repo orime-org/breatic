@@ -2,22 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * End-to-end coverage for the whole-document command entry (task #129).
+ * End-to-end coverage for the entry at the top of the body's right-hand rail
+ * (task #129), the comments button since inner#2142 design 17.4.
  *
  * Geometry, hit testing and sticky behaviour are what this file is for: where
- * the button actually lands, how much it occupies at rest, where the menu
- * draws once open, how it sits against the page and the bubble bar, and
- * whether a wheel over it scrolls the body. The DOM structure those rest on is
- * asserted in `DocumentEditor.test.tsx` and re-read here as a precondition,
- * since a measurement of the wrong element would otherwise look like a
- * measurement. Which commands the menu opens onto, for an editor and for a
- * viewer, is pinned in `document-menu-entry.test.tsx`; what the snapshot
- * commands do, in `tests/smoke/document-version-snapshots.spec.ts`.
+ * the button actually lands, how much it occupies at rest, what one press
+ * opens, how it sits against the page and the bubble bar, and whether a wheel
+ * over it scrolls the body. The DOM structure those rest on is asserted in
+ * `DocumentEditor.test.tsx` and re-read here as a precondition, since a
+ * measurement of the wrong element would otherwise look like a measurement.
+ * The rail's buttons and their names are pinned in `document-rail.test.tsx`;
+ * what the snapshot commands do, in
+ * `tests/smoke/document-version-snapshots.spec.ts`.
  *
  * Needs the dev server and a smoke account:
  *   pnpm --filter @breatic/web test:visual
  */
-import { expect, type Page } from 'playwright/test';
+import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { selectInBody } from '../helpers/editor-keys';
@@ -48,7 +49,7 @@ test.afterEach(async () => {
 async function openFreshDocument(p: Page): Promise<void> {
   await openSmokeProject(p);
 
-  createdSpaceIds.push(await createSpace(p, 'document', `doc-menu-${Date.now()}`));
+  createdSpaceIds.push(await createSpace(p, 'document', `doc-rail-${Date.now()}`));
 
   const editor = p.locator(`${DOCUMENT_EDITOR}`);
   await expect(editor).toBeVisible({ timeout: 15_000 });
@@ -66,21 +67,31 @@ async function openFreshDocument(p: Page): Promise<void> {
  * returns — the tests that measure retry on their own.
  */
 async function waitForSettledEntry(p: Page): Promise<void> {
-  const trigger = p.getByTestId('doc-doc-menu-trigger');
+  const trigger = p.getByTestId('doc-rail-comments');
   await expect(trigger).toBeVisible({ timeout: 10_000 });
   await expect(async () => {
     const settled = await p.evaluate(() => {
-      const t = document.querySelector('[data-testid="doc-doc-menu-trigger"]');
+      const t = document.querySelector('[data-testid="doc-rail-comments"]');
       if (!t) return false;
       const b = t.getBoundingClientRect();
       const hit = document.elementFromPoint(
         b.left + b.width / 2,
         b.top + b.height / 2,
       );
-      return !!hit?.closest('[data-testid="doc-doc-menu-trigger"]');
+      return !!hit?.closest('[data-testid="doc-rail-comments"]');
     });
     expect(settled).toBe(true);
   }).toPass({ timeout: 10_000 });
+}
+
+/**
+ * The centre of an element, for a press at real coordinates.
+ * @param target - The element.
+ * @returns Its centre.
+ */
+async function centre(target: Locator): Promise<[number, number]> {
+  const box = (await target.boundingBox())!;
+  return [box.x + box.width / 2, box.y + box.height / 2];
 }
 
 test('the entry sticks inside the scroller, not beside it', async () => {
@@ -96,9 +107,11 @@ test('the entry sticks inside the scroller, not beside it', async () => {
     const scroller = document.querySelector(`${space} .doc-body-scroller`)!;
     const viewport = scroller.querySelector('[data-radix-scroll-area-viewport]')!;
     const trigger = document.querySelector(
-      '[data-testid="doc-doc-menu-trigger"]',
+      '[data-testid="doc-rail-comments"]',
     )!;
-    const layer = trigger.parentElement!;
+    // The entry stands at the top of the rail, and the rail's outer row is the
+    // sticky layer (inner#2142 design 8.1).
+    const layer = trigger.closest('[data-testid="doc-rail"]')!.parentElement!;
     return {
       shellChildren: [...scroller.parentElement!.children].map((c) => c.getAttribute('data-testid') ?? c.classList.contains('doc-body-scroller')),
       insideViewport: viewport.contains(trigger),
@@ -137,7 +150,7 @@ test('the entry sticks inside the scroller, not beside it', async () => {
     void viewport.offsetHeight;
     await new Promise((r) => requestAnimationFrame(r));
     const trigger = document.querySelector(
-      '[data-testid="doc-doc-menu-trigger"]',
+      '[data-testid="doc-rail-comments"]',
     )!;
     const t = trigger.getBoundingClientRect();
     const v = viewport.getBoundingClientRect();
@@ -146,7 +159,7 @@ test('the entry sticks inside the scroller, not beside it', async () => {
       insetTop: Math.round(t.top - v.top),
       hitsItself: !!document
         .elementFromPoint(t.left + t.width / 2, t.top + t.height / 2)
-        ?.closest('[data-testid="doc-doc-menu-trigger"]'),
+        ?.closest('[data-testid="doc-rail-comments"]'),
     };
   });
 
@@ -157,7 +170,7 @@ test('the entry sticks inside the scroller, not beside it', async () => {
 
 test('rests as a single 32×32 button in the top right corner', async () => {
   await openFreshDocument(page);
-  const trigger = page.getByTestId('doc-doc-menu-trigger');
+  const trigger = page.getByTestId('doc-rail-comments');
   await expect(trigger).toBeVisible({ timeout: 10_000 });
 
   // Retried rather than measured once: on 2026-08-22 this was seen failing at
@@ -166,7 +179,7 @@ test('rests as a single 32×32 button in the top right corner', async () => {
   // stay exact.
   await expect(async () => {
     const geometry = await page.evaluate(() => {
-      const t = document.querySelector('[data-testid="doc-doc-menu-trigger"]')!;
+      const t = document.querySelector('[data-testid="doc-rail-comments"]')!;
       const viewport = document.querySelector(
         '.doc-body-scroller [data-radix-scroll-area-viewport]',
       )!;
@@ -221,86 +234,19 @@ test('the heading outline icon mirrors the entry in the top left corner', async 
   }).toPass({ timeout: 5_000 });
 });
 
-test('opens a menu below the trigger, uncropped', async () => {
+test('one press opens the comment panel, and the rail is gone until it closes', async () => {
+  // The comments button at the top of the rail opens the panel itself, with
+  // no menu in between (inner#2142 design 17.4).
   await openFreshDocument(page);
-  const trigger = page.getByTestId('doc-doc-menu-trigger');
-  await expect(trigger).toBeVisible({ timeout: 10_000 });
+  await page.mouse.click(...(await centre(page.getByTestId('doc-rail-comments'))));
 
-  // Nothing on screen before it opens — the other half of a constant
-  // resting footprint.
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toHaveCount(0);
+  await expect(page.getByTestId('doc-comment-rail')).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('doc-rail')).toHaveCount(0);
+  await expect(page.getByRole('menu')).toHaveCount(0);
 
-  await trigger.click();
-  const item = page.getByTestId('doc-doc-menu-save-snapshot');
-  await expect(item).toBeVisible({ timeout: 5_000 });
-
-  const placement = await page.evaluate(() => {
-    const t = document.querySelector('[data-testid="doc-doc-menu-trigger"]')!;
-    const i = document.querySelector(
-      '[data-testid="doc-doc-menu-save-snapshot"]',
-    )!;
-    const tb = t.getBoundingClientRect();
-    const ib = i.getBoundingClientRect();
-    return {
-      below: ib.top >= tb.bottom - 1,
-      insideWindow:
-        ib.left >= 0 &&
-        ib.top >= 0 &&
-        ib.right <= window.innerWidth &&
-        ib.bottom <= window.innerHeight,
-      hitsItself: !!document
-        .elementFromPoint(ib.left + ib.width / 2, ib.top + ib.height / 2)
-        ?.closest('[data-testid="doc-doc-menu-save-snapshot"]'),
-    };
-  });
-
-  expect(placement.below).toBe(true);
-  expect(placement.insideWindow).toBe(true);
-  expect(placement.hitsItself).toBe(true);
-});
-
-test('clicking the body both dismisses the menu and lands the caret', async () => {
-  // Someone with the menu open who wants to go back to writing clicks the body
-  // once. A modal menu puts `pointer-events: none` on the body, so that click
-  // only dismisses and focus returns to the trigger — two clicks to write again
-  // (measured).
-  await openFreshDocument(page);
-  const editor = page.locator(`${DOCUMENT_EDITOR}`);
-  await editor.click();
-  await page.keyboard.type('first sentence.');
-
-  const trigger = page.getByTestId('doc-doc-menu-trigger');
-  const box = (await trigger.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toBeVisible({
-    timeout: 5_000,
-  });
-
-  const eb = (await editor.boundingBox())!;
-  await page.mouse.click(eb.x + 200, eb.y + 30);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toHaveCount(0);
-
-  await page.keyboard.type('second sentence.');
-  await expect(editor).toContainText('second sentence.', { timeout: 5_000 });
-});
-
-test('a second click on the trigger closes the menu', async () => {
-  // The shape user asked for on 2026-08-22: click the small button and the
-  // commands appear, click again and they go. Driven at real coordinates,
-  // because with the menu open playwright reads the trigger as covered.
-  await openFreshDocument(page);
-  const trigger = page.getByTestId('doc-doc-menu-trigger');
-  const box = (await trigger.boundingBox())!;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
-
-  await page.mouse.click(cx, cy);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toBeVisible({
-    timeout: 5_000,
-  });
-
-  await page.mouse.click(cx, cy);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toHaveCount(0);
+  await page.getByTestId('doc-comment-rail-close').click();
+  await expect(page.getByTestId('doc-rail')).toBeVisible();
+  await expect(page.getByTestId('doc-comment-rail')).toHaveCount(0);
 });
 
 test('keeps a fixed gap between the page and the entry', async () => {
@@ -334,7 +280,7 @@ test('keeps a fixed gap between the page and the entry', async () => {
         '[data-testid="document-editor-content"]',
       )!;
       const trigger = document.querySelector(
-        '[data-testid="doc-doc-menu-trigger"]',
+        '[data-testid="doc-rail-comments"]',
       )!;
       const pb = page_.getBoundingClientRect();
       return {
@@ -398,7 +344,7 @@ test('the bubble bar paints above the entry where they overlap', async () => {
 
   const hit = await page.evaluate(() => {
     const trigger = document.querySelector(
-      '[data-testid="doc-doc-menu-trigger"]',
+      '[data-testid="doc-rail-comments"]',
     )!;
     const bar = document.querySelector(
       '[data-testid="doc-selection-bubble-bar"]',
@@ -456,7 +402,7 @@ test('a wheel over the entry scrolls the body', async () => {
     ).scrollTop = 0;
   });
 
-  const box = (await page.getByTestId('doc-doc-menu-trigger').boundingBox())!;
+  const box = (await page.getByTestId('doc-rail-comments').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const before = await readTop();
   await page.mouse.wheel(0, 300);
@@ -465,12 +411,3 @@ test('a wheel over the entry scrolls the body', async () => {
   expect(await readTop()).toBeGreaterThan(before);
 });
 
-test('Escape closes the menu', async () => {
-  await openFreshDocument(page);
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  const item = page.getByTestId('doc-doc-menu-save-snapshot');
-  await expect(item).toBeVisible({ timeout: 5_000 });
-
-  await page.keyboard.press('Escape');
-  await expect(item).toHaveCount(0);
-});

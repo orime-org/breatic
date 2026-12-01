@@ -774,11 +774,12 @@ test('the snapshot comparison marks a changed formula, and restoring brings the 
   await page.keyboard.type('a+b');
   await page.keyboard.press('Enter');
 
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-save-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
+  await page.getByTestId('doc-version-save').click();
   await page.getByTestId('doc-snapshot-name-input').fill('Before');
   await page.getByTestId('doc-snapshot-name-submit').click();
   await expect(page.getByTestId('doc-snapshot-name-dialog')).toHaveCount(0, { timeout: 15_000 });
+  await page.getByTestId('doc-version-close').click();
 
   await openFirst(page);
   await page.keyboard.press('Backspace');
@@ -786,8 +787,7 @@ test('the snapshot comparison marks a changed formula, and restoring brings the 
   await page.keyboard.press('Enter');
   await expect.poll(() => lines(page)).toContain('mathBlock:a+c');
 
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-restore-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
   await expect(page.getByTestId('doc-version-panel')).toBeVisible({ timeout: 15_000 });
   const row = page.locator('[data-testid^="doc-version-row-"]:not([data-testid="doc-version-row-current"])').first();
   await expect(row).toContainText('Before', { timeout: 15_000 });
@@ -808,18 +808,18 @@ test('the snapshot comparison marks a changed formula, and restoring brings the 
 test('the snapshot comparison shows an added inline formula as added, not as changed', async () => {
   await openFreshDocument(page);
   await page.keyboard.type('area');
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-save-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
+  await page.getByTestId('doc-version-save').click();
   await page.getByTestId('doc-snapshot-name-input').fill('Before');
   await page.getByTestId('doc-snapshot-name-submit').click();
   await expect(page.getByTestId('doc-snapshot-name-dialog')).toHaveCount(0, { timeout: 15_000 });
+  await page.getByTestId('doc-version-close').click();
 
   await caretAtEndOfFirstLine(page);
   await page.keyboard.type(' $$x^2$$');
   await expect.poll(() => lines(page)).toEqual(['paragraph:area [math:x^2]']);
 
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-restore-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
   const row = page.locator('[data-testid^="doc-version-row-"]:not([data-testid="doc-version-row-current"])').first();
   await expect(row).toContainText('Before', { timeout: 15_000 });
   await row.click();

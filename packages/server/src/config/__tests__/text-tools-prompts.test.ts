@@ -5,7 +5,8 @@
  * The text tool prompts of the document AI menu (inner#1860, design §5.1):
  * the selection is sent as Markdown and the whole answer comes back as
  * Markdown, so the rewrite commands keep its structure,
- * custom may change it, and the shot list (inner#1130) turns it into a table.
+ * and custom may change it. The shot list is gone (inner#2142 design 17.3), and
+ * extract lists every item of its kind with no rule on how often it appears.
  */
 
 import { describe, expect, it } from "vitest";
@@ -35,19 +36,17 @@ describe("text tool prompts", () => {
     expect(getPromptForTool("expand")).toMatch(/several paragraphs/i);
   });
 
-  it("asks storyboard for one Markdown table of the eight shot list columns and nothing else", () => {
-    const prompt = getPromptForTool("storyboard");
-    expect(prompt).toContain("Return ONLY one Markdown table, with nothing before or after it");
-    expect(prompt).toContain(
-      "shot number, shot size, camera angle, camera movement, what is on screen, dialogue and sound, duration in seconds, notes",
-    );
-    expect(prompt).toContain("a header row, then the delimiter row (| --- | once per column), then one row per shot");
-    expect(prompt).toContain("Write the column names, like every cell, in the language of the selected text.");
-    expect(prompt).toContain("Make shots for the selected text only, never for any other part of the document.");
-    expect(prompt).toMatch(/respond in the language of the selected text/i);
+  it("has no storyboard prompt any more: it falls back to the generic one", () => {
+    expect(getPromptForTool("storyboard")).toBe(getPromptForTool("no-such-tool"));
   });
 
-  it.each([...FIXED_TOOLS, "custom", "summarize", "continue", "generate", "character", "storyboard", "script"])("asks %s for no unit tags", (tool) => {
+  it("asks extract for every item of the kind, with no rule and no items left out", () => {
+    const prompt = getPromptForTool("extract");
+    expect(prompt).not.toMatch(/skipped|skipReason|rule the request gives/);
+    expect(prompt).toMatch(/shot/i);
+  });
+
+  it.each([...FIXED_TOOLS, "custom", "summarize", "continue", "generate", "character", "script"])("asks %s for no unit tags", (tool) => {
     expect(getPromptForTool(tool)).not.toContain("<u id=");
   });
 });
