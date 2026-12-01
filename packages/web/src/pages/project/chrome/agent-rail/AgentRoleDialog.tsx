@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@web/components/ui/dialog';
 import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { AgentRoleEditor, useRoleDraft } from '@web/pages/project/chrome/agent-rail/AgentRoleEditor';
 
@@ -50,7 +51,11 @@ export function AgentRoleDialog({ projectId, conversationId, role, onClose }: Ag
     setSaving(true);
     try {
       const next = await draft.resolve();
-      if (next !== undefined && (next.template !== role.template || next.prompt !== role.prompt)) {
+      if (next === null) {
+        toast.error(t('chat.agent.roleEditor.loadFailed'));
+        return;
+      }
+      if (next.template !== role.template || next.prompt !== role.prompt) {
         await conversationRuntime.updateProfile(projectId, conversationId, { role: next });
       }
       onClose();

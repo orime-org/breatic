@@ -598,6 +598,7 @@
         "description": "只改这个 Agent 自己的一份，从下一轮回答起生效。",
         "content": "角色内容",
         "restore": "恢复模板",
+        "loadFailed": "角色模板没有加载出来，请刷新页面后再试。",
         "open": "编辑角色"
       },
       "status": {

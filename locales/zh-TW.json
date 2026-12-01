@@ -598,6 +598,7 @@
         "description": "只改這個 Agent 自己的一份，從下一輪回答起生效。",
         "content": "角色內容",
         "restore": "恢復範本",
+        "loadFailed": "角色範本沒有載入，請重新整理頁面後再試。",
         "open": "編輯角色"
       },
       "status": {

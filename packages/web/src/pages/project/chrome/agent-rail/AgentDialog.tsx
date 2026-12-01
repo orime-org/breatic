@@ -20,6 +20,7 @@ import { Label } from '@web/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import type { AgentPatch, ConversationOnTheWire } from '@web/data/api/chat';
 import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
 import { conversationRuntime, useStartingNew } from '@web/stores/conversation-runtime';
 import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
 import { AvatarFilePicker, type AvatarFilePickerHandle } from '@web/pages/project/chrome/agent-rail/AvatarFilePicker';
@@ -99,8 +100,11 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
   const cropped = React.useCallback(
     (blob: Blob): void => {
       // Editing: the Agent exists, so the picture goes up now, as from the rail.
-      if (editing) void conversationRuntime.uploadAvatar(projectId, editing.id, blob);
-      else setAvatar({ kind: 'image', picture: blob });
+      // An emoji picked before it is dropped: the upload is the latest pick.
+      if (editing) {
+        setAvatar(null);
+        void conversationRuntime.uploadAvatar(projectId, editing.id, blob);
+      } else setAvatar({ kind: 'image', picture: blob });
     },
     [editing, projectId],
   );
@@ -113,11 +117,16 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
     event.preventDefault();
     const title = name.trim();
     const chosen = await role.resolve();
+    // A template whose text the page does not have is never sent as another
+    // one; General is the exception on create, which the server copies.
+    if (chosen === null && (editing || role.choice !== 'general')) {
+      toast.error(t('chat.agent.roleEditor.loadFailed'));
+      return;
+    }
     if (!editing) {
       const made = await conversationRuntime.startNew(projectId, {
         ...(title !== '' && { title }),
-        // Without the template's text (it could not be had), the server copies General.
-        ...(chosen !== undefined && { role: chosen }),
+        ...(chosen !== null && { role: chosen }),
         ...(avatar?.kind === 'emoji' && { avatarEmoji: avatar.emoji }),
         ...(avatar?.kind === 'image' && { avatarImage: avatar.picture }),
       });
@@ -127,7 +136,7 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
     const patch: AgentPatch = {
       // The name cannot be emptied: a blank box keeps the one it has.
       ...(title !== '' && title !== editing.title && { title }),
-      ...(chosen !== undefined &&
+      ...(chosen !== null &&
         (chosen.template !== editing.role.template || chosen.prompt !== editing.role.prompt) && { role: chosen }),
       ...(avatar !== null && avatar.kind !== 'image' && { avatarEmoji: avatar.kind === 'emoji' ? avatar.emoji : null }),
     };

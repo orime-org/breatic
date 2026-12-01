@@ -985,6 +985,35 @@ describe('the Agent menu', () => {
     });
   });
 
+  it('drops an emoji picked earlier in the edit dialog once a picture is uploaded there, so saving keeps the picture', async () => {
+    const user = userEvent.setup();
+    vi.mocked(uploadMedia).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(chatApi.updateConversation).mockResolvedValue(row('c-2', 1, { title: 'Kai' }) as never);
+    opensWith(FIVE, 'c-1');
+    await openRail();
+    await openMenu(user, 'c-2');
+    await user.click(screen.getByTestId('rail-menu-edit'));
+    await user.click(within(dialog()).getByTestId('dialog-avatar'));
+    await user.click(within(screen.getByTestId('avatar-picker')).getAllByTestId('avatar-emoji')[0]!);
+    expect(dialogPreview()).toHaveAttribute('data-kind', 'emoji');
+
+    await user.click(within(dialog()).getByTestId('dialog-avatar'));
+    await uploadThroughPicker(user);
+    await waitFor(() => {
+      expect(uploadMedia).toHaveBeenCalledTimes(1);
+    });
+    // The preview follows the Agent's own avatar, with the upload under way.
+    expect(dialogPreview()).not.toHaveAttribute('data-kind', 'emoji');
+    await user.clear(within(dialog()).getByTestId('dialog-name'));
+    await user.type(within(dialog()).getByTestId('dialog-name'), 'Kai');
+    await user.click(within(dialog()).getByTestId('dialog-submit'));
+
+    await waitFor(() => {
+      expect(chatApi.updateConversation).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(chatApi.updateConversation).mock.calls[0]![2]).toEqual({ title: 'Kai' });
+  });
+
   it('keeps the avatar and says so in a toast when the upload fails', async () => {
     const user = userEvent.setup();
     vi.mocked(uploadMedia).mockRejectedValue(new UploadFailedError('upload'));

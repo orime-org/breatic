@@ -31,9 +31,10 @@ export interface RoleDraft {
   restore: () => void;
   /**
    * The role to send, waiting for the templates when the box has not shown
-   * the picked one yet.
+   * the picked one yet; null when the page has no text for the picked
+   * template (its catalog could not be loaded).
    */
-  resolve: () => Promise<AgentRole | undefined>;
+  resolve: () => Promise<AgentRole | null>;
 }
 
 /**
@@ -55,9 +56,9 @@ export function useRoleDraft(initial: AgentRole | undefined): RoleDraft {
   const restore = React.useCallback(() => {
     if (templates) setDrafts((was) => ({ ...was, [choice]: templates[choice] }));
   }, [templates, choice]);
-  const resolve = React.useCallback(async (): Promise<AgentRole | undefined> => {
+  const resolve = React.useCallback(async (): Promise<AgentRole | null> => {
     const held = drafts[choice] ?? (await loadRoleTemplates(getLocale()))?.[choice];
-    return held === undefined ? undefined : { template: choice, prompt: held.trim() };
+    return held === undefined ? null : { template: choice, prompt: held.trim() };
   }, [drafts, choice]);
   return { choice, setChoice, text, setText, templates, restore, resolve };
 }
@@ -92,6 +93,7 @@ export function AgentRoleEditor({ draft, layout, boxHeight }: AgentRoleEditorPro
     <div className='flex flex-col gap-1.5'>
       <RadioGroup
         value={choice}
+        disabled={templates === undefined}
         onValueChange={(next) => setChoice(next as AgentRoleTemplateKey)}
         className={layout === 'cards' ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-1.5'}
       >
@@ -133,7 +135,11 @@ export function AgentRoleEditor({ draft, layout, boxHeight }: AgentRoleEditorPro
       </div>
       <div className={cn('flex rounded-chrome border border-border focus-within:border-active-border', boxHeight)}>
         <ScrollArea scrollbars='vertical' className='min-h-0 flex-1'>
-          {text === undefined ? (
+          {text === undefined && templates === null ? (
+            <p data-testid='role-load-failed' className='p-2 text-sm text-muted-foreground'>
+              {t('chat.agent.roleEditor.loadFailed')}
+            </p>
+          ) : text === undefined ? (
             <div className='p-2'>
               <Skeleton className='h-24 w-full' />
             </div>
