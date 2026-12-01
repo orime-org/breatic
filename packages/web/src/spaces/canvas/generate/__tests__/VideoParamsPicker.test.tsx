@@ -112,7 +112,7 @@ describe('VideoParamsPicker', () => {
   });
 
   it('leaves out the parts the model does not declare', () => {
-    // seedance-2.0 declares no resolution, kling-o3-pro no resolution either —
+    // seedance-2.0 declares no resolution —
     // the trigger must read as the model's own params, not as a fixed shape
     // with blanks in it.
     const noResolution = model({ aspect_ratio: RATIO, duration: DURATION_LIST });
@@ -250,9 +250,9 @@ describe('VideoParamsPicker', () => {
   });
 
   it('expands a range-shaped duration into one option per second', () => {
-    // `kling-o3-pro` states 3 to 15 with no values list, and it is the only
-    // text-to-video model that does. Without this the duration group would
-    // vanish for it entirely and the user could not pick a duration.
+    // `kling-v4.0-text-to-video` states 3 to 30 with no values list, like most
+    // video models. Without this the duration group would vanish for them
+    // entirely and the user could not pick a duration.
     const ranged = model({
       aspect_ratio: RATIO,
       duration: { description: '', min: 4, max: 6, default: 5 },

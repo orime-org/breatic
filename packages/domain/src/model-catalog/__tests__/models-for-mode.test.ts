@@ -198,7 +198,7 @@ describe("facts the catalog carries that change what to propose", () => {
 
   it("carries the name the picker shows beside the name a node stores", () => {
     // The picker renders display_name and never the id, so an answer carrying
-    // only the id asks the user to map "kling-o3-pro" onto "Kling O3 Pro".
+    // only the id asks the user to map "kling-v4.0-text-to-video" onto "Kling 4.0".
     const answer = modelsForMode("image", "t2i");
     if (!answer.available) throw new Error("t2i has models");
     for (const model of answer.models) {
