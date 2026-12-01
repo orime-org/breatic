@@ -56,9 +56,9 @@ Check: will a user read this sentence? Then it must come from `t()`.
 
 **A chat run belongs to its conversation, not to a request: it runs on the server whoever reads, and its resumable stream (`src/agent/run-stream.ts`) replays every frame to each page that attaches.** Explicit stop, conversation deletion, shutdown or account freeze stops the Agent; a page departure only releases its read. Freeze prevents subsequent Agent steps while already accepted generation and upload work retains its original identity and completion path.
 
-**A normal departure from the text mini-tool aborts its producer; account freeze closes protected output while an already accepted producer settles into its private run record.** `streamUntilClientLeaves` (`src/utils/sse-stream.ts`) detects departure even before the body begins, and the run controller keeps the first stop cause: departure before freeze still aborts the producer. Watching only `StreamingApi.write` or `s.onAbort` misses early departures.
+**The text mini-tool stops its model run when the user leaves or the account is frozen, whichever comes first, and the run is still read to its end so its usage is settled.** `streamUntilClientLeaves` (`src/utils/sse-stream.ts`) detects departure even before the body begins, and the route's own `text` account consumer aborts the same run and closes the output on freeze. Watching only `StreamingApi.write` or `s.onAbort` misses early departures.
 
-Check: was departure the first stop cause? Then abort the producer; freeze-first output closure must preserve the accepted result for its authorized owner to retrieve.
+Check: is this stream tied to the request that opened it? Then its producer must receive the signal and stop when nobody is listening or the account is frozen.
 
 ### SSE finalization is a plain async function
 
