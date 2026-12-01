@@ -322,13 +322,14 @@ describe("S5 fresh frame and split execution admission", () => {
     expect((await post(f, changed, key)).status).toBe(422); expect(await parent(f.body.run_id)).toEqual(before);
     expect(await effects(f.body.run_id)).toEqual({ tasks: 1, rows: 3, holds: 1, jobs: 1 });
   });
-  it("S5-A07 observes two real claim INSERT contenders and only one full-output hold/job", async () => {
+  it("S5-A07 observes one INSERT and one actor waiter before one full-output hold/job", async () => {
     const f = await seed(); await control(f);
     let release!: () => void; let entered!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; }); const ready = new Promise<void>((resolve) => { entered = resolve; });
     const owner = pg.begin(async (tx) => { await tx`LOCK TABLE tasks IN SHARE MODE`; entered(); await gate; }); await ready;
     const first = post(f); const second = post(f); void first.catch(() => undefined); void second.catch(() => undefined);
-    try { await waitUntilBlockedOn(pg, ["insert into", "tasks"], 2); release(); await owner;
+    try { await waitUntilBlockedOn(pg, ["insert into", "tasks"], 1);
+      await waitUntilBlockedOn(pg, ["pg_advisory_xact_lock", "hashtext"], 1); release(); await owner;
       expect((await Promise.all([first, second])).map((r) => r.status)).toEqual([201, 201]);
       expect(await effects(f.body.run_id)).toEqual({ tasks: 1, rows: 3, holds: 1, jobs: 1 });
     } finally { release(); await owner; await Promise.allSettled([first, second]); }

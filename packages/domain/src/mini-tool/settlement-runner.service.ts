@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { miniToolPlanJobRequestSchema } from "@breatic/shared";
+import { miniToolPlanJobRequestSchema, redactErrorText } from "@breatic/shared";
 import type { MiniToolSettlementWake } from "@breatic/core";
 import { miniToolConsumptionLookupSchema, type DueMiniToolSettlement, type MiniToolConsumptionLookup, type MiniToolConsumptionLookupInput } from "@domain/mini-tool/consumption.types.js";
 import { settleMiniToolCharge, type MiniToolChargeResult } from "@domain/mini-tool/settlement.service.js";
@@ -77,7 +77,8 @@ export async function runMiniToolSettlement(input: MiniToolSettlementWake, looku
       // A database error keeps the consumption for the next cycle after retry_ms.
       failed = true; failure = err;
       try {
-        await deferMiniToolSettlement({ taskId: input.taskId, claim: owned.claim, lastError: err instanceof Error ? err.message : String(err) });
+        // Kept on the task's result, which its user reads: redacted while it is still an error (inner#2244).
+        await deferMiniToolSettlement({ taskId: input.taskId, claim: owned.claim, lastError: redactErrorText(err) });
       } catch (deferError) {
         throw new AggregateError([err, deferError], "Mini-tool expense recovery could not persist its retry");
       }

@@ -326,7 +326,10 @@ describe("a card's answer the balance cannot pay for", () => {
     const who = await seedOwner(100_000);
     await send(app, who, { message: "ask me" });
     await untilIdle(who.conversationId);
-    await until(async () => (await getRedis().get(keysOf(who.conversationId).awaiting)) === "cr-ask");
+    await until(async () => {
+      const raw = await getRedis().get(keysOf(who.conversationId).awaiting);
+      return raw !== null && (JSON.parse(raw) as { toolCallId: string }).toolCallId === "cr-ask";
+    });
     await drain(who.lotId!);
     const res = await app.request("/api/v1/chat/message", {
       method: "POST",
@@ -339,7 +342,7 @@ describe("a card's answer the balance cannot pay for", () => {
       }),
     });
     expect(res.status).toBe(402);
-    expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe("cr-ask");
+    expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId: "cr-ask", userId: who.userId, accessVersion: 0 });
     const [row] = await sql<{ parts: Array<{ toolCallId?: string; status?: string }> }[]>`
       SELECT parts FROM conversation_messages WHERE conversation_id = ${who.conversationId} AND role = 'assistant' ORDER BY created_at DESC LIMIT 1
     `;

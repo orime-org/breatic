@@ -73,6 +73,7 @@ const { HEARTBEAT_MS, SILENCE_MS, PROJECT_ID, CONVERSATION_ID, lease } = vi.hois
         };
       }),
       runningConversationIds: vi.fn(async (_scope: unknown): Promise<string[]> => []),
+      awaitingReadConversationIds: vi.fn(async (_scope: unknown): Promise<string[]> => []),
     },
   };
 });
@@ -80,6 +81,7 @@ const { HEARTBEAT_MS, SILENCE_MS, PROJECT_ID, CONVERSATION_ID, lease } = vi.hois
 vi.mock("@server/modules/conversation/running-turns.service.js", () => ({
   holdRunning: lease.holdRunning,
   runningConversationIds: lease.runningConversationIds,
+  awaitingReadConversationIds: lease.awaitingReadConversationIds,
 }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
@@ -162,7 +164,7 @@ describe("GET /chat/running", () => {
     const res = await askRunning(`project_id=${PROJECT_ID}`);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { conversation_ids: ["conv-a", "conv-b"] } });
+    expect(await res.json()).toEqual({ data: { conversation_ids: ["conv-a", "conv-b"], awaiting_conversation_ids: [] } });
     expect(lease.runningConversationIds).toHaveBeenCalledTimes(1);
     expect(lease.runningConversationIds).toHaveBeenCalledWith({ userId: SIGNED_IN_USER, projectId: PROJECT_ID });
   });

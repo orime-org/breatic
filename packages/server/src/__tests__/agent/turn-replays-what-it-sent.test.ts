@@ -18,7 +18,6 @@ import type * as CoreModule from "@breatic/core";
 import type { MessageData } from "@breatic/shared";
 import { prefixHash, type RequestPrefix } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
-import { UNCHANGED_SPACE_NOTE, openSpaceKey } from "@server/agent/user-turn.js";
 import { measureMessages } from "@server/agent/payload-size.js";
 import { FINISHED_ASKING_FOR_A_TOOL, finishing, saying } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
@@ -283,61 +282,21 @@ describe("a turn keeps its reply as it was sent", () => {
   });
 });
 
-describe("a turn sends the open Space once while it stays the same", () => {
-  const canvas = { id: "s1", name: "Shots", kind: "canvas" as const };
-  const content = '{"edges":[],"nodes":[{"id":"n1","name":"Hero"}]}';
-  const open = { ...canvas, state: "loaded" as const, content, total_chars: content.length };
-
-  /**
-   * Run one turn with the Space open.
-   * @param current - The Space as the user has it.
-   */
-  async function runWithSpaceOpen(current: typeof open): Promise<void> {
+describe("a turn keeps no copy of a Space's content (inner#2258)", () => {
+  it("keeps the user's message with the current Space named, and no snapshot of it", async () => {
     modelSays.parts = saying("the reply");
     await runWithContext({ userId: "u1", conversationId: "c1", projectId: "p1" }, async () => {
       const turn = await new MainAgent().chat("next question", undefined, [], "UTC", {
-        spaces: [canvas],
+        spaces: [{ id: "s1", name: "Shots", kind: "canvas" }],
         spaces_total: 1,
-        current_space: current,
+        current_space_id: "s1",
       });
       for await (const _chunk of turn) void _chunk;
     });
-  }
 
-  /** An earlier turn that sent this Space in full. */
-  function sentBefore(): Array<MessageData & { forModel: unknown }> {
-    return [
-      {
-        role: "user",
-        content: "earlier",
-        parts: [{ type: "text", text: "earlier" }],
-        ts: "",
-        turnIndex: 6,
-        forModel: { messages: [ASKED], snapshot: { ...openSpaceKey(open), full: true } },
-      },
-    ];
-  }
-
-  it("says it is unchanged when it is what was last sent in full", async () => {
-    modelSays.history = sentBefore();
-
-    await runWithSpaceOpen(open);
-
-    const kept = setUserForModel.mock.calls[0]?.[2] as { messages: Array<{ content: string }>; snapshot: unknown };
-    expect(kept.messages[0]?.content).toContain(UNCHANGED_SPACE_NOTE);
-    expect(kept.messages[0]?.content).not.toContain(content);
-    expect(kept.snapshot).toEqual({ ...openSpaceKey(open), full: false });
-  });
-
-  it("sends it in full when it changed", async () => {
-    modelSays.history = sentBefore();
-    const changed = { ...open, content: content.replace("Hero", "Villain") };
-
-    await runWithSpaceOpen(changed);
-
-    const kept = setUserForModel.mock.calls[0]?.[2] as { messages: Array<{ content: string }>; snapshot: unknown };
-    expect(kept.messages[0]?.content).toContain("Villain");
-    expect(kept.snapshot).toEqual({ ...openSpaceKey(changed), full: true });
+    const kept = setUserForModel.mock.calls[0]?.[2] as { messages: Array<{ content: string }>; snapshot?: unknown };
+    expect(kept.messages[0]?.content).toContain('- "Shots" (canvas, id: s1) — the current Space');
+    expect(kept).not.toHaveProperty("snapshot");
   });
 });
 

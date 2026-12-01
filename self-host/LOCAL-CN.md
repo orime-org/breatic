@@ -62,11 +62,11 @@ ENV=dev
 COOKIE_DOMAIN=
 ALLOWED_ORIGINS=http://localhost
 CHARGING_ENABLED=false
-EMAIL_BACKEND=console
+EMAIL_BACKEND=disabled
 REDIS_KEY_PREFIX=personal
 ```
 
-这里的 `ENV=dev` 是现有代码中允许 HTTP 会话 cookie 的运行配置，**不表示启动开发服务器**；容器仍运行编译产物。切换 HTTPS 后使用 `ENV=prod`。积分扣费关闭不会免除外部模型费用；`console` 邮件只输出日志，不投递真实邮件。真实邮件、Google 登录和搜索可按模板另行配置。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`COMMERCE_API_URL` 留空、不出售积分或会员（LICENSE 第 10、11 条）。
+这里的 `ENV=dev` 是现有代码中允许 HTTP 会话 cookie 的运行配置，**不表示启动开发服务器**；容器仍运行编译产物。切换 HTTPS 后使用 `ENV=prod`。积分扣费关闭不会免除外部模型费用；`disabled` 不发邮件：注册不需要验证码，注册后显示恢复码。真实邮件、Google 登录和搜索可按模板另行配置。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`COMMERCE_API_URL` 留空、不出售积分或会员（LICENSE 第 10、11 条）。
 
 保留容器内部连接地址：
 
@@ -313,7 +313,7 @@ docker compose logs --tail=100 migrate
 
 启动顺序是基础设施健康 → 迁移两个数据库 → API / 协作 / 后台任务 → Web。`migrate` 成功退出（`Exited (0)`）是正常状态；它不是常驻服务。其他服务应处于运行状态，API、collab、worker、postgres、redis 应健康。
 
-用浏览器打开 **http://localhost**，注册自己的账号并完成个人 Studio 设置。`EMAIL_BACKEND=console` 时，6 位注册验证码打印在 `docker compose logs server` 的 `[console] email` 那一行；`EMAIL_BACKEND=disabled` 时，改为保存注册后显示的恢复码。首次迁移失败时不要绕过 `migrate` 启动应用。
+用浏览器打开 **http://localhost**，注册自己的账号并完成个人 Studio 设置。`EMAIL_BACKEND=disabled` 时注册没有验证码，请保存注册后显示的恢复码。首次迁移失败时不要绕过 `migrate` 启动应用。
 
 如果原有 PostgreSQL 数据卷缺少第二个数据库，在确认不存在后执行：
 
@@ -424,7 +424,7 @@ docker compose ps -a
 | 视频无封面 | 检查 Cloudflare 媒体容器发布、运行及日志，不要禁用容器 |
 | 上传或生成一直在跑直到超时 | 确认 Worker 发布时带了 `COMPLETIONS` 和三个 Workflows，并在 `docker compose logs worker` 里查 `completion_pull_failed`，在 `docker compose logs server` 里查 `completion_inbox_pull_failed` |
 | AI 报错 | 核对所选模型供应商、密钥、额度及网络；积分扣费开关（`CHARGING_ENABLED`）不解决供应商问题 |
-| 收不到邮件 | console 只写 `docker compose logs server`；真实发送需 SMTP |
+| 收不到邮件 | `disabled` 和 `console` 都不投递（`console` 只在日志里记每封邮件的收件人和主题）；真实发送需 SMTP |
 
 Cloudflare 日志可在发布机器运行 `pnpm --filter @breatic/ingest exec wrangler tail --env production` 查看。分享日志前删除密钥、cookie 和签名令牌。
 

@@ -27,12 +27,12 @@ const { running } = vi.hoisted(() => ({
 
 vi.mock('@web/data/api/chat', () => ({
   chatApi: {
-    running: (projectId: string) => running(projectId),
+    running: async (projectId: string) => ({ conversation_ids: await running(projectId) }),
     streamConfig: async () => ({
       heartbeatIntervalMs: 5000,
       attachmentMaxChars: 200_000,
       attachmentMaxItems: 10,
-      currentSpaceMaxChars: 100_000,
+      spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
       spaceListMaxItems: 200,
       spaceReadTimeoutMs: 10_000,
       runningPollIntervalMs: POLL_MS, syncIntervalMs: 3_000,

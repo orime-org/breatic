@@ -133,6 +133,7 @@ export {
 } from "@core/infra/idle-socket-dispatcher.js";
 export type { GracefulShutdownDeps } from "@core/infra/graceful-shutdown.js";
 export { checkInfraReady, withoutPassword } from "@core/infra/connectivity-check.js";
+export { isIgnoredRejection } from "@core/infra/ignored-rejection.js";
 export { InfraNotReadyError, QueuesForbiddenError } from "@core/infra/errors.js";
 export { createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues, forbidQueues, forbiddenQueueAttempts } from "@core/infra/queue.js";
 export {
@@ -162,6 +163,8 @@ export {
   sessionsRevokedChannelName,
   uploadEndedChannelName,
   publishUploadEnded,
+  chatAwaitingReadChannelName,
+  publishChatAwaitingRead,
 } from "@core/infra/control-events.js";
 export {
   PROJECT_MEMBER_CHANGED_CHANNEL,
@@ -187,15 +190,21 @@ export {
 export {
   setSession,
   getSession,
+  readSessionIdentity,
   sessionId,
   revokeSession,
   revokeAllSessions,
+  revokeSessionsBefore,
   sessionCookieName,
   hostOnlySessionCookieName,
   cookieDomainHost,
   type RevokeOutcome,
 } from "@core/infra/session-store.js";
 export { redactSessionError, type RedactedSessionError } from "@core/infra/session-error.js";
+export { readAccountAccess, lockActorAccess, tryLockActorAccess, type AccountAccess } from "@core/auth/account-access.repo.js";
+export { withActorAdmission, AccountAccessError, type AccountIdentity } from "@core/auth/account-access.js";
+export { createAccountConsumerRuntime, registerAccountConsumer, startAccountConsumers, requestAccountConsumerFreeze, closeAccountConsumers } from "@core/auth/account-consumers.js";
+export type { AccountConsumerInput, AccountConsumer, AccountFreezeControl, AccountConsumerRuntime, AccountConsumerRuntimeOptions } from "@core/auth/account-consumers.js";
 export { runWithContext, tryGetContext, getContext } from "@core/infra/request-context.js";
 
 // ── Shared auth kernel (collab + server share these) ──────────────
@@ -246,8 +255,13 @@ export {
 export type { TierChangeReason } from "@core/auth/membership.repo.js";
 export { getEnterpriseMembershipProfile, getEnterpriseMembershipList, getMembershipReadingForUser, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@core/auth/membership.repo.js";
 export type { MembershipReading } from "@core/auth/membership.repo.js";
+export { writeOrdinaryMembershipGrant, revokeOrdinaryMembershipGrant } from "@core/auth/membership.repo.js";
+export { getSubscriptionSettlementNotice } from "@core/auth/membership.repo.js";
 export { enterpriseMembershipWriteSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, enterpriseMembershipResultSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
 export type { EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, RawMembershipSnapshot, EnterpriseRecord } from "@core/auth/enterprise-membership-contract.js";
+export { accountManagementWriteSchema, accountManagementSnapshotSchema, accountManagementDecisionSchema, accountManagementResultSchema, ordinaryMembershipGrantSchema, accountManagementProfileSchema, accountManagementHistorySchema, accountManagementListSchema, ACCOUNT_MANAGEMENT_SORT_COLUMNS, INITIAL_ACCOUNT_EFFECT_PROGRESS } from "@core/auth/account-management-contract.js";
+export type { AccountManagementWrite, AccountManagementSnapshot, AccountManagementDecision, AccountManagementResult, OrdinaryMembershipGrant, AccountManagementProfile, AccountManagementHistory, AccountManagementList, AccountManagementListQuery, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
+export { readManagedAccount, readAccountManagementClock, lockAccountOperationKey, lockManagedAccount, findAccountOperation, insertAccountOperation, writeAccountRestriction, observeAccountEffects, readAccountHistory, readManagedAccountList } from "@core/auth/account-management.repo.js";
 // Subscriptions: the rows, and the reading that turns them into the situation
 // an account is in. The reading is here rather than in server because the
 // ceilings above are read here too, and a subscription whose paid period ran
@@ -365,6 +379,8 @@ export {
   sealProviderKey,
   type ProviderKeyRing,
 } from "@core/secrets/provider-key-box.js";
+export { mintOwnToken } from "@core/secrets/own-token.js";
+export { registerHandoffCode, registerLegacyToken } from "@core/secrets/recent-secret-registry.js";
 
 // HTTP building blocks shared by every service that answers HTTP.
 export { validate, RequestShapeError } from "@core/http/validate.js";
@@ -493,3 +509,5 @@ export { createErrorHandler, type ErrorHandlerEvent } from "@core/http/error-han
 export { createInternalErrorHandler, type InternalErrorHandlerDeps } from "@core/http/internal-errors.js";
 export { createLogRequest, type InternalRequestLine } from "@core/http/log-request.js";
 export { membershipReadingsAt, type MembershipSnapshotRow } from "@core/auth/membership.repo.js";
+
+export { getAccountAccessConfig } from "@core/config/account-access.js";

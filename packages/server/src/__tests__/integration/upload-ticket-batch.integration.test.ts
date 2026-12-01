@@ -52,7 +52,7 @@ import {
   getMembershipLimits,
   getStorageConfig,
 } from "@breatic/core";
-import { assetRepo } from "@breatic/domain";
+import { assetRepo, uploadGrantRepo } from "@breatic/domain";
 import { signSessionToken, UploadHttpError } from "@breatic/shared";
 import { MINI_TOOLS, mostOutputsOf } from "@breatic/shared/mini-tools";
 import { openCalls, opensByKey, resetOpenDouble, setOpenMode } from "../helpers/ingest-open-double.js";
@@ -416,16 +416,21 @@ describe("the batch form of the upload ticket", () => {
 
 /**
  * Ask to finish one upload, holding a token the Worker would have given it.
- * The key has no grant, so a request the limit lets through answers 404.
- * @param cookie - The caller's session.
+ * Its original grant supplies the rate-limit principal; the cookie is optional
+ * to completion and does not choose whose bucket is counted.
+ * @param uploader - The original grant's owner and optional caller session.
  * @param uploadId - The upload in the path.
  * @param signedFor - The upload the token was signed for.
  * @returns The response.
  */
-async function finish(cookie: string, uploadId: string, signedFor = uploadId): Promise<Response> {
+async function finish(uploader: Awaited<ReturnType<typeof account>>, uploadId: string, signedFor = uploadId): Promise<Response> {
+  const storageKey = `image/2026-10-12/${signedFor}.png`;
+  if (await uploadGrantRepo.findGrantByKey(storageKey) === null) {
+    await uploadGrantRepo.issueGrant({ userId: uploader.userId, studioId: uploader.studioId, storageKey, declaredSize: 128, expiresAt: new Date(Date.now() + 900_000), context: { projectId: uploader.projectId } });
+  }
   const token = await signSessionToken(
     {
-      storageKey: `image/2026-10-12/${signedFor}.png`,
+      storageKey,
       uploadId: signedFor,
       contentType: "image/png",
       expiresAt: Date.now() + 900_000,
@@ -436,7 +441,7 @@ async function finish(cookie: string, uploadId: string, signedFor = uploadId): P
   );
   return app.request(`/api/v1/assets/uploads/${uploadId}/complete`, {
     method: "POST",
-    headers: { "content-type": "application/json", cookie, "x-upload-token": token },
+    headers: { "content-type": "application/json", cookie: uploader.cookie, "x-upload-token": token },
     body: JSON.stringify({ parts: [{ partNumber: 1, etag: "etag-1" }] }),
   });
 }
@@ -446,7 +451,7 @@ describe("finishing a batch's uploads", () => {
     const a = await account();
 
     const statuses: number[] = [];
-    for (let i = 0; i < 3 * 64; i++) statuses.push((await finish(a.cookie, crypto.randomUUID())).status);
+    for (let i = 0; i < 3 * 64; i++) statuses.push((await finish(a, crypto.randomUUID())).status);
 
     expect(statuses.filter((status) => status === 429)).toEqual([]);
   });
@@ -456,7 +461,7 @@ describe("finishing a batch's uploads", () => {
     const uploadId = crypto.randomUUID();
 
     const statuses: number[] = [];
-    for (let i = 0; i < 30; i++) statuses.push((await finish(a.cookie, uploadId)).status);
+    for (let i = 0; i < 30; i++) statuses.push((await finish(a, uploadId)).status);
 
     expect(statuses).toContain(429);
     // A finish the upload's own quota refuses takes no room in the person's.
@@ -476,7 +481,7 @@ describe("finishing a batch's uploads", () => {
     await getRedis().pexpire(key, 60_000);
     const uploadId = crypto.randomUUID();
 
-    expect((await finish(a.cookie, uploadId)).status).toBe(429);
+    expect((await finish(a, uploadId)).status).toBe(429);
     expect(await getRedis().exists(`${env.ENV}:ratelimit:upload-complete:${a.userId}:${uploadId}`)).toBe(0);
   });
 
@@ -486,7 +491,7 @@ describe("finishing a batch's uploads", () => {
   it("counts every upload a person finishes in one bucket for that person", async () => {
     const a = await account();
 
-    for (let i = 0; i < 3; i++) await finish(a.cookie, crypto.randomUUID());
+    for (let i = 0; i < 3; i++) await finish(a, crypto.randomUUID());
 
     expect(await getRedis().zcard(`${env.ENV}:ratelimit:upload-complete-user:${a.userId}`)).toBe(3);
   });
@@ -497,7 +502,7 @@ describe("finishing a batch's uploads", () => {
     const a = await account();
     const made = crypto.randomUUID();
 
-    const res = await finish(a.cookie, made, crypto.randomUUID());
+    const res = await finish(a, made, crypto.randomUUID());
 
     expect(res.status).toBe(401);
     expect(await getRedis().exists(`${env.ENV}:ratelimit:upload-complete:${a.userId}:${made}`)).toBe(0);

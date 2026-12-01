@@ -17,6 +17,7 @@
  */
 
 import { text } from "node:stream/consumers";
+import { redactErrorText } from "../packages/shared/dist/index.js";
 
 // Loads the root .env and runs initCore, as the server entry does first.
 await import("../packages/server/src/bootstrap-config.js");
@@ -31,7 +32,7 @@ if (typeof input.userId !== "string" || (input.tier !== "base" && input.tier !==
 try {
   console.log(JSON.stringify(await core.changeMembershipTier(input.userId, input.tier, "manual")));
 } catch (err) {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(redactErrorText(err));
   process.exitCode = 1;
 } finally {
   await core.closeDb();

@@ -20,6 +20,9 @@
 
 import { getDecisionWindowDays } from "@server/config/limits.js";
 import { renderMail, type MailMessage, type RenderedMail } from "@breatic/domain";
+import { runWithLocale } from "@breatic/core";
+import { t, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@breatic/shared";
+import type { MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 /**
  * Build the closing line of an invitation, transfer or request email.
@@ -274,6 +277,27 @@ export function buildProjectJoinRequestMail(
     ],
     action: { label: { key: "server.mail.project_join.action" }, href: input.decisionLink },
     note: expiryNote("request"),
+  });
+}
+
+/**
+ * Build the same factual projection shown by the bell in the recipient's language.
+ * @param input - The recipient and immutable subscription settlement event.
+ * @param input.locale - The recipient's current language.
+ * @param input.recipientEmail - The delivery address.
+ * @param input.notice - The validated event-time snapshot saved with the bell.
+ * @returns The existing branded informational mail with no action link.
+ * @throws {Error} When the event or mail layout is invalid.
+ */
+export function buildSubscriptionSettledMail(input: { locale: string; recipientEmail: string; notice: MembershipSubscriptionSettledNotice }): Promise<RenderedMail> {
+  return runWithLocale(input.locale, () => {
+    const notice = membershipSubscriptionSettledSchema.parse(input.notice);
+    const projection = membershipSubscriptionSettledProjection(notice, t, (instant) => `${new Date(instant).toLocaleString(input.locale, { timeZone: "UTC" })} UTC`);
+    return renderMail(input.locale, {
+      to: input.recipientEmail,
+      subject: { key: "server.mail.subscription_settled.subject", params: { title: projection.title } },
+      body: [{ key: "server.mail.subscription_settled.line", params: { text: projection.body.join(" ") } }],
+    });
   });
 }
 

@@ -21,3 +21,4 @@ export type TextToolTone = (typeof TEXT_TOOL_TONES)[number];
 
 /** The most a custom instruction may say: the box holds no more, the request schema accepts no more. */
 export const TEXT_TOOL_INSTRUCTIONS_MAX = 2_000;
+

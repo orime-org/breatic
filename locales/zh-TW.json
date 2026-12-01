@@ -36,6 +36,8 @@
       "invalid_credentials": "電子郵件或密碼錯誤",
       "email_taken": "該電子郵件已註冊",
       "token_expired": "登入已過期，請重新登入",
+      "account_frozen": "帳號已被凍結，請聯絡營運人員。",
+      "session_ended": "工作階段已結束，請重新登入。",
       "logout_success": "已登出",
       "logout_others_success": "已登出其他裝置",
       "not_authenticated": "未登入",
@@ -126,8 +128,8 @@
       "message_too_long": "這則訊息太長了。最多 {limit, number} 個字元，這則有 {actual, number} 個。",
       "attachments_too_long": "附帶的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
       "attachments_too_many": "附帶的內容太多了。最多 {limit, number} 項，這則有 {actual, number} 項。",
-      "current_space_too_long": "目前 Space 的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
-      "shared_space_too_long": "從 {name} 共享的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
+      "shared_spaces_too_long": "從 Space 讀到的內容太長了。合計最多 {limit, number} 個字元，現在有 {actual, number} 個。",
+      "selected_nodes_too_many": "列出的選取節點太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
       "spaces_too_many": "列出的 Space 太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
       "references_too_many": "引用附件的次數太多。一則訊息最多 {limit, number} 次，這則有 {actual, number} 次。",
       "ask_not_found": "這段對話裡沒有這張問題卡片。",
@@ -174,6 +176,10 @@
         "invitation": "這則邀請將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。",
         "transfer": "這則轉讓請求將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。",
         "request": "這則申請將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。"
+      },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
       },
       "membership_ended": {
         "subject": "你的 {tier} 會員已結束",
@@ -320,10 +326,6 @@
       "sending": "傳送中",
       "atLimit": "已達 {limit, number} 字上限",
       "attach": "新增檔案",
-      "spaceContextOn": "Agent 會讀到這個 Space · 點擊禁止",
-      "spaceContextOff": "Agent 不會讀到這個 Space · 點擊允許",
-      "spaceContextOnUnreadable": "Agent 知道你開著這個 Space，但讀不了它的內容 · 點擊禁止",
-      "spaceContextOffUnreadable": "Agent 不知道你開著這個 Space · 點擊允許",
       "removeAttachment": "移除 {name}",
       "attachmentUploading": "上傳中",
       "attachmentFailed": "{reason, select, upload {上傳失敗} rate_limited {上傳太頻繁，請稍後再試} extract {讀取失敗} too_long {太長} other {失敗}}",
@@ -450,10 +452,11 @@
         "readMemory": "查記憶",
         "other": "呼叫 {tool}",
         "readTemplate": "讀範本",
-        "requestSpace": "請求查看 Space",
+        "requestSpace": "讀取 Space",
         "proposeScene": "擬 3D 生成建議"
       },
-      "proposingSceneGeneration": "正在擬一份 3D 生成建議"
+      "proposingSceneGeneration": "正在擬一份 3D 生成建議",
+      "readGaveUp": "沒能讀取 Space。傳一則訊息即可繼續。"
     },
     "loadEarlier": "載入更早的訊息",
     "conversation": {
@@ -549,21 +552,6 @@
       "show": "展開",
       "hide": "收起",
       "atLeastOne": "至少回答一題"
-    },
-    "spaceRequest": {
-      "title": "Agent 想查看這些內容",
-      "allow": "同意查看",
-      "decline": "拒絕查看",
-      "shared": "已給 Agent 查看",
-      "declined": "沒有給 Agent 查看",
-      "partBlocks": "{to, select, end {第 {from} 塊起} other {第 {from}–{to} 塊}}",
-      "partNodes": "{count} 個節點",
-      "state": {
-        "unreadable": "無法讀取",
-        "gone": "已刪除",
-        "timedOut": "讀取逾時",
-        "failed": "讀取失敗"
-      }
     },
     "sceneProposal": {
       "title": "3D 生成",
@@ -3837,7 +3825,6 @@
         "ai_shorten": "縮寫",
         "ai_translate": "翻譯",
         "ai_tone": "改語氣",
-        "ai_storyboard": "產生分鏡表",
         "ai_custom": "自訂要求…"
       },
       "ai": {
@@ -3897,14 +3884,6 @@
         "show": "顯示大綱",
         "hide": "隱藏大綱",
         "empty": "還沒有標題"
-      },
-      "docMenu": {
-        "label": "整個 Document 的命令",
-        "saveSnapshot": "儲存快照",
-        "restoreSnapshot": "還原快照",
-        "comments": "批註",
-        "commentsUnresolved": "{count} 條未解決",
-        "commentsNone": "無"
       },
       "link": {
         "placeholder": "貼上或輸入網址",
@@ -3997,6 +3976,7 @@
         "ok": "確定"
       },
       "versions": {
+        "saveSnapshot": "儲存快照",
         "title": "快照",
         "close": "關閉快照",
         "current": "目前內容",
@@ -4044,6 +4024,141 @@
       },
       "slashMenu": {
         "empty": "沒有符合的項目"
+      },
+      "settings": {
+        "kind": {
+          "character": "角色",
+          "scene": "場景",
+          "prop": "道具",
+          "shot": "分鏡"
+        },
+        "field": {
+          "name": "名字",
+          "age": "年齡",
+          "gender": "性別",
+          "identity": "身分",
+          "look": "外貌",
+          "outfit": "服裝",
+          "personality": "性格",
+          "place": "地點",
+          "interiorExterior": "內/外景",
+          "time": "時間",
+          "lightWeather": "光線天氣",
+          "mood": "氛圍",
+          "setDressing": "關鍵陳設",
+          "shape": "外形",
+          "material": "材質",
+          "color": "顏色",
+          "owner": "歸屬角色",
+          "storyRole": "劇情作用",
+          "shotSize": "景別",
+          "angle": "機位",
+          "movement": "運鏡",
+          "picture": "畫面內容",
+          "sound": "對白和聲音",
+          "duration": "時長",
+          "notes": "備註"
+        },
+        "heading": {
+          "character": "角色設定",
+          "scene": "場景設定",
+          "prop": "道具設定",
+          "shot": "分鏡設定"
+        },
+        "sourceNote": "從 Document「{document}」全文擷取 · {date}",
+        "source": "{space} 第 {scenes} 場",
+        "scenesOnly": "第 {scenes} 場",
+        "missingCount": "{count, plural, other {缺 # 項}}",
+        "delete": "刪除",
+        "missing": "缺",
+        "notFilled": "未填",
+        "suggestion": "AI 建議：{value}",
+        "basis": "（{basis}）",
+        "adopt": "採用",
+        "noSuggestion": "劇本裡沒寫到，生成時會依模型的理解來，建議補上",
+        "style": "風格",
+        "styleNote": "擷取時選的，已經寫進這張卡",
+        "noStyle": "擷取時沒有選風格",
+        "prompt": "生成提示詞",
+        "promptStyle": "含風格「{style}」",
+        "copy": "複製",
+        "copied": "提示詞已複製",
+        "placeholder": "[{field}待補]",
+        "separator": "，"
+      },
+      "rail": {
+        "comments": "批註",
+        "snapshots": "快照",
+        "extract": {
+          "character": "角色擷取",
+          "scene": "場景擷取",
+          "prop": "道具擷取",
+          "shot": "分鏡擷取"
+        },
+        "styles": "風格設定"
+      },
+      "extract": {
+        "read": "讀了 Document「{document}」全文",
+        "applyStyle": "套用風格",
+        "noStyle": "不用風格",
+        "stylesGroup": "風格設定裡的風格",
+        "editStyles": "編輯風格設定…",
+        "styleNote": "插入的每張卡都寫上這個風格",
+        "stylesLoading": "風格載入中…",
+        "stylesFailed": "風格沒有載入，請重新整理頁面",
+        "reading": "正在讀全文…",
+        "scenes": "第 {scenes} 場",
+        "empty": {
+          "character": "這個 Document 裡沒有找到角色",
+          "scene": "這個 Document 裡沒有找到場景",
+          "prop": "這個 Document 裡沒有找到道具",
+          "shot": "這個 Document 裡沒有拆出鏡頭"
+        },
+        "close": "關閉",
+        "stop": "停止",
+        "retry": "重新生成",
+        "picked": "選了 {count} 個",
+        "insert": "插入",
+        "insertHere": "這個 Document 末尾",
+        "insertOther": "另一個 Document 末尾",
+        "noOtherDocument": "這個 Project 裡沒有別的 Document",
+        "herePaused": "這個 Document 已滿，請選另一個 Document",
+        "inserted": "插入 {added} 張卡",
+        "insertedOther": "在 Document「{document}」末尾插入 {count} 張卡",
+        "otherGone": "那個 Document 已經不在了",
+        "insertFailed": "插入失敗",
+        "failed": "擷取失敗，請重試",
+        "emptyDocument": "Document 裡還沒有內容",
+        "tooLong": "Document 太長，擷取最多 {limit} 字"
+      },
+      "styles": {
+        "title": "風格設定",
+        "intro": "整個 Project 共用。擷取時選一個，寫進卡片。",
+        "done": "完成",
+        "default": "預設",
+        "makeDefault": "設為預設",
+        "remove": "刪除",
+        "add": "+ 加一個風格（{count}/{max}）",
+        "full": "已經 {max} 個，刪掉一個才能再加",
+        "custom": "自己寫的",
+        "customName": "自訂風格 {n}",
+        "name": "名字",
+        "text": "描述",
+        "deleted": "這個風格已被刪除",
+        "loading": "載入中…",
+        "failed": "風格沒有載入，請重新整理頁面",
+        "limit": "這個 Project 已經有 4 個風格，刪掉一個才能再加",
+        "gone": "這個風格已被刪除",
+        "added": "風格設定裡已經有這個風格",
+        "picker": {
+          "title": "名作畫風",
+          "count": "{count} 個，和 Canvas 範本裡的是同一套",
+          "all": "全部",
+          "added": "已加入",
+          "write": "自己寫一個",
+          "writeNote": "名字和描述都由你寫"
+        },
+        "changeFailed": "風格設定沒有儲存"
       }
     },
     "readOnlyReconnect": "重新連線",
@@ -4480,6 +4595,27 @@
     "loading": "載入中…",
     "markRead": "標為已讀",
     "markAllRead": "全部已讀",
+    "subscriptionSettled": {
+      "title": "訂閱相關會員狀態已更新",
+      "effective": "截至 {asOf}，實際會員為 {tier}。",
+      "unavailable": "通知詳情暫不可用。",
+      "situation": {
+        "none": "目前沒有有效訂閱。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "訂閱有效。",
+        "cancelling": "訂閱將於目前週期結束。",
+        "upgradePending": "訂閱升級待付款。",
+        "retrying": "訂閱付款正在重試。",
+        "unexpected": "訂閱狀態暫不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授權有效至 {expiresAt}。",
+        "subscription": "訂閱提供 {tier} 權益。",
+        "subscriptionUntil": "訂閱 {tier} 權益有效至 {expiresAt}。",
+        "enterprise": "合約 {tier} 權益有效至 {expiresAt}。",
+        "self_hosted": "部署權益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申請 {project} 的 Editor 權限",
       "roleUpgradeApproved": "{actor} 通過了你在 {project} 的 Editor 權限",

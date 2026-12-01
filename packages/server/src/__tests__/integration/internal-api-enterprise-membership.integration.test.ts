@@ -417,7 +417,7 @@ describe("enterprise membership signed internal API", () => {
       expect(profile.json.snapshot).toMatchObject({ storedTier: "enterprise", enterprise: { fallbackTier: "self_hosted", revision: 1 } });
       expect(profile.json.reading).toMatchObject({ enterpriseState: "expired", effectiveTier: "self_hosted", settlementProtected: true });
     }
-    expect(await suite.sql`select id from notifications where user_id=${id} and type='membership.ended'`).toEqual([]);
+    expect(await suite.sql`select id from notifications where user_id=${id} and type in ('membership.ended','membership.subscription_settled')`).toEqual([]);
     expect(await suite.sql`select to_tier from membership_tier_changes where user_id=${id}`).toEqual([{ to_tier: "enterprise" }]);
   });
 
@@ -432,12 +432,12 @@ describe("enterprise membership signed internal API", () => {
     const tier = status === "active" ? "pro" : "base";
     expect(profile.json.snapshot).toMatchObject({ storedTier: tier, enterprise: { fallbackTier: "base", revision: 1 } });
     expect(profile.json.reading).toMatchObject({ enterpriseState: "ordinary", effectiveTier: tier, settlementProtected: false });
-    expect(await suite.sql`select id from notifications where user_id=${id} and type='membership.ended'`).toEqual([]);
+    expect(await suite.sql`select id from notifications where user_id=${id} and type in ('membership.ended','membership.subscription_settled')`).toEqual([]);
     if (status === "active") {
       const ending = await db.transaction((tx) => applySubscriptionWrite({ userId: id, write: subscriptionFact(id, subscriptionId, "canceled", new Date(observed + 1)), referenceId: "ordinary-ending", firstActiveAt: null, tx }));
       expect(ending.endedFrom).toBe("pro");
-      const notices = await suite.sql<{ payload: unknown }[]>`select payload from notifications where user_id=${id} and type='membership.ended'`;
-      expect(notices).toEqual([{ payload: { fromTier: "pro" } }]);
+      const notices = await suite.sql<{ payload: unknown }[]>`select payload from notifications where user_id=${id} and type='membership.subscription_settled'`;
+      expect(notices).toEqual([{ payload: expect.objectContaining({ version: 1, fromStoredTier: "pro", toStoredTier: "base", subscriptionSituation: "none", effectiveTier: "base", survivingSources: [] }) }]);
     }
   });
 

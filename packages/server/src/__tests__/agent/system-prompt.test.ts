@@ -413,7 +413,7 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
   });
 
   it("looks first, says what a Space holds only once read, and asks what only the user knows all at once saying why", () => {
-    expect(onlyTheUserKnows()).toContain("Look first in what they sent, the Space they have open and your memory; say what a Space holds only once you have read it.");
+    expect(onlyTheUserKnows()).toContain("Look first in what they sent, the current Space and your memory; read a Space before you say what it holds.");
     expect(text()).toContain("Ask what is still open all at once: only what changes the result, and say why you ask.");
     expect(text()).not.toContain("who a character of theirs is is never one");
   });

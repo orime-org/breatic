@@ -127,7 +127,7 @@ const FILM_STYLES: TemplateStyleSet = {
   id: 'film-styles',
   categories: Object.keys(FILM_STYLE_CATEGORIES),
   styles: inCategories(FILM_STYLE_CATEGORIES),
-  parts: ['still'],
+  parts: ['still', 'subject'],
   thumbnails: true,
 };
 

@@ -138,7 +138,7 @@ describe("transaction-bound queries (inner#1917)", () => {
       ext: ".jpg",
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       context: { filename: `pool-${i}.jpg` },
-    }, { budgetMs: 60_000, action: "upload", label: `pool-${i}.jpg` })));
+    }, { budgetMs: 60_000, action: "upload", label: `pool-${i}.jpg` }, { userId: project.userId, accessVersion: 0 })));
     expect(new Set(opened.map((upload) => upload.key)).size).toBe(count);
   }, 15_000);
 });

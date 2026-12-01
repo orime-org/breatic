@@ -34,6 +34,10 @@ If you are joining an existing instance, use the address provided by its operato
 - **See which conversations are still answering:** in the conversation list, a conversation in which the Agent is still answering, on this page or in another tab or on another device of yours, shows a small spinning circle in place of its dot; it turns back into the dot when the answer ends.
 - **Collaborate and keep your work:** canvas changes synchronize through the collaboration service. Check that synchronization and uploads have completed before leaving; a disconnected browser or unfinished task is not proof that work has been stored. Refresh and reopen the project when verifying persistence.
 
+## Account access
+
+An account freeze ends old session access and the Project offers sign-in again. A text tool run in progress stops at once and is charged for what it used. Generation already started and uploads already accepted finish under their original ownership and settlement. Contact the instance operator about an account restriction.
+
 ## Arrange media in Timeline
 
 Choose **Timeline** when creating a Project or adding a Space. Its **DEV** badge marks the editor as under development. The editor arranges videos, images, audio, text and web animation copies on tracks: the bottom track is **Main track**, the ones above it **Track 2**, **Track 3** and so on, and any track holds any kind of clip. The preview draws every clip at the playhead that has a picture (every kind but audio), stacked from the bottom track up, each placed by its own position, size and angle, and every clip plays together on one clock. The preview, play bar, toolbar and tracks sit on the left, and the selected clip's properties sit in the panel on the right.

@@ -50,8 +50,12 @@ function hasRoute(method: string, fragment: string): boolean {
 
 describe("answering happens through exactly one pair of routes", () => {
   it("the decision endpoints exist", () => {
-    expect(hasRoute("GET", "/decisions/:token")).toBe(true);
+    expect(hasRoute("POST", "/decisions/view")).toBe(true);
     expect(hasRoute("POST", "/decisions/respond")).toBe(true);
+  });
+
+  it("no decision route carries the token in its path (inner#2244)", () => {
+    expect(hasRoute("GET", "/decisions/:token")).toBe(false);
   });
 
   // The four second doors, each pinned by the shape it had when it was alive.

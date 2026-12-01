@@ -86,6 +86,22 @@ const REMOVED_DEAD_KEYS: readonly string[] = [
   // No model the catalog carries has a vocal-free switch any more (#2156).
   'canvas.generatePanel.musicInstrumentalOnly',
   'canvas.generatePanel.musicWithVocals',
+  // inner#2142 design 17: the extraction rule, the rail's hover hints, the
+  // shot list command and the whole-document menu are gone; saving a
+  // snapshot moved to the snapshot panel's own keys.
+  'spaces.document.extract.rule',
+  'spaces.document.extract.ruleText',
+  'spaces.document.extract.skipped',
+  'spaces.document.extract.skippedItem',
+  'spaces.document.rail.extractHint',
+  'spaces.document.rail.stylesHint',
+  'spaces.document.commands.ai_storyboard',
+  'spaces.document.docMenu.label',
+  'spaces.document.docMenu.restoreSnapshot',
+  'spaces.document.docMenu.comments',
+  'spaces.document.docMenu.commentsUnresolved',
+  'spaces.document.docMenu.commentsNone',
+  'spaces.document.docMenu.saveSnapshot',
   // Google now renders and localizes its official button; the placeholder is gone.
   'auth.login.continueWithGoogle',
   'auth.login.googleSoon',
@@ -255,7 +271,7 @@ describe('frozen product terms (#1336)', () => {
     ['spaces.document.refusedNotice', 'Document', DOCUMENT_FORMS],
     ['spaces.document.comment.empty', 'Document', DOCUMENT_FORMS],
     ['spaces.document.schemaOutdated.headline', 'Document', DOCUMENT_FORMS],
-    ['spaces.document.docMenu.label', 'Document', DOCUMENT_FORMS],
+    ['spaces.document.extract.noOtherDocument', 'Document', DOCUMENT_FORMS],
     ['membership.quota.concurrentEditors', 'Document', DOCUMENT_FORMS],
     ['membership.card.connections', 'Document', DOCUMENT_FORMS],
     ['spaces.kind.webAnimation', 'Motion', MOTION_FORMS],

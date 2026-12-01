@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { z } from "zod";
-import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, env, getMiniToolsConfig, getStorageAdapter, projectAuthService } from "@breatic/core";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, withActorAdmission, env, getMiniToolsConfig, getStorageAdapter, projectAuthService } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import { ceilToCreditCent, t, videoPresentationVersionSchema, type ConsentSnapshot, type VideoPresentationVersion } from "@breatic/shared";
+import { ceilToCreditCent, redactValue, t, videoPresentationVersionSchema, type ConsentSnapshot, type VideoPresentationVersion } from "@breatic/shared";
 import { canonicalMiniToolValue, fingerprintMiniToolAnalysisInput, hashMiniToolValue, miniToolAnalysisInputSchema, miniToolChargeTo, miniToolPresentationRefSchema, miniToolAnalysisRecordSchema, miniToolAnalysisResultSchema, miniToolSourceBindingSchema, projectMiniToolAnalysisInput, trackingClips, videoToolSourceRefSchema, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolSourceBinding } from "@breatic/shared/mini-tools";
 import * as assetRepo from "@domain/asset/asset.repo.js";
 import * as taskRepo from "@domain/task/task.repo.js";
@@ -378,6 +378,7 @@ export async function quote(body: MiniToolAnalysisRequest, userId: string): Prom
  * @param userId - The authenticated editor.
  * @param start - The application's existing row and queue adapter.
  * @param hold - The application's credit admission, asked inside the claim.
+ * @param accessVersion - The original authenticated access epoch.
  * @returns The complete accepted record, using SQL time on every path.
  * @throws {ConflictError} When a run UUID belongs to another actor or body.
  * @throws {ValidationError} When a source, range or expected fingerprint is invalid.
@@ -388,6 +389,7 @@ export async function accept(
   userId: string,
   start: (accepted: AcceptedMiniToolAnalysis) => Promise<"pending" | "failed">,
   hold: MiniToolHold,
+  accessVersion = 0,
 ): Promise<MiniToolAnalysisRecord> {
   await assertAccess(body.projectId, userId, true);
   const requestFingerprint = await hashMiniToolValue(body);
@@ -404,9 +406,9 @@ export async function accept(
   };
   const taskParams: MiniToolAnalysisTaskParams = { analysis, requestFingerprint, sourceKey, credits: frozen.credits };
   const toolInputId = body.presentationRef.source.toolInputId;
-  const inserted = await db.transaction(async (tx) => {
+  const inserted = await withActorAdmission(userId, async (tx, identity) => {
     const claimed = await taskRepo.claimAnalysisTask({
-      id: body.analysisRunId, userId, projectId: body.projectId, spaceId: body.spaceId,
+      id: body.analysisRunId, userId, admittedAccessVersion: identity.accessVersion, projectId: body.projectId, spaceId: body.spaceId,
       params: taskParams, keyId: frozen.keyId, ...(body.kind === "tracked_mask" ? { model: profile.id } : {}),
     }, tx);
     if (claimed) {
@@ -416,7 +418,7 @@ export async function accept(
       if (frozen.credits !== 0) await hold(body.analysisRunId, frozen.credits, tx);
     }
     return claimed;
-  });
+  }, accessVersion);
   if (!inserted) {
     const winner = await taskRepo.getAnalysisTask(body.analysisRunId);
     if (winner === null) throw new ConflictError(t("server.idempotency.mismatch"));
@@ -522,7 +524,8 @@ export async function failMiniToolAnalysisAdmission(taskId: string, error: unkno
 async function failLockedAnalysis(task: taskRepo.AnalysisTaskRow, failure: Record<string, unknown>, tx: DbTx): Promise<MiniToolAnalysisRecord> {
   const current = recordFromTask(task);
   if (current.status === "completed" || current.status === "failed" || current.status === "cancelled") return current;
-  const analysis = miniToolAnalysisRecordSchema.parse({ ...current, status: "failed", error: failure });
+  // The failure's words are stored and shown to the user: no secret in them (inner#2244).
+  const analysis = miniToolAnalysisRecordSchema.parse({ ...current, status: "failed", error: redactValue(failure) });
   const updated = await taskRepo.storeMiniToolAnalysisTransition(task.id, {
     analysis, status: "failed", errorMessage: typeof failure.code === "string" ? failure.code : "mini_tool_analysis_failed", finish: true,
   }, tx);

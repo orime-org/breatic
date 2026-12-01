@@ -14,7 +14,7 @@ import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-m
 /** A canvas reduction record with nothing reduced. */
 const WHOLE_CANVAS = {
   selected_total: 0,
-  selected_attached: 0,
+ 
   selected_whole: 0,
   slim: false,
   texts_cut: 0,
@@ -60,18 +60,13 @@ function request(...spaces: SpaceRequestInput["spaces"]): SpaceRequestInput {
  * @returns The answer.
  */
 function sharing(...spaces: Array<Record<string, unknown>>): SpaceRequestAnswer {
-  return { toolCallId: "r1", decision: "shared", spaces } as unknown as SpaceRequestAnswer;
+  return { toolCallId: "r1", spaces } as unknown as SpaceRequestAnswer;
 }
 
 describe("an answer held to the request it answers", () => {
   it("fits when every Space asked for is answered once, in any order", () => {
     const asked = request({ id: "d1" }, { id: "c1" });
     expect(spaceAnswerMismatch(asked, sharing(READ_CANVAS, READ_DOCUMENT))).toBeNull();
-  });
-
-  it("fits a refusal whatever was asked", () => {
-    const asked = request({ id: "d1", blocks: { from: 2 } }, { id: "c1", node_ids: ["n1"] });
-    expect(spaceAnswerMismatch(asked, { toolCallId: "r1", decision: "declined" })).toBeNull();
   });
 
   it("does not fit when a Space asked for is missing", () => {
@@ -106,10 +101,11 @@ describe("an answer held to the request it answers", () => {
     );
   });
 
-  it("carries a block count only for a range asked for, and a missing-node count only for nodes asked for", () => {
+  it("carries a block count for a range asked for and may for a whole document, and a missing-node count only for nodes asked for", () => {
     const byBlocks = request({ id: "d1", blocks: { from: 2 } });
     expect(spaceAnswerMismatch(byBlocks, sharing({ ...READ_DOCUMENT, part: { blocks: { from: 2 } } }))).toEqual(expect.any(String));
-    expect(spaceAnswerMismatch(request({ id: "d1" }), sharing({ ...READ_DOCUMENT, blocks_total: 3 }))).toEqual(expect.any(String));
+    expect(spaceAnswerMismatch(request({ id: "d1" }), sharing({ ...READ_DOCUMENT, blocks_total: 3 }))).toBeNull();
+    expect(spaceAnswerMismatch(request({ id: "c1" }), sharing({ ...READ_CANVAS, blocks_total: 3 }))).toEqual(expect.any(String));
     const byNodes = request({ id: "c1", node_ids: ["n1"] });
     expect(spaceAnswerMismatch(byNodes, sharing({ ...READ_CANVAS, part: { node_ids: ["n1"] } }))).toEqual(expect.any(String));
     expect(spaceAnswerMismatch(request({ id: "c1" }), sharing({ ...READ_CANVAS, nodes_missing: 0 }))).toEqual(expect.any(String));

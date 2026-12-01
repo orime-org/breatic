@@ -36,6 +36,8 @@
       "invalid_credentials": "Invalid email or password",
       "email_taken": "Email already registered",
       "token_expired": "Session expired, please log in again",
+      "account_frozen": "Your account is frozen. Contact support.",
+      "session_ended": "Your session has ended. Sign in again.",
       "logout_success": "Logged out",
       "logout_others_success": "Signed out of your other devices",
       "not_authenticated": "Not authenticated",
@@ -126,8 +128,8 @@
       "message_too_long": "This message is too long. It may hold at most {limit, number} characters; this one holds {actual, number}.",
       "attachments_too_long": "The attached content is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
       "attachments_too_many": "Too many items are attached. At most {limit, number} may be attached; this message has {actual, number}.",
-      "current_space_too_long": "The open Space's content is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
-      "shared_space_too_long": "The content shared from {name} is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
+      "shared_spaces_too_long": "What was read from the Spaces is too long. It may hold at most {limit, number} characters in all; this holds {actual, number}.",
+      "selected_nodes_too_many": "Too many selected nodes are named. At most {limit, number} may be named; this message names {actual, number}.",
       "spaces_too_many": "Too many Spaces are listed. At most {limit, number} may be listed; this message lists {actual, number}.",
       "references_too_many": "Too many references to attachments. A message may carry at most {limit, number}; this one carries {actual, number}.",
       "ask_not_found": "This question card is not in this conversation.",
@@ -174,6 +176,10 @@
         "invitation": "This invitation expires in {days, plural, one {# day} other {# days}}. If you didn't expect it, you can ignore this email.",
         "transfer": "This transfer request expires in {days, plural, one {# day} other {# days}}. If you didn't expect it, you can ignore this email.",
         "request": "This request expires in {days, plural, one {# day} other {# days}}. If you didn't expect it, you can ignore this email."
+      },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
       },
       "membership_ended": {
         "subject": "Your {tier} membership has ended",
@@ -320,10 +326,6 @@
       "sending": "Sending",
       "atLimit": "At the {limit, number}-character limit",
       "attach": "Attach files",
-      "spaceContextOn": "The Agent reads this Space · Click to stop",
-      "spaceContextOff": "The Agent doesn't read this Space · Click to allow",
-      "spaceContextOnUnreadable": "The Agent knows this Space is open but can't read its content · Click to stop",
-      "spaceContextOffUnreadable": "The Agent doesn't know this Space is open · Click to allow",
       "removeAttachment": "Remove {name}",
       "attachmentUploading": "Uploading",
       "attachmentFailed": "{reason, select, upload {Upload failed} rate_limited {Too many uploads, try later} extract {Couldn’t read it} too_long {Too long} other {Failed}}",
@@ -450,10 +452,11 @@
         "readMemory": "Reading memory",
         "other": "Calling {tool}",
         "readTemplate": "Reading the template",
-        "requestSpace": "Asking to look at Spaces",
+        "requestSpace": "Reading Spaces",
         "proposeScene": "Drafting a 3D generation"
       },
-      "proposingSceneGeneration": "Drafting a 3D generation"
+      "proposingSceneGeneration": "Drafting a 3D generation",
+      "readGaveUp": "Couldn't read the Spaces. Send a message to carry on."
     },
     "loadEarlier": "Load earlier messages",
     "conversation": {
@@ -549,21 +552,6 @@
       "show": "Show",
       "hide": "Hide",
       "atLeastOne": "Answer at least one question."
-    },
-    "spaceRequest": {
-      "title": "Agent wants to look at",
-      "allow": "Allow",
-      "decline": "Decline",
-      "shared": "Shared with Agent",
-      "declined": "Not shared with Agent",
-      "partBlocks": "{to, select, end {From block {from}} other {Blocks {from}–{to}}}",
-      "partNodes": "{count, plural, one {# node} other {# nodes}}",
-      "state": {
-        "unreadable": "Can't be read",
-        "gone": "Deleted",
-        "timedOut": "Timed out",
-        "failed": "Couldn't read"
-      }
     },
     "sceneProposal": {
       "title": "3D generation",
@@ -3837,7 +3825,6 @@
         "ai_shorten": "Shorten",
         "ai_translate": "Translate",
         "ai_tone": "Change tone",
-        "ai_storyboard": "Draft a shot list",
         "ai_custom": "Custom instruction…"
       },
       "ai": {
@@ -3897,14 +3884,6 @@
         "show": "Show outline",
         "hide": "Hide outline",
         "empty": "No headings yet"
-      },
-      "docMenu": {
-        "label": "Whole-document commands",
-        "saveSnapshot": "Save snapshot",
-        "restoreSnapshot": "Restore snapshot",
-        "comments": "Comments",
-        "commentsUnresolved": "{count} unresolved",
-        "commentsNone": "None"
       },
       "link": {
         "placeholder": "Paste or type a URL",
@@ -3997,6 +3976,7 @@
         "ok": "OK"
       },
       "versions": {
+        "saveSnapshot": "Save snapshot",
         "title": "Snapshots",
         "close": "Close snapshots",
         "current": "Current content",
@@ -4044,6 +4024,141 @@
       },
       "slashMenu": {
         "empty": "No matches"
+      },
+      "settings": {
+        "kind": {
+          "character": "Character",
+          "scene": "Scene",
+          "prop": "Prop",
+          "shot": "Shot"
+        },
+        "field": {
+          "name": "Name",
+          "age": "Age",
+          "gender": "Gender",
+          "identity": "Identity",
+          "look": "Look",
+          "outfit": "Outfit",
+          "personality": "Personality",
+          "place": "Place",
+          "interiorExterior": "Interior or exterior",
+          "time": "Time",
+          "lightWeather": "Light and weather",
+          "mood": "Mood",
+          "setDressing": "Set dressing",
+          "shape": "Shape",
+          "material": "Material",
+          "color": "Colour",
+          "owner": "Owner",
+          "storyRole": "Role in the story",
+          "shotSize": "Shot size",
+          "angle": "Camera angle",
+          "movement": "Camera movement",
+          "picture": "On screen",
+          "sound": "Dialogue and sound",
+          "duration": "Duration",
+          "notes": "Notes"
+        },
+        "heading": {
+          "character": "Characters",
+          "scene": "Scenes",
+          "prop": "Props",
+          "shot": "Shots"
+        },
+        "sourceNote": "Extracted from the whole of {document} · {date}",
+        "source": "{space} · scenes {scenes}",
+        "scenesOnly": "Scenes {scenes}",
+        "missingCount": "{count, plural, other {# missing}}",
+        "delete": "Delete",
+        "missing": "Missing",
+        "notFilled": "Not filled",
+        "suggestion": "AI suggestion: {value}",
+        "basis": " ({basis})",
+        "adopt": "Use",
+        "noSuggestion": "The script does not say. The model will decide when generating; fill it in if you can.",
+        "style": "Style",
+        "styleNote": "Chosen at extraction and written into this card",
+        "noStyle": "No style was chosen at extraction",
+        "prompt": "Generation prompt",
+        "promptStyle": "With style {style}",
+        "copy": "Copy",
+        "copied": "Prompt copied",
+        "placeholder": "[{field} to fill]",
+        "separator": ", "
+      },
+      "rail": {
+        "comments": "Comments",
+        "snapshots": "Snapshots",
+        "extract": {
+          "character": "Character extraction",
+          "scene": "Scene extraction",
+          "prop": "Prop extraction",
+          "shot": "Shot extraction"
+        },
+        "styles": "Style settings"
+      },
+      "extract": {
+        "read": "Read the whole of {document}",
+        "applyStyle": "Style",
+        "noStyle": "No style",
+        "stylesGroup": "From the style settings",
+        "editStyles": "Edit style settings…",
+        "styleNote": "Every card inserted carries this style",
+        "stylesLoading": "Loading styles…",
+        "stylesFailed": "The styles could not load. Refresh the page.",
+        "reading": "Reading the whole Document…",
+        "scenes": "Scenes {scenes}",
+        "empty": {
+          "character": "No character found in this Document",
+          "scene": "No scene found in this Document",
+          "prop": "No prop found in this Document",
+          "shot": "No shots came out of this Document"
+        },
+        "close": "Close",
+        "stop": "Stop",
+        "retry": "Regenerate",
+        "picked": "{count} selected",
+        "insert": "Insert",
+        "insertHere": "At the end of this Document",
+        "insertOther": "At the end of another Document",
+        "noOtherDocument": "This Project has no other Document",
+        "herePaused": "This Document is full; choose another Document",
+        "inserted": "{added, plural, one {# card inserted} other {# cards inserted}}",
+        "insertedOther": "{count, plural, one {# card inserted} other {# cards inserted}} at the end of {document}",
+        "otherGone": "That Document is no longer there",
+        "insertFailed": "The cards could not be inserted",
+        "failed": "Extraction failed. Try again.",
+        "emptyDocument": "There is nothing in this Document yet",
+        "tooLong": "This Document is too long to extract from: {limit} characters at most"
+      },
+      "styles": {
+        "title": "Style settings",
+        "intro": "Shared by the whole Project. When extracting, pick one to write into the cards.",
+        "done": "Done",
+        "default": "Default",
+        "makeDefault": "Make default",
+        "remove": "Delete",
+        "add": "+ Add a style ({count}/{max})",
+        "full": "Already {max}. Delete one to add another.",
+        "custom": "Written by you",
+        "customName": "Custom style {n}",
+        "name": "Name",
+        "text": "Description",
+        "deleted": "This style was deleted",
+        "loading": "Loading…",
+        "failed": "The styles could not load. Refresh the page.",
+        "limit": "This Project already has 4 styles. Delete one to add another.",
+        "gone": "This style was deleted.",
+        "added": "This style is already in the style settings.",
+        "picker": {
+          "title": "Film styles",
+          "count": "{count} styles, the same set as in canvas templates",
+          "all": "All",
+          "added": "Added",
+          "write": "Write your own",
+          "writeNote": "You write the name and the description"
+        },
+        "changeFailed": "The style settings were not saved"
       }
     },
     "readOnlyReconnect": "Reconnect",
@@ -4480,6 +4595,27 @@
     "loading": "Loading…",
     "markRead": "Mark read",
     "markAllRead": "Mark all read",
+    "subscriptionSettled": {
+      "title": "Subscription-related membership status updated",
+      "effective": "As of {asOf}, your membership is {tier}.",
+      "unavailable": "Notification details are temporarily unavailable.",
+      "situation": {
+        "none": "No active subscription.",
+        "firstPaymentUnsettled": "The first payment has not completed.",
+        "active": "The subscription is active.",
+        "cancelling": "The subscription is scheduled to end.",
+        "upgradePending": "A subscription upgrade is awaiting payment.",
+        "retrying": "The subscription payment is being retried.",
+        "unexpected": "Subscription status is temporarily unavailable."
+      },
+      "source": {
+        "manual": "Manual {tier} access until {expiresAt}.",
+        "subscription": "{tier} access from your subscription.",
+        "subscriptionUntil": "{tier} subscription access until {expiresAt}.",
+        "enterprise": "{tier} agreement access until {expiresAt}.",
+        "self_hosted": "Deployment access: {tier}."
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} requested editor access on {project}",
       "roleUpgradeApproved": "{actor} approved your editor access on {project}",

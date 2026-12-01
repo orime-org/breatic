@@ -231,6 +231,7 @@ canvas.post(
       spaceId: body.space_id,
       nodeId: body.node_id,
       userId: user.id,
+      accountIdentity: c.get("accountIdentity"),
     });
     return c.json({ data: { task_id: taskId } }, 201);
   },
@@ -276,6 +277,7 @@ canvas.post(
   const { taskId, checked: { runKeys: keys, route } } = await holdRun({
     projectId,
     userId: user.id,
+    accessVersion: c.get("accountIdentity").accessVersion,
     check: async () => {
       // #1675 execute gate (cross-modality): a model whose modes all need a source
       // input (image / video / audio) must not be submitted without it (e.g. Nano
@@ -379,6 +381,7 @@ canvas.post(
       body.source,
       taskId,
       keys === null ? undefined : taskKeyRows(keys),
+      c.get("accountIdentity").accessVersion,
     );
 
     // A node carries several tasks at once (#186), so an overwrite claims
@@ -519,6 +522,7 @@ canvas.post(
  * @param body - The press, as either route validated it.
  * @param action - What the row on the node names this run as.
  * @param reading - What this reading asks, beside the media it reads.
+ * @param accessVersion - The original authenticated access epoch.
  * @returns The task and what became of it: queued, or refused on its row.
  * @throws {AppError} The refusal itself, when no row was opened to carry it.
  */
@@ -527,6 +531,7 @@ async function startReading(
   body: Omit<UnderstandInput, "prompt" | "source_type"> & { source_type: string },
   action: "understand" | "transcribe",
   reading: Record<string, unknown>,
+  accessVersion: number,
 ): Promise<{ taskId: string; status: Awaited<ReturnType<typeof startRowedRun>> }> {
   // A reading runs on one model, pinned (user 2026-09-19). Naming it here is
   // what puts it on the row the user sees, in the history row this run
@@ -568,6 +573,7 @@ async function startReading(
     taskId,
     projectId: body.project_id,
     userId,
+    accessVersion,
     // What the payer's own key pays for is not held (inner#1953).
     credits: () => (keys.keyId === null ? estimateTaskCredits(model, { params }) : Promise.resolve(null)),
     create: () => admitGeneration(
@@ -584,6 +590,7 @@ async function startReading(
       "understand",
       taskId,
       { keyId: null, llmKeyId: keys.keyId },
+      accessVersion,
     ),
   });
 
@@ -645,7 +652,7 @@ canvas.post(
     const body = c.req.valid("json");
     const { taskId, status } = await startReading(c.get("user").id, body, "understand", {
       prompt: body.prompt,
-    });
+    }, c.get("accountIdentity").accessVersion);
     return c.json({ data: { task_id: taskId, status } }, 201);
   },
 );
@@ -670,7 +677,7 @@ canvas.post(
     const { taskId, status } = await startReading(c.get("user").id, body, "transcribe", {
       reading: "transcribe",
       keep_fillers: body.keep_fillers,
-    });
+    }, c.get("accountIdentity").accessVersion);
     return c.json({ data: { task_id: taskId, status } }, 201);
   },
 );

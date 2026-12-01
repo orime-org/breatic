@@ -45,6 +45,7 @@ const loggerError = vi.fn();
 vi.mock("@breatic/domain", () => ({
   nodeTaskService: { open, settle },
   creditHoldService: { releaseHold },
+  runningSlotService: { withPendingTask: async <T>(_taskId: string, callback: () => Promise<T>): Promise<T | null> => callback() },
   emitNodeTaskCounts: emit,
 }));
 
@@ -58,6 +59,7 @@ vi.mock("@breatic/core", async () => {
   const actual = await vi.importActual<typeof coreModule>("@breatic/core");
   return {
     AppError: actual.AppError,
+    withActorAdmission: async <T>(userId: string, callback: (tx: unknown, identity: { userId: string; accessVersion: number }) => Promise<T>, accessVersion = 0): Promise<T> => callback({}, { userId, accessVersion }),
     getStreamRedis: () => ({}),
     logger: { error: loggerError, warn: vi.fn(), info: vi.fn() },
     getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000 }),
@@ -179,7 +181,7 @@ describe("opening a generation's task rows", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("ends the rows it already opened when a later node's row cannot be opened (inner#1968 H-41)", async () => {
+  it("leaves every row to the admission rollback when a later destination cannot open (inner#1968 H-41)", async () => {
     // A row left running would count a run that is not happening until the
     // two-hour harvest ends it.
     open.mockResolvedValueOnce({ id: "row-a", counts: { running: 1, done: 0, failed: 0, expired: 0 } });
@@ -197,8 +199,8 @@ describe("opening a generation's task rows", () => {
       }),
     ).rejects.toMatchObject({ statusCode: 503 });
 
-    expect(settle).toHaveBeenCalledTimes(1);
-    expect(settle).toHaveBeenCalledWith({ taskId: "row-a", outcome: "failed", errorMessage: "internal" });
+    expect(settle).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -216,13 +218,10 @@ describe("holding a rowed run's credits before its row (inner#1968, design 3.10)
     expect(releaseHold).not.toHaveBeenCalled();
   });
 
-  it("keeps the row's own failure when releasing the hold fails too, and logs the release", async () => {
+  it("preserves the row failure so the enclosing admission transaction rolls its hold back", async () => {
     const writeFailed = new Error("row write failed");
-    const releaseFailed = new Error("release failed");
-    releaseHold.mockRejectedValueOnce(releaseFailed);
 
     await expect(run(async () => { throw writeFailed; })).rejects.toBe(writeFailed);
-    expect(releaseHold).toHaveBeenCalledWith("t1");
-    expect(loggerError).toHaveBeenCalledWith(expect.objectContaining({ err: releaseFailed, taskId: "t1" }), "credit_hold_release_failed");
+    expect(releaseHold).not.toHaveBeenCalled();
   });
 });

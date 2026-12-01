@@ -494,7 +494,7 @@ test('a video caption draft survives a live role change and remote edits, deleti
   await expect(draft).toBeVisible();
   await expect(draft).toHaveAttribute('readonly', '');
   await expect(draft).toHaveValue('Local caption draft');
-  await viewer.getByTestId('doc-doc-menu-trigger').focus();
+  await viewer.getByTestId('doc-rail-comments').focus();
   await expect(ownerSpace.getByTestId('doc-media-caption')).toHaveCount(0);
   await viewer.getByTestId('space-drawer-trigger').click();
   const canvas = viewer.getByTestId('space-drawer').getByRole('button', { name: 'Open Canvas', exact: true });

@@ -227,6 +227,20 @@ function liveInProject(userId: string, projectId: string): SQL[] {
 }
 
 /**
+ * Every live conversation of a user in one project.
+ * @param userId - Their owner.
+ * @param projectId - The project.
+ * @returns Their ids, each once.
+ */
+export async function liveIdsInProject(userId: string, projectId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(...liveInProject(userId, projectId)));
+  return rows.map((row) => row.id);
+}
+
+/**
  * One page of a user's live conversations in a project, newest update first,
  * each with how many turns it holds (inner#1469).
  * @param userId - Their owner.
@@ -588,4 +602,21 @@ export async function advanceConsolidatedTurn(
     )
     .returning({ id: conversations.id });
   return moved.length > 0;
+}
+
+/**
+ * Enumerate an account's queue owners, including deleted rows with residual work.
+ * @param userId - The actor named by the committed account operation.
+ * @param options - The stable bounded page and its original actor transaction.
+ * @param options.afterId - The preceding page's last canonical UUID.
+ * @param options.limit - The maximum ids in this page.
+ * @param options.tx - The transaction holding the actor lock.
+ * @returns Conversation ids only; message bodies are not read.
+ */
+export async function listAccountConversationIds(userId: string, options: { afterId?: string; limit?: number; tx?: DbTx } = {}): Promise<string[]> {
+  const conditions = [eq(conversations.userId, userId)];
+  if (options.afterId !== undefined) conditions.push(sql`${conversations.id} > ${options.afterId}::uuid`);
+  const query = (options.tx ?? db).select({ id: conversations.id }).from(conversations).where(and(...conditions)).orderBy(conversations.id);
+  const rows = await (options.limit === undefined ? query : query.limit(options.limit));
+  return rows.map((row) => row.id);
 }

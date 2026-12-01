@@ -73,7 +73,7 @@ import {
 } from "@domain/agent/tools/template-consistency.js";
 import { settleStyle } from "@domain/agent/tools/proposal-style.js";
 import { expandAt, templatePlace, type TemplatePlace } from "@domain/agent/tools/template-expansion.js";
-import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
+import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, REQUEST_SPACE_CONTENT, SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { materialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
 import { estimateModelCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
 import type { KeyPurpose } from "@domain/provider/account-keys.service.js";
@@ -736,8 +736,8 @@ export function makeProposeCanvasAction(
     `a picture found on the web and saved with ${SAVE_IMAGE}, or a picture or clip already on the canvas ` +
     "(a take the user picked), by its address. Give its address as material, and " +
     "fill a generation's slot with it through fills, or wire it into the pool. " +
-    "Material they already have goes in a source node, and the canvas they have open " +
-    "is under \"The Space the user has open\" in the message; an empty node is for " +
+    "Material they already have goes in a source node; to see what is on the current canvas, or on the " +
+    `canvas the proposal goes to, read it with ${REQUEST_SPACE_CONTENT} first. An empty node is for ` +
     "material they will put in. Wire an edge where a node draws on another's " +
     "work or on what the user puts in an empty node; belonging is said by " +
     "the group, not edges. " +

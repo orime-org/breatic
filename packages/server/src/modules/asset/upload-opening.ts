@@ -22,7 +22,7 @@
  * list (inner#1690).
  */
 
-import { accountActivityRepo, db } from "@breatic/core";
+import { AccountAccessError, accountActivityRepo, withActorAdmission, type AccountIdentity } from "@breatic/core";
 import { canvasSpaceDocName, type NodeTaskAction } from "@breatic/shared";
 import { nodeTaskService, sceneTaskService, uploadGrantService, uploadLandingService } from "@breatic/domain";
 import { publishCountsQuietly, publishSpaceTasksQuietly } from "@server/modules/task/publish-counts.js";
@@ -62,6 +62,7 @@ export interface OpenedUpload {
  * something the route has to handle the absence of.
  * @param grant - What the lane asks the grant for, naming node and space.
  * @param task - The budget and the label for the row.
+ * @param accountIdentity - The fixed identity from the authenticated request.
  * @param recordUserAction - Explicit user admission; transport-only uploads omit it.
  * @returns The key, the studio, and the row's id.
  */
@@ -71,6 +72,7 @@ export async function openUpload(
     context: { nodeId: string; spaceId: string };
   },
   task: TaskRowRequest,
+  accountIdentity: AccountIdentity,
   recordUserAction?: boolean,
 ): Promise<OpenedUpload & { taskId: string }>;
 
@@ -78,12 +80,14 @@ export async function openUpload(
  * Open the grant, and the row when the grant names somewhere to put one.
  * @param grant - What the lane asks the grant for, passed through untouched.
  * @param task - The budget and the label for the row, when one is opened.
+ * @param accountIdentity - The fixed identity from the authenticated request.
  * @param recordUserAction - Explicit user admission; transport-only uploads omit it.
  * @returns The key, the studio, and the row's id when there is a row.
  */
 export async function openUpload(
   grant: GrantInput,
   task: TaskRowRequest,
+  accountIdentity: AccountIdentity,
   recordUserAction?: boolean,
 ): Promise<OpenedUpload>;
 
@@ -97,6 +101,7 @@ export async function openUpload(
  * document the counts are published on.
  * @param grant - What the lane asks the grant for, passed through untouched.
  * @param task - The budget and the label for the row, when one is opened.
+ * @param accountIdentity - The fixed identity from the authenticated request.
  * @param recordUserAction - Explicit user admission; transport-only uploads omit it.
  * @returns The key, the studio, and the row's id when there is a row.
  * @throws {Error} When grant, pending picture, activity or node-row
@@ -105,9 +110,11 @@ export async function openUpload(
 export async function openUpload(
   grant: GrantInput,
   task: TaskRowRequest,
+  accountIdentity: AccountIdentity,
   recordUserAction?: boolean,
 ): Promise<OpenedUpload> {
-  const admitted = await db.transaction(async (tx) => {
+  if (accountIdentity?.userId !== grant.actingUserId || accountIdentity.accessVersion === undefined) throw new AccountAccessError("session_ended");
+  const admitted = await withActorAdmission(grant.actingUserId, async (tx) => {
     const { key, studioId } = await uploadGrantService.issueUploadGrant(grant, tx);
     const { nodeId, spaceId } = grant.context;
     const { projectId } = grant;
@@ -139,7 +146,7 @@ export async function openUpload(
       label: task.label, storageKey: key,
     }, tx);
     return { key, studioId, taskId: opened.id, counts: opened.counts, nodeId, spaceId, projectId };
-  });
+  }, accountIdentity.accessVersion);
   if ("sceneSpace" in admitted && admitted.sceneSpace) {
     await publishSpaceTasksQuietly(admitted.sceneSpace.projectId, admitted.sceneSpace.spaceId);
   }

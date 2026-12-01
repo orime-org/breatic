@@ -22,9 +22,9 @@
 
 import { notificationRepo } from "@breatic/domain";
 import { NotFoundError } from "@breatic/core";
-import { t } from "@breatic/shared";
+import { t, membershipSubscriptionSettledSchema } from "@breatic/shared";
 import type { DbTx } from "@breatic/core";
-import type { BillingPeriod, DecisionGrantRole, NotificationEntity } from "@breatic/shared";
+import type { BillingPeriod, DecisionGrantRole, NotificationEntity, MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 export type { NotificationEntity };
 
@@ -317,6 +317,20 @@ export async function createStudioTransferRequest(input: {
     },
     input.tx,
   );
+}
+
+/**
+ * Persist the factual settlement snapshot in its membership transaction.
+ * @param input - The recipient, immutable event and transaction.
+ * @param input.userId - The affected account.
+ * @param input.payload - The validated event-time entitlement snapshot.
+ * @param input.tx - The transaction committing the subscription and raw tier.
+ * @returns The informational notification with no request deadline.
+ * @throws {Error} When the event is invalid or its database write fails.
+ */
+export async function createMembershipSubscriptionSettled(input: { userId: string; payload: MembershipSubscriptionSettledNotice; tx?: DbTx }): Promise<NotificationEntity> {
+  const payload = membershipSubscriptionSettledSchema.parse(input.payload);
+  return notificationRepo.create({ userId: input.userId, type: "membership.subscription_settled", payload }, input.tx);
 }
 
 /** Payload for `membership.ended` — which tier the account fell from. */

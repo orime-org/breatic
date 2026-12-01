@@ -13,7 +13,7 @@ import { newId } from "@breatic/shared";
 import { Hono } from "hono";
 import type { StreamingApi } from "hono/utils/stream";
 import { streamUntilClientLeaves } from "@server/utils/sse-stream.js";
-import { validate, ForbiddenError, NotFoundError, ValidationError, logger } from "@breatic/core";
+import { validate, ForbiddenError, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger, registerAccountConsumer, type AccountConsumer } from "@breatic/core";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { textToolSchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
@@ -30,7 +30,7 @@ const textTools = new Hono<{ Variables: AuthVariables }>();
 textTools.use(requireAuth);
 
 /** Fields that pick from a fixed list rather than carry words. */
-const CHOICE_FIELDS = new Set(["language", "style"]);
+const CHOICE_FIELDS = new Set(["language", "style", "kind"]);
 
 /**
  * Every character a request asks the model to read, whichever free-text
@@ -110,6 +110,7 @@ textTools.get("/config", (c) => {
  *
  * Returns an SSE stream with events:
  * - `text_delta` - `{ text }`, an incremental text chunk
+ * - `item` - `{ item }`, one whole item of the extract tool
  * - `done` - generation complete, includes token count and credits used
  * - `aborted` - user cancelled, includes consumed tokens and credits
  * - `error` - tool execution failed
@@ -154,34 +155,74 @@ textTools.post(
     // request. A key from the client would let the same key be sent again,
     // and the charge for a key already billed is skipped.
     const operationKey = newId();
+    /**
+     * Report a failure of the account's stop hook at the application boundary.
+     * @param err - The original diagnostic cause.
+     */
+    const report = (err: unknown): void => { logger.error({ err, userId: user.id, projectId, tool }, "text_tool_consumer_failed"); };
+    // A freeze closes the output, which stops the model run the same as a departure; the account runtime
+    // acknowledges the freeze once the run has been read to its end and charged.
+    const frozen = new AbortController();
+    let drained!: () => void;
+    const done = new Promise<void>((resolve) => { drained = resolve; });
+    let consumer: AccountConsumer;
+    try {
+      consumer = await registerAccountConsumer({
+        ...c.get("accountIdentity"), kind: "text", onError: report,
+        stop: async (): Promise<void> => { frozen.abort(); await done; },
+      });
+    } catch (err) {
+      if (err instanceof AccountAccessError) throw new UnauthorizedError(t("server.auth.token_expired"));
+      throw err;
+    }
     let ended = false;
     return streamUntilClientLeaves(c, async (s, stopped) => {
-      for await (const event of textToolService.executeTextTool(
-        user.id,
-        projectId,
-        tool,
-        params,
-        stopped,
-        operationKey,
-        keys,
-      )) {
-        if (event.type === "text_delta") {
-          await writeEvent(s, "text_delta", { text: event.text });
-          continue;
+      /** Close the output, letting go of a write held by a page that stopped reading; this raises `stopped`. */
+      const close = (): void => { if (!s.closed) s.abort(); };
+      if (frozen.signal.aborted) close();
+      else frozen.signal.addEventListener("abort", close, { once: true });
+      /**
+       * Send one frame unless the account is frozen; the run is still read to its end, charged and logged.
+       * @param name - The event name.
+       * @param data - Its payload.
+       * @returns When the frame is written or skipped.
+       */
+      const send = (name: string, data: unknown): Promise<void> => (consumer.isActive() ? writeEvent(s, name, data) : Promise.resolve());
+      try {
+        for await (const event of textToolService.executeTextTool(
+          user.id,
+          projectId,
+          tool,
+          params,
+          stopped,
+          operationKey,
+          keys,
+        )) {
+          if (event.type === "text_delta") {
+            await send("text_delta", { text: event.text });
+            continue;
+          }
+          if (event.type === "item") {
+            await send("item", { item: event.item, section: event.section });
+            continue;
+          }
+          ended = true;
+          if (event.type === "error") {
+            // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
+            // was the payer's own (inner#1953).
+            await send("error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(event.err) });
+            logger.error({ err: event.err, userId: user.id, projectId, tool }, "text_tool_error");
+            continue;
+          }
+          await send(event.type, event);
+          logger.info(
+            { userId: user.id, projectId, tool, tokens: event.tokens, creditsUsed: event.creditsUsed },
+            event.type === "done" ? "text_tool_completed" : "text_tool_aborted",
+          );
         }
-        ended = true;
-        if (event.type === "error") {
-          // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
-          // was the payer's own (inner#1953).
-          await writeEvent(s, "error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(event.err) });
-          logger.error({ err: event.err, userId: user.id, projectId, tool }, "text_tool_error");
-          continue;
-        }
-        await writeEvent(s, event.type, event);
-        logger.info(
-          { userId: user.id, projectId, tool, tokens: event.tokens, creditsUsed: event.creditsUsed },
-          event.type === "done" ? "text_tool_completed" : "text_tool_aborted",
-        );
+      } finally {
+        drained();
+        await consumer.release().catch(report);
       }
     }, async (err, s) => {
       // A throw from the run itself bypasses the app's error handler: log it,

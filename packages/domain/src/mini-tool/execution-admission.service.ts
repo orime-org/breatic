@@ -3,7 +3,7 @@
 
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, withActorAdmission, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
 import {
   TaskStatus, ceilToCreditCent, decodePrerollFrames, extractPromptText, t,
   type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
@@ -626,6 +626,7 @@ export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userI
  * @param userId - The authenticated initiating actor.
  * @param start - Existing application's row and queue adapter; only a durable winner calls it.
  * @param hold - The application's credit admission, asked inside the claim.
+ * @param accessVersion - The original authenticated access epoch.
  * @returns Original identity and current status.
  * @throws {NotFoundError} When current Project membership is absent.
  * @throws {ForbiddenError} When a viewer starts work.
@@ -634,7 +635,7 @@ export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userI
  * @throws {Error} When preparation, persistence or startup fails.
  */
 export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, userId: string, start: (accepted: AcceptedMiniToolExecution) => Promise<"pending" | "failed">,
-  hold: MiniToolHold): Promise<MiniToolExecutionAdmission> {
+  hold: MiniToolHold, accessVersion = 0): Promise<MiniToolExecutionAdmission> {
   const request = miniToolPlannedRequestSchema.parse(structuredClone(body));
   const role = await projectAuthService.loadProjectRole(userId, request.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
@@ -643,7 +644,7 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   const previous = await taskRepo.getMiniToolExecutionTask(request.run_id);
   if (previous !== null) return replay(previous, request, userId, fingerprint);
   const prepared = await prepare(request);
-  const claim = await db.transaction((tx) => claimPrepared(prepared, request, userId, fingerprint, tx, hold));
+  const claim = await withActorAdmission(userId, (tx, identity) => claimPrepared(prepared, request, userId, fingerprint, tx, hold, identity.accessVersion), accessVersion);
   if (!claim.inserted) {
     const winner = await taskRepo.getMiniToolExecutionTask(request.run_id);
     if (winner === null) throw new ConflictError(t("server.idempotency.mismatch"));
@@ -663,14 +664,15 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
  * @param fingerprint - Complete request fingerprint.
  * @param tx - The admission transaction; the run's execution pin and its credit hold are written in it (§7.15).
  * @param hold - The application's credit admission; its refusal rolls the claim back (inner#1968 design 3.10 U9).
+ * @param accessVersion - The original authenticated access epoch.
  * @returns The frozen plan and whether its task UUID was claimed.
  * @throws {Error} When hashing, task or pin persistence fails, or the hold is refused.
  */
 async function claimPrepared(prepared: PreparedExecution, request: MiniToolPlannedRequest, userId: string, fingerprint: string, tx: DbTx,
-  hold: MiniToolHold): Promise<{ accepted: AcceptedMiniToolExecution; inserted: boolean }> {
+  hold: MiniToolHold, accessVersion: number): Promise<{ accepted: AcceptedMiniToolExecution; inserted: boolean }> {
   const { plan, keyId } = prepared;
   const accepted = { ...plan, requestFingerprint: fingerprint, planFingerprint: await hashMiniToolValue(plan) } as AcceptedMiniToolExecution;
-  const inserted = await taskRepo.claimMiniToolExecutionTask({ id: request.run_id, userId, projectId: request.project_id, spaceId: request.space_id,
+  const inserted = await taskRepo.claimMiniToolExecutionTask({ id: request.run_id, userId, admittedAccessVersion: accessVersion, projectId: request.project_id, spaceId: request.space_id,
     taskType: miniToolTaskType(request.tool), model: accepted.model, params: { miniToolExecution: accepted }, keyId,
     result: { miniToolExecution: { schemaVersion: 1, runId: accepted.taskId, status: "pending", planFingerprint: accepted.planFingerprint,
       resultVersion: 0, sourceBindings: [accepted.binding], outputs: accepted.outputs.map((output) => ({ ...output, result: null })), usage: [], billingState: "idle", error: null } },

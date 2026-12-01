@@ -26,6 +26,7 @@
  */
 
 import { findRoot, loadEnv } from "./load-env.js";
+import { redactValue } from "../packages/shared/dist/index.js";
 import { parseRequeueOptions, pickRequeue } from "./commerce-requeue-dead-letters-options.js";
 
 const options = parseRequeueOptions(process.argv.slice(2));
@@ -58,7 +59,7 @@ if (options.help) {
       console.log(`${letters.length} dead letters listed, ${skipped.length} skipped; run again with --apply to requeue the other ${requeue.length}`);
     }
   } catch (err) {
-    console.error(err);
+    console.error(redactValue(err));
     process.exitCode = 1;
   } finally {
     await core.closeDb();

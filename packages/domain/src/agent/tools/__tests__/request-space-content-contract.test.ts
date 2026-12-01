@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * One tool asks the user to let the agent read Spaces (inner#1552), and its
- * arguments are the card.
+ * One tool reads Spaces (inner#1552); the user's page reads them by itself,
+ * with no card to answer (inner#2258).
  *
  * Like `ask_user` it has no `execute`: a call is a request waiting for the
- * user, and what they share comes back as its result in a later request.
+ * page, and what it read comes back as its result in a later request.
  * What only the turn knows is checked here, when the call arrives: that each
  * id is in the Space list this turn sent the model, once, that a block range
- * names a document and node ids a canvas, and the configured caps.
+ * names a document and node ids a canvas, and the configured cap on node ids.
  */
 import { describe, it, expect } from "vitest";
 import { getAgentConfig } from "@breatic/core";
@@ -36,7 +36,6 @@ const LISTED: ChatSpace[] = [
 
 /** The configured caps, read the way the tool reads them. */
 const caps = getAgentConfig() as unknown as {
-  space_request_max_spaces: number;
   space_request_max_node_ids: number;
   space_read_timeout_ms: number;
 };
@@ -99,28 +98,18 @@ describe("how the tool runs", () => {
     expect((tool as { execute?: unknown }).execute).toBeUndefined();
   });
 
-  it("tells the model to name Spaces by the id in the list, to ask for a part with blocks or node_ids, that the user may decline, and to ask once", () => {
+  it("tells the model to name Spaces by the id in the list, to ask for a part with blocks or node_ids, and to call once a step", () => {
     expect(tool.description).toMatch(/\bid\b/);
     expect(tool.description).toContain("blocks");
     expect(tool.description).toContain("node_ids");
-    expect(tool.description).toMatch(/declin/i);
     expect(tool.description).toMatch(/once/i);
   });
 });
 
 describe("the configured caps", () => {
-  it("default to three Spaces, a hundred node ids and twenty seconds to read", () => {
-    expect(caps.space_request_max_spaces).toBe(3);
+  it("default to a hundred node ids and twenty seconds to read", () => {
     expect(caps.space_request_max_node_ids).toBe(100);
     expect(caps.space_read_timeout_ms).toBe(20000);
-  });
-
-  it("bound how many Spaces one call asks for", () => {
-    const ids = ["d1", "c1", "t1", "x1", "d2"];
-    const within = ids.slice(0, caps.space_request_max_spaces).map((id) => ({ id }));
-    const over = ids.slice(0, caps.space_request_max_spaces + 1).map((id) => ({ id }));
-    expect(accepts(asking(...within))).toBe(true);
-    expect(accepts(asking(...over))).toBe(false);
   });
 
   it("bound how many node ids one canvas is asked for", () => {
@@ -169,8 +158,42 @@ describe("what only this turn can check", () => {
   });
 
   it("still holds the shape every request has", () => {
-    expect(accepts({ spaces: [{ id: "d1" }] })).toBe(false);
+    expect(accepts({ spaces: [{ id: "d1" }] })).toBe(true);
+    expect(accepts({ reason: "", spaces: [{ id: "d1" }] })).toBe(false);
     expect(accepts(asking())).toBe(false);
     expect(accepts(asking({ id: "d1", blocks: { from: 1 }, node_ids: ["n1"] }))).toBe(false);
+  });
+});
+
+describe("reading Spaces without asking the user (inner#2258)", () => {
+  /** The caps as they stand once a read needs no consent. */
+  const config = getAgentConfig() as unknown as Record<string, unknown>;
+
+  it("names any number of the listed Spaces in one call", () => {
+    expect(accepts(asking({ id: "d1" }, { id: "c1" }, { id: "t1" }, { id: "x1" }, { id: "d2" }))).toBe(true);
+  });
+
+  it("has no cap on how many Spaces one call names, and one cap on what one call reads in total", () => {
+    expect(config).not.toHaveProperty("space_request_max_spaces");
+    expect(config).not.toHaveProperty("current_space_max_chars");
+    expect(config.space_read_max_chars).toBe(100000);
+  });
+
+  it("caps how many selected nodes one message names", () => {
+    expect(config.selected_nodes_max_items).toEqual(expect.any(Number));
+    expect(Number.isInteger(config.selected_nodes_max_items) && (config.selected_nodes_max_items as number) > 0).toBe(true);
+  });
+
+  it("tells the model it reads any listed Canvas or Document, the current one included, without the user's consent", () => {
+    expect(tool.description).toMatch(/current/i);
+    expect(tool.description).toMatch(/canvas/i);
+    expect(tool.description).toMatch(/document/i);
+    expect(tool.description).not.toMatch(/declin/i);
+    expect(tool.description).not.toMatch(/ask the user|let you read|the card/i);
+    expect(tool.description).not.toMatch(/other than the one they have open/i);
+  });
+
+  it("asks the model for no reason, since nobody is asked to agree", () => {
+    expect(tool.description).not.toMatch(/reason/i);
   });
 });

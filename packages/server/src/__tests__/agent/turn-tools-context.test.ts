@@ -8,7 +8,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { openDocumentOf, turnToolsContext } from "@server/agent/turn-tools-context.js";
+import { turnToolsContext } from "@server/agent/turn-tools-context.js";
+import { readDocumentsOf, type ReplayRow } from "@server/agent/history-replay.js";
 
 const usage = { recordServiceCall: () => undefined, recordModelCall: () => undefined } as never;
 const saveToStorage = async () => ({ url: "u", mimeType: "image/png", width: 1, height: 1 });
@@ -33,9 +34,9 @@ const memory = { read: async () => [] } as never;
 const completionWaits = { register: () => { throw new Error("no wait is registered here"); } };
 
 describe("turnToolsContext", () => {
-  const openDocument = { spaceId: "d1", spaceName: "Storyboard", blocks: [] };
+  const readDocuments = [{ spaceId: "d1", spaceName: "Storyboard", blocks: [] }];
   const readPages = async () => ({ pages: [], usage: { wallMs: 0, cpuUsec: null } });
-  const context = turnToolsContext(tools, usage, { saveToStorage, studioId: "s1", openDocument, records, memory, readPages, completionWaits });
+  const context = turnToolsContext(tools, usage, { saveToStorage, studioId: "s1", readDocuments, records, memory, readPages, completionWaits });
 
   it("keeps the usage recorder on every tool", () => {
     for (const name of Object.keys(tools)) expect(context[name]).toMatchObject({ usage });
@@ -59,8 +60,8 @@ describe("turnToolsContext", () => {
     expect(context.get_generation_template).toMatchObject({ usage, studioId: "s1" });
   });
 
-  it("hands the document proposal the open document", () => {
-    expect(context.propose_document_edit).toMatchObject({ usage, openDocument });
+  it("hands the document proposal the documents the conversation read (inner#2258)", () => {
+    expect(context.propose_document_edit).toMatchObject({ usage, readDocuments });
   });
 
   it("hands the four record tools the turn's records", () => {
@@ -85,7 +86,7 @@ describe("turnToolsContext for web_fetch (inner#1664)", () => {
   // Held in a variable, not written inline: the turn argument gains
   // `readPages` with the implementation, and an inline literal would not
   // compile against the argument as it is declared today.
-  const turn = { saveToStorage, studioId: "s1", openDocument: null, records, memory, readPages, completionWaits };
+  const turn = { saveToStorage, studioId: "s1", readDocuments: [], records, memory, readPages, completionWaits };
   const context = turnToolsContext({ web_search: {}, web_fetch: {} }, usage, turn);
 
   it("hands web_fetch the turn's page read beside its usage recorder", () => {
@@ -97,32 +98,29 @@ describe("turnToolsContext for web_fetch (inner#1664)", () => {
   });
 });
 
-describe("openDocumentOf", () => {
-  const blocks = [{ id: "b1", type: "paragraph", text: "x", lossy: false, partial: false }];
-  const base = { id: "d1", name: "Storyboard", kind: "document" as const };
+describe("readDocumentsOf (inner#2258)", () => {
+  const block = (id: string): { id: string; type: string; text: string; lossy: boolean; partial: boolean } =>
+    ({ id, type: "paragraph", text: id, lossy: false, partial: false });
 
-  it("is the loaded document the user has open, with its blocks", () => {
-    expect(
-      openDocumentOf({ current_space: { ...base, state: "loaded", content: "<!-- b:1 -->\nx", total_chars: 14, blocks } }),
-    ).toEqual({ spaceId: "d1", spaceName: "Storyboard", blocks });
+  /**
+   * A reply row whose reads showed these documents.
+   * @param readDocuments - The documents, by read call.
+   * @returns The row.
+   */
+  function reply(readDocuments: Record<string, unknown[]>): ReplayRow {
+    return { role: "assistant", content: "", parts: [], forModel: { messages: [], readDocuments } } as unknown as ReplayRow;
+  }
+
+  it("is each document as the conversation last read it, whole or in part", () => {
+    const whole = { spaceId: "d1", spaceName: "Storyboard", blocks: [block("a"), block("b")] };
+    const part = { spaceId: "d1", spaceName: "Storyboard", blocks: [block("b")], first: 2 };
+    const other = { spaceId: "d2", spaceName: "Notes", blocks: [block("x")] };
+
+    expect(readDocumentsOf([reply({ r1: [whole, other] }), reply({ r2: [part] })])).toEqual([part, other]);
   });
 
-  it("is null when no Space is open, the open one is still loading, or it is not a document", () => {
-    expect(openDocumentOf({})).toBeNull();
-    expect(openDocumentOf({ current_space: { ...base, state: "loading" } })).toBeNull();
-    const detail = {
-      selected_total: 0,
-      selected_attached: 0,
-      selected_whole: 0,
-      slim: false,
-      texts_cut: 0,
-      names_only: 0,
-      edges_not_listed: 0,
-      nodes_not_listed: 0,
-      groups_not_listed: 0,
-    };
-    expect(
-      openDocumentOf({ current_space: { ...base, kind: "canvas", state: "loaded", content: "{}", total_chars: 2, detail } }),
-    ).toBeNull();
+  it("is nothing for a conversation that read no document", () => {
+    const user = { role: "user", content: "hi", parts: [], forModel: { messages: [] } } as unknown as ReplayRow;
+    expect(readDocumentsOf([user, reply({})])).toEqual([]);
   });
 });

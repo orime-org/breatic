@@ -12,6 +12,7 @@
 import { accountActivityRepo, holdsOnlyStorableText, validate, AppError, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError } from "@breatic/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { admitAgentAction, guardAgentOutput } from "@server/agent/account-run-access.js";
 import { randomUUID } from "node:crypto";
 import { runAfterReply } from "@server/utils/after-reply.js";
 import { runOnce } from "@server/middleware/run-once.js";
@@ -47,14 +48,14 @@ import { precheckAgentTurn, precheckCredits } from "@server/modules";
 import { SMALLEST_CREDIT } from "@breatic/domain";
 import { turnKeysOf } from "@server/agent/turn-keys.js";
 import type { KeySet } from "@breatic/provider";
-import { startRun, stopChannel } from "@server/agent/chat-run.js";
+import { markAwaitingRead, startRun, stopChannel } from "@server/agent/chat-run.js";
 import { runStreams } from "@server/agent/run-stream.js";
 import { isShuttingDown } from "@server/agent/shutdown-flag.js";
 import { takenMessageOf, userMessageData } from "@server/agent/taken-message.js";
 import { chatQueue, type QueueItem } from "@server/modules/chat-queue/chat-queue.service.js";
 import { toUiMessages } from "@server/modules/conversation/message-part-mapping.js";
 import { attachmentSection, getActiveLocale, messageLength, referenceCount, t } from "@breatic/shared";
-import type { ChatAttachedChip, ChatPendingItem, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
+import type { ChatAttachedChip, ChatPendingItem, ChatRunningAnswer, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
 import { assertLlmServable } from "@server/modules/task/model-servable.js";
 
 /**
@@ -73,12 +74,12 @@ import { assertLlmServable } from "@server/modules/task/model-servable.js";
  * skipped that reaches these checks.
  * @param message - What the user typed.
  * @param chips - What the user attached.
- * @param space - The project's Spaces and the one the user has open.
- * @param shared - The user's answer to a request to read Spaces, if this is one.
+ * @param space - The project's Spaces, the current one and the nodes selected on it.
+ * @param shared - The page's answer to a request to read Spaces, if this is one.
  * @throws {AppError} With 422 when the words, the number of references, the
- *   number of attached items, the attachments' length, the open Space's
- *   content or its blocks' text, a shared Space's content, or the number of
- *   Spaces listed is over its limit.
+ *   number of attached items, the attachments' length, the number of Spaces
+ *   listed, the number of selected nodes named, or what one read of Spaces
+ *   holds in all is over its limit.
  */
 function assertSayable(
   message: string,
@@ -91,8 +92,9 @@ function assertSayable(
     user_message_max_references,
     attachment_max_chars,
     attachment_max_items,
-    current_space_max_chars,
+    space_read_max_chars,
     space_list_max_items,
+    selected_nodes_max_items,
   } = getAgentConfig();
   // Measured the way the box shows it: a reference is the one block the
   // user sees, not the longer marker it is written as.
@@ -126,24 +128,20 @@ function assertSayable(
   if (listed > space_list_max_items) {
     throw new ValidationError(t("server.chat.spaces_too_many", { limit: space_list_max_items, actual: listed }));
   }
-  const loaded = space.current_space?.state === "loaded" ? space.current_space : undefined;
-  // The blocks' plain text rides beside the content for the document proposal
-  // to check against (inner#1509); it is held to the same limit.
-  const blocksText = loaded?.blocks?.reduce((sum, block) => sum + block.text.length, 0) ?? 0;
-  const content = Math.max(loaded?.content.length ?? 0, blocksText);
-  if (content > current_space_max_chars) {
-    throw new ValidationError(
-      t("server.chat.current_space_too_long", { limit: current_space_max_chars, actual: content }),
-    );
+  const selected = space.selected_nodes?.length ?? 0;
+  if (selected > selected_nodes_max_items) {
+    throw new ValidationError(t("server.chat.selected_nodes_too_many", { limit: selected_nodes_max_items, actual: selected }));
   }
-  // Each Space the user shared is read and cut the way the open one is
-  // (inner#1552), so each is held to the same limit.
-  for (const one of shared?.decision === "shared" ? shared.spaces : []) {
-    if (one.state === "read" && one.content.length > current_space_max_chars) {
-      throw new ValidationError(
-        t("server.chat.shared_space_too_long", { name: one.name, limit: current_space_max_chars, actual: one.content.length }),
-      );
-    }
+  // What one read holds is held to one total, all its Spaces together
+  // (inner#2258). A document's blocks ride beside its content for the
+  // document proposal to check against, and are held with it.
+  const read = (shared?.spaces ?? []).reduce((sum, one) => {
+    if (one.state !== "read") return sum;
+    const blocksText = one.blocks?.reduce((chars, block) => chars + block.text.length, 0) ?? 0;
+    return sum + Math.max(one.content.length, blocksText);
+  }, 0);
+  if (read > space_read_max_chars) {
+    throw new ValidationError(t("server.chat.shared_spaces_too_long", { limit: space_read_max_chars, actual: read }));
   }
 }
 
@@ -179,14 +177,12 @@ function heldThroughShutdown<T>(ctx: Record<string, unknown>, fn: () => Promise<
  * Hand back a conversation held for a card's answer that was then refused:
  * messages sent meanwhile get a run, otherwise the card waits again.
  * @param conversationId - The conversation.
- * @param projectId - Its project.
- * @param userId - Who answered.
  * @param runId - The run the answer held it for.
  * @param awaiting - The card that was waiting when it was held.
+ * @returns The next run to start after the admission transaction commits.
  */
-async function handBack(conversationId: string, projectId: string, userId: string, runId: string, awaiting: string | null): Promise<void> {
-  const next = await chatQueue().giveBack(conversationId, runId, awaiting);
-  if (next !== null) startRun({ conversationId, projectId, userId, runId: next, entrance: { kind: "head" } });
+async function handBack(conversationId: string, runId: string, awaiting: string | null): Promise<string | null> {
+  return chatQueue().giveBack(conversationId, runId, awaiting);
 }
 
 /**
@@ -220,6 +216,7 @@ chat.use("*", requireAuth);
 chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatMessageSchema), async (c) => {
   const user = c.get("user");
   const body = c.req.valid("json");
+  const identity = c.get("accountIdentity");
 
   // Cross-tenant guard: the client-supplied project_id must belong to the
   // authenticated user. Checked here first so every downstream call (memory,
@@ -291,15 +288,35 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
       // The conversation is held before the answer is taken, so an answer
       // refused as busy leaves the card waiting for the run that holds it.
       const runId = randomUUID();
-      const resumed = await chatQueue().resume(conversation.id, runId);
-      if (resumed.status === "busy") {
+      const heldCard: { awaiting?: string | null } = {};
+      const admitted = await admitAgentAction(identity, async () => {
+        await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
+        const resumed = await chatQueue().resume(conversation.id, runId, identity);
+        if (resumed.status === "busy") return { kind: "busy" as const };
+        heldCard.awaiting = resumed.awaiting;
+        const taken = await card.take();
+        const next = taken.kind === "answered" ? null : await handBack(conversation.id, runId, resumed.awaiting);
+        return { kind: "taken" as const, taken, next };
+      }).catch(async (error: unknown) => {
+        // Redis took the conversation before the database consumed its card.
+        // A deferred constraint can fail the outer admission COMMIT, after
+        // card.take's savepoint returned, so compensate outside that boundary.
+        if (heldCard.awaiting !== undefined) {
+          const next = await handBack(conversation.id, runId, heldCard.awaiting);
+          if (next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: next, entrance: { kind: "head" } });
+        }
+        throw error;
+      });
+      if (admitted.kind === "busy") {
         return c.json({ error: { code: 409, message: t("server.chat.turn_busy"), reason: "turn_busy" } }, 409);
       }
-      const taken = await card.take().catch(async (err: unknown) => {
-        await handBack(conversation.id, body.project_id, user.id, runId, resumed.awaiting);
-        throw err;
-      });
-      if (taken.kind !== "answered") await handBack(conversation.id, body.project_id, user.id, runId, resumed.awaiting);
+      if (admitted.next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: admitted.next, entrance: { kind: "head" } });
+      const { taken } = admitted;
+      // A read answered is no longer waited on, whatever the resumed run does
+      // next; a turn that pauses at another read lists it again (inner#2258).
+      if (taken.kind === "answered" && sharedSpaces !== undefined) {
+        await markAwaitingRead({ userId: user.id, projectId: body.project_id, conversationId: conversation.id }, false);
+      }
       if (taken.kind === "missing") throw new NotFoundError(t("server.chat.ask_not_found"));
       if (taken.kind === "mismatch") {
         logger.warn({ userId: user.id, conversationId: conversation.id, reason: taken.reason }, "chat_answer_mismatch");
@@ -317,6 +334,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
         conversationId: conversation.id,
         projectId: body.project_id,
         userId: user.id,
+        accessVersion: identity.accessVersion,
         runId,
         entrance: {
           kind: "card",
@@ -339,7 +357,6 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     logger.warn({ userId: user.id, conversationId: conversation.id, messageId: body.id }, "chat_message_id_taken");
     return c.json({ error: { code: 409, message: t("server.error.conflict"), reason: "message_id_taken" } }, 409);
   }
-  await accountActivityRepo.recordActivity({ userId: user.id, projectId: body.project_id, kind: "agent_started" });
   const { project_id: _project, conversation_id: _conversation, ...said } = body;
   const item: QueueItem = {
     ...said,
@@ -347,8 +364,13 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     sentAt: new Date().toISOString(),
     userId: user.id,
     acceptLanguage: getActiveLocale(),
+    accessVersion: identity.accessVersion,
   };
-  const queued = await chatQueue().enqueue(conversation.id, item);
+  const queued = await admitAgentAction(identity, async (tx) => {
+    await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
+    await accountActivityRepo.recordActivity({ userId: user.id, projectId: body.project_id, kind: "agent_started" }, tx);
+    return chatQueue().enqueue(conversation.id, item);
+  });
   if (queued.status === "full") {
     return c.json({ error: { code: 409, message: t("server.chat.queue_full"), reason: "queue_full" } }, 409);
   }
@@ -357,6 +379,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
       conversationId: conversation.id,
       projectId: body.project_id,
       userId: user.id,
+      accessVersion: identity.accessVersion,
       runId: queued.runId,
       entrance: { kind: "head" },
     }).opened;
@@ -410,12 +433,17 @@ chat.post(
         const ownKey = keyOwner === undefined ? undefined : keyOwner === user.id ? "self" : "admin";
         return c.json({ data: { pending, running: false, awaiting: false, blocked: "credits", ...(ownKey === undefined ? {} : { own_key: ownKey }), next_sync_ms } });
       }
-      const claimed = await queue.claim(conversation.id);
+      const identity = c.get("accountIdentity");
+      const claimed = await admitAgentAction(identity, async () => {
+        await queue.discardBefore(conversation.id, user.id, identity.accessVersion);
+        return queue.claim(conversation.id);
+      });
       if (claimed.status === "start") {
         const { running } = await startRun({
           conversationId: conversation.id,
           projectId,
           userId: user.id,
+          accessVersion: identity.accessVersion,
           runId: claimed.runId,
           entrance: { kind: "head" },
         }).opened;
@@ -456,7 +484,8 @@ chat.get("/conversations/:id/stream", validate("param", idParamSchema), async (c
     return c.body(null, 204);
   }
   if (stream === null || stream === undefined) return c.body(null, 204);
-  return new Response(stream.pipeThrough(new TextEncoderStream()), {
+  const guarded = await guardAgentOutput(stream, c.get("accountIdentity"));
+  return new Response(guarded.pipeThrough(new TextEncoderStream()), {
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" },
   });
 });
@@ -571,18 +600,25 @@ chat.post(
 
 /**
  * `GET /chat/running` — the caller's conversations in a project with an Agent
- * turn running now, on any tab or device (#1394).
+ * turn running now, on any tab or device (#1394), and those whose turn is
+ * paused at a read of Spaces, which a page opened later answers by itself
+ * (inner#2258).
  *
- * Reads only the caller's own leases, the same way `GET /chat/conversations`
- * lists only the caller's own conversations.
+ * Reads only the caller's own, the same way `GET /chat/conversations` lists
+ * only the caller's own conversations.
  * @param c - Hono context with `project_id` in the query
- * @returns `{ conversation_ids }`, each once, in no particular order
+ * @returns `{ conversation_ids, awaiting_conversation_ids }`, each once, in no particular order
  */
 chat.get("/running", validate("query", chatRunningQuerySchema), async (c) => {
   const user = c.get("user");
   const { project_id: projectId } = c.req.valid("query");
-  const ids = await runningTurnsService.runningConversationIds({ userId: user.id, projectId });
-  return c.json({ data: { conversation_ids: ids } });
+  const scope = { userId: user.id, projectId };
+  const [ids, awaiting] = await Promise.all([
+    runningTurnsService.runningConversationIds(scope),
+    runningTurnsService.awaitingReadConversationIds(scope),
+  ]);
+  const answer: ChatRunningAnswer = { conversation_ids: ids, awaiting_conversation_ids: awaiting };
+  return c.json({ data: answer });
 });
 
 /**
@@ -805,9 +841,9 @@ chat.delete(
 /**
  * `GET /chat/stream-config` — the chat knobs a browser needs, from
  * `config/agent.yaml`: how often a stream says it is alive, how long the
- * attachments on one message may be and how many there may be, and how much
- * of the user's Spaces one message may carry, how long reading one Space
- * the Agent asked for may take, and how often an open conversation list asks
+ * attachments on one message may be and how many there may be, how many
+ * Spaces and selected nodes one message may name, how much one read of Spaces
+ * the Agent asked for may hold and how long each Space may take, and how often an open conversation list asks
  * which conversations are running (#1394). The browser checks
  * attachments against those before sending and cuts the Spaces to them, so it
  * measures against the same limits the server enforces.
@@ -833,7 +869,8 @@ chat.get("/stream-config", (c) => {
       heartbeatIntervalMs: config.sse_heartbeat_interval_ms,
       attachmentMaxChars: config.attachment_max_chars,
       attachmentMaxItems: config.attachment_max_items,
-      currentSpaceMaxChars: config.current_space_max_chars,
+      spaceReadMaxChars: config.space_read_max_chars,
+      selectedNodesMaxItems: config.selected_nodes_max_items,
       spaceListMaxItems: config.space_list_max_items,
       spaceReadTimeoutMs: config.space_read_timeout_ms,
       runningPollIntervalMs: config.running_poll_interval_ms,

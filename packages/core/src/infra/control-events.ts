@@ -4,7 +4,7 @@
 /**
  * Cross-process control-plane events (Redis pub/sub on DB2).
  *
- * Six fire-and-forget notification paths:
+ * Eight fire-and-forget notification paths:
  *
  *   - `activity:new`      — server or worker publishes after writing an
  *                           activity row; every collab instance relays
@@ -13,10 +13,19 @@
  *                           is written; every collab instance relays it on
  *                           the meta docs of the projects that use the
  *                           audio. Per project.
+ *   - `video-presentation:changed` — the worker publishes once what users
+ *                           see of a video's presentation changed; every
+ *                           collab instance relays it on the meta docs of
+ *                           the projects that use the video. Per project.
  *   - `uploads:ended`     — the upload finish publishes at each of its
  *                           ending exits; every collab instance relays it
  *                           to the uploader's meta connections. Per
  *                           deployment (#1580).
+ *   - `chats:awaiting-read` — the server publishes once an Agent turn
+ *                           settled paused at a read of Spaces; every
+ *                           collab instance relays it to the user's
+ *                           connections on that project's meta doc. Per
+ *                           deployment (inner#2258).
  *   - `scene-look:settled` — collab's task listener publishes how an
  *                           uploaded 3D part picture was settled; every
  *                           collab instance relays it to the uploader's
@@ -46,6 +55,9 @@
  *     they had until they next reconnect; a missed `asset-peaks:ready` is
  *     made up the next time a cut band reads the peaks; a missed
  *     `uploads:ended` is not made up, and the user uploads again (#1580); a
+ *     missed `chats:awaiting-read` is made up by the Project page's next
+ *     read of the paused conversations, when it opens, comes back into
+ *     view or comes back from the back/forward cache; a
  *     missed `sessions:revoked` is made up by collab's session recheck.
  *   - No replay / consumer-group semantics needed.
  *
@@ -71,6 +83,7 @@ import {
   allProjectChannelsPattern,
   sessionsRevokedChannel,
   uploadEndedChannel,
+  chatAwaitingReadChannel,
   type ActivityNewControlEvent,
   type AssetPeaksReadyControlEvent,
   type VideoPresentationChangedControlEvent,
@@ -80,6 +93,7 @@ import {
   type SessionsRevokedEvent,
   type UploadEndedEvent,
   type UploadStatus,
+  type ChatAwaitingReadEvent,
 } from "@breatic/shared";
 
 /**
@@ -228,4 +242,26 @@ export function uploadEndedChannelName(): string {
 export async function publishUploadEnded(userId: string, status: UploadStatus): Promise<void> {
   const event: UploadEndedEvent = { type: "upload:ended", userId, status };
   await getStreamRedis().publish(uploadEndedChannelName(), JSON.stringify(event));
+}
+
+/**
+ * The channel collab subscribes to for Agent turns paused at a read of Spaces, with this deployment's prefix (the same
+ * reason as {@link projectControlChannelPattern}).
+ * @returns The channel name.
+ */
+export function chatAwaitingReadChannelName(): string {
+  return chatAwaitingReadChannel(env.REDIS_KEY_PREFIX);
+}
+
+/**
+ * Tell a conversation's user that its Agent turn paused at a read of Spaces (inner#2258); every collab instance relays
+ * it to that user's connections on the project's meta doc, whose page reads the Spaces and answers. Called once the
+ * turn settled and released the conversation.
+ * @param paused - Whose conversation, in which project, and which one.
+ * @returns Nothing.
+ * @throws {Error} When Redis rejects the publish.
+ */
+export async function publishChatAwaitingRead(paused: Omit<ChatAwaitingReadEvent, "type">): Promise<void> {
+  const event: ChatAwaitingReadEvent = { type: "chat:awaiting-read", ...paused };
+  await getStreamRedis().publish(chatAwaitingReadChannelName(), JSON.stringify(event));
 }

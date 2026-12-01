@@ -23,7 +23,7 @@
  */
 
 import crypto from "node:crypto";
-import { env, getAgentConfig, getRedis, type Redis } from "@breatic/core";
+import { env, getAgentConfig, getRedis, type Redis, type AccountIdentity } from "@breatic/core";
 import type { ChatMessageInput } from "@breatic/shared";
 
 /** One message waiting for, or taken by, a run; the send request as restored, plus who sent it. */
@@ -32,6 +32,8 @@ export type QueueItem = Omit<ChatMessageInput, "id" | "project_id" | "conversati
   sentAt: string;
   userId: string;
   acceptLanguage: string;
+  /** Account epoch fixed at message admission; old stored items decode as zero. */
+  accessVersion: number;
 };
 
 /** What a send did. */
@@ -55,7 +57,7 @@ export interface ChatQueue {
   enqueue(conversationId: string, item: QueueItem): Promise<EnqueueResult>;
   claim(conversationId: string): Promise<ClaimResult>;
   /** Take the conversation for a card's answer; `awaiting` is the card that was waiting, for `giveBack`. Busy while a run or a dead run's taken messages hold it. */
-  resume(conversationId: string, runId: string): Promise<{ status: "start"; awaiting: string | null } | { status: "busy" }>;
+  resume(conversationId: string, runId: string, identity: AccountIdentity): Promise<{ status: "start"; awaiting: string | null } | { status: "busy" }>;
   /** Hand back a conversation `resume` took for an answer that was then refused: to a new run when messages came meanwhile, otherwise freed with the card waiting again. */
   giveBack(conversationId: string, runId: string, awaiting: string | null): Promise<string | null>;
   head(conversationId: string, runId: string): Promise<QueueItem[]>;
@@ -66,6 +68,8 @@ export interface ChatQueue {
   remove(conversationId: string, id: string): Promise<"removed" | "taken" | "gone">;
   settle(conversationId: string, runId: string, ending: RunEnding): Promise<string | null>;
   renew(conversationId: string, runId: string): Promise<boolean>;
+  /** Remove only old accepted messages and the exact old active/card identity. */
+  discardBefore(conversationId: string, userId: string, cutoffVersion: number): Promise<void>;
   clear(conversationId: string): Promise<void>;
   /** The messages waiting, in order. */
   pending(conversationId: string): Promise<QueueItem[]>;
@@ -80,8 +84,27 @@ local function append(out, key)
   return out
 end`;
 
-/** KEYS active, queue, ids, awaiting; ARGV id, item, max, idsTtlMs, newRunId, leaseMs. */
+/** Preserve the actor epoch independently of active TTL and an awaiting card. */
+const IDENTITY = `
+local function remember(key, raw, runId, leaseMs)
+  local item = raw and cjson.decode(raw) or {}
+  redis.call('set', key, cjson.encode({runId=runId, userId=item.userId or '', accessVersion=item.accessVersion or 0}), 'PX', leaseMs)
+end
+local function keepCard(key, toolCallId, identityKey)
+  local raw = redis.call('get', identityKey)
+  local identity = raw and cjson.decode(raw) or {userId='', accessVersion=0}
+  redis.call('set', key, cjson.encode({v=1, toolCallId=toolCallId, userId=identity.userId, accessVersion=identity.accessVersion}))
+end
+local function cardId(raw)
+  if not raw then return '' end
+  local ok, decoded = pcall(cjson.decode, raw)
+  if ok and type(decoded) == 'table' and decoded.v == 1 and type(decoded.toolCallId) == 'string' then return decoded.toolCallId end
+  return raw
+end`;
+
+/** KEYS active, queue, ids, awaiting, identity; ARGV id, item, max, idsTtlMs, newRunId, leaseMs. */
 const ENQUEUE = `${APPEND}
+${IDENTITY}
 if redis.call('sismember', KEYS[3], ARGV[1]) == 1 then return append({'duplicate', ''}, KEYS[2]) end
 if redis.call('llen', KEYS[2]) >= tonumber(ARGV[3]) then return append({'full', ''}, KEYS[2]) end
 redis.call('rpush', KEYS[2], ARGV[2])
@@ -90,37 +113,45 @@ redis.call('pexpire', KEYS[3], ARGV[4])
 if redis.call('exists', KEYS[1]) == 1 then return append({'queued', ''}, KEYS[2]) end
 redis.call('del', KEYS[4])
 redis.call('set', KEYS[1], ARGV[5], 'PX', ARGV[6])
+remember(KEYS[5], ARGV[2], ARGV[5], ARGV[6])
 return append({'start', ARGV[5]}, KEYS[2])`;
 
-/** KEYS active, awaiting, taken, queue; ARGV newRunId, leaseMs. */
-const CLAIM = `
+/** KEYS active, awaiting, taken, queue, identity; ARGV newRunId, leaseMs. */
+const CLAIM = `${IDENTITY}
+
 if redis.call('exists', KEYS[1]) == 1 then return {'running', ''} end
 if redis.call('exists', KEYS[2]) == 1 then return {'awaiting', ''} end
 if redis.call('llen', KEYS[3]) == 0 and redis.call('llen', KEYS[4]) == 0 then return {'idle', ''} end
 redis.call('set', KEYS[1], ARGV[1], 'PX', ARGV[2])
+remember(KEYS[5], redis.call('lindex', KEYS[3], 0) or redis.call('lindex', KEYS[4], 0), ARGV[1], ARGV[2])
 return {'start', ARGV[1]}`;
 
 /**
- * KEYS active, awaiting, taken; ARGV runId, leaseMs. Busy while a run holds
+ * KEYS active, awaiting, taken, identity; ARGV runId, leaseMs, identity. Busy while a run holds
  * the conversation, or a dead run's taken messages wait: the next claim
  * settles those against the store first.
  */
-const RESUME = `
+const RESUME = `${IDENTITY}
+
 if redis.call('exists', KEYS[1]) == 1 or redis.call('llen', KEYS[3]) > 0 then return {'busy', ''} end
-local card = redis.call('get', KEYS[2]) or ''
+local card = cardId(redis.call('get', KEYS[2]))
+redis.call('set', KEYS[4], ARGV[3], 'PX', ARGV[2])
 redis.call('set', KEYS[1], ARGV[1], 'PX', ARGV[2])
 redis.call('del', KEYS[2])
 return {'start', card}`;
 
-/** KEYS active, awaiting, taken, queue; ARGV runId, card, newRunId, leaseMs. */
-const GIVE_BACK = `
+/** KEYS active, awaiting, taken, queue, identity; ARGV runId, card, newRunId, leaseMs. */
+const GIVE_BACK = `${IDENTITY}
+
 if redis.call('get', KEYS[1]) ~= ARGV[1] then return false end
 if redis.call('llen', KEYS[3]) > 0 or redis.call('llen', KEYS[4]) > 0 then
   redis.call('set', KEYS[1], ARGV[3], 'PX', ARGV[4])
+  remember(KEYS[5], redis.call('lindex', KEYS[3], 0) or redis.call('lindex', KEYS[4], 0), ARGV[3], ARGV[4])
   return ARGV[3]
 end
 redis.call('del', KEYS[1])
-if ARGV[2] ~= '' then redis.call('set', KEYS[2], ARGV[2]) end
+if ARGV[2] ~= '' then keepCard(KEYS[2], ARGV[2], KEYS[5]) end
+redis.call('del', KEYS[5])
 return false`;
 
 /** KEYS active, taken, queue; ARGV runId. */
@@ -180,37 +211,76 @@ for _, v in ipairs(redis.call('lrange', KEYS[2], 0, -1)) do
 end
 return 'gone'`;
 
-/** KEYS active, awaiting, queue; ARGV runId, kind, toolCallId, newRunId, leaseMs. */
-const SETTLE = `
+/** KEYS active, awaiting, queue, identity; ARGV runId, kind, toolCallId, newRunId, leaseMs. */
+const SETTLE = `${IDENTITY}
+
 if redis.call('get', KEYS[1]) ~= ARGV[1] then return false end
 local kind = ARGV[2]
-if kind == 'awaiting' then redis.call('set', KEYS[2], ARGV[3]) end
+if kind == 'awaiting' then keepCard(KEYS[2], ARGV[3], KEYS[4]) end
 if kind == 'unsaved' or kind == 'awaiting' or kind == 'shutdown' or redis.call('llen', KEYS[3]) == 0 then
-  redis.call('del', KEYS[1])
+  redis.call('del', KEYS[1], KEYS[4])
   return false
 end
 redis.call('set', KEYS[1], ARGV[4], 'PX', ARGV[5])
+remember(KEYS[4], redis.call('lindex', KEYS[3], 0), ARGV[4], ARGV[5])
 return ARGV[4]`;
 
-/** KEYS active; ARGV runId, leaseMs. */
+/** KEYS active, awaiting, queue, taken, identity; ARGV userId, exclusive cutoff. */
+const DISCARD_BEFORE = `
+local function kept(key)
+  local keep = {}
+  for _, raw in ipairs(redis.call('lrange', key, 0, -1)) do
+    local item = cjson.decode(raw)
+    local version = item.accessVersion or 0
+    if type(version) ~= 'number' or version < 0 or version ~= math.floor(version) then error('Invalid account epoch') end
+    if item.userId ~= ARGV[1] or version >= tonumber(ARGV[2]) then table.insert(keep, raw) end
+  end
+  return keep
+end
+-- Validate all original records before the first mutation; Redis Lua errors do not roll back writes.
+local queued = kept(KEYS[3])
+local taken = kept(KEYS[4])
+local rawIdentity = redis.call('get', KEYS[5])
+local identity = rawIdentity and cjson.decode(rawIdentity) or {userId=ARGV[1], accessVersion=0}
+local active = redis.call('get', KEYS[1])
+local drop = identity.userId == ARGV[1] and identity.accessVersion < tonumber(ARGV[2]) and (not active or not identity.runId or identity.runId == active)
+local rawCard = redis.call('get', KEYS[2])
+local dropCard = rawCard and tonumber(ARGV[2]) > 0
+if rawCard then
+  local ok, card = pcall(cjson.decode, rawCard)
+  if ok and type(card) == 'table' and card.v == 1 then
+    if type(card.accessVersion) ~= 'number' or card.accessVersion < 0 or card.accessVersion ~= math.floor(card.accessVersion) then error('Invalid card account epoch') end
+    dropCard = (card.userId == ARGV[1] or card.userId == '' or card.userId == nil) and card.accessVersion < tonumber(ARGV[2])
+  end
+end
+redis.call('del', KEYS[3], KEYS[4])
+for _, raw in ipairs(queued) do redis.call('rpush', KEYS[3], raw) end
+for _, raw in ipairs(taken) do redis.call('rpush', KEYS[4], raw) end
+if drop then redis.call('del', KEYS[1], KEYS[5]) end
+if dropCard then redis.call('del', KEYS[2]) end
+return 1`;
+
+/** KEYS active, identity; ARGV runId, leaseMs. */
 const RENEW = `
 if redis.call('get', KEYS[1]) ~= ARGV[1] then return 0 end
 redis.call('pexpire', KEYS[1], ARGV[2])
+redis.call('pexpire', KEYS[2], ARGV[2])
 return 1`;
 
-/** The five keys of one conversation's queue. */
+/** The six keys of one conversation's queue. */
 export interface ChatQueueKeys {
   active: string;
   queue: string;
   taken: string;
   ids: string;
   awaiting: string;
+  identity: string;
 }
 
 /**
  * The key names of one conversation.
  * @param c - Conversation id.
- * @returns Its five keys.
+ * @returns Its six keys.
  */
 export function chatQueueKeys(c: string): ChatQueueKeys {
   return {
@@ -219,7 +289,24 @@ export function chatQueueKeys(c: string): ChatQueueKeys {
     taken: `${env.REDIS_KEY_PREFIX}:server:chat-taken:${c}`,
     ids: `${env.REDIS_KEY_PREFIX}:server:chat-queue-ids:${c}`,
     awaiting: `${env.REDIS_KEY_PREFIX}:server:chat-awaiting:${c}`,
+    identity: `${env.REDIS_KEY_PREFIX}:server:chat-account:${c}`,
   };
+}
+
+/**
+ * The id of the call a conversation's stored card waits on, read as the
+ * queue's `cardId` reads it: a card is kept as `{ v: 1, toolCallId, userId,
+ * accessVersion }`, or as the bare call id it was kept as before it carried
+ * its account.
+ * @param raw - The value of the conversation's `awaiting` key.
+ * @returns The call id, or null when no card waits.
+ * @throws {SyntaxError} When a value that opens as a card is not JSON.
+ */
+export function awaitingCallIdOf(raw: string | null): string | null {
+  if (raw === null || raw === "") return null;
+  if (!raw.startsWith("{")) return raw;
+  const card = JSON.parse(raw) as { v?: unknown; toolCallId?: unknown };
+  return card.v === 1 && typeof card.toolCallId === "string" ? card.toolCallId : raw;
 }
 
 /**
@@ -228,7 +315,7 @@ export function chatQueueKeys(c: string): ChatQueueKeys {
  * @returns The items.
  */
 function items(raw: readonly string[]): QueueItem[] {
-  return raw.map((r) => JSON.parse(r) as QueueItem);
+  return raw.map((r) => { const item = JSON.parse(r) as QueueItem; return { ...item, accessVersion: item.accessVersion ?? 0 }; });
 }
 
 /**
@@ -253,11 +340,12 @@ export function createChatQueue(redis: Redis): ChatQueue {
       const cfg = getAgentConfig();
       const [status, runId, ...queue] = (await redis.eval(
         ENQUEUE,
-        4,
+        5,
         k.active,
         k.queue,
         k.ids,
         k.awaiting,
+        k.identity,
         item.id,
         JSON.stringify(item),
         String(cfg.chat_queue_max),
@@ -272,25 +360,26 @@ export function createChatQueue(redis: Redis): ChatQueue {
       const k = chatQueueKeys(c);
       const [status, runId] = (await redis.eval(
         CLAIM,
-        4,
+        5,
         k.active,
         k.awaiting,
         k.taken,
         k.queue,
+        k.identity,
         newRunId(),
         leaseMs(),
       )) as string[];
       if (status === "start") return { status, runId: runId! };
       return { status: status as "running" | "awaiting" | "idle" };
     },
-    async resume(c, runId) {
+    async resume(c, runId, identity) {
       const k = chatQueueKeys(c);
-      const [status, card] = (await redis.eval(RESUME, 3, k.active, k.awaiting, k.taken, runId, leaseMs())) as [string, string];
+      const [status, card] = (await redis.eval(RESUME, 4, k.active, k.awaiting, k.taken, k.identity, runId, leaseMs(), JSON.stringify({ runId, userId: identity.userId, accessVersion: identity.accessVersion }))) as [string, string];
       return status === "busy" ? { status: "busy" } : { status: "start", awaiting: card === "" ? null : card };
     },
     async giveBack(c, runId, awaiting) {
       const k = chatQueueKeys(c);
-      const next = (await redis.eval(GIVE_BACK, 4, k.active, k.awaiting, k.taken, k.queue, runId, awaiting ?? "", newRunId(), leaseMs())) as string | null;
+      const next = (await redis.eval(GIVE_BACK, 5, k.active, k.awaiting, k.taken, k.queue, k.identity, runId, awaiting ?? "", newRunId(), leaseMs())) as string | null;
       return next ?? null;
     },
     async head(c, runId) {
@@ -318,10 +407,11 @@ export function createChatQueue(redis: Redis): ChatQueue {
       const toolCallId = ending.kind === "awaiting" ? ending.toolCallId : "";
       const next = (await redis.eval(
         SETTLE,
-        3,
+        4,
         k.active,
         k.awaiting,
         k.queue,
+        k.identity,
         runId,
         ending.kind,
         toolCallId,
@@ -330,13 +420,17 @@ export function createChatQueue(redis: Redis): ChatQueue {
       )) as string | null;
       return next ?? null;
     },
+    async discardBefore(c, userId, cutoffVersion) {
+      const k = chatQueueKeys(c);
+      await redis.eval(DISCARD_BEFORE, 5, k.active, k.awaiting, k.queue, k.taken, k.identity, userId, cutoffVersion);
+    },
     async renew(c, runId) {
       const k = chatQueueKeys(c);
-      return (await redis.eval(RENEW, 1, k.active, runId, leaseMs())) === 1;
+      return (await redis.eval(RENEW, 2, k.active, k.identity, runId, leaseMs())) === 1;
     },
     async clear(c) {
       const k = chatQueueKeys(c);
-      await redis.del(k.active, k.queue, k.taken, k.ids, k.awaiting);
+      await redis.del(k.active, k.queue, k.taken, k.ids, k.awaiting, k.identity);
     },
     async pending(c) {
       return items(await redis.lrange(chatQueueKeys(c).queue, 0, -1));

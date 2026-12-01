@@ -41,7 +41,7 @@ const RUNNING: ChatSyncAnswer = { ...IDLE, running: true };
 
 /** What the server says about its streams. */
 const CONFIG: StreamConfig = {
-  heartbeatIntervalMs: BEAT_MS, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
+  heartbeatIntervalMs: BEAT_MS, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
   spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 600_000,
 };
 

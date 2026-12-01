@@ -58,6 +58,7 @@ import {
   BLOCK_MENU_ROWS,
   TABLE_MENU_ROWS,
 } from '@web/spaces/document/document-block-menu-rows';
+import { isSettingCardBlock } from '@web/spaces/document/document-setting-card';
 import { itemWithin } from '@web/spaces/document/document-block-menu-parts';
 import {
   fillEmptyRow,
@@ -80,6 +81,9 @@ import { domElementOf } from '@web/spaces/document/document-editor-view';
 import { insertReach, reachFromKey, reachKey } from '@web/spaces/document/document-insert-entries';
 import { DOC_TABLE } from '@web/spaces/document/document-table-nodes';
 
+
+/** A setting card's entry: a table's, without full screen, which edits a table's layout (inner#2142 design 4.3). */
+const CARD_MENU_ROWS = TABLE_MENU_ROWS.filter((row) => row.id !== 'fullscreen');
 /**
  * The handle: 24 square, which is the smallest a pointer target may be
  * (WCAG 2.2 SC 2.5.8), around the demo's 16 icon.
@@ -439,7 +443,7 @@ export function BlockStrip({ block, hold }: { block: PressedBlock | undefined; h
             event.preventDefault();
             const formula = formulaToOpen.current;
             formulaToOpen.current = undefined;
-            if (formula !== undefined && openFormulaBlock(editor as never, formula)) return;
+            if (formula !== undefined && openFormulaBlock(editor, formula)) return;
             const holder = document.activeElement;
             const unclaimed =
               holder === null ||
@@ -454,7 +458,7 @@ export function BlockStrip({ block, hold }: { block: PressedBlock | undefined; h
               editor={editor as never}
               block={block}
               close={closeMenu}
-              rows={TABLE_MENU_ROWS}
+              rows={isSettingCardBlock(editor.getBlock(block.id) ?? { type: '' }) ? CARD_MENU_ROWS : TABLE_MENU_ROWS}
             />
           ) : menuFace === 'plus' ? (
             <>

@@ -18,7 +18,7 @@
 import type { ModelMessage } from "ai";
 import type { JSONValue, ToolResultPart } from "ai";
 
-import { NOTHING_SAID_WHY, stripDsml } from "@breatic/shared";
+import { acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, NOTHING_SAID_WHY, stripDsml } from "@breatic/shared";
 import { userTurnForModel } from "@server/agent/user-turn.js";
 import { EARLIER_RESULT_NOTE } from "@server/agent/stored-model-output.js";
 import { AWAITS_USER } from "@breatic/domain";
@@ -103,11 +103,11 @@ function toolOutput(part: ToolPart): ToolResultPart["output"] {
  * to end there -- so it carries on as though the answer were given, and the
  * user never gets the rest.
  *
- * Says the user pressed stop, because nothing else stops a turn now: a page
- * that closes or loses its network leaves the turn running, and only the stop
- * button ends it (inner#1717).
+ * Ordinary client stops retain their original source. Account control has
+ * its own stored reason and never claims that the user pressed stop.
  */
 const STOP_NOTE = "[This turn did not finish: the user pressed stop.]";
+const ACCOUNT_STOP_NOTE = "[Account access ended this Agent turn. Original accepted work settles independently; a valid session starts a new turn.]";
 
 /**
  * The note that says a turn broke off on its own.
@@ -148,6 +148,7 @@ const TRUNCATED_NOTE = "[This turn was cut off at the output limit, mid-sentence
  * @throws {never} Never.
  */
 export function endingNote(parts: readonly MessagePart[]): string | undefined {
+  if (parts.some((p) => p.type === "interrupted" && p.reason === "account_access")) return ACCOUNT_STOP_NOTE;
   if (parts.some((p) => p.type === "interrupted")) return STOP_NOTE;
   if (parts.some((p) => p.type === "failed" && p.reason === "too_long")) return TOO_LONG_NOTE;
   if (parts.some((p) => p.type === "failed")) return FAILED_NOTE;
@@ -223,6 +224,11 @@ export function toModelMessages(history: readonly MessageData[]): ModelMessage[]
       });
     }
     if (note !== undefined) out.push({ role: "assistant", content: note });
+    for (const part of message.parts) {
+      if (part.type !== "tool" || part.status !== "error") continue;
+      const accepted = acceptedAgentUploadsDataSchema.safeParse({ toolCallId: part.toolCallId, uploads: part.acceptedUploads });
+      if (accepted.success) for (const upload of accepted.data.uploads) out.push({ role: "assistant", content: formatAcceptedAgentUploadNote(part.toolCallId, upload) });
+    }
   }
 
   return out;

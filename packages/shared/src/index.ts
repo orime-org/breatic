@@ -129,6 +129,7 @@ export type {
   Space,
   ActivityNewControlEvent,
   UploadEndedEvent,
+  ChatAwaitingReadEvent,
   AssetPeaksReadyControlEvent,
   VideoPresentationChangedControlEvent,
   SceneLookSettledControlEvent,
@@ -171,6 +172,8 @@ export {
   SPACE_TASKS_VERSION,
   activityNewChannel,
   uploadEndedChannel,
+  chatAwaitingReadChannel,
+  chatAwaitingReadEventSchema,
   assetPeaksReadyChannel,
   videoPresentationChangedChannel,
   sceneLookSettledChannel,
@@ -178,6 +181,7 @@ export {
   allProjectChannelsPattern,
   sessionsRevokedChannel,
   SpaceTypeSchema,
+  spaceContentReadable,
   SPACE_NAME_MAX_LEN,
   MAX_SPACES_PER_PROJECT,
   SpaceRpcRequestSchema,
@@ -187,6 +191,9 @@ export {
   SpaceDeletePayloadSchema,
   SpaceLockPayloadSchema,
   SpaceRenamePayloadSchema,
+  DocumentStyleAddPayloadSchema,
+  DocumentStyleUpdatePayloadSchema,
+  DocumentStyleIdPayloadSchema,
   SpaceRestorePayloadSchema,
 } from "@shared/types/index.js";
 
@@ -198,6 +205,9 @@ export type {
   SpaceDeletePayload,
   SpaceLockPayload,
   SpaceRenamePayload,
+  DocumentStyleAddPayload,
+  DocumentStyleUpdatePayload,
+  DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/index.js";
 
@@ -210,6 +220,7 @@ export {
   NOTIFICATIONS_CHANGED_SIGNAL,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
+  CHAT_AWAITING_READ_SIGNAL,
   SCENE_LOOK_SETTLED_SIGNAL,
   AssetActivityPayloadSchema,
   GENERATION_SOURCES,
@@ -251,6 +262,7 @@ export type {
   NotificationsChangedSignal,
   ProjectTransferChangedSignal,
   UploadEndedSignal,
+  ChatAwaitingReadSignal,
   SceneLookSettledSignal,
 } from "@shared/types/index.js";
 
@@ -364,6 +376,7 @@ export {
   chatMessageSchema,
   spaceRequestInputSchema,
   sharedSpaceSchema,
+  chatDocumentBlockSchema,
   spaceRequestAnswerSchema,
   chatAttachedChipSchema,
   taskCreateSchema,
@@ -418,7 +431,7 @@ export type {
   SpaceRequestAnswer,
   ChatAttachedChip,
   ChatSpace,
-  ChatCurrentSpace,
+  ChatSelectedNode,
   ChatCanvasDetail,
   ChatDocumentBlock,
   TaskCreateInput,
@@ -498,6 +511,27 @@ export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-rec
 
 export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
+  DOCUMENT_STYLES_MAX,
+  DOCUMENT_STYLE_NAME_MAX,
+  DOCUMENT_STYLE_TEXT_MAX,
+  META_DOCUMENT_STYLES,
+  META_DOCUMENT_STYLES_DEFAULT,
+  documentStyleEntrySchema,
+  readDocumentStyles,
+  type DocumentStyle,
+  type DocumentStyles,
+  SETTING_FIELDS,
+  SETTING_KINDS,
+  extractElementSchema,
+  mergeExtractItems,
+  mergeTarget,
+  type ExtractItem,
+  type ExtractItemOf,
+  type MergeEntry,
+  type SettingField,
+  type SettingKind,
+} from "@shared/document-settings.js";
+export {
   TEXT_TOOL_INSTRUCTIONS_MAX,
   TEXT_TOOL_LANGUAGES,
   TEXT_TOOL_TONES,
@@ -510,6 +544,7 @@ export {
   errorMonitoringDataCollection,
   errorMonitoringEnvironmentName,
   errorMonitoringRelease,
+  eventWithoutSecrets,
   isSentryDsn,
   requestWithoutQuery,
   type ErrorMonitoringDataCollection,
@@ -880,6 +915,19 @@ export { reasonOf } from "@shared/http/reason.js";
 // parameter already had, said out loud.
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
+export {
+  clearRegisteredSecrets,
+  redactErrorInPlace,
+  OWN_TOKEN_PREFIXES,
+  ownTokenFrom,
+  redactErrorText,
+  redactRegistered,
+  redactText,
+  redactValue,
+  registerSecret,
+  unregisterSecret,
+  isRegisteredSecret,
+} from "@shared/secret-redaction.js";
 
 // The one backoff function with a consumer outside this package.
 // `packages/core/src/infra/retry.ts` held a byte-identical copy of the backoff
@@ -1327,6 +1375,8 @@ export {
   type ReferencePool,
 } from "@shared/reference-pool.js";
 export { REQUEST_NOTIFICATION_TYPES, isRequestNotification } from "@shared/request-notifications.js";
+export { membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@shared/subscription-settled-notice.js";
+export type { MembershipSubscriptionSettledNotice, MembershipSettlementProjection } from "@shared/subscription-settled-notice.js";
 export {
   CONSENT_COOKIE_NAME,
   CONSENT_MAX_AGE_DAYS,
@@ -1476,3 +1526,5 @@ export type {
   TimelineExecution, TimelineExecutionStatus, TimelineWebResolution, TimelineWebResolutionOrigin, WebAnimationSourceVersion, DocumentVersion,
 } from "@shared/types/entities.js";
 export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
+
+export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";

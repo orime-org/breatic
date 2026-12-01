@@ -103,7 +103,8 @@ describe('template style sets', () => {
   it('holds 68 film styles in six categories', () => {
     expect(FILM.styles).toHaveLength(68);
     expect(FILM.categories).toHaveLength(6);
-    expect(FILM.parts).toEqual(['still']);
+    // `subject` is what a document setting card's style takes (inner#2142 design 9.5).
+    expect(FILM.parts).toEqual(['still', 'subject']);
     expect(FILM.thumbnails).toBe(true);
   });
 

@@ -415,15 +415,9 @@ describe("§4.1 the main path", () => {
       project_id: w.projectId,
       conversation_id: conversationId,
       attached_chips: [{ id: "file-1", type: "text", name: "notes.txt", data_snapshot: { text: "中".repeat(150_000) } }],
-      current_space: {
-        id: "space-1",
-        name: "Doc",
-        kind: "document",
-        state: "loaded",
-        content: "中".repeat(50_000),
-        total_chars: 50_000,
-        blocks: [{ id: "b1", type: "paragraph", text: "中".repeat(50_000), lossy: false, partial: false }],
-      },
+      spaces: [{ id: "space-1", name: "Doc", kind: "document" }],
+      spaces_total: 1,
+      current_space_id: "space-1",
     });
     // Sized so the direct send stays within the request body limit, which
     // refuses anything larger before the route runs; the comparison needs
@@ -464,17 +458,9 @@ describe("§4.1 the main path", () => {
       project_id: w.projectId,
       conversation_id: conversationId,
       attached_chips: [{ id: "file-1", type: "text", name: "notes.txt", data_snapshot: { text: "中".repeat(150_000) } }],
-      current_space: {
-        id: "space-1",
-        name: "Doc",
-        kind: "document",
-        state: "loaded",
-        content: "中".repeat(50_000),
-        total_chars: 50_000,
-        blocks: [{ id: "b1", type: "paragraph", text: "中".repeat(50_000), lossy: false, partial: false }],
-      },
       spaces: [{ id: "space-1", name: "Doc", kind: "document" }],
       spaces_total: 1,
+      current_space_id: "space-1",
     };
     const file = enc(body);
     const key = await grant(w, file.length);
@@ -492,7 +478,7 @@ describe("§4.1 the main path", () => {
         id: body.id,
         message: body.message,
         attached_chips: body.attached_chips,
-        current_space: body.current_space,
+        current_space_id: body.current_space_id,
         spaces: body.spaces,
       });
     } finally {

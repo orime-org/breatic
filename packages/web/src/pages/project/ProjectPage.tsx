@@ -30,6 +30,7 @@ import { useBlockSelectAll } from '@web/lib/use-block-select-all';
 import { useTrackActiveRegion } from '@web/features/active-region/use-track-active-region';
 import { KeyFailureWordsProvider } from '@web/features/byok/key-failure-words';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
+import { ProjectRpcProvider } from '@web/data/yjs/project-rpc-context';
 import { spaceRpcFailureNotice } from '@web/pages/project/space-rpc-failure';
 import { CollabSocketProvider } from '@web/data/yjs/collab-socket';
 import { evictSceneSession } from '@web/data/yjs/scene-session';
@@ -64,7 +65,8 @@ import {
   LeftFloatingMenu,
 } from '@web/pages/project/chrome/left-floating-menu/LeftFloatingMenu';
 import { TopBar, toCreditsReadout } from '@web/pages/project/chrome/top-bar/TopBar';
-import { useDocumentProposalRouting } from '@web/pages/project/use-document-proposal-routing';
+import { useDocumentProposalRouting, useDocumentRouting, type RoutingEnd } from '@web/pages/project/use-document-proposal-routing';
+import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
 import { useCanvasRevealRouting } from '@web/pages/project/use-canvas-reveal-routing';
 import { useSpaceOpenRequestRouting } from '@web/pages/project/use-space-open-request-routing';
 import { useFollowRouting } from '@web/pages/project/use-follow-routing';
@@ -111,6 +113,7 @@ import {
   SPACE_MIN_WIDTH,
 } from '@web/pages/project/agent-column-width';
 import { useAgentColumnWidth } from '@web/pages/project/use-agent-column-width';
+import { useSpaceReadWatcher } from '@web/pages/project/use-space-read-watcher';
 import { uploadAcceptFor } from '@web/spaces/canvas/canvas-upload';
 
 /** The session the left menu reads while no canvas is on screen. */
@@ -407,6 +410,14 @@ function ProjectWorkspace({
     dispatchTabs({ type: 'open', spaceId });
   }, []);
   useDocumentProposalRouting(spaces, tabs.openIds, tabs.activeId, openSpace, metaSynced);
+  // Setting cards waiting for another document go there the same way (inner#2142 design 6.5).
+  const settingLandings = useDocumentSettingLandings((s) => s.pending);
+  const waitingLandings = React.useMemo(
+    () => Object.values(settingLandings).map((landing) => ({ id: landing.id, spaceId: landing.spaceId, showsOnly: false })),
+    [settingLandings],
+  );
+  const reportLanding = React.useCallback((id: string, end: RoutingEnd) => useDocumentSettingLandings.getState().report(id, { outcome: end }), []);
+  useDocumentRouting(waitingLandings, reportLanding, spaces, tabs.openIds, tabs.activeId, openSpace, metaSynced);
   // A 3D capture's "View" press opens its canvas here, where the strip is held (#1411).
   useCanvasRevealRouting(spaces, tabs.activeId, openSpace, metaSynced);
   // "Make in Motion", "Open in Motion" and a canvas video's "Open source animation" open or make a Motion Space
@@ -556,6 +567,11 @@ function ProjectWorkspace({
   const activeSpace: ProjectSpace | undefined = openTabs.find(
     (s) => s.id === tabs.activeId,
   );
+
+  // The Agent's reads of Spaces are answered for as long as this page is open,
+  // the Agent column collapsed or not, once the Space list has synced and for
+  // a user the Agent column is shown to (inner#2258).
+  useSpaceReadWatcher(projectId, activeSpace, spaces, metaSynced, isViewer);
 
   // The tabs that have been on screen since they opened. A tab's body mounts
   // the first time it is on screen, so restoring a strip of many tabs mounts
@@ -1121,18 +1137,20 @@ function ProjectWorkspace({
                       {/* Every open tab holds its document's connection; the
                     one on screen shows its body, and a tab switched away from
                     keeps its body mounted and hidden (inner#1235). */}
-                      {openBodies.map((tab) => (
-                        <OpenSpace
-                          key={tab.id}
-                          projectId={projectId}
-                          spaceId={tab.id}
-                          type={tab.type}
-                          active={tab.id === activeSpace?.id}
-                          visited={visited.has(tab.id)}
-                          readOnly={isViewer}
-                          myRole={role}
-                        />
-                      ))}
+                      <ProjectRpcProvider send={callRpc}>
+                        {openBodies.map((tab) => (
+                          <OpenSpace
+                            key={tab.id}
+                            projectId={projectId}
+                            spaceId={tab.id}
+                            type={tab.type}
+                            active={tab.id === activeSpace?.id}
+                            visited={visited.has(tab.id)}
+                            readOnly={isViewer}
+                            myRole={role}
+                          />
+                        ))}
+                      </ProjectRpcProvider>
                       {activeSpace ? null : (
                         <div
                           data-testid='no-active-space'

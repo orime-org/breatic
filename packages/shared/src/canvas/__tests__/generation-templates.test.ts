@@ -1958,7 +1958,8 @@ describe('film styles are for text to image only (inner#2274)', () => {
   });
 
   it('gives every film style only the words of a picture', () => {
-    expect(templateStyleSet('film-styles').parts).toEqual(['still']);
+    // `subject` is a document setting card's words (inner#2142), which no template node takes.
+    expect(templateStyleSet('film-styles').parts).toEqual(['still', 'subject']);
   });
 
   it('lets only text-to-image nodes take film style words', () => {

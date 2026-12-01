@@ -7,6 +7,7 @@ import { canvasSessions } from '@web/stores/canvas-session';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
 import { useDocumentProposals } from '@web/stores/document-proposals';
+import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
 import { useFollowStore } from '@web/stores/follow';
 import { useSceneProposals } from '@web/stores/scene-proposals';
 import { useUIStore } from '@web/stores/ui';
@@ -43,6 +44,8 @@ export function resetProjectUiStores(projectId: string): void {
   canvasGraphs.clear();
   useUIStore.getState().reset();
   useDocumentProposals.getState().reset();
+  // Setting cards waiting for a document of this project end without a word (inner#2142 design 13.4).
+  useDocumentSettingLandings.getState().reset();
   useDocumentCanvasInserts.getState().reset();
   // No 3D Space of this project receives any more, and a proposal it had not
   // taken must not open a dialog in the next one (inner#1691).

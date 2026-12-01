@@ -41,6 +41,8 @@
       "invalid_credentials": "邮箱或密码错误",
       "email_taken": "该邮箱已注册",
       "token_expired": "登录已过期，请重新登录",
+      "account_frozen": "账号已被冻结，请联系运营人员。",
+      "session_ended": "会话已结束，请重新登录。",
       "logout_success": "已退出登录",
       "logout_others_success": "已登出其他设备",
       "not_authenticated": "未登录",
@@ -126,8 +128,8 @@
       "message_too_long": "这条消息太长了。最多 {limit, number} 个字符，这条有 {actual, number} 个。",
       "attachments_too_long": "附带的内容太长了。最多 {limit, number} 个字符，现在有 {actual, number} 个。",
       "attachments_too_many": "附带的内容太多了。最多 {limit, number} 项，这条有 {actual, number} 项。",
-      "current_space_too_long": "当前 Space 的内容太长了。最多 {limit, number} 个字符，现在有 {actual, number} 个。",
-      "shared_space_too_long": "从 {name} 共享的内容太长了。最多 {limit, number} 个字符，现在有 {actual, number} 个。",
+      "shared_spaces_too_long": "从 Space 读到的内容太长了。合计最多 {limit, number} 个字符，现在有 {actual, number} 个。",
+      "selected_nodes_too_many": "列出的选中节点太多了。最多 {limit, number} 个，这条有 {actual, number} 个。",
       "spaces_too_many": "列出的 Space 太多了。最多 {limit, number} 个，这条有 {actual, number} 个。",
       "references_too_many": "引用附件的次数太多。一条消息最多 {limit, number} 次，这条有 {actual, number} 次。",
       "ask_not_found": "这条会话里没有这张问题卡片。",
@@ -174,6 +176,10 @@
         "invitation": "这条邀请将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。",
         "transfer": "这条转让请求将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。",
         "request": "这条申请将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。"
+      },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
       },
       "membership_ended": {
         "subject": "你的 {tier} 会员已结束",
@@ -320,10 +326,6 @@
       "sending": "发送中",
       "atLimit": "已达 {limit, number} 字上限",
       "attach": "添加文件",
-      "spaceContextOn": "Agent 会读到这个 Space · 点击禁止",
-      "spaceContextOff": "Agent 不会读到这个 Space · 点击允许",
-      "spaceContextOnUnreadable": "Agent 知道你开着这个 Space，但读不了它的内容 · 点击禁止",
-      "spaceContextOffUnreadable": "Agent 不知道你开着这个 Space · 点击允许",
       "removeAttachment": "移除 {name}",
       "attachmentUploading": "上传中",
       "attachmentFailed": "{reason, select, upload {上传失败} rate_limited {上传太频繁，请稍后重试} extract {读取失败} too_long {太长} other {失败}}",
@@ -450,10 +452,11 @@
         "readMemory": "查记忆",
         "other": "调用 {tool}",
         "readTemplate": "读模板",
-        "requestSpace": "请求查看 Space",
+        "requestSpace": "读取 Space",
         "proposeScene": "拟 3D 生成建议"
       },
-      "proposingSceneGeneration": "正在拟一份 3D 生成建议"
+      "proposingSceneGeneration": "正在拟一份 3D 生成建议",
+      "readGaveUp": "没能读取 Space。发一条消息即可继续。"
     },
     "loadEarlier": "加载更早的消息",
     "conversation": {
@@ -549,21 +552,6 @@
       "show": "展开",
       "hide": "收起",
       "atLeastOne": "至少答一题"
-    },
-    "spaceRequest": {
-      "title": "Agent 想查看这些内容",
-      "allow": "同意查看",
-      "decline": "拒绝查看",
-      "shared": "已给 Agent 查看",
-      "declined": "没有给 Agent 查看",
-      "partBlocks": "{to, select, end {第 {from} 块起} other {第 {from}–{to} 块}}",
-      "partNodes": "{count} 个节点",
-      "state": {
-        "unreadable": "读不了",
-        "gone": "已删除",
-        "timedOut": "读取超时",
-        "failed": "读取失败"
-      }
     },
     "sceneProposal": {
       "title": "3D 生成",
@@ -3837,7 +3825,6 @@
         "ai_shorten": "缩写",
         "ai_translate": "翻译",
         "ai_tone": "改语气",
-        "ai_storyboard": "生成分镜表",
         "ai_custom": "自定义要求…"
       },
       "ai": {
@@ -3897,14 +3884,6 @@
         "show": "显示大纲",
         "hide": "隐藏大纲",
         "empty": "还没有标题"
-      },
-      "docMenu": {
-        "label": "整个 Document 的命令",
-        "saveSnapshot": "保存快照",
-        "restoreSnapshot": "恢复快照",
-        "comments": "批注",
-        "commentsUnresolved": "{count} 条未解决",
-        "commentsNone": "无"
       },
       "link": {
         "placeholder": "粘贴或输入网址",
@@ -3997,6 +3976,7 @@
         "ok": "确定"
       },
       "versions": {
+        "saveSnapshot": "保存快照",
         "title": "快照",
         "close": "关闭快照",
         "current": "当前内容",
@@ -4044,6 +4024,141 @@
       },
       "slashMenu": {
         "empty": "没有匹配项"
+      },
+      "settings": {
+        "kind": {
+          "character": "角色",
+          "scene": "场景",
+          "prop": "道具",
+          "shot": "分镜"
+        },
+        "field": {
+          "name": "名字",
+          "age": "年龄",
+          "gender": "性别",
+          "identity": "身份",
+          "look": "外貌",
+          "outfit": "服装",
+          "personality": "性格",
+          "place": "地点",
+          "interiorExterior": "内/外景",
+          "time": "时间",
+          "lightWeather": "光线天气",
+          "mood": "氛围",
+          "setDressing": "关键陈设",
+          "shape": "外形",
+          "material": "材质",
+          "color": "颜色",
+          "owner": "归属角色",
+          "storyRole": "剧情作用",
+          "shotSize": "景别",
+          "angle": "机位",
+          "movement": "运镜",
+          "picture": "画面内容",
+          "sound": "对白和声音",
+          "duration": "时长",
+          "notes": "备注"
+        },
+        "heading": {
+          "character": "角色设定",
+          "scene": "场景设定",
+          "prop": "道具设定",
+          "shot": "分镜设定"
+        },
+        "sourceNote": "从 Document「{document}」全文提取 · {date}",
+        "source": "{space} 第 {scenes} 场",
+        "scenesOnly": "第 {scenes} 场",
+        "missingCount": "{count, plural, other {缺 # 项}}",
+        "delete": "删除",
+        "missing": "缺",
+        "notFilled": "未填",
+        "suggestion": "AI 建议：{value}",
+        "basis": "（{basis}）",
+        "adopt": "采用",
+        "noSuggestion": "剧本里没写到，生成时会按模型的理解来，建议补上",
+        "style": "风格",
+        "styleNote": "提取时选的，已经写进这张卡",
+        "noStyle": "提取时没有选风格",
+        "prompt": "生成提示词",
+        "promptStyle": "含风格「{style}」",
+        "copy": "复制",
+        "copied": "提示词已复制",
+        "placeholder": "[{field}待补]",
+        "separator": "，"
+      },
+      "rail": {
+        "comments": "批注",
+        "snapshots": "快照",
+        "extract": {
+          "character": "角色提取",
+          "scene": "场景提取",
+          "prop": "道具提取",
+          "shot": "分镜提取"
+        },
+        "styles": "风格设定"
+      },
+      "extract": {
+        "read": "读了 Document「{document}」全文",
+        "applyStyle": "应用风格",
+        "noStyle": "不用风格",
+        "stylesGroup": "风格设定里的风格",
+        "editStyles": "编辑风格设定…",
+        "styleNote": "插入的每张卡都写上这个风格",
+        "stylesLoading": "风格加载中…",
+        "stylesFailed": "风格没有加载出来，请刷新页面",
+        "reading": "正在读全文…",
+        "scenes": "第 {scenes} 场",
+        "empty": {
+          "character": "这个 Document 里没有找到角色",
+          "scene": "这个 Document 里没有找到场景",
+          "prop": "这个 Document 里没有找到道具",
+          "shot": "这个 Document 里没有拆出镜头"
+        },
+        "close": "关闭",
+        "stop": "停止",
+        "retry": "重新生成",
+        "picked": "选了 {count} 个",
+        "insert": "插入",
+        "insertHere": "这个 Document 末尾",
+        "insertOther": "另一个 Document 末尾",
+        "noOtherDocument": "这个 Project 里没有别的 Document",
+        "herePaused": "这个 Document 已满，请选另一个 Document",
+        "inserted": "插入 {added} 张卡",
+        "insertedOther": "在 Document「{document}」末尾插入 {count} 张卡",
+        "otherGone": "那个 Document 已经不在了",
+        "insertFailed": "插入失败",
+        "failed": "提取失败，请重试",
+        "emptyDocument": "Document 里还没有内容",
+        "tooLong": "Document 太长，提取最多 {limit} 字"
+      },
+      "styles": {
+        "title": "风格设定",
+        "intro": "整个 Project 共用。提取时选一个，写进卡片。",
+        "done": "完成",
+        "default": "默认",
+        "makeDefault": "设为默认",
+        "remove": "删除",
+        "add": "+ 加一个风格（{count}/{max}）",
+        "full": "已经 {max} 个，删掉一个才能再加",
+        "custom": "自己写的",
+        "customName": "自定义风格 {n}",
+        "name": "名字",
+        "text": "描述",
+        "deleted": "这个风格已被删除",
+        "loading": "加载中…",
+        "failed": "风格没有加载出来，请刷新页面",
+        "limit": "这个 Project 已经有 4 个风格，删掉一个才能再加",
+        "gone": "这个风格已被删除",
+        "added": "风格设定里已经有这个风格",
+        "picker": {
+          "title": "名作画风",
+          "count": "{count} 个，和 Canvas 模板里的是同一套",
+          "all": "全部",
+          "added": "已添加",
+          "write": "自己写一个",
+          "writeNote": "名字和描述都由你写"
+        },
+        "changeFailed": "风格设定没有保存"
       }
     },
     "readOnlyReconnect": "重新连接",
@@ -4480,6 +4595,27 @@
     "loading": "加载中…",
     "markRead": "标为已读",
     "markAllRead": "全部已读",
+    "subscriptionSettled": {
+      "title": "订阅相关会员状态已更新",
+      "effective": "截至 {asOf}，实际会员为 {tier}。",
+      "unavailable": "通知详情暂不可用。",
+      "situation": {
+        "none": "当前无有效订阅。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "订阅有效。",
+        "cancelling": "订阅将在当前周期结束。",
+        "upgradePending": "订阅升级待付款。",
+        "retrying": "订阅付款正在重试。",
+        "unexpected": "订阅状态暂不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授权有效至 {expiresAt}。",
+        "subscription": "订阅提供 {tier} 权益。",
+        "subscriptionUntil": "订阅 {tier} 权益有效至 {expiresAt}。",
+        "enterprise": "合同 {tier} 权益有效至 {expiresAt}。",
+        "self_hosted": "部署权益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申请 {project} 的 Editor 权限",
       "roleUpgradeApproved": "{actor} 通过了你在 {project} 的 Editor 权限",
