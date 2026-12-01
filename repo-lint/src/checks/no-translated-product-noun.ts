@@ -14,9 +14,10 @@ const TRANSLATED_CATALOG = /^locales\/(zh-CN|zh-TW|ja|ko)\.json$/;
 const STYLE_CATALOG = /^locales\/template-styles\/(zh-CN|zh-TW|ja|ko)\.json$/;
 
 /**
- * The non-English Agent role template catalogs (inner#2250). Their text says
- * 作品 or 작품 for a piece of work the user already has, which is not the
- * product's Work, so that one noun is not checked there.
+ * The non-English Agent role template catalogs (inner#2250). Their text uses
+ * the ordinary Chinese, Japanese and Korean word for a piece of work the user
+ * already has, which is not the product's Work, so that one noun is not
+ * checked there.
  */
 const ROLE_CATALOG = /^locales\/agent-roles\/(zh-CN|zh-TW|ja|ko)\.json$/;
 
