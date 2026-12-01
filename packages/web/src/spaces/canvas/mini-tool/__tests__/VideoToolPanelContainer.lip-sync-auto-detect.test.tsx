@@ -70,7 +70,7 @@ describe('opening lip-sync before the player reports a frame', () => {
 
     view.rerender(panel(0));
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
-    expect(start.mock.calls[0]![0]).toMatchObject({ kind: 'people', params: { anchor: { frameIndex: 0 } } });
+    expect(start.mock.calls[0][0]).toMatchObject({ kind: 'people', params: { anchor: { frameIndex: 0 } } });
 
     view.rerender(panel(0.4));
     await new Promise((resolve) => setTimeout(resolve, 50));
