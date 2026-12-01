@@ -18,6 +18,7 @@ import type * as CoreModule from "@breatic/core";
 import type * as ConfigModule from "@collab/config.js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
+import { admittedPeerFixture } from "./helpers/account-consumer-fixture.js";
 
 const { serverSpy, logs } = vi.hoisted(() => ({
   serverSpy: vi.fn(),
@@ -25,6 +26,10 @@ const { serverSpy, logs } = vi.hoisted(() => ({
 }));
 
 vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class {} }));
+
+vi.mock("@collab/infra/upgrade-session-gate.js", async () => ({
+  createUpgradeSessionGate: (await import("./helpers/account-consumer-fixture.js")).createPostUpgradeSessionGateFixture,
+}));
 
 vi.mock("@hocuspocus/server", async (importOriginal) => ({
   ...(await importOriginal<typeof HocuspocusServerModule>()),
@@ -38,6 +43,7 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModule>()),
+  createAccountConsumerRuntime: (await import("./helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
   createLogger: () => logs,
   createRedisClient: vi.fn(() => ({
     on: vi.fn(),
@@ -136,7 +142,7 @@ beforeAll(async () => {
  * @returns The peer.
  */
 function peer(socketId: string): FakePeer {
-  return { remoteAddress: "10.0.0.1", _hocuspocus: { socketId }, close: vi.fn(), send: vi.fn() };
+  return admittedPeerFixture(socketId);
 }
 
 /**

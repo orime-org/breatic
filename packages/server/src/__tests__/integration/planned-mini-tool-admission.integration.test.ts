@@ -133,8 +133,8 @@ async function cookie(userId: string, consent = false): Promise<string> {
 /** Exercise the actual route and original runOnce bytes, not a service mock.
  * @throws {Error} On a test-client or authentication-store failure.
  */
-async function post(f: Fixture, body: unknown = f.body, key = randomUUID(), actor: string | null = f.userId, raw?: string, consent = false): Promise<Response> {
-  return app.request("/api/v1/mini-tools", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key, ...(actor ? { Cookie: await cookie(actor, consent) } : {}) }, body: raw ?? JSON.stringify(body) });
+async function post(f: Fixture, body: unknown = f.body, key = randomUUID(), actor: string | null = f.userId, raw?: string, consent = false, session?: string): Promise<Response> {
+  return app.request("/api/v1/mini-tools", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key, ...(actor ? { Cookie: session ?? await cookie(actor, consent) } : {}) }, body: raw ?? JSON.stringify(body) });
 }
 /** Count the original run only; neighboring tests/other holds cannot satisfy these observations.
  * @throws {Error} On a fixture SQL or queue read failure.
@@ -257,16 +257,23 @@ describe("planned POST real admission, strict body and original row/hold/queue o
 });
 
 describe("HTTP press and durable SQL identity remain distinct (A05-A13)", () => {
-  it("A05 holds the original press while the real claim is blocked and rejects a second arrival in progress", async () => {
-    const f = await seed(); const key = randomUUID(); const raw = JSON.stringify(f.body);
+  it("A05 holds the original press while preparation is blocked and rejects a second arrival in progress", async () => {
+    const f = await seed(); const key = randomUUID(); const raw = JSON.stringify(f.body); const session = await cookie(f.userId);
     let entered!: () => void; let release!: () => void; const ready = new Promise<void>((r) => { entered = r; }); const gate = new Promise<void>((r) => { release = r; });
-    const owner = pg.begin(async (tx) => { await tx`LOCK TABLE tasks IN SHARE MODE`; entered(); await gate; }); await ready;
-    const first = post(f, f.body, key, f.userId, raw); void first.catch(() => undefined);
+    // The HTTP consumer registers under actor admission too. Pause the existing external read before the business
+    // admission takes that actor lock, so a second authenticated request can actually reach the original runOnce claim.
+    outside.ingest.mockImplementationOnce(async (_url: string, _secret: string, input: { storageKey: string }): Promise<unknown> => {
+      entered(); await gate;
+      const snapshot = outside.snapshots.get(input.storageKey);
+      if (!snapshot) throw new Error("Unseeded external presentation snapshot");
+      return structuredClone(snapshot);
+    });
+    const first = post(f, f.body, key, f.userId, raw, false, session); void first.catch(() => undefined);
     try {
-      await waitUntilBlockedOn(pg, ["insert into", "tasks"], 1);
-      const repeat = await post(f, f.body, key, f.userId, raw); expect(repeat.status).toBe(409); expect(repeat.headers.get("Idempotency-Status")).toBe("in_progress");
-      release(); await owner; await accepted(f, await first); expect(await counts(f)).toEqual({ tasks: 1, rows: 1, holds: 1, queue: 1 });
-    } finally { release(); await owner; await Promise.allSettled([first]); }
+      await ready;
+      const repeat = await post(f, f.body, key, f.userId, raw, false, session); expect(repeat.status).toBe(409); expect(repeat.headers.get("Idempotency-Status")).toBe("in_progress");
+      release(); await accepted(f, await first); expect(await counts(f)).toEqual({ tasks: 1, rows: 1, holds: 1, queue: 1 });
+    } finally { release(); await Promise.allSettled([first]); }
   });
   it("A06 returns the original done HTTP answer without re-opening rows, hold or queue", async () => {
     const f = await seed(); const key = randomUUID(); const first = await post(f, f.body, key); expect(first.status).toBe(201); const original = await first.json();
@@ -298,12 +305,12 @@ describe("HTTP press and durable SQL identity remain distinct (A05-A13)", () => 
     const f = await seed(); f.body.draft.revision = "00000000-0000-4000-8000-000000000001";
     await accepted(f, await post(f)); expect((await parent(f)).params.miniToolExecution.draft.revision).toBe(f.body.draft.revision);
   });
-  it.each([false, true])("A12 observes two actual claim INSERT contenders before one row/hold/job is opened (different body=%s)", async (different) => {
-    const f = await seed(); let entered!: () => void; let release!: () => void; const ready = new Promise<void>((r) => { entered = r; }); const gate = new Promise<void>((r) => { release = r; });
+  it.each([false, true])("A12 observes one INSERT and one actor waiter before one row/hold/job is opened (different body=%s)", async (different) => {
+    const f = await seed(); const session = await cookie(f.userId); let entered!: () => void; let release!: () => void; const ready = new Promise<void>((r) => { entered = r; }); const gate = new Promise<void>((r) => { release = r; });
     const owner = pg.begin(async (tx) => { await tx`LOCK TABLE tasks IN SHARE MODE`; entered(); await gate; }); await ready;
     const changed = structuredClone(f.body); if (different) changed.draft.revision = randomUUID();
-    const first = post(f); const second = post(f, changed); void first.catch(() => undefined); void second.catch(() => undefined);
-    try { await waitUntilBlockedOn(pg, ["insert into", "tasks"], 2); release(); await owner; const responses = await Promise.all([first, second]); expect(responses.map((r) => r.status).sort()).toEqual(different ? [201, 409] : [201, 201]);
+    const first = post(f, f.body, randomUUID(), f.userId, undefined, false, session); const second = post(f, changed, randomUUID(), f.userId, undefined, false, session); void first.catch(() => undefined); void second.catch(() => undefined);
+    try { await waitUntilBlockedOn(pg, ["insert into", "tasks"], 1); await waitUntilBlockedOn(pg, ["pg_advisory_xact_lock", "hashtext"], 1); release(); await owner; const responses = await Promise.all([first, second]); expect(responses.map((r) => r.status).sort()).toEqual(different ? [201, 409] : [201, 201]);
       for (const response of responses) if (response.status === 201) await accepted(f, response);
       expect((await parent(f)).params.miniToolExecution.draft.revision).toBe(responses[0].status === 201 ? f.body.draft.revision : changed.draft.revision);
       expect(await counts(f)).toEqual({ tasks: 1, rows: 1, holds: 1, queue: 1 });

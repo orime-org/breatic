@@ -603,3 +603,20 @@ export async function advanceConsolidatedTurn(
     .returning({ id: conversations.id });
   return moved.length > 0;
 }
+
+/**
+ * Enumerate an account's queue owners, including deleted rows with residual work.
+ * @param userId - The actor named by the committed account operation.
+ * @param options - The stable bounded page and its original actor transaction.
+ * @param options.afterId - The preceding page's last canonical UUID.
+ * @param options.limit - The maximum ids in this page.
+ * @param options.tx - The transaction holding the actor lock.
+ * @returns Conversation ids only; message bodies are not read.
+ */
+export async function listAccountConversationIds(userId: string, options: { afterId?: string; limit?: number; tx?: DbTx } = {}): Promise<string[]> {
+  const conditions = [eq(conversations.userId, userId)];
+  if (options.afterId !== undefined) conditions.push(sql`${conversations.id} > ${options.afterId}::uuid`);
+  const query = (options.tx ?? db).select({ id: conversations.id }).from(conversations).where(and(...conditions)).orderBy(conversations.id);
+  const rows = await (options.limit === undefined ? query : query.limit(options.limit));
+  return rows.map((row) => row.id);
+}

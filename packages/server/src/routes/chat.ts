@@ -12,6 +12,7 @@
 import { accountActivityRepo, holdsOnlyStorableText, validate, AppError, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError } from "@breatic/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { admitAgentAction, guardAgentOutput } from "@server/agent/account-run-access.js";
 import { randomUUID } from "node:crypto";
 import { runAfterReply } from "@server/utils/after-reply.js";
 import { runOnce } from "@server/middleware/run-once.js";
@@ -176,14 +177,12 @@ function heldThroughShutdown<T>(ctx: Record<string, unknown>, fn: () => Promise<
  * Hand back a conversation held for a card's answer that was then refused:
  * messages sent meanwhile get a run, otherwise the card waits again.
  * @param conversationId - The conversation.
- * @param projectId - Its project.
- * @param userId - Who answered.
  * @param runId - The run the answer held it for.
  * @param awaiting - The card that was waiting when it was held.
+ * @returns The next run to start after the admission transaction commits.
  */
-async function handBack(conversationId: string, projectId: string, userId: string, runId: string, awaiting: string | null): Promise<void> {
-  const next = await chatQueue().giveBack(conversationId, runId, awaiting);
-  if (next !== null) startRun({ conversationId, projectId, userId, runId: next, entrance: { kind: "head" } });
+async function handBack(conversationId: string, runId: string, awaiting: string | null): Promise<string | null> {
+  return chatQueue().giveBack(conversationId, runId, awaiting);
 }
 
 /**
@@ -217,6 +216,7 @@ chat.use("*", requireAuth);
 chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatMessageSchema), async (c) => {
   const user = c.get("user");
   const body = c.req.valid("json");
+  const identity = c.get("accountIdentity");
 
   // Cross-tenant guard: the client-supplied project_id must belong to the
   // authenticated user. Checked here first so every downstream call (memory,
@@ -288,15 +288,30 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
       // The conversation is held before the answer is taken, so an answer
       // refused as busy leaves the card waiting for the run that holds it.
       const runId = randomUUID();
-      const resumed = await chatQueue().resume(conversation.id, runId);
-      if (resumed.status === "busy") {
+      const heldCard: { awaiting?: string | null } = {};
+      const admitted = await admitAgentAction(identity, async () => {
+        await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
+        const resumed = await chatQueue().resume(conversation.id, runId, identity);
+        if (resumed.status === "busy") return { kind: "busy" as const };
+        heldCard.awaiting = resumed.awaiting;
+        const taken = await card.take();
+        const next = taken.kind === "answered" ? null : await handBack(conversation.id, runId, resumed.awaiting);
+        return { kind: "taken" as const, taken, next };
+      }).catch(async (error: unknown) => {
+        // Redis took the conversation before the database consumed its card.
+        // A deferred constraint can fail the outer admission COMMIT, after
+        // card.take's savepoint returned, so compensate outside that boundary.
+        if (heldCard.awaiting !== undefined) {
+          const next = await handBack(conversation.id, runId, heldCard.awaiting);
+          if (next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: next, entrance: { kind: "head" } });
+        }
+        throw error;
+      });
+      if (admitted.kind === "busy") {
         return c.json({ error: { code: 409, message: t("server.chat.turn_busy"), reason: "turn_busy" } }, 409);
       }
-      const taken = await card.take().catch(async (err: unknown) => {
-        await handBack(conversation.id, body.project_id, user.id, runId, resumed.awaiting);
-        throw err;
-      });
-      if (taken.kind !== "answered") await handBack(conversation.id, body.project_id, user.id, runId, resumed.awaiting);
+      if (admitted.next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: admitted.next, entrance: { kind: "head" } });
+      const { taken } = admitted;
       // A read answered is no longer waited on, whatever the resumed run does
       // next; a turn that pauses at another read lists it again (inner#2258).
       if (taken.kind === "answered" && sharedSpaces !== undefined) {
@@ -319,6 +334,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
         conversationId: conversation.id,
         projectId: body.project_id,
         userId: user.id,
+        accessVersion: identity.accessVersion,
         runId,
         entrance: {
           kind: "card",
@@ -341,7 +357,6 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     logger.warn({ userId: user.id, conversationId: conversation.id, messageId: body.id }, "chat_message_id_taken");
     return c.json({ error: { code: 409, message: t("server.error.conflict"), reason: "message_id_taken" } }, 409);
   }
-  await accountActivityRepo.recordActivity({ userId: user.id, projectId: body.project_id, kind: "agent_started" });
   const { project_id: _project, conversation_id: _conversation, ...said } = body;
   const item: QueueItem = {
     ...said,
@@ -349,8 +364,13 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     sentAt: new Date().toISOString(),
     userId: user.id,
     acceptLanguage: getActiveLocale(),
+    accessVersion: identity.accessVersion,
   };
-  const queued = await chatQueue().enqueue(conversation.id, item);
+  const queued = await admitAgentAction(identity, async (tx) => {
+    await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
+    await accountActivityRepo.recordActivity({ userId: user.id, projectId: body.project_id, kind: "agent_started" }, tx);
+    return chatQueue().enqueue(conversation.id, item);
+  });
   if (queued.status === "full") {
     return c.json({ error: { code: 409, message: t("server.chat.queue_full"), reason: "queue_full" } }, 409);
   }
@@ -359,6 +379,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
       conversationId: conversation.id,
       projectId: body.project_id,
       userId: user.id,
+      accessVersion: identity.accessVersion,
       runId: queued.runId,
       entrance: { kind: "head" },
     }).opened;
@@ -412,12 +433,17 @@ chat.post(
         const ownKey = keyOwner === undefined ? undefined : keyOwner === user.id ? "self" : "admin";
         return c.json({ data: { pending, running: false, awaiting: false, blocked: "credits", ...(ownKey === undefined ? {} : { own_key: ownKey }), next_sync_ms } });
       }
-      const claimed = await queue.claim(conversation.id);
+      const identity = c.get("accountIdentity");
+      const claimed = await admitAgentAction(identity, async () => {
+        await queue.discardBefore(conversation.id, user.id, identity.accessVersion);
+        return queue.claim(conversation.id);
+      });
       if (claimed.status === "start") {
         const { running } = await startRun({
           conversationId: conversation.id,
           projectId,
           userId: user.id,
+          accessVersion: identity.accessVersion,
           runId: claimed.runId,
           entrance: { kind: "head" },
         }).opened;
@@ -458,7 +484,8 @@ chat.get("/conversations/:id/stream", validate("param", idParamSchema), async (c
     return c.body(null, 204);
   }
   if (stream === null || stream === undefined) return c.body(null, 204);
-  return new Response(stream.pipeThrough(new TextEncoderStream()), {
+  const guarded = await guardAgentOutput(stream, c.get("accountIdentity"));
+  return new Response(guarded.pipeThrough(new TextEncoderStream()), {
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" },
   });
 });

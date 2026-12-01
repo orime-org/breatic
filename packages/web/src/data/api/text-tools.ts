@@ -10,7 +10,7 @@
  * is a new run.
  */
 
-import type { TextToolLanguage, TextToolTone } from '@breatic/shared';
+import type { TextToolLanguage, TextToolTone, TextToolRunPage, TextToolRunDetail } from '@breatic/shared';
 
 import { readKeyFailure, type KeyFailure } from '@web/data/api/key-failure';
 import { apiGet } from '@web/data/api/request';
@@ -19,6 +19,7 @@ import { sseStream } from '@web/data/stream/sse';
 /** What every document command sends: its project, the selection and the context around it. */
 interface OnSelection {
   readonly project_id: string;
+  readonly space_id: string;
   /** The selection, as Markdown. */
   readonly selection: string;
   /** The context the selection sits in, as Markdown. */
@@ -34,8 +35,9 @@ export type TextToolRequest =
 
 /** One frame of the stream, as the caller hears it. */
 export type TextStreamEvent =
+  | { readonly type: 'accepted'; readonly runId: string }
   | { readonly type: 'text_delta'; readonly text: string }
-  | { readonly type: 'done' }
+  | { readonly type: 'done' | 'aborted' }
   | { readonly type: 'error'; readonly message: string; readonly keyFailure?: KeyFailure };
 
 /** The budgets the browser windows a request to, and the pace it shows the answer at. */
@@ -70,7 +72,9 @@ function parseFrame(data: string, event: string): TextStreamEvent | null {
     return null;
   }
   if (event === 'text_delta') return typeof payload['text'] === 'string' ? { type: 'text_delta', text: payload['text'] } : null;
+  if (event === 'accepted') return typeof payload['runId'] === 'string' ? { type: 'accepted', runId: payload['runId'] } : null;
   if (event === 'done') return { type: 'done' };
+  if (event === 'aborted') return { type: 'aborted' };
   if (event === 'error') {
     const keyFailure = readKeyFailure(payload);
     return { type: 'error', message: typeof payload['message'] === 'string' ? payload['message'] : '', ...(keyFailure === undefined ? {} : { keyFailure }) };
@@ -93,7 +97,7 @@ export const textToolsApi = {
       body,
       parseEvent: parseFrame,
       onEvent: (event) => {
-        if (event.type !== 'text_delta') ended = true;
+        if (event.type === 'done' || event.type === 'aborted' || event.type === 'error') ended = true;
         onEvent(event);
       },
       // A stream that closes with neither `done` nor `error` did not finish,
@@ -112,5 +116,28 @@ export const textToolsApi = {
    */
   config(): Promise<TextToolsConfig> {
     return apiGet<TextToolsConfig>('/mini-tools/text/config');
+  },
+
+  /**
+   * Read the current person's bounded Project records, without result content.
+   * @param projectId - The currently viewed Project.
+   * @param spaceId - The optional current Document scope.
+   * @param cursor - The last page's opaque full-precision cursor.
+   * @returns The next page.
+   * @throws {Error} When the request fails.
+   */
+  listRuns(projectId: string, spaceId?: string, cursor?: string): Promise<TextToolRunPage> {
+    return apiGet<TextToolRunPage>('/mini-tools/text/runs', { params: { project_id: projectId, ...(spaceId === undefined ? {} : { space_id: spaceId }), ...(cursor === undefined ? {} : { cursor }) } });
+  },
+
+  /**
+   * Read one private saved result using current identity and Project permission.
+   * @param projectId - The currently viewed Project.
+   * @param runId - The person's record.
+   * @returns Its durable result.
+   * @throws {Error} When the request fails.
+   */
+  getRun(projectId: string, runId: string): Promise<TextToolRunDetail> {
+    return apiGet<TextToolRunDetail>(`/mini-tools/text/runs/${encodeURIComponent(runId)}`, { params: { project_id: projectId } });
   },
 };

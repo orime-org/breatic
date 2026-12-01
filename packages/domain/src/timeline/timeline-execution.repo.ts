@@ -9,12 +9,12 @@
  * answered with the current row and `applied: false` instead of a write.
  */
 
-import { and, asc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, lt, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { PgColumn, PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { AccountKeyFailureReason, TimelineExecution, TimelineExecutionStatus } from "@breatic/shared";
 import { WEB_ANIMATION_OPEN_STATUSES } from "@breatic/shared/space-content";
-import { db, getWorkerConfig, timelineExecutions as t, type DbTx } from "@breatic/core";
+import { db, withActorAdmission, getWorkerConfig, timelineExecutions as t, type DbTx } from "@breatic/core";
 
 /** What a caller sends to move an execution; the matrix in the design decides what each does in each state. */
 export type TimelineExecutionEvent =
@@ -40,6 +40,8 @@ export interface NewTimelineExecution {
   projectId: string;
   spaceId: string;
   actorUserId: string;
+  /** The original authenticated access epoch. */
+  admittedAccessVersion?: number;
   kind: TimelineExecution["kind"];
   engine: TimelineExecution["engine"];
   actionId: string;
@@ -139,8 +141,10 @@ export function toEntity(row: Row): TimelineExecution {
  * @throws {Error} When the write fails.
  */
 export async function insert(input: NewTimelineExecution, tx?: DbTx): Promise<TimelineExecution | null> {
-  const [row] = await (tx ?? db).insert(t).values(input).onConflictDoNothing().returning(columns);
-  return row === undefined ? null : toEntity(row);
+  return withActorAdmission(input.actorUserId, async (admissionTx, identity) => {
+    const [row] = await (tx ?? admissionTx).insert(t).values({ ...input, admittedAccessVersion: identity.accessVersion }).onConflictDoNothing().returning(columns);
+    return row === undefined ? null : toEntity(row);
+  }, input.admittedAccessVersion ?? 0);
 }
 
 /**
@@ -444,4 +448,32 @@ export async function markSlotWait(id: string, tx: DbTx): Promise<boolean> {
     .where(and(eq(t.id, id), eq(t.status, "queued"), isNull(t.slotWaitSince)))
     .returning({ id: t.id });
   return rows.length > 0;
+}
+
+/**
+ * Read the immutable admission epoch of a Timeline execution in its claim transaction.
+ * @param id - The original execution.
+ * @param tx - The actor-locked transaction.
+ * @returns Its epoch or null when gone.
+ * @throws {Error} When the database read fails.
+ */
+export async function admittedVersion(id: string, tx: DbTx): Promise<number | null> {
+  const [row] = await tx.select({ version: t.admittedAccessVersion }).from(t).where(eq(t.id, id));
+  return row?.version ?? null;
+}
+
+/**
+ * Page old unstarted executions and retained cancellations for announcement replay.
+ * @param userId - The execution actor.
+ * @param cutoffVersion - The immutable original freeze epoch.
+ * @param limit - The bounded account-control page size.
+ * @param afterId - The preceding immutable primary key.
+ * @returns The old execution identities in stable order.
+ * @throws {Error} When the database read fails.
+ */
+export async function listAccountCancellationCandidates(userId: string, cutoffVersion: number, limit: number, afterId?: string): Promise<string[]> {
+  const rows = await db.select({ id: t.id }).from(t).where(and(eq(t.actorUserId, userId), lt(t.admittedAccessVersion, cutoffVersion),
+    inArray(t.status, ["awaiting_landing", "queued", "cancelled"]), afterId === undefined ? undefined : gt(t.id, afterId), isNull(t.deletedAt)))
+    .orderBy(asc(t.id)).limit(limit);
+  return rows.map((row) => row.id);
 }

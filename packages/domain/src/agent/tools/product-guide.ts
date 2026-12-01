@@ -50,6 +50,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["The top bar", "the project name, members, sharing, credits and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
+      ["Saved text results", "reading your saved text runs and applying a result to a current Document target"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
     ],
@@ -2451,6 +2452,23 @@ export function renderProductGuide(): string {
       "this browser and applies to every document. With no headings yet the column says " +
       `${quoted(t("spaces.document.outline.empty"))}.`,
     "",
+    "## Saved text results",
+    `- ${quoted(t("spaces.document.records.projectEntry"))} on the Project toolbar opens your own saved text results ` +
+      `even when this Project has only a Canvas or is read-only. The Document menu's ${quoted(t("spaces.document.records.documentEntry"))} ` +
+      `opens the same records for the current Document; choose ${quoted(t("spaces.document.records.projectScope"))} ` +
+      `or ${quoted(t("spaces.document.records.documentScope"))} to change that scope. Pick a row to read its result. ` +
+      `${quoted(t("spaces.document.records.refresh"))} reads the saved run again and does not generate or charge it again; ` +
+      `${quoted(t("spaces.document.records.next"))} reads the next page. If an account freeze closes an already accepted ` +
+      `text output, that computation still saves its result and settles its original usage. After access is restored, ` +
+      `sign in again to read it here. A normal stop or departure keeps the existing cancellation behaviour. ` +
+      `A deleted source is shown as ${quoted(t("spaces.document.records.sourceMissing"))}, without losing your result. ` +
+      `To use a completed or stopped partial result, open a currently writable Document, select words or put the cursor ` +
+      `in a paragraph, then press ${quoted(t("spaces.document.records.bind"))}. ` +
+      `${quoted(t("spaces.document.records.insert"))} inserts below the chosen paragraph; ` +
+      `${quoted(t("spaces.document.records.replace"))} replaces the chosen words and needs a selection. ` +
+      `Both use the current Document's write permission and each is one undo step. Switching Space clears the target; ` +
+      `the Project's saved result remains available. Generating again starts from a fresh selection through the AI menu.`,
+    "",
     "## Document formulas",
     "A formula is LaTeX: $$x$$ typed in a line becomes a formula of x as the closing $$ is typed (a single $ stays " +
       `text, and Cmd+Z takes it back), and ${quoted(t("spaces.document.commands.formula"))} in the insert menu puts ` +
@@ -2566,9 +2584,9 @@ export function renderProductGuide(): string {
       `${quoted(t("studio.topBar.logoutOthers"))}, which signs out every device except the one it is pressed on, and ` +
       `${quoted(t("studio.topBar.notices"))}, which opens ${quoted(t("studio.topBar.noticesLicense"))}, ` +
       `${quoted(t("studio.topBar.noticesTrademarks"))} and ${quoted(t("studio.topBar.noticesThirdParty"))} in a new tab -- ` +
-      "and also when the user was " +
-      "removed from the project: if signing in again does not let them back in, they were removed, and the " +
-      "project's owner can say why. With a document open, " +
+      "and also when the user was removed from the project or account access was restricted. " +
+      "If signing in again does not let them back in, ask the project's owner about Project access " +
+      "or the operator about an account restriction. With a document open, " +
       `${quoted(t("spaces.document.refusedNotice"))} also shows for a moment; nothing typed after it is saved, ` +
       "but the keyboard still reaches the document: press Cmd/Ctrl+A twice, then Cmd/Ctrl+C, to copy it out " +
       "before signing in again or reloading.",

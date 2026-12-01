@@ -390,7 +390,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
             if (!(err instanceof MediaUnavailable) || err.kind !== "too-large" || !singleUrl ||
               !err.declaredType || (!err.declaredType.startsWith("audio/") && !err.declaredType.startsWith("video/")) ||
               !context.saveToStorage || !context.resolveCanonicalMediaSource) throw err;
-            const saved = await context.saveToStorage(singleUrl, abortSignal);
+            const saved = await context.saveToStorage(singleUrl, abortSignal, { toolCallId });
             longSource = await context.resolveCanonicalMediaSource(saved.url);
             if (!isLongAudioOrVideo(longSource)) throw err;
             if (!context.projectId || !context.actorUserId) throw new Error("Long-media ownership context is missing.");

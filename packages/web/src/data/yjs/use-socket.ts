@@ -10,8 +10,10 @@ import { reportCollabFailure } from '@web/data/yjs/collab-failure-report';
 import {
   acquireDocProvider,
   readDocFacts,
+  readDocProvider,
   readWriteAccess,
   releaseDocProvider,
+  subscribeDocProvider,
   useCollabSocketContext,
   type WriteAccess,
 } from '@web/data/yjs/collab-socket';
@@ -183,6 +185,7 @@ export function useSocket({ name, doc }: UseSocketOptions): SocketState {
      * First sync landed → steady-state happy.
      */
     const onSynced = (): void => {
+      if (readDocProvider(name) !== provider || readDocFacts(name).authFailure !== null) return;
       setSynced(true);
       setHasEverSynced(true);
       setStatus('connected');
@@ -193,6 +196,7 @@ export function useSocket({ name, doc }: UseSocketOptions): SocketState {
      * @param data - Authentication payload carrying the granted scope.
      */
     const onAuthenticated = (data: { scope?: string } | undefined): void => {
+      if (readDocProvider(name) !== provider) return;
       setWriteAccess(data?.scope === 'readonly' ? 'denied' : 'granted');
     };
     /**
@@ -200,6 +204,7 @@ export function useSocket({ name, doc }: UseSocketOptions): SocketState {
      * @param data - Auth-failure payload carrying the server reason.
      */
     const onAuthFailed = (data: { reason?: string } | undefined): void => {
+      if (readDocProvider(name) !== provider) return;
       const reason = data?.reason ?? 'unknown';
       setStatus('authFailed');
       setAuthFailedReason(reason);
@@ -216,6 +221,13 @@ export function useSocket({ name, doc }: UseSocketOptions): SocketState {
         reportCollabFailure({ kind: 'auth', docName: name, reason });
       }
     };
+    /** Project the registry's settled refusal for native closes and protocol frames alike. */
+    const onFacts = (): void => {
+      if (readDocProvider(name) !== provider) return;
+      const current = readDocFacts(name);
+      if (current.authFailure !== null) onAuthFailed({ reason: current.authFailure });
+      else setAuthFailedReason(null);
+    };
     /**
      * Socket closed for a non-auth reason → soft disconnect (auto-reconnects).
      * @param data - Close payload carrying the WebSocket close code and reason.
@@ -223,8 +235,9 @@ export function useSocket({ name, doc }: UseSocketOptions): SocketState {
     const onClose = (
       data: { event?: { code?: number; reason?: string } } | undefined,
     ): void => {
-      // 4401 / 4403 means auth was rejected — `authenticationFailed` has
-      // already moved us to `authFailed`; don't downgrade to `disconnected`
+      if (readDocProvider(name) !== provider) return;
+      // The registry has already projected definite auth closes to our facts;
+      // don't downgrade their authFailed state to disconnected
       // here or the banner would mask the real cause.
       const code = data?.event?.code;
       if (code === 4401 || code === 4403) return;
@@ -243,7 +256,7 @@ export function useSocket({ name, doc }: UseSocketOptions): SocketState {
 
     provider.on('synced', onSynced);
     provider.on('authenticated', onAuthenticated);
-    provider.on('authenticationFailed', onAuthFailed);
+    const unsubscribeFacts = subscribeDocProvider(name, onFacts);
     provider.on('close', onClose);
 
     return () => {
@@ -251,7 +264,7 @@ export function useSocket({ name, doc }: UseSocketOptions): SocketState {
       // destroy() close never reaches this hook (no false disconnect report).
       provider.off('synced', onSynced);
       provider.off('authenticated', onAuthenticated);
-      provider.off('authenticationFailed', onAuthFailed);
+      unsubscribeFacts();
       provider.off('close', onClose);
       setProvider(null);
       releaseDocProvider(name, doc);

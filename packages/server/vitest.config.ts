@@ -22,17 +22,12 @@ import { resolve } from "node:path";
 // The limit is the thing that was wrong, so the limit is what changes.
 export default defineConfig({
   test: {
-    // One process for this package instead of one per file — rationale and
-    // measurements in packages/web/vitest.config.mts, where the effect was
-    // largest.
+    // Release each file's imported module graph with its fork. A shared
+    // process retains module copies across files after registry resets.
     pool: "forks",
     maxWorkers: 1,
-    isolate: false,
-    // The fork's heap grows with every file, because module copies a file
-    // leaves behind stay reachable after the registry is reset. Measured over
-    // the 225 files: about 3.4 GB at the end on vitest 3 and past Node's
-    // ~4 GB default on vitest 4, which crashed the run two thirds through.
-    // Same allowance as packages/web/vitest.config.mts.
+    isolate: true,
+    // Keep the existing heap allowance for each individual test file.
     execArgv: ["--max-old-space-size=8192"],
     globals: true,
     setupFiles: ["../../scripts/vitest-file-isolation.mjs", "./src/__tests__/setup.ts", "@breatic/integration-tests/loopback-listen"],

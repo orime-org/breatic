@@ -14,7 +14,8 @@ import { answerOnce } from "@server/modules/commerce/commerce-request.service.js
 import type { StoredAnswer } from "@server/modules/commerce/commerce-request.repo.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import { applySubscriptionWrite } from "@server/modules/account/apply-subscription.js";
-import { sendMembershipEndedMail } from "@server/modules/account/settle-tier.js";
+import { sendSubscriptionSettledMail } from "@server/modules/account/settle-tier.js";
+import type { MembershipSubscriptionSettledNotice } from "@breatic/shared";
 import { reportSubscriptionStarted } from "@server/modules/account/subscription-analytics.js";
 
 const ROUTE = "/internal/v1/commerce/subscription-facts/:deliveryId";
@@ -28,7 +29,7 @@ const ROUTE = "/internal/v1/commerce/subscription-facts/:deliveryId";
  */
 export async function applySubscriptionFact(deliveryId: string, request: SubscriptionFactRequest): Promise<StoredAnswer> {
   const { userId, fact } = request;
-  let endedFrom: string | null = null;
+  let notice: MembershipSubscriptionSettledNotice | null = null;
   let applied = false;
   const answer = await answerOnce(
     { key: `fact:${deliveryId}`, kind: "fact", hash: fingerprint("PUT", ROUTE, deliveryId, request) },
@@ -66,12 +67,12 @@ export async function applySubscriptionFact(deliveryId: string, request: Subscri
         });
       }
       applied = true;
-      endedFrom = result.endedFrom;
+      notice = result.notice;
       return { status: "applied", httpStatus: 200, body: { tier: result.tier, endedFrom: result.endedFrom } };
     },
   );
   if (applied) {
-    if (endedFrom !== null) await sendMembershipEndedMail(userId, endedFrom);
+    if (notice !== null) await sendSubscriptionSettledMail(userId, notice);
     if (request.started !== null) reportSubscriptionStarted(userId, request.started);
   }
   return answer;

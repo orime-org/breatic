@@ -67,7 +67,7 @@ describe("save_image", () => {
 
     const answer = await turnCopy(save)(LINK);
 
-    expect(save).toHaveBeenCalledWith(LINK, undefined);
+    expect(save).toHaveBeenCalledWith(LINK, undefined, { toolCallId: "t1" });
     expect(answer).toEqual(SAVED);
   });
 
@@ -77,7 +77,7 @@ describe("save_image", () => {
 
     await turnCopy(save)(LINK, stop.signal);
 
-    expect(save).toHaveBeenCalledWith(LINK, stop.signal);
+    expect(save).toHaveBeenCalledWith(LINK, stop.signal, { toolCallId: "t1" });
   });
 
   it("turns a second call away while the first is still saving", async () => {

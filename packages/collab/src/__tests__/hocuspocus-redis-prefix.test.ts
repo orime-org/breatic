@@ -105,6 +105,8 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModuleShape>()),
+  createAccountConsumerRuntime: (await import("./helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
+  withActorAdmission: (await import("./helpers/account-consumer-fixture.js")).withAdmittedAccountFixture,
   createLogger: () => ({
     info: loggerInfoSpy,
     warn: loggerWarnSpy,
@@ -119,6 +121,10 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   })),
   getRedis: vi.fn(() => authRedisStub),
   getSession: sessionLookupSpy,
+  readSessionIdentity: async (...args: unknown[]) => {
+    const userId = await sessionLookupSpy(...args);
+    return userId ? { userId, accessVersion: 0 } : null;
+  },
   sessionCookieName: () => "breatic_session_wiring-test",
   getCollabRedis: vi.fn(() => collabRedisStub),
   // The timed store's alert arm (#40) reaches operations through core's
@@ -584,6 +590,7 @@ describe("createCollabServer — the connected hook takes the seat (inner#1034)"
     const documentName = args.documentName ?? DOC;
     const context = {
       user: { id: "u1", role: "editor" },
+      accountIdentity: { userId: "u1", accessVersion: 0 },
       seatCap: args.seatCap === undefined ? 2 : args.seatCap,
       arrivedAtMs: 4242,
       session: { token: "tok", id: "tok-id" },
@@ -753,6 +760,7 @@ describe("createCollabServer — the connected hook takes the seat (inner#1034)"
      */
     const contextAt = (arrivedAtMs: number): Record<string, unknown> => ({
       user: { id: "u1", role: "editor" },
+      accountIdentity: { userId: "u1", accessVersion: 0 },
       seatCap: 2,
       arrivedAtMs,
       session: { token: "tok", id: "tok-id" },
@@ -939,6 +947,7 @@ describe("createCollabServer — whom a connection follows is kept by its hooks 
    */
   const metaContext = (arrivedAtMs: number): Record<string, unknown> => ({
     user: { id: "u1", role: "editor" },
+    accountIdentity: { userId: "u1", accessVersion: 0 },
     seatCap: null,
     arrivedAtMs,
     session: { token: "tok", id: "tok-id" },
@@ -1043,7 +1052,7 @@ describe("createCollabServer — the facts a connection and its pong carry", () 
     const listeners = new Map<string, () => void>();
     const connection = {
       readOnly: false,
-      context: { user: { id: "u-1" }, seatCap: args.documentName.endsWith("/meta") ? null : 2, arrivedAtMs: 1000 },
+      context: { user: { id: "u-1" }, accountIdentity: { userId: "u-1", accessVersion: 0 }, seatCap: args.documentName.endsWith("/meta") ? null : 2, arrivedAtMs: 1000 },
       document: args.document,
       sendStateless: vi.fn(),
       webSocket: {
@@ -1141,7 +1150,7 @@ describe("createCollabServer — a connection re-reads its role once registered"
     await config.connected?.({
       documentName: DOC,
       socketId: "sock-1",
-      context: { user: { id: "u-1", role: "editor" }, seatCap: 2, arrivedAtMs: 1000 },
+      context: { user: { id: "u-1", role: "editor" }, accountIdentity: { userId: "u-1", accessVersion: 0 }, seatCap: 2, arrivedAtMs: 1000 },
       instance: { documents: new Map() },
       connectionConfig: { readOnly: false },
       connection: {
@@ -1362,7 +1371,7 @@ describe("createCollabServer — frame reassembly wiring (inner#1585)", () => {
    */
   function fakePeer(nodeReq: object = {}): { close: ReturnType<typeof vi.fn> } {
     const n = ++nextPeer;
-    return { id: `w${n}`, remoteAddress: `10.1.0.${n}`, _hocuspocus: { socketId: `ws-${n}` }, _internal: { nodeReq }, close: vi.fn(), send: vi.fn() } as never;
+    return { id: `w${n}`, remoteAddress: `10.1.0.${n}`, _hocuspocus: { socketId: `ws-${n}` }, _internal: { nodeReq }, websocket: { send: vi.fn() }, close: vi.fn(), send: vi.fn() } as never;
   }
 
   /**
@@ -1379,7 +1388,7 @@ describe("createCollabServer — frame reassembly wiring (inner#1585)", () => {
    * Build the server and return what it handed to `Server`.
    * @returns The wiring and a cleanup.
    */
-  async function wired(): Promise<{ config: FrameWiring; done: () => Promise<void> }> {
+  async function wired(): Promise<{ config: FrameWiring; peer: () => Promise<ReturnType<typeof fakePeer>>; done: () => Promise<void> }> {
     serverSpy.mockClear();
     const result = await createCollabServer({
       collabRedisUrl: "redis://localhost:6379/3",
@@ -1388,9 +1397,21 @@ describe("createCollabServer — frame reassembly wiring (inner#1585)", () => {
       shutdownDeadline: () => undefined,
     });
     const config = serverSpy.mock.calls.at(-1)?.[0] as FrameWiring;
+    const streams: Duplex[] = [];
     return {
       config,
+      peer: async () => {
+        const stream = new Duplex({ read() {}, write(_chunk, _encoding, callback) { callback(); } });
+        streams.push(stream);
+        const request = new IncomingMessage(stream as unknown as Socket);
+        request.headers.cookie = "breatic_session_wiring-test=valid-session";
+        // Distinct physical users keep the process-budget test independent of the per-user share.
+        sessionLookupSpy.mockResolvedValueOnce(`frame-user-${streams.length}`);
+        await sessionGateFrom(config.extensions).onUpgrade({ request, socket: stream, head: Buffer.alloc(0) });
+        return fakePeer(request);
+      },
       done: async () => {
+        for (const stream of streams) stream.destroy();
         sessionGateFrom(config.extensions).stop();
         result.storeLoop.stop();
         await result.seatHandover.stop();
@@ -1410,13 +1431,13 @@ describe("createCollabServer — frame reassembly wiring (inner#1585)", () => {
   });
 
   it("W02 wires a reassembler built with the per-connection cap from the shipped config", async () => {
-    const { config, done } = await wired();
+    const { config, peer, done } = await wired();
     try {
       expect(config.receiveFrame).toBeTypeOf("function");
       expect(config.onPeerClose).toBeTypeOf("function");
       expect(config.onPeerError).toBeTypeOf("function");
-      const over = fakePeer();
-      const at = fakePeer();
+      const over = await peer();
+      const at = await peer();
       config.receiveFrame!(over, declaration(10_551_297));
       expect(over.close).toHaveBeenCalledWith(1009, "message too large");
       expect(config.receiveFrame!(at, declaration(10_551_296))).toBeUndefined();
@@ -1428,9 +1449,9 @@ describe("createCollabServer — frame reassembly wiring (inner#1585)", () => {
   });
 
   it("W03 wires the shipped process budget", async () => {
-    const { config, done } = await wired();
+    const { config, peer, done } = await wired();
     try {
-      const peers = Array.from({ length: 7 }, () => fakePeer());
+      const peers = await Promise.all(Array.from({ length: 7 }, () => peer()));
       for (const p of peers) config.receiveFrame!(p, declaration(10_551_296));
       for (const p of peers.slice(0, 6)) expect(p.close).not.toHaveBeenCalled();
       expect(peers[6]!.close).toHaveBeenCalledWith(1013, "reassembly budget exhausted");
@@ -1441,10 +1462,10 @@ describe("createCollabServer — frame reassembly wiring (inner#1585)", () => {
   });
 
   it("W04 wires the shipped idle timeout", async () => {
-    const { config, done } = await wired();
+    const { config, peer, done } = await wired();
+    const p = await peer();
     vi.useFakeTimers();
     try {
-      const p = fakePeer();
       config.receiveFrame!(p, declaration(131_073));
       vi.advanceTimersByTime(29_999);
       expect(p.close).not.toHaveBeenCalled();

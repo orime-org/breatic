@@ -21,6 +21,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     nodeTaskService: { ...actual.nodeTaskService, open, settle },
     taskService: { ...actual.taskService, setJobId, markFailed },
     creditHoldService: { ...actual.creditHoldService, releaseHold },
+    runningSlotService: { ...actual.runningSlotService, withPendingTask: async <T>(_taskId: string, callback: () => Promise<T>): Promise<T | null> => callback() },
   };
 });
 vi.mock("@server/modules/credit/credit-precheck.service.js", async (importOriginal) => ({

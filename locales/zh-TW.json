@@ -36,6 +36,8 @@
       "invalid_credentials": "電子郵件或密碼錯誤",
       "email_taken": "該電子郵件已註冊",
       "token_expired": "登入已過期，請重新登入",
+      "account_frozen": "帳號已被凍結，請聯絡營運人員。",
+      "session_ended": "工作階段已結束，請重新登入。",
       "logout_success": "已登出",
       "logout_others_success": "已登出其他裝置",
       "not_authenticated": "未登入",
@@ -174,6 +176,10 @@
         "invitation": "這則邀請將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。",
         "transfer": "這則轉讓請求將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。",
         "request": "這則申請將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。"
+      },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
       },
       "membership_ended": {
         "subject": "你的 {tier} 會員已結束",
@@ -4051,6 +4057,34 @@
       },
       "slashMenu": {
         "empty": "沒有符合的項目"
+      },
+      "records": {
+        "projectEntry": "本人生成記錄",
+        "documentEntry": "生成記錄",
+        "projectScope": "此 Project 的記錄",
+        "documentScope": "目前 Document",
+        "refresh": "重新讀取",
+        "empty": "此範圍暫無生成記錄。",
+        "next": "更多記錄",
+        "result": "AI 文字結果",
+        "reading": "正在讀取…",
+        "running": "仍在生成，可稍後重新讀取。",
+        "completed": "生成已完成",
+        "failed": "生成失敗",
+        "aborted": "已中止，保留部分結果。",
+        "readFailed": "讀取失敗，請重新讀取。",
+        "knownReadFailed": "本次讀取失敗，上次已知結果保留。",
+        "unavailable": "目前無法查看此記錄，請確認登入及 Project 權限。",
+        "sourceMissing": "原 Document 無法使用",
+        "billing": "用量請查看積分記錄。",
+        "bind": "使用目前目標",
+        "insert": "插入目前段落後",
+        "replace": "取代目前選取範圍",
+        "needDocument": "請先開啟目前可編輯的 Document，再套用結果。",
+        "targetRequired": "請在目前 Document 選取文字或放置游標，再使用目前目標。",
+        "cursorTarget": "已選取目前段落，僅可插入。",
+        "rangeTarget": "已選取目前文字。",
+        "otherTool": "文字生成"
       }
     },
     "readOnlyReconnect": "重新連線",
@@ -4487,6 +4521,27 @@
     "loading": "載入中…",
     "markRead": "標為已讀",
     "markAllRead": "全部已讀",
+    "subscriptionSettled": {
+      "title": "訂閱相關會員狀態已更新",
+      "effective": "截至 {asOf}，實際會員為 {tier}。",
+      "unavailable": "通知詳情暫不可用。",
+      "situation": {
+        "none": "目前沒有有效訂閱。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "訂閱有效。",
+        "cancelling": "訂閱將於目前週期結束。",
+        "upgradePending": "訂閱升級待付款。",
+        "retrying": "訂閱付款正在重試。",
+        "unexpected": "訂閱狀態暫不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授權有效至 {expiresAt}。",
+        "subscription": "訂閱提供 {tier} 權益。",
+        "subscriptionUntil": "訂閱 {tier} 權益有效至 {expiresAt}。",
+        "enterprise": "合約 {tier} 權益有效至 {expiresAt}。",
+        "self_hosted": "部署權益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申請 {project} 的 Editor 權限",
       "roleUpgradeApproved": "{actor} 通過了你在 {project} 的 Editor 權限",

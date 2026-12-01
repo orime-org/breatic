@@ -5,6 +5,7 @@
  * A message the run hands a turn, and what the turn is told about its run
  * (inner#1717).
  */
+import type { AccountIdentity } from "@breatic/core";
 import type { ChatAttachedChip, ChatPendingItem, ChatSpaceContext } from "@breatic/shared";
 import type { QueueItem } from "@server/modules/chat-queue/chat-queue.service.js";
 
@@ -63,6 +64,10 @@ export interface TurnHooks {
    * anything: the rest of the run's opening stage. A throw ends the turn there.
    */
   beforeStream?: (turnIndex: number) => Promise<void>;
+  /** Admit every model step and actual tool call using the original account epoch. */
+  admit?: () => Promise<void>;
+  /** Fixed grant identity passed to save_image and imported remote pictures. */
+  accountIdentity?: AccountIdentity;
   /** Told how the turn ended, after its reply was written down or failed to be. */
   onEnded?: (ended: TurnEnded) => void;
   /** The account key row the paused segment ran on, which a resumed segment reads its key back by (inner#1953). */
