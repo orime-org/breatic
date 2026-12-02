@@ -409,11 +409,13 @@ describe("lip-sync seconds come from provider rejects (§13.3 时长上下限 ro
     expect(await refusal(f, fresh(f.body))).toMatchObject({ statusCode: 400, message: t("server.mini_tool.lipSyncDurationOutOfRange", { min: 5, max: 300 }) });
   });
 
-  it("LR02 answers 503 when the lip-sync model's rejects state no longest length", async () => {
+  // Design §13.3 duration limits row (user 2026-12-02): a model whose vendor states no length limit is not limited here;
+  // the vendor's own error reaches the user.
+  it("LR02 admits a lip-sync model whose rejects state no length limit", async () => {
     deploy(["WAVESPEED_API_KEY"], { [SYNC]: null });
     const f = await seed();
     speak(f, [[0, 0, 0]]);
-    expect(await refusal(f)).toMatchObject({ statusCode: 503 });
+    await admit(f);
   });
 
   it("LR03 refuses a used source range longer than the tracker's rejects allow, with the tracker's range", async () => {
