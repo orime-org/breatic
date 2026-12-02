@@ -6,9 +6,13 @@ Before changing any step of how a task runs in `handlers/dispatch.ts`, read the 
 
 ### No throw after the vendor has returned
 
-**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path and a rerun resumes from the provider ticket stored on the task row (a task from before provider, from `task_upstream_steps`) without resubmitting. For a model run the fact is `result.runDone` (`handlers/dispatch.ts`): after it is written the run's outputs are stored through `result.outputGrants` by ft_ and up_ instances (`handlers/aigc/store-outputs.ts`), the task sleeps until their completion messages wake it, and it is billed from `runDone`; a pickup that finds `runDone` never calls the runner again.
+**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path and a rerun resumes from the provider ticket stored on the task row (a task from before provider, from `task_upstream_steps`) without resubmitting. For a model run the vendor's answer is held with its output grants as `result.pendingRun` until every output's ft_ or up_ instance exists (`handlers/aigc/store-outputs.ts`), and only then turns into the fact `result.runDone` (`handlers/dispatch.ts`); the task sleeps until the instances' completion messages wake it and is billed from `runDone`. A pickup that finds `runDone` never calls the runner again; one that finds `pendingRun` settles it first (`settlePendingRun`): it becomes `runDone` unless an inline output's instance is missing, in which case its grants are voided and the run is sent once more. Every `pendingRun` write is a compare-and-set on the value the pickup holds, so a pickup that lost the handover writes nothing more.
 
 Check: does this failure fall before or after the vendor-returned fact is written?
+
+### An instance drains on SIGTSTP
+
+**`SIGTSTP` pauses every worker of the process and stops the completion pull, `/healthz` reports the drain as `drain`, and `SIGTERM` runs `createShutdown` (`shutdown.ts`) once per process: jobs still running at the 4 s deadline are put back to wait under the lock they hold, bounded by `shutdown_requeue_timeout_ms`, right before the exit (inner#2287).** A deploy stops one instance at a time without losing or stalling the jobs it runs. Every exit goes through `exitProcess` or `exitProcessAfter` in `sentry.ts`; the entry never calls `process.exit`.
 
 ### Waiting on upstream throws StillRunning
 
