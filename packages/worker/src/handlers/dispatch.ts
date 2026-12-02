@@ -1045,8 +1045,10 @@ export async function handOverReturned(returned: {
       ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone),
       grants: undefined,
       recordGrants: async (outputGrants) => {
-        handover.held = { runDone: fact.runDone, outputGrants };
-        await taskRepo.mergeResult(taskId, { pendingRun: handover.held });
+        const pendingRun: PendingRun = { runDone: fact.runDone, outputGrants };
+        await taskRepo.mergeResult(taskId, { pendingRun });
+        // Held only once written: a write that failed leaves nothing another pickup could have taken over.
+        handover.held = pendingRun;
       },
       inline: fact.inline,
     });
