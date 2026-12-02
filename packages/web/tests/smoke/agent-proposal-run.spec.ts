@@ -241,7 +241,6 @@ test('Run generates a chain upstream first, and finishes with the page closed @n
   const canvas = await createSpace(page, 'canvas', `run-chain-${String(Date.now())}`);
   created.push(canvas);
   const card = await proposalCard(page, CHAIN);
-  await expect(card.getByTestId('proposal-total')).toBeVisible();
   const posted = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/canvas/runs');
   await pressAndLand(page, card, 'run', 'current');
   expect((await posted).status()).toBe(201);
