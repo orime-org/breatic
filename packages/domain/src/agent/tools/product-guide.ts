@@ -964,8 +964,9 @@ export function renderProductGuide(): string {
       `one template has styles opens its styles when pointed at. ${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
       `${templateMenuLine("audio", "A sound node")} A template whose model this ` +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
-      "is not picked itself: pointing at it opens one more list, its styles, under headings with a small picture for each " +
-      `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
+      "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
+      `buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first) that filters the list, and a set with pictures ` +
+      `shows a small picture for each style, four to a row; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
       "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +

@@ -58,14 +58,14 @@ interface Excluded {
 }
 
 /**
- * Every style set's words (inner#1817): category headings and style names are the third level of the template
+ * Every style set's words (inner#1817): category buttons and style names are the third level of the template
  * menu, and a style's parts are the paragraph picking it writes into the prompt.
  */
 const STYLE_SET_WORDS: Readonly<Record<string, Described>> = Object.fromEntries(
   TEMPLATE_STYLE_SETS.flatMap((set) => [
     ...(set.categories ?? []).map((category) => [
       `canvas.template.styleSet.${set.id}.category.${category}`,
-      { described: /opens one more list, its styles, under headings/ },
+      { described: /a set with categories has a row of category buttons on top/ },
     ]),
     ...set.styles.flatMap((style) => [
       [templateStyleKey(set.id, style.id, "name"), { described: /opens one more list, its styles/ }],
