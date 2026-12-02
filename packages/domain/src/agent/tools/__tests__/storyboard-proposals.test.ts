@@ -36,7 +36,7 @@ afterAll(() => {
   restoreProcessEnv();
 });
 
-const KLING = "kling-v3.0-4k-text-to-video";
+const KLING = "kling-v4.0-text-to-video";
 
 /**
  * Runs a tool the way the SDK does.
@@ -77,7 +77,6 @@ describe("the model listing", () => {
     const line = renderGenerationModelsForModel(answer).split("\n").find((l) => l.includes(`(${KLING})`)) ?? "";
     expect(line).toMatch(/shots/);
     expect(line).toMatch(/at most 6 shots/);
-    expect(line).toMatch(/512 characters/);
   });
 
   it("tells a single-shot node's words go in the prompt", async () => {
@@ -103,8 +102,8 @@ describe("the model listing", () => {
   it("does not call the shot params unreachable", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" });
     const rendered = renderGenerationModelsForModel(answer);
-    expect(rendered).not.toMatch(/Nothing here reaches:[^\n]*multi_prompt/);
-    expect(rendered).not.toMatch(/multi_prompt: this panel draws no control/);
+    expect(rendered).not.toMatch(/Nothing here reaches:[^\n]*shots/);
+    expect(rendered).not.toMatch(/shots: this panel draws no control/);
   });
 });
 
@@ -152,19 +151,8 @@ describe("a multi-shot proposal", () => {
   });
 
   it("refuses the shot params written into params", () => {
-    const answer = checkProposal(alone({ prompt: undefined, shots: twoShots, params: { duration: 5, shot_type: "customize" } }));
+    const answer = checkProposal(alone({ prompt: undefined, shots: twoShots, params: { duration: 5, shots: "x" } }));
     expect(answer).toMatchObject({ ok: false, reason: expect.stringMatching(/set by the node's shots/) });
-  });
-
-  it("takes auto multi-shot as an ordinary param with a prompt", () => {
-    expect(
-      checkProposal(alone({ prompt: [{ text: "a boat, then the pond" }], params: { duration: 5, auto_shots: true } })),
-    ).toEqual({ ok: true });
-  });
-
-  it("refuses auto multi-shot beside shots, the two being different Shots choices", () => {
-    const answer = checkProposal(alone({ prompt: undefined, shots: twoShots, params: { duration: 5, auto_shots: true } }));
-    expect(answer).toMatchObject({ ok: false, reason: expect.stringMatching(/auto_shots.*shots/) });
   });
 
   it("refuses shots on a node that does not generate", () => {

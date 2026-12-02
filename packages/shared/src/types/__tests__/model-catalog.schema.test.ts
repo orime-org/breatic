@@ -420,26 +420,25 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
     expect(sanitizeModelCatalog(raw).image[0]?.params.seed?.fill).toBeUndefined();
   });
 
-  it("keeps the storyboard fill and a list field's character cap", () => {
-    // The storyboard control is drawn only for a param declaring this fill,
-    // and each shot's cap comes from the catalog, not from the code.
+  it("keeps the storyboard fill", () => {
+    // The storyboard control is drawn only for a param declaring this fill.
     const raw = catalog([
-      entry("kling", {
+      entry("seedance", {
         params: {
-          multi_prompt: {
+          shots: {
             description: "",
             type: "items",
             max_items: 6,
             fill: "storyboard",
-            fields: { prompt: { type: "text", max_chars: 512 }, duration: { values: [1, 2] } },
+            into_prompt: "Shot {n}: {prompt}",
+            fields: { prompt: { type: "text" }, duration: { values: [1, 2] } },
             default: null,
           },
         },
       }),
     ]);
-    const shots = sanitizeModelCatalog(raw).image[0]?.params.multi_prompt;
+    const shots = sanitizeModelCatalog(raw).image[0]?.params.shots;
     expect(shots?.fill).toBe("storyboard");
-    expect(shots?.fields?.prompt?.max_chars).toBe(512);
   });
 
   it("keeps a param's remote_source, which names the picker that fills it", () => {
@@ -487,11 +486,11 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
   it("keeps a param's English label, shape and list fields, and leaves its upstream name behind", () => {
     const fields = { prompt: { type: "text" }, duration: { values: [1, 2, 3], default: 2 } };
     const raw = catalog([
-      entry("kling", {
+      entry("seedance", {
         params: {
-          multi_prompt: {
+          shots: {
             description: "",
-            upstream: "multi_prompt",
+            upstream: "shot_prompts",
             label: "Storyboard",
             type: "items",
             max_items: 6,
@@ -503,8 +502,8 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
       }),
     ]);
     const params = sanitizeModelCatalog(raw).image[0]?.params;
-    expect(params?.multi_prompt).not.toHaveProperty("upstream");
-    expect(params?.multi_prompt).toMatchObject({
+    expect(params?.shots).not.toHaveProperty("upstream");
+    expect(params?.shots).toMatchObject({
       label: "Storyboard",
       type: "items",
       max_items: 6,
@@ -515,13 +514,13 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
 
   it("keeps how shots are written into the prompt, and leaves what a value is sent as upstream behind", () => {
     const raw = catalog([
-      entry("kling", {
+      entry("seedance", {
         params: {
-          auto_shots: {
+          camera_fixed: {
             description: "",
             values: [true, false],
-            upstream: "shot_type",
-            upstream_values: { true: "intelligence" },
+            upstream: "fixed_camera",
+            upstream_values: { true: "on" },
             default: false,
           },
           shots: { description: "", type: "items", into_prompt: "Shot {n}: {prompt}", default: null },
@@ -530,7 +529,7 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
       }),
     ]);
     const params = sanitizeModelCatalog(raw).image[0]?.params;
-    expect(params?.auto_shots).not.toHaveProperty("upstream_values");
+    expect(params?.camera_fixed).not.toHaveProperty("upstream_values");
     expect(params?.shots?.into_prompt).toBe("Shot {n}: {prompt}");
     expect(params?.broken?.into_prompt).toBeUndefined();
     expect(params?.broken?.values).toEqual(["a"]);

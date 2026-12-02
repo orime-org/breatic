@@ -8,7 +8,7 @@
  * run uses. A model declares, for each kind of material it takes that way, one
  * param filled from the pool (`fill: pool`) and what it accepts: most name
  * their picture list `images`, a few take `videos` and `audios` beside it,
- * and Kling O3 builds its `elements` out of the pictures. So the question a
+ * and a model may give its picture list a name of its own. So the question a
  * panel asks is not "what is the pool called" but "under which param does a
  * mentioned picture, clip or track travel, and how many of each fit".
  */

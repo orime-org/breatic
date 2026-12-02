@@ -39,6 +39,50 @@ function openCard(trigger: HTMLElement): void {
   });
 }
 
+describe('a press on an open preview\'s own trigger (inner#2037)', () => {
+  /**
+   * Render a picture preview over a pressable trigger and open it.
+   * @returns The trigger.
+   */
+  function openOverButton(): HTMLElement {
+    vi.useFakeTimers();
+    renderWithTooltips(
+      <div>
+        <HoverPreview kind='image' src='/pic.png'>
+          <button type='button' data-testid='trigger'>pick</button>
+        </HoverPreview>
+        <span data-testid='elsewhere'>elsewhere</span>
+      </div>,
+    );
+    const trigger = screen.getByTestId('trigger');
+    openCard(trigger);
+    // The layer starts listening for outside presses a tick after it mounts.
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    expect(screen.getByTestId('hover-preview-content')).toHaveAttribute('data-state', 'open');
+    return trigger;
+  }
+
+  it('keeps the card open when the press lands on its trigger, so picking under it does not close and reopen it', () => {
+    const trigger = openOverButton();
+
+    fireEvent.pointerDown(trigger, { pointerType: 'mouse', button: 0 });
+    fireEvent.pointerUp(trigger, { pointerType: 'mouse', button: 0 });
+    fireEvent.click(trigger);
+
+    expect(screen.getByTestId('hover-preview-content')).toHaveAttribute('data-state', 'open');
+  });
+
+  it('still closes the card on a press anywhere else', () => {
+    openOverButton();
+
+    fireEvent.pointerDown(screen.getByTestId('elsewhere'), { pointerType: 'mouse', button: 0 });
+
+    expect(screen.queryByTestId('hover-preview-content')).not.toBeInTheDocument();
+  });
+});
+
 describe('HoverPreview', () => {
   it('INV-4: HOVER_OPEN_DELAY_MS is 100 (same source as tooltip delayDuration)', () => {
     expect(HOVER_OPEN_DELAY_MS).toBe(100);

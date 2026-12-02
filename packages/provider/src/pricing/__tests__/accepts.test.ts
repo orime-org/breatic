@@ -26,7 +26,7 @@ function bound(prices: readonly number[] = [300, 100, 200], configured: readonly
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_KEY" },
+        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" },
         sandbase: { kind: "sandbase", base_url: "https://s.example", key_env: "SANDBASE_API_KEY" },
       },
       media: {
@@ -182,7 +182,7 @@ describe("estimates skip an upstream that cannot take the run", () => {
 
 describe("planRoute with input limits", () => {
   const wavespeed: Candidate = { upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" };
-  const fal: Candidate = { upstream: "fal", weight: 2, configured: true, envVar: "FAL_KEY", unsupported: { param: "duration", value: 15 } };
+  const fal: Candidate = { upstream: "fal", weight: 2, configured: true, envVar: "FAL_API_KEY", unsupported: { param: "duration", value: 15 } };
 
   it("skips an upstream that cannot take the run and says which param and value", () => {
     const plan = planRoute("m", { mode: "default" }, [fal, wavespeed]);
@@ -208,7 +208,7 @@ function limited(configured: readonly boolean[] = [true, true]): ReturnType<type
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_KEY" },
+        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" },
       },
       media: {
         models: {
@@ -292,7 +292,7 @@ describe("an upstream's own input limits (rejects)", () => {
       config: {
         upstreams: {
           wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-          fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_KEY" },
+          fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" },
         },
         media: {
           models: {
@@ -379,7 +379,7 @@ describe("an upstream's own input limits (rejects)", () => {
       config: {
         upstreams: {
           wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-          fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_KEY" },
+          fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" },
         },
         media: {
           models: {
@@ -440,7 +440,7 @@ describe("an upstream's own input limits (rejects)", () => {
   it("refuses a configuration whose condition is not JSONata, naming model, upstream and the condition", () => {
     const bad = (): unknown => createProvider({
       config: {
-        upstreams: { fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_KEY" } },
+        upstreams: { fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" } },
         media: { models: { m: { upstreams: [{ upstream: "fal", weight: 2, model_id: "m", output_field: "video", rejects: [{ when: "$length(", reason: "broken" }], pricing: pricing(1) }] } } },
       },
       keyOf: () => "k",
@@ -467,7 +467,7 @@ describe("a model vendor's own input limits (model-level rejects)", () => {
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_KEY" },
+        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" },
       },
       media: {
         models: {

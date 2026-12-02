@@ -287,7 +287,6 @@
         "prompt": "文字",
         "negative_prompt": "反向提示詞",
         "lyrics": "歌詞",
-        "multi_prompt": "分鏡提示詞",
         "video": "影片",
         "audio": "音訊"
       }
@@ -759,7 +758,7 @@
       "imageParams": "參數",
       "videoParams": "參數",
       "videoPromptPlaceholder": "描述你想生成的影片，@ 引用參考",
-      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} other {參考素材}} —— 先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
+      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} imageOrVideo {一張參考圖或一段參考影片} other {參考素材}} —— 先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
       "firstFrame": "首幀",
       "firstFrameTip": "挑一張圖作為影片的第一幀",
       "removeFirstFrame": "移除首幀",
@@ -881,8 +880,8 @@
         "duration": "時長",
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
-        "character_orientation": "朝向依據",
         "keep_original_sound": "保留原聲",
+        "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
         "double_output": "生成兩版",
@@ -918,21 +917,19 @@
         "pronunciation": "讀作"
       },
       "storyboard": {
+        "shots": "鏡頭",
         "shot": "鏡頭 {n, number}",
         "removeShot": "刪除",
         "addShot": "新增鏡頭",
         "shotPlaceholder": "描述這個鏡頭，@ 引用參考",
         "shotCapReached": "最多 {max, number} 個鏡頭",
         "noSecondToSpare": "加長總時長才能再加鏡頭",
-        "single": "單鏡頭",
-        "multi": "多鏡頭",
-        "multiHint": "逐個鏡頭自己寫",
-        "auto": "自動多鏡頭",
-        "autoHint": "由模型自行拆分鏡頭"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "逐個鏡頭自己寫"
       },
       "refuseStoryboardShotEmpty": "鏡頭 {shot, number} 沒有內容",
       "refuseStoryboardTooMany": "最多 {limit, number} 個鏡頭",
-      "refuseStoryboardShotTooLong": "鏡頭 {shot, number} 超過 {limit, number} 字上限",
       "refuseStoryboardDurationMismatch": "鏡頭時長合計 {shots, number} 秒，影片時長 {total, number} 秒",
       "style": "風格",
       "styleTip": "從 Canvas 選最多 3 張圖作為風格參考",
@@ -961,11 +958,8 @@
       "integerBlank": "留空為自動",
       "ownKeyLabel": "你的 key",
       "studioKeyLabel": "Studio 的 key",
-      "alsoCredits": "點數",
       "usesOwnKey": "用你的 key，不扣點數",
       "usesStudioKey": "用 Studio 的 key，不扣點數",
-      "usesOwnKeyDescribing": "用你的 key；描述元素用點數",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用點數",
       "usesOwnKeyProcessing": "用你的 key；處理影片用點數",
       "usesStudioKeyProcessing": "用 Studio 的 key；處理影片用點數"
     },
@@ -3443,6 +3437,9 @@
       "exit": "結束全螢幕",
       "inProgress": "正在全螢幕編輯",
       "readOnly": "唯讀"
+    },
+    "resultStrip": {
+      "split": "拆成 {count} 個獨立節點"
     },
     "toolsBar": {
       "more": "更多"

@@ -16,7 +16,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
-import type { Voice } from '@breatic/shared';
+import type { OutputCount, Voice } from '@breatic/shared';
 
 import { voicesApi } from '@web/data/api/voices';
 import { firstVoiceKey, firstVoiceQuery } from '@web/spaces/canvas/generate/first-voice-query';
@@ -28,6 +28,7 @@ import {
   removeEdge,
   setNodeMode,
   setNodeModel,
+  setNodeOutputCount,
   setNodeParams,
 } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
@@ -403,6 +404,10 @@ function AudioGeneratePanelBody({
     },
     [projectId, spaceId, nodeId, freshVm, freshContent],
   );
+  const onChangeOutputCount = React.useCallback(
+    (count: OutputCount): void => setNodeOutputCount(projectId, spaceId, nodeId, count),
+    [projectId, spaceId, nodeId],
+  );
 
   const onVoicePick = React.useCallback(
     (voice: Voice) => {
@@ -490,7 +495,7 @@ function AudioGeneratePanelBody({
   // The run as the click sends it: a model taking no prompt with these settings sends none, whatever the box
   // last held, and the lyrics go while the lyrics box is on the panel. Priced, and asked why no upstream here takes it (#1521), for the button and the click.
   const estimateInput = audioEstimateInput({ ...vm, params }, slots, vm.promptRequired ? extractPromptText(promptText) : '', lyrics ? lyricsText : undefined);
-  const { creditText, creditDetail, creditAlso, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   const onExecute = React.useCallback((): void => {
     // Every execute-critical value is read synchronously here, never from a
     // render closure that batching and live collaboration make stale.
@@ -569,6 +574,7 @@ function AudioGeneratePanelBody({
           params: fresh.params,
           // The same mode the view model above was built for.
           generation: { mode, declared: modelEntry.params },
+          outputCount: fresh.outputCount,
           promptText: freshPrompt,
           // Read off the same fresh view model the gate judged, so the payload
           // can only ever carry the pick that passed it.
@@ -747,7 +753,6 @@ function AudioGeneratePanelBody({
       currentModel={vm.modelEntry}
       creditText={creditText}
       creditDetail={creditDetail}
-      creditAlso={creditAlso}
       modelTakesPrompt={vm.takesPrompt}
       promptShown={vm.promptRequired}
       mode={mode}
@@ -801,6 +806,8 @@ function AudioGeneratePanelBody({
       onChangeParams={onChangeParams}
       onExit={closeActivePanel}
       onOpenPromptFullscreen={(shownBox === 'lyrics' ? shownLyricsFragment : vm.promptRequired && fragment) ? openPromptFullscreen : undefined}
+      outputCount={vm.outputCount}
+      onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />
   );

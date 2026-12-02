@@ -45,7 +45,7 @@ function config(): ProviderConfigInput {
   return {
     upstreams: {
       wavespeed: { kind: "wavespeed", base_url: `${fakes.wavespeed.url}/api/v3`, key_env: "WAVESPEED_API_KEY" },
-      fal: { kind: "fal", base_url: fakes.fal.url, billing_url: `${fakes.fal.url}/v1`, key_env: "FAL_KEY" },
+      fal: { kind: "fal", base_url: fakes.fal.url, billing_url: `${fakes.fal.url}/v1`, key_env: "FAL_API_KEY" },
       sandbase: { kind: "sandbase", base_url: `${fakes.sandbase.url}/v1`, key_env: "SANDBASE_API_KEY" },
       openrouter: { kind: "openrouter", base_url: `${fakes.openrouter.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
     },
@@ -58,7 +58,7 @@ function config(): ProviderConfigInput {
  * @returns The provider, its check and the spy, cleared of whatever building it read.
  */
 function started(): { provider: Provider; checkKey: (upstream: string, key: string) => Promise<Checked>; deploymentKeys: ReturnType<typeof deploymentKeyOf> } {
-  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", FAL_KEY: "dep-fal", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" });
+  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", FAL_API_KEY: "dep-fal", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" });
   const provider = createProvider({ config: config(), keyOf: deploymentKeys, llmMaxRetries: 0, cleanText: (t) => t });
   deploymentKeys.mockClear();
   const check = (provider as unknown as { checkKey?: unknown }).checkKey;

@@ -8,7 +8,8 @@
  */
 
 import type { ModelEntry } from '@breatic/shared';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CameraAngleSphereProps } from '@web/spaces/canvas/generate/camera-angle-sphere-props';

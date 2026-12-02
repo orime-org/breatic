@@ -18,11 +18,11 @@ import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breati
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { cellStep, RESULT_STEP } from "@worker/handlers/result-step.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
 import { REWRITE_MODEL, rewrittenPrompt, REWRITTEN_MODELS, type RewriteBilled } from "@worker/handlers/prompt-rewrite.js";
-import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
 
 /** A model run a task asks for. */
 export interface ModelTask {
@@ -47,12 +47,19 @@ export interface ModelTask {
   keyId?: string | null;
   /** The account key row of a language-model step inside the run (`tasks.llm_key_id`); null or absent on ours. */
   llmKeyId?: string | null;
+  /**
+   * The cell of a generation asking for several results (inner#2037): its ticket and send mark live on that cell's
+   * result step, and it opens under a key of its own. Absent for a run of one result.
+   */
+  cell?: number;
+  /** The cell's attempts so far, counted on its result step; none yet when absent. */
+  cellAttempts?: number;
   /** The tasks job the run belongs to: a synchronous send goes to its own provider-sync job while it waits (inner#2160). */
   sync?: SyncParent;
 }
 
 /** Fields a task carries in its params that are not the model's. */
-const TASK_FIELDS = ["node_ids", "project_id", "model", "route"] as const;
+const TASK_FIELDS = ["node_ids", "project_id", "model", "route", "output_count"] as const;
 
 let runner: { built: MediaRunner; on: unknown } | undefined;
 
@@ -94,9 +101,9 @@ async function legacyRows(taskId: string): Promise<LegacyRows> {
   const task = await taskService.getByIdInternal(taskId);
   const steps: LegacyStep[] = [];
   for (const step of await upstreamStepRepo.listSteps(taskId)) {
-    // A container job is driven by its own executor, never by a model run.
-    if (step.kind === "container_job") continue;
-    const { id: _id, ...rest } = step;
+    // A container job is driven by its own executor, never by a model run; a result step is a cell of this task.
+    if (step.kind === "container_job" || step.output.type === RESULT_STEP) continue;
+    const { id: _id, itemIndex: _itemIndex, ...rest } = step;
     steps.push({ ...rest, kind: step.kind });
   }
   return { providerTaskId: task?.providerTaskId ?? null, steps };
@@ -116,11 +123,11 @@ function generationSent(legacy: LegacyRows): boolean {
  * Run a model task through provider, one pickup at a time.
  * @param task - The task.
  * @returns What the run made, its costs and the upstream that served it.
- * @throws {StillRunning} When the run is running upstream, or no reading place is free for a description.
+ * @throws {StillRunning} When the run is running upstream.
  * @throws {MediaRunFailed} When provider answered the run failed.
  * @throws {DeadlinePassed} When the deadline passed before a step could be sent, or cut a call.
  * @throws {AccountKeyFailure} `account_key_missing` when the media key row was replaced or deleted, or the language-model
- *   row was and a step (the prompt rewrite or a description) asks for its key; nothing is sent, and our keys are never
+ *   row was and the prompt rewrite asks for its key; nothing is sent, and our keys are never
  *   used instead.
  * @throws {Error} When the model is not in the catalog, a text param is longer than its cap or shorter than its least
  *   length once cleaned, or the task's route is not one `routeSchema` accepts.
@@ -134,7 +141,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   const route: Route = task.params.route === undefined ? { mode: "default" } : routeSchema.parse(task.params.route);
   const studioId = task.projectId === undefined ? null : await assetService.resolveOwnerStudioId(task.projectId);
   // Read before anything is sent: a media key row replaced or deleted since submit ends the run here. The language-model
-  // row serves only the prompt rewrite and the description step, so one gone ends the run only when a step asks for it.
+  // row serves only the prompt rewrite, so one gone ends the run only when the rewrite asks for it.
   const media = task.keyId == null ? null : await keysById(task.keyId);
   const llm = task.llmKeyId == null ? null : await keysWhenAsked(task.llmKeyId);
 
@@ -154,6 +161,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
 
   const run: MediaRun = {
     taskId: task.taskId,
+    ...(task.cell !== undefined && { idempotencyKey: `${task.taskId}:cell-${task.cell}` }),
     studioId,
     model: entry.name,
     displayName: declared.display_name ?? declared.name,
@@ -163,17 +171,15 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     outputCount: task.outputCount,
     lastAttempt: task.lastAttempt,
     ...(media !== null && { keys: media.keys }),
-    ...(llm !== null && { llmKeys: llm.keys }),
     // A clone lives on the upstream account the key belongs to, so the key row names it: a replaced key starts afresh.
     cloneOwner: task.keyId ?? "deployment",
   };
   const deps: MediaRunDeps = {
     runner: mediaRunner(),
-    tickets: taskRepo,
+    tickets: task.cell === undefined ? taskRepo : await cellTickets(task.taskId, task.cell),
     clones: upstreamCloneRepo,
     sourceOf,
     legacy: legacyRows,
-    readingPlace: withUnderstandSlot,
     pollIntervalMs: getWorkerConfig().poll_interval,
     ...(task.sync !== undefined && {
       syncPlace: syncPlaceFor(task.sync, {
@@ -189,10 +195,50 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
         cloneOwner: run.cloneOwner,
         keyId: task.keyId ?? null,
         llmKeyId: task.llmKeyId ?? null,
+        // A cell's child reads and writes the cell's result step.
+        ...(task.cell !== undefined && { cell: { index: task.cell, attempt: task.cellAttempts ?? 0 } }),
       }),
     }),
   };
   return runMedia(run, deps);
+}
+
+/**
+ * The ticket store of one cell of a several-result generation (inner#2037): its result step, never the task row.
+ * @param taskId - The task.
+ * @param cell - The cell, its result step's position.
+ * @returns The store.
+ * @throws {Error} When the task has no result step at that position.
+ */
+export async function cellTickets(taskId: string, cell: number): Promise<MediaRunDeps["tickets"]> {
+  const step = await cellStep(taskId, cell);
+  if (step === undefined) throw new Error(`task ${taskId} has no result step ${cell}`);
+  return stepTickets(taskId, step.id);
+}
+
+/**
+ * The ticket store on one result step the caller has already read.
+ * @param taskId - The task.
+ * @param stepId - The result step.
+ * @returns The store; each call fails once the task no longer owns the step.
+ */
+export function stepTickets(taskId: string, stepId: string): MediaRunDeps["tickets"] {
+  /**
+   * Fail a call on a step the task no longer owns.
+   * @throws {Error} Always.
+   */
+  const gone = (): never => {
+    throw new Error(`task ${taskId} no longer owns result step ${stepId}`);
+  };
+  return {
+    getProviderTicket: async () => (await upstreamStepRepo.getStepTicket(taskId, stepId)) ?? gone(),
+    storeTicket: async (_id, ticket) => (await upstreamStepRepo.storeStepTicket(taskId, stepId, ticket)) ?? gone(),
+    // The mark goes into the output alone: a result step's status says how its cell ended.
+    markSending: () => upstreamStepRepo.mergeStepOutput(taskId, stepId, { providerSendingAt: new Date().toISOString() }),
+    clearSending: async () => {
+      if (!await upstreamStepRepo.setStepSending(taskId, stepId, null)) gone();
+    },
+  };
 }
 
 /**
@@ -227,10 +273,14 @@ async function recordRewrite(task: ModelTask, keyId: string, billed: RewriteBill
  * What a task's run cost when the task ends on a throw: what its ticket holds and a lookup for every step an upstream
  * accepted. A task holding no ticket cost nothing here.
  * @param taskId - The task.
+ * @param cell - The cell of a generation asking for several results (inner#2037), whose own result step holds its
+ *   ticket; the task row's ticket when absent.
  * @returns The costs.
+ * @throws {Error} When the task has no result step for that cell.
  */
-export async function abandonedCosts(taskId: string): Promise<Cost[]> {
-  const { ticket } = await taskRepo.getProviderTicket(taskId);
+export async function abandonedCosts(taskId: string, cell?: number): Promise<Cost[]> {
+  const tickets = cell === undefined ? taskRepo : await cellTickets(taskId, cell);
+  const { ticket } = await tickets.getProviderTicket(taskId);
   return ticket === null ? [] : mediaRunner().abandon(ticket).costs;
 }
 

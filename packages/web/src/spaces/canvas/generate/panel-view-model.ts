@@ -8,6 +8,8 @@
  * all unit-testable without React / Yjs / react-query.
  */
 
+import type { OutputCount } from '@breatic/shared';
+import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import type { MissingSource, ModelEntry } from '@breatic/shared';
 
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
@@ -46,6 +48,8 @@ const EMPTY_SOURCE_IDS: ReadonlySet<string> = new Set();
 
 /** The render inputs the Generate panel needs, derived from live node data. */
 export interface GeneratePanelViewModel {
+  /** How many results the next run asks for (inner#2037). */
+  outputCount: OutputCount;
   /** Catalog image models offered by the picker. */
   models: ModelEntry[];
   /** Effective model id (stored, else the catalog default). */
@@ -210,6 +214,7 @@ export function buildGeneratePanelViewModel(input: {
     : NO_MENTION_TOKENS;
 
   return {
+    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),
     models,
     model,
     params,

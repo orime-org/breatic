@@ -289,8 +289,8 @@ describe("a legacy step's inline cost", () => {
     });
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const r = runner(fee === 0 ? {} : { ws_a: fee });
@@ -495,7 +495,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
   function resellers(falFirst: boolean, fees: Fees = {}): ProviderConfigInput {
     return {
       upstreams: withFees({
-        fal: { kind: "fal", base_url: a.url, billing_url: `${a.url}/v1`, key_env: "FAL_KEY" },
+        fal: { kind: "fal", base_url: a.url, billing_url: `${a.url}/v1`, key_env: "FAL_API_KEY" },
         // A completed run without outputs fails at the next poll, so the property reaches that ending too.
         sandbase: { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 1 },
       }, fees),
@@ -694,7 +694,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           if (next === "unknown") return { status: 404, body: { error: "task not found" } };
           return { status: 200, body: { id: cost[1], settled: next === "settled", currency: "USD", cost: String(usdOf(cost[1]!)) } };
         });
-        const keys: Record<string, string> = { FAL_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
+        const keys: Record<string, string> = { FAL_API_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
         const p = createProvider({ config: resellers(s.falFirst, s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
         const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
         const reached: Cost[] = [];
@@ -766,7 +766,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
     vi.spyOn(Math, "random").mockReturnValue(0);
     const refuse = (): Reply => ({ status, raw: "{\"error\":\"insufficient bal", contentType: "application/json", headers: named ? { "x-task-id": "t1", "x-request-id": "t1" } : undefined, cut: true });
     (first === "fal" ? a : b).answer(({ method }) => (method === "POST" ? refuse() : undefined));
-    const keys: Record<string, string> = { FAL_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
+    const keys: Record<string, string> = { FAL_API_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
     const p = createProvider({ config: resellers(first === "fal"), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
     const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
     const planned = expectState(await r.plan("song", song, DEFAULT, options), "send");
@@ -1043,8 +1043,8 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     a.answer(tripoUpstream("failed"));
     const legacy = {
       steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
       ],
     };
     const r = runner();
@@ -1060,8 +1060,8 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     a.answer(tripoUpstream("refused"));
     const legacy = {
       steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
       ],
     };
     const r = runner();

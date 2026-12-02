@@ -8,7 +8,7 @@ import { planRoute, type Candidate } from "../route.js";
 
 const official: Candidate = { upstream: "kling", weight: 0, configured: true, envVar: "KLING_ACCESS_KEY", estimate: { usd: 0.5, atLeast: false } };
 const wavespeed: Candidate = { upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY", estimate: { usd: 0.4, atLeast: false } };
-const fal: Candidate = { upstream: "fal", weight: 2, configured: true, envVar: "FAL_KEY", estimate: { usd: 0.45, atLeast: false } };
+const fal: Candidate = { upstream: "fal", weight: 2, configured: true, envVar: "FAL_API_KEY", estimate: { usd: 0.45, atLeast: false } };
 
 describe("planRoute — default", () => {
   it("orders configured upstreams by weight, lowest first", () => {
@@ -31,7 +31,7 @@ describe("planRoute — default", () => {
     expect((error as NoUpstreamAvailable).reasons).toEqual([
       { upstream: "kling", kind: "missing_key", envVar: "KLING_ACCESS_KEY" },
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
-      { upstream: "fal", kind: "missing_key", envVar: "FAL_KEY" },
+      { upstream: "fal", kind: "missing_key", envVar: "FAL_API_KEY" },
     ]);
   });
 
@@ -64,7 +64,7 @@ describe("planRoute — explicit upstream", () => {
   it("throws NoUpstreamAvailable naming the env var when the named upstream has no key", () => {
     const error = captured(() => planRoute("m", { mode: "upstream", upstream: "fal" }, [official, { ...fal, configured: false }]));
     expect(error).toBeInstanceOf(NoUpstreamAvailable);
-    expect((error as NoUpstreamAvailable).reasons).toEqual([{ upstream: "fal", kind: "missing_key", envVar: "FAL_KEY" }]);
+    expect((error as NoUpstreamAvailable).reasons).toEqual([{ upstream: "fal", kind: "missing_key", envVar: "FAL_API_KEY" }]);
   });
 
   it("property: the plan never holds any upstream but the named one", () => {

@@ -133,6 +133,8 @@ const BASE = {
   onExit: (): void => {},
   catalogModels: [],
   onPickTemplate: (): void => {},
+  outputCount: undefined,
+  onChangeOutputCount: (): void => {},
   onExecute: (): void => {},
 };
 

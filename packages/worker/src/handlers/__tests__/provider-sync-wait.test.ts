@@ -21,7 +21,7 @@ import { costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, acc
 import type { MediaAnswer, MediaTicket } from "@breatic/provider/media";
 
 import { keyFailureStored, MediaRunFailed } from "@worker/handlers/media-run.js";
-import { syncPlaceFor, type ProviderSyncJobData, type SyncOutcome, type SyncQueue } from "@worker/handlers/provider-sync-wait.js";
+import { SyncChildAdded, syncPlaceFor, type ProviderSyncJobData, type SyncOutcome, type SyncQueue } from "@worker/handlers/provider-sync-wait.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 const TICKET = { version: 4, phase: "send", steps: [] } as unknown as MediaTicket;
@@ -265,5 +265,36 @@ describe("a tasks job woken by its child", () => {
     p.failures[CHILD_KEY] = "an earlier failure";
 
     await expect(placeOf(p, queueOf())(TICKET)).rejects.toBeInstanceOf(StillRunning);
+  });
+});
+
+describe("one cell's synchronous send in a run asking for several results (inner#2037)", () => {
+  const CELL = { ...CHILD, cell: { index: 2, attempt: 1 } };
+  const CELL_ID = "provider-sync-task-1-c2-4-1";
+
+  it("adds its child under an id naming the cell and the cell's own attempt, and leaves the wait to the cells run", async () => {
+    const p = parent();
+    const q = queueOf();
+    (p.job as { attemptsMade: number }).attemptsMade = 5;
+
+    const error = await placeOf(p, q, CELL)(TICKET).then(() => undefined, (e: unknown) => e);
+
+    expect(error).toBeInstanceOf(SyncChildAdded);
+    expect(q.added).toHaveLength(1);
+    expect(q.added[0]!.opts).toMatchObject({ jobId: CELL_ID, parent: { id: "job-1", queue: "bull:tasks" }, ignoreDependencyOnFailure: true, attempts: 1 });
+    expect(q.added[0]!.data).toMatchObject({ cell: { index: 2, attempt: 1 }, version: 4, parentJobId: "job-1" });
+    // The cells run waits once every cell's child is added.
+    expect(p.wait).not.toHaveBeenCalled();
+  });
+
+  it("reads its own child's outcome, never another cell's", async () => {
+    const p = parent();
+    const next: MediaAnswer = { state: "running", ticket: { version: 5, phase: "running" } as unknown as MediaTicket, askAgainAt: 1, clones: [], retiredClones: [], warnings: [] };
+    p.values["bull:provider-sync:provider-sync-task-1-c3-4-1"] = { state: "failed", message: "another cell's", costs: [] };
+    p.values[`bull:provider-sync:${CELL_ID}`] = { state: "answer", answer: next };
+    const q = queueOf();
+
+    await expect(placeOf(p, q, CELL)(TICKET)).resolves.toEqual(next);
+    expect(q.added).toHaveLength(0);
   });
 });

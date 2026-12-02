@@ -29,7 +29,7 @@ const MIDJOURNEY = {
   availability: {
     upstreams: [
       { upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' },
-      { upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_KEY' },
+      { upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_API_KEY' },
     ],
   },
   pricing_rules: {
@@ -132,6 +132,6 @@ describe('useRunAnswer — one answer for both (#1521)', () => {
     } as unknown as ModelEntry;
     const { result } = renderHook(() => useRunAnswer(capped, { params: {}, prompt: 'abc' }, 1));
 
-    await waitFor(() => expect(result.current).toEqual({ estimate: { credits: 10, bound: 'exact' }, refusal: undefined, describes: false }));
+    await waitFor(() => expect(result.current).toEqual({ estimate: { credits: 10, bound: 'exact' }, refusal: undefined }));
   });
 });

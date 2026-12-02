@@ -8,16 +8,19 @@
  * job hash holds, so a tasks job that went back to the delayed queue earlier (a running-task gate, an upstream still
  * running) must still wake as soon as its child ends.
  *
+ * A run asking for several results (inner#2037) adds one child per cell and waits on them all at once, waking when
+ * the last one ends.
+ *
  * Not here: the child's send and the vendor-returned step, which the worker unit tests drive with fakes.
  */
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
-import { DelayedError, type Job, type Worker } from "bullmq";
+import { DelayedError, WaitingChildrenError, type Job, type Worker } from "bullmq";
 import { createQueue, createWorker, getQueueRedis, initCore } from "@breatic/core";
 import type { MediaAnswer } from "@breatic/provider/media";
 
-import { syncPlaceFor, type ProviderSyncJobData, type SyncOutcome } from "@worker/handlers/provider-sync-wait.js";
+import { SyncChildAdded, syncPlaceFor, type ProviderSyncJobData, type SyncOutcome } from "@worker/handlers/provider-sync-wait.js";
 
 try {
   initCore(process.env);
@@ -91,13 +94,28 @@ const runs = new Map<string, number>();
 // The child answers after a moment, so the tasks job is certainly waiting on it.
 workers.push(createWorker<ProviderSyncJobData>(SYNC, async (job): Promise<SyncOutcome> => {
   runs.set(job.data.task.taskId, (runs.get(job.data.task.taskId) ?? 0) + 1);
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  ended.set(`child:${job.data.task.taskId}`, Date.now());
+  // A later cell answers later, so the tasks job is still waiting on it when the first one ends.
+  await new Promise((resolve) => setTimeout(resolve, 200 + (job.data.cell?.index ?? 0) * 600));
+  ended.set(job.data.cell === undefined ? `child:${job.data.task.taskId}` : `child:${job.data.task.taskId}:${job.data.cell.index}`, Date.now());
   return { state: "answer", answer: NEXT };
 }));
 
-workers.push(createWorker<{ taskId: string; delayFirst: boolean; delayed?: boolean; outcome?: unknown }>(TASKS, async (job: Job, token?: string) => {
-  const data = job.data as { taskId: string; delayFirst: boolean; delayed?: boolean };
+/** How many pickups each tasks job had, by task. */
+const pickups = new Map<string, number>();
+
+workers.push(createWorker<{ taskId: string; delayFirst: boolean; delayed?: boolean; cells?: number }>(TASKS, async (job: Job, token?: string) => {
+  const data = job.data as { taskId: string; delayFirst: boolean; delayed?: boolean; cells?: number };
+  pickups.set(data.taskId, (pickups.get(data.taskId) ?? 0) + 1);
+  if (data.cells !== undefined) {
+    // As the cells run does: every cell's child is added, then the job waits once.
+    const sends = await Promise.allSettled(Array.from({ length: data.cells }, (_, index) =>
+      syncPlaceFor({ job, token: token! }, { ...CHILD, taskId: data.taskId, cell: { index, attempt: 0 } }, () => sync)({ version: 4, phase: "send", steps: [] })));
+    if (sends.some((send) => send.status === "rejected" && send.reason instanceof SyncChildAdded)) {
+      if (await job.moveToWaitingChildren(token!)) throw new WaitingChildrenError();
+    }
+    ended.set(`parent:${data.taskId}`, Date.now());
+    return sends.map((send) => (send.status === "fulfilled" ? send.value : String(send.reason)));
+  }
   if (data.delayFirst && data.delayed !== true) {
     // As dispatch answers a StillRunning: back to the delayed queue, no attempt spent.
     await job.updateData({ ...data, delayed: true });
@@ -110,6 +128,20 @@ workers.push(createWorker<{ taskId: string; delayFirst: boolean; delayed?: boole
   return answer;
 }));
 
+/**
+ * A tasks job once BullMQ has stored it as completed: the processor marks its end before it returns, and the job is
+ * moved to completed, with its return value, only after that.
+ * @param id - The job's id.
+ * @returns The completed job.
+ */
+async function completedJob(id: string): Promise<Job> {
+  return vi.waitFor(async () => {
+    const job = await tasks.getJob(id);
+    if (job === undefined || !(await job.isCompleted())) throw new Error(`job ${id} is not completed yet`);
+    return job;
+  }, { timeout: 10_000, interval: 50 });
+}
+
 describe("a tasks job waiting on its provider-sync child", () => {
   it("adds its child, waits for it holding no place, and reads its outcome on the pickup the child's completion brings", async () => {
     const job = await tasks.add("run", { taskId: `fresh-${RUN}`, delayFirst: false });
@@ -118,11 +150,10 @@ describe("a tasks job waiting on its provider-sync child", () => {
     const parentEnd = await endedAt(`parent:fresh-${RUN}`, 10_000);
 
     expect(parentEnd - childEnd).toBeLessThan(1_000);
-    const done = await tasks.getJob(job.id!);
-    expect(await done?.getState()).toBe("completed");
-    expect(done?.returnvalue).toEqual(NEXT);
+    const done = await completedJob(job.id!);
+    expect(done.returnvalue).toEqual(NEXT);
     // One child for the one ticket version and attempt.
-    expect(Object.keys(await done!.getChildrenValues())).toEqual([`bull:${SYNC}:provider-sync-fresh-${RUN}-4-0`]);
+    expect(Object.keys(await done.getChildrenValues())).toEqual([`bull:${SYNC}:provider-sync-fresh-${RUN}-4-0`]);
   });
 
   it("still wakes as soon as its child ends after it went back to the delayed queue earlier", async () => {
@@ -139,15 +170,39 @@ describe("a tasks job waiting on its provider-sync child", () => {
 
   it("sends once when the same child is added again after it ended", async () => {
     const taskId = `again-${RUN}`;
-    await tasks.add("run", { taskId, delayFirst: false });
+    const added = await tasks.add("run", { taskId, delayFirst: false });
     await endedAt(`parent:${taskId}`, 10_000);
 
     // A pickup that read no outcome adds the child again, under the id it was given before.
-    const parent = (await tasks.getJobs(["completed"])).find((j) => (j.data as { taskId: string }).taskId === taskId)!;
+    const parent = await completedJob(added.id!);
     const jobId = `provider-sync-${taskId}-4-0`;
     await sync.add(SYNC, { ...CHILD, taskId, version: 4, parentJobId: parent.id!, task: { taskId } }, { jobId });
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     expect(runs.get(taskId)).toBe(1);
+  });
+});
+
+describe("a run asking for several results, one provider-sync child per cell", () => {
+  it("adds every cell's child, waits once, and wakes when the last one ends to read each cell's own outcome", async () => {
+    const taskId = `cells-${RUN}`;
+    const job = await tasks.add("run", { taskId, delayFirst: false, cells: 2 });
+
+    const firstEnd = await endedAt(`child:${taskId}:0`, 10_000);
+    const lastEnd = await endedAt(`child:${taskId}:1`, 10_000);
+    const parentEnd = await endedAt(`parent:${taskId}`, 10_000);
+
+    // Not woken by the first child: only once both ended, and then at once.
+    expect(lastEnd - firstEnd).toBeGreaterThan(300);
+    expect(parentEnd).toBeGreaterThanOrEqual(lastEnd);
+    expect(parentEnd - lastEnd).toBeLessThan(1_000);
+    expect(pickups.get(taskId)).toBe(2);
+    const done = await completedJob(job.id!);
+    expect(done.returnvalue).toEqual([NEXT, NEXT]);
+    expect(Object.keys(await done.getChildrenValues()).sort()).toEqual([
+      `bull:${SYNC}:provider-sync-${taskId}-c0-4-0`,
+      `bull:${SYNC}:provider-sync-${taskId}-c1-4-0`,
+    ]);
+    expect(runs.get(taskId)).toBe(2);
   });
 });

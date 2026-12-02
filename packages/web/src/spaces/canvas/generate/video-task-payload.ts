@@ -29,6 +29,8 @@ const VIDEO_TASK_TYPE = 'video';
 export interface VideoTaskInput {
   /** The mode the run is in and the model's declared params (`buildOverwriteTaskPayload`). */
   generation: OverwriteTaskInput['generation'];
+  /** How many results the run asks for (inner#2037); one when absent. */
+  outputCount?: number;
   /** Node being generated (the overwrite target). */
   nodeId: string;
   projectId: string;
@@ -39,10 +41,9 @@ export interface VideoTaskInput {
   params: Record<string, unknown>;
   /**
    * Plain-text prompt (extracted from the rich-text prompt), or the shots
-   * written into one prompt on Multi-shot; undefined when the shots
-   * go out in a field of their own and stand in for it.
+   * written into one prompt on Multi-shot.
    */
-  promptText: string | undefined;
+  promptText: string;
   /**
    * The slots the toolbar draws for this model in this mode — the source
    * fields that are built. Picks in any other slot stay on the node, where a
@@ -57,8 +58,6 @@ export interface VideoTaskInput {
    * model takes no pool, or when nothing is mentioned.
    */
   poolParams: Readonly<Record<string, readonly string[]>>;
-  /** What Multi-shot adds, as `storyboardSend` builds it. */
-  storyboardParams: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -74,7 +73,7 @@ export interface VideoTaskInput {
  *
  * "Adds no key" is a statement about this function, not about the payload:
  * the model's own declared params are merged in first, and a model that
- * declares `images` (as `kling-o3-pro-ref` does, with a null default) puts the
+ * declares `images` (as `wan-3.0-reference-to-video` does, with a null default) puts the
  * key there whatever this returns. That is the same route `seed` and
  * `generate_audio` arrive by, and the worker drops null values before mapping
  * them to vendor names.
@@ -116,13 +115,13 @@ export function buildVideoTaskPayload(input: VideoTaskInput): TaskCreateInput {
     projectId: input.projectId,
     spaceId: input.spaceId,
     model: input.model,
+    outputCount: input.outputCount,
     // Model params spread FIRST so the user's prompt always wins over any
     // same-named key a (malformed / untrusted) model catalog might carry —
     // never let model params silently overwrite what the user typed.
     params: {
       ...input.params,
-      ...(input.promptText === undefined ? {} : { prompt: input.promptText }),
-      ...input.storyboardParams,
+      prompt: input.promptText,
       ...sourceParams(
         input.slots,
         input.slotUrls,
@@ -135,6 +134,8 @@ export function buildVideoTaskPayload(input: VideoTaskInput): TaskCreateInput {
 /** What the price reads off the video panel's view model. */
 interface VideoEstimateSource {
   params: Readonly<Record<string, unknown>>;
+  /** How many results the run asks for (inner#2037). */
+  outputCount?: number;
   slots: readonly VideoSlot[];
   slotUrls: VideoSlotUrls;
   pool: ReferencePool;
@@ -147,17 +148,16 @@ interface VideoEstimateSource {
  * the same source fields the submit sends, and how long those sources run.
  * @param vm - The panel's view model.
  * @param prompt - The prompt as the model reads it.
- * @param storyboardParams - What Multi-shot adds, as the submit merges it.
  * @returns The estimate input.
  */
 export function videoEstimateInput(
   vm: VideoEstimateSource,
   prompt: string,
-  storyboardParams: Readonly<Record<string, unknown>> = {},
 ): EstimateInput {
   return {
-    params: { ...vm.params, ...storyboardParams, ...sourceParams(vm.slots, vm.slotUrls, poolParams(vm.pool, vm.referenceUrls)) },
+    params: { ...vm.params, ...sourceParams(vm.slots, vm.slotUrls, poolParams(vm.pool, vm.referenceUrls)) },
     prompt,
     durations: vm.sourceDurations,
+    ...(vm.outputCount !== undefined && { outputCount: vm.outputCount }),
   };
 }

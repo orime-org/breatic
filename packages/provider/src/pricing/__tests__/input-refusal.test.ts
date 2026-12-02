@@ -24,7 +24,7 @@ function bound(configured: readonly [boolean, boolean] = [true, true]): ReturnTy
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_KEY" },
+        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" },
       },
       media: {
         models: {

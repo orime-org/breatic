@@ -66,9 +66,6 @@ export interface StepOutput {
   param?: string;
   id?: string;
   voiceId?: string;
-  /** An element's place in its pool, and its id. */
-  index?: number;
-  elementId?: string;
   urls?: string[];
   /** One url, as steps stored it before lists. */
   url?: string;
@@ -76,8 +73,6 @@ export interface StepOutput {
   cached?: boolean;
   /** The prediction to bill. */
   prediction?: string;
-  /** An element's description, as legacy rows stored it. */
-  description?: string;
   error?: string;
 }
 
@@ -101,9 +96,6 @@ export interface StepContext {
    * @throws {Error} When no step before made one.
    */
   generated(): string;
-  /** For an element step: what its describe step wrote. */
-  description: string | undefined;
-  itemIndex: number | null;
   /** The param the step serves. */
   param: string | undefined;
 }
@@ -149,7 +141,7 @@ export interface MediaAdapter {
   /** Whether the upstream's failure words say a cached clone is gone. */
   gone(kind: string, message: string, id: string): boolean;
   /** The extra step kinds this upstream speaks, and how. */
-  steps: Partial<Record<Exclude<StepKind, "generate" | "describe">, StepCodec>>;
+  steps: Partial<Record<Exclude<StepKind, "generate">, StepCodec>>;
 }
 
 /** The largest JSON answer read from a media upstream. */

@@ -148,7 +148,7 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
   const entry = catalogEntryOf(modelCatalog.getModelCatalog(), model);
   if (!entry) throw new AppError(503, t("server.mini_tool.unavailable"));
   // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
-  const keys = await mediaRunKeys(body.project_id, model, body.params);
+  const keys = await mediaRunKeys(body.project_id, model);
   const route = runRoute(keys, body.route);
   const onAccount = accountKeys(keys.media);
   assertServable(model, entry.display_name, route, onAccount);

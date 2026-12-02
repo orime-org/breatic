@@ -15,7 +15,7 @@ import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 const OPTIONS = [
   { value: 'single', label: 'Single shot', testId: 'opt-single' },
   { value: 'multi', label: 'Multi-shot', hint: 'Write each shot yourself', testId: 'opt-multi' },
-  { value: 'auto', label: 'Auto multi-shot', hint: 'The model plans the shots', testId: 'opt-auto' },
+  { value: 'other', label: 'Other', hint: 'Another way', testId: 'opt-other' },
 ];
 
 describe('ChoiceMenu hints', () => {
@@ -23,6 +23,6 @@ describe('ChoiceMenu hints', () => {
     render(<ChoiceMenu value='multi' options={OPTIONS} onSelect={() => undefined} triggerTestId='trigger' triggerClassName='' />);
     fireEvent.click(screen.getByTestId('trigger'));
     expect(screen.getByText('Write each shot yourself')).toHaveClass('text-row-foreground-muted');
-    expect(screen.getByText('The model plans the shots')).toHaveClass('text-muted-foreground', 'group-hover/row:text-row-foreground-muted');
+    expect(screen.getByText('Another way')).toHaveClass('text-muted-foreground', 'group-hover/row:text-row-foreground-muted');
   });
 });

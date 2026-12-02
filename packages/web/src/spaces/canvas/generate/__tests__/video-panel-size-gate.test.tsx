@@ -60,10 +60,10 @@ import {
 
 const NAME = docName.canvasSpace('p', 's');
 
-/** A model whose shots ride in a field of their own (total 3, 5 or 10 s). */
+/** A model that writes its shots into the prompt (total 3, 5 or 10 s). */
 const KLING: ModelEntry = {
-  name: 'kling-v3',
-  display_name: 'Kling v3',
+  name: 'kling-v4',
+  display_name: 'Kling v4',
   modality: 'video',
   mode: ['t2v'],
   description: '',
@@ -73,14 +73,15 @@ const KLING: ModelEntry = {
   takes_prompt: true,
   params: {
     duration: { description: '', values: [3, 5, 10], default: 5, fill: 'panel' },
-    multi_prompt: {
+    shots: {
       description: '',
       default: null,
       type: 'items',
       max_items: 6,
       modes: ['t2v'],
+      into_prompt: 'Shot {n} [{start}-{end}s]: {prompt}',
       fill: 'storyboard',
-      fields: { prompt: { type: 'text', max_chars: 512 }, duration: { values: [1, 2, 3, 4, 5] } },
+      fields: { prompt: { type: 'text' }, duration: { values: [1, 2, 3, 4, 5] } },
     },
   },
   availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: false, envVar: 'WAVESPEED_API_KEY' }] },
@@ -145,9 +146,9 @@ async function openAt(shots: 'single' | 'multi', code: SizeCode, params: Record<
   const mode = 't2v';
   const data = {
     mode,
-    model: 'kling-v3',
-    modelByMode: { [mode]: 'kling-v3' },
-    paramsByModel: { 'kling-v3': params },
+    model: 'kling-v4',
+    modelByMode: { [mode]: 'kling-v4' },
+    paramsByModel: { 'kling-v4': params },
     ...(shots === 'multi' ? { multiShot: true } : {}),
   };
   addNode('p', 's', {
@@ -218,7 +219,7 @@ describe('E-10 switching the model and re-splitting the shots is one batch', () 
     await userEvent.click(await screen.findByTestId('generate-model-option-wan-3'));
     await expectAddBlockedOnce();
     expect(stored()).toEqual(before);
-    expect(stored().model).toBe('kling-v3');
+    expect(stored().model).toBe('kling-v4');
     expect(shotSeconds()).toEqual([2, 3]);
   });
 
@@ -235,7 +236,7 @@ describe('E-10 switching the model and re-splitting the shots is one batch', () 
 describe('SB-01 picking Multi-shot with its shots is one add batch', () => {
   it('SB-01 [F] stays on Single shot and lays out no shot', async () => {
     await openAt('single', 'F');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     await userEvent.click(await screen.findByTestId('generate-video-shots-multi'));
     await expectAddBlockedOnce();
     expect(stored().multiShot).toBeUndefined();
@@ -244,7 +245,7 @@ describe('SB-01 picking Multi-shot with its shots is one add batch', () => {
 
   it('SB-01 [W] turns Multi-shot on with shots', async () => {
     await openAt('single', 'W');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     await userEvent.click(await screen.findByTestId('generate-video-shots-multi'));
     await waitFor(() => expect(stored().multiShot).toBe(true));
     expect(readShots('p', 's', 'v1')!.length).toBeGreaterThanOrEqual(1);
@@ -276,7 +277,7 @@ describe('SB-02 editing the total and re-splitting the shots is one batch', () =
     await openAt('multi', 'W');
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     fireEvent.click(await screen.findByTestId('generate-video-duration-option-10'));
-    await waitFor(() => expect((stored().paramsByModel as Record<string, Record<string, unknown>>)['kling-v3']?.duration).toBe(10));
+    await waitFor(() => expect((stored().paramsByModel as Record<string, Record<string, unknown>>)['kling-v4']?.duration).toBe(10));
     expect(toast.warning).not.toHaveBeenCalled();
   });
 });

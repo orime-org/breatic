@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { useQuery } from '@tanstack/react-query';
+import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
 import { toast } from '@web/lib/toast';
 
@@ -12,6 +13,7 @@ import {
   removeEdge,
   setNodeMode,
   setNodeModel,
+  setNodeOutputCount,
   setNodeParams,
   type CanvasEdge,
 } from '@web/data/yjs/canvas-space';
@@ -270,7 +272,7 @@ function GeneratePanelBody({
     [vm.references, atMentioned, nodes],
   );
   const estimateInput = imageEstimateInput({ ...vm, referenceUrls: mentionedUrls }, vm.promptRequired ? extractPromptText(promptText) : '');
-  const { creditText, creditDetail, creditAlso, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   // Stable model-list identity for the memo'd pickers: the vm rebuilds on
   // EVERY canvas graph mutation (nodes/edges deps), and its freshly-filtered
   // models array would defeat ModelPicker's React.memo each frame of any node
@@ -449,6 +451,11 @@ function GeneratePanelBody({
     [projectId, spaceId, nodeId, freshVm, freshContent],
   );
 
+  const onChangeOutputCount = React.useCallback(
+    (count: OutputCount): void => setNodeOutputCount(projectId, spaceId, nodeId, count),
+    [projectId, spaceId, nodeId],
+  );
+
   // The Reference button is a TOGGLE (G, user 2026-07-12): start the
   // pick when this node isn't already in that pick, else exit it. The flag is
   // read reactively so the button highlights while active and un-highlights when
@@ -599,6 +606,7 @@ function GeneratePanelBody({
           spaceId,
           model: fresh.model,
           params: fresh.params,
+          outputCount: fresh.outputCount,
           generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
           promptText: freshPrompt,
           poolParams: poolParams(fresh.pool, fresh.referenceUrls),
@@ -709,7 +717,6 @@ function GeneratePanelBody({
       referenceKinds={referenceKinds}
       creditText={creditText}
       creditDetail={creditDetail}
-      creditAlso={creditAlso}
       executeRefusal={executeRefusal}
       promptSlot={promptSlot}
       onExit={closeActivePanel}
@@ -717,6 +724,8 @@ function GeneratePanelBody({
       onSelectModel={onSelectModel}
       onToggleMode={onToggleMode}
       onChangeParams={onChangeParams}
+      outputCount={vm.outputCount}
+      onChangeOutputCount={onChangeOutputCount}
       onAddReference={onAddReference}
       referencePicking={referencePicking}
       onRemoveReference={onRemoveReference}

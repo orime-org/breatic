@@ -18,8 +18,9 @@
  * first of the model's own list instead, applied by {@link withListDefaultVoice}.
  */
 
-import { dialogueSideOf, dialogueSpeakers, promptTaken, type ModelEntry } from '@breatic/shared';
+import { dialogueSideOf, dialogueSpeakers, OUTPUT_COUNT_TASK_TYPES, promptTaken, type ModelEntry, type OutputCount } from '@breatic/shared';
 
+import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import { AUDIO_SLOTS } from '@web/spaces/canvas/generate/audio-slots';
 import type { AudioSlot, AudioSlotUrls } from '@web/spaces/canvas/generate/audio-slots';
 import {
@@ -54,6 +55,11 @@ export interface AudioPanelViewModel {
   modelEntry: ModelEntry | undefined;
   /** Effective params, resolved against the current model's own record. */
   params: Record<string, unknown>;
+  /**
+   * How many results the run asks for (inner#2037), on a music or sound-effect model; undefined on a speech model,
+   * which makes one result and shows no count.
+   */
+  outputCount: OutputCount | undefined;
   /** Whether the target node is still on the board — gates execute. */
   nodeExists: boolean;
   /** Whether this run sends the prompt (`promptTaken`): the style box is asked for and read only then, and, beside a lyrics box, drawn only then. */
@@ -169,6 +175,7 @@ export function buildAudioPanelViewModel(input: {
     model,
     modelEntry: current,
     params,
+    outputCount: current !== undefined && OUTPUT_COUNT_TASK_TYPES.includes(current.modality) ? outputCountOf(content) : undefined,
     nodeExists: content !== undefined,
     promptRequired: current ? promptTaken(current, mode, params) : true,
     takesPrompt: current?.takes_prompt ?? true,
