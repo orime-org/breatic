@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The provider-sync job (inner#2160 design 4.2): one synchronous upstream call of a media run (an OpenRouter image,
+ * The provider-sync job (inner#2160): one synchronous upstream call of a media run (an OpenRouter image,
  * speech or Lyria), made while its tasks job waits holding no place. It sends the ticket the tasks job stored, with the
  * sending mark written first; a delivery that finds the mark already set recovers the send its predecessor cut. When
  * the vendor answers the run done, this job runs the vendor-returned step itself, as the tasks job does when it sends
@@ -19,10 +19,12 @@ import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed,
 import {
   endOnOutputMismatch,
   handOverReturned,
+  pendingRunOf,
   produced,
   runContextOf,
   runDoneOf,
   settledAtOf,
+  settlePendingRun,
   type TaskJobData,
 } from "@worker/handlers/dispatch.js";
 import { absorb, doneOf, MediaRunFailed, sendSyncStep, type SyncDeps, type SyncRun } from "@worker/handlers/media-run.js";
@@ -83,6 +85,20 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   // A delivery after the vendor answered, or after the task was settled, has nothing left to send.
   const row = await taskService.getByIdInternal(taskId);
   if (row !== null && (runDoneOf(row.result) !== null || settledAtOf(row.result))) return { state: "answered" };
+  // A handover an earlier delivery left (inner#2287): settled, it is answered; dropped, the send below goes again.
+  const pending = row === null ? null : pendingRunOf(row.result);
+  if (pending !== null) {
+    const task = data.task as unknown as TaskJobData;
+    const settled = await settlePendingRun({
+      runEnd: runContextOf(task, getStreamRedis()),
+      taskType: task.taskType,
+      deadlineAt: data.deadlineAt,
+      waiter: { queue: "tasks", jobId: data.parentJobId },
+      pending,
+      countSyncResend: false,
+    });
+    if (settled !== "resend") return { state: "answered" };
+  }
   const held = await deps.tickets.getProviderTicket(taskId);
   const ticket = held.ticket;
   if (ticket === null || (ticket as { version: number }).version !== data.version) {
@@ -129,7 +145,6 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     runEnd,
     taskType: task.taskType,
     deadlineAt: data.deadlineAt,
-    run: produce,
     fact: produce.fact!,
     waiter: { queue: "tasks", jobId: data.parentJobId },
   });

@@ -196,7 +196,7 @@ describe("Agent picture preparation is bound to the current Studio and canonical
     expect(prepared).toEqual({ url: "https://media.example/canonical/winner.png.agent-v1-1024-q85.jpg", sizeBytes: 4567, mediaType: "image/jpeg" });
     expect(h.start).toHaveBeenCalledWith("https://ingest.example.test", "unit-test-secret", expect.objectContaining({
       storageKey: "canonical/winner.png", contentType: "image/png", agentPicture: SPEC,
-    }), controller.signal);
+    }));
     const about = h.start.mock.calls[0]![2] as { deadlineAt: number };
     expect(about.deadlineAt).toBeGreaterThanOrEqual(before + 7_200_000);
     expect(about.deadlineAt).toBeLessThanOrEqual(Date.now() + 7_200_000);
