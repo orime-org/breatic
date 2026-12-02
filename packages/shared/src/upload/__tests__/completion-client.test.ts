@@ -242,39 +242,6 @@ describe('a call that takes the caller\'s stop signal', () => {
         pullCompletionsAtIngest(BASE, SECRET, { outbox: 'completions', batch_size: 10, visibility_timeout_ms: 60_000, wait_ms: 20_000 }, signal),
       answer: () => Response.json({ messages: [] }),
     },
-    {
-      name: 'startPageReadAtIngest',
-      behaviour: 'stops the page read start in flight when the caller\'s signal aborts',
-      run: (signal) =>
-        startPageReadAtIngest(
-          BASE,
-          SECRET,
-          {
-            urls: ['https://example.com/'],
-            deadlineAt: DEADLINE,
-            pageTimeoutMs: 1000,
-            settleMs: 0,
-            concurrency: 1,
-            maxBytes: 1000,
-            requestId: 'req-1',
-            waiter: WAITER,
-          },
-          signal,
-        ),
-      answer: () => empty(202),
-    },
-    {
-      name: 'startMediaReadAtIngest',
-      behaviour: 'stops the media read start in flight when the caller\'s signal aborts',
-      run: (signal) =>
-        startMediaReadAtIngest(
-          BASE,
-          SECRET,
-          { requestId: 'req-1', waiter: WAITER, storageKey: 'k', contentType: 'image/png', deadlineAt: DEADLINE },
-          signal,
-        ),
-      answer: () => empty(202),
-    },
   ];
 
   /**

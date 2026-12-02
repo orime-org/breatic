@@ -251,10 +251,10 @@ export function readRequestFailure(failure: string | null | undefined): UploadHt
 
 /**
  * Start an Agent page read under its request id (design 4.5).
+ * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The pages, the request id, the turn's inbox waiter and the retention.
- * @param signal - Stops the call when the turn stops.
  * @returns Nothing, once the read is under way.
  * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
  */
@@ -262,13 +262,12 @@ export async function startPageReadAtIngest(
   baseUrl: string,
   secret: string,
   request: ReadPagesRequest & { requestId: string; waiter: CompletionWaiter; retentionMs?: number },
-  signal?: AbortSignal,
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/page-reads`,
     { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     // The request id names the reader: a repeat meets the first one.
-    { replaySafe: true, ...(signal !== undefined && { bound: { signal } }) },
+    { replaySafe: true },
   );
 }
 
@@ -332,6 +331,7 @@ export async function cancelPageReadAtIngest(
 
 /**
  * Start an Agent media read under its request id (design 4.5).
+ * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The read.
@@ -342,7 +342,6 @@ export async function cancelPageReadAtIngest(
  * @param request.deadlineAt - When the read runs out, epoch ms.
  * @param request.agentPicture - The Agent JPEG to make, when one is wanted.
  * @param request.retentionMs - How long the Worker keeps the request's record and message.
- * @param signal - Stops the call when the turn stops.
  * @returns Nothing, once the read is under way.
  * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
  */
@@ -358,12 +357,11 @@ export async function startMediaReadAtIngest(
     agentPicture?: AgentPictureSpec;
     retentionMs?: number;
   },
-  signal?: AbortSignal,
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/media-reads`,
     { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
-    { replaySafe: true, ...(signal !== undefined && { bound: { signal } }) },
+    { replaySafe: true },
   );
 }
 

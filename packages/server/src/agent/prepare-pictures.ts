@@ -84,7 +84,7 @@ export function picturePreparerFor(who: PictureIdentity): PrepareAgentPictures {
             requestId,
             waiter,
             retentionMs: getWorkerConfig().request_retention_ms,
-          }, signal),
+          }),
         );
         const result = await awaitReadRequest({
           wait,

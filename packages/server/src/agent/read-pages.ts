@@ -42,7 +42,6 @@ export function readPagesFor({ userId, waits }: { userId: string; waits: Complet
           env.INGEST_BASE_URL,
           env.INGEST_SHARED_SECRET,
           { ...request, requestId, waiter, retentionMs: getWorkerConfig().request_retention_ms },
-          signal,
         ),
       );
       return await awaitReadRequest({
