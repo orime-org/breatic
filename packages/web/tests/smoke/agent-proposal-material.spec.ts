@@ -21,6 +21,7 @@ import { startNewConversation } from '../helpers/conversation';
 
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
+import { placeProposal } from '../helpers/proposal';
 
 let page: Page;
 let spaceId = '';
@@ -150,7 +151,7 @@ test('lands an attached portrait and voice in a talking head, both slots filled 
   );
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   // The portrait and the voice land in their own nodes, holding the files.
   const space = visibleSpace(page);
@@ -192,7 +193,7 @@ test('fills a music-to-video model from an attached clip, and Generate sends it 
   expect(used, `the turn proposed a flow. Tools used: ${used.join(', ')}`).toContain('propose_canvas_action');
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
   await openFirstTake(page);
 
   const sent = await catchSubmit(page);
@@ -220,7 +221,7 @@ test('saves a found picture and wires it into an image-to-image pool @needs-mode
   );
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   // The saved picture is on the canvas, served from our storage, wired in.
   const space = visibleSpace(page);
@@ -251,7 +252,7 @@ test('@s an attached portrait in an image-to-image prompt, and Generate sends it
   expect(used, `the turn proposed a flow. Tools used: ${used.join(', ')}`).toContain('propose_canvas_action');
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   const prompt = page.getByTestId('generate-prompt-editor');
   await expect(prompt.locator('[data-reference-mention]')).toHaveCount(1, { timeout: 20_000 });
@@ -282,7 +283,7 @@ test('@s the lyrics it wrote in a song model\'s lyrics box @needs-model', async 
   expect(used, `the turn proposed a flow. Tools used: ${used.join(', ')}`).toContain('propose_canvas_action');
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
   await openFirstTake(page);
 
   await expect(page.getByTestId('generate-lyrics-editor').locator('[data-reference-mention]')).toHaveCount(1, {

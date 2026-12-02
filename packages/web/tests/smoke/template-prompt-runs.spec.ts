@@ -35,6 +35,7 @@ import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import { dropFile } from '../helpers/upload';
 import { TURN_BUDGET_MS, askInNewConversation, storedMessages } from '../helpers/conversation';
 import { seedNode, wire } from '../helpers/mini-tool';
+import { placeProposal } from '../helpers/proposal';
 
 const OUT = process.env.TEMPLATE_RUN_OUT ?? join(__dirname, '../../test-results/template-runs');
 const FIXTURES = join(__dirname, '../fixtures');
@@ -597,7 +598,7 @@ if (AGENT_ASK !== undefined) test('agent @needs-model', async () => {
   await expect(page.getByTestId('proposal-card').last()).toBeVisible({ timeout: 30_000 });
   if (process.env.TEMPLATE_RUN_ASK_ONLY !== undefined) return;
   const before = new Set((await graph()).nodes.map((n) => n.id));
-  await page.getByTestId('proposal-card').last().getByTestId('proposal-use').click();
+  await placeProposal(page, page.getByTestId('proposal-card').last());
   await expect.poll(async () => (await graph()).nodes.filter((n) => !before.has(n.id)).length, { timeout: 60_000 }).toBeGreaterThan(0);
   const landed = (await graph()).nodes.filter((n) => !before.has(n.id));
   // A template landing: its input nodes carry their keys, and its anchor carries none.
