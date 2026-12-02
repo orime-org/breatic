@@ -399,7 +399,7 @@ const proposalNodeSchema = z.object({
    * Whether the panel will draw a prompt box here, answered by the check.
    *
    * Carried on the node because the catalog is the authority, the check has
-   * just read it, and a user can press Use before the catalog has loaded on
+   * just read it, and a user can press Place or Run before the catalog has loaded on
    * the canvas. A model drawing no box mounts no editor, so the canvas writes
    * nothing there and the card lists the marks instead. Absent on a node that
    * generates nothing.

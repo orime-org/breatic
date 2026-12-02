@@ -550,7 +550,7 @@ export function answerFor(
   const edges = orderInputEdges(resolved.edges, instances);
   // The same resolution the check just judged against, so what the canvas
   // places is the thing that was judged. Asked again over there the catalog
-  // could be absent -- the user may press Use before it loads. Each node
+  // could be absent -- the user may press Place or Run before it loads. Each node
   // holding material carries the numbers its registration holds, so it lands
   // the way an upload would.
   return {

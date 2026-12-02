@@ -64,7 +64,7 @@ describe('a turn that proposed a group', () => {
 
   it('carries whether each generation draws a prompt box, which the canvas reads', () => {
     // The canvas reads it off the answer rather than the model catalog, which
-    // may not have loaded when the user presses Use.
+    // may not have loaded when the user presses Place or Run.
     const message = toChatMessage(
       turnWith({
         ...ACCEPTED,
