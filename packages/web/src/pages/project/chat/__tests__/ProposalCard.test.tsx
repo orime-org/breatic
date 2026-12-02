@@ -584,6 +584,12 @@ describe('the total next to Run', () => {
     expect(screen.getByTestId('proposal-total').textContent).toContain(formatCredits(7.5, 'en-US'));
   });
 
+  it('says at least when one generation has no price on this deployment, as the Agent says it', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }, { index: 2 }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.totalAtLeast', { credits: formatCredits(4.5, 'en-US') }));
+  });
+
   it('is left out when nothing was priced', () => {
     renderCard();
     expect(screen.queryByTestId('proposal-total')).toBeNull();

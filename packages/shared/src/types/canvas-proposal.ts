@@ -570,7 +570,8 @@ export function layersOf(proposal: CanvasProposal): number[] {
 export interface ProposalPrice {
   /** The node's index in the proposal. */
   index: number;
-  estimate: CreditEstimate;
+  /** Absent when this deployment has no price for its model: the total then says at least. */
+  estimate?: CreditEstimate;
 }
 
 /** What a refused proposal answers with, so the model can send a better one. */

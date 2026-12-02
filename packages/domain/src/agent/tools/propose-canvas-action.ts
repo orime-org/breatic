@@ -393,7 +393,8 @@ export async function checkedAnswerFor(
 
 /**
  * What running each generate node of a placed proposal costs at the params it was sent with, by its index; a run
- * on the payer's own key, and a run the catalog does not price, are left out.
+ * on the payer's own key is left out, and a run the catalog does not price comes with no estimate, so a total says at
+ * least.
  * @param answer - The placed proposal.
  * @returns The estimates.
  */
@@ -403,7 +404,7 @@ async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>): Prom
     answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined && !onPayerKey.has(node.model) ? [{ node, index, model: node.model }] : []))
       .map(async ({ node, index, model }) => ({ index, estimate: await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node) }) })),
   );
-  return priced.flatMap(({ index, estimate }) => (estimate === undefined ? [] : [{ index, estimate }]));
+  return priced.map(({ index, estimate }) => (estimate === undefined ? { index } : { index, estimate }));
 }
 
 /** The keys and route one model of a proposal runs on; a null key row is ours. */

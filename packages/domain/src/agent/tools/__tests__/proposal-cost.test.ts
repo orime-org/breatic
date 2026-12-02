@@ -20,10 +20,13 @@ vi.mock("../../../provider/provider-keys.js", async (importOriginal) => ({
 }));
 // The params each refusal check was asked about; the real check still answers.
 const { refusalAsked } = vi.hoisted(() => ({ refusalAsked: [] as { model: string; params: Readonly<Record<string, unknown>> }[] }));
+// Models a case says this deployment has no price for; every other model is priced as it is.
+const { unpriced } = vi.hoisted(() => ({ unpriced: new Set<string>() }));
 vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => {
   const original = await importOriginal<typeof Catalog>();
   return {
     ...original,
+    estimateModelCredits: async (...args: Parameters<typeof original.estimateModelCredits>) => (unpriced.has(args[0]) ? undefined : original.estimateModelCredits(...args)),
     inputRefusalFor: async (...args: Parameters<typeof original.inputRefusalFor>) => {
       refusalAsked.push({ model: args[0], params: args[1].params });
       return original.inputRefusalFor(...args);
@@ -479,10 +482,23 @@ describe("the estimates a placed answer carries for the card", () => {
   it("carries each priced generate node's estimate by its index, at the params it was sent with", async () => {
     const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
     const prices = await sentPrices();
-    expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, credits: one.estimate.credits }))).toEqual([
+    expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, credits: one.estimate?.credits }))).toEqual([
       { index: 0, credits: prices[0] },
       { index: 1, credits: prices[1] },
     ]);
+  });
+
+  it("keeps a generation this deployment has no price for, with no estimate, so the card says at least as the model does", async () => {
+    unpriced.add("nano-banana-2");
+    try {
+      const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
+      expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, priced: one.estimate !== undefined }))).toEqual([
+        { index: 0, priced: false },
+        { index: 1, priced: true },
+      ]);
+    } finally {
+      unpriced.clear();
+    }
   });
 
   it("leaves out a generation the payer runs on their own key", async () => {

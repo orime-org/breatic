@@ -78,6 +78,15 @@ describe('a turn that proposed a group', () => {
     expect(message.proposals?.[0]?.proposal.nodes[1]?.takesPrompt).toBe(false);
   });
 
+  it('carries each generation\u2019s estimate, and one with no price on this deployment as having none', () => {
+    // The card says at least once a generation is unpriced, as the model's own total does.
+    const message = toChatMessage(
+      turnWith({ ...ACCEPTED, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }, { index: 0 }] }),
+    );
+
+    expect(message.proposals?.[0]?.proposal.prices).toEqual([{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }, { index: 0 }]);
+  });
+
   it('carries the name the group will land under', () => {
     // Rebuilt field by field here, so a field left off this list passes the
     // tool's own check and then goes missing on the way to the canvas -- the
