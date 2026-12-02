@@ -42,15 +42,6 @@ describe("the skill set", () => {
 });
 
 describe.each(skills.map((skill) => [skill.name, skill] as const))("the skill %s", (_name, skill) => {
-  it("has a valid header: its directory's name, a description and a licence", () => {
-    expect(skill.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-    expect(skill.name.length).toBeLessThanOrEqual(64);
-    expect(skill.description.length).toBeGreaterThan(0);
-    expect(skill.description.length).toBeLessThanOrEqual(1024);
-    expect(skill.license.length).toBeGreaterThan(0);
-    expect(skill.asks.length).toBeGreaterThan(0);
-  });
-
   it("keeps its references one level deep, as markdown files", () => {
     for (const file of skill.references.keys()) expect(file).toMatch(/^[a-z0-9-]+\.md$/);
   });
@@ -68,12 +59,11 @@ describe.each(skills.map((skill) => [skill.name, skill] as const))("the skill %s
 });
 
 describe.each(skills.filter((skill) => skill.kind === "flow").map((skill) => [skill.name, skill] as const))("the flow %s", (_name, skill) => {
-  it("names templates that exist, and names each in its stages", () => {
+  it("names templates that exist, the same ones in its header and its stages", () => {
     expect(skill.templates.length).toBeGreaterThan(0);
-    for (const id of skill.templates) {
-      expect(templateIds.has(id), id).toBe(true);
-      expect(skill.body, id).toContain(id);
-    }
+    for (const id of skill.templates) expect(templateIds.has(id), id).toBe(true);
+    const named = new Set([...skill.body.matchAll(/`([a-z0-9-]+)`/g)].map((found) => found[1]));
+    expect(named).toEqual(new Set(skill.templates));
   });
 
   it("says where to start from the user's material, the stages, and how to pick up again", () => {
@@ -115,7 +105,7 @@ describe("reading a skills directory", () => {
     }
     return root;
   }
-  const HEADER = ["---", "name: demo", "description: A demo.", "license: MIT", "metadata:", "  kind: method", "---", "", "The body."];
+  const HEADER = ["---", "name: demo", "description: A demo.", "license: MIT", "metadata:", "  kind: method", '  asks: "a demo"', "---", "", "The body."];
 
   it("reads a SKILL.md saved with Windows line ends and a byte order mark", () => {
     const [skill] = loadSkills(skillsDir("\uFEFF" + HEADER.join("\r\n")));
@@ -126,6 +116,11 @@ describe("reading a skills directory", () => {
   it("keeps only markdown files from references/", () => {
     const [skill] = loadSkills(skillsDir(HEADER.join("\n"), [["craft.md", "Craft."], [".DS_Store", "binary"], ["nested", null]]));
     expect([...(skill?.references.keys() ?? [])]).toEqual(["craft.md"]);
+  });
+
+  it("holds a skill to having the user's words for it", () => {
+    const root = skillsDir(HEADER.filter((line) => !line.startsWith("  asks")).join("\n"));
+    expect(() => loadSkills(root)).toThrow(/skills\/demo\/SKILL\.md header/);
   });
 
   it("names the skill whose header does not hold", () => {

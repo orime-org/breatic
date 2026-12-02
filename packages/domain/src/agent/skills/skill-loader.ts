@@ -69,7 +69,7 @@ const headerSchema = z.object({
   license: z.string().min(1),
   metadata: z.object({
     kind: z.enum(["flow", "method"]),
-    asks: z.string().optional(),
+    asks: z.string().min(1),
     "offer-when": z.string().optional(),
     templates: z.string().optional(),
     sources: z.string().optional(),
