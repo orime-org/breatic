@@ -1642,11 +1642,16 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. ` +
       "With one generating node its panel opens by itself, and the view instead moves once to show the nodes, " +
       "their names and the panel clear of the left menu, the toolbar at the bottom right and the minimap, " +
-      "zooming out only as far as that takes; with several, the group is selected and the user " +
-      `right-clicks each node and chooses ${quoted(t("canvas.nodeMenu.generate"))}.`,
+      "zooming out only as far as that takes; with several, the group is selected. After " +
+      `${quoted(t("chat.proposal.place"))} the user generates each node by right-clicking it and choosing ` +
+      `${quoted(t("canvas.nodeMenu.generate"))}.`,
     `${quoted(t("chat.proposal.run"))} then generates every generating node of the group it placed, on the server, ` +
-      "in the order they feed each other: a node that takes another's result starts once that result is in, nodes " +
-      "that need nothing from each other run at the same time, and it carries on when the user closes the page. " +
+      "in the order they feed each other: a node that takes another's result starts once that result is in, with " +
+      "that result in the slot or reference list the proposal wired it into, nodes that need nothing from each " +
+      "other run at the same time, and it carries on when the user closes the page. After Run the user picks, " +
+      "fills and presses nothing for those nodes. A node the proposal left empty for the user's own material " +
+      "is not filled by Run: a generation that cannot go without it ends saying it had no source, and one that " +
+      "can goes ahead without it. " +
       "Each node shows its progress in its task count; a node waiting for the step before it is counted as waiting, " +
       `and its row in the task list reads ${quoted(t("canvas.task.waitUpstream"))} A step that fails, or that has no ` +
       "credits when its turn comes, says why on its node as any generation does; the nodes that need its result do " +
@@ -1664,7 +1669,7 @@ export function renderProductGuide(): string {
       `${SAVE_IMAGE} -- arrives with it in, and a slot the proposal filled from such a node already holds it in ` +
       "the panel, so there is nothing to pick there; one wired into the reference pool is already @'d in its prompt, " +
       `or in its shot on a node on ${quoted(t("canvas.generatePanel.storyboard.multi"))}. ` +
-      "The user generates the nodes in the order the card's arrows run, and waits for each to show its result " +
+      `After ${quoted(t("chat.proposal.place"))}, the user generates the nodes in the order the card's arrows run, and waits for each to show its result ` +
       "before generating the node it feeds: a node still generating lends nothing, or its previous result, and " +
       "where that source is optional the run goes ahead without it.",
     "A proposal @s for the user every node it wires into the reference list: its prompt or shot arrives with " +

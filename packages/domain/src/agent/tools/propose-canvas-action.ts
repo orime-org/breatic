@@ -761,7 +761,11 @@ export function makeProposeCanvasAction(
     "can judge; the rest is theirs to run. Takes go out at the lowest value of every setting that sets the price. " +
     "The answer says what running each " +
     "generation costs at the params you sent, and the total; say it in your reply, and when every input has its " +
-    "material, say they can press Run to have it all generated. " +
+    "material, say they can press Run to have it all generated: Run feeds each result into the nodes that take " +
+    "it, so after Run there is nothing for them to pick or press, and generating node by node is what follows Place. " +
+    "An input the work cannot go without that has no material yet (nothing attached in the chat, nothing on the " +
+    "canvas, or the user says they have it but has not sent it) is asked for before you propose; propose once " +
+    "they have given it. " +
     "A picked take is brought to full quality by an i2i generation with that take " +
     "as its material. Clips for a timeline are made here, as a video, picture or sound on a canvas. " +
     "Say in your reply, in numbered " +

@@ -523,7 +523,12 @@ describe("what the proposal tool tells the model about the card (inner#2193)", (
 
   it("asks the agent to say the total and that the user can run it straight away when nothing is missing", () => {
     expect(description()).toContain(
-      "say it in your reply, and when every input has its material, say they can press Run to have it all generated.",
+      "say it in your reply, and when every input has its material, say they can press Run to have it all generated: " +
+        "Run feeds each result into the nodes that take it, so after Run there is nothing for them to pick or press",
     );
+  });
+
+  it("asks for a required input with no material before proposing, also when the user has it but has not sent it", () => {
+    expect(description()).toContain("or the user says they have it but has not sent it) is asked for before you propose");
   });
 });
