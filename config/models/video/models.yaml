@@ -1645,6 +1645,7 @@ models:
 
   - name: "seedance-2.5-flash-motion-control"
     display_name: "Seedance 2.5 Flash"
+    variant: "Motion Control"
     mode: "motion"
     takes_prompt: true
     tier: "internal"
