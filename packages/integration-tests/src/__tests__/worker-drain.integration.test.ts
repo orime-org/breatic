@@ -197,8 +197,12 @@ describe("requeueActiveJobs on real BullMQ", () => {
     const attemptsBefore = await getQueueRedis().hget(key, "attemptsMade");
     const stcBefore = await getQueueRedis().hget(key, "stc");
 
-    // As at the shutdown deadline: the worker is closing (takes nothing new) while its job still runs.
+    // As at the shutdown deadline: the worker is closing (takes nothing new) while its job still runs. The deadline
+    // comes 4 s after the close began, by when the close has cut the worker's blocking fetch; a fetch still waiting
+    // would take the job put back. BullMQ names only that connection, `bull:<queue name in base64>`.
     const closing = worker.close();
+    const blockingFetch = `name=bull:${Buffer.from(name).toString("base64")} `;
+    await until(async () => !String(await getQueueRedis().client("LIST")).includes(blockingFetch), 10_000, "the closing worker's blocking fetch ending");
     const outcome = await requeueActiveJobs();
 
     expect(outcome).toEqual([{ queue: name, jobId: job.id!, result: 0 }]);
