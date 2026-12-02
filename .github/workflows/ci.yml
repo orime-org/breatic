@@ -240,13 +240,13 @@ jobs:
           SHARD: ${{ matrix.shard }}/6
 
   test-web:
-    name: Test (web, shard ${{ matrix.shard }}/4)
-    # web holds most of the unit tests (1551 files, about 29 minutes one file
-    # after another, each in a fresh fork); four shards run side by side.
+    name: Test (web, shard ${{ matrix.shard }}/8)
+    # web holds most of the unit tests: 1551 files, each in a fresh fork, about
+    # 51 minutes one after another on a runner. Eight shards run side by side.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ubuntu-latest
 
     steps:
@@ -255,7 +255,7 @@ jobs:
       - uses: ./.github/actions/setup-workspace
 
       - name: Test (web)
-        run: pnpm turbo run test --filter=@breatic/web -- --shard=${{ matrix.shard }}/4
+        run: pnpm turbo run test --filter=@breatic/web -- --shard=${{ matrix.shard }}/8
 
   lint-typecheck-test:
     name: Lint + Typecheck + Test

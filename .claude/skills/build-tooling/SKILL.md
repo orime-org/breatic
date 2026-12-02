@@ -84,7 +84,7 @@ Check: does this test change something that exists once per process and does not
 
 **A suite that leaves the process heap large slows every file that runs after it in a single-process config, and vitest's file order changes from run to run; give such a suite a vitest project of its own.** A test that fails on its timeout only on some runs, and passes alone, points here. A project with `extends: true` adds its `include` to the root's, so declare `include` in each project and none at the root, and clear `projects` in a config that spreads this one (`packages/collab/vitest.integration.config.ts`).
 
-**Web's unit tests can run unsharded locally, since each file has a fork of its own; CI splits them into four shards only to cut wall time.** To reproduce one CI shard, run `pnpm turbo run test --filter=@breatic/web -- --shard=N/4`. Web's and server's forks get an 8 GB heap from the root `execArgv` in their vitest config, and the root value overrides `NODE_OPTIONS`.
+**Web's unit tests can run unsharded locally, since each file has a fork of its own; CI splits them into eight shards only to cut wall time.** To reproduce one CI shard, run `pnpm turbo run test --filter=@breatic/web -- --shard=N/8`. Web's and server's forks get an 8 GB heap from the root `execArgv` in their vitest config, and the root value overrides `NODE_OPTIONS`.
 
 **vitest has no `list` reporter.** `--reporter=list` makes it look for a package named `list`, it runs no tests, and the exit looks like a finished run. Use one of vitest's own reporter names (`default`, `tree`, `verbose`, `dot`, `json`); in vitest 4 `verbose` is a flat list and `tree` is the old nested one.
 
