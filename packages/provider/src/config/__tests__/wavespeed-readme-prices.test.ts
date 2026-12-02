@@ -220,6 +220,123 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k" }, usd: 0.33 },
   ],
   "sync/lipsync-3": [{ input: { video: "v" }, durations: { video: [10] }, usd: 1.35 }],
+  // inner#2047 design §13.3: the nine more lip-sync models, each priced as its WaveSpeed page states (read 2026-12-02).
+  // Each run carries both clips; where the page bills the audio alone, the video is given another length so the price
+  // shows which clip it reads. "(derived)" marks a figure the page gives no row for, worked from its stated rule.
+  // wavespeed.ai/models/sync/lipsync-2-pro: "One billable second costs $0.105", "rounded up to the next whole second",
+  // "`cut_off` (default): billable duration is the shorter of the video and processed audio", "Input audio is trimmed
+  // to a maximum of 300 seconds"; cut_off rows "5 s | $0.525", "10 s | $1.05", "60 s | $6.30", "300 s | $31.50",
+  // "600 s (audio and video) | $31.50".
+  "sync/lipsync-2-pro": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [5] }, usd: 0.525 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [10], video: [10] }, usd: 1.05 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [60] }, usd: 6.3 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [300], video: [300] }, usd: 31.5 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [600] }, usd: 31.5 },
+    // (derived) the shorter clip is billed, whichever it is, rounded up.
+    { input: { audio: "a", video: "v" }, durations: { audio: [10], video: [60] }, usd: 1.05 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [9.2] }, usd: 1.05 },
+  ],
+  // wavespeed.ai/models/sync/lipsync-2: "billed per second, at a base rate of $0.05/s", "rounded up to the next whole
+  // second", "`cut_off` (default): billable duration is the shorter of the video and the audio"; rows for 5, 10, 60 and
+  // 120 billable seconds "$0.25", "$0.50", "$3.00", "$6.00".
+  "sync/lipsync-2": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [5] }, usd: 0.25 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [10], video: [10] }, usd: 0.5 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [60] }, usd: 3 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [120], video: [120] }, usd: 6 },
+    // (derived) the shorter clip is billed, whichever it is, rounded up.
+    { input: { audio: "a", video: "v" }, durations: { audio: [30], video: [10] }, usd: 0.5 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [9.2], video: [30] }, usd: 0.5 },
+  ],
+  // wavespeed.ai/models/bytedance/latentsync: "Billed per 5 seconds of audio at $0.15", "Input media duration is rounded
+  // up to whole seconds", "The minimum billed duration is 3 seconds", "Maximum billable duration: 600 seconds";
+  // "5 seconds" = "$0.15", "30 seconds" = "$0.90", "60 seconds" = "$1.80".
+  "bytedance/latentsync": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [8] }, usd: 0.15 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [30], video: [8] }, usd: 0.9 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [8] }, usd: 1.8 },
+    // (derived) $0.03 a second: under 3 s billed as 3 s, 4.2 s rounded up to 5 s, past 600 s billed as 600 s.
+    { input: { audio: "a", video: "v" }, durations: { audio: [2], video: [8] }, usd: 0.09 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [4.2], video: [8] }, usd: 0.15 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [700], video: [8] }, usd: 18 },
+  ],
+  // wavespeed.ai/models/wavespeed-ai/latentsync: "The whole audio is billed per second", "rounded up to whole seconds",
+  // "The minimum price for audio of 3 s or shorter is $0.03"; "5 s" "$0.05", "10 s" "$0.10", "300 s" "$3.00",
+  // "600 s" "$6.00". The page states no cap.
+  "wavespeed-ai/latentsync": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [2], video: [8] }, usd: 0.03 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [8] }, usd: 0.05 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [10], video: [8] }, usd: 0.1 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [300], video: [8] }, usd: 3 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [8] }, usd: 6 },
+    // (derived) 4.2 s rounded up to 5 s.
+    { input: { audio: "a", video: "v" }, durations: { audio: [4.2], video: [8] }, usd: 0.05 },
+  ],
+  // wavespeed.ai/models/veed/lipsync: "charged per second", "Audio duration is rounded up to whole seconds", "The minimum
+  // billed duration is 3 seconds", "The maximum billed duration is 600 seconds"; "3 seconds or less (minimum charge) |
+  // $0.09", "5 seconds | $0.15", "60 seconds | $1.80", "5 minutes (300 seconds) | $9.00", "10 minutes (600 seconds,
+  // maximum) | $18.00".
+  "veed/lipsync": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [2], video: [8] }, usd: 0.09 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [8] }, usd: 0.15 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [8] }, usd: 1.8 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [300], video: [8] }, usd: 9 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [8] }, usd: 18 },
+    // (derived) 4.2 s rounded up to 5 s; past 600 s billed as 600 s.
+    { input: { audio: "a", video: "v" }, durations: { audio: [4.2], video: [8] }, usd: 0.15 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [700], video: [8] }, usd: 18 },
+  ],
+  // wavespeed.ai/models/veed/lipsync-v2: "Pricing depends on the duration of the uploaded audio, rounded up to the next
+  // full second", "Audio longer than 600 seconds is billed as 600 seconds"; "1 second | $0.075", "5 seconds | $0.375",
+  // "60 seconds | $4.50", "600 seconds (maximum billed) | $45.00". The page states no minimum.
+  "veed/lipsync-v2": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [1], video: [8] }, usd: 0.075 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [8] }, usd: 0.375 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [8] }, usd: 4.5 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [8] }, usd: 45 },
+    // (derived) 0.4 s rounded up to 1 s; 700 s billed as 600 s.
+    { input: { audio: "a", video: "v" }, durations: { audio: [0.4], video: [8] }, usd: 0.075 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [700], video: [8] }, usd: 45 },
+  ],
+  // wavespeed.ai/models/pixverse/lipsync: "The audio duration is rounded up to whole seconds", "The minimum billed
+  // duration is 3 seconds", "The maximum billed duration is 600 seconds"; "Minimum charge (audio of 3 seconds or less) |
+  // $0.12", "5 seconds | $0.20", "60 seconds | $2.40", "Maximum charge (audio of 600 seconds / 10 minutes or more) |
+  // $24.00".
+  "pixverse/lipsync": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [2], video: [8] }, usd: 0.12 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [8] }, usd: 0.2 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [8] }, usd: 2.4 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [8] }, usd: 24 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [700], video: [8] }, usd: 24 },
+    // (derived) 4.2 s rounded up to 5 s.
+    { input: { audio: "a", video: "v" }, durations: { audio: [4.2], video: [8] }, usd: 0.2 },
+  ],
+  // wavespeed.ai/models/kwaivgi/kling-lipsync/audio-to-video: "Billing is based on the audio duration", "rounded up to
+  // whole seconds", "with a 3-second minimum and a cap at 600 seconds"; rows "1 s | 3 s (minimum) | $0.09", "4 s | 4 s |
+  // $0.12", "10 s | 10 s | $0.30", "600 s | 600 s | $18.00", "900 s | 600 s (capped) | $18.00".
+  "kwaivgi/kling-lipsync/audio-to-video": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [1], video: [8] }, usd: 0.09 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [4], video: [8] }, usd: 0.12 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [10], video: [8] }, usd: 0.3 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [8] }, usd: 18 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [900], video: [8] }, usd: 18 },
+    // (derived) 3.2 s rounded up to 4 s.
+    { input: { audio: "a", video: "v" }, durations: { audio: [3.2], video: [8] }, usd: 0.12 },
+  ],
+  // wavespeed.ai/models/bytedance/lipsync/audio-to-video: "Billing is per second of audio", "rounded up to whole seconds",
+  // "The minimum billed duration is 3 seconds", "The maximum billable duration is 600 seconds"; "3 s audio (minimum
+  // charge; shorter audio is billed the same) | $0.09", "5 s audio | $0.15", "60 s audio | $1.80", "600 s audio (10 min,
+  // maximum billable duration) | $18.00".
+  "bytedance/lipsync/audio-to-video": [
+    { input: { audio: "a", video: "v" }, durations: { audio: [2], video: [8] }, usd: 0.09 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [8] }, usd: 0.15 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [60], video: [8] }, usd: 1.8 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [8] }, usd: 18 },
+    // (derived) 4.2 s rounded up to 5 s; past 600 s billed as 600 s.
+    { input: { audio: "a", video: "v" }, durations: { audio: [4.2], video: [8] }, usd: 0.15 },
+    { input: { audio: "a", video: "v" }, durations: { audio: [700], video: [8] }, usd: 18 },
+  ],
   "sync/react-1": [{ input: { audio: "a" }, durations: { audio: [5] }, usd: 0.835 }],
   // inner#1305: $0.014 for every started minute, at least one, billed up to 1800 s.
   "wavespeed-ai/audio-vocal-isolator": [{ input: { audio: "a" }, durations: { audio: [60] }, usd: 0.06 }],

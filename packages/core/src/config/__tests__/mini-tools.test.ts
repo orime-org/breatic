@@ -78,6 +78,24 @@ describe("getMiniToolsConfig", () => {
     expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
   });
 
+  // inner#2047 design §13.3: sync-lipsync-3 stays first, the default, followed by the nine more models; Kling's page
+  // requires each side of the video to be 720-1920 px, so its crop is 720 while the others keep 512.
+  it("offers the ten lip-sync models, sync-lipsync-3 first, each with its crop size", () => {
+    const lipSync = getMiniToolsConfig().executions["video.lip-sync"];
+    expect(lipSync?.models.map(({ name, crop_size }) => ({ name, crop_size }))).toEqual([
+      { name: "sync-lipsync-3", crop_size: 512 },
+      { name: "sync-lipsync-2-pro", crop_size: 512 },
+      { name: "sync-lipsync-2", crop_size: 512 },
+      { name: "bytedance-latentsync", crop_size: 512 },
+      { name: "latentsync", crop_size: 512 },
+      { name: "veed-lipsync", crop_size: 512 },
+      { name: "veed-lipsync-v2", crop_size: 512 },
+      { name: "pixverse-lipsync", crop_size: 512 },
+      { name: "kling-lipsync", crop_size: 720 },
+      { name: "bytedance-lipsync", crop_size: 512 },
+    ]);
+  });
+
   it("loads every container operation from config/mini-tools.yaml", () => {
     const config = getMiniToolsConfig();
     expect(Object.keys(config.ops).sort()).toEqual(
