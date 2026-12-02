@@ -351,6 +351,20 @@ export function stepMarkHistory(state: MarkStoreState, action: 'undo' | 'redo'):
 }
 
 /**
+ * Escape on a drawing: it leaves a text being edited first, then drops a selection, and only
+ * then is free for whoever is next (a dialog that closes on it).
+ * @param state - The drawing's state.
+ * @returns Whether the drawing took the key.
+ * @throws {never} Never.
+ */
+export function escapeMark(state: MarkStoreState): boolean {
+  if (state.mark.editingText !== null) state.channel?.exitEditing();
+  else if (state.mark.selectedId !== null) state.channel?.discardSelection();
+  else return false;
+  return true;
+}
+
+/**
  * The delete key on a drawing (inner#1303 §6.2): a text being edited is left,
  * a selected object is deleted. Called only when the caret is not in a field.
  * @param state - The drawing's state.

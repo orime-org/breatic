@@ -8,6 +8,7 @@
  */
 
 import { YjsThreadStore } from '@blocknote/core/yjs';
+import * as React from 'react';
 import * as Y from 'yjs';
 import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY } from '@breatic/shared';
 
@@ -28,23 +29,20 @@ export function mediaAnnotationThreadsOf(doc: Y.Doc, nodeId: string): Y.Map<unkn
   return threads instanceof Y.Map ? threads : null;
 }
 
-/** What the store is built from. */
-export interface MediaAnnotationStoreOptions {
-  /** The canvas document. */
-  readonly doc: Y.Doc;
-  readonly nodeId: string;
-  /** Who is reading, asked afresh for every authorization answer. */
-  readonly readWho: () => DocumentCommentAuthInput;
-}
-
 /**
- * The thread store of one media node.
- * @param options - The document, the node and who reads it.
+ * The thread store of one media node, rebuilt when the node's thread map comes or goes. The map
+ * is read on every render, which the node's own changes cause, so a dialog opened before collab
+ * gave an older node its map takes writes once the map arrives.
+ * @param doc - The canvas document.
+ * @param nodeId - The node.
+ * @param readWho - Who is reading, asked afresh for every authorization answer.
  * @returns The size-gated store, or null while the node has no thread map.
  * @throws {never} Never.
  */
-export function mediaAnnotationStore(options: MediaAnnotationStoreOptions): YjsThreadStore | null {
-  const threads = mediaAnnotationThreadsOf(options.doc, options.nodeId);
-  if (threads === null) return null;
-  return sizeGated(new YjsThreadStore(options.readWho().viewerId ?? '', threads, documentCommentAuth(options.readWho)), options.doc, () => threads);
+export function useMediaAnnotationStore(doc: Y.Doc, nodeId: string, readWho: () => DocumentCommentAuthInput): YjsThreadStore | null {
+  const threads = mediaAnnotationThreadsOf(doc, nodeId);
+  return React.useMemo(
+    () => (threads === null ? null : sizeGated(new YjsThreadStore(readWho().viewerId ?? '', threads, documentCommentAuth(readWho)), doc, () => threads)),
+    [doc, threads, readWho],
+  );
 }

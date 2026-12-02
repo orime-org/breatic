@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
-import { createMarkStore, deleteMarkSelection, markCanClear, markCanRedo, markCanUndo, markEmpty, stepMarkHistory, type MarkObject } from '@web/stores/mark-draft';
+import { createMarkStore, deleteMarkSelection, escapeMark, markCanClear, markCanRedo, markCanUndo, markEmpty, stepMarkHistory, type MarkObject } from '@web/stores/mark-draft';
 
 const A: MarkObject = { id: 'a', kind: 'rect', color: INK[0], size: 5, x: 0.1, y: 0.1, w: 0.3, h: 0.2 };
 const B: MarkObject = { id: 'b', kind: 'line', color: INK[1], size: 5, x1: 0.2, y1: 0.2, x2: 0.6, y2: 0.4 };
@@ -327,6 +327,17 @@ describe('the keyboard on a drawing', () => {
     });
     return { store, calls };
   }
+
+  it('takes Escape to leave a text edit, then to drop a selection, and leaves it alone after that', () => {
+    const { store, calls } = withChannel();
+    store.getState().commitMark([A]);
+    store.getState().selectMark('a');
+    store.getState().setMarkEditingText('hi');
+    expect(escapeMark(store.getState())).toBe(true);
+    expect(escapeMark(store.getState())).toBe(true);
+    expect(escapeMark(store.getState())).toBe(false);
+    expect(calls).toEqual(['exitEditing', 'discardSelection']);
+  });
 
   it('takes undo and redo for the drawing', () => {
     const { store } = withChannel();

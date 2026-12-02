@@ -30,7 +30,7 @@ import {
 import { MediaAnnotationList, timeLabel } from '@web/spaces/canvas/media-annotation/MediaAnnotationList';
 import { listMediaAnnotations, nudgeStep, openOnly, showsOnPicture, snapToFrame, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { MediaAnnotationPicture, type PicturePin, type PictureTool } from '@web/spaces/canvas/media-annotation/MediaAnnotationPicture';
-import { mediaAnnotationStore } from '@web/spaces/canvas/media-annotation/media-annotation-store';
+import { useMediaAnnotationStore } from '@web/spaces/canvas/media-annotation/media-annotation-store';
 import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
 import { AudioBandWaveform } from '@web/spaces/canvas/mini-tool/AudioBandWaveform';
 import { PlaybackStrip, useShownTime, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
@@ -43,7 +43,7 @@ import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentat
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
 import { useThreads } from '@web/spaces/document/use-threads';
-import { createMarkStore, deleteMarkSelection, stepMarkHistory } from '@web/stores/mark-draft';
+import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } from '@web/stores/mark-draft';
 
 /**
  * The frame rate a video is treated at until its presentation says its own: the steps and the
@@ -127,7 +127,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const timed = kind !== 'image';
   const doc = React.useMemo(() => getDoc(docName.canvasSpace(projectId, spaceId)), [projectId, spaceId]);
   const readWho = React.useCallback(() => ({ role: myRole, viewerId }), [myRole, viewerId]);
-  const store = React.useMemo(() => mediaAnnotationStore({ doc, nodeId: node.id, readWho }), [doc, node.id, readWho]);
+  const store = useMediaAnnotationStore(doc, node.id, readWho);
   const canWrite = !readOnly && store !== null && content !== undefined;
   const threads = useThreads(store);
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
@@ -343,7 +343,15 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const listDraft = draft.status === 'idle' ? null : { anchor: draft.anchor, text: draft.text, sending: draft.status === 'sending' };
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent fullScreen data-testid='media-annotation-dialog' aria-describedby={undefined} onKeyDown={onKeyDown}>
+      <DialogContent
+        fullScreen
+        data-testid='media-annotation-dialog'
+        aria-describedby={undefined}
+        onKeyDown={onKeyDown}
+        onEscapeKeyDown={(event) => {
+          if (escapeMark(drawing.getState())) event.preventDefault();
+        }}
+      >
         <DialogHeader className='shrink-0 border-b border-border'>
           <DialogTitle className='truncate'>{t('canvas.mediaAnnotation.title', { name: facts.name })}</DialogTitle>
         </DialogHeader>
