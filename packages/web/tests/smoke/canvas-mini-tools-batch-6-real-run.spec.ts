@@ -745,7 +745,9 @@ async function lipSync(c: Canvas, video: string): Promise<DocNode> {
   await nodeOf(c, 'speech2.mp3').click();
   await expect(c.page.getByTestId(`video-audio-clear-${dialogue}`)).toBeAttached();
   await audio.click();
-  // The only lip-sync model offered, at Cut off, the panel's default duration mode.
+  // Execution design §13.4 admission and quote row: the panel shows the run's credits before Run is pressed.
+  await expect(c.page.getByTestId('mini-tool-credit')).toHaveText(/\d/, { timeout: 30_000 });
+  // The default lip-sync model, at Cut off, the panel's default duration mode.
   const made = await run(c, 1);
   await c.page.keyboard.press('Escape');
   const [synced] = await stored(c, made);
