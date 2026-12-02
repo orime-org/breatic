@@ -26,7 +26,9 @@ import {
   runContextOf,
   runDoneOf,
   settledAtOf,
+  settleCellPending,
   settlePendingRun,
+  type PendingRun,
   type TaskJobData,
 } from "@worker/handlers/dispatch.js";
 import { absorb, doneOf, MediaRunFailed, sendSyncStep, type SyncDeps, type SyncRun } from "@worker/handlers/media-run.js";
@@ -99,6 +101,20 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   const answered = step === undefined ? row !== null && runDoneOf(row.result) !== null : cellAnswered(step);
   if (answered) return { state: "answered" };
   // A handover an earlier delivery left (inner#2287): settled, it is answered; dropped, the send below goes again.
+  const cellPending = step === undefined ? undefined : (step.output as { pendingRun?: PendingRun }).pendingRun;
+  if (step !== undefined && cellPending !== undefined) {
+    const task = data.task as unknown as TaskJobData;
+    const settled = await settleCellPending({
+      runEnd: runContextOf(task, getStreamRedis()),
+      taskType: task.taskType,
+      deadlineAt: data.deadlineAt,
+      waiter: { queue: "tasks", jobId: data.parentJobId },
+      step,
+      pending: cellPending,
+      countSyncResend: false,
+    });
+    if (settled !== "resend") return { state: "answered" };
+  }
   const pending = step !== undefined || row === null ? null : pendingRunOf(row.result);
   if (pending !== null) {
     const task = data.task as unknown as TaskJobData;

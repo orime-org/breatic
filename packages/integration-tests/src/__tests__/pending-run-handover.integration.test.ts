@@ -298,9 +298,10 @@ interface Run {
 /**
  * Seed an owner, Studio, Project and a running image task with its tasks job.
  * @param attemptsMade - The attempts the job has spent.
+ * @param outputCount - How many results the run asks for (inner#2037); one result step per result past 1.
  * @returns The run.
  */
-async function seedRun(attemptsMade = 0): Promise<Run> {
+async function seedRun(attemptsMade = 0, outputCount = 1): Promise<Run> {
   const ownerId = randomUUID();
   const studioId = randomUUID();
   const projectId = randomUUID();
@@ -312,9 +313,9 @@ async function seedRun(attemptsMade = 0): Promise<Run> {
   await sql`INSERT INTO projects (id, studio_id, created_by_user_id, name, slug) VALUES (${projectId}, ${studioId}, ${ownerId}, 'Pending run', ${`pending-run-${projectId}`})`;
   await sql`INSERT INTO project_members (project_id, user_id, role, added_by) VALUES (${projectId}, ${ownerId}, 'owner', null)`;
   await sql`INSERT INTO tasks (id, user_id, project_id, space_id, task_type, mode, model, params, status, started_at)
-    VALUES (${taskId}, ${ownerId}, ${projectId}, ${spaceId}, 'image', 'append', ${MODEL}, ${sql.json({ prompt: "a cat" })}, 'running', now())`;
+    VALUES (${taskId}, ${ownerId}, ${projectId}, ${spaceId}, 'image', 'append', ${MODEL}, ${sql.json(paramsOf(outputCount))}, 'running', now())`;
   const children: Run["children"] = { values: {}, failures: {} };
-  const data: TaskJobData = { taskId, taskType: "image", userId: ownerId, projectId, spaceId, params: { prompt: "a cat" }, model: MODEL, targetNodeIds: [], mode: "append" };
+  const data: TaskJobData = { taskId, taskType: "image", userId: ownerId, projectId, spaceId, params: paramsOf(outputCount), model: MODEL, targetNodeIds: [], mode: "append" };
   const job = {
     id: `job-${taskId}`,
     name: "run-task",
@@ -331,6 +332,15 @@ async function seedRun(attemptsMade = 0): Promise<Run> {
     getIgnoredChildrenFailures: async () => ({ ...children.failures }),
   } as unknown as Run["job"];
   return { taskId, job, children };
+}
+
+/**
+ * The params of the seeded run.
+ * @param outputCount - How many results it asks for.
+ * @returns The params.
+ */
+function paramsOf(outputCount: number): Record<string, unknown> {
+  return outputCount === 1 ? { prompt: "a cat" } : { prompt: "a cat", output_count: outputCount };
 }
 
 /** How one pickup of the tasks job ended. */
@@ -701,5 +711,224 @@ describe("a provider-sync child delivered again", () => {
     expect(row.result?.pendingRun).toBeUndefined();
     expect(row.result?.runDone).toEqual(pending.runDone);
     expect(row.result?.outputGrants).toEqual(pending.outputGrants);
+  });
+});
+
+// ── A run asking for several results: each cell hands over on its own result step (inner#2037) ──────────────────
+
+/** A result step of a run asking for several results. */
+interface StepRow {
+  id: string;
+  position: number;
+  status: string;
+  output: Record<string, unknown>;
+}
+
+/**
+ * The run's result steps, by position.
+ * @param taskId - The task.
+ * @returns Its result steps.
+ */
+async function stepsOf(taskId: string): Promise<StepRow[]> {
+  return await sql<StepRow[]>`SELECT id, position, status, output FROM task_upstream_steps
+    WHERE task_id = ${taskId} AND output->>'type' = 'generationResult' ORDER BY position`;
+}
+
+/**
+ * Wait until one cell's step holds a handover in progress: `pendingRun`, and no `runDone`.
+ * @param taskId - The task.
+ * @returns The cell and the `pendingRun` its step holds.
+ */
+async function cellHandoverInProgress(taskId: string): Promise<{ position: number; pending: { runDone: Record<string, unknown>; outputGrants: unknown[] } }> {
+  await vi.waitFor(async () => {
+    expect((await stepsOf(taskId)).some((step) => step.output.pendingRun !== undefined)).toBe(true);
+  }, { timeout: 10_000, interval: 50 });
+  const step = (await stepsOf(taskId)).find((s) => s.output.pendingRun !== undefined)!;
+  expect(step.output.runDone).toBeUndefined();
+  return { position: step.position, pending: step.output.pendingRun as { runDone: Record<string, unknown>; outputGrants: unknown[] } };
+}
+
+/**
+ * The step of one cell.
+ * @param taskId - The task.
+ * @param position - The cell.
+ * @returns Its step.
+ */
+async function cellOf(taskId: string, position: number): Promise<StepRow> {
+  return (await stepsOf(taskId)).find((step) => step.position === position)!;
+}
+
+/**
+ * Deliver every cell's stored output message and run the pickup they wake: the task completes with every cell done,
+ * charged once.
+ * @param run - The run.
+ * @returns Nothing.
+ */
+async function cellsFinish(run: Run): Promise<void> {
+  const steps = await stepsOf(run.taskId);
+  for (const step of steps) {
+    expect(step.output.pendingRun).toBeUndefined();
+    for (const key of keysOf(step.output.outputGrants)) await deliverMessage(key);
+  }
+  const ended = await pickup(run);
+  expect(ended).not.toMatchObject({ returned: { failed: true } });
+  const row = await rowOf(run.taskId);
+  expect(row.status).toBe("completed");
+  expect((await stepsOf(run.taskId)).map((step) => step.status)).toEqual(steps.map(() => "done"));
+  expect(await chargesOf(run.taskId)).toBe(1);
+  await pickup(run);
+  expect(await chargesOf(run.taskId)).toBe(1);
+}
+
+describe("a cell of a run asking for several results", () => {
+  it("holds pendingRun on its step while its instance is created, then swaps it for runDone and outputGrants", async () => {
+    const run = await seedRun(0, 2);
+    const release = holdNext("ft");
+
+    const first = pickup(run);
+    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    expect((await cellOf(run.taskId, position)).output.outputGrants).toBeUndefined();
+    expect(JSON.stringify(pending.runDone)).toContain(VENDOR_URL);
+
+    release();
+    await expect(first).resolves.toEqual({ slept: true });
+
+    const after = await cellOf(run.taskId, position);
+    expect(after.output.pendingRun).toBeUndefined();
+    expect(after.output.runDone).toEqual(pending.runDone);
+    expect(after.output.outputGrants).toEqual(pending.outputGrants);
+    expect(fake.calls.send).toBe(2);
+    await cellsFinish(run);
+  });
+
+  it("calls no vendor for a cell whose pendingRun has its instance there, and turns it into runDone", async () => {
+    const run = await seedRun(0, 2);
+    ingest.stall = { route: "ft", mode: "lost-after-create" };
+    void pickup(run);
+    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    await vi.waitFor(() => expect(ingest.created.size).toBe(2));
+
+    run.job.stalledCounter = 1;
+    expect(await pickup(run)).toEqual({ slept: true });
+
+    expect(fake.calls).toEqual({ plan: 2, send: 2, recover: 0, poll: 0 });
+    const cell = await cellOf(run.taskId, position);
+    expect(cell.output.pendingRun).toBeUndefined();
+    expect(cell.output.runDone).toEqual(pending.runDone);
+    await cellsFinish(run);
+    expect(fake.calls.send).toBe(2);
+  });
+
+  it("voids an inline cell's grants, clears its pendingRun and sends that cell again in the same pickup when its bytes were lost", async () => {
+    fake.vendor.output = "inline";
+    const run = await seedRun(0, 2);
+    ingest.stall = { route: "uploads", mode: "lost" };
+    void pickup(run);
+    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    const [lostKey] = keysOf(pending.outputGrants);
+
+    run.job.stalledCounter = 1;
+    expect(await pickup(run)).toEqual({ slept: true });
+
+    expect(fake.calls).toEqual({ plan: 2, send: 3, recover: 1, poll: 0 });
+    expect((await grantsOf(run.taskId)).find((g) => g.storageKey === lostKey)?.voidedAt).toBeInstanceOf(Date);
+    const cell = await cellOf(run.taskId, position);
+    expect(cell.output.pendingRun).toBeUndefined();
+    const [freshKey] = keysOf(cell.output.outputGrants);
+    expect(freshKey).not.toBe(lostKey);
+    expect(ingest.created.get(freshKey!)?.prefix).toBe("up");
+    await cellsFinish(run);
+    expect(fake.calls.send).toBe(3);
+  });
+
+  it("a cell's provider-sync child delivered again sends that cell again in place when its bytes were lost", async () => {
+    fake.vendor.output = "inline";
+    fake.vendor.sync = true;
+    const run = await seedRun(0, 2);
+    expect(await pickup(run)).toEqual({ waitingChildren: true });
+    expect(fake.syncAdds).toHaveLength(2);
+
+    ingest.stall = { route: "uploads", mode: "lost" };
+    void runProviderSync(childJob(0));
+    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    expect((childJob(0).data as { cell: { index: number } }).cell.index).toBe(position);
+    const [lostKey] = keysOf(pending.outputGrants);
+
+    const outcome = await runProviderSync(childJob(0));
+
+    expect(outcome).toEqual({ state: "answered" });
+    expect(fake.calls).toEqual({ plan: 2, send: 2, recover: 1, poll: 0 });
+    expect((await grantsOf(run.taskId)).find((g) => g.storageKey === lostKey)?.voidedAt).toBeInstanceOf(Date);
+    const cell = await cellOf(run.taskId, position);
+    expect(cell.output.pendingRun).toBeUndefined();
+    expect(keysOf(cell.output.outputGrants)[0]).not.toBe(lostKey);
+
+    const other = await runProviderSync(childJob(1));
+    run.children.values[`bull:provider-sync:${String(childJob(0).id)}`] = outcome;
+    run.children.values[`bull:provider-sync:${String(childJob(1).id)}`] = other;
+    expect(await pickup(run)).toEqual({ slept: true });
+    expect(fake.syncAdds).toHaveLength(2);
+    await cellsFinish(run);
+    expect(fake.calls.send).toBe(3);
+  });
+
+  it("a tasks job whose cell child already ended clears the cell's pendingRun, counts the resend on its step and adds a child under a new id", async () => {
+    fake.vendor.output = "inline";
+    fake.vendor.sync = true;
+    const run = await seedRun(0, 2);
+    expect(await pickup(run)).toEqual({ waitingChildren: true });
+    const first = childJob(0);
+    const version = (first.data as { version: number }).version;
+
+    ingest.stall = { route: "uploads", mode: "lost" };
+    void runProviderSync(first);
+    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    const [lostKey] = keysOf(pending.outputGrants);
+    run.children.failures[`bull:provider-sync:${String(first.id)}`] = "job stalled more than allowable limit";
+    run.children.values[`bull:provider-sync:${String(childJob(1).id)}`] = await runProviderSync(childJob(1));
+
+    expect(await pickup(run)).toEqual({ waitingChildren: true });
+
+    expect(run.job.attemptsMade).toBe(0);
+    expect(fake.syncAdds).toHaveLength(3);
+    expect(fake.syncAdds[2]!.opts.jobId).toBe(`provider-sync-${run.taskId}-c${position}-${version}-0-1`);
+    const cell = await cellOf(run.taskId, position);
+    expect(cell.output.pendingRun).toBeUndefined();
+    expect(cell.output.runDone).toBeUndefined();
+    expect(cell.output.syncResends).toBe(1);
+    expect((await grantsOf(run.taskId)).find((g) => g.storageKey === lostKey)?.voidedAt).toBeInstanceOf(Date);
+    expect(fake.calls.send).toBe(2);
+
+    const outcome = await runProviderSync(childJob(2));
+    expect(outcome).toEqual({ state: "answered" });
+    run.children.values[`bull:provider-sync:${String(childJob(2).id)}`] = outcome;
+    expect(await pickup(run)).toEqual({ slept: true });
+    await cellsFinish(run);
+    expect(fake.calls.send).toBe(3);
+  });
+
+  it("leaves a cell as the pickup that took it over left it, when the pickup that lost its handover writes late", async () => {
+    fake.vendor.output = "inline";
+    const run = await seedRun(0, 2);
+    const release = holdNext("uploads");
+    const stale = pickup(run).then((ended) => ended, (err: unknown) => ({ threw: err }));
+    const { position } = await cellHandoverInProgress(run.taskId);
+
+    run.job.stalledCounter = 1;
+    expect(await pickup(run)).toEqual({ slept: true });
+    const taken = await cellOf(run.taskId, position);
+    expect(taken.output.pendingRun).toBeUndefined();
+    expect(taken.output.runDone).toEqual(expect.any(Object));
+
+    release();
+    await stale;
+
+    const after = await cellOf(run.taskId, position);
+    expect(after.output.runDone).toEqual(taken.output.runDone);
+    expect(after.output.outputGrants).toEqual(taken.output.outputGrants);
+    expect(after.output.pendingRun).toBeUndefined();
+    expect(after.status).toBe(taken.status);
+    await cellsFinish(run);
+    expect(fake.calls.send).toBe(3);
   });
 });

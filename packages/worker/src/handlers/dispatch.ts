@@ -83,7 +83,7 @@ import { canvasSpaceDocName, NO_CONSENT, threeDSpaceDocName, type ConsentSnapsho
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
 import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
-import { abandonedCosts, runModelTask, type ModelTask } from "@worker/handlers/model-task.js";
+import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { RESULT_STEP } from "@worker/handlers/result-step.js";
 import { MediaRunFailed, type MediaRunDone } from "@worker/handlers/media-run.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
@@ -971,7 +971,11 @@ type CellStanding =
 /** What a result step of a several-result generation holds (inner#2037). */
 interface CellOutput {
   runDone?: RunDone;
+  /** A handover in progress (inner#2287), as `result.pendingRun` is for a run of one. */
+  pendingRun?: PendingRun;
   outputGrants?: OutputGrant[];
+  /** How many times this cell's send was handed to a new provider-sync child after its handover lost its bytes. */
+  syncResends?: number;
   stored?: PersistedOutput;
   attempts?: number;
   error?: string;
@@ -1065,9 +1069,26 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
   if (step.status === "failed") return { state: "failed", index, reason: output.error ?? ("internal" satisfies TaskFailureReason) };
   let runDone = output.runDone;
   if (step.status === "done" && output.stored !== undefined && runDone !== undefined) return { state: "done", index, output: output.stored, runDone };
+  const waiter: CompletionWaiter = { queue: "tasks", jobId: job.id ?? taskId };
+  let grants = output.outputGrants;
+  let syncResends = output.syncResends ?? 0;
+  // A handover a pickup left (inner#2287): settled into the cell's vendor-returned fact, or dropped so the cell is
+  // sent again.
+  if (runDone === undefined && output.pendingRun !== undefined) {
+    const pending = output.pendingRun;
+    const held = (await stepTickets(taskId, step.id).getProviderTicket(taskId)).ticket;
+    const ticketStep = held === null ? null : ticketState(held);
+    const countSyncResend = token !== undefined && ticketStep !== null && ticketStep.phase === "send" && ticketStep.sync === true;
+    const settled = await settleCellPending({ runEnd, taskType, deadlineAt, waiter, step, pending, countSyncResend });
+    if (settled === "superseded") return { state: "waiting", resumeAt: Date.now() };
+    if (settled === "done") {
+      runDone = pending.runDone;
+      grants = pending.outputGrants;
+    } else if (countSyncResend) syncResends += 1;
+  }
 
-  let inline: (Blob | undefined)[] | undefined;
   if (runDone === undefined) {
+    let fact: NonNullable<RunProduce["fact"]>;
     try {
       const answer = await runModelTask({
         taskId,
@@ -1085,96 +1106,93 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
         cellAttempts: output.attempts ?? 0,
         ...(cells.keyId !== null && { keyId: cells.keyId }),
         ...(cells.llmKeyId !== null && { llmKeyId: cells.llmKeyId }),
-        ...(token !== undefined && { sync: { job, token } }),
+        ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
       });
-      const produce = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", 1);
-      runDone = produce.fact!.runDone;
-      inline = produce.fact!.inline;
-      // The cell's vendor-returned fact, written before anything else happens to it: it is never sent again.
-      await upstreamStepRepo.mergeStepOutput(taskId, step.id, { runDone });
+      fact = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", 1).fact!;
     } catch (thrown) {
       return await cellFailure(cells, deadlineAt, step, thrown);
     }
+    return await handOverCell({ runEnd, taskType, deadlineAt, step, fact, waiter });
   }
 
-  return await storeCellOutputs({
-    runEnd,
-    taskType,
-    deadlineAt,
-    step,
-    runDone,
-    waiter: { queue: "tasks", jobId: job.id ?? taskId },
-    ...(inline !== undefined && { inline }),
-  });
+  return await storeCellOutputs({ runEnd, taskType, deadlineAt, step, runDone, grants, waiter });
 }
 
-/** One cell whose vendor has returned, its outputs on their way to storage. */
+/** One cell whose vendor-returned fact is written, its outputs on their way to storage. */
 interface CellHandover {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  /** The cell's result step, holding the output grants already opened. */
-  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position" | "output">;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
   runDone: RunDone;
+  /** The output grants the fact goes with. */
+  grants: OutputGrant[] | undefined;
   /** The job each output's completion message wakes: the generation job. */
   waiter: CompletionWaiter;
-  /** The bytes the vendor answered inline, held only by the job it answered in. */
-  inline?: (Blob | undefined)[];
 }
 
 /**
- * Hand one cell's outputs to storage, or see where storing them stands. Its vendor-returned fact is written, so a
- * failure here ends the cell with no charge and never sends it again.
+ * End one cell as failed, with no charge.
+ * @param step - The cell's result step.
+ * @param deadlineAt - The task's deadline.
+ * @returns The cell's standing.
+ * @throws {Error} When the step write fails.
+ */
+async function storageFailedCell(step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">, deadlineAt: number): Promise<CellStanding> {
+  const reason = failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed().message : ("internal" satisfies TaskFailureReason);
+  await upstreamStepRepo.markFailed(step.id, reason);
+  return { state: "failed", index: step.position, reason };
+}
+
+/**
+ * Where one cell stands once its outputs' storage reports where it stands.
+ * @param taskId - The task.
+ * @param step - The cell's result step.
+ * @param deadlineAt - The task's deadline.
+ * @param runDone - The cell's vendor-returned fact.
+ * @param standing - Where storing its outputs stands.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails.
+ */
+async function cellStandingOf(taskId: string, step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">, deadlineAt: number, runDone: RunDone, standing: OutputsStanding): Promise<CellStanding> {
+  if (standing.state === "waiting") return { state: "waiting", resumeAt: standing.resumeAt };
+  const storedOutput = standing.state === "stored" ? standing.outputs[0] : undefined;
+  if (storedOutput === undefined) {
+    logger.error({ taskId, cell: step.position }, "persist_failed_no_charge");
+    return await storageFailedCell(step, deadlineAt);
+  }
+  await upstreamStepRepo.markDone(step.id, { stored: storedOutput });
+  return { state: "done", index: step.position, output: storedOutput, runDone };
+}
+
+/**
+ * See where one cell's outputs stand in storage once its vendor-returned fact is written: a failure here ends the cell
+ * with no charge and never sends it again.
  * @param handover - The cell.
  * @returns Where the cell stands.
  * @throws {Error} When a step write fails.
  */
 async function storeCellOutputs(handover: CellHandover): Promise<CellStanding> {
   const { runEnd, taskType, deadlineAt, step, runDone } = handover;
-  const { taskId } = runEnd;
-  const index = step.position;
-  /**
-   * End this cell as failed.
-   * @param reason - What its row shows.
-   * @returns The cell's standing.
-   */
-  const cellFailed = async (reason: string): Promise<CellStanding> => {
-    await upstreamStepRepo.markFailed(step.id, reason);
-    return { state: "failed", index, reason };
-  };
   let standing: OutputsStanding;
   try {
-    const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
     standing = await storeOutputsAtIngest({
-      taskId,
-      projectId: runEnd.projectId,
-      userId: runEnd.userId,
-      deadlineAt,
-      waiter: handover.waiter,
-      outputs: runDone.outputs,
-      kinds: runDone.outputs.map((fact) => outputKindOf(taskType, outputType, "inline" in fact ? fact.contentType : undefined)),
-      grants: (step.output as CellOutput).outputGrants,
-      recordGrants: (outputGrants) => upstreamStepRepo.mergeStepOutput(taskId, step.id, { outputGrants }),
-      ...(handover.inline !== undefined && { inline: handover.inline }),
+      ...outputsToStore(runEnd, taskType, deadlineAt, handover.waiter, runDone),
+      grants: handover.grants,
+      recordGrants: (outputGrants) => upstreamStepRepo.mergeStepOutput(runEnd.taskId, step.id, { outputGrants }),
     });
   } catch (err) {
-    logger.error({ err, taskId, cell: index }, "persist_failed_no_charge");
-    return cellFailed(failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed().message : ("internal" satisfies TaskFailureReason));
+    logger.error({ err, taskId: runEnd.taskId, cell: step.position }, "persist_failed_no_charge");
+    return await storageFailedCell(step, deadlineAt);
   }
-  if (standing.state === "waiting") return { state: "waiting", resumeAt: standing.resumeAt };
-  const storedOutput = standing.state === "stored" ? standing.outputs[0] : undefined;
-  if (storedOutput === undefined) {
-    logger.error({ taskId, cell: index }, "persist_failed_no_charge");
-    return cellFailed(failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed().message : ("internal" satisfies TaskFailureReason));
-  }
-  await upstreamStepRepo.markDone(step.id, { stored: storedOutput });
-  return { state: "done", index, output: storedOutput, runDone };
+  return await cellStandingOf(runEnd.taskId, step, deadlineAt, runDone, standing);
 }
 
 /**
- * The vendor-returned step of one cell, in the provider-sync job the vendor answered in (inner#2037, inner#2160): the
- * cell's fact is written on its result step, then its outputs are handed to storage naming the tasks job as their
- * waiter, since bytes the vendor answered inline exist only in this process.
+ * The vendor-returned step of one cell (inner#2037), in the job its vendor answered in, as `handOverReturned` is for a
+ * run of one (inner#2287): the grants are opened and held with the answer as the step's `pendingRun`, every output's
+ * ft_ or up_ instance is created (inline bytes leave this process here), then `pendingRun` turns into the cell's
+ * vendor-returned fact. A pickup that lost the handover to another one meanwhile writes nothing more.
  * @param returned - The cell, its fact and its waiter.
  * @param returned.runEnd - The run.
  * @param returned.taskType - Its task type.
@@ -1182,20 +1200,93 @@ async function storeCellOutputs(handover: CellHandover): Promise<CellStanding> {
  * @param returned.step - The cell's result step.
  * @param returned.fact - The cell's vendor-returned fact and inline bytes.
  * @param returned.waiter - The generation job.
- * @returns Nothing; the tasks job reads where the cell stands from its step.
- * @throws {Error} When a step write fails before the fact is written.
+ * @returns Where the cell stands; waiting at once when another pickup took the handover over.
+ * @throws {Error} When a step write fails before `pendingRun` is written.
  */
 export async function handOverCell(returned: {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  step: CellHandover["step"];
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
   fact: NonNullable<RunProduce["fact"]>;
   waiter: CompletionWaiter;
-}): Promise<void> {
-  const { runEnd, step, fact } = returned;
-  await upstreamStepRepo.mergeStepOutput(runEnd.taskId, step.id, { runDone: fact.runDone });
-  await storeCellOutputs({ ...returned, step, runDone: fact.runDone, inline: fact.inline });
+}): Promise<CellStanding> {
+  const { runEnd, taskType, deadlineAt, step, fact, waiter } = returned;
+  const { taskId } = runEnd;
+  // Written by the grants' recorder below, read after the store returns.
+  const handover: { held: PendingRun | null } = { held: null };
+  const superseded: CellStanding = { state: "waiting", resumeAt: Date.now() };
+  /**
+   * End the handover when storing failed: the cell fails with no charge, unless another pickup took it over.
+   * @param err - What broke, when something threw.
+   * @returns Where the cell stands.
+   */
+  const failed = async (err: unknown): Promise<CellStanding> => {
+    const { held } = handover;
+    if (held !== null && !(await upstreamStepRepo.holdsStepPendingRun(taskId, step.id, held))) return superseded;
+    logger.error({ err, taskId, cell: step.position }, "persist_failed_no_charge");
+    return await storageFailedCell(step, deadlineAt);
+  };
+  let standing: OutputsStanding;
+  try {
+    standing = await storeOutputsAtIngest({
+      ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone),
+      grants: undefined,
+      recordGrants: async (outputGrants) => {
+        const pendingRun: PendingRun = { runDone: fact.runDone, outputGrants };
+        await upstreamStepRepo.mergeStepOutput(taskId, step.id, { pendingRun });
+        // Held only once written: a write that failed leaves nothing another pickup could have taken over.
+        handover.held = pendingRun;
+      },
+      inline: fact.inline,
+    });
+  } catch (err) {
+    return await failed(err);
+  }
+  if (standing.state === "failed") return await failed(undefined);
+  const { held } = handover;
+  if (held === null || !(await upstreamStepRepo.promoteStepPendingRun(taskId, step.id, held))) return superseded;
+  return await cellStandingOf(taskId, step, deadlineAt, fact.runDone, standing);
+}
+
+/**
+ * Settle a cell's handover a pickup left behind (the step's `pendingRun`, inner#2287), as `settlePendingRun` does for
+ * a run of one; both re-entry guards (the tasks job, the cell's provider-sync child) call it. Every output that can
+ * still reach storage keeps the vendor's answer, so it turns into the cell's vendor-returned fact. An inline output
+ * whose bytes left with the process that held them voids every grant and drops the handover so the cell is sent again
+ * once; a resend a new provider-sync child must carry is counted in the step's `syncResends`.
+ * @param settling - The cell and its handover.
+ * @param settling.runEnd - The run.
+ * @param settling.taskType - Its task type.
+ * @param settling.deadlineAt - Its deadline.
+ * @param settling.waiter - The job each completion message wakes.
+ * @param settling.step - The cell's result step.
+ * @param settling.pending - The handover.
+ * @param settling.countSyncResend - Whether a resend goes through a new provider-sync child.
+ * @returns `done` once it is the vendor-returned fact, `resend` once dropped, `superseded` when another pickup took it.
+ */
+export async function settleCellPending(settling: {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  waiter: CompletionWaiter;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
+  pending: PendingRun;
+  countSyncResend: boolean;
+}): Promise<"done" | "resend" | "superseded"> {
+  const { runEnd, taskType, deadlineAt, waiter, step, pending, countSyncResend } = settling;
+  const { taskId } = runEnd;
+  const reach = await settleHandoverOutputs({
+    ...outputsToStore(runEnd, taskType, deadlineAt, waiter, pending.runDone),
+    grants: pending.outputGrants,
+    recordGrants: async () => undefined,
+  });
+  if (reach === "bytesLost") {
+    logger.warn({ taskId, cell: step.position }, "aigc_handover_bytes_lost_resending");
+    await voidOutputGrants(pending.outputGrants);
+    return (await upstreamStepRepo.dropStepPendingRun(taskId, step.id, pending, countSyncResend)) ? "resend" : "superseded";
+  }
+  return (await upstreamStepRepo.promoteStepPendingRun(taskId, step.id, pending)) ? "done" : "superseded";
 }
 
 /**

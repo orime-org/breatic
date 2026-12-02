@@ -276,6 +276,24 @@ vi.mock("@breatic/domain", async (importOriginal) => {
       Object.assign(step, { status: "failed", output: { ...step.output, error: reason } });
       h.world.log.push(`step:${step.position}:markFailed`);
     },
+    // The handover writes compare the step's pendingRun with the one the pickup holds, as the SQL does.
+    promoteStepPendingRun: async (_taskId: string, stepId: string, pending: Record<string, unknown>) => {
+      const step = steps().find((s) => s.id === stepId)!;
+      if (JSON.stringify(step.output.pendingRun) !== JSON.stringify(pending)) return false;
+      const { pendingRun: _held, ...rest } = step.output;
+      step.output = { ...rest, runDone: pending.runDone, outputGrants: pending.outputGrants };
+      h.world.log.push(`step:${step.position}:promoteStepPendingRun`);
+      return true;
+    },
+    dropStepPendingRun: async (_taskId: string, stepId: string, pending: Record<string, unknown>, countSyncResend: boolean) => {
+      const step = steps().find((s) => s.id === stepId)!;
+      if (JSON.stringify(step.output.pendingRun) !== JSON.stringify(pending)) return false;
+      const { pendingRun: _held, ...rest } = step.output;
+      step.output = countSyncResend ? { ...rest, syncResends: ((rest.syncResends as number | undefined) ?? 0) + 1 } : rest;
+      return true;
+    },
+    holdsStepPendingRun: async (_taskId: string, stepId: string, pending: Record<string, unknown>) =>
+      JSON.stringify(steps().find((s) => s.id === stepId)!.output.pendingRun) === JSON.stringify(pending),
     recordInline: async (stepId: string, output: Record<string, unknown>) => {
       const step = steps().find((s) => s.id === stepId)!;
       step.output = { ...step.output, ...output };
@@ -1285,17 +1303,21 @@ describe("a cell whose vendor answered in its provider-sync job (inner#2160)", (
   async function childReturns(job: Job, i: number, answer: Record<string, unknown>): Promise<boolean> {
     const step = resultSteps()[i]!;
     const store = h.storeOutputsAtIngest.getMockImplementation()!;
-    let factFirst = false;
+    let heldWhileStoring = false;
     h.storeOutputsAtIngest.mockImplementationOnce(async (arg: OutputsToStore) => {
-      factFirst = resultSteps()[i]!.output.runDone !== undefined;
-      return store(arg);
+      const standing = await store(arg);
+      // Once the grants are open and before the fact is written, the step holds the answer as pendingRun.
+      const output = resultSteps()[i]!.output;
+      heldWhileStoring = output.pendingRun !== undefined && output.runDone === undefined;
+      return standing;
     });
     const fact = produced(TASK, "nano-banana-2", answer as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1).fact!;
     await handOverCell({ runEnd: runContextOf(job.data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, step, fact, waiter: { queue: "tasks", jobId: "job-1" } });
-    return factFirst;
+    const after = resultSteps()[i]!.output;
+    return heldWhileStoring && after.pendingRun === undefined && after.runDone !== undefined;
   }
 
-  it("writes each cell's fact before storing its output, and the woken job delivers and bills them without sending again", async () => {
+  it("holds each cell's answer as pendingRun while its output is stored, then writes the fact, and the woken job delivers and bills them without sending again", async () => {
     answerCells({ 0: () => new SyncChildAdded("c0"), 1: () => new SyncChildAdded("c1") });
     await expect(runTask(jobOf(2), "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
 
