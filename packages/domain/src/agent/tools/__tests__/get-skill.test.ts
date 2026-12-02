@@ -50,6 +50,10 @@ describe("get_skill", () => {
     for (const fit of flow.offerWhen) expect(description).toContain(fit);
   });
 
+  it("runs under its own line", () => {
+    expect(makeGetSkill([flow]).metadata).toEqual({ runningLine: "chat.tool.readingSkill" });
+  });
+
   it("answers a skill's full text with the names of its references", async () => {
     const answer = String(await call({ name: "ad-film" }));
     expect(answer).toContain(flow.body);

@@ -421,6 +421,7 @@
       "checkingModels": "사용할 수 있는 모델 확인 중",
       "readingGuide": "제품 사용법 확인 중",
       "readingTemplate": "템플릿 확인 중",
+      "readingSkill": "제작 방법 확인 중",
       "understanding": "미디어 확인 중",
       "judging": "가늠하는 중",
       "searchingConversations": "대화 검색 중",
@@ -452,6 +453,7 @@
         "readMemory": "메모리 확인",
         "other": "{tool} 실행",
         "readTemplate": "템플릿 확인",
+        "readSkill": "제작 방법 확인",
         "requestSpace": "Space 읽기",
         "proposeScene": "3D 생성 제안 작성"
       },

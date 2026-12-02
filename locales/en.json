@@ -421,6 +421,7 @@
       "checkingModels": "Looking up the models",
       "readingGuide": "Reading how the product works",
       "readingTemplate": "Reading the template",
+      "readingSkill": "Reading how to make it",
       "understanding": "Looking at the media",
       "judging": "Weighing it up",
       "searchingConversations": "Searching your conversations",
@@ -452,6 +453,7 @@
         "readMemory": "Reading memory",
         "other": "Calling {tool}",
         "readTemplate": "Reading the template",
+        "readSkill": "Reading how to make it",
         "requestSpace": "Reading Spaces",
         "proposeScene": "Drafting a 3D generation"
       },

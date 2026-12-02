@@ -240,6 +240,7 @@ const STEP_KEYS: Readonly<Record<string, string>> = {
   get_canvas_capabilities: 'chat.tool.step.canvasCapabilities',
   get_product_guide: 'chat.tool.step.productGuide',
   get_generation_template: 'chat.tool.step.readTemplate',
+  get_skill: 'chat.tool.step.readSkill',
   search_conversations: 'chat.tool.step.searchConversations',
   read_conversation: 'chat.tool.step.readConversation',
   read_node_history: 'chat.tool.step.readNodeHistory',

@@ -421,6 +421,7 @@
       "checkingModels": "正在查可用的模型",
       "readingGuide": "正在查產品怎麼用",
       "readingTemplate": "正在讀範本",
+      "readingSkill": "正在讀做法",
       "understanding": "正在檢視媒體",
       "judging": "正在權衡",
       "searchingConversations": "正在查找你的對話",
@@ -452,6 +453,7 @@
         "readMemory": "查記憶",
         "other": "呼叫 {tool}",
         "readTemplate": "讀範本",
+        "readSkill": "讀做法",
         "requestSpace": "讀取 Space",
         "proposeScene": "擬 3D 生成建議"
       },
