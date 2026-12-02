@@ -33,7 +33,10 @@ import { createApp } from "../../app.js";
 // second copy of the very thing the assertions are checking against.
 import { UNDERSTAND_PINS } from "../../../../domain/src/understand/types.js";
 
-import { ForbiddenError, HoldRefused, ValidationError } from "@breatic/core";
+import { AppError, ForbiddenError, HoldRefused, ValidationError } from "@breatic/core";
+
+/** An account out of storage, as the storage gate judges it. */
+const FULL_STORAGE = { studioId: "studio-1", adminUserId: "admin-1", storageBytes: 100, usedBytes: 100, enterprise: false };
 import { mocks, mockQueueAdd } from "../helpers/mock-core.js";
 
 // The run-once routes need a key per press; the Redis double in mock-core
@@ -121,7 +124,6 @@ describe("Tasks routes", () => {
         userId: "user-1",
         accessVersion: 0,
         request: expect.objectContaining({ ...BODY, params: { prompt: "a cat" } }),
-        onStorageFull: expect.any(Function),
       });
     });
 
@@ -192,6 +194,43 @@ describe("Tasks routes", () => {
 
       expect([first.status, second.status]).toEqual([201, 201]);
       expect(mocks.admitGenerationRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it("tells the Studio's admin when the storage gate refuses, and answers 507", async () => {
+      mocks.admitGenerationRequest.mockResolvedValue({
+        outcome: "refused",
+        refusal: { reason: "storage_full", error: new AppError(507, "full"), full: FULL_STORAGE },
+        failures: [],
+      });
+      const res = await send();
+
+      expect(res.status).toBe(507);
+      expect(mocks.logger.info).toHaveBeenCalledWith(expect.objectContaining({ studioId: "studio-1", purpose: "generate" }), "storage_quota_exceeded");
+    });
+  });
+
+  describe("POST /canvas/runs — run a proposal card's group", () => {
+    const NODE = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
+    const RUN = {
+      project_id: PID,
+      space_id: SID,
+      steps: [{
+        step: 0,
+        node_id: NODE,
+        request: { task_type: "image", params: { prompt: "a cat" }, model: "test-model", source: "task", project_id: PID, space_id: SID, mode: "overwrite", target_node_id: NODE },
+      }],
+    };
+
+    it("tells the Studio's admin for a step the storage gate refused, and still answers 201 with every step", async () => {
+      mocks.runStepService.startRun.mockResolvedValue({
+        steps: [{ node_id: NODE, task_id: "task-1" }],
+        refused: [{ taskId: "task-1", refusal: { reason: "storage_full", error: new AppError(507, "full"), full: FULL_STORAGE } }],
+        failures: [],
+      });
+      const res = await createApp().request("/api/v1/canvas/runs", { method: "POST", headers: AUTH, body: JSON.stringify(RUN) });
+
+      expect(res.status).toBe(201);
+      expect(mocks.logger.info).toHaveBeenCalledWith(expect.objectContaining({ studioId: "studio-1", purpose: "generate" }), "storage_quota_exceeded");
     });
   });
 

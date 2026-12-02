@@ -253,11 +253,11 @@ canvas.post(
       userId: user.id,
       accessVersion: c.get("accountIdentity").accessVersion,
       request: body,
-      onStorageFull: (full) => noticeStorageFull(full, "generate"),
     });
     for (const err of admitted.failures) logger.error({ err, userId: user.id, projectId }, "canvas_task_run_settle_failed");
     if (admitted.outcome === "refused") {
       const { refusal } = admitted;
+      if (refusal.full !== undefined) await noticeStorageFull(refusal.full, "generate");
       // A gate refusal means the panel's own gate was bypassed or drifted: worth a trace for security monitoring.
       if (refusal.log !== undefined) logger.warn({ userId: user.id, projectId, model: body.model, ...refusal.log }, "execute_gate_rejected");
       throw await explainHoldRefusal(refusal.error);
@@ -292,6 +292,7 @@ canvas.post(
     const run = c.req.valid("json");
     const started = await runStepService.startRun({ userId: user.id, accessVersion: c.get("accountIdentity").accessVersion, run });
     for (const { taskId, refusal } of started.refused) {
+      if (refusal.full !== undefined) await noticeStorageFull(refusal.full, "generate");
       if (refusal.reason === "internal") logger.error({ err: refusal.cause, userId: user.id, projectId: run.project_id, taskId }, "run_step_admission_failed");
       else logger.warn({ userId: user.id, projectId: run.project_id, taskId, reason: refusal.reason }, "execute_gate_rejected");
     }

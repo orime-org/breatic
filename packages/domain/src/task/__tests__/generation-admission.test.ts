@@ -102,15 +102,13 @@ function request(over: Partial<GenerationRequest> = {}): GenerationRequest {
   };
 }
 
-const onStorageFull = vi.fn(async () => undefined);
-
 /**
  * Admit a request as the route does.
  * @param over - The fields the case sets.
  * @returns What it came to.
  */
 function admit(over: Partial<GenerationRequest> = {}): ReturnType<typeof admitGenerationRequest> {
-  return admitGenerationRequest({ userId: "user-1", accessVersion: 3, request: request(over), onStorageFull });
+  return admitGenerationRequest({ userId: "user-1", accessVersion: 3, request: request(over) });
 }
 
 /**
@@ -269,7 +267,8 @@ describe("admitting a generation request", () => {
       const admitted = await admit();
       expect(admitted.outcome === "refused" && admitted.refusal.reason).toBe("storage_full");
       expect(admitted.outcome === "refused" && (admitted.refusal.error as { statusCode?: number }).statusCode).toBe(507);
-      expect(onStorageFull).toHaveBeenCalledWith(FULL);
+      // Who is full rides on the refusal, for the application to tell the Studio's admin.
+      expect(admitted.outcome === "refused" && admitted.refusal.full).toEqual(FULL);
       expect(h.releaseHold).toHaveBeenCalledWith(heldKey());
       expect(h.admitGeneration).not.toHaveBeenCalled();
       expect(h.queueAdd).not.toHaveBeenCalled();
@@ -277,9 +276,9 @@ describe("admitting a generation request", () => {
 
     it("is not asked when the hold is refused", async () => {
       h.reserveCredits.mockResolvedValue(SHORT);
-      await admit();
+      const admitted = await admit();
       expect(h.storageFullFor).not.toHaveBeenCalled();
-      expect(onStorageFull).not.toHaveBeenCalled();
+      expect(admitted.outcome === "refused" && admitted.refusal.full).toBeUndefined();
     });
   });
 

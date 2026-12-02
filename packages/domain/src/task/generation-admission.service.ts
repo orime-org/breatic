@@ -83,6 +83,8 @@ export interface AdmissionRefusal {
   log?: Record<string, unknown>;
   /** The error behind an `internal` refusal, for the caller's log. */
   cause?: unknown;
+  /** For a storage refusal, whose storage is full, for the application to tell the Studio's admin. */
+  full?: StorageFull;
 }
 
 /** What admitting a run step came to. */
@@ -259,9 +261,9 @@ async function hold(input: { projectId: string; userId: string; taskId: string; 
  * @returns The refusal and who is full, or null when there is room.
  * @throws {Error} When the storage cannot be read.
  */
-async function storageRefusal(projectId: string): Promise<{ refusal: AdmissionRefusal; full: StorageFull } | null> {
+async function storageRefusal(projectId: string): Promise<AdmissionRefusal | null> {
   const full = await storageFullFor(projectId);
-  return full === null ? null : { refusal: { reason: "storage_full", error: storageFullError("generate") }, full };
+  return full === null ? null : { reason: "storage_full", error: storageFullError("generate"), full };
 }
 
 /** What the worker runs for a generation, as `TaskJobData` reads it. */
@@ -316,7 +318,6 @@ async function recordJobId(taskId: string, jobId: string | undefined, failures: 
  * @param input.userId - Who asks.
  * @param input.accessVersion - The access epoch of the request.
  * @param input.request - The request as validated.
- * @param input.onStorageFull - Told when the storage gate refuses, so the application can tell the Studio's admin.
  * @returns What it came to.
  * @throws {AccountAccessError} When the account is frozen or the session ended.
  */
@@ -324,7 +325,6 @@ export async function admitGenerationRequest(input: {
   userId: string;
   accessVersion: number;
   request: GenerationRequest;
-  onStorageFull: (full: StorageFull) => Promise<void>;
 }): Promise<RequestAdmission> {
   const { userId, request } = input;
   const projectId = request.project_id;
@@ -339,9 +339,8 @@ export async function admitGenerationRequest(input: {
   try {
     const full = await storageRefusal(projectId);
     if (full !== null) {
-      await input.onStorageFull(full.full);
       failures.push(...(await settleUnqueuedRun(taskId, "internal", async () => [])));
-      return { outcome: "refused", refusal: full.refusal, failures };
+      return { outcome: "refused", refusal: full, failures };
     }
     const task = await admitGeneration(
       userId, projectId, spaceId, request.task_type, request.mode, judged.runParams, request.model, request.source, taskId,
@@ -446,7 +445,7 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
       if (refusedHold !== null) return fail(refusedHold);
     }
     const full = await storageRefusal(projectId);
-    if (full !== null) return fail(full.refusal);
+    if (full !== null) return fail(full);
     const keyRows = judged.keys === null ? { keyId: null, llmKeyId: null } : taskKeyRows(judged.keys);
     await taskRepo.admitRunStep(taskId, { params: judged.runParams, ...keyRows }, tx);
     await accountActivityRepo.recordActivity({ userId: task.userId, projectId, kind: "generation_started" }, tx);
