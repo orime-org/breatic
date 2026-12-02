@@ -91,16 +91,17 @@ describe('a media node as the Agent receives it', () => {
     _resetForTests();
   });
 
-  it('carries its annotations, and their words may be cut like any other words', async () => {
+  it('carries its annotations, and their words and replies may be cut like any other words', async () => {
     addNode(PID, SID, { id: 'n1', type: 'image', position: { x: 0, y: 0 }, data: { name: 'Shot', content: V1, createdAt: 1, createdBy: 'u0', locked: false, attachments: [] } });
     const doc = getDoc(docName.canvasSpace(PID, SID));
     const data = doc.getMap<Y.Map<unknown>>(CANVAS_NODES_KEY).get('n1')?.get('data') as Y.Map<unknown>;
     const threads = data.get(MEDIA_ANNOTATION_THREADS_KEY) as Y.Map<unknown>;
     const store = new YjsThreadStore('u0', threads, new DefaultThreadStoreAuth('u0', 'editor'));
-    await store.createThread({
+    const thread = await store.createThread({
       initialComment: { body: asCommentBody('warmer sky') },
       metadata: { mediaAnchor: { media: V1, time: null, frame: null, pin: { x: 0.3, y: 0.2 }, marks: [] } },
     });
+    await store.addComment({ threadId: thread.id, comment: { body: asCommentBody('agreed, by a stop') } });
 
     const snapshot = snapshotOfPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ['n1'], pickReaders(new QueryClient(), CATALOG, doc));
     const entry = snapshot?.nodes[0];
@@ -110,5 +111,6 @@ describe('a media node as the Agent receives it', () => {
     const { slim, texts } = fitPartsOf(entry!, undefined);
     expect((slim.data as Record<string, unknown>).annotations).toMatchObject([{ current: true, text: 'warmer sky', pin: { x: 0.3, y: 0.2 } }]);
     expect(texts).toContainEqual({ path: ['data', 'annotations', 0, 'text'], text: 'warmer sky' });
+    expect(texts).toContainEqual({ path: ['data', 'annotations', 0, 'replies', 0, 'text'], text: 'agreed, by a stop' });
   });
 });

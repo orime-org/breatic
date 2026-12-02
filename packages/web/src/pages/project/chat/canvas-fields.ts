@@ -190,7 +190,14 @@ function keepByClass(
     const rule = rules[key];
     if (rule === undefined || rule === 'other') continue;
     kept[key] = inner;
-    if (rule === 'content' && typeof inner === 'string') texts.push({ path: [...at, key], text: inner });
+    if (rule !== 'content') continue;
+    if (typeof inner === 'string') texts.push({ path: [...at, key], text: inner });
+    // A list of things said, such as an annotation's replies: each one's words may be cut.
+    else if (Array.isArray(inner)) {
+      inner.forEach((item: unknown, i) => {
+        if (isRecord(item) && typeof item.text === 'string') texts.push({ path: [...at, key, i, 'text'], text: item.text });
+      });
+    }
   }
   return kept;
 }
