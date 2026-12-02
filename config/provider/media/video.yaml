@@ -1757,21 +1757,6 @@ models:
           base_price: 30000
           formula: '{"total_price": $max([3, $min([$ceil(get_duration(audio)), 600])]) * base_price}'
           discount_rate: 100
-  latentsync:
-    upstreams:
-      - upstream: wavespeed
-        weight: 1
-        model_id: wavespeed-ai/latentsync
-        params:
-          audio:
-            field: audio
-          video:
-            field: video
-        pricing:
-          kind: formula
-          base_price: 10000
-          formula: '{"total_price": $max([3, $ceil(get_duration(audio))]) * base_price}'
-          discount_rate: 100
   veed-lipsync:
     upstreams:
       - upstream: wavespeed

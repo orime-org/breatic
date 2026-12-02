@@ -1441,27 +1441,6 @@ models:
         accepts: "video"
         fill: "canvas"
 
-  - name: "latentsync"
-    display_name: "LatentSync"
-    mode: "talking_head"
-    takes_prompt: false
-    tier: "optional"
-    description: "Open LatentSync model on WaveSpeed"
-    guide: "Lip-syncing an existing video to new speech with the open LatentSync model, served by WaveSpeed."
-    generation_time: 600
-    icon: "latentsync"
-    params:
-      audio:
-        description: "Source audio"
-        default: null
-        accepts: "audio"
-        fill: "canvas"
-      video:
-        description: "Source video"
-        default: null
-        accepts: "video"
-        fill: "canvas"
-
   - name: "veed-lipsync"
     display_name: "VEED Lipsync"
     mode: "talking_head"

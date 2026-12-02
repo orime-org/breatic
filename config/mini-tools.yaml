@@ -74,8 +74,6 @@ executions:
         crop_size: 512
       - name: "bytedance-latentsync"
         crop_size: 512
-      - name: "latentsync"
-        crop_size: 512
       - name: "veed-lipsync"
         crop_size: 512
       - name: "veed-lipsync-v2"
