@@ -17,10 +17,10 @@ Start from what the user already has: a story split into scenes starts at stage 
 
 ## Stages
 
-1. **The outline.** The story in a few lines, then split into scenes, each with its place, time and what changes in it, as a written text node. Checkpoint: the user confirms the scenes.
+1. **The outline.** The story in a few lines, then split into scenes, each with its place, time and what changes in it, written in the reply for the user to confirm. Checkpoint: the user confirms the scenes.
 2. **The look, the characters and the places.** Each character kept with `character-bible`, each place drawn empty with `scene-plate`, in one look across the film. Checkpoint: the user confirms the look, the characters and the places.
 3. **The storyboard.** The scenes broken into shots with the script-to-storyboard skill and drawn with `storyboard-grid-25`. Checkpoint: the user confirms the storyboard.
-4. **The shots.** `storyboard-to-video` tells a scene from its storyboard; `cinematic-15s-arc` makes one scene with its own rise; `trailer-beat-3-shot` makes a trailer beat; `long-form-acts` makes a longer piece in three acts. Every shot is wired to the characters and places from stage 2.
+4. **The shots.** The confirmed scenes go on the canvas as written text nodes with the shots that use them. `storyboard-to-video` tells a scene from its storyboard; `cinematic-15s-arc` makes one scene with its own rise; `trailer-beat-3-shot` makes a trailer beat; `long-form-acts` makes a longer piece in three acts. Every shot is wired to the characters and places from stage 2.
 5. **The score.** `section-mapped-score` makes music in sections that follow the film's parts.
 
 ## Picking up

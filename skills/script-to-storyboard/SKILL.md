@@ -16,4 +16,4 @@ metadata:
 4. Keep the lengths adding up to the piece's length, and keep a visible change every 2 to 3 seconds.
 5. Name, in every shot, the same 3 to 6 identifying features of each character and the place, word for word, so drawn panels and generated shots stay the same.
 
-The shot list goes on the canvas as a written text node beside the shots it drives, so the user reads and edits it before anything is generated.
+The shot list is written in the reply for the user to read and confirm before anything is generated, and goes on the canvas as a written text node with the shots it drives.

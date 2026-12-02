@@ -17,7 +17,7 @@ Start from what the user already has: a hero picture they are happy with starts 
 
 ## Stages
 
-1. **The selling points and the hero picture.** The product, the platform it sells on and its two or three selling points, written as a written text node; the hero picture made from their photo with `product-hero-still`. Checkpoint: the user confirms the selling points and picks the hero picture.
+1. **The selling points and the hero picture.** The product, the platform it sells on and its two or three selling points, written in the reply for the user to confirm and placed as a written text node with the first nodes that use them; the hero picture made from their photo with `product-hero-still`. Checkpoint: the user confirms the selling points and picks the hero picture.
 2. **The videos.** The ones that fit the platform, each from the picked hero picture or the user's photos: `product-ad-15s` for a vertical ad, `product-turntable-360` for a turn around the product, `variant-carousel-ad` for its colours or styles, `ugc-creator-review` for a creator talking about it, `unboxing-ad` for an unboxing, `livestream-pitch` for a live selling clip.
 
 ## Picking up

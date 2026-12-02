@@ -17,10 +17,10 @@ Start from what the user already has: a script starts at stage 2, designed chara
 
 ## Stages
 
-1. **The premise.** Who the characters are, what they want, the hook in the first seconds and the reversal that ends the episode, written as a written text node. Checkpoint: the user confirms the premise and the reversal.
-2. **The script.** Each episode as scenes of about 15 seconds, every line written as it is said. Checkpoint: the user confirms the script.
+1. **The premise.** Who the characters are, what they want, the hook in the first seconds and the reversal that ends the episode, written in the reply for the user to confirm. Checkpoint: the user confirms the premise and the reversal.
+2. **The script.** Each episode as scenes of about 15 seconds, every line written as it is said, in the reply. Checkpoint: the user confirms the script.
 3. **The cast and the set.** Each character drawn with `character-design-from-text` (or from the user's picture) and kept with `costume-sheet`; each place drawn empty with `scene-plate`. Checkpoint: the user confirms the cast and the set.
-4. **The scenes.** `short-drama-episode` plays a whole episode of three scenes from the script; `short-drama-reversal` makes the hook scene; `drama-single-scene` makes one scene between two characters; `emotional-dialogue-timeline` makes one line said close up. Every scene is wired to the cast and the set from stage 3.
+4. **The scenes.** The confirmed script goes on the canvas as written text nodes with the scenes that use it. `short-drama-episode` plays a whole episode of three scenes from the script; `short-drama-reversal` makes the hook scene; `drama-single-scene` makes one scene between two characters; `emotional-dialogue-timeline` makes one line said close up. Every scene is wired to the cast and the set from stage 3.
 5. **Dialogue on its own.** `two-voice-dialogue` when the lines are wanted as sound alone, to place under scenes.
 
 ## Picking up

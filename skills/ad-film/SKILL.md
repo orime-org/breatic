@@ -17,7 +17,7 @@ Start from what the user already has: a script starts at stage 2, a storyboard a
 
 ## Stages
 
-1. **The brief and the script.** The product, who it is for, where it plays and how long it runs, written into a short script: the hook, the selling point shown, the call to action. The script is a written text node on the canvas. Checkpoint: the user confirms the script.
+1. **The brief and the script.** The product, who it is for, where it plays and how long it runs, written into a short script: the hook, the selling point shown, the call to action, written in the reply for the user to confirm; it goes on the canvas as a written text node with the first nodes that use it. Checkpoint: the user confirms the script.
 2. **The storyboard.** The script broken into shots with the script-to-storyboard skill and drawn with `storyboard-sheet-9`. Checkpoint: the user confirms the storyboard.
 3. **The key frames.** The product's look fixed with `product-hero-still` from their photo, and one still per key shot. Checkpoint: the user picks the key frames.
 4. **The film.** The shots made from the picked key frames, with the template that fits the ad's shape: `product-ad-15s` for a vertical 15-second ad, `product-commercial-shotlist` for a premium product film, `launch-story-3-beat` for a problem-and-reveal story, `brand-origin-film` for a brand story, `promo-film-assembled` for a 60-second film made to one score.
