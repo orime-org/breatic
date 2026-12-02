@@ -5,7 +5,6 @@ license: LicenseRef-Breatic-Source-Available-2.0
 metadata:
   kind: flow
   asks: "make a short film; turn my story into a film; a cinematic piece with my characters"
-  offer-when: "they ask for one cinematic scene from a longer story of theirs"
   templates: "character-design-from-text, character-bible, scene-plate, storyboard-to-video, cinematic-15s-arc, trailer-beat-3-shot, long-form-acts, section-mapped-score"
 ---
 
@@ -13,14 +12,14 @@ metadata:
 
 ## Where to start
 
-Start from what the user already has: a story split into scenes starts at stage 2, designed characters and places at stage 3. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
+Start at the first stage whose result the user has not brought. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
 
 ## Stages
 
 1. **The outline.** The story in a few lines, then split into scenes, each with its place, time and what changes in it, written in the reply for the user to confirm. Checkpoint: the user confirms the scenes.
-2. **The look, the characters and the places.** A character with no picture has their look settled first; once it is, `character-design-from-text` draws them and their character sheet. A character from the user's picture is kept with `character-bible`. Each place is drawn empty with `scene-plate`, in one look across the film. Checkpoint: the user confirms the look, the characters and the places.
-3. **The scenes.** Each scene's shots are planned with the script-to-storyboard skill, and the confirmed scenes go on the canvas as written text nodes with the shots that use them. `storyboard-to-video` draws a scene's six-panel storyboard and then plays it; the user confirms that storyboard before its video is generated. `cinematic-15s-arc` makes one scene with its own rise; `trailer-beat-3-shot` makes a trailer beat. These take a character's sheet as their character and the scene's place in their pool. `long-form-acts` makes a longer, calm piece held together by one shared description, with no pictures wired in.
-4. **The score.** When the shots carry no music of their own and the film has clearly separate parts, `section-mapped-score` makes music in sections that follow them.
+2. **The look, the characters and the places.** The look is settled first, in one look across the film. A character with no picture is drawn with `character-design-from-text`, a character from the user's picture is kept with `character-bible`, and the places are drawn with `scene-plate`. Checkpoint: the user confirms the look, the characters and the places.
+3. **The scenes.** Each scene's shots planned with the script-to-storyboard skill, built on the confirmed characters and places; the confirmed scenes go on the canvas as written text nodes with the shots that use them. `storyboard-to-video` for a scene told from a storyboard, `cinematic-15s-arc` for one scene with its own rise, `trailer-beat-3-shot` for a trailer beat, `long-form-acts` for a longer, calm piece. Checkpoint, for `storyboard-to-video`: the user confirms the storyboard before the video is made.
+4. **The score.** `section-mapped-score` for music in sections that follow the film's parts, when the shots carry no music of their own.
 
 ## Picking up
 

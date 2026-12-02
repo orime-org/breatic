@@ -130,7 +130,7 @@ export const TOOL_MAP: Readonly<Record<string, (context?: ToolContext) => Tool>>
   // Renders a template in the turn's language when called, so one object
   // serves every turn.
   [GET_GENERATION_TEMPLATE]: () => getGenerationTemplate,
-  // Reads the skills directory once, on first use, so one object serves every turn.
+  // Built each turn from the skills loadSkills read once and keeps; a skills/ that does not load fails the turn's tool set.
   [GET_SKILL]: () => makeGetSkill(),
   // Holds nothing between calls, so one object serves every turn.
   [PROPOSE_CANVAS_ACTION]: () => proposeCanvasAction,
