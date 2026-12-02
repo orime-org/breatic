@@ -547,4 +547,8 @@ describe("what the proposal tool tells the model about the card (inner#2193)", (
   it("asks for a required input with no material before proposing, also when the user has it but has not sent it", () => {
     expect(description()).toContain("or the user says they have it but has not sent it) is asked for before you propose");
   });
+
+  it("names, when it asks, the inputs the work can go ahead without", () => {
+    expect(description()).toContain("also name the inputs the work can go ahead without and say they are not needed");
+  });
 });

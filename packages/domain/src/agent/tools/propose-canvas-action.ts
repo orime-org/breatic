@@ -765,8 +765,8 @@ export function makeProposeCanvasAction(
     "material, say they can press Run to have it all generated: Run feeds each result into the nodes that take " +
     "it, so after Run there is nothing for them to pick or press, and generating node by node is what follows Place. " +
     "An input the work cannot go without that has no material yet (nothing attached in the chat, nothing on the " +
-    "canvas, or the user says they have it but has not sent it) is asked for before you propose; propose once " +
-    "they have given it. " +
+    "canvas, or the user says they have it but has not sent it) is asked for before you propose; when you ask, " +
+    "also name the inputs the work can go ahead without and say they are not needed. Propose once they have given it. " +
     "A picked take is brought to full quality by an i2i generation with that take " +
     "as its material. Clips for a timeline are made here, as a video, picture or sound on a canvas. " +
     "Say in your reply, in numbered " +
