@@ -962,7 +962,8 @@ export function renderProductGuide(): string {
       "each a name with a line under it, and the goal shows how many it holds; a goal holding one template is that " +
       "template itself: its row shows the template's line under the goal's name, clicking it applies the template, and a goal whose " +
       `one template has styles opens its styles when pointed at. ${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
-      `${templateMenuLine("audio", "A sound node")} A template whose model this ` +
+      `${templateMenuLine("audio", "A sound node")} Film styles are for text to image only: picking one sets the node to ` +
+      "Text to Image and makes the picture from the prompt's words, with no picture of the user's. A template whose model this " +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
       "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
       `buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first) that filters the list, and a set with pictures ` +

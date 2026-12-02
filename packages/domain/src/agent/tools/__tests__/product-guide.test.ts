@@ -694,6 +694,11 @@ describe("what the guide says", () => {
     expect(others).not.toContain(`"${t("canvas.template.goal.film-styles")}"`);
   });
 
+  it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
+    const generating = section("Generating");
+    expect(generating).toMatch(/film styles are for text to image only: picking one sets the node to Text to Image and makes the picture from the prompt's words, with no picture of the user's/i);
+  });
+
   it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {
     const generating = section("Generating");
     expect(generating).toContain(`"${t("canvas.template.styleRemove.film-styles")}" for a film style and "${t("canvas.template.styleRemove.impact-accents")}" for an impact accent`);
