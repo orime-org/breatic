@@ -899,9 +899,9 @@ async function runTaskBody(
   // provider_result_url (or a sentinel if it returned raw bytes with no
   // upstream URL) so the re-entry guard at the top of runTask can detect a
   // duplicate delivery and fail-fast.
-  const providerUrlSentinel = unified.outputs[0]?.url ?? `buffer://${taskId}`;
+  const providerUrlSentinel = providerUrlOf(taskId, unified.outputs[0]?.url);
   if (run.fact !== undefined) {
-    const handed = await handOverReturned({ runEnd, taskType, deadlineAt, run, fact: run.fact, waiter });
+    const handed = await handOverReturned({ runEnd, taskType, deadlineAt, fact: run.fact, waiter });
     if ("ended" in handed) return handed.ended;
     return await finishStanding({ job, token, runEnd, taskType, startedAt, deadlineAt, runDone: run.fact.runDone }, handed.standing);
   }
@@ -995,14 +995,13 @@ export function pendingRunOf(result: unknown): PendingRun | null {
 }
 
 /**
- * The provider result a run records: its first output's link, or a sentinel for raw bytes.
+ * The provider result a run records: its first output's link, or a sentinel when that output is raw bytes.
  * @param taskId - The task.
- * @param outputs - The outputs the vendor answered.
+ * @param firstUrl - The first output's link, if it has one.
  * @returns The url to record.
  */
-function providerUrlOf(taskId: string, outputs: readonly FactOutput[]): string {
-  const link = outputs.find((output): output is Extract<FactOutput, { url: string }> => "url" in output);
-  return link?.url ?? `buffer://${taskId}`;
+function providerUrlOf(taskId: string, firstUrl: string | undefined): string {
+  return firstUrl ?? `buffer://${taskId}`;
 }
 
 /**
@@ -1015,7 +1014,6 @@ function providerUrlOf(taskId: string, outputs: readonly FactOutput[]): string {
  * @param returned.runEnd - The run.
  * @param returned.taskType - Its task type.
  * @param returned.deadlineAt - Its deadline.
- * @param returned.run - What it produced.
  * @param returned.fact - Its vendor-returned fact and inline bytes.
  * @param returned.waiter - The generation job.
  * @returns Where the handover left the run.
@@ -1024,7 +1022,6 @@ export async function handOverReturned(returned: {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  run: RunProduce;
   fact: NonNullable<RunProduce["fact"]>;
   waiter: CompletionWaiter;
 }): Promise<Handover> {
@@ -1039,7 +1036,7 @@ export async function handOverReturned(returned: {
    */
   const failed = async (err: unknown): Promise<Handover> => {
     const { held } = handover;
-    if (held !== null && !(await taskRepo.holdsPendingRun(taskId, held as unknown as Record<string, unknown>))) return { ended: { superseded: true } };
+    if (held !== null && !(await taskRepo.holdsPendingRun(taskId, held))) return { ended: { superseded: true } };
     return { ended: await failStorage(runEnd, deadlineAt, err) };
   };
   let standing: OutputsStanding;
@@ -1058,7 +1055,7 @@ export async function handOverReturned(returned: {
   }
   if (standing.state === "failed") return await failed(undefined);
   const { held } = handover;
-  if (held === null || !(await taskRepo.promotePendingRun(taskId, held as unknown as Record<string, unknown>))) return { ended: { superseded: true } };
+  if (held === null || !(await taskRepo.promotePendingRun(taskId, held))) return { ended: { superseded: true } };
   await recordReturned(taskId, fact.runDone);
   return { standing };
 }
@@ -1071,7 +1068,8 @@ export async function handOverReturned(returned: {
  * @returns Once both are written.
  */
 async function recordReturned(taskId: string, runDone: RunDone): Promise<void> {
-  await taskService.recordProviderResult(taskId, providerUrlOf(taskId, runDone.outputs));
+  const first = runDone.outputs[0];
+  await taskService.recordProviderResult(taskId, providerUrlOf(taskId, first !== undefined && "url" in first ? first.url : undefined));
   await taskRepo.clearSending(taskId);
 }
 
@@ -1122,7 +1120,6 @@ export async function settlePendingRun(settling: {
 }): Promise<"done" | "resend" | "superseded"> {
   const { runEnd, taskType, deadlineAt, waiter, pending, countSyncResend } = settling;
   const { taskId } = runEnd;
-  const expected = pending as unknown as Record<string, unknown>;
   const reach = await settleHandoverOutputs({
     ...outputsToStore(runEnd, taskType, deadlineAt, waiter, pending.runDone),
     grants: pending.outputGrants,
@@ -1131,9 +1128,9 @@ export async function settlePendingRun(settling: {
   if (reach === "bytesLost") {
     logger.warn({ taskId }, "aigc_handover_bytes_lost_resending");
     await voidOutputGrants(pending.outputGrants);
-    return (await taskRepo.dropPendingRun(taskId, expected, countSyncResend)) ? "resend" : "superseded";
+    return (await taskRepo.dropPendingRun(taskId, pending, countSyncResend)) ? "resend" : "superseded";
   }
-  if (!(await taskRepo.promotePendingRun(taskId, expected))) return "superseded";
+  if (!(await taskRepo.promotePendingRun(taskId, pending))) return "superseded";
   await recordReturned(taskId, pending.runDone);
   return "done";
 }

@@ -72,7 +72,7 @@ export function createDrainController(deps: DrainDeps): { drain: () => void; inf
    * @returns The report.
    */
   const info = (): DrainInfo => {
-    const active = Object.fromEntries(Object.entries(deps.activeJobsByQueue()).filter(([, ids]) => ids.length > 0));
+    const active = deps.activeJobsByQueue();
     const activeCount = Object.values(active).reduce((sum, ids) => sum + ids.length, 0);
     return { state, since, active, activeCount };
   };

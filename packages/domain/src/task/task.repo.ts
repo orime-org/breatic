@@ -922,7 +922,7 @@ export async function mergeResult(id: string, fields: Record<string, unknown>): 
  * @param pendingRun - The `pendingRun` this pickup wrote or read.
  * @returns True when this call turned it.
  */
-export async function promotePendingRun(id: string, pendingRun: Record<string, unknown>): Promise<boolean> {
+export async function promotePendingRun(id: string, pendingRun: object): Promise<boolean> {
   const rows = await db
     .update(tasks)
     .set({
@@ -942,7 +942,7 @@ export async function promotePendingRun(id: string, pendingRun: Record<string, u
  * @param countSyncResend - Whether to add one to `syncResends`.
  * @returns True when this call dropped it.
  */
-export async function dropPendingRun(id: string, pendingRun: Record<string, unknown>, countSyncResend: boolean): Promise<boolean> {
+export async function dropPendingRun(id: string, pendingRun: object, countSyncResend: boolean): Promise<boolean> {
   const added = countSyncResend
     ? sql`jsonb_build_object('syncResends', coalesce((${tasks.result}->>'syncResends')::int, 0) + 1)`
     : sql`'{}'::jsonb`;
@@ -960,7 +960,7 @@ export async function dropPendingRun(id: string, pendingRun: Record<string, unkn
  * @param pendingRun - The `pendingRun` a pickup wrote.
  * @returns True while the row holds exactly it.
  */
-export async function holdsPendingRun(id: string, pendingRun: Record<string, unknown>): Promise<boolean> {
+export async function holdsPendingRun(id: string, pendingRun: object): Promise<boolean> {
   const rows = await db
     .select({ id: tasks.id })
     .from(tasks)

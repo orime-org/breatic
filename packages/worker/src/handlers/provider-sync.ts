@@ -145,7 +145,6 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     runEnd,
     taskType: task.taskType,
     deadlineAt: data.deadlineAt,
-    run: produce,
     fact: produce.fact!,
     waiter: { queue: "tasks", jobId: data.parentJobId },
   });
