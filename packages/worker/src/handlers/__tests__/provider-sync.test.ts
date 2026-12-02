@@ -8,6 +8,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as dispatchModule from "@worker/handlers/dispatch.js";
 
 const h = vi.hoisted(() => ({
   getByIdInternal: vi.fn(),
@@ -24,7 +25,8 @@ vi.mock("@breatic/domain", () => ({
   upstreamCloneRepo: {},
 }));
 vi.mock("@worker/handlers/model-task.js", () => ({ keysWhenAsked: vi.fn(), mediaRunner: vi.fn() }));
-vi.mock("@worker/handlers/dispatch.js", () => ({
+vi.mock("@worker/handlers/dispatch.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof dispatchModule>()),
   produced: h.produced,
   endOnOutputMismatch: h.endOnOutputMismatch,
   handOverReturned: h.handOverReturned,

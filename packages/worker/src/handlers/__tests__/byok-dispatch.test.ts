@@ -120,7 +120,15 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, recordAttemptError: h.recordAttemptError, mergeResult: vi.fn() },
+  taskRepo: {
+    clearSending: vi.fn(),
+    updateCostWait: h.updateCostWait,
+    recordAttemptError: h.recordAttemptError,
+    mergeResult: vi.fn(),
+    // The row keeps no result here, so it always still holds the handover this pickup wrote.
+    promotePendingRun: vi.fn(async () => true),
+    holdsPendingRun: vi.fn(async () => true),
+  },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   // No source is a stored long media file here.
@@ -317,7 +325,7 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
 
     await runTask(job, "lock-token");
 
-    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ sync: { job, token: "lock-token" } }));
+    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ sync: { job, token: "lock-token", resends: 0 } }));
   });
 
   it("lets BullMQ's wait for children through untouched: nothing is failed, logged as failed or delayed", async () => {

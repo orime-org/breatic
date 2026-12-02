@@ -96,7 +96,14 @@ vi.mock("@breatic/domain", async () => ({
   },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   // An attempt with a retry to come keeps the task running (inner#1968 design 3.9).
-  taskRepo: { clearSending: vi.fn(), recordAttemptError: vi.fn(async () => true), mergeResult: vi.fn() },
+  taskRepo: {
+    clearSending: vi.fn(),
+    recordAttemptError: vi.fn(async () => true),
+    mergeResult: vi.fn(),
+    // The row keeps no result here, so it always still holds the handover this pickup wrote.
+    promotePendingRun: vi.fn(async () => true),
+    holdsPendingRun: vi.fn(async () => true),
+  },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {
     settleCharge: h.settleCharge,

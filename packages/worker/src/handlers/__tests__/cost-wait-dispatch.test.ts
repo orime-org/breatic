@@ -76,7 +76,14 @@ vi.mock("@breatic/domain", async () => ({
     markFailed: h.markFailed,
     recordProviderResult: h.recordProviderResult,
   },
-  taskRepo: { updateCostWait: h.updateCostWait, clearSending: h.clearSending, mergeResult: vi.fn() },
+  taskRepo: {
+    updateCostWait: h.updateCostWait,
+    clearSending: h.clearSending,
+    mergeResult: vi.fn(),
+    // The row keeps no result here, so it always still holds the handover this pickup wrote.
+    promotePendingRun: vi.fn(async () => true),
+    holdsPendingRun: vi.fn(async () => true),
+  },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: { settleCharge: h.settleCharge, pendingChargeRequestId: h.pendingChargeRequestId },

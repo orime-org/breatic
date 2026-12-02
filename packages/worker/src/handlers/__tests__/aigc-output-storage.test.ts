@@ -5,18 +5,20 @@
  * A model run's outputs after the vendor answered done (inner#2072 design 4.7, F3, F7, F9; acceptance items 5, 7, 12).
  *
  * The run itself stays in the worker: `runModelTask` is the boundary here and answers what provider would. Once it
- * answers done, the dispatcher writes the vendor-returned fact (`result.runDone`) and clears the send mark, opens one
- * upload grant per output the task writes (`result.outputGrants`), hands a link output to an ft_ instance and inline
- * bytes to the ingest upload and an up_ instance, both naming this job as their waiter, and sleeps until its final
- * check. The pull loop registers each instance's message and promotes the job; a pickup that finds every grant
+ * answers done, the dispatcher opens one upload grant per output the task writes and holds them with the answer
+ * (`result.pendingRun`, inner#2287), hands a link output to an ft_ instance and inline bytes to the ingest upload and an
+ * up_ instance, both naming this job as their waiter, then turns the handover into the vendor-returned fact
+ * (`result.runDone` and `result.outputGrants`), records the provider result, clears the send mark and sleeps until its
+ * final check. The pull loop registers each instance's message and promotes the job; a pickup that finds every grant
  * registered bills from the fact and delivers; a voided grant fails the task with no charge; an unregistered link
  * grant gets its ft_ instance created again under the same key; inline bytes whose up_ never got created are lost
  * with the process, so the grant is voided. Whatever wakes the task, and however often, it is charged once.
  *
  * Everything around the dispatcher is a stateful double rather than a script: one task row, the upload grants, the
  * ledger, and the ingest Worker answered over `fetch` (as `url-ingest-worker.integration.test.ts` doubles it). The
- * task row's double merges any write that carries `runDone` or `outputGrants` into `result`, so these cases pin the
- * fields the design names, not the name of the repository function that writes them. The real domain code, the real
+ * task row's double merges any write that carries `runDone`, `outputGrants` or `pendingRun` into `result`, so these
+ * cases pin the fields the design names, not the name of the repository function that writes them; the handover's
+ * conditional writes keep their real guard (the row must still hold the handover the pickup names). The real domain code, the real
  * shared ingest client and the real pull-loop router run on top of the doubles.
  */
 
@@ -59,7 +61,7 @@ const h = vi.hoisted(() => {
     for (const arg of args) {
       if (typeof arg !== "object" || arg === null || Array.isArray(arg)) continue;
       const fields = arg as Record<string, unknown>;
-      const named = Object.keys(fields).filter((k) => k === "runDone" || k === "outputGrants");
+      const named = Object.keys(fields).filter((k) => k === "runDone" || k === "outputGrants" || k === "pendingRun");
       if (named.length > 0) {
         world.row.result = { ...(world.row.result ?? {}), ...Object.fromEntries(named.map((k) => [k, fields[k]])) };
         for (const k of named) world.log.push(`write:${k}`);
@@ -187,9 +189,31 @@ vi.mock("@domain/task/task.service.js", async (importOriginal) => {
 });
 vi.mock("@domain/task/task.repo.js", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
+  const { isDeepStrictEqual } = await import("node:util");
   const row = (): Record<string, unknown> & { result: Record<string, unknown> | null } => h.world.row;
+  /** Whether the row holds exactly this handover, compared as the jsonb it is stored as. */
+  const holds = (pendingRun: Record<string, unknown>): boolean =>
+    row().result?.pendingRun !== undefined && isDeepStrictEqual(JSON.parse(JSON.stringify(row().result!.pendingRun)), JSON.parse(JSON.stringify(pendingRun)));
   const known: Record<string, (...args: never[]) => Promise<unknown>> = {
     getTaskById: async () => h.snapshot(),
+    getProviderTicket: async () => ({ ticket: null, sendingAt: null }),
+    holdsPendingRun: async (_id: string, pendingRun: Record<string, unknown>) => holds(pendingRun),
+    promotePendingRun: async (_id: string, pendingRun: Record<string, unknown>) => {
+      if (!holds(pendingRun)) return false;
+      const { pendingRun: held, ...rest } = row().result!;
+      const { runDone, outputGrants } = held as { runDone: unknown; outputGrants: unknown };
+      row().result = { ...rest, runDone, outputGrants };
+      h.world.log.push("write:runDone");
+      return true;
+    },
+    dropPendingRun: async (_id: string, pendingRun: Record<string, unknown>, countSyncResend: boolean) => {
+      if (!holds(pendingRun)) return false;
+      const { pendingRun: _held, ...rest } = row().result!;
+      const resends = typeof rest.syncResends === "number" ? rest.syncResends : 0;
+      row().result = { ...rest, ...(countSyncResend && { syncResends: resends + 1 }) };
+      h.world.log.push("drop:pendingRun");
+      return true;
+    },
     clearSending: async () => void h.world.log.push("clearSending"),
     markSending: async () => void h.world.log.push("markSending"),
     recordAttemptError: async (_id: string, error: string) => (row().errorMessage = error, true),
@@ -351,7 +375,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 import { DelayedError, type Job } from "bullmq";
 import { verifyUploadTicket, workflowInstanceId, type UploadTicketPayload } from "@breatic/shared";
 
-import { runTask } from "@worker/handlers/dispatch.js";
+import { runTask, type RunDone } from "@worker/handlers/dispatch.js";
 import { routeCompletion } from "@worker/completions/route-completion.js";
 
 /** One request the ingest double received. */
@@ -410,6 +434,7 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
     if (ingest.ft === "unavailable") return unavailable();
     if (ticket === null) return new Response("bad ticket", { status: 401 });
     ingest.created.set(ticket.storageKey, { prefix: "ft", waiter: body.waiter, contentType: ticket.contentType });
+    h.world.log.push("create:ft");
     return json({});
   }
   if (method === "POST" && url.pathname === "/uploads") {
@@ -430,6 +455,7 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
     const upload = ingest.uploads.get(complete[1]!);
     if (upload === undefined) return new Response("no upload", { status: 409 });
     ingest.created.set(upload.storageKey, { prefix: "up", waiter: body.waiter, contentType: upload.contentType });
+    h.world.log.push("create:up");
     return json({}, 202);
   }
   const instance = /^\/workflows\/((?:ft|up)_[0-9a-f]+)$/.exec(url.pathname);
@@ -605,7 +631,7 @@ afterEach(() => {
 });
 
 describe("after the vendor answered done", () => {
-  it("writes the vendor-returned fact before clearing the send mark and before opening any output grant", async () => {
+  it("holds the answer with its grants, creates the instance, then writes the vendor-returned fact before recording the provider result and clearing the send mark", async () => {
     h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
     h.runModelTask.mockResolvedValue({
       ...DONE,
@@ -625,10 +651,13 @@ describe("after the vendor answered done", () => {
     expect(written).toContain("0.25");
     expect(written).toContain("55555555-5555-4555-8555-555555555555");
     expect(written).toContain(VENDOR_URL);
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    // inner#2287: grants opened → answer held as pendingRun → instance created → vendor-returned fact → provider result
+    // recorded → send mark cleared.
     const log = h.world.log;
-    expect(log.indexOf("write:runDone")).toBeGreaterThanOrEqual(0);
-    expect(log.indexOf("write:runDone")).toBeLessThan(log.indexOf("clearSending"));
-    expect(log.indexOf("clearSending")).toBeLessThan(log.indexOf("issueUploadGrant"));
+    const order = ["issueUploadGrant", "write:pendingRun", "create:ft", "write:runDone", "recordProviderResult", "clearSending"].map((entry) => log.indexOf(entry));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it("keeps only a marker for an output answered as inline bytes in the fact, never the bytes", async () => {
@@ -679,13 +708,16 @@ describe("opening the output grants", () => {
     expect(ingest.asked.filter((a) => a.path === "/workflows/ft").map((a) => a.body.url)).toEqual([VENDOR_URL]);
   });
 
-  it("settles a grant that cannot be opened as a Stage 2 failure after the fact, with no charge and no rethrow", async () => {
+  it("settles a grant that cannot be opened as a Stage 2 failure before the answer is held, with no charge and no rethrow", async () => {
     h.issueUploadGrant.mockRejectedValue(new Error("grant insert failed"));
 
     const result = await pickup();
 
     expect("returned" in result && result.returned).toMatchObject({ failed: true });
-    expect(h.world.row.result?.runDone).toBeDefined();
+    // inner#2287: grants are opened before the answer is held, so nothing of it was written; the settled failure is
+    // what keeps a redelivery from asking the vendor again.
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    expect(h.world.row.result).not.toHaveProperty("runDone");
     expect(h.world.row.status).toBe("failed");
     expect(typeof h.world.row.result?.settledAt).toBe("string");
     expect(h.world.log).not.toContain("markCompletedAndBill");
@@ -939,6 +971,10 @@ describe("each pickup after the outputs were handed over", () => {
     void pickup();
     await vi.waitFor(() => expect(ingest.asked.some((a) => a.path === "/uploads")).toBe(true));
     ingest.open = "ok";
+    // A row the previous release wrote: the vendor-returned fact and its grants, with no handover (inner#2287 keeps
+    // this path for rows written before it).
+    const { pendingRun, ...rest } = h.world.row.result!;
+    h.world.row.result = { ...rest, ...(pendingRun as Record<string, unknown>) };
 
     const result = await pickup(jobOf({}, 0));
 
@@ -949,16 +985,14 @@ describe("each pickup after the outputs were handed over", () => {
   });
 
   it("opens the grants a crash left unopened after the fact was written, then hands the output to storage", async () => {
-    // The first pickup's process stops while it opens the grant: it never comes back.
-    h.issueUploadGrant.mockImplementationOnce(() => (h.world.log.push("issueUploadGrant"), new Promise(() => undefined)));
-    void pickup();
-    await vi.waitFor(() => expect(h.world.log).toContain("issueUploadGrant"));
-    expect(h.world.row.result?.runDone).toBeDefined();
-    expect(h.world.row.result?.outputGrants).toBeUndefined();
+    // A row the previous release wrote: it wrote the vendor-returned fact first, and its process stopped before it
+    // opened the grants (inner#2287 keeps this path for rows written before it).
+    const runDone: RunDone = { outputs: [{ url: VENDOR_URL }], model: "nano-banana-2", servedBy: "fal", credits: 2, pending: [], passedOverCosts: [] };
+    h.world.row.result = { runDone };
 
     const result = await pickup();
 
-    expect(h.runModelTask).toHaveBeenCalledOnce();
+    expect(h.runModelTask).not.toHaveBeenCalled();
     expect(h.world.row.result?.outputGrants).toHaveLength(1);
     expect(ingest.asked.filter((a) => a.path === "/workflows/ft")).toHaveLength(1);
     expect(result).toEqual({ slept: DEADLINE - LEAD });
