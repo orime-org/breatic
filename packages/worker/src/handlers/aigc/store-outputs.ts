@@ -236,20 +236,18 @@ function outputOf(stored: StoredAsset, output: FactOutput): PersistedOutput {
 }
 
 /**
- * See whether every output of a handover a pickup left (`pendingRun`, inner#2287) can still reach storage: a present
- * instance is kept, a link output's missing instance is created again from its link, and an inline output whose
- * instance is missing lost its bytes with the process that held them.
+ * See whether every output of a handover a pickup left (`pendingRun`, inner#2287) can still reach storage: only an
+ * inline output whose instance is missing cannot, its bytes gone with the process that held them. A link output's
+ * missing instance is created again from its link when the outputs are stored.
  * @param store - The outputs, with the grants the handover holds.
  * @returns Kept, or that an inline output's bytes are lost.
- * @throws {Error} When the ledger cannot be read.
+ * @throws {Error} When the ledger or an instance cannot be read.
  */
 export async function settleHandoverOutputs(store: OutputsToStore & { grants: readonly OutputGrant[] }): Promise<"kept" | "bytesLost"> {
   for (const [index, grant] of store.grants.entries()) {
-    if (grant === null || (await aigcOutputState(grant.storageKey)).state !== "pending") continue;
     const output = store.outputs[index]!;
-    if ((await readInstance(store, output, grant)) !== "missing") continue;
-    if (!("url" in output)) return "bytesLost";
-    await create(store, output, grant, undefined);
+    if (grant === null || "url" in output || (await aigcOutputState(grant.storageKey)).state !== "pending") continue;
+    if ((await readInstance(store, output, grant)) === "missing") return "bytesLost";
   }
   return "kept";
 }
