@@ -61,6 +61,11 @@ job_backoff_delay_ms: 2000
 # upstream, or sleeps on it until a completion message wakes it.
 lock_duration_ms: 600000
 
+# How long a worker stopping at its shutdown deadline waits for Redis to take its
+# running jobs back. A job it could not put back is handed out again once its
+# lock expires.
+shutdown_requeue_timeout_ms: 1000
+
 # Lock durations for queues whose jobs need another window. A provider-sync
 # job renews its lock while its call is open, so a crashed process is found
 # stalled and its job handed out again after about a minute.

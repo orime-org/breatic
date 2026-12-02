@@ -13,6 +13,7 @@ import "@worker/bootstrap-config.js";
 import type { Worker } from "bullmq";
 import { exitProcess, exitProcessAfter, initSentry } from "@worker/sentry.js";
 import { createDrainController } from "@worker/drain.js";
+import { createShutdown } from "@worker/shutdown.js";
 import {
   env,
   initLogger,
@@ -33,7 +34,6 @@ import {
   pingRedis,
   yjsRawPg,
   startHealthServer,
-  runGracefulShutdown,
   getAgentConfig,
   getWorkerConfig,
   getTimelineConfig,
@@ -639,61 +639,41 @@ export async function startWorker(): Promise<void> {
     ],
   });
 
-  // Graceful shutdown - per AGENTS.md#graceful-shutdown
-  // any long-running process must drain in-flight work
-  // before exiting on SIGTERM. BullMQ's `worker.close(force?)`
-  // (force=false, the default) stops accepting new jobs and
-  // waits for the currently-running job's handler to resolve,
-  // which is exactly what docker `stop --time=30` / k8s
-  // preStop expects. SIGINT (Ctrl+C in dev) follows the same
-  // path so `pnpm dev:worker` shutdown in a terminal isn't
-  // SIGKILL-equivalent either.
-  /**
-   * Drain the worker and health probe, then exit, on a termination signal.
-   * @param signal - The received signal name (e.g. "SIGTERM", "SIGINT")
-   */
-  const shutdown = async (signal: string): Promise<void> => {
-    logger.info({ signal }, "worker_shutdown_starting");
-    // Stop health probe first so the LB rotates this instance out, then ask
-    // BullMQ to drain (its `close()` resolves once the in-flight job, if any,
-    // has finished). Bounded by the shared deadline so a stuck close can't hold
-    // the process past the grace window.
-    await health.stop();
-    await runGracefulShutdown({
-      releaseListenSocket: () => {},
-      drains: [
-        () => completionPull.stop(),
-        () => worker.close(),
-        () => providerSync.close(),
-        () => miniToolSettlement.close(),
-        () => timelineWorker.close(),
-        () => timelineSweep.close(),
-        () => deadlineSweep.close(),
-        () => creditChargeSweep.close(),
-        () => lotMirror?.close() ?? Promise.resolve(),
-        () => slotWaitSweep.close(),
-        () => plannedRunSweep.close(),
-        () => timelineEvents.close(),
-        () => urlIngest.close(),
-        () => uploadFinish.close(),
-        () => usageLookup.close(),
-        () => videoPresentation.close(),
-        () => videoPresentationEvents.close(),
-        () => mail.close(),
-        () => adsConversion.close(),
-        () => flushServerAnalytics(),
-      ],
-      deadlineMs: SHUTDOWN_DEADLINE_MS,
-      // Jobs still running at the deadline go back to wait for another instance at once, and the process ends right
-      // after Redis answers, so no handler of this process writes after the job changed hands (inner#2287).
-      atDeadline: async () => {
-        logger.warn({ active: activeJobsByQueue() }, "worker_jobs_requeue_at_shutdown");
-        await exitProcessAfter(() => requeueActiveJobs(), 0);
-      },
-    });
-    logger.info("worker_shutdown_complete");
-    await exitProcess(0);
-  };
+  // Graceful shutdown - per AGENTS.md#graceful-shutdown any long-running process drains in-flight work before
+  // exiting on SIGTERM; SIGINT (Ctrl+C in dev) follows the same path. Each drain's `close()` resolves once the job it
+  // runs has finished, bounded by the shared deadline; jobs still running then go back to wait (inner#2287).
+  const shutdown = createShutdown({
+    stopHealth: () => health.stop(),
+    deadlineMs: SHUTDOWN_DEADLINE_MS,
+    requeueTimeoutMs: getWorkerConfig().shutdown_requeue_timeout_ms,
+    activeJobsByQueue,
+    requeueActiveJobs,
+    exitProcess,
+    exitProcessAfter,
+    log: logger,
+    drains: [
+      () => completionPull.stop(),
+      () => worker.close(),
+      () => providerSync.close(),
+      () => miniToolSettlement.close(),
+      () => timelineWorker.close(),
+      () => timelineSweep.close(),
+      () => deadlineSweep.close(),
+      () => creditChargeSweep.close(),
+      () => lotMirror?.close() ?? Promise.resolve(),
+      () => slotWaitSweep.close(),
+      () => plannedRunSweep.close(),
+      () => timelineEvents.close(),
+      () => urlIngest.close(),
+      () => uploadFinish.close(),
+      () => usageLookup.close(),
+      () => videoPresentation.close(),
+      () => videoPresentationEvents.close(),
+      () => mail.close(),
+      () => adsConversion.close(),
+      () => flushServerAnalytics(),
+    ],
+  });
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));
 }
