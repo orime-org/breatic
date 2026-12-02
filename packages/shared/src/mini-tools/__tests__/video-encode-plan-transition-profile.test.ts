@@ -105,7 +105,7 @@ describe("each clip's fit against the profile the first clip sets (§13.5)", () 
 });
 
 // inner#2047: the transitions Dialog's preview frame and the export's output frame are one size, computed once in shared
-// (packages/shared/AGENTS.md "Logic both sides compute lives here once"): `transitionOutputSize(firstDisplay, alpha)` is the
+// (packages/shared/AGENTS.md#logic-both-sides-compute-lives-here-once): `transitionOutputSize(firstDisplay, alpha)` is the
 // size part of the profile, which the Dialog builds its preview format from. An opaque first clip of 853x480 exports at
 // 852x480, so the preview must not show 853x480.
 describe("the transition output size the preview and the export share", () => {

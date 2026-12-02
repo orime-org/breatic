@@ -41,6 +41,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'inworld',
       'kling',
       'krea',
+      'latentsync',
       'ltx',
       'meta',
       'minimax',
@@ -48,6 +49,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'mureka',
       'nano-banana',
       'openai',
+      'pixverse',
       'qwen',
       'recraft',
       'rife',
@@ -55,6 +57,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'sonilo',
       'sourceful',
       'sync',
+      'veed',
       'vocal-isolator',
       'xai',
     ]);

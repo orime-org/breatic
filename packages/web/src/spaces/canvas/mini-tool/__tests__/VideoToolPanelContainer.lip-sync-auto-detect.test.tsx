@@ -80,7 +80,7 @@ describe('opening lip-sync before the player reports a frame', () => {
   });
 });
 
-// packages/web/AGENTS.md disabled controls: Re-detect exists while the player has not reported a frame, but the identification
+// packages/web/AGENTS.md#disabled-controls: Re-detect exists while the player has not reported a frame, but the identification
 // anchors on that frame, so a press sends nothing; it says why, as Track selection does, instead of doing nothing silently.
 describe('pressing Re-detect before the player reports a frame', () => {
   it('sends nothing and warns that the video is not ready', async () => {

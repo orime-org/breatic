@@ -190,7 +190,7 @@ describe('lip-sync people section (demo lip-sync-controls.tsx)', () => {
   });
 });
 
-// packages/web/AGENTS.md disabled controls: a control that exists but whose condition is unmet says why with a toast, as
+// packages/web/AGENTS.md#disabled-controls: a control that exists but whose condition is unmet says why with a toast, as
 // Track selection does on the same panel. `onAnalyse` answers whether it sent the request; it sends nothing while the
 // player shows no frame yet (the identification anchors on that frame), so Re-detect and Retry say the video is not ready.
 describe('a people identification the panel cannot send yet says why (inner#2047)', () => {
