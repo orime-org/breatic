@@ -95,7 +95,7 @@ const PROJECT = 'p-1';
 const ISO = '2026-11-29T08:00:00.000Z';
 const MODEL = { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' };
 const IDLE_SYNC = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 60_000 };
-const NOTHING_RUNNING = { running_ids: [], awaiting_ids: [], unread_ids: [] };
+const NOTHING_RUNNING = { running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] };
 
 /** The role template keys, in the order the dialog shows them. */
 const TEMPLATES = ['general', 'screenwriter', 'director', 'art_director', 'storyboard_artist'] as const;
@@ -424,7 +424,7 @@ describe('what each Agent is doing', () => {
 
   it('marks the Agent on screen too, except for a new result, which it is showing', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: ['c-1', 'c-2'] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: ['c-1', 'c-2'], awaiting_read_ids: [] } as never);
     await openRail();
     await waitFor(() => {
       expect(markOf('c-2')).toBe('unread');
@@ -435,7 +435,7 @@ describe('what each Agent is doing', () => {
 
   it('shows the Agent on screen running', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: ['c-1'], awaiting_ids: [], unread_ids: [] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: ['c-1'], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] } as never);
     await openRail();
 
     await waitFor(() => {
@@ -457,7 +457,7 @@ describe('what each Agent is doing', () => {
 
   it('says what an Agent is doing in its tooltip', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: ['c-3'], unread_ids: [] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: ['c-3'], unread_ids: [], awaiting_read_ids: [] } as never);
     await openRail();
     await waitFor(() => {
       expect(markOf('c-3')).toBe('awaiting');
@@ -484,7 +484,7 @@ describe('what each Agent is doing', () => {
     const user = userEvent.setup();
     opensWith(FIVE, 'c-1');
     vi.mocked(chatApi.agentStatus)
-      .mockResolvedValueOnce({ running_ids: [], awaiting_ids: [], unread_ids: ['c-2'] } as never)
+      .mockResolvedValueOnce({ running_ids: [], awaiting_ids: [], unread_ids: ['c-2'], awaiting_read_ids: [] } as never)
       // Any later read is still out: only this page's own knowledge can drop the mark.
       .mockReturnValue(new Promise(() => {}));
     await openRail();

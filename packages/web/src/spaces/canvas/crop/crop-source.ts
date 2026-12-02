@@ -129,8 +129,11 @@ export function originalSrc(el: Element): string | null {
   return src === null ? null : originalUrlFor(src);
 }
 
-/** The eight resize handles with their anchor classes (compass layout). */
-export const CROP_HANDLES: ReadonlyArray<{ id: CropHandle; className: string }> = [
+/** A resize handle's press area: 24 px around its 8 px square, the WCAG 2.2 minimum target size (SC 2.5.8). */
+export const HANDLE_HIT_AREA = 'before:absolute before:-inset-2';
+
+/** The eight resize handles with their anchor and press-area classes (compass layout). */
+export const CROP_HANDLES: ReadonlyArray<{ id: CropHandle; className: string }> = ([
   { id: 'nw', className: 'left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize' },
   { id: 'n', className: 'left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 cursor-ns-resize' },
   { id: 'ne', className: 'right-0 top-0 translate-x-1/2 -translate-y-1/2 cursor-nesw-resize' },
@@ -139,5 +142,5 @@ export const CROP_HANDLES: ReadonlyArray<{ id: CropHandle; className: string }> 
   { id: 's', className: 'bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 cursor-ns-resize' },
   { id: 'sw', className: 'bottom-0 left-0 -translate-x-1/2 translate-y-1/2 cursor-nesw-resize' },
   { id: 'w', className: 'left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize' },
-];
+] as const).map((handle) => ({ ...handle, className: `${handle.className} ${HANDLE_HIT_AREA}` }));
 

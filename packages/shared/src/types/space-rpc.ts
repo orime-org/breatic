@@ -33,6 +33,7 @@
 import { ConsentSnapshotSchema } from "@shared/analytics/consent.js";
 import { z } from "zod";
 
+import { DOCUMENT_STYLE_NAME_MAX, DOCUMENT_STYLE_TEXT_MAX } from "@shared/document-settings.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 
 // ── Common ──────────────────────────────────────────────────────────
@@ -56,6 +57,7 @@ export const SpaceRpcErrorCodeSchema = z.enum([
   "INTERNAL", // unexpected error
   "SPACE_LIMIT", // the project already holds MAX_SPACES_PER_PROJECT live Spaces
   "BUSY", // another create, restore or delete holds the project's Space lock
+  "STYLE_LIMIT", // the project already keeps DOCUMENT_STYLES_MAX document styles
 ]);
 export type SpaceRpcErrorCode = z.infer<typeof SpaceRpcErrorCodeSchema>;
 
@@ -124,6 +126,33 @@ export const SpaceRestorePayloadSchema = z.object({
 });
 export type SpaceRestorePayload = z.infer<typeof SpaceRestorePayloadSchema>;
 
+/** A style's name as a request writes it; null goes back to the film style's own name. */
+const StyleNameSchema = z.string().min(1).max(DOCUMENT_STYLE_NAME_MAX).nullable();
+
+/** A style's text as a request writes it; null goes back to the film style's own text. */
+const StyleTextSchema = z.string().max(DOCUMENT_STYLE_TEXT_MAX).nullable();
+
+/** Add a style to the Project's style settings (inner#2142 design 9.2). Caller role ≥ editor. */
+export const DocumentStyleAddPayloadSchema = z.object({
+  id: z.uuid(),
+  presetId: z.string().min(1).max(120).nullable(),
+  name: StyleNameSchema,
+  text: StyleTextSchema,
+});
+export type DocumentStyleAddPayload = z.infer<typeof DocumentStyleAddPayloadSchema>;
+
+/** Change a style's name or text; a field not sent stays as it is. */
+export const DocumentStyleUpdatePayloadSchema = z.object({
+  id: z.uuid(),
+  name: StyleNameSchema.optional(),
+  text: StyleTextSchema.optional(),
+});
+export type DocumentStyleUpdatePayload = z.infer<typeof DocumentStyleUpdatePayloadSchema>;
+
+/** Remove a style, or make one the default. */
+export const DocumentStyleIdPayloadSchema = z.object({ id: z.uuid() });
+export type DocumentStyleIdPayload = z.infer<typeof DocumentStyleIdPayloadSchema>;
+
 // ── Request envelope (tagged union) ─────────────────────────────────
 
 /**
@@ -159,6 +188,10 @@ export const SpaceRpcRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("space:restore"),
     payload: SpaceRestorePayloadSchema,
   }),
+  z.object({ ...envelope, type: z.literal("documentStyle:add"), payload: DocumentStyleAddPayloadSchema }),
+  z.object({ ...envelope, type: z.literal("documentStyle:update"), payload: DocumentStyleUpdatePayloadSchema }),
+  z.object({ ...envelope, type: z.literal("documentStyle:remove"), payload: DocumentStyleIdPayloadSchema }),
+  z.object({ ...envelope, type: z.literal("documentStyle:makeDefault"), payload: DocumentStyleIdPayloadSchema }),
 ]);
 export type SpaceRpcRequest = z.infer<typeof SpaceRpcRequestSchema>;
 

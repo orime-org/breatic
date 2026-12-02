@@ -425,8 +425,7 @@ test('the highlight stays right when the comment panel opens and rewraps the tex
   await openWith(page, DOCUMENT);
   await page.evaluate((viewport) => document.querySelector(viewport)!.scrollTo({ top: 2600, behavior: 'instant' }), VIEWPORT);
   await expect.poll(() => highlighted(page)).toBe(await headingAtReadingLine(page));
-  await page.locator(`${VISIBLE_SPACE} [data-testid="doc-doc-menu-trigger"]`).click();
-  await page.getByTestId('doc-doc-menu-comments').click();
+  await page.locator(`${VISIBLE_SPACE} [data-testid="doc-rail-comments"]`).click();
   await expect(page.getByTestId('doc-comment-rail')).toBeVisible();
   const expected = await headingAtReadingLine(page);
   await expect.poll(() => highlighted(page)).toBe(expected);

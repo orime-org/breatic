@@ -1,6 +1,7 @@
 # Where each of our tts models runs, upstream by upstream.
-# Weight is priority: the lowest configured weight is tried first, and weights
-# are unique per model. A model's `rejects` are its vendor's own input limits,
+# A run goes by default to the configured upstream that takes it at the lowest
+# estimate, its top-up fee in it, equal prices by weight; a run pinned to one
+# upstream goes only there. Weights are unique per model. A model's `rejects` are its vendor's own input limits,
 # in our param names (the prompt as `prompt`), each with the vendor's words as
 # `reason`, the vendor page as `source` and, for a limit announced for a date,
 # `from`; no upstream takes a run past them. A reject whose condition counts
@@ -11,14 +12,17 @@
 # write under nested objects), `values` (our value to the upstream's spelling),
 # `as` (a string, a number or a one-item list), `supported` (the only values
 # this upstream takes), `item_fields` (the sub-fields of each item of a list),
-# `item_key` (each list entry wrapped under it), `absent_value` (holding it
+# `item_key` (each list entry wrapped under it, dots nesting it), `item_fixed`
+# (fields each wrapped entry carries beside it), `append` (its entries added
+# after another param's in the same field), `absent_value` (holding it
 # sends nothing), `unset` (written when the run leaves it out) and `transform`.
 # A param this upstream has no field for is listed in `drops`: "*" serves the
 # run whatever the value, a list of values that send nothing serves only those,
 # { values, equivalent } serves those values for the reason given and
 # { all_values } any value for the reason given. `fixed` fields are sent on
 # every call, `voice_map` maps our voices to the upstream's, `output_field` is
-# where a fal result puts its files, `extra_steps` and `reused_by` are the
+# where a fal or WaveSpeed result puts its files, `api` is which of OpenRouter's
+# generation APIs serves an OpenRouter binding, `extra_steps` and `reused_by` are the
 # upstream's further calls, and the binding's `rejects` hold only what this
 # upstream enforces beyond the vendor. `dialogue` sends a run that names its
 # speakers as the upstream's turns (`field`, each turn's `speaker_field` and
@@ -50,6 +54,13 @@ models:
           formula: '{"total_price": $ceil(base_price * $length(text) / 1000)}'
           discount_rate: 100
   gemini-3.8-flash-text-to-speech:
+    rejects:
+      # The UTF-8 bytes of the script: each character one, plus one from U+0080, one more from U+0800, and one more for
+      # a character outside the BMP, whose two surrogate halves count as one character.
+      - when: '$length(prompt) + $length($replace(prompt, /[^\u0080-\uFFFF]/, "")) + $length($replace(prompt, /[^\u0800-\uFFFF]/, "")) + $length($replace(prompt, /[^\uD800-\uDFFF]/, "")) > 4000'
+        limit: { field: prompt, measure: bytes, max: 4000 }
+        reason: Google Gemini-TTS text field at most 4,000 bytes
+        source: https://docs.cloud.google.com/text-to-speech/docs/gemini-tts
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -85,6 +96,62 @@ models:
           kind: formula
           base_price: 50000
           formula: '{"total_price": $max([base_price, $ceil(base_price * $length(text) / 1000)])}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 2
+        model_id: google/gemini-3.8-flash-tts
+        api: speech
+        prompt_field: input
+        params:
+          voice_id:
+            field: voice
+        drops:
+          # OpenRouter's turns carry a voice and no speaker name, so a dialogue of named speakers goes elsewhere.
+          speakers: []
+        voice_map:
+          voice_id:
+            Achernar: Achernar
+            Achird: Achird
+            Algenib: Algenib
+            Algieba: Algieba
+            Alnilam: Alnilam
+            Aoede: Aoede
+            Autonoe: Autonoe
+            Callirrhoe: Callirrhoe
+            Charon: Charon
+            Despina: Despina
+            Enceladus: Enceladus
+            Erinome: Erinome
+            Fenrir: Fenrir
+            Gacrux: Gacrux
+            Iapetus: Iapetus
+            Kore: Kore
+            Laomedeia: Laomedeia
+            Leda: Leda
+            Orus: Orus
+            Puck: Puck
+            Pulcherrima: Pulcherrima
+            Rasalgethi: Rasalgethi
+            Sadachbia: Sadachbia
+            Sadaltager: Sadaltager
+            Schedar: Schedar
+            Sulafat: Sulafat
+            Umbriel: Umbriel
+            Vindemiatrix: Vindemiatrix
+            Zephyr: Zephyr
+            Zubenelgenubi: Zubenelgenubi
+        fixed:
+          response_format: wav
+        # OpenRouter's prices per input and output token (models/google/gemini-3.8-flash-tts/endpoints) times the 25
+        # output tokens Google states a second of audio takes (https://ai.google.dev/gemini-api/docs/pricing, Gemini 3.8
+        # Flash TTS), the seconds read at 12.6 characters a second (measured on a real run: 48 ASCII characters, 3.8 s),
+        # Han at 4.3 with the iteration and closing marks and compatibility ideographs (48 Han, 11.11 s), Kana at 6.7 with
+        # Katakana's small and halfwidth forms (59 Kana, 8.8 s), Hangul at 5.9 with its compatibility jamo (46 Hangul and
+        # 19 spaces and stops, 9.34 s); the input counted as four ASCII or one other character a token (inner#2160).
+        pricing:
+          kind: formula
+          base_price: 9
+          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $han := $length($replace(input, /[^\u3005-\u3007\u3400-\u9FFF\uF900-\uFAFF]/, "")); $kana := $length($replace(input, /[^\u3040-\u30FF\u31F0-\u31FF\uFF66-\uFF9F]/, "")); $hangul := $length($replace(input, /[^\u3131-\u318E\uAC00-\uD7AF]/, "")); base_price * 25 * (($length(input) - $han - $kana - $hangul) / 12.6 + $han / 4.3 + $kana / 6.7 + $hangul / 5.9) + 0.5 * ($ascii / 4 + $length(input) - $ascii))}'
           discount_rate: 100
   minimax-speech-2.8-hd:
     rejects:
@@ -1237,12 +1304,59 @@ models:
           base_price: 200000
           formula: '{"total_price": $max([1, $ceil($length(text) / 1000)]) * base_price}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: elevenlabs/eleven-v3
+        api: speech
+        prompt_field: input
+        params:
+          voice_id:
+            field: voice
+        drops:
+          stability:
+            values:
+              - 0.5
+            equivalent: ElevenLabs runs a request that sets no stability at its default 0.5, the value fal's schema states as its default
+          similarity:
+            all_values: OpenRouter has no similarity field and sends none, as WaveSpeed ignores it (probed 2026-11-01), so every value gives the same result there
+        voice_map:
+          voice_id:
+            Adam: adam
+            Alice: alice
+            Bella: bella
+            Bill: bill
+            Brian: brian
+            Callum: callum
+            Charlie: charlie
+            Chris: chris
+            Daniel: daniel
+            Eric: eric
+            George: george
+            Harry: harry
+            Jessica: jessica
+            Laura: laura
+            Liam: liam
+            Lily: lily
+            Matilda: matilda
+            River: river
+            Roger: roger
+            Sarah: sarah
+            Will: will
+        fixed:
+          response_format: mp3
+        # OpenRouter's price per character of input (models/elevenlabs/eleven-v3/endpoints pricing.prompt).
+        pricing:
+          kind: formula
+          base_price: 80
+          formula: '{"total_price": base_price * $length(input)}'
+          discount_rate: 100
   minimax-voice-clone:
     rejects:
       - when: get_duration(audio, min=10, max=1000000, total=1000000) > get_duration(audio)
         reason: "MiniMax voice clone file: Audio duration at least 10 seconds, no longer than 5 minutes"
         source: https://platform.minimax.io/docs/api-reference/voice-cloning-clone
       - when: get_duration(audio) > 300
+        limit: { field: audio, measure: seconds, max: 300 }
         reason: "MiniMax voice clone file: Audio duration at least 10 seconds, no longer than 5 minutes"
         source: https://platform.minimax.io/docs/api-reference/voice-cloning-clone
     upstreams:
@@ -1341,6 +1455,7 @@ models:
   elevenlabs-voice-changer:
     rejects:
       - when: get_duration(audio) > 300
+        limit: { field: audio, measure: seconds, max: 300 }
         reason: "ElevenLabs Voice Changer: maximum input length is 300 seconds or 5 minutes of audio, the same across all subscriptions"
         source: https://elevenlabs.io/docs/help-center/product/core-capabilities/voice-changer/what-is-the-max-input-length-when-using-voice-changer.md
     upstreams:

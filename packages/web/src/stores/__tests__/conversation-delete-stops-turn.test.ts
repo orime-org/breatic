@@ -55,7 +55,7 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
   vi.spyOn(chatApi, 'deleteConversation').mockResolvedValue(undefined as never);
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
-    heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
+    heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
   });
   vi.spyOn(chatApi, 'sync').mockResolvedValue(IDLE);

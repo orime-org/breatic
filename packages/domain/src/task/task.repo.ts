@@ -7,10 +7,10 @@
  * Handles task lifecycle tracking with conditional timestamp updates.
  */
 
-import { and, eq, desc, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
-import { db, type DbTx } from "@breatic/core";
+import { and, eq, gt, lt, asc, desc, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { db, withActorAdmission, tryLockActorAccess, lockActorAccess, type DbTx } from "@breatic/core";
 import { tasks } from "@breatic/core";
-import type { GenerationSource, TaskEntity } from "@breatic/shared";
+import { redactText, type GenerationSource, type TaskEntity } from "@breatic/shared";
 import type { MiniToolMedium } from "@breatic/shared/mini-tools";
 import type { DueMiniToolSettlement, DueMiniToolSettlementPage, MiniToolSettlement, MiniToolSettlementClaim, MiniToolSettlementCursor } from "@domain/mini-tool/consumption.types.js";
 import type { MiniToolDeliveryState, MiniToolDeliveryCursor } from "@domain/mini-tool/delivery.service.js";
@@ -63,6 +63,8 @@ export interface LockedMiniToolConsumptionTask {
   model: string | null;
   billedAt: Date | null;
   billedCredits: number | null;
+  /** The account key row the run's media goes out on (inner#1953); null on our keys. */
+  keyId: string | null;
   result: Record<string, unknown>;
 }
 
@@ -77,7 +79,7 @@ export async function lockMiniToolConsumptionTask(taskId: string, tx: DbTx): Pro
   const [row] = await tx.select({
     id: tasks.id, taskType: tasks.taskType, userId: tasks.userId, projectId: tasks.projectId,
     status: tasks.status, source: tasks.source, result: tasks.result,
-    model: tasks.model, billedAt: tasks.billedAt, billedCredits: tasks.billedCredits,
+    model: tasks.model, billedAt: tasks.billedAt, billedCredits: tasks.billedCredits, keyId: tasks.keyId,
   }).from(tasks).where(eq(tasks.id, taskId)).for("update");
   return row ? { ...row, result: row.result ?? {} } : null;
 }
@@ -248,13 +250,15 @@ export interface AnalysisTaskRow {
   acceptedAt: string;
   /** What the analysis was charged once billed, null before. */
   billedCredits: number | null;
+  /** The payer's media key row its model calls go out on (inner#2048 §12.4); null on our keys. */
+  keyId: string | null;
 }
 
 /** The columns an analysis task is read with. */
 type AnalysisTaskSelection = {
   id: typeof tasks.id; userId: typeof tasks.userId; projectId: typeof tasks.projectId; spaceId: typeof tasks.spaceId;
   taskType: typeof tasks.taskType; source: typeof tasks.source; status: typeof tasks.status; params: typeof tasks.params;
-  result: typeof tasks.result; errorMessage: typeof tasks.errorMessage; billedCredits: typeof tasks.billedCredits; acceptedAt: SQL<string>;
+  result: typeof tasks.result; errorMessage: typeof tasks.errorMessage; billedCredits: typeof tasks.billedCredits; keyId: typeof tasks.keyId; acceptedAt: SQL<string>;
 };
 
 /**
@@ -265,7 +269,7 @@ function analysisTaskSelection(): AnalysisTaskSelection {
   return {
     id: tasks.id, userId: tasks.userId, projectId: tasks.projectId,
     spaceId: tasks.spaceId, taskType: tasks.taskType, source: tasks.source, status: tasks.status,
-    params: tasks.params, result: tasks.result, errorMessage: tasks.errorMessage, billedCredits: tasks.billedCredits,
+    params: tasks.params, result: tasks.result, errorMessage: tasks.errorMessage, billedCredits: tasks.billedCredits, keyId: tasks.keyId,
     acceptedAt: sql<string>`to_char(${tasks.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
   };
 }
@@ -316,7 +320,7 @@ export async function storeMiniToolAnalysisTransition(id: string, update: {
   const [row] = await tx.update(tasks).set({
     status: update.status,
     result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${patch}`,
-    errorMessage: update.errorMessage,
+    errorMessage: update.errorMessage === null ? null : redactText(update.errorMessage),
     completedAt: update.finish ? sql`coalesce(${tasks.completedAt}, clock_timestamp())` : tasks.completedAt,
     updatedAt: sql`clock_timestamp()`,
   }).where(eq(tasks.id, id)).returning(analysisTaskSelection());
@@ -333,18 +337,22 @@ export async function storeMiniToolAnalysisTransition(id: string, update: {
  * @param data.spaceId - The canvas Space holding its source node.
  * @param data.params - The frozen analysis and backend execution inputs.
  * @param data.model - The served model, when this analysis calls one.
+ * @param data.keyId - The payer's media key row its model steps go out on (inner#2048 §12.4); null on our keys.
+ * @param data.admittedAccessVersion - The original authenticated access epoch, never inferred from current state.
  * @param tx - The admission transaction that also writes the analysis pin, if any.
  * @returns Whether this caller inserted the task.
  * @throws {Error} When a database write fails.
  */
 export async function claimAnalysisTask(data: {
   id: string; userId: string; projectId: string; spaceId: string;
-  params: Record<string, unknown>; model?: string;
+  params: Record<string, unknown>; model?: string; keyId?: string | null; admittedAccessVersion?: number;
 }, tx?: DbTx): Promise<boolean> {
-  const rows = await (tx ?? db).insert(tasks).values({
-    ...data, taskType: "mini_tool_analysis", mode: "append", source: "mini_tool",
-  }).onConflictDoNothing({ target: tasks.id }).returning({ id: tasks.id });
-  return rows.length === 1;
+  return withActorAdmission(data.userId, async (admissionTx) => {
+    const rows = await (tx ?? admissionTx).insert(tasks).values({
+      ...data, taskType: "mini_tool_analysis", mode: "append", source: "mini_tool",
+    }).onConflictDoNothing({ target: tasks.id }).returning({ id: tasks.id });
+    return rows.length === 1;
+  }, data.admittedAccessVersion ?? 0);
 }
 
 /**
@@ -484,7 +492,7 @@ export async function storeMiniToolExecutionRecord(id: string, record: Record<st
     result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${patch}`,
     updatedAt: sql`clock_timestamp()`,
     ...(ending === undefined ? {} : {
-      status: ending.status, errorMessage: ending.errorMessage,
+      status: ending.status, errorMessage: ending.errorMessage === null ? null : redactText(ending.errorMessage),
       completedAt: ending.finish ? sql`coalesce(${tasks.completedAt}, clock_timestamp())` : tasks.completedAt,
     }),
   }).where(eq(tasks.id, id)).returning({ id: tasks.id });
@@ -502,31 +510,38 @@ export async function storeMiniToolExecutionRecord(id: string, record: Record<st
  * @param data.model - The internally selected model.
  * @param data.params - The complete immutable execution namespace.
  * @param data.result - Initial public output slots, when the lane initializes them at admission.
+ * @param data.keyId - The payer's media key row the run's model steps go out on (inner#2048 §12.4); null on our keys.
+ * @param data.admittedAccessVersion - The original authenticated access epoch, never inferred from current state.
  * @param transaction - Retry arbitration transaction, when present.
  * @returns Whether this caller inserted the durable winner.
  * @throws {Error} When the database write fails.
  */
 export async function claimMiniToolExecutionTask(data: {
   id: string; userId: string; projectId: string; spaceId: string;
-  taskType: MiniToolMedium; model: string; params: Record<string, unknown>; result?: Record<string, unknown>;
+  taskType: MiniToolMedium; model: string; params: Record<string, unknown>; result?: Record<string, unknown>; keyId?: string | null; admittedAccessVersion?: number;
 }, transaction?: DbTx): Promise<boolean> {
-  const rows = await (transaction ?? db).insert(tasks).values({
-    ...data, mode: "append", source: "mini_tool",
-  }).onConflictDoNothing({ target: tasks.id }).returning({ id: tasks.id });
-  return rows.length === 1;
+  return withActorAdmission(data.userId, async (admissionTx) => {
+    const rows = await (transaction ?? admissionTx).insert(tasks).values({
+      ...data, mode: "append", source: "mini_tool",
+    }).onConflictDoNothing({ target: tasks.id }).returning({ id: tasks.id });
+    return rows.length === 1;
+  }, data.admittedAccessVersion ?? 0);
 }
 
 /**
- * The planned video tool runs the sweep looks at (frames-split §7.19): every running one, and every pending one that
- * never waited for a running slot and was created longer ago than the grace window, oldest first. A run's job id is its
- * task id (planned-run.ts).
+ * The planned video tool runs, or the video analyses, the sweep looks at (frames-split §7.19; inner#2048 §12.4): every
+ * running one, and every pending one that never waited for a running slot and was created longer ago than the grace window,
+ * oldest first. A run's or an analysis's job id is its task id.
  * @param limit - How many of each at most.
- * @param graceMs - How old a pending run must be, so a run still being opened and queued is left alone.
- * @returns The running and the pending run ids.
+ * @param graceMs - How old a pending one must be, so one still being opened and queued is left alone.
+ * @param lane - Which: the planned runs (`miniToolExecution`) or the analyses (`analysis`), by their params namespace.
+ * @returns The running and the pending task ids.
  * @throws {Error} When a read fails.
  */
-export async function listPlannedRunsToSweep(limit: number, graceMs: number): Promise<{ running: string[]; pending: string[] }> {
-  const planned = sql`${tasks.source} = 'mini_tool' AND ${tasks.params} ? 'miniToolExecution' AND ${tasks.deletedAt} IS NULL`;
+export async function listPlannedRunsToSweep(limit: number, graceMs: number, lane: "miniToolExecution" | "analysis" = "miniToolExecution"): Promise<{ running: string[]; pending: string[] }> {
+  const planned = lane === "analysis"
+    ? sql`${tasks.source} = 'mini_tool' AND ${tasks.taskType} = 'mini_tool_analysis' AND ${tasks.params} ? 'analysis' AND ${tasks.deletedAt} IS NULL`
+    : sql`${tasks.source} = 'mini_tool' AND ${tasks.params} ? 'miniToolExecution' AND ${tasks.deletedAt} IS NULL`;
   const running = await db.execute<{ id: string }>(sql`
     SELECT ${tasks.id} AS id FROM ${tasks} WHERE ${planned} AND ${tasks.status} = 'running'
     ORDER BY ${tasks.startedAt} ASC LIMIT ${limit}`);
@@ -575,6 +590,7 @@ export async function softDeleteTask(id: string): Promise<void> {
  * Create a new task in the `queued` default state.
  * @param data - The task fields to insert.
  * @param data.userId - ID of the user who owns the task.
+ * @param data.admittedAccessVersion - The original authenticated access epoch, never inferred from current state.
  * @param data.projectId - ID of the project the task targets, if any.
  * @param data.spaceId - Space within the project the task writes results to. Required: the
  *   Worker writes to `project-{projectId}/canvas-{spaceId}` (v10 multi-doc layout). Plain
@@ -594,6 +610,8 @@ export async function softDeleteTask(id: string): Promise<void> {
  */
 export async function createTask(data: {
   userId: string;
+  /** The original authenticated epoch; legacy callers retain version zero. */
+  admittedAccessVersion?: number;
   projectId?: string;
   spaceId: string;
   taskType: string;
@@ -617,23 +635,26 @@ export async function createTask(data: {
   /** The account key row of a language-model step inside the task; null or absent on our keys. */
   llmKeyId?: string | null;
 }, tx?: DbTx): Promise<TaskEntity> {
-  const rows = await (tx ?? db)
-    .insert(tasks)
-    .values({
-      ...(data.id === undefined ? {} : { id: data.id }),
-      userId: data.userId,
-      projectId: data.projectId,
-      spaceId: data.spaceId,
-      taskType: data.taskType,
-      mode: data.mode,
-      params: data.params,
-      model: data.model,
-      source: data.source ?? "task",
-      keyId: data.keyId ?? null,
-      llmKeyId: data.llmKeyId ?? null,
-    })
-    .returning();
-  return toEntity(rows[0]!);
+  return withActorAdmission(data.userId, async (admissionTx, identity) => {
+    const rows = await (tx ?? admissionTx)
+      .insert(tasks)
+      .values({
+        ...(data.id === undefined ? {} : { id: data.id }),
+        userId: data.userId,
+        admittedAccessVersion: identity.accessVersion,
+        projectId: data.projectId,
+        spaceId: data.spaceId,
+        taskType: data.taskType,
+        mode: data.mode,
+        params: data.params,
+        model: data.model,
+        source: data.source ?? "task",
+        keyId: data.keyId ?? null,
+        llmKeyId: data.llmKeyId ?? null,
+      })
+      .returning();
+    return toEntity(rows[0]!);
+  }, data.admittedAccessVersion ?? 0);
 }
 
 /**
@@ -671,7 +692,8 @@ export async function updateTaskStatus(
   else if (options?.settles === true) {
     updates.result = sql`coalesce(${tasks.result}, '{}'::jsonb) || jsonb_build_object('settledAt', ${now.toISOString()}::text)`;
   }
-  if (options?.error !== undefined) updates.errorMessage = options.error;
+  // A task's failure words reach its pages and the Agent: no secret in them (inner#2244).
+  if (options?.error !== undefined) updates.errorMessage = redactText(options.error);
   if (options?.creditsUsed !== undefined) updates.creditsUsed = options.creditsUsed;
   if (options?.durationMs !== undefined) updates.durationMs = options.durationMs;
 
@@ -701,7 +723,7 @@ export async function setJobId(id: string, jobId: string): Promise<void> {
 export async function recordAttemptError(id: string, error: string): Promise<boolean> {
   const rows = await db
     .update(tasks)
-    .set({ errorMessage: error, updatedAt: new Date() })
+    .set({ errorMessage: redactText(error), updatedAt: new Date() })
     .where(and(eq(tasks.id, id), notWaitingOnCost()))
     .returning({ id: tasks.id });
   return rows.length > 0;
@@ -922,6 +944,7 @@ export interface GateTaskRow {
   /** Full-precision text, so a comparison against another row's creation loses no microseconds. */
   createdAt: string;
   startedAt: Date | null;
+  admittedAccessVersion: number;
   /** Whether a video mini-tool run's settlement period is open, which releases its credit hold (frames-split §7.19). */
   settling: boolean;
 }
@@ -933,8 +956,7 @@ export interface GateTaskRow {
  * @returns Whether it was taken.
  */
 export async function tryLockRunningSlots(userId: string, tx: DbTx): Promise<boolean> {
-  const rows = await tx.execute<{ got: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${`running-tasks:${userId}`})) as got`);
-  return rows[0]?.got === true;
+  return tryLockActorAccess(userId, tx);
 }
 
 /**
@@ -943,7 +965,7 @@ export async function tryLockRunningSlots(userId: string, tx: DbTx): Promise<boo
  * @param tx - The transaction that keeps it.
  */
 export async function lockRunningSlots(userId: string, tx: DbTx): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`running-tasks:${userId}`}))`);
+  await lockActorAccess(userId, tx);
 }
 
 /**
@@ -961,6 +983,7 @@ export async function findForGate(id: string): Promise<GateTaskRow | null> {
       errorMessage: tasks.errorMessage,
       createdAt: sql<string>`${tasks.createdAt}::text`,
       startedAt: tasks.startedAt,
+      admittedAccessVersion: tasks.admittedAccessVersion,
       settling: sql<boolean>`coalesce(${tasks.result} ? 'settlement', false)`,
     })
     .from(tasks)
@@ -1093,7 +1116,7 @@ export async function cancelPending(id: string, tx: DbTx): Promise<boolean> {
 export async function failOpen(id: string, error: string, tx: DbTx): Promise<boolean> {
   const rows = await tx
     .update(tasks)
-    .set({ status: "failed", errorMessage: error, completedAt: sql`now()`, updatedAt: sql`now()` })
+    .set({ status: "failed", errorMessage: redactText(error), completedAt: sql`now()`, updatedAt: sql`now()` })
     .where(and(eq(tasks.id, id), inArray(tasks.status, ["pending", "running"])))
     .returning({ id: tasks.id });
   return rows.length > 0;
@@ -1119,4 +1142,20 @@ export async function listStaleWaiters(staleMs: number, limit: number): Promise<
     .orderBy(tasks.slotCheckedAt)
     .limit(limit);
   return rows.flatMap(({ arqJobId, ...row }) => (arqJobId === null ? [] : [{ ...row, arqJobId }]));
+}
+
+/**
+ * Page the original pending and cancelled identities for a fixed freeze cutoff.
+ * @param userId - The immutable actor.
+ * @param cutoffVersion - The original freeze epoch, excluded from cleanup.
+ * @param limit - The bounded account-control page size.
+ * @param afterId - The preceding immutable primary key.
+ * @returns Work identities requiring cancellation or announcement replay.
+ * @throws {Error} When the database read fails.
+ */
+export async function listAccountCancellationCandidates(userId: string, cutoffVersion: number, limit: number, afterId?: string): Promise<string[]> {
+  const rows = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.userId, userId),
+    lt(tasks.admittedAccessVersion, cutoffVersion), inArray(tasks.status, ["pending", "cancelled"]),
+    afterId === undefined ? undefined : gt(tasks.id, afterId))).orderBy(asc(tasks.id)).limit(limit);
+  return rows.map((row) => row.id);
 }

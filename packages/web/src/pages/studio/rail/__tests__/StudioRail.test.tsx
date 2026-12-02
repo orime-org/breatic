@@ -297,7 +297,7 @@ describe('StudioRail (spec §4 — invariant #1: renders exactly my studios, ④
   it('gives every top-level row the same weight, whatever element it is built on', () => {
     // Recent is a Link and the create actions are Buttons, and the Button
     // primitive's base carries font-medium. Unless the row definition names a
-    // weight of its own, twMerge has nothing to override it with and the three
+    // weight of its own, twMerge has nothing to override it with and the two
     // buttons render bolder than the link beside them — at exactly the weight
     // that marks the row you are currently on.
     render(
@@ -310,7 +310,7 @@ describe('StudioRail (spec §4 — invariant #1: renders exactly my studios, ④
         />
       </MemoryRouter>,
     );
-    for (const name of ['New project', 'New collection', 'New Studio']) {
+    for (const name of ['New project', 'New Studio']) {
       expect(screen.getByRole('button', { name }).className).not.toContain(
         'font-medium',
       );

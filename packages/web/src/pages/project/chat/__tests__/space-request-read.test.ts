@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Reading the Spaces an Agent asked to look at, once the user allowed it
- * (inner#1552, design 4.4, DD 5.3).
+ * Reading the Spaces the Agent asked to read, which the page does by itself
+ * (inner#1552, design 4.4, DD 5.3; inner#2258).
  *
  * Each requested Space ends in one of five states and the Agent is told each
  * one. A Space this tab already holds synced is read as it stands, with no
@@ -24,6 +24,7 @@ import { documentBodyFragment, READ_ONLY_COLLAB_TOKEN, spaceRequestAnswerSchema 
 import type { ModelCatalog } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import type * as SpaceContextModule from '@web/pages/project/chat/space-context';
 
 interface FakeSocket {
   destroy: ReturnType<typeof vi.fn>;
@@ -37,11 +38,13 @@ interface FakeProvider {
   config: Record<string, unknown>;
 }
 
-const { wsInstances, providerInstances, destroyedDocs, editors } = vi.hoisted(() => ({
+const { wsInstances, providerInstances, destroyedDocs, editors, packs } = vi.hoisted(() => ({
   wsInstances: [] as FakeSocket[],
   providerInstances: [] as FakeProvider[],
   destroyedDocs: new WeakSet<object>(),
   editors: new Map<string, unknown>(),
+  /** Each canvas packing, and a failure to give the next one in place of packing. */
+  packs: { count: 0, failNext: null as Error | null },
 }));
 
 vi.mock('@hocuspocus/provider', () => ({
@@ -93,6 +96,19 @@ vi.mock('@hocuspocus/provider', () => ({
   },
 }));
 vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure: vi.fn() }));
+vi.mock('@web/pages/project/chat/space-context', async (importOriginal) => {
+  const actual = await importOriginal<typeof SpaceContextModule>();
+  return {
+    ...actual,
+    fitCanvasContent: (...args: Parameters<typeof actual.fitCanvasContent>) => {
+      packs.count += 1;
+      const failed = packs.failNext;
+      packs.failNext = null;
+      if (failed !== null) throw failed;
+      return actual.fitCanvasContent(...args);
+    },
+  };
+});
 vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   peekDocumentEditor: (name: string) => editors.get(name),
@@ -104,7 +120,6 @@ const { _resetCollabSocketForTests, acquireDocProvider, readDocProvider } = awai
 const { ChunkingWebSocket } = await import('@web/data/yjs/chunking-websocket');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
-const { clipSpaceContext, readSpaceContext } = await import('@web/pages/project/chat/space-context');
 const { readRequestedSpaces } = await import('@web/pages/project/chat/space-request-read');
 
 type Requested = Parameters<typeof readRequestedSpaces>[0]['requested'];
@@ -149,7 +164,7 @@ function read(
     requested,
     queryClient: warmClient(),
     url: URL_PATH,
-    limits: { currentSpaceMaxChars: 100_000, spaceReadTimeoutMs: 5_000 },
+    limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 5_000 },
     ...overrides,
   });
 }
@@ -162,7 +177,7 @@ function read(
  * @param got - What was read.
  */
 function expectAnswerFor(requested: Requested, got: Got): void {
-  expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'call-1', decision: 'shared', spaces: got }).success).toBe(true);
+  expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'call-1', spaces: got }).success).toBe(true);
   expect(got.map((space) => space.id)).toEqual(requested.map((space) => space.id));
   requested.forEach((asked, i) => {
     const part = asked.blocks !== undefined ? { blocks: asked.blocks } : asked.node_ids !== undefined ? { node_ids: asked.node_ids } : undefined;
@@ -316,7 +331,19 @@ describe('a Space this tab already holds synced', () => {
     const got = await read([{ id: 'd1' }]);
 
     expect(got).toEqual([
-      { id: 'd1', name: 'Storyboard', kind: 'document', state: 'read', content: '<!-- b:1 -->\nOne\n\n<!-- b:2 -->\nTwo', total_chars: 34 },
+      {
+        id: 'd1',
+        name: 'Storyboard',
+        kind: 'document',
+        state: 'read',
+        content: '<!-- b:1 -->\nOne\n\n<!-- b:2 -->\nTwo',
+        total_chars: 34,
+        blocks_total: 2,
+        blocks: [
+          { id: expect.any(String), type: 'paragraph', text: 'One', lossy: false, partial: false },
+          { id: expect.any(String), type: 'paragraph', text: 'Two', lossy: false, partial: false },
+        ],
+      },
     ]);
     expect(providerInstances).toHaveLength(providersBefore);
   });
@@ -396,6 +423,11 @@ describe('a Space this tab does not hold', () => {
         state: 'read',
         content: '<!-- b:1 -->\n# Scene 1\n\n<!-- b:2 -->\nThe hero walks.',
         total_chars: '<!-- b:1 -->\n# Scene 1\n\n<!-- b:2 -->\nThe hero walks.'.length,
+        blocks_total: 2,
+        blocks: [
+          { id: expect.any(String), type: 'heading', text: 'Scene 1', lossy: false, partial: false },
+          { id: expect.any(String), type: 'paragraph', text: 'The hero walks.', lossy: false, partial: false },
+        ],
       },
     ]);
     expect(torndown(reader)).toBe(true);
@@ -427,7 +459,7 @@ describe('a Space this tab does not hold', () => {
   });
 
   it('times out when it never syncs within the read timeout', async () => {
-    const pending = read([{ id: 'c1' }], { limits: { currentSpaceMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
+    const pending = read([{ id: 'c1' }], { limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
     const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
 
     expect(await pending).toEqual([{ id: 'c1', name: 'Cast', kind: 'canvas', state: 'timed_out' }]);
@@ -446,8 +478,27 @@ describe('a Space this tab does not hold', () => {
     expect(torndown(reader)).toBe(true);
   });
 
+  it('is packed once, when the request knows how much of its length is left for it', async () => {
+    packs.count = 0;
+    const pending = read([{ id: 'c1' }]);
+    serve(await readerFor(docName.canvasSpace(PID, canvas.id)), canvasUpdate(['a']));
+
+    expect((await pending)[0]).toMatchObject({ id: 'c1', state: 'read' });
+    expect(packs.count).toBe(1);
+  });
+
+  it('failed when packing it threw, said as failed and written down', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    packs.failNext = new Error('packing broke');
+    const pending = read([{ id: 'c1' }]);
+    serve(await readerFor(docName.canvasSpace(PID, canvas.id)), canvasUpdate(['a']));
+
+    expect(await pending).toEqual([{ id: 'c1', name: 'Cast', kind: 'canvas', state: 'failed' }]);
+    expect(logged.mock.calls.some(([what]) => String(what).includes('could not be packed'))).toBe(true);
+  });
+
   it('ignores a sync that arrives after it timed out', async () => {
-    const pending = read([{ id: 'c1' }], { limits: { currentSpaceMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
+    const pending = read([{ id: 'c1' }], { limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
     const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
     const got = await pending;
 
@@ -552,8 +603,8 @@ describe('a part of a document', () => {
     expect(got.blocks_total).toBe(3);
   });
 
-  it('cuts each Space to the per-Space limit', async () => {
-    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits: { currentSpaceMaxChars: 20, spaceReadTimeoutMs: 5_000 } });
+  it('cuts what one request reads to its length, each Space cut short saying how long it was (inner#2258)', async () => {
+    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits: { spaceReadMaxChars: 20, spaceReadTimeoutMs: 5_000 } });
     const first = await readerFor(docName.documentSpace(PID, doc.id));
     serve(first, (await documentSeed('First paragraph here\n\nSecond paragraph here')).update);
     const second = await readerFor(docName.documentSpace(PID, doc2.id));
@@ -561,10 +612,8 @@ describe('a part of a document', () => {
 
     const got = (await pending) as Array<{ content: string; total_chars: number }>;
 
-    for (const space of got) {
-      expect(space.content.length).toBeLessThanOrEqual(20);
-      expect(space.total_chars).toBeGreaterThan(20);
-    }
+    expect(got.reduce((sum, space) => sum + space.content.length, 0)).toBeLessThanOrEqual(20);
+    for (const space of got) expect(space.total_chars).toBeGreaterThan(space.content.length);
   });
 });
 
@@ -607,43 +656,66 @@ describe('some nodes of a canvas', () => {
   });
 });
 
-describe('the open Space and a requested Space read the same way', () => {
-  it('packs a canvas identically on both paths', async () => {
-    const update = canvasUpdate(['a', 'b']);
-    const pending = read([{ id: 'c1' }]);
-    const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
-    serve(reader, update);
-    const requested = (await pending)[0] as { content: string; total_chars: number; detail: unknown };
-
-    holdSynced(docName.canvasSpace(PID, canvas.id), update);
-    const current = clipSpaceContext(
-      readSpaceContext({ projectId: PID, activeSpace: canvas, spaces, enabled: true, queryClient: warmClient() }),
-      { currentSpaceMaxChars: 100_000, spaceListMaxItems: 200 },
-      [],
-    ).current_space as { content: string; total_chars: number; detail: unknown };
-
-    expect(requested.content).toBe(current.content);
-    expect(requested.total_chars).toBe(current.total_chars);
-    expect(requested.detail).toEqual(current.detail);
-  });
-
-  it('packs a document identically on both paths', async () => {
-    const seed = await documentSeed('# Scene 1\n\n* Props\n  * A map\n\n1. Wide\n2. Close');
-    const pending = read([{ id: 'd1' }]);
-    const reader = await readerFor(docName.documentSpace(PID, doc.id));
-    serve(reader, seed.update);
-    const requested = (await pending)[0] as { content: string; total_chars: number };
-
+describe('a read the Agent made on its own (inner#2258)', () => {
+  it('carries a read document\'s blocks beside its content, for a proposal to be checked against', async () => {
     const name = docName.documentSpace(PID, doc.id);
+    const seed = await documentSeed('One\n\nTwo');
     holdSynced(name, seed.update);
     editors.set(name, { editor: seed.editor });
-    const current = clipSpaceContext(
-      readSpaceContext({ projectId: PID, activeSpace: doc, spaces, enabled: true, queryClient: warmClient() }),
-      { currentSpaceMaxChars: 100_000, spaceListMaxItems: 200 },
-      [],
-    ).current_space as { content: string; total_chars: number };
 
-    expect(requested.content).toBe(current.content);
-    expect(requested.total_chars).toBe(current.total_chars);
+    const got = await read([{ id: 'd1' }]);
+
+    expect((got[0] as { blocks?: unknown }).blocks).toEqual([
+      { id: expect.any(String), type: 'paragraph', text: 'One', lossy: false, partial: false },
+      { id: expect.any(String), type: 'paragraph', text: 'Two', lossy: false, partial: false },
+    ]);
+    expectAnswerFor([{ id: 'd1' }], got);
+  });
+
+  it('says how many blocks a whole document has, also when the read cut it short', async () => {
+    const pending = read([{ id: 'd1' }], { limits: { spaceReadMaxChars: 20, spaceReadTimeoutMs: 5_000 } });
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('One\n\nTwo\n\nThree\n\nFour')).update);
+
+    const got = (await pending) as Array<{ blocks?: unknown[]; blocks_total?: number }>;
+
+    expect(got[0]!.blocks!.length).toBeLessThan(4);
+    expect(got[0]!.blocks_total).toBe(4);
+  });
+
+  it('carries only the blocks of the range it read', async () => {
+    const requested = [{ id: 'd1', blocks: { from: 2, to: 3 } }];
+    const pending = read(requested);
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('One\n\nTwo\n\nThree\n\nFour')).update);
+
+    const got = await pending;
+
+    expect(((got[0] as { blocks?: Array<{ text: string }> }).blocks ?? []).map((b) => b.text)).toEqual(['Two', 'Three']);
+  });
+
+  it('holds everything one call read to one total, not each Space to it alone', async () => {
+    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits: { spaceReadMaxChars: 30, spaceReadTimeoutMs: 5_000 } });
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('First paragraph here\n\nSecond paragraph here')).update);
+    serve(await readerFor(docName.documentSpace(PID, doc2.id)), (await documentSeed('Another long paragraph\n\nAnd one more')).update);
+
+    const got = (await pending) as Array<{ content: string }>;
+    const total = got.reduce((sum, space) => sum + space.content.length, 0);
+
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThanOrEqual(30);
+  });
+
+  it('sends a canvas packed after a document filled the length as empty, saying how long it was', async () => {
+    const limits = { spaceReadMaxChars: 30, spaceReadTimeoutMs: 5_000 };
+    const pending = read([{ id: 'd1' }, { id: 'c1' }], { limits });
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('First paragraph here\n\nSecond paragraph here')).update);
+    serve(await readerFor(docName.canvasSpace(PID, canvas.id)), canvasUpdate(['a', 'b']));
+
+    const got = (await pending) as Array<{ content: string; total_chars: number; blocks?: Array<{ text: string }> }>;
+    // Counted the way the server holds a read to the length.
+    const total = got.reduce((sum, space) => sum + Math.max(space.content.length, (space.blocks ?? []).reduce((n, b) => n + b.text.length, 0)), 0);
+
+    expect(total).toBeLessThanOrEqual(30);
+    expect(got[1]).toMatchObject({ state: 'read', content: '' });
+    expect(got[1]!.total_chars).toBeGreaterThan(0);
   });
 });

@@ -9,6 +9,7 @@
  * inside the server package.
  */
 
+import type { AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";
 import type { ToolFailure } from "@shared/agent/tool-failure.js";
 import type { ChatAttachedChip } from "@shared/schemas/api.js";
 import type { CreditSourceKind } from "@shared/types/credit.js";
@@ -187,6 +188,8 @@ export type MessagePart =
        * Absent while the status is still `pending`.
        */
       output?: unknown;
+      /** Original grants accepted by this call, independent of its stopped wait. */
+      acceptedUploads?: AcceptedAgentUpload[];
       /**
        * What the model was given for this call, computed once when the turn
        * was written down. Replay hands this back as it is, so a change to a
@@ -232,7 +235,7 @@ export type MessagePart =
    * text, no reasoning and no tool call, and a row with an empty list is
    * indistinguishable from nothing having happened.
    */
-  | { type: "interrupted" }
+  | { type: "interrupted"; reason?: "account_access" }
   /**
    * The turn could not be finished: the provider refused, or something in the
    * loop threw. Whatever had been written stands, and this says it stopped
@@ -986,6 +989,10 @@ export interface AccountProviderKey {
   lastFailure: string | null;
   /** Whether the key can read the actual costs of its calls (fal); null where the upstream has no such probe. */
   lastCostsReadable: boolean | null;
+  /** What the key has spent in USD, in all, where its upstream states it (OpenRouter, inner#2160); null otherwise. */
+  lastUsageTotal: number | null;
+  /** What the key has spent in USD this UTC month, beside `lastUsageTotal`. */
+  lastUsageMonth: number | null;
   createdAt: Date;
   updatedAt: Date;
 }

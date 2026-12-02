@@ -2,21 +2,39 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { env, logger } from "@breatic/core";
-import { containerCostUsd, miniToolConsumptionRecordSchema, type MiniToolConsumptionRecord } from "@breatic/domain";
+import { containerCostUsd, miniToolConsumptionRecordSchema, type MiniToolConsumptionLookup, type MiniToolConsumptionLookupInput,
+  type MiniToolConsumptionRecord } from "@breatic/domain";
+import type { Cost } from "@breatic/provider";
 import { miniToolPlanJobRequestSchema, readMiniToolPlanJob, type MiniToolPlanJobRequest, type UntilDeadline } from "@breatic/shared";
+import { liveKeys, lookUp, payerOf, unanswered, type WaitingCost } from "@worker/handlers/cost-wait.js";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 
-/** Original consumption and the immutable request needed to authenticate a container report. */
-export interface MiniToolConsumptionLookupInput {
-  consumption: MiniToolConsumptionRecord;
-  plan: MiniToolPlanJobRequest;
-}
+export type { MiniToolConsumptionLookup, MiniToolConsumptionLookupInput } from "@breatic/domain";
 
-/** An attempt still running inside its reporting window, read again at `resumeAt` unless its completion message comes first; or a known cost. */
-export type MiniToolConsumptionLookup =
-  | { state: "pending"; reason: string; resumeAt: number }
-  | { state: "known"; costUsd: number; costSource: "computed"; raw: MiniToolConsumptionRecord["raw"] };
+/**
+ * Ask provider again about each cost a model step waits on (inner#1306 execution design §11.4 lookup row; inner#2048 §12.4
+ * cost follow-up), as a canvas generation's wait does (`cost-wait.ts`): each cost not yet answered once, in order, with
+ * the keys of whoever paid it; one the payer's key paid is asked with the task's key row read when asked, and is `KEY_GONE`
+ * once that row is gone, so the lookup always ends and the settlement records it.
+ * @param consumption - The step's pending consumption.
+ * @param lastAttempt - Whether no later lookup follows.
+ * @param keyId - The task's media key row; null on our keys.
+ * @returns Each waiting cost's answer, in order.
+ * @throws {Error} When a lookup on our keys fails; the settlement defers and asks again.
+ */
+async function lookupModelStep(consumption: MiniToolConsumptionRecord, lastAttempt: boolean, keyId: string | null): Promise<MiniToolConsumptionLookup> {
+  const waiting = (consumption.waiting ?? []) as WaitingCost[];
+  // The key row is read only when a cost it paid is still unanswered (§12.4 worker pickup, as `keysWhenAsked`).
+  const asks = waiting.some((entry) => unanswered(entry) && payerOf(entry.cost, entry.lookup) === "account");
+  const media = keyId === null || !asks ? undefined : await liveKeys(keyId);
+  const found = await lookUp(waiting, lastAttempt, media === undefined ? {} : { media });
+  const costs: Cost[] = found.map((entry) => entry.cost!);
+  for (const cost of costs) {
+    if (cost.state === "missing") logger.warn({ ctx: { consumptionKey: consumption.consumptionKey, reason: cost.reason } }, "cost_unavailable");
+  }
+  return { state: "looked_up", costs };
+}
 
 /**
  * Record an attempt the user is not charged for because its usage cannot be billed, and log why.
@@ -44,6 +62,7 @@ export async function lookupMiniToolConsumption(input: MiniToolConsumptionLookup
     return { state: "known", costUsd: consumption.costUsd!, costSource: "computed", raw: consumption.raw };
   }
   const identity = consumption.identity;
+  if (identity.kind === "provider") return lookupModelStep(consumption, input.lastAttempt === true, input.keyId ?? null);
   const plan = miniToolPlanJobRequestSchema.parse(input.plan);
   if (plan.jobId !== identity.jobId || plan.containerClass !== identity.containerClass) {
     throw new Error("Consumption identity differs from its original container request");
@@ -62,7 +81,7 @@ export async function lookupMiniToolConsumption(input: MiniToolConsumptionLookup
   // An ended attempt with no usage had a container that never started or vanished without measuring itself: the
   // failure is ours, so it costs the user nothing. Missing CPU time alone is priced from the provisioned vCPU.
   if (report.usage === null) return { state: "known", costUsd: 0, costSource: "computed", raw: report };
-  const policy = consumption.containerPricing;
+  const policy = consumption.containerPricing!;
   const costUsd = containerCostUsd(report.usage, policy.size, policy.prices);
   if (!Number.isFinite(costUsd) || costUsd < 0) return zeroed(plan, "amount_invalid");
   return { state: "known", costUsd, costSource: "computed", raw: report };

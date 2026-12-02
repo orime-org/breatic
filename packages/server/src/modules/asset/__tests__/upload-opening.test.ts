@@ -36,13 +36,14 @@ vi.mock("@breatic/domain", () => ({
   uploadLandingService: { markPendingPicture },
 }));
 
-vi.mock("@breatic/core", () => ({
+const transaction = vi.fn(async (callback: (tx: typeof FAKE_TX) => Promise<unknown>) => {
+  const result = await callback(FAKE_TX); committed(); return result;
+});
+vi.mock("@breatic/core", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
   getStreamRedis: () => ({}),
-  db: { transaction: vi.fn(async (callback: (tx: typeof FAKE_TX) => Promise<unknown>) => {
-    const result = await callback(FAKE_TX);
-    committed();
-    return result;
-  }) },
+  db: { transaction },
+  withActorAdmission: async (_userId: string, callback: (tx: typeof FAKE_TX) => Promise<unknown>) => transaction(callback),
   accountActivityRepo: { recordActivity },
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
@@ -69,6 +70,7 @@ function grantFor(
   };
 }
 
+const IDENTITY = { userId: USER, accessVersion: 0 };
 const TASK = { budgetMs: 60_000, action: "upload" as const, label: "cat.png" };
 
 beforeEach(() => {
@@ -77,7 +79,7 @@ beforeEach(() => {
 
 describe("opening an upload that lands on a node", () => {
   it("opens the row on the key the grant just returned", async () => {
-    await openUpload(grantFor(), TASK);
+    await openUpload(grantFor(), TASK, IDENTITY);
 
     expect(open).toHaveBeenCalledWith(
       expect.objectContaining({ storageKey: "image/2026-09-14/1_abc.png" }),
@@ -86,7 +88,7 @@ describe("opening an upload that lands on a node", () => {
   });
 
   it("opens the grant before the row, which has no key to be found by until then", async () => {
-    await openUpload(grantFor(), TASK);
+    await openUpload(grantFor(), TASK, IDENTITY);
 
     expect(issueUploadGrant.mock.invocationCallOrder[0]).toBeLessThan(
       open.mock.invocationCallOrder[0]!,
@@ -94,7 +96,7 @@ describe("opening an upload that lands on a node", () => {
   });
 
   it("opens the row on the node the grant names, with what the lane asked for", async () => {
-    await openUpload(grantFor(), TASK);
+    await openUpload(grantFor(), TASK, IDENTITY);
 
     expect(open).toHaveBeenCalledWith({
       projectId: PROJECT,
@@ -110,7 +112,7 @@ describe("opening an upload that lands on a node", () => {
   });
 
   it("publishes the node's counts, and hands the row's id back", async () => {
-    const opened = await openUpload(grantFor(), TASK);
+    const opened = await openUpload(grantFor(), TASK, IDENTITY);
 
     expect(emit).toHaveBeenCalledTimes(1);
     expect(committed.mock.invocationCallOrder[0]).toBeLessThan(emit.mock.invocationCallOrder[0]!);
@@ -126,7 +128,7 @@ describe("opening an upload that lands on no node", () => {
   // A cover or an avatar. The counts live in a node's corner and there is no corner,
   // so settlement has nothing to settle and opens nothing to be settled.
   it("opens the grant alone, with no row and no counts", async () => {
-    const opened = await openUpload(grantFor({ nodeId: null, spaceId: null }), TASK);
+    const opened = await openUpload(grantFor({ nodeId: null, spaceId: null }), TASK, IDENTITY);
 
     expect(issueUploadGrant).toHaveBeenCalledTimes(1);
     expect(issueUploadGrant).toHaveBeenCalledWith(grantFor({ nodeId: null, spaceId: null }), FAKE_TX);
@@ -138,8 +140,8 @@ describe("opening an upload that lands on no node", () => {
   it("opens no row when the grant names only half of where it would go", async () => {
     // A row needs both: the space is what names the document the counts are
     // published on, so a node without one would open a row nobody ever sees.
-    await openUpload(grantFor({ nodeId: NODE, spaceId: null }), TASK);
-    await openUpload(grantFor({ nodeId: null, spaceId: SPACE }), TASK);
+    await openUpload(grantFor({ nodeId: NODE, spaceId: null }), TASK, IDENTITY);
+    await openUpload(grantFor({ nodeId: null, spaceId: SPACE }), TASK, IDENTITY);
 
     expect(open).not.toHaveBeenCalled();
   });
@@ -148,13 +150,13 @@ describe("opening an upload that lands on no node", () => {
 
 describe("explicit user admission dependency wiring", () => {
   it("shares the grant and node transaction with the activity append", async () => {
-    await openUpload(grantFor(), TASK, true);
+    await openUpload(grantFor(), TASK, IDENTITY, true);
     expect(recordActivity).toHaveBeenCalledWith({ userId: USER, projectId: PROJECT, kind: "project_action" }, FAKE_TX);
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ storageKey: "image/2026-09-14/1_abc.png" }), FAKE_TX);
   });
 
   it("does not append user activity for a transport-only upload", async () => {
-    await openUpload(grantFor(), TASK);
+    await openUpload(grantFor(), TASK, IDENTITY);
     expect(recordActivity).not.toHaveBeenCalled();
   });
 });
@@ -186,7 +188,7 @@ describe("opening a cover's or an avatar's upload", () => {
   }
 
   it("makes this upload the cover the project waits for, and records the edit, in the grant's transaction", async () => {
-    await openUpload(pictureGrant(COVER_LANDING), TASK, true);
+    await openUpload(pictureGrant(COVER_LANDING), TASK, IDENTITY, true);
 
     expect(markPendingPicture).toHaveBeenCalledExactlyOnceWith(COVER_LANDING, KEY, FAKE_TX);
     expect(recordActivity).toHaveBeenCalledWith({ userId: USER, projectId: PROJECT, kind: "project_edit" }, FAKE_TX);
@@ -195,7 +197,7 @@ describe("opening a cover's or an avatar's upload", () => {
   });
 
   it("makes this upload the avatar the studio waits for, recording no project edit", async () => {
-    await openUpload(pictureGrant(AVATAR_LANDING), TASK, true);
+    await openUpload(pictureGrant(AVATAR_LANDING), TASK, IDENTITY, true);
 
     expect(markPendingPicture).toHaveBeenCalledExactlyOnceWith(AVATAR_LANDING, KEY, FAKE_TX);
     expect(recordActivity).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "project_edit" }), expect.anything());
@@ -208,7 +210,7 @@ describe("opening a cover's or an avatar's upload", () => {
     });
 
     try {
-      await expect(openUpload(pictureGrant(COVER_LANDING), TASK, true)).rejects.toThrow("activity down");
+      await expect(openUpload(pictureGrant(COVER_LANDING), TASK, IDENTITY, true)).rejects.toThrow("activity down");
 
       expect(committed).not.toHaveBeenCalled();
     } finally {
@@ -219,13 +221,13 @@ describe("opening a cover's or an avatar's upload", () => {
   it("opens nothing when the pending key cannot be written", async () => {
     markPendingPicture.mockRejectedValueOnce(new Error("archived"));
 
-    await expect(openUpload(pictureGrant(COVER_LANDING), TASK, true)).rejects.toThrow("archived");
+    await expect(openUpload(pictureGrant(COVER_LANDING), TASK, IDENTITY, true)).rejects.toThrow("archived");
 
     expect(committed).not.toHaveBeenCalled();
   });
 
   it("marks nothing pending for an upload with no picture landing", async () => {
-    await openUpload(grantFor(), TASK, true);
+    await openUpload(grantFor(), TASK, IDENTITY, true);
 
     expect(markPendingPicture).not.toHaveBeenCalled();
     expect(recordActivity).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "project_edit" }), expect.anything());

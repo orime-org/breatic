@@ -157,7 +157,9 @@ test('Tab back into the body after the caption field keeps the scroll position a
   const before = await page.locator(SCROLLER).evaluate((el) => el.scrollTop);
   expect(before).toBeGreaterThan(0);
 
-  for (let i = 0; i < 6; i += 1) {
+  // The body's own buttons (the outline, the document menu and the rail beside
+  // the body, inner#2142) come before it in the Tab order.
+  for (let i = 0; i < 12; i += 1) {
     await page.keyboard.press('Tab');
     if (await page.locator(EDITOR).evaluate((el) => el === document.activeElement)) break;
   }

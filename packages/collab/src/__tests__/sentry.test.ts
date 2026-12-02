@@ -18,7 +18,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 import type * as CoreModule from "@breatic/core";
-import { errorMonitoringDataCollection, requestWithoutQuery } from "@breatic/shared";
+import { errorMonitoringDataCollection, eventWithoutSecrets, redactValue } from "@breatic/shared";
 import { exitProcess, initSentry } from "@collab/sentry.js";
 
 beforeEach(() => {
@@ -57,7 +57,8 @@ describe("initSentry", () => {
       release: undefined,
       initialScope: { tags: { service: "collab" } },
       dataCollection: errorMonitoringDataCollection(),
-      beforeSend: requestWithoutQuery,
+      beforeSend: eventWithoutSecrets,
+      beforeBreadcrumb: redactValue,
       integrations: [
         sentry.pinoIntegration.mock.results[0]?.value,
         sentry.onUnhandledRejectionIntegration.mock.results[0]?.value,

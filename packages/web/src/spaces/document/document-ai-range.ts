@@ -26,9 +26,10 @@
  *
  * Escape typed in the body closes the open dialog and leaves the keyboard in
  * the body (design §5.3): BlockNote's own Escape would blur the editor and
- * mark the key handled, so the dialog would never hear it. The suggestion
- * menu and the link toolbar answer Escape in the body too, and while one of
- * them is up the key is theirs.
+ * mark the key handled, so the dialog would never hear it. With no dialog
+ * open, the same press closes the extract panel (inner#2142 design 6.1), so
+ * one press takes away one thing. The suggestion menu and the link toolbar
+ * answer Escape in the body too, and while one of them is up the key is theirs.
  */
 
 import { createExtension } from '@blocknote/core';
@@ -260,6 +261,25 @@ export function onAiEscape(editor: object, listener: () => void): () => void {
   };
 }
 
+/** Who closes the extract panel when Escape is typed in a given editor's body. */
+const extractEscapeListeners = new WeakMap<object, Set<() => void>>();
+
+/**
+ * Hear Escape typed in this editor's body while its extract panel is on screen
+ * and no AI dialog is open.
+ * @param editor - The document editor.
+ * @param listener - Called once per such Escape.
+ * @returns Stops hearing.
+ */
+export function onExtractEscape(editor: object, listener: () => void): () => void {
+  const listeners = extractEscapeListeners.get(editor) ?? new Set<() => void>();
+  extractEscapeListeners.set(editor, listeners);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /**
  * The extension that keeps the AI dialog's original range on its words.
  * @returns The extension, for the assembly to register.
@@ -270,17 +290,17 @@ export const documentAiRange = createExtension(() => {
     key: 'document-ai-range',
     keyboardShortcuts: {
       /**
-       * Closes the open dialog; a suggestion menu or the link toolbar that
-       * is up keeps the key, one press taking away one thing.
+       * Closes the open dialog, else the extract panel; a suggestion menu or
+       * the link toolbar that is up keeps the key, one press taking away one
+       * thing.
        * @param ctx - The shortcut's context.
        * @param ctx.editor - The editor the key was typed in.
-       * @returns True when the key closed a dialog.
+       * @returns True when the key closed a dialog or the panel.
        */
       Escape: ({ editor }): boolean => {
-        if (aiRangeIn(editor.prosemirrorState) === null) return false;
         if (editor.getExtension(SuggestionMenu)?.shown() === true) return false;
         if (documentBarsOf(editor).linkToolbarUp) return false;
-        const listeners = escapeListeners.get(editor);
+        const listeners = (aiRangeIn(editor.prosemirrorState) === null ? extractEscapeListeners : escapeListeners).get(editor);
         if (listeners === undefined || listeners.size === 0) return false;
         listeners.forEach((listener) => {
           listener();

@@ -21,6 +21,8 @@ import {
   adsConversionState,
   adsConversionIgnoredKeys,
   closeDb,
+  startAccountConsumers,
+  closeAccountConsumers,
   flushServerAnalytics,
   initServerAnalytics,
   closeRedis,
@@ -37,6 +39,7 @@ import {
   runGracefulShutdown,
   logger,
   initLogger,
+  isIgnoredRejection,
   loadLocales,
   getCommerceConfig,
 } from "@breatic/core";
@@ -63,6 +66,24 @@ import { textToolModels } from "@server/config/text-tools.js";
 const monitoring = initSentry();
 
 initLogger("server");
+
+// Last-resort process handlers, as collab registers them: a crash is logged
+// through the logger, which redacts secrets, and then ends the process for a
+// clean restart. Left to Node or the SDK, the raw error (a query's
+// parameters, a Redis command's arguments) would be printed to stderr as
+// itself (inner#2244).
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "uncaught_exception");
+  void exitProcess(1);
+});
+process.on("unhandledRejection", (reason) => {
+  if (isIgnoredRejection(reason)) {
+    logger.warn({ err: reason }, "unhandled_rejection_ignored");
+    return;
+  }
+  logger.fatal({ err: reason }, "unhandled_rejection");
+  void exitProcess(1);
+});
 onDatabaseWaitTimeout((event) => logger.error(event, "db_wait_timeout"));
 if (monitoring === "invalid_dsn") logger.error({}, "sentry_dsn_invalid");
 const analytics = initServerAnalytics({
@@ -231,6 +252,14 @@ for (const [client, instance] of [
 // in services/middleware have messages available on the first request.
 loadLocales();
 
+// The acknowledged control subscription exists before either listener admits work.
+try {
+  await startAccountConsumers((error) => logger.error({ err: error, component: "account_consumers" }, "account_consumer_background_failed"));
+} catch (error) {
+  logger.error({ err: error, component: "account_consumers" }, "account_consumer_startup_failed");
+  await exitProcess(1);
+}
+
 const app = createApp();
 
 const server = serve(
@@ -349,15 +378,19 @@ async function shutdown(signal: string): Promise<void> {
         commerceRelay?.stop();
         return Promise.resolve();
       },
-      // Every Agent run was stopped above, so no wait is left to hand a message to.
-      () => getCompletionInbox().stop(),
       // Work a route left running after its reply (an Agent chat run, a
       // password-reset send) still needs the pools, so they close once it has
       // finished.
       () =>
         maintenanceLoop
           .stop()
-          .then(() => settleAfterReply())
+          .then(async () => {
+            await closeAccountConsumers().catch((error: unknown) => logger.error({ err: error }, "account_consumer_shutdown_failed"));
+            // Freeze-detached accepted uploads still own inbox waiters after the
+            // Agent run ended; drain their tracked finalizers before closing it.
+            await settleAfterReply();
+            await getCompletionInbox().stop().catch((error: unknown) => logger.error({ err: error }, "completion_inbox_shutdown_failed"));
+          })
           .then(() => Promise.allSettled([flushServerAnalytics(), closeDb(), closeRedis(), closeQueues(), closeChatSubscriberRedis()])),
     ],
     deadlineMs: getServerShutdownDeadlineMs(),

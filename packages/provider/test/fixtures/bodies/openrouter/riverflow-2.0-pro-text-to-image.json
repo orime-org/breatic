@@ -1,0 +1,188 @@
+{
+  "model": "riverflow-2.0-pro-text-to-image",
+  "upstream": "openrouter",
+  "model_id": "sourceful/riverflow-v2-pro",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "21:9",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "21:9",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "16:9",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "3:2",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "3:2",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "4:3",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "4:3",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "3:4",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "3:4",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:3",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:3",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "9:16",
+        "resolution": "1k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "9:16",
+        "resolution": "1K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "resolution": "2K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "resolution": "4k",
+        "transparency": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "resolution": "4K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "sourceful/riverflow-v2-pro"
+      }
+    }
+  ],
+  "steps": []
+}

@@ -40,7 +40,7 @@ import { requireAuth } from "@server/middleware/auth.js";
 import { acceptTransferBody } from "@server/middleware/transfer-body.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
-import { userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, UNDERSTAND_PINS } from "@breatic/domain";
+import { modelSecondsRange, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, UNDERSTAND_PINS } from "@breatic/domain";
 import {
   getCanvasReferencePoolCap,
   getNodeHistoryPageSize,
@@ -129,11 +129,37 @@ canvas.get("/limits", (c) => {
       waveformMaxSeconds: getMiniToolsConfig().waveform_max_seconds,
       waveformMaxBytes: getMiniToolsConfig().waveform_max_bytes,
       quoteDebounceMs: getMiniToolsConfig().quote_debounce_ms,
+      erase: eraseLimits(),
+      expand: expandLimits(),
       maxOutputs: Object.fromEntries((["video.extract-frames", "video.split"] as const).map((tool) => [tool, getMiniToolsConfig().executions[tool].max_outputs])),
       joinMaxClips: getMiniToolsConfig().join_max_clips,
     },
   });
 });
+
+/**
+ * The erase limits the video panel checks, or null where the deployment offers no erase: the model input's seconds and the
+ * grid rate it is timed on (inner#2048).
+ * @returns The limits.
+ * @throws {never} Never.
+ */
+function eraseLimits(): { minSeconds: number; maxSeconds: number; maxGridFps: number } | null {
+  const erase = getMiniToolsConfig().executions["video.erase"];
+  if (erase === undefined) return null;
+  // The seconds are the eraser vendor's, from its provider rejects (inner#1306 execution design §11.5).
+  const { minSeconds, maxSeconds } = modelSecondsRange(erase.model.name);
+  return maxSeconds === null ? null : { minSeconds, maxSeconds, maxGridFps: erase.model.max_grid_fps };
+}
+
+/**
+ * The expand limits the video panel checks, or null where the deployment offers no expand.
+ * @returns The limits.
+ * @throws {never} Never.
+ */
+function expandLimits(): { maxDurationSeconds: number; maxTargetSide: number } | null {
+  const expand = getMiniToolsConfig().executions["video.expand"];
+  return expand === undefined ? null : { maxDurationSeconds: expand.max_duration_seconds, maxTargetSide: expand.max_target_side };
+}
 
 /**
  * `POST /canvas/tasks` — create a task and enqueue it for execution.
@@ -205,6 +231,7 @@ canvas.post(
       spaceId: body.space_id,
       nodeId: body.node_id,
       userId: user.id,
+      accountIdentity: c.get("accountIdentity"),
     });
     return c.json({ data: { task_id: taskId } }, 201);
   },
@@ -250,6 +277,7 @@ canvas.post(
   const { taskId, checked: { runKeys: keys, route } } = await holdRun({
     projectId,
     userId: user.id,
+    accessVersion: c.get("accountIdentity").accessVersion,
     check: async () => {
       // #1675 execute gate (cross-modality): a model whose modes all need a source
       // input (image / video / audio) must not be submitted without it (e.g. Nano
@@ -353,6 +381,7 @@ canvas.post(
       body.source,
       taskId,
       keys === null ? undefined : taskKeyRows(keys),
+      c.get("accountIdentity").accessVersion,
     );
 
     // A node carries several tasks at once (#186), so an overwrite claims
@@ -493,6 +522,7 @@ canvas.post(
  * @param body - The press, as either route validated it.
  * @param action - What the row on the node names this run as.
  * @param reading - What this reading asks, beside the media it reads.
+ * @param accessVersion - The original authenticated access epoch.
  * @returns The task and what became of it: queued, or refused on its row.
  * @throws {AppError} The refusal itself, when no row was opened to carry it.
  */
@@ -501,6 +531,7 @@ async function startReading(
   body: Omit<UnderstandInput, "prompt" | "source_type"> & { source_type: string },
   action: "understand" | "transcribe",
   reading: Record<string, unknown>,
+  accessVersion: number,
 ): Promise<{ taskId: string; status: Awaited<ReturnType<typeof startRowedRun>> }> {
   // A reading runs on one model, pinned (user 2026-09-19). Naming it here is
   // what puts it on the row the user sees, in the history row this run
@@ -542,6 +573,7 @@ async function startReading(
     taskId,
     projectId: body.project_id,
     userId,
+    accessVersion,
     // What the payer's own key pays for is not held (inner#1953).
     credits: () => (keys.keyId === null ? estimateTaskCredits(model, { params }) : Promise.resolve(null)),
     create: () => admitGeneration(
@@ -558,6 +590,7 @@ async function startReading(
       "understand",
       taskId,
       { keyId: null, llmKeyId: keys.keyId },
+      accessVersion,
     ),
   });
 
@@ -619,7 +652,7 @@ canvas.post(
     const body = c.req.valid("json");
     const { taskId, status } = await startReading(c.get("user").id, body, "understand", {
       prompt: body.prompt,
-    });
+    }, c.get("accountIdentity").accessVersion);
     return c.json({ data: { task_id: taskId, status } }, 201);
   },
 );
@@ -644,7 +677,7 @@ canvas.post(
     const { taskId, status } = await startReading(c.get("user").id, body, "transcribe", {
       reading: "transcribe",
       keep_fillers: body.keep_fillers,
-    });
+    }, c.get("accountIdentity").accessVersion);
     return c.json({ data: { task_id: taskId, status } }, 201);
   },
 );

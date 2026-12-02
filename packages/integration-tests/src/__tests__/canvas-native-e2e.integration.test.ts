@@ -738,8 +738,8 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       attachments: [],
     });
 
-    // A task already billed on the prior run (result persisted on the row),
-    // but with NO node_history row yet (the crash was before Stage 4).
+    // Admit the original task, open its node row, then persist the prior
+    // run's billed result without a node_history row (before Stage 4).
     const [taskRow] = await db.insert(schema.tasks).values({
       userId: FIXTURE_USER_ID,
       projectId: FIXTURE_PROJECT_ID,
@@ -748,14 +748,21 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       mode: "append",
       source: "mini_tool",
       params: {},
+      status: "pending",
+    }).returning();
+    const taskId = taskRow!.id;
+    await openTaskRows(taskId, [nodeId], FIXTURE_USER_ID);
+    // The original admission opened the node row before the prior run billed.
+    const openedRows = await db.select().from(schema.nodeTasks).where(eq(schema.nodeTasks.taskId, taskId));
+    expect(openedRows).toHaveLength(1);
+    expect(openedRows[0]!.status).toBe("running");
+    await db.update(schema.tasks).set({
       status: "completed",
       billedAt: new Date(),
       billedCredits: 3,
       creditsUsed: 3,
       result: { model: "resolved-model-t1b", cost: 0.05, outputs: [{ url: "https://oss/billed-redeliver.png", cover_url: "https://oss/thumb-1b.png" }] },
-    }).returning();
-    const taskId = taskRow!.id;
-    await openTaskRows(taskId, [nodeId], FIXTURE_USER_ID);
+    }).where(eq(schema.tasks.id, taskId));
 
     await tasksQueue.add("run-task", {
       taskId,

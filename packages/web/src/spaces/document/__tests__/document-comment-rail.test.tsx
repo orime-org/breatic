@@ -370,11 +370,10 @@ describe('the comment panel', () => {
     );
   }
 
-  /** Opens the whole-document menu and presses the comments row. */
+  /** Presses the comments button at the top of the rail (inner#2142 design 17.4). */
   async function pressCommentsRow(): Promise<void> {
     const user = userEvent.setup();
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-comments'));
+    await user.click(screen.getByTestId('doc-rail-comments'));
   }
 
   it('stays away until the user opens it', () => {
@@ -382,7 +381,7 @@ describe('the comment panel', () => {
     expect(screen.queryByTestId('doc-comment-rail')).toBeNull();
   });
 
-  it('opens from the menu row', async () => {
+  it('opens straight from the rail\'s comments button, with no menu between', async () => {
     show();
 
     await pressCommentsRow();
@@ -404,12 +403,12 @@ describe('the comment panel', () => {
 
   it('marks the button while something is unresolved, and only then', async () => {
     show();
-    expect(screen.queryByTestId('doc-doc-menu-dot')).toBeNull();
+    expect(screen.queryByTestId('doc-rail-comments-dot')).toBeNull();
 
     await comment(0, 5, 'first');
 
     await waitFor(() => {
-      expect(screen.getByTestId('doc-doc-menu-dot')).toBeInTheDocument();
+      expect(screen.getByTestId('doc-rail-comments-dot')).toBeInTheDocument();
     });
   });
 
@@ -421,7 +420,7 @@ describe('the comment panel', () => {
     await comment(0, 5, 'from a peer');
 
     await waitFor(() => {
-      expect(screen.getByTestId('doc-doc-menu-dot')).toBeInTheDocument();
+      expect(screen.getByTestId('doc-rail-comments-dot')).toBeInTheDocument();
     });
     expect(screen.queryByTestId('doc-comment-rail')).toBeNull();
   });
@@ -624,20 +623,21 @@ describe('the comment panel', () => {
     });
   });
 
-  it('takes the whole-document entry away while it is open', async () => {
+  it('takes the whole rail away while it is open', async () => {
     // The entry is the way in, and a way in to something already open says
     // nothing. Closing the panel is the panel's own button (user 2026-09-22).
     show();
-    expect(screen.getByTestId('doc-doc-menu-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId('doc-rail-comments')).toBeInTheDocument();
 
     await pressCommentsRow();
 
     await waitFor(() => {
-      expect(screen.queryByTestId('doc-doc-menu-trigger')).toBeNull();
+      expect(screen.queryByTestId('doc-rail-comments')).toBeNull();
+      expect(screen.queryByTestId('doc-rail')).toBeNull();
     });
   });
 
-  it('brings the entry back once the panel is closed', async () => {
+  it('brings the rail back once the panel is closed', async () => {
     show();
     await pressCommentsRow();
     await screen.findByTestId('doc-comment-rail');
@@ -645,7 +645,8 @@ describe('the comment panel', () => {
     await userEvent.click(screen.getByTestId('doc-comment-rail-close'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('doc-doc-menu-trigger')).toBeInTheDocument();
+      expect(screen.getByTestId('doc-rail-comments')).toBeInTheDocument();
+      expect(screen.getByTestId('doc-rail')).toBeInTheDocument();
     });
   });
 

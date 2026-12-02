@@ -3,7 +3,8 @@
 
 /**
  * A message carries the user's Spaces, read when they pressed send, in the
- * body the server reads (inner#1413).
+ * body the server reads (inner#1413): the list, the current one by id and
+ * the nodes selected on it (inner#2258).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,11 +52,7 @@ const space = { id: 's1', name: 'Storyboard', kind: 'document' as const };
 
 describe('the Spaces on a message the user sends', () => {
   it('puts the Spaces handed to the send in the body beside the message', async () => {
-    await send('summarise this', {
-      spaces: [space],
-      spaces_total: 1,
-      current_space: { ...space, state: 'loaded', content: '# Scene 1', total_chars: 9 },
-    });
+    await send('summarise this', { spaces: [space], spaces_total: 1, current_space_id: 's1' });
 
     expect(lastBody()).toMatchObject({
       message: 'summarise this',
@@ -63,22 +60,22 @@ describe('the Spaces on a message the user sends', () => {
       conversation_id: 'c-1',
       spaces: [space],
       spaces_total: 1,
-      current_space: { id: 's1', state: 'loaded', content: '# Scene 1', total_chars: 9 },
+      current_space_id: 's1',
     });
   });
 
-  it('sends a list without an open Space when the user turned it off', async () => {
+  it('sends a list without a current Space when no tab is open', async () => {
     await send('which Spaces are there?', { spaces: [space], spaces_total: 1 });
 
     expect(lastBody().spaces).toEqual([space]);
-    expect(lastBody()).not.toHaveProperty('current_space');
+    expect(lastBody()).not.toHaveProperty('current_space_id');
   });
 
   it('carries only what this send was handed, not what an earlier one was', async () => {
-    await send('first', { spaces: [space], spaces_total: 1, current_space: { ...space, state: 'loading' } });
+    await send('first', { spaces: [space], spaces_total: 1, current_space_id: 's1' });
     await send('second', { spaces: [space], spaces_total: 1 });
 
     expect(lastBody().message).toBe('second');
-    expect(lastBody()).not.toHaveProperty('current_space');
+    expect(lastBody()).not.toHaveProperty('current_space_id');
   });
 });

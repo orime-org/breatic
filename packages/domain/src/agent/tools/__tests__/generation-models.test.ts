@@ -11,7 +11,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { asSchema } from "ai";
 
-import { generationModels, type PricedModelsForMode } from "@domain/agent/tools/generation-models.js";
+import { generationModels, renderPrice, type PricedModelsForMode } from "@domain/agent/tools/generation-models.js";
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 
 beforeEach(() => {
@@ -83,5 +83,13 @@ describe("list_generation_models with target 3d", () => {
     const outcome = execute({ target: "3d", nodeType: "image", mode: "t23d" }, {});
     await expect(outcome).rejects.toThrow(/nodeType/);
     await expect(execute({ target: "3d", nodeType: "image", mode: "t23d" }, {})).rejects.toThrow(/3d/);
+  });
+});
+
+describe("renderPrice", () => {
+  it("words a ceiling without naming one cause, since a bound may come from a source used before or from an input's shape (inner#2160)", () => {
+    const said = renderPrice({ credits: 120, bound: "at_most" });
+    expect(said).toBe("up to 120 credits at its defaults; the charge may be less");
+    expect(said).not.toMatch(/source/);
   });
 });

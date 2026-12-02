@@ -33,7 +33,7 @@ vi.mock('@web/data/api/chat', () => ({
       heartbeatIntervalMs: 5000,
       attachmentMaxChars: 200_000,
       attachmentMaxItems: 10,
-      currentSpaceMaxChars: 100_000,
+      spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
       spaceListMaxItems: 200,
       spaceReadTimeoutMs: 10_000,
       runningPollIntervalMs: POLL_MS, syncIntervalMs: 3_000,
@@ -48,11 +48,11 @@ import { clearRunningTurns, noteReadAdvanced, noteTurnRunning, noteTurnSettled }
 /**
  * A server answer naming these conversations as running.
  * @param ids - The running conversations.
- * @param more - The other two groups.
+ * @param more - The other groups.
  * @returns The answer.
  */
 function ran(ids: string[], more: Partial<ChatAgentStatusAnswer> = {}): ChatAgentStatusAnswer {
-  return { running_ids: ids, awaiting_ids: [], unread_ids: [], ...more };
+  return { running_ids: ids, awaiting_ids: [], unread_ids: [], awaiting_read_ids: [], ...more };
 }
 
 /** A promise the case settles when it chooses. */
@@ -410,7 +410,7 @@ describe('turns of this page', () => {
 
 describe('the three marks (inner#2250)', () => {
   it('gives each Agent one mark: running before waiting, waiting before a new result', async () => {
-    running.mockResolvedValueOnce(ran(['c-1'], { awaiting_ids: ['c-1', 'c-2'], unread_ids: ['c-1', 'c-2', 'c-3'] }));
+    running.mockResolvedValueOnce(ran(['c-1'], { awaiting_ids: ['c-1', 'c-2'], unread_ids: ['c-1', 'c-2', 'c-3'], awaiting_read_ids: [] }));
     const { marked } = mount(true);
     await flush();
 
@@ -418,7 +418,7 @@ describe('the three marks (inner#2250)', () => {
   });
 
   it('does not mark a new result on the Agent on screen', async () => {
-    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-1', 'c-2'] }));
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-1', 'c-2'], awaiting_read_ids: [] }));
     const { marked } = mount(true, 'c-1');
     await flush();
 
@@ -427,7 +427,7 @@ describe('the three marks (inner#2250)', () => {
   });
 
   it('drops the new result of an Agent the user looked at since the answer, until a later answer says otherwise', async () => {
-    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'] }));
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'], awaiting_read_ids: [] }));
     const { marked, show } = mount(true, 'c-1');
     await flush();
     expect(marked().get('c-2')).toBe('unread');
@@ -437,7 +437,7 @@ describe('the three marks (inner#2250)', () => {
     expect(marked().get('c-2')).toBeUndefined();
 
     // A finished turn after the look is a new result again.
-    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'] }));
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'], awaiting_read_ids: [] }));
     await wait(5);
     await windowFocus();
     expect(marked().get('c-2')).toBe('unread');
@@ -456,7 +456,7 @@ describe('the three marks (inner#2250)', () => {
   });
 
   it('does not poll while only waiting and new results are named', async () => {
-    running.mockResolvedValue(ran([], { awaiting_ids: ['c-1'], unread_ids: ['c-2'] }));
+    running.mockResolvedValue(ran([], { awaiting_ids: ['c-1'], unread_ids: ['c-2'], awaiting_read_ids: [] }));
     mount(true);
     await flush();
 

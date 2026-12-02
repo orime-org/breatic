@@ -724,3 +724,21 @@ describe("a questionnaire read back from its parts (inner#1542)", () => {
     expect(out).toEqual([{ role: "assistant", content: "Two things first." }]);
   });
 });
+
+describe("account access stopped turns and original accepted uploads", () => {
+  it("records account access as the interruption source instead of claiming the user pressed stop", () => {
+    const history = [stored("assistant", [{ type: "interrupted", reason: "account_access" } as never])];
+    const messages = JSON.stringify(toModelMessages(history));
+    expect(messages).toMatch(/account access/i);
+    expect(messages).not.toContain("user pressed stop");
+  });
+  it("keeps the original tool result and appends accepted grant facts without inventing upload success", () => {
+    const tool = { type: "tool" as const, toolCallId: "save-1", toolName: "save_image", input: { url: "https://example.test/image" }, status: "error" as const,
+      failure: { kind: "user_aborted" as const, forModel: "The Agent wait stopped.", userKey: FAILURE_LINES.stopped },
+      acceptedUploads: [{ uploadId: "url/original-grant.png", deadlineAt: 123456 }] };
+    const messages = toModelMessages([stored("assistant", [tool])]);
+    expect(replayedOutput([stored("assistant", [tool])])).toEqual({ type: "error-text", value: "The Agent wait stopped." });
+    expect(JSON.stringify(messages.at(-1))).toContain("url/original-grant.png");
+    expect(JSON.stringify(messages.at(-1))).toContain("123456");
+  });
+});

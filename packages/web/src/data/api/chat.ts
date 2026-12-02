@@ -153,10 +153,12 @@ export interface StreamConfig {
   attachmentMaxChars: number;
   /** How many items one message may carry. */
   attachmentMaxItems: number;
-  /** How long the open Space's content one message carries may be, in characters. */
-  currentSpaceMaxChars: number;
+  /** How long everything one read of Spaces may hold, all its Spaces together, in characters (inner#2258). */
+  spaceReadMaxChars: number;
   /** How many of the project's Spaces one message may list. */
   spaceListMaxItems: number;
+  /** How many nodes selected on the current canvas one message may name (inner#2258). */
+  selectedNodesMaxItems: number;
   /** How long one requested Space may take to sync before it is given up on, in milliseconds. */
   spaceReadTimeoutMs: number;
   /** How often an open conversation list asks which conversations are running, in milliseconds (#1394). */
@@ -266,10 +268,12 @@ export const chatApi = {
   /**
    * The user's conversations in a project by what their Agent is doing, on
    * this page or any other tab or device (#1394, inner#2250): running, waiting
-   * for the user, or holding a result the user has not seen.
+   * for the user, or holding a result the user has not seen; and those whose
+   * turn is paused at a read of Spaces, which the page answers by itself
+   * (inner#2258). Each caller reads the groups it needs.
    * @param projectId - The project.
    * @param signal - Aborts the request.
-   * @returns The three groups of ids.
+   * @returns The groups of ids.
    */
   agentStatus(projectId: string, signal?: AbortSignal): Promise<ChatAgentStatusAnswer> {
     return apiGet<ChatAgentStatusAnswer>('/chat/agent-status', { params: { project_id: projectId }, signal });

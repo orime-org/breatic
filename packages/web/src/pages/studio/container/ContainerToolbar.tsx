@@ -18,7 +18,7 @@ import type { ProjectListView } from '@web/pages/studio/container/container-type
  */
 type ContainerToolbarCreate =
   | {
-      /** Localized create-button label ("New project" / "New collection"). */
+      /** Localized create-button label ("New project" / "Invite"). */
       createLabel: string;
       /**
        * Opens the create dialog. When omitted (a guest, who cannot create), the
@@ -50,12 +50,6 @@ type ContainerToolbarProps = ContainerToolbarCreate & {
   sort?: ToolbarSort;
   /** A working grid/list switch (the project lists). */
   view?: ToolbarView;
-  /**
-   * Whether to show the disabled sort + grid/list placeholders where no working
-   * control is given. Default `true` (Collections, whose sorting and layout
-   * come with the collections feature). The Members tab passes `false`.
-   */
-  showViewControls?: boolean;
 };
 
 const CONTROL =
@@ -64,12 +58,11 @@ const VIEW_BUTTON =
   'flex h-[30px] w-[30px] items-center justify-center rounded-none text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-accent-strong aria-pressed:text-foreground aria-pressed:hover:bg-accent-strong';
 
 /**
- * The Projects / Collections / Archived tab toolbar (locked mock `.toolbar`),
+ * The Projects / Archived / Members tab toolbar (locked mock `.toolbar`),
  * pinned to the top of the scroll area while the list under it scrolls:
  * a title + count chip on the left, then the sort control, the grid/list view
  * switch, and the create button on the right. The project lists pass working
- * `sort` and `view` controls; Collections still shows disabled placeholders,
- * whose sorting and layout come with the collections feature. The create CTA
+ * `sort` and `view` controls; Members passes neither. The create CTA
  * uses the shared `bg-primary` token, which is `--neutral-900` (black in light
  * / white in dark — tokens.css), matching the mock `.btn` neutral button and
  * every other studio CTA.
@@ -80,7 +73,6 @@ const VIEW_BUTTON =
  * @param root0.onCreate - opens the create dialog (omit to hide the button).
  * @param root0.sort - a working sort control.
  * @param root0.view - a working grid/list switch.
- * @param root0.showViewControls - whether to show the disabled placeholders where no working control is given (default true; the Members tab passes false).
  * @returns the tab toolbar.
  */
 export function ContainerToolbar({
@@ -90,13 +82,8 @@ export function ContainerToolbar({
   onCreate,
   sort,
   view,
-  showViewControls = true,
 }: ContainerToolbarProps): React.JSX.Element {
   const t = useTranslation();
-  // Disabled placeholders read as "not available" to assistive tech (the
-  // control genuinely is not wired yet) — reuses the space-picker key, so this
-  // adds no new locale strings.
-  const notAvailable = t('spaces.create.notAvailable');
   return (
     <div
       data-testid='container-toolbar'
@@ -143,38 +130,6 @@ export function ContainerToolbar({
             <List className='h-3.5 w-3.5' aria-hidden='true' />
           </Button>
         </div>
-      ) : null}
-      {!sort && !view && showViewControls ? (
-        <>
-          <Button
-            type='button'
-            disabled
-            aria-label={notAvailable}
-            variant={null}
-            size={null}
-            className={`${CONTROL} disabled:cursor-not-allowed disabled:opacity-50`}
-          >
-            <span className='font-normal text-muted-foreground'>
-              {t('studio.container.toolbar.sortLabel')}
-            </span>
-            {t('studio.container.toolbar.sortValue')}
-            <ChevronDown
-              className='h-3 w-3 text-muted-foreground'
-              aria-hidden='true'
-            />
-          </Button>
-          <div
-            className='inline-flex overflow-hidden rounded-chrome border border-border opacity-50'
-            aria-hidden='true'
-          >
-            <span className='flex h-[30px] w-[30px] items-center justify-center bg-muted text-foreground'>
-              <LayoutGrid className='h-3.5 w-3.5' />
-            </span>
-            <span className='flex h-[30px] w-[30px] items-center justify-center text-muted-foreground'>
-              <List className='h-3.5 w-3.5' />
-            </span>
-          </div>
-        </>
       ) : null}
       {onCreate ? (
         <Button

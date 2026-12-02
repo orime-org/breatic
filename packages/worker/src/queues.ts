@@ -10,6 +10,8 @@
 import { ADS_CONVERSION_QUEUE, MINI_TOOL_SETTLEMENT_QUEUE, createQueue } from "@breatic/core";
 import { MAIL_QUEUE, TIMELINE_QUEUE, UPLOAD_FINISH_QUEUE, USAGE_LOOKUP_QUEUE, VIDEO_PRESENTATION_QUEUE } from "@breatic/domain";
 
+import { PROVIDER_SYNC_QUEUE } from "@worker/handlers/provider-sync-wait.js";
+
 /** Queue holding the recurring sweep of Timeline executions that have not ended (inner#1711). */
 export const TIMELINE_SWEEP_QUEUE = "timeline-sweep";
 
@@ -28,6 +30,7 @@ export const PLANNED_RUN_SWEEP_QUEUE = "planned-run-sweep";
 /** Every BullMQ queue this process runs a worker for. */
 export const WORKER_QUEUES: readonly string[] = [
   "tasks",
+  PROVIDER_SYNC_QUEUE,
   "url-ingest",
   UPLOAD_FINISH_QUEUE,
   USAGE_LOOKUP_QUEUE,

@@ -12,19 +12,30 @@
  * by ffmpeg as the run starts; the tags keep each case out of the default run.
  * Everything runs at the lowest settings: short, small clips. The media are
  * ffmpeg's animated test pattern over a tone.
+ *
+ * Part two (inner#2048, execution design §12.7 smoke row): remove background,
+ * erase with tracking and expand each run once for real. They spend money
+ * upstream, so each runs at the cheapest settings: a three-second clip, the
+ * shortest erase range the eraser takes, one expansion ratio. `driving.mp4`
+ * (a person moving, with sound) is a fixture made with our own generators;
+ * this run cuts it short.
  */
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
-import { expect, type Page } from 'playwright/test';
+import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
-import { deleteSpace } from '../helpers/space';
+import { deleteSpace, visibleSpace } from '../helpers/space';
 import {
-  contentOf, duration, ffmpeg, FRAME, nodeOf, openCanvas as openVideoCanvas, openTool, presented, run, seek, stored, upload, videoStream,
-  type Canvas, type DocNode,
+  contentOf, duration, ffmpeg, FRAME, nodeOf, openCanvas as openVideoCanvas, openTool, presentationOf, presented, probe, run, seek, stored,
+  upload, videoStream, type Canvas, type DocNode,
 } from '../helpers/video-canvas';
+
+/** The fixtures with people in them. */
+const FIXTURES = resolve(__dirname, '../fixtures/mini-tools');
 
 /** Where this run's media are put together. */
 let MEDIA = '';
@@ -48,6 +59,9 @@ function prepareMedia(): string {
   ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=frequency=370:duration=6',
     ...mp4, join(dir, 'clip6at30.mp4'));
   clip('clip3a.mp4', '640x360', 3, 440);
+  // Part two: a square pattern to widen, and a person to cut out and erase.
+  clip('square3.mp4', '480x480', 3, 660);
+  ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', ...mp4, join(dir, 'driving3.mp4'));
   return dir;
 }
 
@@ -246,6 +260,146 @@ test('split: a 30 fps video previews a segment between frames and keeps typed ro
     await expect(c.page.getByTestId('video-cut-0')).toHaveValue('abc');
     await expect(c.page.getByText('Enter a valid number.')).toBeVisible();
     await expect(runButton).toBeDisabled();
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+/**
+ * A node a run built, on the canvas on screen.
+ * @param c - The canvas.
+ * @param id - The node's id.
+ * @returns Its locator.
+ */
+function builtNode(c: Canvas, id: string): Locator {
+  return visibleSpace(c.page).locator(`.react-flow__node[data-id="${id}"]`);
+}
+
+/**
+ * The alpha of every pixel of a VP9 WebM's first frame, decoded with libvpx so its side-channel alpha is read.
+ * @param file - A path or URL ffmpeg opens.
+ * @param width - The frame's width.
+ * @param height - The frame's height.
+ * @returns The lowest and highest alpha in the frame.
+ */
+function alphaRange(file: string, width: number, height: number): { min: number; max: number } {
+  const rgba = execFileSync('ffmpeg', ['-v', 'error', '-c:v', 'libvpx-vp9', '-i', file, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  expect(rgba.length).toBe(width * height * 4);
+  let min = 255;
+  let max = 0;
+  for (let i = 3; i < rgba.length; i += 4) {
+    min = Math.min(min, rgba[i]!);
+    max = Math.max(max, rgba[i]!);
+  }
+  return { min, max };
+}
+
+// Execution design §12.4, §12.7: the remover's result is staged, registered at the commit point as video/webm, prepared
+// as an alpha-packed presentation, shown over the canvas checkerboard, and downloads as a VP9 WebM that keeps its alpha.
+test('remove background: the result node shows a checkerboard and the downloaded file keeps its alpha @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'remove-bg');
+  try {
+    await upload(c, 'driving3.mp4');
+    await presented(c, 'driving3.mp4');
+    await openTool(c, 'driving3.mp4', 'video.remove-bg');
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [matte] = await stored(c, made);
+    expect(matte.type).toBe('video');
+    expect(Math.abs(duration(matte.content) - duration(await contentOf(c, 'driving3.mp4')))).toBeLessThanOrEqual(2 * FRAME);
+    // The stored result presents through its alpha.
+    await expect.poll(async () => (await presentationOf(page, c.projectId, matte.content)).presentation?.playback.kind ?? 'none',
+      { timeout: 10 * 60_000, intervals: [3_000] }).toBe('alpha-packed');
+    // An alpha-packed node rests on its cover until the pointer reaches it; once woken it draws on a canvas over the
+    // checkerboard.
+    const node = builtNode(c, matte.id);
+    await expect.poll(async () => {
+      await node.hover();
+      const media = node.getByTestId('media-element');
+      return await media.count() === 0 ? 'resting' : media.evaluate((el) => el.tagName);
+    }, { timeout: 2 * 60_000 }).toBe('CANVAS');
+    const surface = node.locator('[data-video-presentation]');
+    await expect(surface).toHaveCount(1);
+    expect(await surface.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('conic-gradient');
+    // The file the node menu downloads is a VP9 WebM with alpha: the person stays opaque, the background is cut out.
+    await node.click({ button: 'right' });
+    const [download] = await Promise.all([c.page.waitForEvent('download'), c.page.getByTestId('node-menu-download').click()]);
+    const file = join(MEDIA, `downloaded-${download.suggestedFilename()}`);
+    await download.saveAs(file);
+    expect(download.suggestedFilename()).toMatch(/\.webm$/);
+    const read = probe(file);
+    const video = read.streams.find((s) => s.codec_type === 'video')!;
+    expect(read.format.format_name).toContain('webm');
+    expect(video.codec_name).toBe('vp9');
+    expect(Object.entries(video.tags ?? {}).find(([key]) => key.toLowerCase() === 'alpha_mode')?.[1]).toBe('1');
+    expect(alphaRange(file, video.width!, video.height!)).toEqual({ min: 0, max: 255 });
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// Execution design §10.2-§10.4, §12.6: a box drawn on the first frame of a short range is tracked (the box then follows
+// the object and the chip reads Tracked), and the run erases that range into one video as long as the source, with sound.
+test('erase: a tracked box over a short range gives one video as long as the source that keeps its sound @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'erase');
+  try {
+    await upload(c, 'driving3.mp4');
+    await presented(c, 'driving3.mp4');
+    await openTool(c, 'driving3.mp4', 'video.erase');
+    // The shortest range the eraser takes keeps the model call at its lowest price; the playhead stays on frame 0, inside it.
+    const start = c.page.getByTestId('video-range-start');
+    const end = c.page.getByTestId('video-range-end');
+    await start.fill('0');
+    await start.press('Tab');
+    await end.fill('2');
+    await end.press('Tab');
+    await expect(end).toHaveValue('2');
+    const area = nodeOf(c, 'driving3.mp4').getByTestId('video-tool-region-gesture');
+    await expect(area).toBeVisible({ timeout: 60_000 });
+    const box = await area.boundingBox();
+    if (box === null) throw new Error('the region area has no box');
+    await c.page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.2);
+    await c.page.mouse.down();
+    await c.page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.8, { steps: 8 });
+    await c.page.mouse.up();
+    const track = c.page.getByRole('button', { name: 'Track selection' });
+    await expect(track).toBeEnabled();
+    await track.click();
+    // Tracking runs as an analysis; once it is done the chip on the video reads Tracked and the panel line asks for review.
+    await expect(nodeOf(c, 'driving3.mp4').getByTestId('video-tool-selection-status')).toHaveText('Tracked', { timeout: 15 * 60_000 });
+    await expect(c.page.getByTestId('video-tracking-status')).toHaveText('Review tracking');
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [erased] = await stored(c, made);
+    expect(erased.type).toBe('video');
+    expect(probe(erased.content).streams.map((s) => s.codec_type)).toEqual(expect.arrayContaining(['video', 'audio']));
+    const source = await contentOf(c, 'driving3.mp4');
+    expect(Math.abs(duration(erased.content) - duration(source))).toBeLessThanOrEqual(2 * FRAME);
+    const [before, after] = [videoStream(source), videoStream(erased.content)];
+    expect([after.width, after.height]).toEqual([before.width, before.height]);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// Execution design §10.5, §12.7: a square source widened to 16:9 gives one video around the fixed source, as long as it.
+test('expand: a square video widened to 16:9 gives one larger video as long as the source @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'expand');
+  try {
+    await upload(c, 'square3.mp4');
+    await presented(c, 'square3.mp4');
+    await openTool(c, 'square3.mp4', 'video.expand');
+    await c.page.getByTestId('video-expand-ratios').getByRole('button', { name: '16:9' }).click();
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [expanded] = await stored(c, made);
+    expect(expanded.type).toBe('video');
+    const source = await contentOf(c, 'square3.mp4');
+    const before = videoStream(source);
+    const after = videoStream(expanded.content);
+    expect(after.width! * after.height!).toBeGreaterThan(before.width! * before.height!);
+    expect(after.width! / after.height!).toBeCloseTo(16 / 9, 1);
+    expect(Math.abs(duration(expanded.content) - duration(source))).toBeLessThanOrEqual(2 * FRAME);
   } finally {
     await deleteSpace(page, c.spaceId);
   }

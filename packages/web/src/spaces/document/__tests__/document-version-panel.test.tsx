@@ -106,8 +106,7 @@ describe('the snapshot panel', () => {
 
   /** Opens the panel from the menu. */
   async function openPanel(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-restore-snapshot'));
+    await user.click(screen.getByTestId('doc-rail-snapshots'));
     await screen.findByTestId('doc-version-panel');
   }
 
@@ -149,7 +148,7 @@ describe('the snapshot panel', () => {
     expect(screen.getByTestId('document-editor-content')).toBeInTheDocument();
     // Hidden, not unmounted: what the user folded in it is still folded afterwards.
     expect(screen.getByTestId('doc-outline-column')).not.toBeVisible();
-    expect(screen.queryByTestId('doc-doc-menu-trigger')).toBeNull();
+    expect(screen.queryByTestId('doc-rail-comments')).toBeNull();
     expect(await screen.findByTestId('doc-version-row-v1')).toHaveTextContent('First draft');
     await waitFor(() => expect(screen.getByTestId('doc-version-preview-body')).toHaveTextContent('live words'));
     // Mounted inside the column's element, as the body is, so that element's own classes stay React's.
@@ -715,8 +714,8 @@ describe('saving a snapshot', () => {
 
   /** Saves through the menu's dialog under a name. */
   async function save(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-save-snapshot'));
+    if (screen.queryByTestId('doc-version-panel') === null) await user.click(screen.getByTestId('doc-rail-snapshots'));
+    await user.click(await screen.findByTestId('doc-version-save'));
     if (name !== '') await user.type(await screen.findByTestId('doc-snapshot-name-input'), name);
     await user.click(screen.getByTestId('doc-snapshot-name-submit'));
   }

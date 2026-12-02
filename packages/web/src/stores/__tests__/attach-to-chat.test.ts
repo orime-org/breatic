@@ -23,7 +23,7 @@ vi.mock('@web/data/api/chat', () => ({
     streamConfig: vi.fn(async () => ({
       heartbeatIntervalMs: 5000,
       attachmentMaxChars: 200_000,
-      attachmentMaxItems: 2, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200,
+      attachmentMaxItems: 2, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200,
     })),
   },
 }));

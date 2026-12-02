@@ -35,7 +35,7 @@ vi.mock("ai", () => ({
 }));
 
 // What a case arms; every wrapper delegates to the real code otherwise.
-const knobs = vi.hoisted(() => ({ failCreate: false, failOpenAt: 0, openCalls: 0, failScene: false, failEnqueue: false }));
+const knobs = vi.hoisted(() => ({ failCreate: false, failOpenAt: 0, openCalls: 0, failScene: false, failEnqueue: false, observedHolds: [] as string[], observedNodes: [] as string[] }));
 
 vi.mock("@breatic/domain", async (importOriginal: () => Promise<Record<string, unknown>>) => {
   const actual = await importOriginal();
@@ -45,9 +45,16 @@ vi.mock("@breatic/domain", async (importOriginal: () => Promise<Record<string, u
     ...actual,
     nodeTaskService: {
       ...nodeTasks,
-      open: (...args: unknown[]) => {
+      open: async (...args: unknown[]) => {
         knobs.openCalls += 1;
-        if (knobs.openCalls === knobs.failOpenAt) return Promise.reject(new Error("opening the node row failed"));
+        if (knobs.openCalls === knobs.failOpenAt) {
+          const { db } = await import("@breatic/core");
+          const { sql: query } = await import("drizzle-orm");
+          const { taskId } = args[0] as { taskId: string };
+          const rows = await db.execute<{ node_id: string }>(query`select node_id from node_tasks where task_id=${taskId}`);
+          knobs.observedNodes = rows.map(row => row.node_id);
+          throw new Error("opening the node row failed");
+        }
         return nodeTasks.open(...args);
       },
     },
@@ -64,7 +71,16 @@ vi.mock("@server/modules/task/admit-generation.service.js", async (importOrigina
   const real = actual.admitGeneration as (...args: unknown[]) => Promise<unknown>;
   return {
     ...actual,
-    admitGeneration: (...args: unknown[]) => (knobs.failCreate ? Promise.reject(new Error("writing the task row failed")) : real(...args)),
+    admitGeneration: async (...args: unknown[]) => {
+      if (knobs.failCreate) {
+        const { db } = await import("@breatic/core");
+        const { sql: query } = await import("drizzle-orm");
+        const rows = await db.execute<{ status: string }>(query`select status from credit_holds where reference_id=${args[8] as string}`);
+        knobs.observedHolds = rows.map(row => row.status);
+        throw new Error("writing the task row failed");
+      }
+      return real(...args);
+    },
   };
 });
 
@@ -350,15 +366,17 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
     }
   });
 
-  it("H-40 writing the task row failing after the hold releases it, and nothing is left", async () => {
+  it("H-40 writing the task row failing rolls back its already acquired hold, and nothing is left", async () => {
     for (const entry of ROWED) {
       const a = await seedAccount(sql);
       knobs.failCreate = true;
+      knobs.observedHolds = [];
       const res = await press(a, a, entry, nodesFor(entry));
       knobs.failCreate = false;
       expect(res.status, entry).toBe(500);
       const holds = await sql<{ status: string }[]>`select status from credit_holds where studio_id = ${a.studioId}`;
-      expect(holds.length, `${entry}: the hold was taken before the row`).toBe(1);
+      expect(knobs.observedHolds, `${entry}: the hold was taken before the row`).toEqual(["held"]);
+      expect(holds, `${entry}: admission rolled back its hold`).toEqual([]);
       await expectNothingLeft(a);
     }
   });
@@ -377,10 +395,10 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
     }
   });
 
-  it("H-41 opening the second of two node rows failing settles the first row too (5.3 #34)", async () => {
+  it("H-41 opening the second of two node rows failing rolls back the first row too (5.3 #34)", async () => {
     const a = await seedAccount(sql);
     const nodes = nodesFor("mini-tool-2");
-    Object.assign(knobs, { openCalls: 0, failOpenAt: 2 });
+    Object.assign(knobs, { openCalls: 0, failOpenAt: 2, observedNodes: [] });
     const res = await press(a, a, "mini-tool-2", nodes);
     knobs.failOpenAt = 0;
     expect(res.status).toBe(503);
@@ -388,8 +406,8 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
     const tasks = await taskRows(a);
     expect(tasks).toEqual([expect.objectContaining({ status: "failed", error_message: "internal" })]);
     const rows = await nodeRows(a);
-    expect(rows.map((r) => r.node_id)).toEqual([nodes[0]]);
-    expect(rows[0]!.status).not.toBe("running");
+    expect(knobs.observedNodes).toEqual([nodes[0]]);
+    expect(rows).toEqual([]);
     expect((await expectL5(a)).settled).toEqual([tasks[0]!.id]);
   });
 

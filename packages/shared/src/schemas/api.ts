@@ -294,16 +294,15 @@ const chatSpaceSchema = z.object({
 const count = z.number().int().nonnegative();
 
 /**
- * What was done to fit an open canvas into the limit, each counted in what
- * was sent. A canvas that fits whole has every reduction at zero.
+ * What was done to fit a read canvas into the limit, each counted in what was
+ * sent. A canvas that fits whole has every reduction at zero. A page from
+ * before inner#2258 also sends `selected_attached`, which is dropped.
  */
 const chatCanvasDetailSchema = z
   .object({
     /** Nodes the user has selected; a selected group counts its members. */
     selected_total: count,
-    /** Selected nodes sent with the rest because an attachment holds them unchanged. */
-    selected_attached: count,
-    /** The other selected nodes that went whole. */
+    /** The selected nodes that went whole. */
     selected_whole: count,
     /** Whether any node went as a slim entry; a group's slim entry is its name only. */
     slim: z.boolean(),
@@ -316,8 +315,8 @@ const chatCanvasDetailSchema = z
     nodes_not_listed: count,
     groups_not_listed: count,
   })
-  .refine((d) => d.selected_attached + d.selected_whole <= d.selected_total, {
-    message: "selected_attached + selected_whole exceeds selected_total",
+  .refine((d) => d.selected_whole <= d.selected_total, {
+    message: "selected_whole exceeds selected_total",
   });
 
 /**
@@ -326,7 +325,7 @@ const chatCanvasDetailSchema = z
  * without Markdown, the text a proposal quotes and is checked against; a block
  * cut at the limit sends none, since it cannot be proposed on.
  */
-const chatDocumentBlockSchema = z
+export const chatDocumentBlockSchema = z
   .object({
     id: z.string().min(1),
     /** The BlockNote block type, so the nearest heading above a block can be found. */
@@ -338,35 +337,19 @@ const chatDocumentBlockSchema = z
   })
   .refine((b) => !b.partial || b.text === "", { message: "a partial block carries no text", path: ["text"] });
 
-const chatLoadedSpaceSchema = chatSpaceSchema
-  .extend({
-    state: z.literal("loaded"),
-    content: z.string(),
-    total_chars: count,
-    detail: chatCanvasDetailSchema.optional(),
-    blocks: z.array(chatDocumentBlockSchema).optional(),
-  })
-  .refine((s) => (s.kind === "canvas") === (s.detail !== undefined), {
-    message: "a loaded canvas carries detail and nothing else does",
-    path: ["detail"],
-    params: REQUEST_SHAPE_PARAMS,
-  })
-  .refine((s) => (s.kind === "document") === (s.blocks !== undefined), {
-    message: "a loaded document carries blocks and nothing else does",
-    path: ["blocks"],
-    params: REQUEST_SHAPE_PARAMS,
-  });
+/** The longest node name a message names a selected node by; an upload's file name is held to the same. */
+const SELECTED_NODE_NAME_MAX = 255;
 
 /**
- * The Space the user has open, as the browser read it at the press. The
- * content is already cut to the limit; the server checks that limit, since
- * it lives in config this package cannot read.
+ * One node the user has selected on the current canvas, as a message names it
+ * (inner#2258): by id, name and type only. What it holds is read with the
+ * read tool when the agent needs it.
  */
-const chatCurrentSpaceSchema = z.discriminatedUnion("state", [
-  chatLoadedSpaceSchema,
-  chatSpaceSchema.extend({ state: z.literal("loading") }),
-  chatSpaceSchema.extend({ state: z.literal("unreadable") }),
-]);
+const chatSelectedNodeSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().max(SELECTED_NODE_NAME_MAX),
+  type: z.string().min(1),
+});
 
 /** A range of a document's blocks, counted by the `<!-- b:N -->` markers it is read with. */
 const blockRangeSchema = z
@@ -379,13 +362,14 @@ const blockRangeSchema = z
 
 /**
  * The agent's request to read Spaces (inner#1552): which, and of each the
- * whole or a part, with why. How many Spaces and node ids it may name, and
- * whether each id is in this turn's list, are checked by the tool, which holds
- * the config and the list.
+ * whole or a part. How many node ids one Space may name, that each Space is
+ * named once, and whether each id is in this turn's list, are checked by the
+ * tool, which holds the config and the list. A call stored while the user was asked to agree carries why
+ * (`reason`); nobody is asked now (inner#2258), so a new call need not.
  */
 export const spaceRequestInputSchema = z
   .object({
-    reason: z.string().trim().min(1).max(200),
+    reason: z.string().trim().min(1).max(200).optional(),
     spaces: z
       .array(
         z
@@ -416,18 +400,38 @@ const sharedReadSpaceSchema = chatSpaceSchema
     content: z.string(),
     total_chars: count,
     detail: chatCanvasDetailSchema.optional(),
-    /** How many readable blocks the document has, the last marker's N; only for a range asked for. */
+    /**
+     * How many readable blocks the document has, the last marker's N: always
+     * for a range asked for, and for a whole document from a page that says it
+     * (inner#2258), so a read cut short tells how far the document goes.
+     */
     blocks_total: count.optional(),
     /** How many of the nodes asked for are no longer there; only for nodes asked for. */
     nodes_missing: count.optional(),
+    /**
+     * A read document's blocks, the ones its content shows (inner#2258): a
+     * document proposal is checked against them. Kept apart from what the
+     * model reads, so the read is not sent twice.
+     */
+    blocks: z.array(chatDocumentBlockSchema).optional(),
   })
   .refine((s) => (s.kind === "canvas") === (s.detail !== undefined), {
     message: "a read canvas carries detail and nothing else does",
     path: ["detail"],
     params: REQUEST_SHAPE_PARAMS,
   })
-  .refine((s) => (s.part !== undefined && "blocks" in s.part) === (s.blocks_total !== undefined), {
-    message: "a block count comes with a range of blocks and nothing else",
+  .refine((s) => (s.kind === "document") === (s.blocks !== undefined), {
+    message: "a read document carries blocks and nothing else does",
+    path: ["blocks"],
+    params: REQUEST_SHAPE_PARAMS,
+  })
+  .refine((s) => (s.part === undefined || !("blocks" in s.part) || s.blocks_total !== undefined), {
+    message: "a range of blocks comes with a block count",
+    path: ["blocks_total"],
+    params: REQUEST_SHAPE_PARAMS,
+  })
+  .refine((s) => s.blocks_total === undefined || s.kind === "document", {
+    message: "a block count comes with a document and nothing else",
     path: ["blocks_total"],
     params: REQUEST_SHAPE_PARAMS,
   })
@@ -455,11 +459,16 @@ export const sharedSpaceSchema = z.discriminatedUnion("state", [
   }),
 ]);
 
-/** The user's answer to a request to read Spaces: what they shared, or that they declined. */
-export const spaceRequestAnswerSchema = z.discriminatedUnion("decision", [
-  z.object({ toolCallId: z.string().min(1), decision: z.literal("shared"), spaces: z.array(sharedSpaceSchema) }),
-  z.object({ toolCallId: z.string().min(1), decision: z.literal("declined") }),
-]);
+/**
+ * The page's answer to the agent's request to read Spaces: each Space as it
+ * was read. The page reads without asking the user (inner#2258), so there is
+ * nothing to decline; the `decision` a page from before it still sends is
+ * dropped, and a decline, which carries no Spaces, is refused.
+ */
+export const spaceRequestAnswerSchema = z.object({
+  toolCallId: z.string().min(1),
+  spaces: z.array(sharedSpaceSchema),
+});
 
 export const chatMessageSchema = z.object({
   /**
@@ -503,13 +512,31 @@ export const chatMessageSchema = z.object({
    */
   model: z.string().min(1).max(100).optional(),
   /**
-   * The project's Spaces, newest first, cut to the list limit; `spaces_total`
-   * is how many there were before the cut. Sent on every turn.
+   * The project's Spaces, the current one first and the rest newest first,
+   * cut to the list limit; `spaces_total` is how many there were before the
+   * cut. Sent on every turn.
    */
   spaces: z.array(chatSpaceSchema).optional(),
   spaces_total: z.number().int().nonnegative().optional(),
-  /** The Space the user has open, when the chip beside "+" is enabled. */
-  current_space: chatCurrentSpaceSchema.optional(),
+  /**
+   * The Space whose tab is showing (inner#2258), by id; it is in `spaces`.
+   * No Space content goes with a message: the agent reads what it needs.
+   */
+  current_space_id: z.string().min(1).optional(),
+  /**
+   * The nodes selected on the current Space when it is a canvas, a selected
+   * group with its members, cut to the configured number by the page; absent
+   * when nothing is selected or the current Space is not a canvas.
+   */
+  selected_nodes: z.array(chatSelectedNodeSchema).optional(),
+  /** How many nodes were selected before the cut, beside `selected_nodes`. */
+  selected_nodes_total: z.number().int().nonnegative().optional(),
+  /**
+   * The open Space's content, as a page from before inner#2258 sent it. Read
+   * only to be refused: an object schema drops a field it does not name, and
+   * such a page would be answered as if it had sent no Space at all.
+   */
+  current_space: z.unknown().optional(),
   /**
    * The user's answers to a questionnaire the agent is waiting on
    * (inner#1542). A request carrying it resumes the turn that asked, adds no
@@ -522,6 +549,31 @@ export const chatMessageSchema = z.object({
    */
   shared_spaces: spaceRequestAnswerSchema.optional(),
 }).superRefine((value, ctx) => {
+  if (value.current_space !== undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["current_space"],
+      message: "A message names the current Space by id and carries no Space content.",
+      params: REQUEST_SHAPE_PARAMS,
+    });
+  }
+  const current = value.current_space_id === undefined ? undefined : value.spaces?.find((s) => s.id === value.current_space_id);
+  if (value.current_space_id !== undefined && current === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["current_space_id"],
+      message: "The current Space is one of the Spaces listed.",
+      params: REQUEST_SHAPE_PARAMS,
+    });
+  }
+  if (value.selected_nodes !== undefined && current?.kind !== "canvas") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["selected_nodes"],
+      message: "Selected nodes come only with a current canvas.",
+      params: REQUEST_SHAPE_PARAMS,
+    });
+  }
   if (value.answer === undefined && value.shared_spaces === undefined && value.message.length === 0) {
     ctx.addIssue({ code: "custom", path: ["message"], message: "A message needs words." });
   }
@@ -547,18 +599,22 @@ export const chatMessageSchema = z.object({
       params: REQUEST_SHAPE_PARAMS,
     });
   }
-});
+}).transform(({ current_space: _refused, ...message }) => message);
 export type ChatMessageInput = z.infer<typeof chatMessageSchema>;
 export type ChatSpace = z.infer<typeof chatSpaceSchema>;
-export type ChatCurrentSpace = z.infer<typeof chatCurrentSpaceSchema>;
+export type ChatSelectedNode = z.infer<typeof chatSelectedNodeSchema>;
 export type ChatCanvasDetail = z.infer<typeof chatCanvasDetailSchema>;
 export type ChatDocumentBlock = z.infer<typeof chatDocumentBlockSchema>;
 /**
- * The user's Spaces as one message carries them (inner#1413): the project's
- * Spaces, and the open one when the user has it on. Read when they pressed
- * send and never stored, so each message says what is there now.
+ * The user's Spaces as one message carries them (inner#1413, inner#2258):
+ * the project's Spaces, which one is current, and the nodes selected on it
+ * when it is a canvas. Read when they pressed send and never stored, so each
+ * message says what is there now.
  */
-export type ChatSpaceContext = Pick<ChatMessageInput, "spaces" | "spaces_total" | "current_space">;
+export type ChatSpaceContext = Pick<
+  ChatMessageInput,
+  "spaces" | "spaces_total" | "current_space_id" | "selected_nodes" | "selected_nodes_total"
+>;
 export type SpaceRequestInput = z.infer<typeof spaceRequestInputSchema>;
 export type SharedSpace = z.infer<typeof sharedSpaceSchema>;
 export type SpaceRequestAnswer = z.infer<typeof spaceRequestAnswerSchema>;
@@ -1058,16 +1114,20 @@ export const chatAgentStatusQuerySchema = z.object({
 
 /**
  * What `GET /chat/agent-status` answers: the caller's conversations in that project
- * by the status their icon shows (inner#2250). Each id once per group, in no
- * particular order; one conversation is in at most one group.
+ * by the status their icon shows (inner#2250), and those whose turn is paused
+ * at a read of Spaces, which the page answers by itself (inner#2258). Each id
+ * once per group, in no particular order; one conversation is in at most one
+ * of the first three groups.
  */
 export const chatAgentStatusAnswerSchema = z.object({
   /** A turn is running. */
   running_ids: z.array(z.string()),
-  /** A turn waits on a card for the user's answer. */
+  /** A turn waits for the user: on a questionnaire, or at a read of Spaces no page of theirs has answered yet. */
   awaiting_ids: z.array(z.string()),
   /** A turn finished after the user last looked at the conversation. */
   unread_ids: z.array(z.string()),
+  /** A turn is paused at a read of Spaces, for the page to answer (inner#2258). */
+  awaiting_read_ids: z.array(z.string()),
 });
 export type ChatAgentStatusAnswer = z.infer<typeof chatAgentStatusAnswerSchema>;
 

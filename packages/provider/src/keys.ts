@@ -10,7 +10,7 @@
 
 import { createHash } from "node:crypto";
 import type { ProviderConfig } from "@provider/config/schema.js";
-import { paidBy, type Cost, type CostLookup, type Payer } from "@provider/cost.js";
+import { paidBy, type Cost, type CostLookup, type Payer, type RunPart } from "@provider/cost.js";
 import { AccountKeyFailure, NoUpstreamAvailable, UpstreamRequestRejected } from "@provider/errors.js";
 import { accountFailureOf, type Failure, type Turned } from "@provider/routing/decide.js";
 
@@ -257,14 +257,19 @@ export function ticketOwners(keys: KeySet, llmKeys: KeySet): TicketOwners {
 
 /**
  * The payer a media run's costs of one part are marked with: none on a run wholly on the deployment's keys, else the
- * part's owner, the deployment's included, so the caller can split the run's costs by payer.
+ * part's owner, the deployment's included, with the part itself (a pending cost's lookup too), so the caller can split
+ * the run's costs by payer and ask and record each with that part's key, whichever upstream billed it.
  * @param owners - The ticket's owners.
  * @param part - The media steps' costs or the description's.
  * @returns The marking.
  */
-export function paidInRun(owners: TicketOwners, part: "media" | "llm"): (cost: Cost) => Cost {
+export function paidInRun(owners: TicketOwners, part: RunPart): (cost: Cost) => Cost {
   if (owners.keysOwner === undefined && owners.llmKeysOwner === undefined) return paidBy(undefined);
-  return paidBy((part === "media" ? owners.keysOwner : owners.llmKeysOwner) ?? "deployment");
+  const paid = paidBy((part === "media" ? owners.keysOwner : owners.llmKeysOwner) ?? "deployment");
+  return (cost) => {
+    const marked = paid(cost);
+    return marked.state === "pending" ? { ...marked, lookup: { ...marked.lookup, part }, part } : { ...marked, part };
+  };
 }
 
 /**
@@ -279,10 +284,19 @@ export function payerMark(keys: KeySet): { payer?: Payer } {
 }
 
 /**
+ * Whose keys a finished call ran on, by the payer its `breatic` metadata names.
+ * @param breatic - The finish's `providerMetadata.breatic`.
+ * @returns `account` when it names one, else the deployment.
+ */
+export function ownerMarked(breatic: unknown): Payer {
+  return (breatic as { payer?: unknown } | undefined)?.payer === "account" ? "account" : "deployment";
+}
+
+/**
  * The marking of a finished call's cost, by the payer its `breatic` metadata names.
  * @param breatic - The finish's `providerMetadata.breatic`.
  * @returns The marking.
  */
 export function paidAsMarked(breatic: unknown): (cost: Cost) => Cost {
-  return paidBy((breatic as { payer?: unknown } | undefined)?.payer === "account" ? "account" : undefined);
+  return paidBy(ownerMarked(breatic) === "account" ? "account" : undefined);
 }

@@ -29,7 +29,7 @@ vi.mock("@breatic/core", async (original) => ({
 }));
 vi.mock("@server/modules/account/settle-tier.js", async (original) => ({
   ...(await original<typeof SettleTier>()),
-  sendMembershipEndedMail: endedMail,
+  sendSubscriptionSettledMail: endedMail,
 }));
 
 let sql: ReturnType<typeof postgres>;
@@ -172,7 +172,7 @@ describe("applySubscriptionFact", () => {
     const ended = await applySubscriptionFact(randomUUID(), request(userId, sub, { status: "canceled", observedAt: "2026-11-21T10:00:00.000Z" }));
 
     expect(ended).toEqual({ httpStatus: 200, body: { tier: "base", endedFrom: "pro" } });
-    expect(endedMail).toHaveBeenCalledWith(userId, "pro");
+    expect(endedMail).toHaveBeenCalledWith(userId, expect.objectContaining({ version: 1, fromStoredTier: "pro", toStoredTier: "base", subscriptionSituation: "none", effectiveTier: "base", survivingSources: [] }));
   });
 
   it("refuses an account that is deleted or never existed and writes nothing", async () => {

@@ -333,51 +333,34 @@ describe("what one turn may send", () => {
   });
 });
 
-describe("what one turn may carry of the user's Spaces (inner#1413)", () => {
-  /** A loaded canvas carries what was done to fit it; these requests are over the limit by length alone. */
-  const NO_REDUCTION = {
-    selected_total: 0,
-    selected_attached: 0,
-    selected_whole: 0,
-    slim: false,
-    texts_cut: 0,
-    names_only: 0,
-    edges_not_listed: 0,
-    nodes_not_listed: 0,
-    groups_not_listed: 0,
-  };
-
+describe("what one turn may carry of the user's Spaces (inner#1413, inner#2258)", () => {
   /**
-   * The Spaces a message carries, with the open one holding a given length.
+   * The Spaces a message carries, a canvas current with some nodes selected on it.
    * @param listed - How many Spaces the list holds.
-   * @param contentLength - How long the open Space's content is.
+   * @param selected - How many nodes are named as selected.
    * @returns The fields to put on the request.
    */
-  function spaceFields(listed: number, contentLength: number) {
+  function spaceFields(listed: number, selected = 0) {
     const spaces = Array.from({ length: listed }, (_, i) => ({ id: `s${i}`, name: `Space ${i}`, kind: "canvas" }));
+    const nodes = Array.from({ length: selected }, (_, i) => ({ id: `n${i}`, name: `Node ${i}`, type: "text" }));
     return {
       spaces,
       spaces_total: listed,
-      current_space: {
-        ...spaces[0],
-        state: "loaded",
-        content: "x".repeat(contentLength),
-        total_chars: contentLength + 1,
-        detail: NO_REDUCTION,
-      },
+      current_space_id: spaces[0]!.id,
+      ...(selected === 0 ? {} : { selected_nodes: nodes }),
     };
   }
 
-  it("admits an open Space whose content lands exactly on its limit", async () => {
+  it("admits selected nodes that land exactly on their limit", async () => {
     const { projectId, conversationId, cookie } = await seedOwner();
 
     const res = await post(
       "/api/v1/chat/message",
       {
-        message: "summarise this",
+        message: "how should these change",
         project_id: projectId,
         conversation_id: conversationId,
-        ...spaceFields(1, getAgentConfig().current_space_max_chars),
+        ...spaceFields(1, getAgentConfig().selected_nodes_max_items),
       },
       cookie,
     );
@@ -385,25 +368,25 @@ describe("what one turn may carry of the user's Spaces (inner#1413)", () => {
     expect(res.status).toBe(200);
   });
 
-  it("refuses an open Space whose content is past its limit", async () => {
+  it("refuses selected nodes past their limit", async () => {
     const { projectId, conversationId, cookie } = await seedOwner();
 
     const res = await post(
       "/api/v1/chat/message",
       {
-        message: "summarise this",
+        message: "how should these change",
         project_id: projectId,
         conversation_id: conversationId,
-        ...spaceFields(1, getAgentConfig().current_space_max_chars + 1),
+        ...spaceFields(1, getAgentConfig().selected_nodes_max_items + 1),
       },
       cookie,
     );
 
-    // Named by its length, so this is the limit refusing it and not the
+    // Named by their count, so this is the limit refusing them and not the
     // request's shape.
     expect(res.status).toBe(422);
     const body = res.json as { error: { message: string } };
-    expect(body.error.message).toContain(new Intl.NumberFormat("en").format(getAgentConfig().current_space_max_chars + 1));
+    expect(body.error.message).toContain(String(getAgentConfig().selected_nodes_max_items + 1));
   });
 
   it("admits a Space list that lands exactly on its limit", async () => {
@@ -415,7 +398,7 @@ describe("what one turn may carry of the user's Spaces (inner#1413)", () => {
         message: "which Spaces are there?",
         project_id: projectId,
         conversation_id: conversationId,
-        ...spaceFields(getAgentConfig().space_list_max_items, 10),
+        ...spaceFields(getAgentConfig().space_list_max_items),
       },
       cookie,
     );
@@ -432,7 +415,7 @@ describe("what one turn may carry of the user's Spaces (inner#1413)", () => {
         message: "which Spaces are there?",
         project_id: projectId,
         conversation_id: conversationId,
-        ...spaceFields(getAgentConfig().space_list_max_items + 1, 10),
+        ...spaceFields(getAgentConfig().space_list_max_items + 1),
       },
       cookie,
     );
@@ -440,63 +423,5 @@ describe("what one turn may carry of the user's Spaces (inner#1413)", () => {
     expect(res.status).toBe(422);
     const body = res.json as { error: { message: string } };
     expect(body.error.message).toContain(String(getAgentConfig().space_list_max_items + 1));
-  });
-});
-
-describe("what one turn may carry of an open document's blocks (inner#1509)", () => {
-  /**
-   * An open document whose blocks hold a given length of plain text.
-   * @param textLength - How long the blocks' text is, all told.
-   * @returns The fields to put on the request.
-   */
-  function documentFields(textLength: number) {
-    const space = { id: "d0", name: "Storyboard", kind: "document" };
-    return {
-      spaces: [space],
-      spaces_total: 1,
-      current_space: {
-        ...space,
-        state: "loaded",
-        content: "<!-- b:1 -->\nx",
-        total_chars: 14,
-        blocks: [{ id: "b1", type: "paragraph", text: "x".repeat(textLength), lossy: false, partial: false }],
-      },
-    };
-  }
-
-  it("admits blocks whose text lands exactly on the open Space's limit", async () => {
-    const { projectId, conversationId, cookie } = await seedOwner();
-
-    const res = await post(
-      "/api/v1/chat/message",
-      {
-        message: "comment on this",
-        project_id: projectId,
-        conversation_id: conversationId,
-        ...documentFields(getAgentConfig().current_space_max_chars),
-      },
-      cookie,
-    );
-
-    expect(res.status).toBe(200);
-  });
-
-  it("refuses blocks whose text is past the open Space's limit", async () => {
-    const { projectId, conversationId, cookie } = await seedOwner();
-
-    const res = await post(
-      "/api/v1/chat/message",
-      {
-        message: "comment on this",
-        project_id: projectId,
-        conversation_id: conversationId,
-        ...documentFields(getAgentConfig().current_space_max_chars + 1),
-      },
-      cookie,
-    );
-
-    expect(res.status).toBe(422);
-    const body = res.json as { error: { message: string } };
-    expect(body.error.message).toContain(new Intl.NumberFormat("en").format(getAgentConfig().current_space_max_chars + 1));
   });
 });

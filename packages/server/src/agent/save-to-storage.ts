@@ -13,7 +13,7 @@
  * access refusal is not logged.
  */
 
-import { AppError, checkRateLimit, env, getRedis, logger } from "@breatic/core";
+import { AccountAccessError, AppError, checkRateLimit, env, getRedis, logger, type AccountIdentity } from "@breatic/core";
 import {
   backendUploadService,
   isUserLinkFault,
@@ -38,6 +38,7 @@ import { getRateLimit } from "@server/config/rate-limits.js";
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
 import { assertStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 import { assertAccess } from "@server/modules/project/project.service.js";
+import { awaitAcceptedUpload, trackUploadAdmission } from "@server/agent/accepted-upload.js";
 
 /** The throttle a link pasted on the canvas counts against, shared with it. */
 const THROTTLE = "ingest-url";
@@ -67,11 +68,14 @@ type Saved = Awaited<ReturnType<SaveToStorage>>;
  * @param who.projectId - The project the picture is charged to.
  * @param who.userId - Who is saving it.
  * @param who.waits - The process inbox the pull's message comes to.
+ * @param who.onAccepted - Records the original grant on its current tool call.
+ * @param who.accountIdentity - The turn's original identity, never reread as a new epoch.
  * @returns The save.
  * @throws {never} Never; the save it returns throws.
  */
-export function saveToStorageFor({ projectId, userId, waits }: { projectId: string; userId: string; waits: CompletionWaits }): SaveToStorage {
-  return async (url, signal) => {
+export function saveToStorageFor({ projectId, userId, waits, onAccepted, accountIdentity }: { projectId: string; userId: string; waits: CompletionWaits; accountIdentity?: AccountIdentity; onAccepted?: (upload: { uploadId: string; deadlineAt: number; toolCallId?: string }) => void }): SaveToStorage {
+  return async (url, signal, call) => {
+    if (accountIdentity?.userId !== userId || accountIdentity.accessVersion === undefined) throw new AccountAccessError("session_ended");
     const { max, windowSeconds } = getRateLimit(THROTTLE);
     const verdict = await checkRateLimit(getRedis(), [{ key: `${THROTTLE}:${userId}`, max, windowSeconds }]);
     if (!verdict.allowed) {
@@ -91,18 +95,20 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
     }
 
     let wait: CompletionWait;
-    let started: { storageKey: string; deadlineAt: number };
+    let started: Awaited<ReturnType<typeof backendUploadService.acceptUserLinkFetch>>;
+    const admission = trackUploadAdmission({ projectId, userId }, () => startWaiting(waits, `link:${crypto.randomUUID()}`, () =>
+      backendUploadService.acceptUserLinkFetch(url, { projectId, actingUserId: userId, accountIdentity }),
+    ));
     try {
-      ({ wait, started } = await startWaiting(waits, `link:${crypto.randomUUID()}`, (waiter) =>
-        backendUploadService.startUserLinkFetch(url, { projectId, actingUserId: userId }, waiter),
-      ));
+      ({ wait, started } = await admission.result);
     } catch (err) {
+      admission.handOff();
       // A save the turn stopped is no failure.
       if (signal?.aborted !== true) logger.error({ err, projectId, userId, url }, "agent_save_failed");
       throw err;
     }
     const { storageKey, deadlineAt } = started;
-    const instanceId = await workflowInstanceId("ft", storageKey);
+    const instanceId = workflowInstanceId("ft", storageKey);
 
     /**
      * Register what the pull concluded and answer the tool.
@@ -144,31 +150,47 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
       }
       if (reading.status === "complete") {
         const message = completionMessageSchema.safeParse(reading.output);
-        if (!message.success) throw new Error(`ft_ ${instanceId} completed with an unreadable output`);
+        if (!message.success) throw new Error(`ft_ ${await instanceId} completed with an unreadable output`);
         return register(measuredFromMessage(message.data));
       }
-      if (reading.status === "errored") throw new Error(`ft_ ${instanceId} errored`);
+      if (reading.status === "errored") throw new Error(`ft_ ${await instanceId} errored`);
       return STILL_RUNNING;
     };
 
-    try {
-      return await awaitRemoteWork<Saved, WorkflowInstanceReading>({
-        wait,
-        deadlineAt,
-        onMessage: async (message) => (message.status === "progress" ? STILL_RUNNING : register(measuredFromMessage(message))),
-        read: () => readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId),
-        decide,
-        onStop: () => backendUploadService.abortUserLinkFetch(storageKey),
-        ...(signal !== undefined && { signal }),
-      });
-    } catch (err) {
-      if (signal?.aborted === true || err instanceof SaveRefused) throw err;
-      // Past the deadline, or a fault: the grant is voided and the pull ended.
-      logger.error({ err, projectId, userId, url, storageKey }, "agent_save_failed");
-      await backendUploadService.abortUserLinkFetch(storageKey).catch((abortErr: unknown) => {
-        logger.error({ err: abortErr, storageKey }, "agent_save_abort_failed");
-      });
-      throw err;
-    }
+    const answer = awaitAcceptedUpload({ projectId, userId, uploadId: storageKey, deadlineAt }, signal, async (uploadSignal) => {
+      let waiting = false;
+      try {
+        await backendUploadService.startAcceptedUserLinkFetch(started, url, wait.waiter);
+        waiting = true;
+        return await awaitRemoteWork<Saved, WorkflowInstanceReading>({
+          wait,
+          deadlineAt,
+          onMessage: async (message) => (message.status === "progress" ? STILL_RUNNING : register(measuredFromMessage(message))),
+          read: async () => readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, await instanceId),
+          decide,
+          onStop: () => backendUploadService.abortUserLinkFetch(storageKey),
+          signal: uploadSignal,
+        });
+      } catch (err) {
+        if (uploadSignal.aborted) {
+          if (!waiting) await backendUploadService.abortUserLinkFetch(storageKey).catch((stopErr: unknown) => {
+            logger.warn({ err: stopErr }, "remote_work_stop_failed");
+          });
+          throw err;
+        }
+        if (err instanceof SaveRefused) throw err;
+        // Past the original deadline, or a fault: void the grant and end its pull.
+        logger.error({ err, projectId, userId, url, storageKey }, "agent_save_failed");
+        await backendUploadService.abortUserLinkFetch(storageKey).catch((abortErr: unknown) => {
+          logger.error({ err: abortErr, storageKey }, "agent_save_abort_failed");
+        });
+        throw err;
+      } finally {
+        if (!waiting) wait.close();
+      }
+    });
+    admission.handOff();
+    onAccepted?.({ uploadId: storageKey, deadlineAt, ...(call?.toolCallId === undefined ? {} : { toolCallId: call.toolCallId }) });
+    return answer;
   };
 }

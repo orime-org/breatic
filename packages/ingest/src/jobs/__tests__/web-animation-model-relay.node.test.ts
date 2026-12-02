@@ -397,8 +397,20 @@ describe("relayModelCall: recording the call", () => {
       outcome: "completed",
       upstream: "openrouter",
       tokens: { input: 41, output: 6, reasoning: 3, cacheRead: 128 },
-      cost: { state: "known", usd: 0.000005838, source: "reported", tokens: { input: 169, cachedInput: 128, output: 6, reasoning: 3 } },
+      cost: { state: "known", usd: 0.000005838, source: "reported", tokens: { input: 169, cachedInput: 128, output: 6, reasoning: 3 }, upstream: "openrouter" },
     });
+  });
+
+  it("rates the call's cost with the top-up fee its plan carries, once, keeping the raw amount", async () => {
+    const h = harness(async () => upstreamStream([COMPLETE_STREAM]));
+    const plan = { ...PLAN, candidates: PLAN.candidates.map((c) => ({ ...c, fee: 0.055 })) };
+    await drain(await relayModelCall(harnessRequest(BODY), { ...h.deps, plan }));
+
+    await vi.waitFor(() => expect(h.endModelCall).toHaveBeenCalledTimes(1));
+    const ended = h.endModelCall.mock.calls[0]![1] as { cost: { usd: number; upstreamUsd: number; upstream: string } };
+    expect(ended.cost.upstream).toBe("openrouter");
+    expect(ended.cost.upstreamUsd).toBe(0.000005838);
+    expect(ended.cost.usd).toBeCloseTo(0.000005838 * 1.055, 15);
   });
 
   it.each([429, 500, 503])("passes an upstream %i through to the harness and ends the call upstream_error", async (status) => {

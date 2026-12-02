@@ -1,0 +1,200 @@
+{
+  "model": "recraft-v4-style-text-to-image",
+  "upstream": "openrouter",
+  "model_id": "recraft/recraft-v4-styles",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "style_match": "precise",
+        "style_images": [
+          "https://example.com/style_images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "recraft": {
+              "style_match": "precise"
+            }
+          }
+        },
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/style_images.png"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "recraft/recraft-v4-styles"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "4:3",
+        "style_match": "precise",
+        "style_images": [
+          "https://example.com/style_images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "4:3",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "recraft": {
+              "style_match": "precise"
+            }
+          }
+        },
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/style_images.png"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "recraft/recraft-v4-styles"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "3:4",
+        "style_match": "precise",
+        "style_images": [
+          "https://example.com/style_images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "3:4",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "recraft": {
+              "style_match": "precise"
+            }
+          }
+        },
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/style_images.png"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "recraft/recraft-v4-styles"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "style_match": "precise",
+        "style_images": [
+          "https://example.com/style_images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "16:9",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "recraft": {
+              "style_match": "precise"
+            }
+          }
+        },
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/style_images.png"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "recraft/recraft-v4-styles"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "9:16",
+        "style_match": "precise",
+        "style_images": [
+          "https://example.com/style_images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "9:16",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "recraft": {
+              "style_match": "precise"
+            }
+          }
+        },
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/style_images.png"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "recraft/recraft-v4-styles"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "style_match": "flexible",
+        "style_images": [
+          "https://example.com/style_images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "recraft": {
+              "style_match": "flexible"
+            }
+          }
+        },
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/style_images.png"
+            }
+          }
+        ],
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "recraft/recraft-v4-styles"
+      }
+    }
+  ],
+  "steps": []
+}

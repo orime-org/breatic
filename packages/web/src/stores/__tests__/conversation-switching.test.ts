@@ -29,7 +29,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 })),
       stop: vi.fn(async () => ({ stopped: true })),
       sendMessage: vi.fn(async () => ({ status: 'start', pending: [], running: false })),
-      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200 })),
+      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
       readConversation: vi.fn(),

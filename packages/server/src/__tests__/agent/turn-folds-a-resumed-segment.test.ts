@@ -10,9 +10,8 @@
  * only the turns before it. A fold changes the memory in the system prompt,
  * so every thinking block replayed after it -- the paused step's included --
  * goes out stripped, signature and all. And the user's message is laid out
- * again: an open Space that went as "unchanged" pointed at a full copy the
- * fold may just have taken, so the reassembled message carries it in full and
- * replaces what was kept of the message.
+ * again, naming the current Space as before, and replaces what was kept of
+ * the message.
  *
  * Window 1,048,576, output reserve 16,384, keep line 2,000,000, memory reserve
  * 4,000, so the fold target is 1,028,192. Against H1's 1,048,577, two earlier turns of about 9,000 characters
@@ -24,7 +23,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelMessage } from "ai";
 import { askResultForModel } from "@server/agent/ask-result.js";
-import { openSpaceKey } from "@server/agent/user-turn.js";
 import {
   PROBE_WINDOW,
   SIGNATURE,
@@ -49,9 +47,9 @@ vi.mock("@server/agent/turn-context.js", async () => (await import("../helpers/o
 vi.mock("@server/agent/memory-consolidator.js", async () => (await import("../helpers/overflow-turn.js")).overflowConsolidator());
 vi.mock("@server/agent/context.js", () => ({ buildSystemPrompt: () => "system" }));
 
-/** The Space the user has open throughout. */
-const OPEN = { id: "s1", name: "Board", kind: "timeline", state: "loaded", content: "SPACE-BODY-1234", total_chars: 15 } as const;
-const SPACE = { spaces: [], current_space: OPEN };
+/** The current Space throughout, which each message names. */
+const SPACE = { spaces: [{ id: "s1", name: "Board", kind: "timeline" as const }], spaces_total: 1, current_space_id: "s1" };
+const NAMED = '\\"Board\\" (timeline, id: s1) — the current Space';
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -68,17 +66,11 @@ beforeEach(() => {
 });
 
 /**
- * Two earlier turns; the first carried the open Space in full.
+ * Two earlier turns.
  * @param size - Characters in each earlier reply.
- * @throws {Error} When the key of the open Space cannot be worked out.
  */
 function earlierTurns(size: number): void {
-  const key = openSpaceKey(OPEN);
-  if (key === undefined) throw new Error("the open Space has no key");
-  const first = plainTurn(1, size);
-  const asked: ModelMessage = { role: "user", content: `question 1\n\n${OPEN.content}` };
-  first[0] = { ...first[0]!, forModel: { messages: [asked], snapshot: { ...key, full: true } } };
-  world.history = [...first, ...plainTurn(2, size)];
+  world.history = [...plainTurn(1, size), ...plainTurn(2, size)];
   world.nextTurn = 3;
 }
 
@@ -154,12 +146,11 @@ describe("a fold in the segment resumed after a questionnaire", () => {
 
     await sendAnswer("ask-1", 3, SPACE);
 
-    // Turn 1 held the full copy the "unchanged" line pointed at, and is folded.
-    expect(lastUser(world.prompts[0])).not.toContain(OPEN.content);
-    expect(lastUser(world.prompts[1])).toContain(OPEN.content);
-    const kept = world.replies.at(-1)?.forModel as { messages: ModelMessage[]; snapshot?: { full: boolean } } | undefined;
-    expect(JSON.stringify(kept?.messages[0])).toContain(OPEN.content);
-    expect(kept?.snapshot?.full).toBe(true);
+    expect(lastUser(world.prompts[0])).toContain(NAMED);
+    expect(lastUser(world.prompts[1])).toContain(NAMED);
+    const kept = world.replies.at(-1)?.forModel as { messages: ModelMessage[]; snapshot?: unknown } | undefined;
+    expect(JSON.stringify(kept?.messages[0])).toContain(NAMED);
+    expect(kept).not.toHaveProperty("snapshot");
   });
 });
 
@@ -171,11 +162,10 @@ describe("a fold in a turn opened by a message", () => {
     await sendMessage("and now?", SPACE);
 
     expect(world.folds.map((f) => f.newWatermark)).toEqual([1]);
-    expect(lastUser(world.prompts[0])).not.toContain(OPEN.content);
-    expect(lastUser(world.prompts[1])).toContain(OPEN.content);
+    expect(lastUser(world.prompts[1])).toContain(NAMED);
     const writes = world.userForModel.filter((one) => one.turnIndex === 3);
     expect(writes).toHaveLength(2);
-    expect(writes[1]?.kept.snapshot).toMatchObject({ spaceId: "s1", full: true });
-    expect(JSON.stringify(writes[1]?.kept.messages)).toContain(OPEN.content);
+    expect(writes[1]?.kept).not.toHaveProperty("snapshot");
+    expect(JSON.stringify(writes[1]?.kept.messages)).toContain(NAMED);
   });
 });

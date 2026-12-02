@@ -1,0 +1,15 @@
+bria-remove-bg.webm: VP9 with alpha in WebM (alpha_mode=1), 320x240, 24 fps, 24 frames, no audio.
+Purpose: the real Bria background-removal output that the remove-bg presentation tests read (inner#1306 execution
+design §12.7). No FFmpeg encoder here writes exactly what that model writes, so the clip is committed.
+Returned on 2026-11-28 by bria-fibo-video-background-remover (WaveSpeed model bria/fibo/video-background-remover)
+through the worker's media run, with these params:
+  background_color: Transparent
+  output_container_and_codec: webm_vp9
+  preserve_audio: true
+The input was a 1.0 s H.264 clip generated with FFmpeg 8.0.1: a salmon disc moving right on a flat green background,
+320x240, 24 fps, no audio:
+  ffmpeg -f lavfi -i "color=c=0x2e8b57:s=320x240:r=24,format=yuv420p,geq=lum='if(lt(hypot(X-(110+4*N)\,Y-120)\,60)\,180\,p(X\,Y))':cb='if(lt(hypot(2*X-(110+4*N)\,2*Y-120)\,60)\,110\,p(X\,Y))':cr='if(lt(hypot(2*X-(110+4*N)\,2*Y-120)\,60)\,160\,p(X\,Y))'" -frames:v 24 -c:v libx264 -pix_fmt yuv420p -movflags +faststart input.mp4
+The input was served to the model from a storage key with no file extension.
+SHA-256: 81394ba94feaa4a9632accd4668d81e78432791613235b333d6f0ebfd7f81ce9
+Measured with FFmpeg 8.0.1 (libvpx-vp9 decoder): 24 frames, mean alpha 38 of 255 on every frame (the disc opaque, the
+background transparent).

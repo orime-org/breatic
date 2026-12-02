@@ -42,7 +42,7 @@
  * `@collab/services/project-space-list.js`.
  */
 
-import type { Redis } from "@breatic/core";
+import type { AccountIdentity, Redis } from "@breatic/core";
 import { readCookie } from "@collab/infra/cookie.js";
 import {
   readListedContentDocNames,
@@ -51,7 +51,7 @@ import {
 import {
   createLogger,
   isTrustedFrontendOrigin,
-  getSession,
+  readSessionIdentity,
   projectAuthService,
   sessionCookieName,
   sessionId,
@@ -106,6 +106,8 @@ export interface AuthContext {
    * (inner#1548). Held in this process's memory only.
    */
   session: { token: string; id: string };
+  /** The original credential version; never replace it with a restored epoch. */
+  accountIdentity: AccountIdentity;
 }
 
 /**
@@ -262,8 +264,9 @@ export function createAuthHook({
       // Resolve the session through core's shared session store - the
       // same `{env}:session:{token}` key the API server writes, so the
       // collab + server views can never drift on key prefix.
-      const userId = await getSession(redis, token);
-      if (!userId) {
+      const accountIdentity = await readSessionIdentity(redis, token);
+      const userId = accountIdentity?.userId;
+      if (!accountIdentity || !userId) {
         logger.warn(
           { documentName, reason: "session_not_found" },
           "auth_rejected",
@@ -500,6 +503,7 @@ export function createAuthHook({
         seatCap,
         arrivedAtMs,
         session: { token, id: sessionId(token) },
+        accountIdentity,
       };
     } catch (err) {
       // The walks above log + throw on auth-policy rejections

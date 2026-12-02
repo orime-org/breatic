@@ -21,7 +21,7 @@ const CHECKER_PX = 6;
 export function checkerboardStyle(scale: number, from: { x: number; y: number }): React.CSSProperties {
   const cell = CHECKER_PX * scale;
   return {
-    backgroundImage: 'repeating-conic-gradient(var(--color-muted) 0 25%, var(--color-background) 0 50%)',
+    backgroundImage: 'repeating-conic-gradient(var(--color-checker-a) 0 25%, var(--color-checker-b) 0 50%)',
     backgroundSize: `${cell * 2}px ${cell * 2}px`,
     backgroundPosition: `${from.x}px ${from.y}px`,
   };

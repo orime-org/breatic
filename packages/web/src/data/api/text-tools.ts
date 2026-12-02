@@ -10,7 +10,8 @@
  * is a new run.
  */
 
-import type { TextToolLanguage, TextToolTone } from '@breatic/shared';
+import { captureException } from '@sentry/react';
+import { extractElementSchema, type ExtractItem, type SettingKind, type TextToolLanguage, type TextToolTone } from '@breatic/shared';
 
 import { readKeyFailure, type KeyFailure } from '@web/data/api/key-failure';
 import { apiGet } from '@web/data/api/request';
@@ -27,14 +28,22 @@ interface OnSelection {
 
 /** A request the server's contract reads, one shape per tool. */
 export type TextToolRequest =
-  | (OnSelection & { readonly tool: 'polish' | 'expand' | 'shorten' | 'storyboard' })
+  | (OnSelection & { readonly tool: 'polish' | 'expand' | 'shorten' })
   | (OnSelection & { readonly tool: 'translate'; readonly language: TextToolLanguage })
   | (OnSelection & { readonly tool: 'rewrite'; readonly style: TextToolTone })
-  | (OnSelection & { readonly tool: 'custom'; readonly instructions: string });
+  | (OnSelection & { readonly tool: 'custom'; readonly instructions: string })
+  | {
+    readonly tool: 'extract';
+    readonly project_id: string;
+    readonly kind: SettingKind;
+    /** The whole document as Markdown, its setting cards left out. */
+    readonly document: string;
+  };
 
 /** One frame of the stream, as the caller hears it. */
 export type TextStreamEvent =
   | { readonly type: 'text_delta'; readonly text: string }
+  | { readonly type: 'item'; readonly item: ExtractItem; readonly section: number }
   | { readonly type: 'done' }
   | { readonly type: 'error'; readonly message: string; readonly keyFailure?: KeyFailure };
 
@@ -60,9 +69,10 @@ interface StreamHandlers {
  * Reads one frame.
  * @param data - Its `data:` payload, JSON.
  * @param event - Its event name.
+ * @param kind - The kind an extract request asks for, whose schema an `item` frame is read with; null for the other tools.
  * @returns The event, or null for a frame this client does not know.
  */
-function parseFrame(data: string, event: string): TextStreamEvent | null {
+function parseFrame(data: string, event: string, kind: SettingKind | null): TextStreamEvent | null {
   let payload: Record<string, unknown>;
   try {
     payload = JSON.parse(data) as Record<string, unknown>;
@@ -70,6 +80,15 @@ function parseFrame(data: string, event: string): TextStreamEvent | null {
     return null;
   }
   if (event === 'text_delta') return typeof payload['text'] === 'string' ? { type: 'text_delta', text: payload['text'] } : null;
+  if (event === 'item' && kind !== null) {
+    const parsed = extractElementSchema(kind).safeParse(payload['item']);
+    // The section of a long document the item came from (design 17.6); 0 for a frame that names none.
+    const section = typeof payload['section'] === 'number' && Number.isInteger(payload['section']) ? payload['section'] : 0;
+    if (parsed.success) return { type: 'item', item: parsed.data as ExtractItem, section };
+    // The server checked the same schema, so this is a release mismatch; the one item is left out.
+    captureException(parsed.error, { tags: { area: 'document_extract_item' } });
+    return null;
+  }
   if (event === 'done') return { type: 'done' };
   if (event === 'error') {
     const keyFailure = readKeyFailure(payload);
@@ -91,9 +110,9 @@ export const textToolsApi = {
     return sseStream<TextStreamEvent>({
       url: '/mini-tools/text',
       body,
-      parseEvent: parseFrame,
+      parseEvent: (data, event) => parseFrame(data, event, body.tool === 'extract' ? body.kind : null),
       onEvent: (event) => {
-        if (event.type !== 'text_delta') ended = true;
+        if (event.type !== 'text_delta' && event.type !== 'item') ended = true;
         onEvent(event);
       },
       // A stream that closes with neither `done` nor `error` did not finish,

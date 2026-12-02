@@ -75,7 +75,7 @@ const sealedText = (label: string): string => `v1:t1:${label}:${crypto.randomUUI
  * @returns The saved row's id.
  */
 async function save(userId: string, upstream: string, ciphertext = sealedText(upstream)): Promise<string> {
-  const saved = await accountProviderKeysRepo.saveKey({ userId, upstream, ciphertext, displayHint: "sk-or-…a1B2" });
+  const saved = await accountProviderKeysRepo.saveKey({ userId, upstream, ciphertext, displayHint: "…a1B2" });
   return saved.id;
 }
 
@@ -96,9 +96,9 @@ describe("account_provider_keys", () => {
   it("saves a key and answers it without its sealed text", async () => {
     const userId = await seedUser();
     const ciphertext = sealedText("first");
-    const saved = await accountProviderKeysRepo.saveKey({ userId, upstream: "openrouter", ciphertext, displayHint: "sk-or-…a1B2" });
+    const saved = await accountProviderKeysRepo.saveKey({ userId, upstream: "openrouter", ciphertext, displayHint: "…a1B2" });
 
-    expect(saved).toMatchObject({ userId, upstream: "openrouter", displayHint: "sk-or-…a1B2" });
+    expect(saved).toMatchObject({ userId, upstream: "openrouter", displayHint: "…a1B2" });
     expect(saved).not.toHaveProperty("ciphertext");
     expect(JSON.stringify(saved)).not.toContain(ciphertext);
 

@@ -11,7 +11,6 @@ import { expectNoA11yViolations } from '@web/test-utils/a11y';
 
 const project: RecentItem = {
   id: 'id-1',
-  kind: 'project',
   slug: 'cyberpunk-alley',
   name: 'Cyberpunk Alley',
   thumbnailUrl: null,
@@ -75,19 +74,6 @@ describe('RecentCard', () => {
     expect(screen.getByRole('link')).toHaveAttribute(
       'href',
       '/project/cyberpunk-alley-id-1',
-    );
-  });
-
-  it('links a collection to /collection/{slug}-{uuid}', () => {
-    setup({
-      ...project,
-      kind: 'collection',
-      slug: 'reference-moodboard',
-      id: 'id-2',
-    });
-    expect(screen.getByRole('link')).toHaveAttribute(
-      'href',
-      '/collection/reference-moodboard-id-2',
     );
   });
 

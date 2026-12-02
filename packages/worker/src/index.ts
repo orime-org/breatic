@@ -15,6 +15,7 @@ import { exitProcess, initSentry } from "@worker/sentry.js";
 import {
   env,
   initLogger,
+  isIgnoredRejection,
   loadLocales,
   createWorker,
   createQueue,
@@ -70,6 +71,24 @@ import {
 const monitoring = initSentry();
 
 initLogger("worker");
+
+// Last-resort process handlers, as collab registers them: a crash is logged
+// through the logger, which redacts secrets, and then ends the process for a
+// clean restart. Left to Node or the SDK, the raw error (a query's
+// parameters, a Redis command's arguments) would be printed to stderr as
+// itself (inner#2244).
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "uncaught_exception");
+  void exitProcess(1);
+});
+process.on("unhandledRejection", (reason) => {
+  if (isIgnoredRejection(reason)) {
+    logger.warn({ err: reason }, "unhandled_rejection_ignored");
+    return;
+  }
+  logger.fatal({ err: reason }, "unhandled_rejection");
+  void exitProcess(1);
+});
 onDatabaseWaitTimeout((event) => logger.error(event, "db_wait_timeout"));
 if (monitoring === "invalid_dsn") logger.error({}, "sentry_dsn_invalid");
 const analytics = initServerAnalytics({
@@ -164,6 +183,8 @@ import {
   WORKER_QUEUES,
   removeRetiredSchedulers,
 } from "@worker/queues.js";
+import { runProviderSync } from "@worker/handlers/provider-sync.js";
+import { PROVIDER_SYNC_QUEUE, type ProviderSyncJobData } from "@worker/handlers/provider-sync-wait.js";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-sweep.js";
@@ -360,6 +381,14 @@ export async function startWorker(): Promise<void> {
   // activity row whatever ran, and none of those belong to a pasted link.
   // A pickup creates or reads the ft_ instance under the key and sleeps, so a
   // pickup that runs again meets the same instance.
+  // One synchronous upstream call of a media run, made while its tasks job waits on it holding no place (inner#2160).
+  // A job that fails is read by its tasks job as a send with no answer.
+  const providerSync = createWorker<ProviderSyncJobData>(PROVIDER_SYNC_QUEUE, (job) => runProviderSync(job));
+
+  providerSync.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id, taskId: job?.data.taskId }, "provider_sync_job_failed");
+  });
+
   const urlIngest = createWorker<UrlIngestJobData>("url-ingest", runUrlIngest);
 
   urlIngest.on("failed", (job, err) => {
@@ -619,6 +648,7 @@ export async function startWorker(): Promise<void> {
       drains: [
         () => completionPull.stop(),
         () => worker.close(),
+        () => providerSync.close(),
         () => miniToolSettlement.close(),
         () => timelineWorker.close(),
         () => timelineSweep.close(),

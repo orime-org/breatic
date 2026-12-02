@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   sendBytesToIngest: vi.fn(),
   startFetchAtIngest: vi.fn(),
   startUploadFinishAtIngest: vi.fn(),
+  resolveOwnerStudioId: vi.fn(),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -49,13 +50,15 @@ vi.mock("@domain/asset/upload-grant.service.js", () => ({ issueUploadGrant: h.is
 vi.mock("@domain/asset/upload-grant.repo.js", () => ({ findGrantByKey: h.findGrantByKey }));
 vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveInStudio: h.findLiveInStudio, findCoverUrlOf: h.findCoverUrlOf }));
 vi.mock("@domain/asset/asset.service.js", () => ({
-  instanceRunFor: (key: string) => ({ coverKey: `${key}.cover.png`, limits: { uprightJpegQuality: 90, uprightMaxBytes: 1 }, retentionMs: 86_400_000 }),
+  instanceRunFor: (key: string) => ({ coverKey: `${key}.cover.png`, limits: { uprightJpegQuality: 90, uprightMaxBytes: 1 }, retentionMs: 86_400_000, budgetMs: 7_200_000 }),
+  resolveOwnerStudioId: h.resolveOwnerStudioId,
 }));
 vi.mock("@domain/asset/upload-ticket.service.js", () => ({
   signTicketFor: h.signTicketFor,
   openSignedUpload: h.openSignedUpload,
 }));
 
+import * as aigcOutputs from "@domain/asset/aigc-outputs.service.js";
 import {
   aigcOutputState,
   openAigcOutputs,
@@ -218,5 +221,82 @@ describe("handing an output to storage", () => {
       waiter: STORE.waiter,
       coverKey: "out/1.png.cover.png",
     }));
+  });
+});
+
+// inner#2048 (ingest completion design 4.15): a planned tool's model step hands its returned link to an ft_ that names the
+// step it lands on (`stepOutput`). A removal's product is staged on its generate step under the grant opened before the
+// send (`staged`); an intermediate object (an erase result, a VACE window, a SAM3 RLE) lands on its derived key with no
+// grant (`derived`), under a ticket signed for the project's owner studio and the run's user.
+describe("handing a model step's output to storage", () => {
+  const TASK = "50000000-0000-4000-8000-000000000001";
+  const STEP = "60000000-0000-4000-8000-000000000001";
+  const WAITER = { queue: "tasks", jobId: TASK };
+
+  it("creates a removal's ft_ under its grant's ticket, carrying the staged step it lands on", async () => {
+    h.findGrantByKey.mockResolvedValue({ ...GRANT, storageKey: "video/out/REMOVE_BG.webm" });
+    const stepOutput = { kind: "staged", taskId: TASK, stepId: STEP } as const;
+
+    await startAigcOutputFetch({ storageKey: "video/out/REMOVE_BG.webm", contentType: "video/webm", waiter: WAITER, deadlineAt: RUN.deadlineAt, stepOutput },
+      "https://vendor.example/removed.webm");
+
+    expect(h.signTicketFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ storageKey: "video/out/REMOVE_BG.webm", studioId: "s1", userId: "u1", contentType: "video/webm" }));
+    expect(h.startFetchAtIngest).toHaveBeenCalledExactlyOnceWith("https://ingest.test", "secret", expect.objectContaining({
+      storageKey: "video/out/REMOVE_BG.webm", ticket: "signed", url: "https://vendor.example/removed.webm", waiter: WAITER, deadlineAt: RUN.deadlineAt,
+      coverKey: "video/out/REMOVE_BG.webm.cover.png", stepOutput,
+    }));
+  });
+
+  it("sends no stepOutput for a generation's output", async () => {
+    h.findGrantByKey.mockResolvedValue(GRANT);
+
+    await startAigcOutputFetch({ storageKey: "out/1.png", contentType: "image/png", waiter: WAITER, deadlineAt: RUN.deadlineAt }, "https://vendor.example/out.png");
+
+    expect(h.startFetchAtIngest.mock.calls[0]![2]).not.toHaveProperty("stepOutput");
+  });
+
+  /** What `startDerivedOutputFetch` takes: the derived key, its type, the run and the step it lands on. */
+  type DerivedFetch = (store: { storageKey: string; contentType: string; projectId: string; userId: string; deadlineAt: number;
+    waiter: { queue: string; jobId: string }; stepOutput: { kind: "derived"; taskId: string; stepId: string } }, url: string) => Promise<void>;
+
+  /**
+   * The function under test, read by name so this file compiles before it exists.
+   * @returns It.
+   */
+  function derivedFetch(): DerivedFetch {
+    const found = (aigcOutputs as unknown as Record<string, unknown>).startDerivedOutputFetch;
+    expect(found, "startDerivedOutputFetch is exported from aigc-outputs.service").toBeTypeOf("function");
+    return found as DerivedFetch;
+  }
+
+  const KEY = `generate:0:${STEP}`;
+  const DERIVED = { storageKey: KEY, contentType: "video/mp4", projectId: "p1", userId: "u-run", deadlineAt: RUN.deadlineAt, waiter: WAITER,
+    stepOutput: { kind: "derived" as const, taskId: TASK, stepId: STEP } };
+
+  it("signs a derived pull's ticket without a grant: the derived key, the project's owner studio, the run's user, the step's type", async () => {
+    h.resolveOwnerStudioId.mockResolvedValue("owner-studio");
+
+    await derivedFetch()(DERIVED, "https://vendor.example/erased.mp4");
+
+    expect(h.findGrantByKey).not.toHaveBeenCalled();
+    expect(h.resolveOwnerStudioId).toHaveBeenCalledExactlyOnceWith("p1");
+    expect(h.signTicketFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      storageKey: KEY, studioId: "owner-studio", userId: "u-run", declaredSize: 2_147_483_648, contentType: "video/mp4", deadlineAt: RUN.deadlineAt,
+    }));
+    expect(h.signTicketFor.mock.calls[0]![0]).not.toHaveProperty("typeFromSource");
+  });
+
+  it("creates the derived ft_ with the step it lands on and the job it wakes, with no cover and no upright limits", async () => {
+    h.resolveOwnerStudioId.mockResolvedValue("owner-studio");
+
+    await derivedFetch()({ ...DERIVED, contentType: "text/plain" }, "https://vendor.example/track.rle.json");
+
+    expect(h.startFetchAtIngest).toHaveBeenCalledExactlyOnceWith("https://ingest.test", "secret", expect.objectContaining({
+      storageKey: KEY, ticket: "signed", url: "https://vendor.example/track.rle.json", deadlineAt: RUN.deadlineAt, waiter: WAITER,
+      stepOutput: DERIVED.stepOutput, budgetMs: 7_200_000, retentionMs: 86_400_000,
+    }));
+    const sent = h.startFetchAtIngest.mock.calls[0]![2] as Record<string, unknown>;
+    expect(sent).not.toHaveProperty("coverKey");
+    expect(sent).not.toHaveProperty("limits");
   });
 });

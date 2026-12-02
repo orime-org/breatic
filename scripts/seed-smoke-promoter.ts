@@ -19,6 +19,7 @@
 
 import { randomUUID } from "node:crypto";
 import { text } from "node:stream/consumers";
+import { redactErrorText } from "../packages/shared/dist/index.js";
 
 await import("../packages/server/src/bootstrap-config.js");
 const core = await import("../packages/core/dist/index.js");
@@ -59,6 +60,6 @@ try {
   if (body.status !== "applied") throw new Error(`approval refused: ${body.code ?? approved.status}`);
   console.log(JSON.stringify({ code: body.referralCode }));
 } catch (err) {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(redactErrorText(err));
   process.exitCode = 1;
 }

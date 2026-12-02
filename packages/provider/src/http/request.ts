@@ -10,7 +10,7 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { Aborted, BodyTooLarge, HttpStatus, NoAnswer, NotSent } from "@provider/http/errors.js";
+import { Aborted, BodyTooLarge, HttpStatus, NoAnswer, NotSent, snippetOf } from "@provider/http/errors.js";
 
 /** One outgoing request. */
 export interface OutgoingRequest {
@@ -432,7 +432,12 @@ export async function fetchJson(request: OutgoingRequest, options: ReadOptions):
   if (!isSuccess(response.status)) {
     throw new HttpStatus(request.url, response.status, text);
   }
-  return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    // V8 quotes the start of the body, which the application stores as text.
+    throw new SyntaxError(snippetOf((error as Error).message));
+  }
 }
 
 /** Where a copy of each answer aiSdkFetch hands back goes, inside a `tapAnswers` scope. */

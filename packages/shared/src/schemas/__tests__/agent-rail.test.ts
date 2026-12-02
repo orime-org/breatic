@@ -271,9 +271,13 @@ describe("chatConversationsQuerySchema, paging by position in the user's order",
 });
 
 describe("chatAgentStatusAnswerSchema", () => {
-  it("carries the three groups of conversation ids", () => {
-    const answer = { running_ids: [projectId], awaiting_ids: [], unread_ids: [otherId] };
+  it("carries the three groups of conversation ids and the turns paused at a read", () => {
+    const answer = { running_ids: [projectId], awaiting_ids: [otherId], unread_ids: [], awaiting_read_ids: [otherId] };
     expect(chatAgentStatusAnswerSchema.parse(answer)).toEqual(answer);
+  });
+
+  it("requires the turns paused at a read, which the page answers from (inner#2258)", () => {
+    expect(chatAgentStatusAnswerSchema.safeParse({ running_ids: [], awaiting_ids: [], unread_ids: [] }).success).toBe(false);
   });
 
   it("refuses an answer missing a group", () => {

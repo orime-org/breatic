@@ -32,6 +32,8 @@ import {
 import { materialCount } from "@domain/model-catalog/material-count.js";
 import { getModeConfig } from "@domain/model-catalog/mode-config.js";
 import { getModelCatalog } from "@domain/model-catalog/model-catalog.js";
+import { provider } from "@domain/provider/instance.js";
+import type { InputLimit } from "@breatic/provider";
 
 /** What one mode is called and what it does, as the agent reads it. */
 export interface ModeInfo {
@@ -198,6 +200,8 @@ export interface ModelInfo {
    * here are indistinguishable to a user choosing on script length.
    */
   maxInputChars?: number;
+  /** The limits its vendor puts on a run, held on every upstream that serves it. */
+  inputLimits?: InputLimit[];
   /**
    * Whether it consumes the text the user writes.
    *
@@ -610,6 +614,7 @@ function modelsIn(
       );
       const storyboard = storyboardSpec(entry.params, mode);
       const configured = entry.availability.upstreams.some((u) => u.configured);
+      const vendorLimits = provider().inputLimits(entry.name);
       return {
       name: entry.name,
       ...(configured ? {} : { missingKeys: entry.availability.upstreams.map((u) => u.envVar) }),
@@ -624,6 +629,7 @@ function modelsIn(
       ...(entry.max_input_chars !== undefined
         ? { maxInputChars: entry.max_input_chars }
         : {}),
+      ...(vendorLimits.length > 0 ? { inputLimits: vendorLimits } : {}),
       takesPrompt: entry.takes_prompt,
       // A condition on a setting this mode does not have never holds back the
       // prompt here (`promptTaken` reads the mode's own params).

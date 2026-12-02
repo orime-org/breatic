@@ -19,11 +19,13 @@
  * were being answered "your input is invalid", to a user who had typed
  * nothing wrong, with the log line dropped.
  *
- * So the rule is provenance, not type. Two exceptions reach here already
- * carrying the fact that a client caused them:
+ * So the rule is provenance, not a generic parser type. These exceptions
+ * reach here already carrying the fact that the caller was refused:
  *
  *   AppError        thrown by our own service and route layer, including the
  *                   ValidationError that `validate` raises for a bad field
+ *   AccountAccessError  emitted only by the account authority kernel, carrying
+ *                       a stable refusal code without administrator details
  *   HTTPException   thrown by hono when it cannot read the request body
  *
  * A library's own wording never reaches the wire — it is hardcoded English
@@ -36,6 +38,7 @@ import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { REQUEST_SHAPE_REASON, t } from "@breatic/shared";
 import { AppError, SpendCapReachedError, TooManyRequestsError } from "@core/app-errors.js";
+import { AccountAccessError } from "@core/auth/account-access.js";
 import { RequestShapeError, UnstorableTextError } from "@core/http/validate.js";
 
 /** What the error handler tells its service to log; core itself never logs. */
@@ -58,6 +61,10 @@ export function createErrorHandler(deps: { report: (event: ErrorHandlerEvent) =>
    * @returns A structured JSON response: the status + message for {@link AppError}, or a 500 for unknown errors.
    */
   const errorHandler: ErrorHandler = (err, c) => {
+    if (err instanceof AccountAccessError) {
+      deps.report({ kind: "auth_rejected", status: 401, name: err.name, path: c.req.path });
+      return c.json({ error: { code: 401, reason: err.code, message: t(`server.auth.${err.code}`) } }, 401);
+    }
     if (err instanceof AppError) {
       // Auth-class client errors (401 Unauthorized / 403 Forbidden) are
       // security-relevant rejections — surface them as structured warns

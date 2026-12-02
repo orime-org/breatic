@@ -35,6 +35,8 @@ import {
   WEB_FETCH as REAL_WEB_FETCH,
 } from "../../../../domain/src/agent/tools/tool-names.js";
 import { STOPPED_BY_USER as REAL_STOPPED_BY_USER } from "../../../../domain/src/agent/tools/failure.js";
+// The shape a stored reply keeps a read document in, which the history replay parses with.
+import { readDocumentSchema as REAL_READ_DOCUMENT_SCHEMA } from "../../../../domain/src/agent/tools/read-document.js";
 // Pure rules about an address a caller hands over, which the routes read off
 // the barrel since they moved there (inner#1315); real, so a route checks an
 // address the way it does in production.
@@ -524,6 +526,11 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     sendMail: mocks.sendMail,
     setSession: vi.fn(),
     getSession: vi.fn(),
+    // Unit route fixtures share one admitted identity; real PG suites verify
+    // its account version, actor lock and consumer registry independently.
+    readSessionIdentity: vi.fn(async () => ({ userId: "user-1", accessVersion: 0 })),
+    registerAccountConsumer: vi.fn(async () => ({ isActive: () => true, release: async () => {} })),
+    withActorAdmission: vi.fn(async <T>(userId: string, callback: (tx: typeof mocks.activityTransaction, identity: { userId: string; accessVersion: number }) => Promise<T>, expectedVersion = 0): Promise<T> => callback(mocks.activityTransaction, { userId, accessVersion: expectedVersion })),
     // Fixtures across this suite build cookie headers with the bare name;
     // the per-deployment suffix is covered by session-store's own test.
     sessionCookieName: () => "breatic_session",
@@ -635,6 +642,8 @@ export const domainMock = async () => ({
   // Plain functions, so a suite's `vi.resetAllMocks` leaves them answering.
   resolveKeys: async () => ({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null }),
   keysById: async () => null,
+  // The real key helpers a run's admission reads (moved to domain, inner#2048 §12.4); they import types only.
+  ...(await import("../../../../domain/src/provider/run-keys.js")),
   runCallsLlm: () => false,
   runDescribesInput: () => false,
   // The same shape as the real one: every tool in the set gets the recorder.
@@ -660,6 +669,7 @@ export const domainMock = async () => ({
   emitNodeTaskCounts: mocks.emitNodeTaskCounts,
   nodeTaskService: mocks.nodeTaskService,
   taskService: mocks.taskService,
+  runningSlotService: { withPendingTask: vi.fn(async <T>(_taskId: string, callback: () => Promise<T>): Promise<T | null> => callback()) },
   taskRepo: mocks.taskRepo,
   UNDERSTAND_PINS: REAL_UNDERSTAND_PINS,
   creditLotService: mocks.creditLotService,
@@ -711,6 +721,7 @@ export const domainMock = async () => ({
   GET_GENERATION_TEMPLATE: REAL_GET_GENERATION_TEMPLATE,
   // Read by the turn when it hands the document proposal the open document (inner#1509).
   PROPOSE_DOCUMENT_EDIT: REAL_PROPOSE_DOCUMENT_EDIT,
+  readDocumentSchema: REAL_READ_DOCUMENT_SCHEMA,
   // Read by the turn when it hands the 3D generation proposal the project (inner#1691).
   PROPOSE_SCENE_GENERATION: REAL_PROPOSE_SCENE_GENERATION,
   // Read by the turn when it hands the save its context (inner#1315).

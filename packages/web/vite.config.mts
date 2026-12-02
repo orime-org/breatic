@@ -223,7 +223,7 @@ export default defineConfig(({ command, mode }) => {
             }
             // Shared overlay code and icons stay independent of the route that opens them.
             if (/[\\/]src[\\/]lib[\\/]overlay-focus\.ts$/.test(id)
-              || /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](upload|triangle-alert|folder-open)\.m?js$/.test(id)) {
+              || /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](upload|triangle-alert|folder-open|lock)\.m?js$/.test(id)) {
               return 'overlay-shared';
             }
             // The switch is drawn by the project page and by the lazy 3D inspector alike.

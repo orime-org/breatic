@@ -38,6 +38,7 @@ import {
 } from '@tiptap/pm/tables';
 import { ReplaceStep, type Step } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { ySyncPluginKey } from 'y-prosemirror';
 
 import { createRoot, type Root } from 'react-dom/client';
 
@@ -83,6 +84,29 @@ const TABLE_ROLES: Readonly<Record<string, string>> = {
 export function isTableCell(node: PMNode): boolean {
   const role = node.type.spec['tableRole'];
   return role === 'cell' || role === 'header_cell';
+}
+
+/**
+ * Whether a node is a setting card (inner#2142 design 4.1): a table whose
+ * `settingKind` is set. Every entry that changes a table's structure (row and
+ * column handles, the cell menu, merging, fullscreen, column widths) asks this
+ * and is not offered on a card; the structure itself is held by
+ * `holdSettingCards`, whatever entry a change comes through.
+ * @param node - The node.
+ * @returns True for a card.
+ */
+export function isSettingCard(node: PMNode): boolean {
+  return node.type.name === DOC_TABLE && typeof node.attrs['settingKind'] === 'string' && node.attrs['settingKind'] !== '';
+}
+
+/**
+ * The setting card around a position.
+ * @param $pos - The position.
+ * @returns The card, or null outside any.
+ */
+export function settingCardAround($pos: ResolvedPos): TableAt | null {
+  const table = tableAround($pos);
+  return table !== null && isSettingCard(table.node) ? table : null;
 }
 
 /**
@@ -144,6 +168,8 @@ export function blockInTableCell(doc: PMNode, blockId: string): boolean {
 /** A cell's props. */
 interface CellProps {
   readonly backgroundColor?: string;
+  /** A setting card's field, empty in an ordinary table (inner#2142). */
+  readonly field?: string;
   readonly colspan?: number;
   readonly rowspan?: number;
   readonly colwidth?: readonly (number | null)[] | null;
@@ -151,6 +177,7 @@ interface CellProps {
 
 /** The parts of a table block the frame reads. */
 interface TableBlockLike {
+  readonly props?: { readonly settingKind?: string };
   readonly children: readonly { readonly children: readonly { readonly props: CellProps }[] }[];
 }
 
@@ -480,6 +507,79 @@ const holdTableRepairs = new Plugin({
 });
 
 /**
+ * A setting card's structure: its rows, each cell's spans and field.
+ * @param card - The card.
+ * @returns The structure as one string.
+ */
+function cardShape(card: PMNode): string {
+  const rows: string[] = [];
+  card.forEach((row) => {
+    const cells: string[] = [];
+    row.forEach((cell) => cells.push(`${String(cell.attrs['field'])}:${String(cell.attrs['colspan'])}x${String(cell.attrs['rowspan'])}`));
+    rows.push(cells.join(','));
+  });
+  return rows.join('|');
+}
+
+/**
+ * Every setting card in a document by its block id, with its structure.
+ * @param doc - The document.
+ * @returns The structures by block id.
+ */
+function cardShapes(doc: PMNode): Map<string, string> {
+  const shapes = new Map<string, string>();
+  doc.descendants((node) => {
+    if (node.type.name !== DOC_TABLE) return true;
+    if (isSettingCard(node) && typeof node.attrs['id'] === 'string') shapes.set(node.attrs['id'], cardShape(node));
+    return false;
+  });
+  return shapes;
+}
+
+/**
+ * Holds every setting card's structure (inner#2142 design 4.3): a local
+ * transaction after which a card that was there before has other rows, other
+ * spans or other fields does not apply, whatever entry it came through.
+ * Removing a card, adding one and editing what a field holds go through. A
+ * collaborator's change passes: it was held by this same plugin where it was
+ * made, and dropping a change from Yjs would leave this editor apart from the
+ * document (the same pass the Space size gate gives it).
+ */
+const holdSettingCards = new Plugin({
+  key: new PluginKey('doc-setting-card-structure'),
+  filterTransaction: (tr) => {
+    if (!tr.docChanged || tr.getMeta(ySyncPluginKey) !== undefined) return true;
+    const before = cardShapes(tr.before);
+    if (before.size === 0) return true;
+    const after = cardShapes(tr.doc);
+    for (const [id, shape] of before) {
+      const now = after.get(id);
+      if (now !== undefined && now !== shape) return false;
+    }
+    return true;
+  },
+});
+
+/**
+ * Keeps column resizing off a setting card (inner#2142 design 4.3): a pointer
+ * moving over a card is taken here, ahead of `columnResizing`, which reads the
+ * column line under the pointer on a move and starts a drag only from one.
+ */
+const holdCardColumns = new Plugin({
+  key: new PluginKey('doc-setting-card-columns'),
+  props: {
+    handleDOMEvents: {
+      mousemove: (view, event) => {
+        const target = event.target instanceof Element ? event.target.closest('table') : null;
+        if (target === null || !view.dom.contains(target)) return false;
+        const at = view.posAtDOM(target, 0);
+        return settingCardAround(view.state.doc.resolve(Math.min(at, view.state.doc.content.size))) !== null;
+      },
+    },
+  },
+});
+
+/**
  * Evens a short table before the table plugin pastes cells into it
  * (`insertCells`, which writes the grid): pasting cells is a command on the
  * table, as merging is.
@@ -505,7 +605,7 @@ const squareBeforeCellPaste = new Plugin({
 export function columnCellOf(map: TableMap, table: PMNode, col: number): number {
   let first = 0;
   for (let row = 0; row < map.height; row += 1) {
-    const rel = map.map[row * map.width + col]!;
+    const rel = map.map[row * map.width + col];
     if (rel === 0) continue;
     if (Number(table.nodeAt(rel)!.attrs['colspan'] ?? 1) === 1) return rel;
     if (first === 0) first = rel;
@@ -597,7 +697,7 @@ export function squareTable(tr: Transaction, tablePos: number): void {
   const { nodes } = tr.doc.type.schema;
   // The last first, so each insertion leaves the offsets before it standing.
   for (const missing of missingCellsOf(table).reverse()) {
-    const type = nodes[missing.header ? DOC_TABLE_HEADER : DOC_TABLE_CELL]!;
+    const type = nodes[missing.header ? DOC_TABLE_HEADER : DOC_TABLE_CELL];
     tr.insert(tablePos + 1 + missing.at, type.createAndFill()!);
   }
   repairOf(tr.doc, tablePos)?.steps.forEach((step) => tr.step(step));
@@ -660,6 +760,7 @@ const missingCells: Plugin<DecorationSet> = new Plugin<DecorationSet>({
 const DocTableEditing = Extension.create({
   name: 'docTableEditing',
   addProseMirrorPlugins: () => [
+    holdCardColumns,
     columnResizing({
       handleWidth: COLUMN_RESIZE_ZONE,
       cellMinWidth: CELL_MIN_WIDTH,
@@ -667,6 +768,7 @@ const DocTableEditing = Extension.create({
       View: null,
     }),
     unfoldCellTables,
+    holdSettingCards,
     squareBeforeCellPaste,
     tableEditing(),
     holdTableRepairs,
@@ -682,6 +784,10 @@ const DocTableEditing = Extension.create({
 /** The cell props both cell kinds carry. */
 const CELL_PROP_SCHEMA = {
   backgroundColor: { default: 'default' as const },
+  // A setting card's cell (inner#2142 design 4.1); empty in an ordinary table.
+  field: { default: '' },
+  suggestion: { default: '' },
+  suggestionBasis: { default: '' },
   colspan: { default: 1 as const },
   rowspan: { default: 1 as const },
   // Null is what a cell without a stored width holds, the same value the node
@@ -717,6 +823,33 @@ const COLWIDTH_ATTRIBUTE = {
   renderHTML: (attributes: { colwidth?: readonly (number | null)[] | null }): Record<string, string> =>
     Array.isArray(attributes.colwidth) ? { 'data-colwidth': attributes.colwidth.join(',') } : {},
 };
+
+/**
+ * A part of a setting card drawn outside its editable content.
+ * @param part - Which part.
+ * @returns Its empty element, for `DocumentSettingCards` to draw in.
+ */
+function chromeSlot(part: 'card-head' | 'card-foot' | 'cell-head' | 'cell-foot'): HTMLElement {
+  const element = document.createElement('div');
+  element.contentEditable = 'false';
+  element.dataset['cardSlot'] = part;
+  return element;
+}
+
+/**
+ * Lays a setting card's field cell out as its name and marks, its content and
+ * its suggestion.
+ * @param cell - The cell's element.
+ * @param field - Its field.
+ * @returns The element its content goes in.
+ */
+function cardCellSlots(cell: HTMLElement, field: string): HTMLElement {
+  cell.dataset['cardField'] = field;
+  const content = document.createElement('div');
+  content.className = 'doc-card-field-content';
+  cell.append(chromeSlot('cell-head'), content, chromeSlot('cell-foot'));
+  return content;
+}
 
 /**
  * Reads an integer attribute of at least 1, as a span is written.
@@ -760,10 +893,16 @@ function cellSpec(type: typeof DOC_TABLE_CELL | typeof DOC_TABLE_HEADER, tag: 't
       renderFrame: (block: { props: CellProps }) => {
         const cell = document.createElement(tag);
         applySpans(cell, block.props);
+        const field = block.props.field ?? '';
+        // A setting card's field (inner#2142 design 4.2) draws its name and
+        // marks above its content and its suggestion below, out of the
+        // editable content; `DocumentSettingCards` draws them in.
+        const slot = field === '' ? cell : cardCellSlots(cell, field);
         return {
           dom: cell,
-          slot: cell,
+          slot,
           update: (next: { props: CellProps }): boolean => {
+            if ((next.props.field ?? '') !== field) return false;
             applySpans(cell, next.props);
             return true;
           },
@@ -799,6 +938,12 @@ export function docTableSpecs(): DocTableSpecs {
       propSchema: {
         quoted: { default: false },
         textColor: { default: 'default' as const },
+        // A setting card (inner#2142 design 4.1); empty in an ordinary table.
+        settingKind: { default: '' },
+        styleName: { default: '' },
+        styleText: { default: '' },
+        sourceSpaceId: { default: '' },
+        scenes: { default: '' },
       },
       content: 'none',
       layoutOnly: true,
@@ -819,12 +964,21 @@ export function docTableSpecs(): DocTableSpecs {
         dom.className = 'doc-table';
         const host = document.createElement('div');
         host.className = 'doc-table-scroller';
-        dom.appendChild(host);
+        const kind = block.props?.settingKind ?? '';
+        // A setting card draws its header above the table and its style and
+        // prompt below (inner#2142 design 4.2); `DocumentSettingCards` draws them in.
+        if (kind !== '') {
+          dom.dataset['settingCard'] = kind;
+          dom.append(chromeSlot('card-head'), host, chromeSlot('card-foot'));
+        } else {
+          dom.appendChild(host);
+        }
         const root = mountScroller(host, element);
         return {
           dom,
           slot: body,
           update: (next: TableBlockLike): boolean => {
+            if ((next.props?.settingKind ?? '') !== kind) return false;
             drawColumns(colgroup, element, next);
             return true;
           },

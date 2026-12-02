@@ -16,7 +16,7 @@ import * as userRepo from "@server/modules/auth/user.repo.js";
 import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError, type DbTx } from "@breatic/core";
-import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
+import { ASK_USER, REQUEST_SPACE_CONTENT, type ReadDocument } from "@breatic/domain";
 import type {
   AgentModelChoice,
   AgentRole,
@@ -26,11 +26,13 @@ import type {
   ChatAgentStatusAnswer,
   ConversationEntity,
   MessageData,
+  SharedSpace,
   SpaceRequestAnswer,
+  SpaceRequestInput,
 } from "@breatic/shared";
-import { askResultForModel, cardOutputOf, type SpaceRequestResult } from "@server/agent/ask-result.js";
+import { askResultForModel, cardOutputOf, spacesForModel, type SpaceRequestResult } from "@server/agent/ask-result.js";
 import { chatQueue } from "@server/modules/chat-queue/chat-queue.service.js";
-import { runningConversationIds } from "@server/modules/conversation/running-turns.service.js";
+import { awaitingReadConversationIds, runningConversationIds } from "@server/modules/conversation/running-turns.service.js";
 
 /**
  * Validate that a conversation exists and belongs to the given user.
@@ -401,17 +403,22 @@ export async function move(conversationId: string, userId: string, projectId: st
 
 /**
  * The status each of the caller's Agents in a project shows on the rail
- * (inner#2250 design 7, 10.3): a turn running, a card waiting for the
- * user's answer, or a turn answered since the user last looked. One
- * conversation is in one group at most, in that order of precedence.
+ * (inner#2250 design 7, 10.3): a turn running, a turn waiting for the user,
+ * or a turn answered since the user last looked. One conversation is in one
+ * group at most, in that order of precedence. A turn paused at a read of
+ * Spaces waits for the user to be on a page that reads them, so it is in the
+ * waiting group; it is also listed apart, for that page to answer
+ * (inner#2258).
  * @param userId - The signed-in user; only their own conversations are read
  * @param projectId - The project
- * @returns The three groups
+ * @returns The three groups, and the turns paused at a read
  * @throws {Error} When Redis or the database cannot be read
  */
 export async function agentStatuses(userId: string, projectId: string): Promise<ChatAgentStatusAnswer> {
-  const [running, marks] = await Promise.all([
-    runningConversationIds({ userId, projectId }),
+  const scope = { userId, projectId };
+  const [running, readPaused, marks] = await Promise.all([
+    runningConversationIds(scope),
+    awaitingReadConversationIds(scope),
     conversationRepo.readMarks(userId, projectId),
   ]);
   const runningSet = new Set(running);
@@ -420,6 +427,7 @@ export async function agentStatuses(userId: string, projectId: string): Promise<
     running_ids: running,
     awaiting_ids: [...awaiting],
     unread_ids: marks.filter((m) => m.unread && !runningSet.has(m.id) && !awaiting.has(m.id)).map((m) => m.id),
+    awaiting_read_ids: readPaused,
   };
 }
 
@@ -649,12 +657,35 @@ export async function answerAsk(
 }
 
 /**
- * Take the user's answer to the request to read Spaces the agent is waiting
+ * The documents a read showed, as a document proposal is checked against
+ * them: each read document with its blocks, numbered from the range's start,
+ * and how many blocks the whole document has when the page said so.
+ * @param spaces - The Spaces as the page read them.
+ * @param asked - The request they answer.
+ * @returns The documents.
+ */
+function readDocumentsInAnswer(spaces: readonly SharedSpace[], asked: SpaceRequestInput): ReadDocument[] {
+  return spaces.flatMap((space): ReadDocument[] => {
+    if (space.state !== "read" || space.kind !== "document" || space.blocks === undefined) return [];
+    const from = asked.spaces.find((one) => one.id === space.id)?.blocks?.from ?? 1;
+    return [{
+      spaceId: space.id,
+      spaceName: space.name,
+      blocks: space.blocks,
+      ...(from > 1 ? { first: from } : {}),
+      ...(space.blocks_total === undefined ? {} : { blocksTotal: space.blocks_total }),
+    }];
+  });
+}
+
+/**
+ * Take the page's answer to the request to read Spaces the agent is waiting
  * on (inner#1552), once.
  *
  * Held to the request as it was made, and settled only while the call still
- * waits, as `answerAsk` is. The card keeps a summary per Space; the full
- * result, content included, goes only to the model's copy.
+ * waits, as `answerAsk` is. The stored part keeps a summary per Space; the
+ * content goes only to the model's copy, and a read document's blocks are
+ * kept beside that copy for a document proposal (inner#2258).
  * @param conversationId - The conversation, already checked writable by the caller.
  * @param answer - What the browser sent.
  * @param actor - Trusted account and Project admitting this answer.
@@ -672,8 +703,12 @@ export async function answerSpaceRequest(
     if (!asked.success) return { reason: "The call is not a request to read Spaces." };
     const reason = spaceAnswerMismatch(asked.data, answer);
     if (reason !== null) return { reason };
-    const result: SpaceRequestResult = answer.decision === "shared" ? { spaces: answer.spaces } : { declined: true };
-    return { output: cardOutputOf(result), forModel: askResultForModel(answer.toolCallId, result, REQUEST_SPACE_CONTENT) };
+    const result: SpaceRequestResult = { spaces: answer.spaces };
+    return {
+      output: cardOutputOf(result),
+      forModel: askResultForModel(answer.toolCallId, { spaces: spacesForModel(answer.spaces) }, REQUEST_SPACE_CONTENT),
+      readDocuments: readDocumentsInAnswer(answer.spaces, asked.data),
+    };
   }, actor);
 }
 

@@ -59,3 +59,4 @@ export * as influencerService from "@server/modules/influencer/influencer.servic
 
 export * as byokService from "@server/modules/byok/byok.service.js";
 export * as enterpriseCreditPurchaseService from "@server/modules/enterprise-credit-purchase/enterprise-credit-purchase.service.js";
+export * as accountManagementService from "@server/modules/account-management/account-management.service.js";

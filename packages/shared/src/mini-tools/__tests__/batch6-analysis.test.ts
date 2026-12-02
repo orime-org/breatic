@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as miniTools from "@shared/mini-tools/index.js";
 
-type AnalysisKind = "scene_cuts";
+type AnalysisKind = "scene_cuts" | "tracked_mask";
 type ObjectValue = Record<string, unknown>;
 
 interface AnalysisRecord {
@@ -51,7 +51,8 @@ interface AnalysisApi {
 
 // Namespace access keeps collection working before the new public API exists.
 const api = miniTools as unknown as AnalysisApi;
-const kinds: AnalysisKind[] = ["scene_cuts"];
+const kinds: AnalysisKind[] = ["scene_cuts", "tracked_mask"];
+const toolOf: Record<AnalysisKind, string> = { scene_cuts: "video.split", tracked_mask: "video.erase" };
 const earlyId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 const laterId = "00000000-0000-4000-8000-000000000002";
 const failedId = "00000000-0000-4000-8000-000000000003";
@@ -98,8 +99,17 @@ function inputFor(kind: AnalysisKind): AnalysisInputSource {
 
 /** States the complete dependency projection, independently of its implementation. @throws {Error} Never. */
 function expectedInput(kind: AnalysisKind): ObjectValue {
-  return { schemaVersion: 1, kind, sourceURL: binding.canonicalURL, profile: structuredClone(profile), range: { start: 0, end: 5 } };
+  const common = { schemaVersion: 1, kind, sourceURL: binding.canonicalURL, profile: structuredClone(profile), range: { start: 0, end: 5 } };
+  if (kind === "scene_cuts") return common;
+  return {
+    ...common,
+    anchor: { frameIndex: 3 },
+    region: { box: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 }, points: [{ x: 0.2, y: 0.3, label: "positive" }] },
+    trackingPrompt: "the person on the left",
+  };
 }
+
+const rleRef = { role: "rle", assetId: "30000000-0000-4000-8000-000000000001", canonicalURL: "https://media.example.test/mask.json", contentHash: "d".repeat(64), kind: "document", mimeType: "text/plain", size: 2048, frameMetadata: null };
 
 /** Builds a frozen common record and its matching typed result. @throws {Error} Never. */
 function recordFor(kind: AnalysisKind, analysisRunId = earlyId, acceptedAt = earlyTime): AnalysisRecord {
@@ -114,7 +124,10 @@ function recordFor(kind: AnalysisKind, analysisRunId = earlyId, acceptedAt = ear
     analysisInput: expectedInput(kind),
     inputFingerprint: "b".repeat(64),
   };
-  const data: ObjectValue = { fps: { numerator: 25, denominator: 1 }, frameCount: 125, cuts: [] };
+  // Execution design §10.3: a tracked mask carries the grid fps and frame count, its anchor and the one joined RLE.
+  const data: ObjectValue = kind === "scene_cuts"
+    ? { fps: { numerator: 25, denominator: 1 }, frameCount: 125, cuts: [] }
+    : { fps: { numerator: 25, denominator: 1 }, frameCount: 125, width: 960, height: 540, anchor: { frameIndex: 3 }, regionFingerprint: "c".repeat(64), artifactRefs: [structuredClone(rleRef)] };
   return { ...identity, status: "completed", result: { ...structuredClone(identity), ...data }, error: null, usage: [], artifactUnavailable: false };
 }
 
@@ -267,8 +280,56 @@ describe("batch six analysis public contract", () => {
 
   });
 
+  // §12.6 分析记录 row: the result refinement reads each kind's own fields, so a tracked mask with no cuts parses.
+  describe("the result refinement by kind", () => {
+    it("parses a completed tracked mask, which has no cuts", () => {
+      const record = recordFor("tracked_mask");
+      expect(api.miniToolAnalysisRecordSchema.parse(record)).toEqual(record);
+    });
+
+    it("still refuses a scene cut at the frame count", () => {
+      const record = recordFor("scene_cuts");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, cuts: [{ frameIndex: 125, detectionScore: 0.5 }] } }).success).toBe(false);
+    });
+
+    it("refuses a result whose kind is not its frozen input's", () => {
+      const record = recordFor("tracked_mask");
+      const sceneCuts = recordFor("scene_cuts");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...sceneCuts.result, ...record.result, kind: "scene_cuts", cuts: [] } }).success).toBe(false);
+    });
+
+    it("refuses a tracked mask result anchor that differs from the frozen input", () => {
+      const record = recordFor("tracked_mask");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, anchor: { frameIndex: 4 } } }).success).toBe(false);
+    });
+  });
+
+  describe("tracking artifact contract (execution design §10.3)", () => {
+    it("requires the registered rle artifact", () => {
+      const record = recordFor("tracked_mask");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, artifactRefs: [] } }).success).toBe(false);
+    });
+
+    it("rejects a repeated rle artifact role", () => {
+      const record = recordFor("tracked_mask");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, artifactRefs: [rleRef, { ...rleRef, assetId: "30000000-0000-4000-8000-000000000002" }] } }).success).toBe(false);
+    });
+
+    // The clip, binary mask and VOID polarity are gone with VOID.
+    it.each(["normalized_clip", "binary_mask"])("rejects a %s artifact beside the RLE", (role) => {
+      const record = recordFor("tracked_mask");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, artifactRefs: [rleRef, { ...rleRef, role, assetId: "30000000-0000-4000-8000-000000000002" }] } }).success).toBe(false);
+    });
+
+    it("rejects the retired binary mask polarity", () => {
+      const record = recordFor("tracked_mask");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, polarity: { remove: 0, keep: 255 } } }).success).toBe(false);
+    });
+  });
+
   it.each([
     ["scene_cuts", "2d9dfe5d020cba42028e4112bb584093bcf0032361a29ae6533ded981fffdbb8"],
+    ["tracked_mask", "23ad477494dc3c30f6c14585f56b2351ffebc13ffaca1867c0b68376a9b90e3e"],
   ] as const)("matches the independent version-one %s fingerprint golden value", async (kind, expected) => {
     expect(await api.fingerprintMiniToolAnalysisInput(expectedInput(kind))).toBe(expected);
   });
@@ -321,9 +382,25 @@ describe("batch six analysis public contract", () => {
     });
   });
 
-  it.each<AnalysisKind>(["scene_cuts"])("%s range changes invalidate reuse", async (kind) => {
+  it.each<AnalysisKind>(["scene_cuts", "tracked_mask"])("%s range changes invalidate reuse", async (kind) => {
     const source = inputFor(kind);
     expect(await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput({ ...source, params: { ...source.params, range: { start: 1, end: 4 } } }))).not.toBe(await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput(source)));
+  });
+
+  it("tracked_mask anchor changes invalidate reuse", async () => {
+    const source = inputFor("tracked_mask");
+    const original = await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput(source));
+    for (const anchor of [{ frameIndex: 4 }, { frameIndex: 2 }]) {
+      expect(await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput({ ...source, params: { ...source.params, anchor } }))).not.toBe(original);
+    }
+  });
+
+  it("tracks region and tracking prompt changes independently of erasure parameters", async () => {
+    const source = inputFor("tracked_mask");
+    const original = await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput(source));
+    for (const params of [{ ...source.params, region: { box: { x: 0.2, y: 0.2, width: 0.3, height: 0.4 }, points: [] } }, { ...source.params, trackingPrompt: "the person on the right" }]) {
+      expect(await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput({ ...source, params }))).not.toBe(original);
+    }
   });
 
 });
@@ -334,7 +411,7 @@ describe("same-project copied analysis references", () => {
   it.each<AnalysisKind>(kinds)("reuses %s through a matching copied reference without rewriting acceptance", (kind) => {
     const record = recordFor(kind);
     const before = structuredClone(record);
-    const reference = { version: 1, draftId: copiedDraftId, toolId: "video.split", kind, analysisRunId: record.analysisRunId, inputFingerprint: record.inputFingerprint };
+    const reference = { version: 1, draftId: copiedDraftId, toolId: toolOf[kind], kind, analysisRunId: record.analysisRunId, inputFingerprint: record.inputFingerprint };
     expect(api.selectMiniToolAnalyses([record], { draftId: copiedDraftId, kind, inputFingerprint: record.inputFingerprint, references: [reference] }))
       .toEqual({ latestAccepted: record, latestSuccessful: record });
     expect(record).toEqual(before);

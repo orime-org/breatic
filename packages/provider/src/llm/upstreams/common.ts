@@ -8,7 +8,7 @@
 
 import type { JSONValue, LanguageModel } from "ai";
 import type { LlmPrice, ProviderConfig, UpstreamDecl } from "@provider/config/schema.js";
-import type { Cost, CostLookup, TokenBuckets } from "@provider/cost.js";
+import { charge, type CostLookup, type TokenBuckets, type UpstreamCharge } from "@provider/cost.js";
 import { priceAt, tokenUsd, type PriceEntries } from "@provider/llm/prices.js";
 
 /** A language model of the specification the AI SDK providers implement. */
@@ -18,7 +18,7 @@ export type ModelV4 = Extract<LanguageModel, { specificationVersion: "v4" }>;
 export type VendorOptions = Record<string, JSONValue>;
 
 /** What an upstream's refusal says beyond its status. */
-export type Refusal = "model_not_found" | "insufficient_balance";
+export type Refusal = "model_not_found" | "insufficient_balance" | "provider_unavailable";
 
 /** The LLM part of the configuration. */
 export type LlmConfig = ProviderConfig["llm"];
@@ -35,10 +35,10 @@ export interface ReportedCosts {
   /** Whether an id is one this upstream's costs are looked up by. */
   isGeneration: (id: unknown) => id is string;
   /**
-   * Asks the upstream what one generation cost: pending until the last attempt while the upstream answers that it has
-   * not recorded the cost yet; a failed query or an answer it cannot read is missing at once.
+   * Asks the upstream what one generation cost, before it is rated: pending until the last attempt while the upstream
+   * answers that it has not recorded the cost yet; a failed query or an answer it cannot read is missing at once.
    */
-  lookup: (decl: UpstreamDecl, key: string, generationId: string, lookup: CostLookup, lastAttempt: boolean) => Promise<Cost>;
+  lookup: (decl: UpstreamDecl, key: string, generationId: string, lookup: CostLookup, lastAttempt: boolean) => Promise<UpstreamCharge>;
 }
 
 /** What a relayed Messages call left for its cost to be read from. */
@@ -67,8 +67,8 @@ export interface MessagesSpeaker {
   rewrite?: (body: Record<string, unknown>) => void;
   /** What its refusal means beyond its status (its own forms). */
   refusal: (status: number, body: unknown) => Refusal | undefined;
-  /** What a call it served cost. */
-  cost: (call: MessagesCall) => Cost;
+  /** What a call it served was charged, before the relay rates it. */
+  cost: (call: MessagesCall) => UpstreamCharge;
 }
 
 /** How one upstream kind is spoken to. */
@@ -204,12 +204,12 @@ export function messagesTokens(usage: Record<string, unknown>): TokenBuckets & {
  * What a direct upstream's Messages call cost: its tokens at the direct price in effect when it was sent. A call that
  * did not complete, or a model with no direct price, is missing, never free.
  * @param call - The call.
- * @returns The cost.
+ * @returns The charge.
  */
-export function priceTableMessagesCost(call: MessagesCall): Cost {
-  if (call.usage === undefined) return { state: "missing", reason: `the call on ${call.upstream} ended before its usage` };
+export function priceTableMessagesCost(call: MessagesCall): UpstreamCharge {
+  if (call.usage === undefined) return charge.missing(`the call on ${call.upstream} ended before its usage`);
   const { written, ...tokens } = messagesTokens(call.usage);
   const price = priceAt(call.prices, call.sentAt);
-  if (price === undefined) return { state: "missing", reason: `no direct price for the call on ${call.upstream}`, tokens };
-  return { state: "known", usd: tokenUsd(price, { input: tokens.input, cachedInput: tokens.cachedInput, written, output: tokens.output }), tokens, source: "price_table" };
+  if (price === undefined) return charge.missing(`no direct price for the call on ${call.upstream}`, tokens);
+  return charge.known(tokenUsd(price, { input: tokens.input, cachedInput: tokens.cachedInput, written, output: tokens.output }), "price_table", tokens);
 }

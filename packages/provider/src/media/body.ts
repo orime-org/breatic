@@ -68,6 +68,16 @@ function writeAt(body: Record<string, unknown>, path: string, value: unknown): v
 }
 
 /**
+ * The value at a dotted path of a body being built.
+ * @param body - The body.
+ * @param path - The field, dots separating nested objects.
+ * @returns What is there, or undefined.
+ */
+function readAt(body: Record<string, unknown>, path: string): unknown {
+  return path.split(".").reduce<unknown>((at, key) => (typeof at === "object" && at !== null ? (at as Record<string, unknown>)[key] : undefined), body);
+}
+
+/**
  * One param's value as the upstream takes it.
  * @param bound - The param's binding.
  * @param value - Our value.
@@ -83,7 +93,19 @@ function written(bound: ParamBinding, value: unknown, sendEmpty: boolean): unkno
   if (bound.item_fields !== undefined && Array.isArray(value)) return value.map((item: unknown) => itemWritten(item, bound.item_fields!));
   const isChoice = typeof value === "string" || typeof value === "number" || typeof value === "boolean";
   const spelled = converted(isChoice ? (bound.values?.[String(value)] ?? value) : value, bound.as);
-  return bound.item_key !== undefined && Array.isArray(spelled) ? spelled.map((item: unknown) => ({ [bound.item_key!]: item })) : spelled;
+  return bound.item_key !== undefined && Array.isArray(spelled) ? spelled.map((item: unknown) => entryOf(bound, item)) : spelled;
+}
+
+/**
+ * One list entry wrapped under the binding's item key, beside the fields every entry carries.
+ * @param bound - The param's binding, which has an item key.
+ * @param item - The entry's value.
+ * @returns The entry to send.
+ */
+function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
+  const entry = structuredClone(bound.item_fixed ?? {});
+  writeAt(entry, bound.item_key!, item);
+  return entry;
 }
 
 
@@ -110,7 +132,8 @@ export function buildBody(binding: MediaBinding, input: MediaInput): Record<stri
     }
     const voices = binding.voice_map?.[param];
     const out = written(bound, voices !== undefined && typeof value === "string" ? (voices[value] ?? value) : value, binding.send_empty === true);
-    if (out !== undefined) writeAt(body, bound.field, out);
+    const before = bound.append === true ? readAt(body, bound.field) : undefined;
+    if (out !== undefined) writeAt(body, bound.field, Array.isArray(before) && Array.isArray(out) ? [...before, ...out] : out);
   }
   const turns = binding.dialogue === undefined ? undefined : dialogueTurns(binding.dialogue, input.params, mentionsWritten(binding.mentions, input.prompt));
   if (binding.dialogue !== undefined && turns !== undefined) {

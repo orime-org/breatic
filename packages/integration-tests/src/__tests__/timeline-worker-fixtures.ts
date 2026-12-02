@@ -225,11 +225,11 @@ export const CALLS = {
   cutOff: { seq: 4, upstream: "openrouter", messageId: "gen-4", tokens: null, cost: null, outcome: "cut_off" },
 } satisfies Record<string, WebAnimationJobCall>;
 
-/** Calls as a Worker deployed before the plan reports them: an OpenRouter cost in dollars, or none. */
+/** Calls as a Worker deployed before the plan reports them: a dollar figure in place of a cost, which the report schema does not read. */
 export const LEGACY_CALLS = {
   completed: { seq: 1, generationId: "gen-1", tokens: { input: 1_200, output: 300, reasoning: 100, cacheRead: 200 }, costUsd: 0.0125, outcome: "completed" },
   interrupted: { seq: 3, generationId: "gen-3", tokens: { input: 900, output: 40, reasoning: 0, cacheRead: 0 }, costUsd: null, outcome: "interrupted" },
-} satisfies Record<string, WebAnimationJobCall>;
+} as unknown as Record<"completed" | "interrupted", WebAnimationJobCall>;
 
 /**
  * A report in the given state.

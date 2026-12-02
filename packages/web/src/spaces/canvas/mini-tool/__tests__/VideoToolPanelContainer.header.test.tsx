@@ -64,6 +64,13 @@ describe('a video tool panel header', () => {
     expect(screen.getByText(t('canvas.miniTool.videoUI.outputCount', { count: 1 }))).toBeInTheDocument();
   });
 
+  // Visual adversary round 2 item 5: expand heads its panel as the other video tools do.
+  it('shows the icon and the one output for expand too', () => {
+    open('video.expand');
+    expect(screen.getByTestId('mini-tool-panel-title').firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(screen.getByText(t('canvas.miniTool.videoUI.outputCount', { count: 1 }))).toBeInTheDocument();
+  });
+
   it('counts one output per planned split segment', async () => {
     open('video.split', [1, 2]);
     await waitFor(() => expect(screen.getByText(t('canvas.miniTool.videoUI.outputCount', { count: 3 }))).toBeInTheDocument());

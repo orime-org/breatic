@@ -11,6 +11,7 @@ import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 
 import type { ChatFailureLine, ChatMessage } from '@web/pages/project/chat/types';
+import { REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
 /** How an ending reads: a fault, a ceiling, or neither. */
 type Tone = 'neutral' | 'error' | 'warning';
@@ -155,7 +156,8 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
     message.documentProposals !== undefined ||
     message.sceneProposals !== undefined ||
     message.questionnaires !== undefined ||
-    message.spaceRequests !== undefined;
+    // A read of Spaces is a step the turn took and goes on from (inner#2258).
+    message.toolCalls?.some((call) => call.name === REQUEST_SPACE_TOOL) === true;
   if (message.content === '' && !producedSomething && message.role === 'assistant') {
     return (
       <EndingLine testId='message-bubble-empty' text={t('chat.message.empty')} tone='neutral' />
@@ -184,4 +186,17 @@ export function ToolFailureLine({ line }: { line: ChatFailureLine }): React.JSX.
       tone='error'
     />
   );
+}
+
+/**
+ * A read of Spaces this page will not act on (inner#2258 design 5.5): its
+ * answer was refused or failed and is not sent again, or the page could not
+ * learn which read waits and does not until the read is announced anew. The
+ * reading line gives way to what the user can do; why the answer failed was
+ * told then, to a panel that was showing this conversation.
+ * @returns The line.
+ */
+export function ReadGaveUpLine(): React.JSX.Element {
+  const t = useTranslation();
+  return <EndingLine testId='space-read-gave-up' text={t('chat.tool.readGaveUp')} tone='warning' />;
 }

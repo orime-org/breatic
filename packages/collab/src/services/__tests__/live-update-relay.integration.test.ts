@@ -41,6 +41,9 @@ import {
   publishVideoPresentationChanged,
   publishNotificationsChanged,
   publishUploadEnded,
+  publishChatAwaitingRead,
+  chatAwaitingReadChannelName,
+  getStreamRedis,
   type Redis,
 } from "@breatic/core";
 import { canvasSpaceDocName, projectMetaDocName, type UploadStatus } from "@breatic/shared";
@@ -228,6 +231,7 @@ function completedStatus(key: string): UploadStatus {
 let I1: Hocuspocus;
 let I2: Hocuspocus;
 let sentinelUser: string;
+let sentinelProject: string;
 let sentinelOnI1: LiveClient;
 let sentinelOnI2: LiveClient;
 
@@ -248,7 +252,7 @@ beforeAll(async () => {
   I1 = await instance();
   I2 = await instance();
   sentinelUser = await user();
-  const sentinelProject = await project(await studio(sentinelUser), sentinelUser);
+  sentinelProject = await project(await studio(sentinelUser), sentinelUser);
   sentinelOnI1 = await open(I1, sentinelUser, projectMetaDocName(sentinelProject));
   sentinelOnI2 = await open(I2, sentinelUser, projectMetaDocName(sentinelProject));
 });
@@ -337,6 +341,52 @@ describe("an upload's ending", () => {
     await publishUploadEnded(s.U, status);
     const [got] = await arrived(onI2, "upload:ended");
     expect(got).toEqual({ t: "upload:ended", key, status });
+  });
+});
+
+describe("a turn paused at a read of Spaces", () => {
+  /**
+   * Tell the sentinel person a turn of theirs paused and wait until both instances delivered it, so every earlier
+   * pause has been handled on both.
+   * @returns Once both arrived.
+   */
+  async function drainPauses(): Promise<void> {
+    const before = [toldOf(sentinelOnI1, "chat:awaiting-read").length, toldOf(sentinelOnI2, "chat:awaiting-read").length];
+    await publishChatAwaitingRead({ userId: sentinelUser, projectId: sentinelProject, conversationId: randomUUID() });
+    await arrived(sentinelOnI1, "chat:awaiting-read", before[0]! + 1);
+    await arrived(sentinelOnI2, "chat:awaiting-read", before[1]! + 1);
+  }
+
+  it("reaches only that user's connections on that Project's meta document, on every instance", async () => {
+    const s = await scenario();
+    const uOnP1 = await open(I1, s.U, projectMetaDocName(s.P1));
+    const uOnP1Elsewhere = await open(I2, s.U, projectMetaDocName(s.P1));
+    const uOnP2 = await open(I1, s.U, projectMetaDocName(s.P2));
+    const vOnP1 = await open(I1, s.V, projectMetaDocName(s.P1));
+    const uOnCanvas = await open(I1, s.U, canvasSpaceDocName(s.P1, randomUUID()));
+    const conversationId = randomUUID();
+    await publishChatAwaitingRead({ userId: s.U, projectId: s.P1, conversationId });
+    const expected = [{ t: "chat:awaiting-read", projectId: s.P1, conversationId }];
+    expect(await arrived(uOnP1, "chat:awaiting-read")).toEqual(expected);
+    expect(await arrived(uOnP1Elsewhere, "chat:awaiting-read")).toEqual(expected);
+    await drainPauses();
+    expect(toldOf(uOnP1, "chat:awaiting-read")).toHaveLength(1);
+    expect(told(uOnP2)).toEqual([]);
+    expect(told(vOnP1)).toEqual([]);
+    expect(told(uOnCanvas)).toEqual([]);
+  });
+
+  it("drops a message that is not one, and logs it", async () => {
+    const s = await scenario();
+    const uOnP1 = await open(I1, s.U, projectMetaDocName(s.P1));
+    const loggedBefore = logged.length;
+    await getStreamRedis().publish(chatAwaitingReadChannelName(), JSON.stringify({ type: "chat:awaiting-read", userId: s.U, projectId: s.P1 }));
+    await getStreamRedis().publish(chatAwaitingReadChannelName(), "not json");
+    await drainPauses();
+    expect(told(uOnP1)).toEqual([]);
+    expect(logged.slice(loggedBefore).filter((l) => l.level === "error").map((l) => l.msg)).toEqual(
+      expect.arrayContaining(["chat_awaiting_read_payload_invalid", "chat_awaiting_read_parse_failed"]),
+    );
   });
 });
 

@@ -55,6 +55,7 @@ import {
   studioAuthService,
   uploadDeadlineByKey,
   uploadFinishService,
+  uploadGrantRepo,
   UPLOAD_FINISH_QUEUE,
   type UploadFinishJob,
 } from "@breatic/domain";
@@ -425,6 +426,7 @@ assets.post(
       spaceId: body.space_id,
       documentUploadId: body.upload_id,
       userId: user.id,
+      accountIdentity: c.get("accountIdentity"),
     });
     return c.json({ data: { storage_key: key } }, 201);
   },
@@ -456,7 +458,7 @@ assets.post(
       await projectService.assertAccess(body.project_id, user.id, "editor");
       const studioId = await assetService.resolveOwnerStudioId(body.project_id);
       const outcomes = await issueUploadTicketBatch(
-        { userId: user.id, studioId, projectId: body.project_id },
+        { userId: user.id, studioId, projectId: body.project_id, accountIdentity: c.get("accountIdentity") },
         { spaceId: body.space_id, toolName: body.tool_name },
         body.items,
       );
@@ -487,7 +489,7 @@ assets.post(
     }
 
     const outcome = await issueUploadTicket(
-      { userId: user.id, studioId, projectId: body.project_id },
+      { userId: user.id, studioId, projectId: body.project_id, accountIdentity: c.get("accountIdentity") },
       body,
       async () => {
         await assertStudioStorageAllowance(studioId, "upload");
@@ -537,7 +539,7 @@ assets.post(
     const body = c.req.valid("json");
     await projectService.assertAccess(body.project_id, user.id, "editor");
     const studioId = await assetService.resolveOwnerStudioId(body.project_id);
-    const ticket = await issueTransferTicket({ userId: user.id, studioId, projectId: body.project_id }, body.size);
+    const ticket = await issueTransferTicket({ userId: user.id, studioId, projectId: body.project_id, accountIdentity: c.get("accountIdentity") }, body.size);
     return c.json({ data: ticketBody(ticket) }, 201);
   },
 );
@@ -549,15 +551,22 @@ type UploadSession = NonNullable<Awaited<ReturnType<typeof verifySessionToken>>>
 
 /**
  * Admit a request whose upload token was signed for the upload in its path,
- * and hand the signed session on. It runs before the limiter, which keeps one
- * bucket per user and upload id and one per user: only an id the Worker
- * signed is counted.
+ * and hand the signed session on. This continues the original accepted work;
+ * a subsequently ended login cannot enlarge or revoke its signed scope.
+ * The limiter counts the original grant's user, independently of any cookie.
  */
-const requireUploadSession = createMiddleware<{ Variables: { uploadSession: UploadSession } }>(async (c, next) => {
+const requireUploadSession = createMiddleware<{ Variables: { uploadSession: UploadSession; user: { id: string } } }>(async (c, next) => {
   const session = await verifySessionToken(c.req.header("x-upload-token") ?? "", env.INGEST_SHARED_SECRET, Date.now());
   if (session === null || session.uploadId !== c.req.param("uploadId")) {
     return c.json({ error: { code: 401, message: t("server.auth.not_authenticated") } }, 401);
   }
+  const grant = await uploadGrantRepo.findGrantByKey(session.storageKey);
+  if (grant === null || grant.voidedAt !== null) {
+    return c.json({ error: { message: t("server.error.not_found") } }, 404);
+  }
+  // Only the limiter's principal is needed; this credential grants no profile
+  // access and cannot open a new upload or change its original destination.
+  c.set("user", { id: grant.userId });
   c.set("uploadSession", session);
   await next();
 });
@@ -578,7 +587,6 @@ const requireUploadSession = createMiddleware<{ Variables: { uploadSession: Uplo
  */
 assets.post(
   "/uploads/:uploadId/complete",
-  requireAuth,
   requireUploadSession,
   rateLimitForAll([{ action: "upload-complete", keyBy: { userAndParam: "uploadId" } }, { action: "upload-complete-user", keyBy: "user" }]),
   validate(

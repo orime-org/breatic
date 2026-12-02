@@ -54,11 +54,11 @@ Check: will a user read this sentence? Then it must come from `t()`.
 
 **SSE is used only by agent chat (`GET /chat/conversations/:id/stream` in `routes/chat.ts`) and the text mini-tool (`routes/text-tools.ts`), and event `data` carries no ownership ids.** Ownership is held by the `conversations` row (`user_id`, `project_id`); per-operation audit goes to the application logger, not onto the wire.
 
-**A chat run belongs to its conversation, not to a request: it runs to its end on the server whoever reads, its resumable stream (`src/agent/run-stream.ts`) replays every frame to each page that attaches, and only `POST /chat/stop`, deleting the conversation or a shutdown stops it.** A page that leaves only lets go of its read, so the answer the user pays for is still there when they come back.
+**A chat run belongs to its conversation, not to a request: it runs on the server whoever reads, and its resumable stream (`src/agent/run-stream.ts`) replays every frame to each page that attaches.** Explicit stop, conversation deletion, shutdown or account freeze stops the Agent; a page departure only releases its read. Freeze prevents subsequent Agent steps while already accepted generation and upload work retains its original identity and completion path.
 
-**The text mini-tool opens its stream with `streamUntilClientLeaves` (`src/utils/sse-stream.ts`) and passes the signal it hands `run` down to the layer doing the work.** When the client leaves, `StreamingApi.write` swallows the write error, so a loop that only watches its own writes never notices and keeps calling the model, running tools and charging the user; and on Node `s.onAbort` alone never hears a client that left before the body began (a read-lock wait), whose writes then hang.
+**The text mini-tool stops its model run when the user leaves or the account is frozen, whichever comes first, and the run is still read to its end so its usage is settled.** `streamUntilClientLeaves` (`src/utils/sse-stream.ts`) detects departure even before the body begins, and the route's own `text` account consumer aborts the same run and closes the output on freeze. Watching only `StreamingApi.write` or `s.onAbort` misses early departures.
 
-Check: is this stream tied to the request that opened it? Then its producer must receive the signal and stop when nobody is listening.
+Check: is this stream tied to the request that opened it? Then its producer must receive the signal and stop when nobody is listening or the account is frozen.
 
 ### SSE finalization is a plain async function
 

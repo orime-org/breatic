@@ -12,6 +12,7 @@ import { activityRows, rejectActivityWrites, seedActivityProject, seedActivityUs
 import type { ActivityProject } from "./helpers/account-activity-fixture.js";
 import { waitUntilBlockedOn } from "./lock-probe.js";
 import { sendAndRead, type SentAndRead } from "./chat-run-harness.js";
+import { chatQueue } from "@server/modules/chat-queue/chat-queue.service.js";
 
 const model = vi.hoisted(() => ({ fail: false }));
 vi.mock("@breatic/domain", async (importOriginal) => {
@@ -72,7 +73,8 @@ async function seedChat(): Promise<Chat> {
 async function seedCard(chat: Chat, kind: "questionnaire" | "space"): Promise<{ callId: string; answer: Record<string, unknown> }> {
   const callId = randomUUID();
   const toolName = kind === "questionnaire" ? "ask_user" : "request_space_content";
-  const input = kind === "questionnaire" ? QUESTION : { reason: "Read the requested Space", spaces: [{ id: randomUUID() }] };
+  const spaceId = randomUUID();
+  const input = kind === "questionnaire" ? QUESTION : { reason: "Read the requested Space", spaces: [{ id: spaceId }] };
   const part = { type: "tool", toolCallId: callId, toolName, input, status: "awaiting" };
   const call = { role: "assistant", content: [{ type: "tool-call", toolCallId: callId, toolName, input }] };
   await sql`
@@ -81,11 +83,15 @@ async function seedCard(chat: Chat, kind: "questionnaire" | "space"): Promise<{ 
            (${chat.conversationId}, ${chat.userId}, 1, 1, 'assistant', ${sql.json([part])},
             ${sql.json({ messages: [call], prefixHash: "activity", turnTokens: 1, endTokens: 1 })})
   `;
+  const runId = randomUUID();
+  const resumed = await chatQueue().resume(chat.conversationId, runId, { userId: chat.userId, accessVersion: 0 });
+  if (resumed.status !== "start") throw new Error("waiting card fixture could not take its conversation");
+  await chatQueue().settle(chat.conversationId, runId, { kind: "awaiting", toolCallId: callId });
   return {
     callId,
     answer: kind === "questionnaire"
       ? { answer: { toolCallId: callId, answers: [{ index: 0, selected: ["16:9"] }] } }
-      : { shared_spaces: { toolCallId: callId, decision: "declined" } },
+      : { shared_spaces: { toolCallId: callId, spaces: [{ id: spaceId, state: "gone" }] } },
   };
 }
 
@@ -202,7 +208,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       const card = await seedCard(chat, kind);
       const body = kind === "questionnaire"
         ? { answer: { toolCallId: randomUUID(), answers: [{ index: 0, selected: ["16:9"] }] } }
-        : { shared_spaces: { toolCallId: randomUUID(), decision: "declined" } };
+        : { shared_spaces: { toolCallId: randomUUID(), spaces: [] } };
       expect((await post(chat, body)).status).toBe(404);
       expect(await cardStatus(chat, card.callId)).toBe("awaiting");
       expect(await activityRows(sql, chat.userId)).toEqual([]);
@@ -213,7 +219,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       const card = await seedCard(chat, kind);
       const body = kind === "questionnaire"
         ? { answer: { toolCallId: card.callId, answers: [{ index: 0, selected: ["wrong ratio"] }] } }
-        : { shared_spaces: { toolCallId: card.callId, decision: "shared", spaces: [{ id: randomUUID(), state: "gone" }] } };
+        : { shared_spaces: { toolCallId: card.callId, spaces: [{ id: randomUUID(), state: "gone" }] } };
       expect((await post(chat, body)).status).toBe(422);
       expect(await cardStatus(chat, card.callId)).toBe("awaiting");
       expect(await activityRows(sql, chat.userId)).toEqual([]);
@@ -256,6 +262,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
         expect(await cardStatus(chat, card.callId)).toBe("awaiting");
         expect(await activityRows(sql, chat.userId)).toEqual([]);
       } finally { await restore(); }
+      expect(await chatQueue().peek(chat.conversationId)).toEqual({ active: null, awaiting: true, work: false });
       expect((await post(chat, card.answer)).status).toBe(200);
       expect(await cardStatus(chat, card.callId)).toBe("success");
       expect((await activityRows(sql, chat.userId)).map((row) => row.kind)).toEqual(["agent_started"]);
@@ -277,19 +284,21 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       void holder.catch(fail);
       await ready;
       // The first answer holds the run and waits at the conversation's row
-      // lock; the second finds the conversation held and is refused before
-      // it reaches the card (inner#1717).
+      // lock; the second waits at actor admission before checking the held
+      // conversation. Observe both waits before releasing the row holder.
       const first = post(chat, card.answer);
-      let second: SentAndRead;
+      let second: Promise<SentAndRead> | undefined;
       try {
         await waitUntilBlockedOn(sql, ["conversations", "for update"], 1);
-        second = await answerAtOnce(chat, card.answer);
+        second = answerAtOnce(chat, card.answer);
+        await waitUntilBlockedOn(sql, ["pg_advisory_xact_lock", "hashtext"], 1);
       } finally {
         release();
         await holder;
       }
-      expect(second.status).toBe(409);
-      expect((second.json as { error: { reason?: string } }).error.reason).toBe("turn_busy");
+      const refused = await second;
+      expect(refused.status).toBe(409);
+      expect((refused.json as { error: { reason?: string } }).error.reason).toBe("turn_busy");
       expect((await first).status).toBe(200);
       expect(await cardStatus(chat, card.callId)).toBe("success");
       expect((await activityRows(sql, chat.userId)).map((row) => row.kind)).toEqual(["agent_started"]);

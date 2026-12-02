@@ -36,7 +36,6 @@ const BATCH_ONE = {
     "image.grid",
     "image.remove-bg",
     "image.upscale",
-    "image.digital-human",
     "image.inpaint",
     "image.erase",
     "image.sketch",
@@ -55,6 +54,9 @@ const BATCH_ONE = {
     "video.audio-denoise",
     "video.stabilize",
     "video.hdr",
+    "video.expand",
+    "video.erase",
+    "video.remove-bg",
     "video.extract-frames",
     "video.split",
     "video.upscale",
@@ -178,15 +180,6 @@ describe("MINI_TOOLS registry", () => {
     expect(separate && outputsOf(separate, {}).map((output) => output.namePrefix)).toEqual([
       "VOCALS",
       "INSTRUMENTAL",
-    ]);
-  });
-
-  it("makes the digital human an image tool whose output is a video", () => {
-    const digitalHuman = miniToolById("image.digital-human");
-    expect(digitalHuman?.source).toBe("image");
-    expect(digitalHuman && outputsOf(digitalHuman, {}).map((output) => output.modality)).toEqual(["video"]);
-    expect(digitalHuman?.slots.map((slot) => [slot.key, slot.accepts])).toEqual([
-      ["audio", "audio"],
     ]);
   });
 
@@ -436,7 +429,6 @@ describe("drawing tools", () => {
   it("names every media param a tool fills, the mask included", () => {
     expect(toolFilledParams(miniToolById("image.inpaint")!)).toEqual(["image", "mask_image"]);
     expect(toolFilledParams(miniToolById("image.sketch")!)).toEqual(["images"]);
-    expect(toolFilledParams(miniToolById("image.digital-human")!)).toEqual(["image", "audio"]);
   });
 
   it("writes a list source param as a list even before anything is drawn", () => {

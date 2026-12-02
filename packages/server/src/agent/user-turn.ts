@@ -9,10 +9,9 @@
  * the whole turn.
  */
 
-import { createHash } from "node:crypto";
 import type { UserContent } from "ai";
-import type { ChatAttachedChip, ChatCanvasDetail, ChatCurrentSpace, ChatSpace, ChatSpaceContext } from "@breatic/shared";
-import { attachmentSection, attachmentTitle, writeReferences } from "@breatic/shared";
+import type { ChatAttachedChip, ChatSelectedNode, ChatSpace, ChatSpaceContext } from "@breatic/shared";
+import { attachmentSection, attachmentTitle, spaceContentReadable, writeReferences } from "@breatic/shared";
 
 /** What one user message is made of. */
 export interface UserTurn extends ChatSpaceContext {
@@ -36,18 +35,24 @@ export interface PreparedPicture {
 }
 
 /**
- * The project's Spaces, one line each with its id, the open one marked. Names
- * may repeat, so a tool that names a Space names it by the id given here
- * (inner#1552).
+ * The project's Spaces, one line each with its id, the current one marked.
+ * Names may repeat, so a tool that names a Space names it by the id given
+ * here (inner#1552).
  * @param spaces - The Spaces listed.
  * @param total - How many there are, listed or not.
- * @param openId - The Space the user has open and turned on, if any.
+ * @param currentId - The Space whose tab the user has showing, if any.
  * @returns The section.
  * @throws {never} Never.
  */
-function spaceListSection(spaces: readonly ChatSpace[], total: number, openId: string | undefined): string {
+function spaceListSection(spaces: readonly ChatSpace[], total: number, currentId: string | undefined): string {
   const lines = spaces.map(
-    (s) => `- ${JSON.stringify(s.name)} (${s.kind}, id: ${s.id})${s.id === openId ? " — the user has this one open" : ""}`,
+    (s) => {
+      const marks = [
+        ...(s.id === currentId ? ["the current Space, whose tab the user has showing"] : []),
+        ...(spaceContentReadable(s.kind) ? [] : ["its content cannot be read"]),
+      ];
+      return `- ${JSON.stringify(s.name)} (${s.kind}, id: ${s.id})${marks.length > 0 ? ` — ${marks.join("; ")}` : ""}`;
+    },
   );
   const unlisted = total - spaces.length;
   if (unlisted > 0) lines.push(`(${String(unlisted)} more not listed)`);
@@ -55,107 +60,54 @@ function spaceListSection(spaces: readonly ChatSpace[], total: number, openId: s
 }
 
 /**
- * What stands in for an open Space whose content is what the history last
- * sent of it in full (inner#1549): the content once, then this line for as
- * long as it stays the same, so every turn does not carry it again.
- */
-export const UNCHANGED_SPACE_NOTE = "Unchanged since the most recent message above that shows its content.";
-
-/**
- * What the open Space holds, or why it holds nothing the model can read.
- *
- * A document's text is quoted, so a heading in it is not read as a heading of
- * the turn; a canvas's text is JSON on one line and goes in as it is.
- * @param current - The Space the user has open.
- * @param unchanged - Its content is what the history last sent of it in full.
+ * The nodes the user has selected on the current canvas, by id, name and
+ * type (inner#2258). What they hold is not here: it is read with the read
+ * tool.
+ * @param nodes - The nodes named.
+ * @param total - How many were selected, named or not.
  * @returns The section.
  * @throws {never} Never.
  */
-function openSpaceSection(current: ChatCurrentSpace, unchanged = false): string {
-  const heading = `## The Space the user has open: ${JSON.stringify(current.name)} (${current.kind})`;
-  if (current.state === "loading") return `${heading}\n\nIts content has not loaded yet.`;
-  if (current.state === "unreadable") return `${heading}\n\nThe content of a ${current.kind} Space cannot be read.`;
-  if (current.content === "") return `${heading}\n\nThis Space is empty.`;
-  if (unchanged) return `${heading}\n\n${UNCHANGED_SPACE_NOTE}`;
-  const isDocument = current.kind === "document";
-  const body = isDocument ? JSON.stringify(current.content) : current.content;
-  const shown = `${String(current.content.length)} of ${String(current.total_chars)} characters`;
-  const cut =
-    current.total_chars <= current.content.length
-      ? ""
-      : current.detail === undefined
-        ? `\n(Showing the first ${shown}.)`
-        : `\n${canvasNote(shown, current.detail)}`;
-  return `${heading}\n\n${body}${cut}`;
-}
-
-/**
- * What the open Space would be sent as, hashed, to tell whether it is what
- * the history last sent of it in full.
- *
- * Taken over the whole section, heading and note on what was cut included:
- * a renamed Space or a different cut is not the copy above.
- * @param current - The Space the user has open, if any.
- * @returns The Space and the hash, or undefined when its section is already
- *   one line.
- * @throws {never} Never.
- */
-export function openSpaceKey(current: ChatCurrentSpace | undefined): { spaceId: string; key: string } | undefined {
-  if (current?.state !== "loaded" || current.content === "") return undefined;
-  return { spaceId: current.id, key: createHash("sha256").update(openSpaceSection(current)).digest("hex") };
-}
-
-/**
- * What was done to fit an open canvas, one sentence per step actually taken.
- * @param shown - How many of how many characters went.
- * @param detail - What was done.
- * @returns The note.
- * @throws {never} Never.
- */
-function canvasNote(shown: string, detail: ChatCanvasDetail): string {
-  const { selected_total: total, selected_attached: attached, selected_whole: whole } = detail;
-  const parts = [`(The canvas is over the limit, so it is shown in less detail: ${shown}.`];
-  if (total > 0) {
-    const inAttachments = attached > 0 ? ` and ${String(attached)} are complete in the attachments` : "";
-    parts.push(` The user selected ${String(total)} nodes; ${String(whole)} of them are complete here${inAttachments}.`);
-  }
-  if (detail.slim) {
-    parts.push(
-      " Nodes that are not complete carry at most their id, type, name, group and texts, the media and nodes they refer to, who wrote their replies, how long their shots are, and the mode, model and settings they would run.",
-    );
-  }
-  const counted: Array<[number, string]> = [
-    [detail.texts_cut, ' texts are cut short; each ends with "…[+N]", N being the characters left out.'],
-    [detail.names_only, " nodes show only their id, type, name and group."],
-    [detail.edges_not_listed, " links are not listed."],
-    [detail.nodes_not_listed, " nodes are not listed."],
-    [detail.groups_not_listed, " groups are not listed; nodes inside them still name them as parentId."],
-  ];
-  for (const [n, sentence] of counted) if (n > 0) parts.push(` ${String(n)}${sentence}`);
-  // Selecting a node shows it whole only when the canvas fitted once its
-  // nodes went slim and every selected node there was whole.
-  const fitAtSlim = counted.every(([n]) => n === 0) && whole + attached === total;
-  parts.push(
-    fitAtSlim
-      ? " To see nodes in full, ask the user to select them or add them to the Agent.)"
-      : " To see nodes in full, ask the user to add them to the Agent.)",
+function selectedNodesSection(nodes: readonly ChatSelectedNode[], total: number): string {
+  const lines = nodes.map((n) => `- ${JSON.stringify(n.name)} (${n.type}, id: ${n.id})`);
+  const unlisted = total - nodes.length;
+  if (unlisted > 0) lines.push(`(${String(unlisted)} more selected, not listed)`);
+  return (
+    "## Nodes the user has selected on the current canvas\n\n" +
+    `${lines.join("\n")}\n\nOnly their ids, names and types are here; read what they hold with request_space_content.`
   );
-  return parts.join("");
 }
 
 /**
- * The Spaces a message carries: the project's list, then the one open.
+ * The current Space's own section when its content cannot be read. Marked
+ * only in the list, a model told a timeline was empty without reading it in 2
+ * of 20 co-create runs, and in none of 20 with this section (inner#2258).
+ * @param current - The current Space.
+ * @returns The section.
+ * @throws {never} Never.
+ */
+function unreadableCurrentSection(current: ChatSpace): string {
+  return (
+    `## The Space the user has open: ${JSON.stringify(current.name)} (${current.kind})\n\n` +
+    `The content of a ${current.kind} Space cannot be read.`
+  );
+}
+
+/**
+ * The Spaces a message carries: the project's list with the current one
+ * marked, the current one again when it cannot be read, then the nodes
+ * selected on it.
  * @param space - The user's Spaces.
- * @param spaceUnchanged - The open Space is what the history last sent of it
- *   in full, so it goes as one line.
  * @returns The sections, in order; none when there are no Spaces.
  * @throws {never} Never.
  */
-function spaceSections(space: ChatSpaceContext, spaceUnchanged: boolean): string[] {
-  const { spaces = [], spaces_total: spacesTotal = spaces.length, current_space: current } = space;
+function spaceSections(space: ChatSpaceContext): string[] {
+  const { spaces = [], spaces_total: spacesTotal = spaces.length, current_space_id: currentId, selected_nodes: selected = [] } = space;
   const sections: string[] = [];
-  if (spaces.length > 0) sections.push(spaceListSection(spaces, spacesTotal, current?.id));
-  if (current) sections.push(openSpaceSection(current, spaceUnchanged));
+  if (spaces.length > 0) sections.push(spaceListSection(spaces, spacesTotal, currentId));
+  const current = spaces.find((s) => s.id === currentId);
+  if (current !== undefined && !spaceContentReadable(current.kind)) sections.push(unreadableCurrentSection(current));
+  if (selected.length > 0) sections.push(selectedNodesSection(selected, space.selected_nodes_total ?? selected.length));
   return sections;
 }
 
@@ -163,14 +115,12 @@ function spaceSections(space: ChatSpaceContext, spaceUnchanged: boolean): string
  * One user message as the model is sent it: the Spaces, the attachments, then
  * the words under their own heading.
  * @param turn - What the message is made of.
- * @param spaceUnchanged - The open Space is what the history last sent of it
- *   in full, so it goes as one line.
  * @returns Text alone when no pictures were prepared, otherwise text and JPEG parts.
  * @throws {never} Never.
  */
-export function userTurnForModel(turn: UserTurn, spaceUnchanged = false): UserContent {
+export function userTurnForModel(turn: UserTurn): UserContent {
   const { chips, message } = turn;
-  const sections = spaceSections(turn, spaceUnchanged);
+  const sections = spaceSections(turn);
   if (chips.length > 0) sections.push(attachmentSection(chips));
   for (const failed of turn.pictureFailures ?? []) {
     sections.push(`[Picture unavailable: ${failed.label}; source: ${failed.sourceUrl}; reason: ${failed.reason}]`);
@@ -209,12 +159,11 @@ export const USER_LANGUAGE_REMINDER =
  * message itself, then the reminder of the user's language.
  * @param clockNote - The line that says what time it is for the user.
  * @param turn - What the message is made of.
- * @param spaceUnchanged - The open Space goes as one line.
  * @returns The clock and content with the reminder in the final text part.
  * @throws {never} Never.
  */
-export function userMessageForModel(clockNote: string, turn: UserTurn, spaceUnchanged = false): UserContent {
-  const content = userTurnForModel(turn, spaceUnchanged);
+export function userMessageForModel(clockNote: string, turn: UserTurn): UserContent {
+  const content = userTurnForModel(turn);
   if (typeof content === "string") return `${clockNote}\n\n${content}\n\n${USER_LANGUAGE_REMINDER}`;
   return [
     { type: "text", text: `${clockNote}\n\n` },
@@ -230,11 +179,9 @@ export function userMessageForModel(clockNote: string, turn: UserTurn, spaceUnch
  * heading for them and no reminder about their language.
  * @param clockNote - The line saying what time it is for the user.
  * @param space - The user's Spaces when they answered.
- * @param spaceUnchanged - The open Space is what the history last sent of it
- *   in full, so it goes as one line.
  * @returns The message's text.
  * @throws {never} Never.
  */
-export function continuationMessageForModel(clockNote: string, space: ChatSpaceContext, spaceUnchanged = false): string {
-  return [clockNote, ...spaceSections(space, spaceUnchanged)].join("\n\n");
+export function continuationMessageForModel(clockNote: string, space: ChatSpaceContext): string {
+  return [clockNote, ...spaceSections(space)].join("\n\n");
 }

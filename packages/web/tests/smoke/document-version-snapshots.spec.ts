@@ -24,12 +24,11 @@ test.afterEach(async ({ page }) => {
 });
 
 /**
- * Opens the snapshot panel from the document menu.
+ * Opens the snapshot panel from the rail.
  * @param page - The page.
  */
 async function openPanel(page: Page): Promise<void> {
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-restore-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
   await expect(page.getByTestId('doc-version-panel')).toBeVisible({ timeout: 15_000 });
 }
 
@@ -51,11 +50,12 @@ test('saves, renames, previews, compares, restores, undoes and deletes a snapsho
   await page.keyboard.type('version one');
 
   // Save, named.
-  await page.getByTestId('doc-doc-menu-trigger').click();
-  await page.getByTestId('doc-doc-menu-save-snapshot').click();
+  await page.getByTestId('doc-rail-snapshots').click();
+  await page.getByTestId('doc-version-save').click();
   await page.getByTestId('doc-snapshot-name-input').fill('First');
   await page.getByTestId('doc-snapshot-name-submit').click();
   await expect(page.getByTestId('doc-snapshot-name-dialog')).toHaveCount(0, { timeout: 15_000 });
+  await page.getByTestId('doc-version-close').click();
 
   await firstLine(page).click();
   await page.keyboard.press('End');

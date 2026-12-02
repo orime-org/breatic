@@ -11,8 +11,6 @@ import { EditorContent } from '@tiptap/react';
 import { CHAT_MESSAGE_MAX_CHARS, messageLength } from '@breatic/shared';
 import { useTranslation } from '@web/i18n/use-translation';
 import { AttachmentChip } from '@web/pages/project/chat/AttachmentChip';
-import { SpaceContextChip } from '@web/pages/project/chat/SpaceContextChip';
-import type { SpaceContextChipProps } from '@web/pages/project/chat/SpaceContextChip';
 import { ChatAttachmentsContext } from '@web/pages/project/chat/chat-reference';
 import { useAtLimitNotice } from '@web/pages/project/chat/use-at-limit-notice';
 import { useComposerEditor } from '@web/pages/project/chat/use-composer-editor';
@@ -63,8 +61,6 @@ interface ChatComposerProps {
   onPasteCanvas?: (payload: ClipboardPayload) => void;
   /** Called with an item's id to take it out. */
   onRemoveAttachment?: (id: string) => void;
-  /** The open Space's chip beside the plus sign; none is drawn without one. */
-  space?: SpaceContextChipProps;
 }
 
 /**
@@ -100,7 +96,6 @@ interface ChatComposerProps {
  * @param root0.onAttachFiles - Called with the files the user picked.
  * @param root0.onPasteCanvas - Called with the canvas clipboard payload pasted into the box.
  * @param root0.onRemoveAttachment - Called with an item's id to take it out.
- * @param root0.space - The open Space's chip beside the plus sign, if one is open.
  * @returns The composer card with attachments, the box, and action buttons.
  */
 function ChatComposerInner({
@@ -118,7 +113,6 @@ function ChatComposerInner({
   onAttachFiles,
   onPasteCanvas,
   onRemoveAttachment,
-  space,
 }: ChatComposerProps): React.JSX.Element {
   const t = useTranslation();
   // Held still for the same stretch the box is: between the press and the
@@ -239,11 +233,9 @@ function ChatComposerInner({
         </ChatAttachmentsContext.Provider>
       </ScrollArea>
       <div className='flex items-center justify-between gap-2 px-2 pb-2 pt-1.5'>
-        {/* Takes what the model picker leaves, but never less than the +
-            button, the gap and the Space chip's floor (SpaceContextChip:
-            3em of its text-xs plus 2.125rem), so a tight footer truncates the
-            model name and the chip never spills under the picker. */}
-        <div className='flex min-w-[calc(var(--btn-inline)+0.375rem+3em+2.125rem)] flex-1 items-center gap-1.5 text-xs'>
+        {/* Never narrower than the + button, so a tight footer truncates
+            the model name rather than the button. */}
+        <div className='flex shrink-0 items-center text-xs'>
           <input
             ref={picker}
             type='file'
@@ -270,7 +262,6 @@ function ChatComposerInner({
           >
             <Plus className='h-4 w-4' />
           </Button>
-          {space ? <SpaceContextChip {...space} /> : null}
         </div>
         <div className='flex min-w-0 shrink items-center gap-1'>
           {conversationId !== null && projectId !== undefined ? (

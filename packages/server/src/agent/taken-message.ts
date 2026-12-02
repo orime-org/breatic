@@ -5,6 +5,7 @@
  * A message the run hands a turn, and what the turn is told about its run
  * (inner#1717).
  */
+import type { AccountIdentity } from "@breatic/core";
 import type { ChatAttachedChip, ChatPendingItem, ChatSpaceContext } from "@breatic/shared";
 import type { QueueItem } from "@server/modules/chat-queue/chat-queue.service.js";
 
@@ -18,7 +19,7 @@ export interface TakenMessage {
   message: string;
   /** What the user attached, in order. */
   chips: ChatAttachedChip[];
-  /** The project's Spaces and the one the user had open when they sent it. */
+  /** The project's Spaces, the current one and the nodes selected on it, when they sent it. */
   space: ChatSpaceContext;
   /** The zone the user's browser reported, if any. */
   timeZone?: string;
@@ -42,6 +43,8 @@ export interface TurnEnded {
   recorded: string[];
   /** The card the turn stopped at, when it did. */
   awaitingCall?: string;
+  /** That card's tool. */
+  awaitingTool?: string;
   /** Whether the turn was cut off because the server was shutting down. */
   shutdown?: boolean;
 }
@@ -61,6 +64,10 @@ export interface TurnHooks {
    * anything: the rest of the run's opening stage. A throw ends the turn there.
    */
   beforeStream?: (turnIndex: number) => Promise<void>;
+  /** Admit every model step and actual tool call using the original account epoch. */
+  admit?: () => Promise<void>;
+  /** Fixed grant identity passed to save_image and imported remote pictures. */
+  accountIdentity?: AccountIdentity;
   /** Told how the turn ended, after its reply was written down or failed to be. */
   onEnded?: (ended: TurnEnded) => void;
   /** The account key row the paused segment ran on, which a resumed segment reads its key back by (inner#1953). */
@@ -73,16 +80,18 @@ export interface TurnHooks {
  * @returns The message.
  */
 export function takenMessageOf(item: QueueItem): TakenMessage {
-  const { current_space: current, spaces, spaces_total: total } = item;
+  const { spaces, spaces_total: total, current_space_id: currentId, selected_nodes: selected, selected_nodes_total: selectedTotal } = item;
   return {
     id: item.id,
     sentAt: item.sentAt,
     message: item.message,
     chips: item.attached_chips,
     space: {
-      ...(current === undefined ? {} : { current_space: current }),
       ...(spaces === undefined ? {} : { spaces }),
       ...(total === undefined ? {} : { spaces_total: total }),
+      ...(currentId === undefined ? {} : { current_space_id: currentId }),
+      ...(selected === undefined ? {} : { selected_nodes: selected }),
+      ...(selectedTotal === undefined ? {} : { selected_nodes_total: selectedTotal }),
     },
     ...(item.time_zone === undefined ? {} : { timeZone: item.time_zone }),
     locale: item.acceptLanguage,

@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type * as React from 'react';
-import { Lock } from 'lucide-react';
 
 import { Badge } from '@web/components/ui/badge';
 import { useTranslation } from '@web/i18n/use-translation';
 import type {
   ItemRole,
-  ItemVisibility,
   StudioType,
 } from '@web/pages/studio/shared/studio-types';
 
@@ -18,13 +16,6 @@ import type {
 // longer brand-exempt): the type pill reads as a neutral tint, not brand.
 const NEUTRAL_TINT =
   'border-transparent bg-muted text-muted-foreground';
-
-// The card visibility overlay sits on the thumbnail image, so it is
-// deliberately mode-independent (dark scrim + white text) — like the locked mock
-// `.vbadge`. Black/white here are NOT theme tokens (an image overlay must read
-// the same in light + dark mode), so this is not a token violation.
-const VISIBILITY_OVERLAY =
-  'inline-flex items-center gap-1 rounded-chrome bg-black/45 px-1.5 text-2xs font-semibold leading-5 text-white';
 
 /**
  * The "archived" tag on an archived project's card thumbnail: card background,
@@ -41,37 +32,6 @@ export function ArchivedBadge(): React.JSX.Element {
     >
       {t('studio.container.card.archivedBadge')}
     </Badge>
-  );
-}
-
-/**
- * Collection visibility badge (spec §3.5) — a dark overlay pill that sits on
- * the card thumbnail's top-left (locked mock `.vbadge`): studio-visible, or
- * private with a lock icon. The card positions it absolutely.
- *
- * Collections only; projects have no visibility.
- * @param props the item visibility.
- * @param props.visibility the item visibility.
- * @returns the visibility overlay badge.
- */
-export function VisibilityBadge({
-  visibility,
-}: {
-  visibility: ItemVisibility;
-}): React.JSX.Element {
-  const t = useTranslation();
-  if (visibility === 'private') {
-    return (
-      <span className={VISIBILITY_OVERLAY}>
-        <Lock className='h-3 w-3' aria-hidden='true' />
-        {t('studio.container.badge.visibilityPrivate')}
-      </span>
-    );
-  }
-  return (
-    <span className={VISIBILITY_OVERLAY}>
-      {t('studio.container.badge.visibilityStudio')}
-    </span>
   );
 }
 

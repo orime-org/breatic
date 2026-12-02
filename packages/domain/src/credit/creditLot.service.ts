@@ -56,6 +56,8 @@ import {
   minCreditMicro,
   negateCreditMicro,
   parseCreditDecimal,
+  redactErrorText,
+  redactText,
   serializeCreditMicro,
 } from "@breatic/shared";
 import type {
@@ -525,7 +527,8 @@ function errorChainText(err: unknown): string {
   const messages: string[] = [];
   let current: unknown = err;
   while (current !== undefined && current !== null && messages.length < 5) {
-    messages.push(current instanceof Error ? current.message : String(current));
+    // Each message redacted while it is still an error, so a query's parameters can be removed (inner#2244).
+    messages.push(current instanceof Error ? redactErrorText(current) : redactText(String(current)));
     current = current instanceof Error ? current.cause : undefined;
   }
   return messages.join(" <- ");

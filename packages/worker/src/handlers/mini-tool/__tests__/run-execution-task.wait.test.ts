@@ -14,7 +14,7 @@ import { ContainerJobFailed } from "@worker/handlers/container/run-container-job
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { runMiniToolExecutionTask } from "../run-execution-task.js";
 
-const h = vi.hoisted(() => ({ gate: vi.fn(), start: vi.fn(), deadline: vi.fn(), delay: vi.fn(), finish: vi.fn(), run: vi.fn(), resumeAtFor: vi.fn(),
+const h = vi.hoisted(() => ({ gate: vi.fn(), start: vi.fn(), deadline: vi.fn(), delay: vi.fn(), finish: vi.fn(), run: vi.fn(), resumeAtFor: vi.fn(), abandon: vi.fn(),
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof coreModule>();
@@ -28,6 +28,7 @@ vi.mock("@breatic/domain", async (original) => {
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: h.deadline }));
 vi.mock("@worker/handlers/final-check.js", () => ({ resumeAtFor: h.resumeAtFor }));
 vi.mock("@worker/handlers/mini-tool/run-video-tool.js", async (original) => ({ ...await original<Record<string, unknown>>(), runMiniToolVideoTool: h.run }));
+vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: h.abandon }));
 vi.mock("@worker/handlers/mini-tool/execution-completion.js", () => ({ finishMiniToolExecutionAndNotify: h.finish }));
 vi.mock("@worker/handlers/dispatch.js", () => ({ isTerminalAttempt: () => false, verifyJobLockOwnership: async () => true }));
 
@@ -67,10 +68,21 @@ describe("a planned run waits for its sub-jobs' completion messages", () => {
     expect(h.delay).toHaveBeenCalledExactlyOnceWith(FINAL_CHECK, "token");
   });
 
+  // inner#2048 (ingest completion design 4.15 "一次取件睡到哪"): a model step still running at the upstream asks again
+  // after `poll_interval` (or when the upstream said); the pickup carries that time and the run sleeps only until then.
+  it("sleeps only until a model step's upstream wait when the pickup carries one, never on to the final check", async () => {
+    const askAgainAt = Date.now() + 3000;
+    h.run.mockResolvedValue({ results: new Map(), waiting: true, resumeAt: askAgainAt });
+    await expect(runMiniToolExecutionTask(job(), "token")).rejects.toBeInstanceOf(DelayedError);
+    expect(h.delay).toHaveBeenCalledExactlyOnceWith(askAgainAt, "token");
+  });
+
   it("settles the run failed at once when a sub-job's read or submission fails, without a queue retry", async () => {
     h.run.mockRejectedValue(new ContainerJobFailed("internal"));
     expect(await runMiniToolExecutionTask(job(), "token")).toEqual({ runId: TASK, status: "failed" });
     expect(h.finish).toHaveBeenCalledWith(TASK, expect.objectContaining({ error: { code: "internal" } }), expect.anything());
+    // Every model step still unresolved is abandoned as failed before the run's final state is written (§11.4).
+    expect(h.abandon).toHaveBeenCalledExactlyOnceWith(TASK, "failed");
     expect(h.delay).not.toHaveBeenCalled();
   });
 });

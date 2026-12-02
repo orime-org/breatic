@@ -36,6 +36,12 @@ import { admit, knowsFull, readDocSizeRecord, release, scheduleMeasure } from "@
 
 const logger = createLogger("document-size-gate");
 
+// A physical socket's teardown clears its inbound marks before the old
+// Connection has necessarily drained its queue. Keep that connection's own
+// refusal until it is collected; an ordinary closed connection may still
+// drain, and a new provider on the same socket starts with a new Connection.
+const refusedConnections = new WeakSet<Connection>();
+
 /** Why a message was refused, as the refusal log names it. */
 type RefusalStep = "after_refusal" | "splits" | "pending" | "full" | "over_ceiling" | "error";
 
@@ -107,6 +113,7 @@ function isOldPage(connection: Connection): boolean {
  * @param connection - The refused connection, still in the document.
  */
 function closeForSize(connection: Connection): void {
+  refusedConnections.add(connection);
   connection.close({ code: 1000, reason: COLLAB_DOCUMENT_TOO_LARGE_REASON });
   if (isOldPage(connection)) connection.webSocket.close();
 }
@@ -134,7 +141,7 @@ export function createDocumentSizeGate(): (data: beforeSyncPayload<AuthContext>)
       throw Object.assign(new Error("document size limit reached"), { reason: COLLAB_DOCUMENT_TOO_LARGE_REASON });
     };
 
-    if (isRefused(connection.socketId, documentName)) refuse("after_refusal");
+    if (refusedConnections.has(connection) || isRefused(connection.socketId, documentName)) refuse("after_refusal");
     const record = readDocSizeRecord(documentName);
     if (!record || connection.readOnly || type === messageYjsSyncStep1) return;
 

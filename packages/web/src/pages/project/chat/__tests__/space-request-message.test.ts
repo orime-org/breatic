@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A request to look at Spaces, as the panel reads it off a message
- * (inner#1552, design 4.4).
+ * A read of Spaces, as the panel reads it off a message (inner#1552,
+ * inner#2258).
  *
- * The card is drawn from the `request_space_content` call and the server's
- * mark naming it as the card the user is shown, the way a questionnaire is:
- * the two tools share the one mark, and a step keeps only its first card.
+ * The page reads by itself, so there is no card: the call is drawn as a step,
+ * and the server's mark names it as what the turn waits at, the way a
+ * questionnaire is: the two tools share the one mark, and a step keeps only
+ * its first.
  */
 import { describe, it, expect } from 'vitest';
 import type { UIMessage } from 'ai';
@@ -61,85 +62,47 @@ function awaiting(toolCallId: string): Record<string, unknown> {
   return { type: 'data-ask-awaiting', data: { toolCallId } };
 }
 
-describe('the request card a message draws', () => {
-  it('waits for the user when the server named it, with the reason and the Spaces asked for', () => {
+describe('a read of Spaces a message draws (inner#2258)', () => {
+  it('waits for the page when the server named it, drawn as the step it is', () => {
     const view = toChatMessage(reply([{ type: 'text', text: 'Let me look first.' }, request('req-1', 'input-available'), awaiting('req-1')]));
 
-    expect(view.spaceRequests).toEqual([
-      { toolCallId: 'req-1', reason: INPUT.reason, spaces: INPUT.spaces, state: 'awaiting' },
-    ]);
-    expect(view.toolCalls?.[0]).toMatchObject({ status: 'pending' });
+    expect(view.toolCalls?.[0]).toMatchObject({ status: 'pending', runningLine: 'chat.tool.step.requestSpace' });
     expect(view.toolCalls?.[0]).not.toHaveProperty('failureKind');
   });
 
-  it('shows what was shared once the user allowed it, from the stored summary', () => {
-    const summary = [
-      { id: 'd1', name: 'Script v3', kind: 'document', part: { blocks: { from: 41 } }, state: 'read' },
-      { id: 'c1', name: 'Cast', kind: 'canvas', part: { node_ids: ['n1', 'n2', 'n3'] }, state: 'read' },
-      { id: 't1', name: 'Intro', kind: 'timeline', state: 'unreadable' },
-    ];
-    const view = toChatMessage(reply([request('req-1', 'output-available', { output: { spaces: summary } })]));
+  it('reads a call answered before, declined or replied to in a row stored before, as done', () => {
+    for (const output of [{ spaces: [{ id: 'd1', state: 'read' }] }, { declined: true }, { repliedInChat: true }]) {
+      const view = toChatMessage(reply([request('req-1', 'output-available', { output })]));
 
-    expect(view.spaceRequests).toEqual([
-      { toolCallId: 'req-1', reason: INPUT.reason, spaces: INPUT.spaces, state: 'shared', results: summary },
-    ]);
+      expect(view.toolCalls?.[0]).toMatchObject({ status: 'success' });
+      expect(view.failureLines).toBeUndefined();
+    }
   });
 
-  it('keeps a Space that was gone without a name or a kind in the summary', () => {
-    const summary = [{ id: 'd1', part: { blocks: { from: 41 } }, state: 'gone' }];
-    const view = toChatMessage(reply([request('req-1', 'output-available', { output: { spaces: summary } })]));
-
-    expect(view.spaceRequests?.[0]).toMatchObject({ state: 'shared', results: summary });
-  });
-
-  it('says the user declined', () => {
-    const view = toChatMessage(reply([request('req-1', 'output-available', { output: { declined: true } })]));
-
-    expect(view.spaceRequests).toEqual([
-      { toolCallId: 'req-1', reason: INPUT.reason, spaces: INPUT.spaces, state: 'declined' },
-    ]);
-  });
-
-  it('says the user replied in the chat when they wrote a message instead', () => {
-    const view = toChatMessage(reply([request('req-1', 'output-available', { output: { repliedInChat: true } })]));
-
-    expect(view.spaceRequests).toEqual([
-      { toolCallId: 'req-1', reason: INPUT.reason, spaces: INPUT.spaces, state: 'replied' },
-    ]);
-  });
-
-  it('is not drawn while the call is still arriving', () => {
-    const view = toChatMessage(reply([request('req-1', 'input-streaming')]), { streaming: true });
-
-    expect(view.spaceRequests).toBeUndefined();
-  });
-
-  it('is not drawn for a request after a questionnaire in the same step, which is turned away', () => {
+  it('turns away a read after a questionnaire in the same step', () => {
     const view = toChatMessage(reply([ask('ask-1'), request('req-1', 'input-available'), awaiting('ask-1')]));
 
-    expect(view.spaceRequests).toBeUndefined();
     expect(view.questionnaires?.map((q) => q.toolCallId)).toEqual(['ask-1']);
     expect(view.toolCalls?.find((c) => c.id === 'req-1')).toMatchObject({ status: 'error', failureKind: 'turned_away' });
   });
 
-  it('turns away a questionnaire after a request in the same step', () => {
+  it('turns away a questionnaire after a read in the same step', () => {
     const view = toChatMessage(reply([request('req-1', 'input-available'), ask('ask-1'), awaiting('req-1')]));
 
-    expect(view.spaceRequests?.map((r) => r.toolCallId)).toEqual(['req-1']);
     expect(view.questionnaires).toBeUndefined();
     expect(view.toolCalls?.find((c) => c.id === 'ask-1')).toMatchObject({ status: 'error', failureKind: 'turned_away' });
   });
 
-  it('is not drawn for a second request in the step', () => {
+  it('turns away a second read in the step', () => {
     const view = toChatMessage(reply([request('req-1', 'input-available'), request('req-2', 'input-available'), awaiting('req-1')]));
 
-    expect(view.spaceRequests?.map((r) => r.toolCallId)).toEqual(['req-1']);
+    expect(view.toolCalls?.find((c) => c.id === 'req-1')).toMatchObject({ status: 'pending' });
     expect(view.toolCalls?.find((c) => c.id === 'req-2')).toMatchObject({ status: 'error', failureKind: 'turned_away' });
   });
 });
 
 describe('a request the model sent wrong', () => {
-  it('draws no card and names its step on the failure line', () => {
+  it('names its step on the failure line', () => {
     const view = toChatMessage(
       reply([
         {
@@ -152,26 +115,12 @@ describe('a request the model sent wrong', () => {
       ]),
     );
 
-    expect(view.spaceRequests).toBeUndefined();
     expect(view.failureLines).toEqual([{ step: { key: 'chat.tool.step.requestSpace' }, reason: FAILURE_LINES.ourFault, count: 1 }]);
   });
 });
 
-describe('the words the card and its failure line use', () => {
-  const KEYS = [
-    'chat.spaceRequest.title',
-    'chat.spaceRequest.allow',
-    'chat.spaceRequest.decline',
-    'chat.spaceRequest.shared',
-    'chat.spaceRequest.declined',
-    'chat.spaceRequest.partBlocks',
-    'chat.spaceRequest.partNodes',
-    'chat.spaceRequest.state.unreadable',
-    'chat.spaceRequest.state.gone',
-    'chat.spaceRequest.state.timedOut',
-    'chat.spaceRequest.state.failed',
-    'chat.tool.step.requestSpace',
-  ];
+describe('the words its step uses', () => {
+  const KEYS = ['chat.tool.step.requestSpace'];
 
   it.each(LOCALE_CATALOGS.map(([tag, catalog]) => [tag, catalog] as const))('are all in %s', (_tag, catalog) => {
     const missing = KEYS.filter((key) => typeof readPath(catalog, key) !== 'string' || readPath(catalog, key) === '');

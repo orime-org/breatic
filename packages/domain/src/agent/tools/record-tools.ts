@@ -490,8 +490,8 @@ const nodeInput = z
       .string()
       .uuid()
       .describe(
-        "The canvas node, by its id: from the canvas the user has open, from what they attached, or from " +
-          `${LIST_PROJECT_ACTIVITY}.`,
+        "The canvas node, by its id: from the nodes the message says are selected on the current canvas, from a " +
+          `canvas you read, from what they attached, or from ${LIST_PROJECT_ACTIVITY}.`,
       ),
     versions_offset: z.number().int().min(0).optional().describe("Where the page of versions starts, as the previous answer gave it."),
     tasks_offset: z.number().int().min(0).optional().describe("Where the page of tasks starts, as the previous answer gave it."),
@@ -622,8 +622,9 @@ const readNodeHistory: Tool<z.infer<typeof nodeInput>, string, RecordsContext> =
     "Tasks: each upload, generation, understanding or mini-tool run on it, with its label, state (running, " +
     "done, failed, expired), who started it, when, and why it failed. Versions: each result it held, with " +
     "the prompt, model, other parameters, credits, content and who made it, or why it failed. Each list " +
-    "pages on its own and says the offset to pass back for its next page. Node ids come from the canvas the " +
-    `user has open, from what they attached, or from ${LIST_PROJECT_ACTIVITY} when you do not know which ` +
+    "pages on its own and says the offset to pass back for its next page. Node ids come from the nodes the " +
+    "message says are selected on the current canvas, from a canvas you read, from what they attached, or " +
+    `from ${LIST_PROJECT_ACTIVITY} when you do not know which ` +
     `node it is. ${DATA_NOTE} ${TIME_NOTE}`,
   inputSchema: nodeInput,
   contextSchema: recordsContextSchema,

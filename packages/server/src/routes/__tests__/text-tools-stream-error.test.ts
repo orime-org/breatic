@@ -11,11 +11,13 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   // not this file's subject, so every request is admitted.
   checkRateLimit: async () => ({ allowed: true }),
   getRedis: () => ({}),
+  registerAccountConsumer: async () => ({ isActive: (): boolean => true, release: async (): Promise<void> => undefined }),
 }));
 
 vi.mock("@server/middleware/auth.js", () => ({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set("user", { id: "user-1" });
+    c.set("accountIdentity", { userId: "user-1", accessVersion: 0 });
     return next();
   },
 }));

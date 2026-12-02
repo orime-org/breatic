@@ -217,7 +217,8 @@ describe("which schema failures say the request itself is malformed", () => {
 describe("structure the schema checks with a refine", () => {
   const ID = "11111111-1111-4111-8111-111111111111";
   /**
-   * A loaded Space as a page built before `blocks` and `detail` existed sends it.
+   * A message as a page built before inner#2258 sends it, with the open
+   * Space's content beside it.
    * @param kind - The Space's kind.
    * @returns The request body.
    */
@@ -228,7 +229,7 @@ describe("structure the schema checks with a refine", () => {
     current_space: { id: "s1", name: "Space", kind, state: "loaded", content: "x", total_chars: 1 },
   });
 
-  it.each(["document", "canvas"] as const)("marks a loaded %s without its structure", async (kind) => {
+  it.each(["document", "canvas"] as const)("marks a message that still carries an open %s's content", async (kind) => {
     const { status, body } = await request("/chat", {
       method: "POST",
       headers: JSON_HEADERS,

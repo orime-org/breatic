@@ -21,7 +21,7 @@ import {
   ValidationError,
   announceExecutionChange,
   budgetDeadlineFrom,
-  db,
+  withActorAdmission,
   env,
   getStorageConfig,
   getTimelineConfig,
@@ -216,6 +216,7 @@ async function openVideoUpload(projectId: string, userId: string, deadlineAt: Da
  * Accept a web-animation execution, or answer the row this action, or this export, already has.
  * @param userId - The caller.
  * @param body - The read request and its Project.
+ * @param accessVersion - The original authenticated access epoch.
  * @returns The row as the routes answer it, and whether this request created it.
  * @throws {NotFoundError} When the caller is not a member, or the base or source is not the Project's to use.
  * @throws {ForbiddenError} When the caller is below editor.
@@ -224,7 +225,7 @@ async function openVideoUpload(projectId: string, userId: string, deadlineAt: Da
  * @throws {SpendCapReachedError} 402 when the caller or the studio has spent its monthly limit.
  * @throws {AppError} 402 when the studio's balance is not above zero, 507 when an export has no storage left.
  */
-export async function accept(userId: string, body: WebAnimationExecutionRequest & { projectId: string }): Promise<AcceptedExecution> {
+export async function accept(userId: string, body: WebAnimationExecutionRequest & { projectId: string }, accessVersion = 0): Promise<AcceptedExecution> {
   const { projectId, spaceId, actionId, kind } = body;
   await projectService.assertAccess(projectId, userId, "editor");
   const frozen = await freeze(projectId, body);
@@ -270,16 +271,16 @@ export async function accept(userId: string, body: WebAnimationExecutionRequest 
   const llmKeyId = sourceVersionId === null ? (await resolveKeys({ projectId }, { kind: "llm" })).keyId : null;
   const deadlineAt = new Date(budgetDeadlineFrom(Date.now()));
   try {
-    const row = await db.transaction(async (tx) => {
+    const row = await withActorAdmission(userId, async (tx, identity) => {
       const input = sourceVersionId === null ? frozen.input : { ...frozen.input, videoKey: await openVideoUpload(projectId, userId, deadlineAt) };
       const inserted = await timelineExecutionRepo.insert(
-        { projectId, spaceId, actorUserId: userId, kind, engine: frozen.engine, actionId, input, inputHash, deadlineAt, origin: "web_animation_space", llmKeyId },
+        { projectId, spaceId, actorUserId: userId, admittedAccessVersion: identity.accessVersion, kind, engine: frozen.engine, actionId, input, inputHash, deadlineAt, origin: "web_animation_space", llmKeyId },
         tx,
       );
       if (inserted === null) throw new InsertLost();
       await grantRepo.insertGrant({ executionId: inserted.id, projectId, executionCreatedAt: inserted.createdAt, executionOrigin: inserted.origin }, tx);
       return inserted;
-    });
+    }, accessVersion);
     // The row runs as soon as its job is in the queue; a failed add is left to the worker's sweep.
     await addTimelineExecutionJob(timelineQueue(), row.id).catch((err: unknown) => {
       logger.error({ err, executionId: row.id, projectId, spaceId, userId }, "web_animation_execution_enqueue_failed");

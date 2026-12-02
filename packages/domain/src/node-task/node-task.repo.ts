@@ -14,7 +14,7 @@
 import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@breatic/core";
 import { nodeHistory, nodeTasks, tasks } from "@breatic/core";
-import type { NodeTaskAction, SceneGenerationOrigin, SceneTaskNotice } from "@breatic/shared";
+import { redactText, type NodeTaskAction, type SceneGenerationOrigin, type SceneTaskNotice } from "@breatic/shared";
 
 /** The four states a task can be in. */
 export type NodeTaskStatus = "running" | "done" | "failed" | "expired";
@@ -204,7 +204,8 @@ export async function settleRunning(
     .update(nodeTasks)
     // The database clock, the same one `started_at` defaults to, so that the
     // two can be subtracted without an application host's drift in between.
-    .set({ status, settledAt: sql`now()`, ...fields })
+    // The failure's words are shown on the node: no secret in them (inner#2244).
+    .set({ status, settledAt: sql`now()`, ...fields, ...(fields.errorMessage === undefined ? {} : { errorMessage: redactText(fields.errorMessage) }) })
     .where(and(eq(nodeTasks.id, taskId), eq(nodeTasks.status, "running")))
     .returning({ id: nodeTasks.id });
   return rows.length === 1;
@@ -743,4 +744,15 @@ export async function listRunningForTask(taskId: string): Promise<TaskRowPlace[]
     .select({ id: nodeTasks.id, projectId: nodeTasks.projectId, spaceId: nodeTasks.spaceId, nodeId: nodeTasks.nodeId })
     .from(nodeTasks)
     .where(and(eq(nodeTasks.taskId, taskId), eq(nodeTasks.status, "running"), isNull(nodeTasks.deletedAt)));
+}
+
+/**
+ * Read every retained destination for a task, including terminal rows whose announcement may need replay.
+ * @param taskId - The original accepted task.
+ * @returns Each live node or scene destination.
+ * @throws {Error} When the database read fails.
+ */
+export async function listPlacesForTask(taskId: string): Promise<TaskRowPlace[]> {
+  return db.select({ id: nodeTasks.id, projectId: nodeTasks.projectId, spaceId: nodeTasks.spaceId, nodeId: nodeTasks.nodeId })
+    .from(nodeTasks).where(and(eq(nodeTasks.taskId, taskId), isNull(nodeTasks.deletedAt)));
 }

@@ -114,7 +114,7 @@ describe('asking what each Agent is doing (#1394, inner#2250)', () => {
   });
 
   it('names the project the way the server reads it and hands back the three groups', async () => {
-    const groups = { running_ids: ['c-1'], awaiting_ids: ['c-2'], unread_ids: ['c-3'] };
+    const groups = { running_ids: ['c-1'], awaiting_ids: ['c-2'], unread_ids: ['c-3'], awaiting_read_ids: [] };
     apiGet.mockImplementationOnce(async () => groups as unknown as { conversations: never[]; hasMore: boolean });
 
     const answer = await chatApi.agentStatus('p-1');

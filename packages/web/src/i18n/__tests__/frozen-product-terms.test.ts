@@ -24,7 +24,7 @@ const FROZEN_TERMS: ReadonlyArray<readonly [string, string]> = [
   ['role.owner', 'Owner'],
   ['role.editor', 'Editor'],
   ['role.viewer', 'Viewer'],
-  // Studio container badge (project/collection cards).
+  // Studio container badge (project cards).
   ['studio.container.badge.roleOwner', 'Owner'],
   ['studio.container.badge.roleEditor', 'Editor'],
   ['studio.container.badge.roleViewer', 'Viewer'],
@@ -41,7 +41,6 @@ const FROZEN_TERMS: ReadonlyArray<readonly [string, string]> = [
   ['share.role.view', 'Viewer'],
   // Entity + space-type nouns — Title Case English.
   ['studio.container.tabs.projects', 'Projects'],
-  ['studio.container.tabs.collections', 'Collections'],
   ['studio.container.dialog.studioLabel', 'Studio'],
   ['spaces.kind.canvas', 'Canvas'],
   ['spaces.kind.document', 'Document'],
@@ -106,6 +105,22 @@ const REMOVED_DEAD_KEYS: readonly string[] = [
   // No model the catalog carries has a vocal-free switch any more (#2156).
   'canvas.generatePanel.musicInstrumentalOnly',
   'canvas.generatePanel.musicWithVocals',
+  // inner#2142 design 17: the extraction rule, the rail's hover hints, the
+  // shot list command and the whole-document menu are gone; saving a
+  // snapshot moved to the snapshot panel's own keys.
+  'spaces.document.extract.rule',
+  'spaces.document.extract.ruleText',
+  'spaces.document.extract.skipped',
+  'spaces.document.extract.skippedItem',
+  'spaces.document.rail.extractHint',
+  'spaces.document.rail.stylesHint',
+  'spaces.document.commands.ai_storyboard',
+  'spaces.document.docMenu.label',
+  'spaces.document.docMenu.restoreSnapshot',
+  'spaces.document.docMenu.comments',
+  'spaces.document.docMenu.commentsUnresolved',
+  'spaces.document.docMenu.commentsNone',
+  'spaces.document.docMenu.saveSnapshot',
   // Google now renders and localizes its official button; the placeholder is gone.
   'auth.login.continueWithGoogle',
   'auth.login.googleSoon',
@@ -154,7 +169,26 @@ const REMOVED_DEAD_KEYS: readonly string[] = [
   'spaces.drawer.new_canvas',
   'spaces.drawer.new_document',
   'spaces.drawer.new_timeline',
-  'studio.container.collections.title',
+  // Collections left the product (inner#1959): its tab, cards, create
+  // entries, visibility badge, toolbar placeholders and recent section went
+  // with it, and the Recent landing lists projects alone, so its per-section
+  // empty line can no longer show.
+  'studio.container.collections',
+  'studio.container.tabs.collections',
+  'studio.container.dialog.newCollectionTitle',
+  'studio.container.dialog.slugHelperCollection',
+  'studio.container.dialog.namePlaceholderCollection',
+  'studio.container.dialog.slugPlaceholderCollection',
+  'studio.container.badge.visibilityPrivate',
+  'studio.container.badge.visibilityStudio',
+  'studio.container.toolbar.sortValue',
+  'studio.container.card.assetCount',
+  'spaces.create.notAvailable',
+  'studio.rail.createCollection',
+  'studio.rail.comingSoon',
+  'studio.recent.collectionsTitle',
+  'studio.recent.emptyCollections',
+  'studio.recent.emptyProjects',
   'studio.container.members.cannotInvitePersonal',
   'members.stack.removeAria',
   'project.toolbar.uploadFile',
@@ -199,6 +233,16 @@ describe('frozen product terms (#1336)', () => {
     }
   });
 
+  describe('sentences that named Collection no longer do (inner#1959)', () => {
+    for (const [locale, catalog] of LOCALE_CATALOGS) {
+      for (const key of ['studio.recent.subtitle', 'studio.container.settings.dangerHint']) {
+        it(`${locale}: ${key}`, () => {
+          expect(String(readPath(catalog, key))).not.toMatch(/collection/i);
+        });
+      }
+    }
+  });
+
   describe('dead keys removed from every locale', () => {
     for (const [locale, catalog] of LOCALE_CATALOGS) {
       for (const key of REMOVED_DEAD_KEYS) {
@@ -220,7 +264,7 @@ describe('frozen product terms (#1336)', () => {
    * forms. Today only sentences naming a Space carry a row; Canvas, Document
    * and Timeline are frozen as whole values by FROZEN_TERMS (`spaces.kind.*`),
    * and a new sentence key that names one of them needs a row here with its
-   * forms. The blanket forms (Project / Collection / Work / Studio / Space's
+   * forms. The blanket forms (Project / Work / Studio / Space's
    * 工作面·作業面) are owned by the lint guard.
    */
   const SPACE_FORMS = ['工作面', '作業面', 'スペース', '스페이스', '작업면'];
@@ -246,7 +290,7 @@ describe('frozen product terms (#1336)', () => {
     ['spaces.document.refusedNotice', 'Document', DOCUMENT_FORMS],
     ['spaces.document.comment.empty', 'Document', DOCUMENT_FORMS],
     ['spaces.document.schemaOutdated.headline', 'Document', DOCUMENT_FORMS],
-    ['spaces.document.docMenu.label', 'Document', DOCUMENT_FORMS],
+    ['spaces.document.extract.noOtherDocument', 'Document', DOCUMENT_FORMS],
     ['membership.quota.concurrentEditors', 'Document', DOCUMENT_FORMS],
     ['membership.card.connections', 'Document', DOCUMENT_FORMS],
     ['spaces.kind.webAnimation', 'Motion', MOTION_FORMS],

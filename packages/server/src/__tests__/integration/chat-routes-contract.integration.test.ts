@@ -454,6 +454,7 @@ describe("POST /chat/stop", () => {
         taken: `${at}:chat-taken:${c}`,
         ids: `${at}:chat-queue-ids:${c}`,
         awaiting: `${at}:chat-awaiting:${c}`,
+        identity: `${at}:chat-account:${c}`,
       });
     } finally {
       await stops.close();
@@ -512,7 +513,7 @@ describe("POST /chat/message", () => {
       }),
     });
     expect(res.status).toBe(422);
-    expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe("rt17");
+    expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId: "rt17", userId: who.userId, accessVersion: 0 });
   });
 });
 
@@ -664,7 +665,7 @@ describe("a run's place in the running list", () => {
     await send(app, who, { message: "first" });
     await until(() => script.count >= 1);
     const res = await app.request(`/api/v1/chat/agent-status?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
-    expect(await res.json()).toEqual({ data: { running_ids: [who.conversationId], awaiting_ids: [], unread_ids: [] } });
+    expect(await res.json()).toEqual({ data: { running_ids: [who.conversationId], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] } });
     model.release();
     await untilIdle(who.conversationId);
   });

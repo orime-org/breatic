@@ -17,6 +17,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Core from "@breatic/core";
 import { SpaceTypeSchema } from "@breatic/shared";
+import { initGuideProvider } from "./guide-provider.js";
 
 /** The per-call cap the current test runs under; undefined runs under the deployment's own. */
 const config = vi.hoisted(() => ({ cap: undefined as number | undefined }));
@@ -82,6 +83,7 @@ const SPACE_SECTIONS: Record<string, readonly string[]> = {
 };
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
 });
 

@@ -112,7 +112,7 @@ async function stoppedAtCard(toolCallId: string): Promise<Seeded> {
   script.calls = [asking(toolCallId)];
   await send(app, who, { message: "ask me" });
   await untilIdle(who.conversationId);
-  expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe(toolCallId);
+  expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId, userId: who.userId, accessVersion: 0 });
   return who;
 }
 
@@ -176,7 +176,7 @@ describe("answering a card", () => {
     const who = await stoppedAtCard("ask-5");
     expect((await answer(who, "not-this-card")).status).toBe(404);
     expect(await getRedis().exists(keysOf(who.conversationId).active)).toBe(0);
-    expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe("ask-5");
+    expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId: "ask-5", userId: who.userId, accessVersion: 0 });
     const card = (await rowsOf(who.conversationId)).flatMap((r) => r.parts).find((p) => p.toolCallId === "ask-5");
     expect(card?.status).toBe("awaiting");
   });
@@ -204,7 +204,7 @@ describe("a shutdown", () => {
     const body = (await res.json()) as { error: Record<string, unknown> };
     expect(body.error).toEqual({ code: 503, message: expect.any(String), reason: "shutting_down" });
     expect(body.error.message).not.toMatch(/restarting/);
-    expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe("ask-4");
+    expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId: "ask-4", userId: who.userId, accessVersion: 0 });
     const card = (await rowsOf(who.conversationId)).flatMap((r) => r.parts).find((p) => p.toolCallId === "ask-4");
     expect(card?.status).toBe("awaiting");
   });

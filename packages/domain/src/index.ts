@@ -151,9 +151,11 @@ export {
   openAigcOutputs,
   startAigcOutputFetch,
   startAigcOutputUpload,
+  startDerivedOutputFetch,
   type AigcOutputKind,
   type AigcOutputState,
   type AigcOutputStore,
+  type DerivedOutputStore,
 } from "@domain/asset/aigc-outputs.service.js";
 export * as mediaReadService from "@domain/asset/media-read.service.js";
 export * as videoPresentationService from "@domain/asset/video-presentation.service.js";
@@ -190,7 +192,7 @@ export {
   RECORD_TOOL_NAMES,
   MEMORY_TOOL_NAMES,
 } from "@domain/agent/tools/index.js";
-export type { OpenDocument } from "@domain/agent/tools/propose-document-edit.js";
+export { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
 export { STOPPED_BY_USER } from "@domain/agent/tools/failure.js";
 export { SaveRefused, type SavedMaterial, type SaveToStorage } from "@domain/agent/tools/save-image.js";
 export { makeWebTools, publisherOf } from "@domain/agent/tools/web-tools.js";
@@ -262,7 +264,7 @@ export type { Instructions } from "@domain/agent/instructions.js";
 
 // ── Model catalog (incl. per-call credit cost: cost_per_call) ────
 export * as modelCatalog from "@domain/model-catalog/model-catalog.js";
-export { estimateTaskCredits, inputRefusalFor, llmServability, sendsUntakenPrompt, servability, violatesSourceRequirementForModel, violatesReferenceCountForModel, violatesTextLengthForModel, MIN_TASK_CREDIT_COST, getFullModelConfig, type Servability } from "@domain/model-catalog/model-catalog.js";
+export { estimateModelCredits, estimateTaskCredits, inputRefusalFor, llmServability, sendsUntakenPrompt, servability, violatesSourceRequirementForModel, violatesReferenceCountForModel, violatesTextLengthForModel, MIN_TASK_CREDIT_COST, getFullModelConfig, type Servability } from "@domain/model-catalog/model-catalog.js";
 export type { ReferenceCountViolation } from "@domain/model-catalog/reference-count.js";
 export type { FullModalityConfig, FullModelEntry, FullParamSpec } from "@domain/model-catalog/model-catalog.js";
 // Which upstream a model runs on in this deployment. One rule, two callers:
@@ -374,7 +376,15 @@ export type {
 
 // ── Mail (notification mail sent by the worker) ──
 export { MAIL_QUEUE, enqueueMail, type MailJob } from "@domain/mail/mail-queue.js";
+export {
+  recordModelStepOutput, type ModelStepOutputMessage, type ModelStepOutputOutcome,
+} from "@domain/mini-tool/model-step-output.service.js";
 export { recordMiniToolStepResult, type MiniToolStepJson, type MiniToolStepResultParser, type RecordMiniToolStepResultInput } from "@domain/mini-tool/upstream-step.service.js";
+export {
+  getStepTicket, storeStepTicket, markStepSending, clearStepSending, appendMiniToolStepDeliveredCosts, recordStepSendNotAccepted,
+  endMiniToolModelStep, listUnresolvedMiniToolModelSteps, type EndMiniToolModelStepInput,
+} from "@domain/mini-tool/model-step.service.js";
+export { modelSecondsRange, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
 export { miniToolStepStateSchema } from "@domain/mini-tool/upstream-step.types.js";
 
 export * as miniToolExecutionService from "@domain/mini-tool/execution.service.js";
@@ -421,6 +431,7 @@ export {
 
 // ── Which keys a model call runs on (inner#1953) ──
 export { resolveKeys, payerKeyPlan, keyOwnerOf, keysById, runCallsLlm, runDescribesInput, type KeyPayer, type ResolvedKeys } from "@domain/provider/provider-keys.js";
+export { accountKeys, runRoute, taskKeyRows, type RunKeys, type TaskKeyRows } from "@domain/provider/run-keys.js";
 export { PROMPT_REWRITTEN_MODELS } from "@domain/provider/prompt-rewritten-models.js";
 export { choiceHolds, studioKeyPlan, type KeyPurpose, type StudioKeyPlan } from "@domain/provider/account-keys.service.js";
 export { accountKeyFailureIn, type AccountKeyFailureFacts } from "@domain/provider/key-failure.js";
