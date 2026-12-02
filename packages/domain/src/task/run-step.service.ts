@@ -15,6 +15,7 @@
 import { randomUUID } from "node:crypto";
 import {
   ForbiddenError,
+  currentConsent,
   NotFoundError,
   getNodeTaskConfig,
   getWorkerConfig,
@@ -83,8 +84,9 @@ export async function startRun(input: { userId: string; accessVersion: number; r
         spaceId: run.space_id,
         taskType: request.task_type,
         mode: request.mode,
-        // The route asked for rides in the params until admission settles the one it runs on.
-        params: request.route === undefined ? request.params : { ...request.params, route: request.route },
+        // The route asked for and the press's analytics consent ride in the params until admission settles them: a step
+        // released later is admitted in the worker, outside this request.
+        params: { ...request.params, ...(request.route === undefined ? {} : { route: request.route }), analyticsConsent: currentConsent() },
         model: request.model,
         source: request.source,
         waitsOn,

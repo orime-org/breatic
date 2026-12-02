@@ -232,6 +232,21 @@ describe("releasing a waiting step", () => {
     expect((await stepOn(chain.nodeB)).params.images).toEqual([UPSTREAM_RESULT]);
   });
 
+  it("queues a step released in the worker with the analytics consent of the press that ran the card", async () => {
+    const chain = await freshChain();
+    const choice = { revision: 1, categories: ["analytics"], data: { analytics: { decidedAt: new Date().toISOString(), source: "banner" }, ads: { decidedAt: new Date().toISOString(), source: "banner" } } };
+    const consenting: Chain = { ...chain, a: { ...chain.a, cookie: `${chain.a.cookie}; breatic_consent=${encodeURIComponent(JSON.stringify(choice))}` } };
+    expect((await runChain(consenting)).status).toBe(201);
+    await finishWithResult(chain, chain.nodeA);
+    const b = await stepOn(chain.nodeB);
+    // Taken outside any request, as the worker takes it.
+    expect(await runStepService.takeRunStep(b.taskId)).toEqual({ outcome: "admitted" });
+    const [task] = await sql<{ arq_job_id: string }[]>`select arq_job_id from tasks where id = ${b.taskId}`;
+    const job = await tasksQueue().getJob(task!.arq_job_id);
+    expect(job?.data.analyticsConsent).toEqual({ analytics: true, ads: false });
+    expect((await stepOn(chain.nodeB)).params).not.toHaveProperty("analyticsConsent");
+  });
+
   it("admits a step taken twice once", async () => {
     const chain = await freshChain();
     await runChain(chain);

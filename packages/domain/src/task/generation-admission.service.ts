@@ -32,11 +32,13 @@ import {
 } from "@breatic/core";
 import type { Route } from "@breatic/provider";
 import {
+  ConsentSnapshotSchema,
   ROLE_RANK,
   canvasSpaceDocName,
   encodeTaskFailure,
   extractPromptText,
   t,
+  type ConsentSnapshot,
   type GenerationSource,
   type TaskEntity,
   type TaskFailureDetail,
@@ -280,12 +282,13 @@ interface GenerationJob {
 /**
  * Queue a generation's job.
  * @param job - What the worker runs.
+ * @param consent - The analytics consent of the press it runs for; the request's own when it is queued in one.
  * @returns The job's id.
  * @throws {Error} When the queue cannot be reached.
  */
-async function enqueue(job: GenerationJob): Promise<string | undefined> {
+async function enqueue(job: GenerationJob, consent: ConsentSnapshot = currentConsent()): Promise<string | undefined> {
   // The requesting browser's choice; the worker has no cookie, and outside a request there is none (inner#1442 §4.4.5).
-  const added = await tasksQueue().add("execute-task", { ...job, analyticsConsent: currentConsent() }, defaultJobOpts());
+  const added = await tasksQueue().add("execute-task", { ...job, analyticsConsent: consent }, defaultJobOpts());
   return added.id;
 }
 
@@ -411,7 +414,9 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   if (step === null || !admissible(step.task, step.waitsOn, released)) return { outcome: "nothing" };
   const task = step.task;
   const projectId = task.projectId as string;
-  const { route: asked, ...params } = input.params ?? task.params;
+  // The route and the press's consent ride in the params until admission settles them (`startRun`).
+  const { route: asked, analyticsConsent, ...params } = input.params ?? task.params;
+  const consent = ConsentSnapshotSchema.safeParse(analyticsConsent);
   let judged: Admitted | AdmissionRefusal;
   try {
     judged = await judge({ userId: task.userId, projectId, model: task.model ?? undefined, params, asked: asked as Route | undefined });
@@ -459,7 +464,7 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
     jobId = await enqueue({
       taskId, userId: task.userId, projectId, spaceId: task.spaceId, taskType: task.taskType, model: task.model ?? undefined,
       params: admitted.runParams, source: task.source, targetNodeIds: nodeIds, mode: task.mode,
-    });
+    }, consent.success ? consent.data : undefined);
   } catch (err) {
     // Queueing failed after the hold: the step ends as a request that could not be queued ends.
     return refused(taskId, { reason: "internal", error: err instanceof Error ? err : new Error(String(err)), cause: err }, failures);
