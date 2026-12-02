@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The tasks job's side of a synchronous upstream call (inner#2160 design 4.1): the send goes to a child job on the
+ * The tasks job's side of a synchronous upstream call (inner#2160): the send goes to a child job on the
  * provider-sync queue, and the tasks job waits on it holding no place (BullMQ's parent and child jobs). The child's
  * answer comes back as a serializable outcome, which this side turns back into what the run loop would have got had
  * the send been made here.

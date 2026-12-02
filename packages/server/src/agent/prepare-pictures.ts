@@ -72,7 +72,7 @@ export function picturePreparerFor(who: PictureIdentity): PrepareAgentPictures {
     readPicture: async (source, spec, signal) => {
       try {
         signal?.throwIfAborted();
-        // A read request on the ingest Worker, waited for on the process inbox (inner#2072 design 4.5).
+        // A read request on the ingest Worker, waited for on the process inbox (inner#2072).
         const deadlineAt = budgetDeadlineFrom(Date.now());
         const requestId = crypto.randomUUID();
         const read = { storageKey: source.storageKey, requestId };

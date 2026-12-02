@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The worker drain protocol on real BullMQ and Redis (inner#2287 design 3.1, 3.2, 4.1, 4.3 and section 7 rows 1 and
- * 3). The workers `createWorker` built are this instance; a plain BullMQ `Worker` on its own connection stands in for
+ * The worker drain protocol on real BullMQ and Redis (inner#2287). The workers `createWorker` built are this instance;
+ * a plain BullMQ `Worker` on its own connection stands in for
  * another instance consuming the same queue, since `pauseAllWorkers` only reaches the workers core created.
  *
  * - `pauseAllWorkers` stops this instance taking jobs even when its fetch was blocked at pause time, and waits for the

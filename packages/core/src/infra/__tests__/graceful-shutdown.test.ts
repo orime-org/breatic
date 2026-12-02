@@ -53,7 +53,7 @@ describe("runGracefulShutdown", () => {
   });
 });
 
-describe("runGracefulShutdown atDeadline (inner#2287 design 4.3)", () => {
+describe("runGracefulShutdown atDeadline (inner#2287)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });

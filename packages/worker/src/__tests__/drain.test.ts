@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The instance drain controller (inner#2287 design 3.1, 4.2): `drain()` moves the instance from running to draining
+ * The instance drain controller (inner#2287): `drain()` moves the instance from running to draining
  * once, stops the completion pull and pauses every worker; it becomes drained when the pause resolves and stays
  * draining when it rejects. `info()` is what the `/healthz` body reports as `drain`.
  */

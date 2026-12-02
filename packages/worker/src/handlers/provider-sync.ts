@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The provider-sync job (inner#2160 design 4.2): one synchronous upstream call of a media run (an OpenRouter image,
+ * The provider-sync job (inner#2160): one synchronous upstream call of a media run (an OpenRouter image,
  * speech or Lyria), made while its tasks job waits holding no place. It sends the ticket the tasks job stored, with the
  * sending mark written first; a delivery that finds the mark already set recovers the send its predecessor cut. When
  * the vendor answers the run done, this job runs the vendor-returned step itself, as the tasks job does when it sends

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The provider-sync job (inner#2160 design 4.2): it sends the ticket its tasks job stored, mark first, recovering a
+ * The provider-sync job (inner#2160): it sends the ticket its tasks job stored, mark first, recovering a
  * send an earlier delivery cut; a done answer runs the vendor-returned step here, naming the tasks job as the waiter
  * of every output; anything else goes back as a serializable outcome.
  */

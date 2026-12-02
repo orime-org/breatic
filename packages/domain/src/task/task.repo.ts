@@ -250,7 +250,7 @@ export interface AnalysisTaskRow {
   acceptedAt: string;
   /** What the analysis was charged once billed, null before. */
   billedCredits: number | null;
-  /** The payer's media key row its model calls go out on (inner#2048 §12.4); null on our keys. */
+  /** The payer's media key row its model calls go out on (inner#2048); null on our keys. */
   keyId: string | null;
 }
 
@@ -337,7 +337,7 @@ export async function storeMiniToolAnalysisTransition(id: string, update: {
  * @param data.spaceId - The canvas Space holding its source node.
  * @param data.params - The frozen analysis and backend execution inputs.
  * @param data.model - The served model, when this analysis calls one.
- * @param data.keyId - The payer's media key row its model steps go out on (inner#2048 §12.4); null on our keys.
+ * @param data.keyId - The payer's media key row its model steps go out on (inner#2048); null on our keys.
  * @param data.admittedAccessVersion - The original authenticated access epoch, never inferred from current state.
  * @param tx - The admission transaction that also writes the analysis pin, if any.
  * @returns Whether this caller inserted the task.
@@ -510,7 +510,7 @@ export async function storeMiniToolExecutionRecord(id: string, record: Record<st
  * @param data.model - The internally selected model.
  * @param data.params - The complete immutable execution namespace.
  * @param data.result - Initial public output slots, when the lane initializes them at admission.
- * @param data.keyId - The payer's media key row the run's model steps go out on (inner#2048 §12.4); null on our keys.
+ * @param data.keyId - The payer's media key row the run's model steps go out on (inner#2048); null on our keys.
  * @param data.admittedAccessVersion - The original authenticated access epoch, never inferred from current state.
  * @param transaction - Retry arbitration transaction, when present.
  * @returns Whether this caller inserted the durable winner.
@@ -529,7 +529,7 @@ export async function claimMiniToolExecutionTask(data: {
 }
 
 /**
- * The planned video tool runs, or the video analyses, the sweep looks at (frames-split §7.19; inner#2048 §12.4): every
+ * The planned video tool runs, or the video analyses, the sweep looks at (inner#2048): every
  * running one, and every pending one that never waited for a running slot and was created longer ago than the grace window,
  * oldest first. A run's or an analysis's job id is its task id.
  * @param limit - How many of each at most.
@@ -596,7 +596,7 @@ export async function softDeleteTask(id: string): Promise<void> {
  *   Worker writes to `project-{projectId}/canvas-{spaceId}` (v10 multi-doc layout). Plain
  *   UUID, no FK in PG — Spaces live in the Yjs `meta` doc.
  * @param data.taskType - Task type discriminator (e.g. AIGC mini-tool / generation kind).
- * @param data.mode - Required (spec §10.13 + §10.15). `"append"` for new-sibling flows,
+ * @param data.mode - Required. `"append"` for new-sibling flows,
  *   `"overwrite"` for in-place replacement (caller must hold the canvas-node Redis lock
  *   before reaching here).
  * @param data.params - Provider/tool parameters for the task.
@@ -667,7 +667,7 @@ export async function createTask(data: {
  * @param options.creditsUsed - Credits consumed by the task.
  * @param options.durationMs - Wall-clock duration of the task in milliseconds.
  * @param options.settles - Whether this failure is the last word on the task: `result.settledAt` is merged into the
- *   result it already holds in the same write (inner#2072 design 4.7), which the worker's re-entry guard reads.
+ *   result it already holds in the same write (inner#2072), which the worker's re-entry guard reads.
  * @returns True when the row was written; false for a task waiting on its cost, which no status write touches.
  */
 export async function updateTaskStatus(
@@ -901,7 +901,7 @@ export async function updateCostWait(id: string, result: Record<string, unknown>
 
 /**
  * Merge fields into a task's result, keeping every field it already holds: a model run's vendor-returned fact and
- * its output grants (inner#2072 design F7).
+ * its output grants (inner#2072).
  * @param id - The task.
  * @param fields - The fields to set.
  * @returns True when the row was written.
@@ -985,7 +985,7 @@ export async function markBilled(id: string, credits: number, tx: DbTx): Promise
   return rows.length > 0;
 }
 
-// ─── The running-task gate (inner#1968, design 3.9) ─────────────────────────
+// ─── The running-task gate (inner#1968) ─────────────────────────
 
 /** A task as the running-task gate judges it. */
 export interface GateTaskRow {
@@ -998,7 +998,7 @@ export interface GateTaskRow {
   createdAt: string;
   startedAt: Date | null;
   admittedAccessVersion: number;
-  /** Whether a video mini-tool run's settlement period is open, which releases its credit hold (frames-split §7.19). */
+  /** Whether a video mini-tool run's settlement period is open, which releases its credit hold. */
   settling: boolean;
 }
 

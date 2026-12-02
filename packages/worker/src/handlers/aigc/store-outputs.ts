@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Storing a model run's outputs through the ingest Worker (inner#2072 design 4.7, F3, F9).
+ * Storing a model run's outputs through the ingest Worker (inner#2072).
  *
  * Once the vendor has returned, each output the task writes gets an upload grant (`result.outputGrants`, in output
  * order): a link output is pulled by an ft_ instance, inline bytes are written into the grant and finished by an up_
@@ -118,7 +118,7 @@ function failureReason(err: unknown): string {
 }
 
 /**
- * Read a pending grant's instance: errored or unreadable voids it, complete registers its output (design F9).
+ * Read a pending grant's instance: errored or unreadable voids it, complete registers its output (inner#2072).
  * @param store - The outputs.
  * @param output - This output.
  * @param grant - Its grant.

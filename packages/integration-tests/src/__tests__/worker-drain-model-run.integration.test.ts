@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Draining one worker instance in the middle of an async model run (inner#2287 design section 7, rows 4 and 6), on real
+ * Draining one worker instance in the middle of an async model run (inner#2287), on real
  * PostgreSQL, Redis and BullMQ, at three moments: just after the async submit returned its request id, while the job
  * sleeps in delayed waiting on the model, and with the output's completion message already queued. Whichever moment,
  * the task completes, the vendor saw one submission, credits are charged once, and every step after the drain runs on

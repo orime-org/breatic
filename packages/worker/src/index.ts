@@ -253,7 +253,7 @@ export async function startWorker(): Promise<void> {
   // would leave the queue it meant at the default.
   assertKnownQueues(WORKER_QUEUES);
 
-  // Schedulers of queues no longer run, removed once (inner#2072 design 4.11).
+  // Schedulers of queues no longer run, removed once (inner#2072).
   void removeRetiredSchedulers().catch((err: unknown) => {
     logger.error({ err }, "retired_scheduler_remove_failed");
   });
@@ -320,7 +320,7 @@ export async function startWorker(): Promise<void> {
     logger.error({ err }, "slot_wait_sweep_schedule_failed");
   });
 
-  // Planned video tool runs whose job was lost end by their own recovery (frames-split §7.19).
+  // Planned video tool runs whose job was lost end by their own recovery.
   const plannedRunSweepQueue = createQueue(PLANNED_RUN_SWEEP_QUEUE);
   const plannedRunSweep = createWorker<Record<string, never>>(PLANNED_RUN_SWEEP_QUEUE, () => sweepPlannedRuns(tasksQueue));
   plannedRunSweep.on("failed", (job, err) => {
@@ -405,7 +405,7 @@ export async function startWorker(): Promise<void> {
     settleWhenStalled(job);
   });
 
-  // Finishing a browser upload (inner#1367 §4.2a, inner#2072 design 4.6). A pickup
+  // Finishing a browser upload (inner#1367, inner#2072). A pickup
   // creates or reads the up_ instance under the key and sleeps, so a pickup
   // that runs again meets the same instance.
   const uploadFinish = createWorker<UploadFinishJob>(UPLOAD_FINISH_QUEUE, runUploadFinish);
@@ -444,7 +444,7 @@ export async function startWorker(): Promise<void> {
     logger.error({ err, ctx: job?.data, attemptsMade: job?.attemptsMade, attemptsAllowed: job?.opts?.attempts }, 'video_presentation_job_failed');
   });
   // Only the worker's job advances a presentation candidate: one that gave up for good is settled from the queue event
-  // every live instance receives, so a crashed worker's job is settled too (frames-split design §7.1 failure sources).
+  // every live instance receives, so a crashed worker's job is settled too.
   const videoPresentationQueue = createQueue(VIDEO_PRESENTATION_QUEUE);
   const videoPresentationEvents = createQueueEvents(VIDEO_PRESENTATION_QUEUE);
   videoPresentationEvents.on('failed', ({ jobId }) => {
@@ -472,7 +472,7 @@ export async function startWorker(): Promise<void> {
     );
   });
 
-  // Ad conversions a request or webhook queued (inner#1442 §4.9). The sink is
+  // Ad conversions a request or webhook queued (inner#1442). The sink is
   // built on the first job, so a deployment without Google Ads configured
   // never constructs a client.
   let adsSink: AdsConversionSink | undefined;
@@ -555,7 +555,7 @@ export async function startWorker(): Promise<void> {
     "BullMQ workers started",
   );
 
-  // The ingest Worker's completion messages (inner#2072 design 4.2): one loop per
+  // The ingest Worker's completion messages (inner#2072): one loop per
   // process, outside the queues. A message wakes the queue job its waiter
   // names, or registers an upload or a pulled link.
   const wakeable: Record<string, ReturnType<typeof createQueue>> = { tasks: tasksQueue, [TIMELINE_QUEUE]: timelineQueue, [VIDEO_PRESENTATION_QUEUE]: videoPresentationQueue };

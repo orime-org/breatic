@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The worker's shutdown on SIGTERM or SIGINT (inner#2287 design 4.3): the health probe stops first, then every drain
+ * The worker's shutdown on SIGTERM or SIGINT (inner#2287): the health probe stops first, then every drain
  * runs under the deadline. Drains that settle in time end the process with code 0. At the deadline the running jobs go
  * back to wait right before the exit, the move bounded by `requeueTimeoutMs` so a Redis that never answers cannot hold
  * the process. A second signal does nothing more.

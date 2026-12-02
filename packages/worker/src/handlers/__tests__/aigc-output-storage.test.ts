@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A model run's outputs after the vendor answered done (inner#2072 design 4.7, F3, F7, F9; acceptance items 5, 7, 12).
+ * A model run's outputs after the vendor answered done (inner#2072).
  *
  * The run itself stays in the worker: `runModelTask` is the boundary here and answers what provider would. Once it
  * answers done, the dispatcher opens one upload grant per output the task writes and holds them with the answer
@@ -150,7 +150,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
   };
 });
 
-// The task row: its known writes keep their real guards; any other write is the result's jsonb merge (design F7).
+// The task row: its known writes keep their real guards; any other write is the result's jsonb merge (inner#2072).
 vi.mock("@domain/task/task.service.js", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   const row = (): Record<string, unknown> & { result: Record<string, unknown> | null } => h.world.row;
@@ -241,7 +241,7 @@ vi.mock("@domain/task/task.repo.js", async (importOriginal) => {
   });
 });
 
-// The upload grants (design F9).
+// The upload grants (inner#2072).
 vi.mock("@domain/asset/upload-grant.service.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   issueUploadGrant: h.issueUploadGrant,
@@ -874,7 +874,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.runModelTask).toHaveBeenCalledOnce();
   });
 
-  // Design F9: a later pickup reads the instance first; one the Worker no longer holds is created again.
+  // A later pickup reads the instance first; one the Worker no longer holds is created again.
   it("creates the ft_ instance again under the same key on a pickup whose read finds none, and sleeps again", async () => {
     await pickup();
     const [key] = grantKeys();
@@ -891,7 +891,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.log).not.toContain("markCompletedAndBill");
   });
 
-  // Design F9: a running instance is the output on its way; creating it again could only fail, and a failure after
+  // A running instance is the output on its way; creating it again could only fail, and a failure after
   // the transport's three sends would void a healthy output.
   it("reads a running ft_ instance on a later pickup and keeps waiting, creating nothing however the create would answer", async () => {
     await pickup();
@@ -919,7 +919,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.log).not.toContain("markCompletedAndBill");
   });
 
-  // Design F3: the instance finished but its message was not registered yet; reading it at the deadline registers it.
+  // The instance finished but its message was not registered yet; reading it at the deadline registers it.
   it("registers an output whose instance completed when read at the deadline, then bills and delivers", async () => {
     await pickup();
     const [key] = grantKeys();
@@ -953,7 +953,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(ingest.asked.filter((a) => a.method === "POST" && a.path === "/workflows/ft")).toHaveLength(1);
   });
 
-  // Design 4.7 and F9: at the final check an unregistered grant's instance is read, and one that errored is never
+  // At the final check an unregistered grant's instance is read, and one that errored is never
   // restarted.
   it("voids an unregistered grant whose instance reads errored at the final check, failing the task in Stage 2 with no charge", async () => {
     await pickup();
@@ -1023,7 +1023,7 @@ describe("re-entry order", () => {
   /** One thing that reaches the task after the vendor answered. */
   type Event = "timer" | "redelivery" | "message" | "duplicate";
 
-  // Acceptance 12: redeliveries, duplicate messages and messages arriving before or after any pickup never charge twice.
+  // Redeliveries, duplicate messages and messages arriving before or after any pickup never charge twice.
   it("charges once and asks the vendor once, whatever wakes the task, in whatever order and however often", async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(fc.constantFrom<Event>("timer", "redelivery", "message", "duplicate"), { maxLength: 8 }), async (events) => {

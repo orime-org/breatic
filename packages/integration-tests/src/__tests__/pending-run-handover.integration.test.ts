@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A model run's handover after the vendor answered (inner#2287 design 3.3, 4.4; acceptance 4, 8), on real PostgreSQL
+ * A model run's handover after the vendor answered (inner#2287), on real PostgreSQL
  * and Redis.
  *
  * The vendor's answer becomes `result.pendingRun = { runDone, outputGrants }` once the output grants are open, then

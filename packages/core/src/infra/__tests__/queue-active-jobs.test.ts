@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The register of running jobs that the worker drain protocol reads (inner#2287 design 3.2, 4.1): every processor
+ * The register of running jobs that the worker drain protocol reads (inner#2287): every processor
  * `createWorker` wraps registers its job when it starts and removes it when it ends, however it ends;
  * `pauseAllWorkers` pauses every created worker the waiting way; `requeueActiveJobs` puts every registered job back
  * with the token it holds. BullMQ is stubbed at the class boundary here; the Redis-side behaviour is in
@@ -206,7 +206,7 @@ describe("requeueActiveJobs", () => {
       { queue: "tasks", jobId: "a", result: 0 },
       { queue: "provider-sync", jobId: "c", result: 0 },
     ]);
-    // Design 3.2: a job put back leaves the register.
+    // A job put back leaves the register.
     expect(activeJobsByQueue()).toEqual({});
 
     running.open();

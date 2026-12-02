@@ -62,7 +62,7 @@ export const workerConfigSchema = z.object({
   slot_wait_sweep_interval_ms: z.number().int().positive().default(60_000),
   /** How many stale waiters one round of that sweep looks at. */
   slot_wait_sweep_batch_size: z.number().int().positive().default(200),
-  /** How often the sweep runs that ends planned video tool runs whose job will not pick them up again (frames-split §7.19). */
+  /** How often the sweep runs that ends planned video tool runs whose job will not pick them up again. */
   planned_run_sweep_interval_ms: z.number().int().positive().default(60_000),
   /** How many running and how many pending planned runs one round of that sweep looks at. */
   planned_run_sweep_batch_size: z.number().int().positive().default(200),

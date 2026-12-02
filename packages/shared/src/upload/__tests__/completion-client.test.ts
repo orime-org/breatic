@@ -172,7 +172,7 @@ describe('tellWorker', () => {
   });
 });
 
-// inner#2072 design 4.7: a model run's inline output finishes in an up_ instance whose messages wake the generation job.
+// inner#2072: a model run's inline output finishes in an up_ instance whose messages wake the generation job.
 describe('startUploadFinishAtIngest', () => {
   it('names the waiter its instance writes into each message', async () => {
     mockedRequest.mockResolvedValueOnce(empty(202));
@@ -191,7 +191,7 @@ describe('startUploadFinishAtIngest', () => {
   });
 });
 
-// inner#2048 (ingest completion design 4.15): a pull that lands on a planned tool's model step says which run, which step
+// inner#2048: a pull that lands on a planned tool's model step says which run, which step
 // and which kind of landing, and the Worker writes it back unchanged into its message.
 describe('startFetchAtIngest', () => {
   const STEP_OUTPUT = { kind: 'derived', taskId: '50000000-0000-4000-8000-000000000001', stepId: '60000000-0000-4000-8000-000000000001' } as const;

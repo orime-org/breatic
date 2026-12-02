@@ -4,7 +4,7 @@
 /**
  * How one turn's `web_fetch` reads pages: rate limited per user, then started
  * on the ingest Worker as a read request, which reads them in a container of
- * its own (inner#1664), and waited for on the process inbox (inner#2072 design 4.5).
+ * its own (inner#1664), and waited for on the process inbox (inner#2072).
  */
 import { checkRateLimit, env, getRedis, getWorkerConfig, logger } from "@breatic/core";
 import { ReadPagesRefused, type CompletionWaits, type ReadPages } from "@breatic/domain";

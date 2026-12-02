@@ -58,7 +58,7 @@ describe("worker task failure log", () => {
   });
 });
 
-describe("worker Timeline configuration check (#1502 design §2)", () => {
+describe("worker Timeline configuration check (#1502)", () => {
   it("reads the Timeline configuration before it schedules the execution sweep, and logs and exits when it cannot", () => {
     const check = code.indexOf("getTimelineConfig();");
     const failed = code.indexOf('"timeline_config_invalid"');

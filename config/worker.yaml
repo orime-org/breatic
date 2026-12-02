@@ -96,7 +96,7 @@ slot_wait_max_delay_ms: 30000
 slot_wait_sweep_interval_ms: 60000
 # How many stale waiters one round of that sweep looks at.
 slot_wait_sweep_batch_size: 200
-# ── Planned video tool run sweep (frames-split §7.19) ──
+# ── Planned video tool run sweep ──
 # How often the sweep for planned runs whose job will not pick them up again runs.
 planned_run_sweep_interval_ms: 60000
 # How many running and how many pending planned runs one round looks at.

@@ -317,7 +317,7 @@ describe("a model generation on an account's key", () => {
   });
 });
 
-// inner#2160 design 4.1: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
+// inner#2160: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
 describe("a model run waiting on its synchronous send's provider-sync job", () => {
   it("hands the run its tasks job and lock token", async () => {
     h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [], servedBy: "openrouter", passedOverCosts: [] });
@@ -340,7 +340,7 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
   });
 });
 
-// inner#2072 design 4.13: one call point judges a failure of the payer's own key for every lane. A reading or a
+// inner#2072: one call point judges a failure of the payer's own key for every lane. A reading or a
 // transcription relies only on the transport's own sends and settles at once whatever the failure; a generation and
 // a model mini-tool keep main's `keyFailure.lasting`, a passing one (a 429, a 5xx, the upstream unreachable) going
 // back to the queue on the same key (inner#2177).

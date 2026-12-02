@@ -134,7 +134,7 @@ export interface RunProduce {
 
 /**
  * What the vendor answered a model run, written on the task row before anything else happens to it (`result.runDone`,
- * inner#2072 design 4.7, F7): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
+ * inner#2072): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
  * who served it. Once written, the run is never asked of the vendor again; it is billed from this.
  */
 export interface RunDone {
@@ -225,7 +225,7 @@ export interface TaskJobData {
   userId: string;
   /**
    * The requesting browser's analytics consent when the task was queued
-   * (inner#1442 §4.4.5). Absent on jobs queued before it existed; read as no consent.
+   * (inner#1442). Absent on jobs queued before it existed; read as no consent.
    */
   analyticsConsent?: ConsentSnapshot;
   /**
@@ -252,7 +252,7 @@ export interface TaskJobData {
   toolId?: string;
   /** The stored object a container tool reads. */
   sourceKey?: string;
-  /** The stored objects a join reads after its source, in order (inner#1825 §6.4). */
+  /** The stored objects a join reads after its source, in order (inner#1825). */
   extraKeys?: string[];
   /**
    * Target canvas node IDs whose task rows this run settles.
@@ -267,13 +267,13 @@ export interface TaskJobData {
    */
   sceneRowId?: string;
   /**
-   * Execution mode (spec §10.13 / §10.15). Required — producer (server
+   * Execution mode. Required — producer (server
    * routes) must always declare intent.
    *
    * When `'overwrite'`, the server already SETNX-locked the (single)
    * target node before enqueuing this job. The worker:
    *   1. Verifies the lock value still matches `taskId` before publishing
-   *      results (TTL-expiry / reclaim defense, spec §10.15.5).
+   *      results (TTL-expiry / reclaim defense).
    *   2. Releases the lock in `finally` (compare-and-delete via the helper).
    *
    * `'append'` flows skip the lock entirely (the new sibling has a fresh
@@ -418,7 +418,7 @@ function resolveCanvasDocName(
  *   2. Provider invocation may be retried (network blips, 429, etc.).
  *   3. Once the provider has returned a result, it is never asked again —
  *      a model run's redelivery after `result.runDone` was written goes on
- *      storing its outputs (inner#2072 design 4.7); any other run's redelivery
+ *      storing its outputs (inner#2072); any other run's redelivery
  *      after `providerResultUrl` was recorded fails the task at once.
  *   4. Each successful completion charges exactly once: the `tasks.billed_at`
  *      CAS and the task's charge request commit together in
@@ -644,7 +644,7 @@ async function runTaskBody(
     const keys = { media: keyId === null ? undefined : await liveKeys(keyId), llm: llmKeyId === null ? undefined : await liveKeys(llmKeyId) };
     return await settleCostWait({ job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, keys, ...waiting });
   }
-  // A failure that settled the task: only its closing effects are replayed (inner#2072 design 4.7 re-entry guard). A
+  // A failure that settled the task: only its closing effects are replayed (inner#2072 re-entry guard). A
   // failure a retry follows records only its attempt's error, and its retry runs.
   if (existing !== null && settledAtOf(existing.result)) {
     return await replaySettledFailure(runEnd, existing);
@@ -665,7 +665,7 @@ async function runTaskBody(
     }
     if (countSyncResend) syncResends += 1;
   }
-  // A model run the vendor already answered: its outputs are being stored, and it is never run again (design 4.7).
+  // A model run the vendor already answered: its outputs are being stored, and it is never run again (inner#2072).
   const runDone = existing === null ? null : runDoneOf(existing.result);
   if (existing !== null && runDone !== null) {
     const startedAt = existing.startedAt ?? (await taskService.markRunning(taskId, job.id ?? "", new Date()));
@@ -894,7 +894,7 @@ async function runTaskBody(
 
   // ─── Point of no return: record that the provider has returned ───
   // From here on, any failure must NOT re-run the provider. A model run writes
-  // the vendor-returned fact first (design 4.7): a pickup that finds it goes on
+  // the vendor-returned fact first (inner#2072): a pickup that finds it goes on
   // storing the outputs, and the run is billed from it. Any other run writes
   // provider_result_url (or a sentinel if it returned raw bytes with no
   // upstream URL) so the re-entry guard at the top of runTask can detect a
@@ -1005,7 +1005,7 @@ function providerUrlOf(taskId: string, firstUrl: string | undefined): string {
 }
 
 /**
- * The vendor-returned step of a model run, in the job the vendor answered in (design 4.7; inner#2160 4.2;
+ * The vendor-returned step of a model run, in the job the vendor answered in (inner#2072, inner#2160,
  * inner#2287): the grants are opened and held with the answer as `pendingRun`, every output's ft_ or up_ instance is
  * created (inline bytes leave this process here), then `pendingRun` turns into the vendor-returned fact and the
  * provider result is recorded and the sending mark cleared. From here on the vendor is never asked again. A pickup that
@@ -1161,7 +1161,7 @@ async function standOutputs(handover: OutputsHandover): Promise<Handover> {
 
 /**
  * Store a model run's outputs through the ingest Worker, then bill and deliver once every one is registered
- * (design 4.7, F3). The vendor-returned fact is already written, so a failure here settles the task as a Stage 2
+ * (inner#2072). The vendor-returned fact is already written, so a failure here settles the task as a Stage 2
  * failure with no charge and never goes back to the queue; a pickup still waiting on an output sleeps until its next
  * check.
  * @param storing - The run.
@@ -1956,12 +1956,12 @@ export async function recordGenerationForNodes(
         if (opts.rethrowOnRecordFailure) throw err;
       }
     }
-    // The row this run opened on that node (#186, design §3.6). It settles
+    // The row this run opened on that node (#186). It settles
     // either way: a run that came back with nothing was still billed by
     // Stage 3, and a row left unsettled is harvested as `expired` by the next
     // read of the node's list (#196) — which names a deadline that never
     // passed. The cause is one we author, so it travels as a code and becomes
-    // a sentence in the user's language (§7.1).
+    // a sentence in the user's language.
     const ending: Parameters<typeof settleTaskForNode>[2] =
       result === null
         ? {
@@ -2370,7 +2370,7 @@ const OUTPUT_CONTENT_TYPES: Record<string, string> = {
 
 /**
  * The type a run's model declares it returns, which its result is stored as
- * (inner#1305 §7.4). A mini-tool's job carries no model, so a model tool's is
+ * (inner#1305). A mini-tool's job carries no model, so a model tool's is
  * the one the registry pins it to.
  * @param model - The job's model.
  * @param toolId - The job's mini-tool, when it runs one.
@@ -2385,7 +2385,7 @@ export function declaredOutputType(model: string | undefined, toolId: string | u
 
 /**
  * What one of a task's outputs is stored as: the key's segment and extension, and the type its ticket declares. A
- * model that declares what it returns (inner#1305 §7.4) names both; inline bytes keep the type they were answered
+ * model that declares what it returns (inner#1305) names both; inline bytes keep the type they were answered
  * as.
  * @param taskType - The task type, which decides the key's segment and, failing a declared type, its extension.
  * @param outputType - The type the run's model declares it returns.
@@ -2464,7 +2464,7 @@ interface RunMiniToolOpts {
 
 /**
  * Execution path 1: run a mini-tool the way its registry entry says
- * (inner#888 §6.2). A model tool runs on its pinned model, whatever the
+ * (inner#888). A model tool runs on its pinned model, whatever the
  * params name, through provider; a container tool runs as a container job.
  *
  * Exported for its tests: the model branch must hand provider the tool's own

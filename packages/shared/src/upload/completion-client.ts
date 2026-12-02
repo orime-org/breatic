@@ -3,7 +3,7 @@
 
 /**
  * Our services' side of the ingest Worker's keyed routes for work that ends
- * in a completion message (inner#2072 design 4.1, 4.6, 4.8): creating, reading
+ * in a completion message (inner#2072): creating, reading
  * and terminating Workflows instances, pulling and acknowledging
  * messages, and the Agent's page and media read requests. Every call carries
  * the shared secret; none waits for the work itself.
@@ -39,12 +39,12 @@ function keyed(secret: string): Record<string, string> {
 
 /**
  * Ask the ingest Worker to finish an upload: it checks the parts and creates
- * the up_ instance, answering at once (design 4.6).
+ * the up_ instance, answering at once (inner#2072).
  * @param baseUrl - The ingest Worker's base address.
  * @param held - The upload id, newest token and part receipts.
  * @param secret - The shared secret.
  * @param run - The finish parameters the instance is created with, and, for a
- *   model run's output, the queue job its messages wake (design 4.7).
+ *   model run's output, the queue job its messages wake (inner#2072).
  * @returns Nothing, once the instance exists.
  * @throws {UploadHttpError} 400/409 when the parts or receipts do not match;
  *   429/503 when the platform refused the create.
@@ -98,7 +98,7 @@ export interface FetchStart {
 }
 
 /**
- * Create the ft_ instance that pulls a link (design 4.6).
+ * Create the ft_ instance that pulls a link (inner#2072).
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The ticket, the link and how to finish it.
@@ -250,7 +250,7 @@ export function readRequestFailure(failure: string | null | undefined): UploadHt
 }
 
 /**
- * Start an Agent page read under its request id (design 4.5).
+ * Start an Agent page read under its request id (inner#2072).
  * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
@@ -330,7 +330,7 @@ export async function cancelPageReadAtIngest(
 }
 
 /**
- * Start an Agent media read under its request id (design 4.5).
+ * Start an Agent media read under its request id (inner#2072).
  * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
