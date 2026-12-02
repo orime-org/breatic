@@ -111,8 +111,8 @@ describe("createDrainController", () => {
     expect(drain.info().state).toBe("drained");
   });
 
-  it("lists only queues with running jobs and counts every job", async () => {
-    const { drain } = setup({ tasks: ["job-1", "job-2"], "provider-sync": [], mail: ["job-3"] });
+  it("reports the register's running jobs per queue and counts every job", async () => {
+    const { drain } = setup({ tasks: ["job-1", "job-2"], mail: ["job-3"] });
 
     expect(drain.info()).toEqual({
       state: "running",

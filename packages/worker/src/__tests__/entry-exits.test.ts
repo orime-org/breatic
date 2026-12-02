@@ -80,3 +80,33 @@ describe("worker startup log", () => {
     expect(block).toMatch(/queues: runningQueues/);
   });
 });
+
+// inner#2287: the drain a deploy asks for and the shutdown on a termination signal.
+describe("worker drain and shutdown wiring", () => {
+  it("drains the instance on SIGTSTP and reports the drain in the health info", () => {
+    expect(code).toMatch(/const drain = createDrainController\(/);
+    expect(code).toMatch(/process\.on\("SIGTSTP", \(\) => drain\.drain\(\)\);/);
+    expect(code).toMatch(/info: \(\) => \(\{[^}]*\bdrain: drain\.info\(\)/);
+  });
+
+  it("wires SIGTERM and SIGINT to the shutdown createShutdown builds, defining no shutdown body of its own", () => {
+    const built = /const (\w+) = createShutdown\(/.exec(code);
+    expect(built).not.toBeNull();
+    const name = built![1]!;
+    for (const signal of ["SIGTERM", "SIGINT"]) {
+      expect(code).toMatch(new RegExp(`process\\.on\\("${signal}", (?:${name}|\\(\\) => (?:void )?${name}\\("${signal}"\\))\\);`));
+    }
+    expect(code).not.toMatch(/runGracefulShutdown\(/);
+    expect(code).not.toMatch(/"worker_shutdown_starting"/);
+    expect(code).not.toMatch(/"worker_jobs_requeue_at_shutdown"/);
+  });
+
+  it("bounds putting the running jobs back at the deadline by the configured shutdown_requeue_timeout_ms", () => {
+    const at = code.indexOf("createShutdown(");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const call = code.slice(at, code.indexOf("});", at));
+    expect(call).toMatch(/requeueTimeoutMs: getWorkerConfig\(\)\.shutdown_requeue_timeout_ms/);
+    expect(call).toMatch(/requeueActiveJobs/);
+    expect(call).toMatch(/exitProcessAfter/);
+  });
+});

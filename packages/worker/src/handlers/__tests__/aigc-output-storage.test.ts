@@ -55,6 +55,8 @@ const h = vi.hoisted(() => {
     assetSeq: 0,
     /** Charge requests the completion recorded, and which of them were settled. */
     requests: [] as { id: string; amount: number; settled: boolean }[],
+    /** When set, a write of `pendingRun` throws, as a lost database connection would (inner#2287). */
+    failPendingRunWrite: false,
   };
   /** Merge what a write names into the row's result. */
   const mergeResult = (name: string, args: unknown[]): void => {
@@ -63,6 +65,7 @@ const h = vi.hoisted(() => {
       const fields = arg as Record<string, unknown>;
       const named = Object.keys(fields).filter((k) => k === "runDone" || k === "outputGrants" || k === "pendingRun");
       if (named.length > 0) {
+        if (world.failPendingRunWrite && named.includes("pendingRun")) throw new Error("connection terminated while writing pendingRun");
         world.row.result = { ...(world.row.result ?? {}), ...Object.fromEntries(named.map((k) => [k, fields[k]])) };
         for (const k of named) world.log.push(`write:${k}`);
         return;
@@ -376,6 +379,10 @@ import { DelayedError, type Job } from "bullmq";
 import { verifyUploadTicket, workflowInstanceId, type UploadTicketPayload } from "@breatic/shared";
 
 import { runTask, type RunDone } from "@worker/handlers/dispatch.js";
+import { settleHandoverOutputs, type OutputGrant } from "@worker/handlers/aigc/store-outputs.js";
+import { runProviderSync, type ProviderSyncDeps } from "@worker/handlers/provider-sync.js";
+import type { ProviderSyncJobData } from "@worker/handlers/provider-sync-wait.js";
+import type { MediaAnswer, MediaTicket } from "@breatic/provider/media";
 import { routeCompletion } from "@worker/completions/route-completion.js";
 
 /** One request the ingest double received. */
@@ -586,6 +593,7 @@ beforeEach(() => {
   h.world.grantSeq = 0;
   h.world.assetSeq = 0;
   h.world.requests.length = 0;
+  h.world.failPendingRunWrite = false;
   ingest.asked.length = 0;
   ingest.created.clear();
   ingest.uploads.clear();
@@ -1050,5 +1058,129 @@ describe("re-entry order", () => {
       }),
       { numRuns: 25 },
     );
+  });
+});
+
+/** The ft_ creates the ingest double received. */
+const ftCreates = (): Asked[] => ingest.asked.filter((a) => a.method === "POST" && a.path === "/workflows/ft");
+
+// inner#2287: settling a handover only reads where each output stands; it never creates an instance. A link output's
+// missing instance is created by the store that follows, a missing inline output's bytes are gone.
+describe("settling a handover a pickup left", () => {
+  it("keeps a link output whose instance is missing without creating it", async () => {
+    await pickup();
+    const grants = h.world.row.result?.outputGrants as OutputGrant[];
+    const [key] = grantKeys();
+    ingest.created.clear();
+
+    const reach = await settleHandoverOutputs({
+      taskId: "task-1",
+      projectId: "proj-1",
+      userId: "user-1",
+      deadlineAt: DEADLINE,
+      waiter: { queue: "tasks", jobId: "job-1" },
+      outputs: [{ url: VENDOR_URL }],
+      kinds: [],
+      grants,
+      recordGrants: async () => undefined,
+    });
+
+    expect(reach).toBe("kept");
+    expect(ftCreates().map((a) => a.ticket?.storageKey)).toEqual([key]);
+    expect(ingest.created.size).toBe(0);
+    expect(h.world.grants.get(key!)!.voidedAt).toBeNull();
+  });
+
+  it("answers bytesLost for an inline output whose instance is missing, creating nothing", async () => {
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    await pickup();
+    const grants = h.world.row.result?.outputGrants as OutputGrant[];
+    ingest.created.clear();
+    const asked = ingest.asked.length;
+
+    const reach = await settleHandoverOutputs({
+      taskId: "task-1",
+      projectId: "proj-1",
+      userId: "user-1",
+      deadlineAt: DEADLINE,
+      waiter: { queue: "tasks", jobId: "job-1" },
+      outputs: [{ inline: true, contentType: "image/png" }],
+      kinds: [],
+      grants,
+      recordGrants: async () => undefined,
+    });
+
+    expect(reach).toBe("bytesLost");
+    expect(ingest.asked.slice(asked).filter((a) => a.method !== "GET")).toEqual([]);
+    expect(ingest.created.size).toBe(0);
+  });
+});
+
+// inner#2287: the handover exists only once pendingRun is written; a write that fails is storing that failed, settled
+// as a Stage 2 failure with no charge, never a handover another pickup took over.
+describe("a handover whose pendingRun cannot be written", () => {
+  it("settles the task failed in Stage 2 with no charge on the tasks job, creating no instance", async () => {
+    h.world.failPendingRunWrite = true;
+
+    const result = await pickup();
+
+    expect(result).not.toEqual({ returned: { superseded: true } });
+    expect("returned" in result && result.returned).toMatchObject({ failed: true, reason: "persist_failed" });
+    expect(h.world.row.status).toBe("failed");
+    expect(typeof h.world.row.result?.settledAt).toBe("string");
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    expect(h.world.row.result).not.toHaveProperty("runDone");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.requests).toEqual([]);
+    expect(h.runModelTask).toHaveBeenCalledOnce();
+    expect(h.issueUploadGrant).toHaveBeenCalledOnce();
+    expect(ftCreates()).toEqual([]);
+  });
+
+  it("settles the task failed in Stage 2 with no charge on the provider-sync child, so its tasks job finds a settled failure", async () => {
+    h.world.failPendingRunWrite = true;
+    const ticket = { version: 1, model: "nano-banana-2", phase: "send", steps: [{ kind: "generate", status: "pending" }], syncSend: true } as unknown as MediaTicket;
+    const answer = { state: "done", outputs: [{ kind: "url", url: VENDOR_URL }], costs: [{ state: "known", usd: 2, source: "billing" }], servedBy: "openrouter", passedOverCosts: [], clones: [], retiredClones: [], warnings: [] } as unknown as MediaAnswer;
+    const send = vi.fn(async () => answer);
+    const deps = {
+      runner: { plan: vi.fn(), send, poll: vi.fn(), recover: vi.fn(), ticketFromLegacy: vi.fn(), abandon: vi.fn() },
+      tickets: {
+        getProviderTicket: async () => ({ ticket, sendingAt: null }),
+        storeTicket: vi.fn(async () => true),
+        markSending: vi.fn(async () => undefined),
+        clearSending: vi.fn(async () => undefined),
+      },
+      clones: { liveClonesFor: vi.fn(), recordClone: vi.fn(async () => true), retireClone: vi.fn() },
+      keysOf: vi.fn(async () => undefined),
+    } as unknown as ProviderSyncDeps;
+    const data: ProviderSyncJobData = {
+      taskId: "task-1",
+      parentJobId: "job-1",
+      task: (jobOf().data as Record<string, unknown>),
+      version: 1,
+      model: "nano-banana-2",
+      displayName: "Nano Banana 2",
+      deadlineAt: DEADLINE,
+      lastAttempt: false,
+      outputCount: 1,
+      feature: "canvas_generation",
+      studioId: null,
+      cloneOwner: null,
+      keyId: null,
+      llmKeyId: null,
+    } as unknown as ProviderSyncJobData;
+
+    await runProviderSync({ id: "provider-sync-task-1-1-0", data, attemptsMade: 0 } as unknown as Job<ProviderSyncJobData>, deps);
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(h.issueUploadGrant).toHaveBeenCalledOnce();
+    // Settled: the tasks job's re-entry replays the failure instead of finding a run with neither answer nor handover.
+    expect(h.world.row.status).toBe("failed");
+    expect(typeof h.world.row.result?.settledAt).toBe("string");
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    expect(h.world.row.result).not.toHaveProperty("runDone");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.requests).toEqual([]);
+    expect(ftCreates()).toEqual([]);
   });
 });
