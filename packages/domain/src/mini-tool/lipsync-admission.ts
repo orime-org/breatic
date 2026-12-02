@@ -106,14 +106,15 @@ export async function lipSyncDialogues(request: LipSyncRequest): Promise<VideoEx
 /**
  * The timeline and the used source range on the grid (§9.2, §13.4): V is the real picture's duration, the used range is
  * grid frames [0, e) by the shared planner; the result is checked against the lip-sync model's seconds and the used range
- * against the tracker's, both from their vendors' provider rejects (§11.5), by the check the panel runs.
+ * against the tracker's, both from their vendors' provider rejects (§11.5), by the check the panel runs; a maximum the
+ * vendor does not state is no upper bound here, and the vendor's own error reaches the user (§13.3).
  * @param request - The request.
  * @param display - The selected version's display grid.
  * @param dialogues - The rows with registered durations.
  * @param settings - The configured lip-sync execution.
  * @param model - The selected model.
  * @returns The timeline and the used range in grid frames.
- * @throws {AppError} 400 when either lies outside its model's range, 503 when a model's rejects state no longest length.
+ * @throws {AppError} 400 when either lies outside its model's range.
  * @throws {ValidationError} When the rows or the anchor do not fit the video.
  */
 export function lipSyncTimeline(request: LipSyncRequest, display: VideoPresentationDisplay, dialogues: VideoExecutionDialogue[], settings: LipSyncSettings,
@@ -128,10 +129,8 @@ export function lipSyncTimeline(request: LipSyncRequest, display: VideoPresentat
     if (!(error instanceof RangeError || error instanceof z.ZodError)) throw error;
     throw new ValidationError(t("server.mini_tool.foreignSource"));
   }
-  // A model whose rejects state no longest length is a binding the deployment left incomplete (§11.5, §13.3).
-  if (generator.maxSeconds === null || tracker.maxSeconds === null) throw new AppError(503, t("server.mini_tool.unavailable"));
-  if (checked.refusal === "duration") throw new AppError(400, t("server.mini_tool.lipSyncDurationOutOfRange", { min: generator.minSeconds, max: generator.maxSeconds }));
-  if (checked.refusal === "tracking") throw new AppError(400, t("server.mini_tool.lipSyncTrackingOutOfRange", { min: tracker.minSeconds, max: tracker.maxSeconds }));
+  if (checked.refusal === "duration") throw new AppError(400, t("server.mini_tool.lipSyncDurationOutOfRange", { min: generator.minSeconds, max: generator.maxSeconds ?? "none" }));
+  if (checked.refusal === "tracking") throw new AppError(400, t("server.mini_tool.lipSyncTrackingOutOfRange", { min: tracker.minSeconds, max: tracker.maxSeconds ?? "none" }));
   return { timeline: checked.timeline, usedRange: checked.usedRange };
 }
 
