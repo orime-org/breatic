@@ -20,12 +20,13 @@ const RED = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+A
 const BLUE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAWElEQVR4nO3PwQkAIBDAsPu4u+M6gkP4CEKhA6Sz9vm64YIGtKABLWhACxrQgga0oAEtaEALGtCCBrSgAS1oQAsa0IIGtKABLWhACxrQgga0oAEtaEALHru+beLTZxG/RgAAAABJRU5ErkJggg==';
 
 /**
- * Two seconds of a tone as an 8-bit mono WAV data URL.
+ * Two seconds of a tone as a 16-bit mono WAV data URL, which Chromium plays.
  * @returns The data URL.
  */
 function toneWav(): string {
-  const rate = 2000;
-  const samples = Buffer.from(Array.from({ length: rate * 2 }, (_, i) => Math.round(128 + 60 * Math.sin(i / 3))));
+  const rate = 8000;
+  const samples = Buffer.alloc(rate * 2 * 2);
+  for (let i = 0; i < rate * 2; i += 1) samples.writeInt16LE(Math.round(8000 * Math.sin(i / 3)), i * 2);
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + samples.length, 4);
@@ -34,9 +35,9 @@ function toneWav(): string {
   header.writeUInt16LE(1, 20);
   header.writeUInt16LE(1, 22);
   header.writeUInt32LE(rate, 24);
-  header.writeUInt32LE(rate, 28);
-  header.writeUInt16LE(1, 32);
-  header.writeUInt16LE(8, 34);
+  header.writeUInt32LE(rate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
   header.write('data', 36);
   header.writeUInt32LE(samples.length, 40);
   return `data:audio/wav;base64,${Buffer.concat([header, samples]).toString('base64')}`;
@@ -139,4 +140,59 @@ test('writes a note on a sound over a range dragged along its strip', async () =
 
   await expect(item('too fast here')).toBeVisible();
   await expect(track.locator('[data-testid^=media-annotation-mark-]')).toHaveCount(1);
+});
+
+test('hides resolved notes from the picture, keeps the dialog on Escape in a drawn text, and lets the author rewrite', async () => {
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'image', 0, { content: RED, mimeType: 'image/png', mediaWidth: 64, mediaHeight: 40 });
+  await openAnnotations(nodeId);
+  const picture = page.getByTestId('media-annotation-picture');
+  for (const [words, x, y] of [['first', 10, 10], ['second', 40, 25]] as const) {
+    await page.getByTestId('media-annotation-tool-pin').click();
+    await picture.click({ position: { x, y } });
+    await send(words);
+    await expect(item(words)).toBeVisible();
+  }
+  const pins = picture.locator('[data-testid^=media-annotation-pin-]');
+
+  // The selected note is the second; resolved and hidden, it leaves the picture too.
+  await page.getByTestId('media-annotation-card').getByTestId('doc-comment-resolve').click();
+  await page.getByTestId('media-annotation-filter-open').click();
+  await expect(item('second')).toBeHidden();
+  await expect(pins).toHaveCount(1);
+
+  // The author rewrites the first.
+  await item('first').click();
+  await page.getByTestId('media-annotation-card').getByTestId('doc-comment-edit').click();
+  await page.getByTestId('doc-comment-edit-input').fill('first, warmer');
+  await page.getByTestId('doc-comment-edit-save').click();
+  await expect(item('first, warmer')).toBeVisible();
+
+  // Escape leaves a text being drawn before it closes anything.
+  await page.getByTestId('media-annotation-tool-draw').click();
+  await page.getByTestId('mini-tool-mark-text').click();
+  await picture.click({ position: { x: 30, y: 30 } });
+  await page.keyboard.type('label');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('media-annotation-dialog')).toBeVisible();
+});
+
+test('follows a sound as it plays and takes a range from the I and O keys', async () => {
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'audio', 0, { content: toneWav(), mimeType: 'audio/wav', duration: 2 });
+  await openAnnotations(nodeId);
+  const dialog = page.getByTestId('media-annotation-dialog');
+  await page.getByTestId('media-annotation-play').click();
+  await expect(dialog.getByText(/^0:00\.[1-9]\d$|^0:01\.\d\d$/)).toBeVisible();
+  await page.getByTestId('media-annotation-play').click();
+
+  const track = page.getByTestId('video-playback-track');
+  const box = (await track.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height / 2);
+  await dialog.locator('header').click();
+  await page.keyboard.press('i');
+  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+  await dialog.locator('header').click();
+  await page.keyboard.press('o');
+  await expect(page.getByTestId('media-annotation-time-chip')).toHaveText(/0:00\.\d\d – 0:01\.\d\d/);
 });
