@@ -460,6 +460,134 @@ models:
           base_price: 10.7
           formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 414720, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 414720, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "1080p" ? 11.7 : base_price))}'
           discount_rate: 100
+  seedance-2.5-flash-text-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Seedance 2.5 Flash duration: The duration of the generated video in seconds (4-30s)."
+        source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/text-to-video
+      - when: get_duration(videos) > 30
+        limit: { field: videos, measure: seconds, max: 30 }
+        reason: "Seedance 2.5 Flash reference videos: total length must not exceed 30 seconds"
+        source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/text-to-video
+      - when: get_duration(audios) > 30
+        limit: { field: audios, measure: seconds, max: 30 }
+        reason: "Seedance 2.5 Flash reference audios: total length must not exceed 30 seconds"
+        source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/text-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seedance-2.5-flash/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          audios:
+            field: reference_audios
+          images:
+            field: reference_images
+          videos:
+            field: reference_videos
+          resolution:
+            field: resolution
+        drops:
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: "@audio{n}"
+          images: "@image{n}"
+          videos: "@video{n}"
+        # WaveSpeed's page: output only $0.12 a second at 480p ($0.60 per 5 s); with reference videos $0.075 a second of
+        # the billed reference input plus the output, each clip counted at least 2 s, the total rounded up and capped at
+        # 30 s, and never less than two thirds of the output rounded up; 720p, 1080p and 4k at 2, 5 and 10 times.
+        pricing:
+          kind: formula
+          base_price: 600000
+          formula: '{"total_price": ($scale := (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $refs := $ceil(get_duration(reference_videos, min=2, max=30, total=30)); $refs > 0 ? 75000 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration / 5)}'
+          discount_rate: 90
+      - upstream: fal
+        weight: 2
+        model_id: bytedance/seedance-2.5/flash/text-to-video
+        prompt_field: prompt
+        output_field: video
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+            as: string
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+        drops:
+          audios: []
+          images: []
+          videos: []
+          style_images: "*"
+          shots: "*"
+        mentions:
+          images: "@image{n}"
+        # fal's page: $0.014 per 1,000 tokens, roughly $0.1345 a second of output at 480p and $0.3024 at 720p.
+        pricing:
+          kind: formula
+          base_price: 14000
+          formula: '{"total_price": base_price * duration * (resolution = "480p" ? 0.1345 : 0.3024) / 0.014}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 3
+        model_id: bytedance/seedance-2.5-flash
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+            append: true
+          audios:
+            field: input_references
+            item_key: audio_url.url
+            item_fixed:
+              type: audio_url
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+        drops:
+          # A reference video is billed at its own token price on its seconds as well, which the estimate cannot count yet.
+          videos: []
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: "@audio{n}"
+          images: "@image{n}"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.5-flash), times the
+        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size it
+        # lists for each resolution and aspect ratio (supported_sizes).
+        pricing:
+          kind: formula
+          base_price: 7
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 409920, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * base_price)}'
+          discount_rate: 100
   seedance-2.0-fast-text-to-video:
     rejects:
       - when: duration < 4 or duration > 15 or duration != $floor(duration)
@@ -505,6 +633,54 @@ models:
           base_price: 200000
           formula: '{"total_price": ($scale := (resolution = "4k" ? 5 : resolution = "1080p" ? 2.5 : resolution = "720p" ? 1 : 0.5); $refs := $ceil(get_duration(reference_videos, min=2, max=15, total=15)); $refs > 0 ? base_price * 0.65 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration)}'
           discount_rate: 80
+      - upstream: openrouter
+        weight: 2
+        model_id: bytedance/seedance-2.0-fast
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+            append: true
+          audios:
+            field: input_references
+            item_key: audio_url.url
+            item_fixed:
+              type: audio_url
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+        drops:
+          # A reference video is billed at its own token price on its seconds as well, which the estimate cannot count yet.
+          videos: []
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: "@audio{n}"
+          images: "@image{n}"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.0-fast), times the
+        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size it
+        # lists for each resolution and aspect ratio (supported_sizes).
+        pricing:
+          kind: formula
+          base_price: 5.6
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 409920, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * base_price)}'
+          discount_rate: 100
   minimax-h3-text-to-video:
     rejects:
       - when: $length(prompt) > 7000
@@ -957,6 +1133,109 @@ models:
           formula: '{"total_price": duration * (resolution = "1080p" ? 2721600 * 11.7 : (resolution = "480p" ? 428544 : 927408) * base_price) * 24 / 1024}'
           discount_rate: 100
           bound: at_most
+  seedance-2.5-flash-image-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Seedance 2.5 Flash duration: The duration of the generated video in seconds (4-30s)."
+        source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/image-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seedance-2.5-flash/image-to-video
+        prompt_field: prompt
+        params:
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: image
+          end_image:
+            field: last_image
+          resolution:
+            field: resolution
+        drops:
+          shots: "*"
+        # WaveSpeed's page: $0.12 a second at 480p ($0.60 per 5 s), 720p, 1080p and 4k at 2, 5 and 10 times.
+        pricing:
+          kind: formula
+          base_price: 600000
+          formula: '{"total_price": base_price * (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * duration / 5}'
+          discount_rate: 90
+      - upstream: fal
+        weight: 2
+        model_id: bytedance/seedance-2.5/flash/image-to-video
+        prompt_field: prompt
+        output_field: video
+        params:
+          duration:
+            field: duration
+            as: string
+          generate_audio:
+            field: generate_audio
+          image:
+            field: image_url
+          end_image:
+            field: end_image_url
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+        drops:
+          shots: "*"
+        # fal's page: $0.014 per 1,000 tokens, roughly $0.1345 a second of output at 480p and $0.3024 at 720p.
+        pricing:
+          kind: formula
+          base_price: 14000
+          formula: '{"total_price": base_price * duration * (resolution = "480p" ? 0.1345 : 0.3024) / 0.014}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 3
+        model_id: bytedance/seedance-2.5-flash
+        api: video
+        prompt_field: prompt
+        params:
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.5-flash), times the
+        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output. The input image
+        # decides the output's shape, so each resolution is priced at its largest size (supported_sizes: 21:9 at 480p,
+        # 4:3 at 720p) and the price is an upper bound.
+        pricing:
+          kind: formula
+          base_price: 7
+          formula: '{"total_price": duration * (resolution = "480p" ? 428544 : 927408) * base_price * 24 / 1024}'
+          discount_rate: 100
+          bound: at_most
   seedance-2.0-fast-image-to-video:
     rejects:
       - when: duration < 4 or duration > 15 or duration != $floor(duration)
@@ -988,6 +1267,55 @@ models:
           base_price: 200000
           formula: '{"total_price": base_price * (resolution = "4k" ? 5 : resolution = "1080p" ? 2.5 : resolution = "720p" ? 1 : 0.5) * duration}'
           discount_rate: 80
+      - upstream: openrouter
+        weight: 2
+        model_id: bytedance/seedance-2.0-fast
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.0-fast), times the
+        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size it
+        # lists for the chosen resolution and aspect ratio (supported_sizes). A ratio left to the input image is priced
+        # at the resolution's largest size (21:9), so the price is an upper bound.
+        pricing:
+          kind: formula
+          base_price: 5.6
+          formula: '{"total_price": ($sized := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 409920, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); $pixels := $exists($sized) ? $sized : (resolution = "480p" ? 537600 : 1209600); duration * $pixels * 24 / 1024 * base_price)}'
+          discount_rate: 100
+          bound: at_most
   kling-v4.0-image-to-video:
     rejects:
       - when: duration < 3 or duration > 30 or duration != $floor(duration)
