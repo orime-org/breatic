@@ -301,14 +301,14 @@ describe("the template prompts the agent reads inside a request", () => {
 
 describe("empty nodes counted, a slot's and an unused kind's left out", () => {
   /**
-   * A first-frame slot node listed before a pool node, both empty, feeding
-   * Kling O3 image-to-video, the pool node @'d by the given number of refs.
+   * A style slot node listed before a pool node, both empty, feeding
+   * HappyHorse 1.1 reference-to-video, the pool node @'d by the given number of refs.
    * @param refs - How many refs to the pool node the prompt carries.
    * @returns The proposal as the agent sends it.
    */
   function slotThenPool(refs: number): Parameters<typeof answerFor>[0] {
     const prompt = [
-      { slot: { kind: "note" as const, label: "Pick the first frame into the image slot" } },
+      { slot: { kind: "note" as const, label: "Pick the style picture into the style slot" } },
       { slot: { kind: "note" as const, label: "Put the character in Character first" } },
       { text: "She walks forward. " },
       ...(refs >= 2 ? [{ ref: 1 }, { text: " looks back. " }] : []),
@@ -317,22 +317,22 @@ describe("empty nodes counted, a slot's and an unused kind's left out", () => {
     ];
     return {
       nodes: [
-        { role: "source", type: "image", name: "First frame" },
+        { role: "source", type: "image", name: "Style" },
         { role: "source", type: "image", name: "Character" },
         {
           role: "generate",
           type: "video",
           name: "Clip",
-          mode: "i2v",
-          model: "kling-video-o3-4k-image-to-video",
+          mode: "ref",
+          model: "happyhorse-1.1-reference-to-video",
           prompt,
         },
       ],
       edges: [
-        { fromIndex: 0, toIndex: 2, into: "image" },
+        { fromIndex: 0, toIndex: 2, into: "style_images" },
         { fromIndex: 1, toIndex: 2, into: "pool" },
       ],
-      rationale: "A clip from a first frame, keeping the character.",
+      rationale: "A clip in a style, keeping the character.",
       groupName: "Clip",
     };
   }

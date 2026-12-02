@@ -177,6 +177,21 @@ describe("POST /canvas/paste", () => {
     ]);
   });
 
+  it("writes a media history row only when the request names its address, as a split's history request must (inner#2037)", async () => {
+    const a = await seedEditor();
+    const img = await asset(a.studioId, a.userId, { key: key("image") });
+    const named = crypto.randomUUID();
+    const unnamed = crypto.randomUUID();
+
+    const withAddress = await paste(a.cookie, a.projectId, { urls: [img.url], history: [{ node_id: named, kind: "media", content: img.url }] });
+    const withoutAddress = await paste(a.cookie, a.projectId, { urls: [], history: [{ node_id: unnamed, kind: "media", content: img.url }] });
+
+    expect(withAddress.status).toBe(200);
+    expect(withoutAddress.status).toBe(200);
+    expect((await history(a.projectId, named)).map((row) => [row.entry_type, row.content])).toEqual([["upload", img.url]]);
+    expect(await history(a.projectId, unnamed)).toEqual([]);
+  });
+
   it("registers an address the target studio lacks against the same key, as an upload", async () => {
     const a = await seedEditor();
     const b = await seedEditor();

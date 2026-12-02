@@ -14,7 +14,7 @@ import { buildOverwriteTaskPayload } from '@web/spaces/canvas/generate/overwrite
 
 const DECLARED: Record<string, ParamDescriptor> = {
   duration: { description: '', default: 5, values: [5], fill: 'panel' },
-  auto_shots: { description: '', default: false, values: [true, false], modes: ['t2v'], fill: 'panel' },
+  camera_fixed: { description: '', default: false, values: [true, false], modes: ['t2v'], fill: 'panel' },
 };
 
 /**
@@ -29,14 +29,14 @@ function payloadIn(mode: string): ReturnType<typeof buildOverwriteTaskPayload> {
     projectId: 'p',
     spaceId: 's',
     model: 'kling',
-    params: { duration: 5, auto_shots: true, prompt: 'a boat' },
+    params: { duration: 5, camera_fixed: true, prompt: 'a boat' },
     generation: { mode, declared: DECLARED },
   });
 }
 
 describe('the overwrite task envelope', () => {
   it('sends a param declared for the mode the run is in', () => {
-    expect(payloadIn('t2v').params).toEqual({ duration: 5, auto_shots: true, prompt: 'a boat' });
+    expect(payloadIn('t2v').params).toEqual({ duration: 5, camera_fixed: true, prompt: 'a boat' });
   });
 
   it('leaves a param declared only for other modes behind', () => {

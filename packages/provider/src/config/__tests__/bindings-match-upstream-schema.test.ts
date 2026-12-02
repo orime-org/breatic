@@ -30,9 +30,8 @@ interface CatalogParam {
   step?: number;
   default?: unknown;
   type?: string;
-  fields?: Record<string, { type?: string; values?: (string | number | boolean)[]; max_chars?: number }>;
+  fields?: Record<string, { type?: string; values?: (string | number | boolean)[] }>;
   /** The longest text a text param takes (`max_length` in the 3D catalog). */
-  max_chars?: number;
   max_length?: number;
   /** Ranges that replace `min` and `max` while their condition holds. */
   bounds?: CatalogBound[];
@@ -148,8 +147,6 @@ function sampleStep(binding: MediaBinding, param: string | undefined): StepConte
     customVoiceId: "voice-sample",
     voice: () => "voice-sample",
     generated: () => SAMPLE_URL,
-    description: SAMPLE_TEXT,
-    itemIndex: 0,
     param,
   };
 }
@@ -270,7 +267,11 @@ const SAME_EFFECT: Readonly<Record<string, string>> = {
     [`openrouter krea/krea-2-large provider.options.krea.${field}`, `OpenRouter's unsent ${field} and fal's empty list both apply none`],
   ])),
   "fal bytedance/seedance-2.5/us/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
+  "openrouter bytedance/seedance-2.5 provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
   "openrouter bytedance/seedance-2.5 aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
+  "fal bytedance/seedance-2.5/flash/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
+  "openrouter bytedance/seedance-2.5-flash provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
+  "openrouter bytedance/seedance-2.5-flash aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
   "fal alibaba/wan-3.0/image-to-video aspect_ratio": "fal's adaptive and WaveSpeed's none both follow the input image (WaveSpeed: 'If not specified, it is adapted to the input image')",
   "fal fal-ai/minimax/speech-2.8-hd voice_setting.voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
   "sandbase minimax/speech/2.8/hd voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
@@ -402,7 +403,7 @@ function textFields(model: string, binding: MediaBinding, snapshot: SchemaSnapsh
       const codec = kind === undefined ? undefined : adapterOf(kind).steps[step.kind];
       const stepSnapshot = snapshotFor(binding.upstream, step.endpoint);
       if (codec === undefined || stepSnapshot === undefined) continue;
-      const body = codec.body({ ...sampleStep(binding, step.for_param), description: SAMPLE_WORD });
+      const body = codec.body(sampleStep(binding, step.for_param));
       for (const path of pathsOf(body).filter((p) => at(body, p) === SAMPLE_TEXT)) {
         out.push({ where: `${step.kind}:${step.endpoint} ${path}`, named: prompt, inList: false, leaves: stepSnapshot.fields[path] ?? [], ours: promptLimits.get(model), param: "prompt" });
       }
@@ -411,13 +412,13 @@ function textFields(model: string, binding: MediaBinding, snapshot: SchemaSnapsh
   for (const [name, param] of Object.entries(models.get(model) ?? {})) {
     const bound = binding.params?.[name];
     if (bound === undefined) continue;
-    if (param.type === "text") out.push({ where: bound.field, named: bound.field, inList: false, leaves: snapshot.fields[bound.field] ?? [], ours: param.max_chars ?? param.max_length, param: name });
+    if (param.type === "text") out.push({ where: bound.field, named: bound.field, inList: false, leaves: snapshot.fields[bound.field] ?? [], ours: param.max_length, param: name });
     if (param.type !== "items") continue;
     const items = (snapshot.fields[bound.field] ?? []).find((leaf) => leaf.type === "array")?.items;
     for (const [sub, spec] of Object.entries(param.fields ?? {})) {
       const subField = bound.item_fields?.[sub]?.field;
       if (spec.type !== "text" || subField === undefined || items === undefined) continue;
-      out.push({ where: `${bound.field}[].${subField}`, named: bound.field, inList: true, leaves: items.fields[subField] ?? [], ours: spec.max_chars });
+      out.push({ where: `${bound.field}[].${subField}`, named: bound.field, inList: true, leaves: items.fields[subField] ?? [], ours: undefined });
     }
   }
   return out;

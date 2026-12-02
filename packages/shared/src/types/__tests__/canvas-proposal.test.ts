@@ -24,7 +24,7 @@ describe("the marks of a node with shots (#2218)", () => {
       type: "video",
       name: "The clip",
       mode: "t2v",
-      model: "kling-v3.0-4k-text-to-video",
+      model: "kling-v4.0-text-to-video",
       takesPrompt: true,
       prompt: [{ text: "a " }, asset("a")],
       shots: [

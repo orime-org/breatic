@@ -16,8 +16,6 @@ export interface RunKeys {
   media: ResolvedKeys;
   /** The keys of the run's language-model step; null when the run has none. */
   llm: ResolvedKeys | null;
-  /** True when that step is charged on our keys (a description); a prompt rewrite never is. */
-  llmCharged: boolean;
 }
 
 /** The key rows a task records. */

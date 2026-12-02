@@ -42,7 +42,7 @@ const BILLING_WINDOW_MS = 30 * 24 * 3600 * 1000;
 
 /** What a billing permission refusal costs a lookup, by whose key was refused: it cannot change by asking again. */
 const NO_BILLING_PERMISSION: Record<Reach["owner"], string> = {
-  deployment: "FAL_KEY cannot read billing events; it needs the FULL preset or a policy with billing:usage:read, auth:keys:read and account:users:read",
+  deployment: "FAL_API_KEY cannot read billing events; it needs the FULL preset or a policy with billing:usage:read, auth:keys:read and account:users:read",
   account: "This key has no billing permission; a key made with the FULL preset, or a policy with billing:usage:read, auth:keys:read and account:users:read, can read it",
 };
 

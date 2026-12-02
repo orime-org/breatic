@@ -5,7 +5,7 @@
 const LAST_WRITE_LOCAL = (): boolean => true;
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlow } from '@xyflow/react';
@@ -1384,8 +1384,8 @@ describe('VideoGeneratePanelContainer', () => {
     });
 
     it('prices the run with the image the prompt @-mentions, as the submit sends it (inner#1953)', async () => {
-      // A charged step on a mentioned image (Kling O3's element description) shows in the estimate only if the
-      // estimate is asked with the images the run will send.
+      // The estimate is asked with the images the run will send, so a price that depends on the
+      // references matches what the submit is charged.
       await openRefPanel(['ref-b']);
       await waitFor(() => expect(estimated.at(-1)?.params.images).toEqual(['https://cdn/b.png']));
     });
@@ -1441,6 +1441,27 @@ describe('VideoGeneratePanelContainer', () => {
       // the mode's requirements reads as though that clip was turned down.
       expect(vi.mocked(toast.warning).mock.calls[0]![0]).toBe(
         'Still missing a reference image — connect one to this node and type @ in the prompt to use it',
+      );
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('asks for an image or a video when the model needs one of the two, as Seedance 2.0 Fast does', async () => {
+      // Its group leaves audio out, so the sentence names the kinds that count.
+      const grouped: ModelEntry = {
+        ...REF,
+        params: {
+          ...REF.params,
+          images: { ...REF.params.images!, optional: true },
+          videos: { description: '', type: 'list', max_items: 2, default: null, fill: 'pool', accepts: 'video', optional: true },
+        },
+        source_groups: [{ mode: 'ref', any_of: ['images', 'videos'] }],
+      };
+      await openRefPanel([], {}, { ...catalog(), video: [grouped] });
+      const create = vi.spyOn(canvasApi, 'createTask');
+      fireEvent.click(screen.getByTestId('generate-video-execute'));
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(toast.warning).mock.calls[0]![0]).toBe(
+        'Still missing a reference image or video — connect one to this node and type @ in the prompt to use it',
       );
       expect(create).not.toHaveBeenCalled();
     });
@@ -2129,35 +2150,27 @@ describe('a model that states how much text it takes', () => {
 });
 
 describe('multi-shot inside a mode (inner#2192)', () => {
-  /** A Kling model that takes its shots in a field of its own, the way the catalog declares it. */
+  /** A Kling model that writes its shots into the prompt, the way the catalog declares it. */
   const KLING: ModelEntry = {
     ...T2V,
-    name: 'kling-v3',
-    display_name: 'Kling v3',
+    name: 'kling-v4',
+    display_name: 'Kling v4',
     mode: ['t2v'],
     params: {
       duration: { description: '', values: [3, 5, 10], default: 5, fill: 'panel' },
-      multi_prompt: {
+      shots: {
         description: '',
         default: null,
         type: 'items',
         max_items: 6,
         modes: ['t2v'],
+        into_prompt: 'Shot {n} [{start}-{end}s]: {prompt}',
         fill: 'storyboard',
-        fields: { prompt: { type: 'text', max_chars: 512 }, duration: { values: [1, 2, 3, 4, 5] } },
-      },
-      shot_type: { description: '', default: null, values: ['customize'], modes: ['t2v'], fill: 'storyboard' },
-      auto_shots: {
-        description: '',
-        default: false,
-        values: [true, false],
-        modes: ['t2v'],
-        fill: 'panel',
-        shots_auto: true,
+        fields: { prompt: { type: 'text' }, duration: { values: [1, 2, 3, 4, 5] } },
       },
     },
   };
-  /** A model with no field for shots: they are written into its prompt. */
+  /** Another model that writes its shots into the prompt. */
   const WAN: ModelEntry = {
     ...T2V,
     name: 'wan-3',
@@ -2189,7 +2202,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
   async function openOn(
     shots: 'single' | 'multi',
     before: () => void = () => undefined,
-    model = 'kling-v3',
+    model = 'kling-v4',
     params: Record<string, unknown> = {},
     kling: ModelEntry = KLING,
   ): Promise<ReturnType<typeof render>> {
@@ -2241,59 +2254,43 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     readCanvasGraph('p', 's').nodes.find((n) => n.id === 'target')?.data as never;
 
   /**
-   * Picks one item of the Shots control.
+   * Picks one item of the shots section in the params popover, opening it unless it is open.
    * @param choice - The item.
    */
-  async function pickShots(choice: 'single' | 'multi' | 'auto'): Promise<void> {
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+  async function pickShots(choice: 'single' | 'multi'): Promise<void> {
+    if (screen.queryByTestId('generate-video-shots-single') === null) {
+      fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    }
     await userEvent.click(await screen.findByTestId(`generate-video-shots-${choice}`));
   }
 
-  it('offers the Shots control on a model that takes shots in the mode, on Single shot', async () => {
+  it('offers the shots section on a model that takes shots in the mode, on Single shot', async () => {
     await openOn('single');
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Single shot');
-  });
-
-  it('offers no Shots control on a model that takes no shots in the mode', async () => {
-    await openOn('single', () => undefined, 'veo-3.1');
     expect(screen.queryByTestId('generate-video-shots-trigger')).toBeNull();
-  });
-
-  it('offers Auto multi-shot only on a model with its own switch for it', async () => {
-    await openOn('single');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
-    expect(await screen.findByTestId('generate-video-shots-auto')).toBeInTheDocument();
-    expect(screen.getByTestId('generate-video-shots-multi')).toBeInTheDocument();
-    cleanup();
-    _resetForTests();
-    await openOn('single', () => undefined, 'wan-3');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
-    expect(await screen.findByTestId('generate-video-shots-multi')).toBeInTheDocument();
-    expect(screen.queryByTestId('generate-video-shots-auto')).toBeNull();
-  });
-
-  it('draws no Auto multi-shot switch in the params popover; the Shots control holds it', async () => {
-    await openOn('single');
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
-    await screen.findByTestId('generate-video-duration-option-10');
-    expect(screen.queryByText('Auto multi-shot')).toBeNull();
+    expect(await screen.findByTestId('generate-video-shots-single')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('offers no shots section on a model that takes no shots in the mode', async () => {
+    await openOn('single', () => undefined, 'veo-3.1');
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    await screen.findByRole('dialog', { name: 'Parameters' });
+    expect(screen.queryByTestId('generate-video-shots-single')).toBeNull();
   });
 
   it('turns Multi-shot on and lays out two shots splitting the total, in one undo', async () => {
-    await openOn('single', () => undefined, 'kling-v3', { auto_shots: true });
+    await openOn('single');
     const name = docName.canvasSpace('p', 's');
     const undo = getCanvasUndoManager(getDoc(name), name);
     undo.clear();
     await pickShots('multi');
     await waitFor(() => expect(readShots('p', 's', 'target')?.map((s) => s.duration)).toEqual([2, 3]));
     expect(stored().multiShot).toBe(true);
-    expect(stored().paramsByModel?.['kling-v3']?.auto_shots).toBe(false);
     act(() => {
       undo.undo();
     });
     expect(readShots('p', 's', 'target')).toEqual([]);
     expect(stored().multiShot).toBeUndefined();
-    expect(stored().paramsByModel?.['kling-v3']?.auto_shots).toBe(true);
     expect(stored().mode).toBe('t2v');
   });
 
@@ -2308,7 +2305,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     expect(readShots('p', 's', 'target')?.map((s) => s.id)).toEqual(before);
   });
 
-  it('writes only the Shots choice on a model with no shot planning of its own', async () => {
+  it('writes only the Shots choice', async () => {
     await openOn('single', () => undefined, 'wan-3');
     const data = getDoc(docName.canvasSpace('p', 's')).getMap<Y.Map<unknown>>('nodesMap').get('target')?.get('data') as Y.Map<unknown>;
     const written: string[] = [];
@@ -2318,34 +2315,16 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     expect(written).not.toContain('paramsByModel');
   });
 
-  it('turns Auto multi-shot on and Multi-shot off, in one undo', async () => {
+  it('turns Multi-shot off on Single shot, keeping the shots', async () => {
     await openOn('multi', () => enterStoryboardShots('p', 's', 'target', 5));
-    const name = docName.canvasSpace('p', 's');
-    const undo = getCanvasUndoManager(getDoc(name), name);
-    undo.clear();
-    await pickShots('auto');
-    await waitFor(() => expect(stored().paramsByModel?.['kling-v3']?.auto_shots).toBe(true));
-    expect(stored().multiShot).toBe(false);
-    // The shots stay on the node for the next time Multi-shot is picked.
-    expect(readShots('p', 's', 'target')?.length).toBe(2);
-    act(() => {
-      undo.undo();
-    });
-    expect(stored().multiShot).toBe(true);
-    expect(stored().paramsByModel?.['kling-v3']?.auto_shots).toBeUndefined();
-  });
-
-  it('turns both off on Single shot', async () => {
-    await openOn('single', () => undefined, 'kling-v3', { auto_shots: true });
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Auto multi-shot');
     await pickShots('single');
-    await waitFor(() => expect(stored().paramsByModel?.['kling-v3']?.auto_shots).toBe(false));
-    expect(stored().multiShot).toBe(false);
+    await waitFor(() => expect(stored().multiShot).toBe(false));
+    expect(readShots('p', 's', 'target')?.length).toBe(2);
   });
 
-  it('shows Multi-shot on the control once the node has it on', async () => {
+  it('shows Multi-shot on the params pill once the node has it on', async () => {
     await openOn('multi', () => enterStoryboardShots('p', 's', 'target', 5));
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Multi-shot');
+    expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('Multi-shot');
   });
 
   it('keeps Multi-shot and the shots across a switch to a mode where the model takes none', async () => {
@@ -2373,7 +2352,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
       });
     };
     const first = await openFullscreen();
-    const stored = (multiShot: boolean): Record<string, unknown> => ({ mode: 't2v', model: 'kling-v3', modelByMode: { t2v: 'kling-v3' }, multiShot });
+    const stored = (multiShot: boolean): Record<string, unknown> => ({ mode: 't2v', model: 'kling-v4', modelByMode: { t2v: 'kling-v4' }, multiShot });
     view.rerender(panelTree('video', stored(false)));
     await waitFor(() => expect(screen.queryByTestId('prompt-fullscreen')).toBeNull());
     view.rerender(panelTree('video', stored(true)));
@@ -2547,7 +2526,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
 
   it('opens a node left in the old multi-shot mode on a mode it serves, its shots back on Multi-shot', async () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue({ ...catalog(), video: [KLING, WAN, ...catalog().video] });
-    const old = { mode: 'multi_shot', model: 'kling-v3', modelByMode: { multi_shot: 'kling-v3' }, paramsByModel: { 'kling-v3': {} } };
+    const old = { mode: 'multi_shot', model: 'kling-v4', modelByMode: { multi_shot: 'kling-v4' }, paramsByModel: { 'kling-v4': {} } };
     seedVideoNode(old);
     enterStoryboardShots('p', 's', 'target', 5);
     mountContainer('video', old);
@@ -2556,7 +2535,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     });
     await screen.findByTestId('generate-video-execute');
     expect(screen.getByTestId('generate-video-mode-trigger')).toHaveTextContent('Text to Video');
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Single shot');
+    expect(screen.getByTestId('generate-video-params-trigger')).not.toHaveTextContent('shot');
     expect(screen.getByTestId('generate-prompt-editor')).toBeInTheDocument();
     await pickShots('multi');
     await waitFor(() => expect(stored().multiShot).toBe(true));
@@ -2569,33 +2548,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     expect(screen.getByTestId('generate-prompt-editor')).toBeInTheDocument();
   });
 
-  it('sends Kling every shot in its own field and no main prompt, with its own shot planning off', async () => {
-    const createTask = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
-    await openOn(
-      'multi',
-      () => {
-        enterStoryboardShots('p', 's', 'target', 5);
-        typeShot(0, 'a paper boat');
-        typeShot(1, 'the pond at dusk');
-      },
-      'kling-v3',
-      { auto_shots: true },
-    );
-    fireEvent.click(screen.getByTestId('generate-video-execute'));
-    await waitFor(() => expect(createTask).toHaveBeenCalledTimes(1));
-    const params = createTask.mock.calls[0]?.[0]?.params;
-    expect(params).toMatchObject({
-      shot_type: 'customize',
-      multi_prompt: [
-        { prompt: 'a paper boat', duration: 2 },
-        { prompt: 'the pond at dusk', duration: 3 },
-      ],
-    });
-    expect(params).not.toHaveProperty('prompt');
-    expect(params?.auto_shots).toBe(false);
-  });
-
-  it('writes the shots into the prompt for a model with no field for them', async () => {
+  it('writes the shots into the prompt in place of the main one', async () => {
     const createTask = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
     await openOn(
       'multi',
@@ -2612,14 +2565,6 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     const params = createTask.mock.calls[0]?.[0]?.params;
     expect(params?.prompt).toBe('Shot 1 [0-2s]: a paper boat\nShot 2 [2-5s]: the pond at dusk');
     expect(params).not.toHaveProperty('shots');
-  });
-
-  it('sends auto multi-shot beside the main prompt on Auto multi-shot', async () => {
-    const createTask = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
-    await openOn('single', () => typePrompt('a boat, then the pond'), 'kling-v3', { auto_shots: true });
-    fireEvent.click(screen.getByTestId('generate-video-execute'));
-    await waitFor(() => expect(createTask).toHaveBeenCalledTimes(1));
-    expect(createTask.mock.calls[0]?.[0]?.params).toMatchObject({ prompt: 'a boat, then the pond', auto_shots: true });
   });
 
   it('refuses an empty shot, naming it', async () => {
@@ -2680,7 +2625,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     const data = readCanvasGraph('p', 's').nodes.find((n) => n.id === 'target')?.data as {
       paramsByModel?: Record<string, Record<string, unknown>>;
     };
-    expect(data.paramsByModel?.['kling-v3']?.duration ?? 5).toBe(5);
+    expect(data.paramsByModel?.['kling-v4']?.duration ?? 5).toBe(5);
   });
 
   it('leaves the shots alone when the total changes on Single shot', async () => {
@@ -2691,7 +2636,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
       const data = readCanvasGraph('p', 's').nodes.find((n) => n.id === 'target')?.data as {
         paramsByModel?: Record<string, Record<string, unknown>>;
       };
-      expect(data.paramsByModel?.['kling-v3']?.duration).toBe(10);
+      expect(data.paramsByModel?.['kling-v4']?.duration).toBe(10);
     });
     expect(readShots('p', 's', 'target')?.map((s) => s.duration)).toEqual([2, 3]);
     // Back on Multi-shot, the shots are re-split to the longer video.
@@ -2725,7 +2670,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     });
     expect(readShots('p', 's', 'target')?.map((s) => s.duration)).toEqual([2, 3]);
     const data = readCanvasGraph('p', 's').nodes.find((n) => n.id === 'target')?.data as { model?: string };
-    expect(data.model).toBe('kling-v3');
+    expect(data.model).toBe('kling-v4');
   });
 
   describe('a run no upstream here takes (#1521)', () => {
@@ -2734,7 +2679,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
       ...KLING,
       availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' }] },
       pricing_rules: {
-        model: 'kling-v3',
+        model: 'kling-v4',
         upstreams: [{
           upstream: 'wavespeed',
           prompt_field: 'prompt',
@@ -2748,41 +2693,13 @@ describe('multi-shot inside a mode (inner#2192)', () => {
 
     it('says the limit an upstream here holds the prompt to on press, and sends nothing', async () => {
       const createTask = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
-      await openOn('single', () => typePrompt('a paper boat on the pond'), 'kling-v3', {}, CAPPED_KLING);
+      await openOn('single', () => typePrompt('a paper boat on the pond'), 'kling-v4', {}, CAPPED_KLING);
       // The refusal is worked out off the render path, once the rules have loaded.
       await new Promise((resolve) => setTimeout(resolve, 300));
       fireEvent.click(screen.getByTestId('generate-video-execute'));
 
-      expect(toast.warning).toHaveBeenCalledWith('Kling v3 takes at most 5 characters in the text.', expect.anything());
+      expect(toast.warning).toHaveBeenCalledWith('Kling v4 takes at most 5 characters in the text.', expect.anything());
       expect(createTask).not.toHaveBeenCalled();
-    });
-
-    it('refuses nothing for a main prompt left from text-to-video once Multi-shot sends none of it', async () => {
-      const createTask = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
-      const view = await openOn('single', () => typePrompt('a paper boat on the pond'), 'kling-v3', {}, CAPPED_KLING);
-      await waitFor(() =>
-        expect(screen.getByTestId('generate-prompt-editor').textContent).toContain('a paper boat on the pond'),
-      );
-      // The pick writes Multi-shot and the two shots; the harness hands the panel the stored node by prop.
-      await pickShots('multi');
-      await waitFor(() => expect(readShots('p', 's', 'target')?.length).toBe(2));
-      view.rerender(panelTree('video', {
-        mode: 't2v',
-        model: 'kling-v3',
-        modelByMode: { t2v: 'kling-v3' },
-        paramsByModel: { 'kling-v3': { auto_shots: false } },
-        multiShot: true,
-      }));
-      await screen.findByTestId('generate-storyboard-shots');
-      typeShot(0, 'boat');
-      typeShot(1, 'pond');
-      // Pressed once the rules have read the run.
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      fireEvent.click(screen.getByTestId('generate-video-execute'));
-
-      await waitFor(() => expect(createTask).toHaveBeenCalledTimes(1));
-      expect(toast.warning).not.toHaveBeenCalled();
-      expect(createTask.mock.calls[0]?.[0]?.params).not.toHaveProperty('prompt');
     });
 
     /** Wan served here by an upstream that holds the prompt, the shots written into it, to forty characters. */

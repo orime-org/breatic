@@ -20,7 +20,6 @@ const h = vi.hoisted(() => ({
   resolveOwnerStudioId: vi.fn(),
   findLiveByStorageKey: vi.fn(),
   getProviderTicket: vi.fn(),
-  withUnderstandSlot: vi.fn((read: () => Promise<unknown>) => read()),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -42,7 +41,6 @@ vi.mock("@breatic/shared", async (importOriginal) => ({ ...(await importOriginal
 vi.mock("@breatic/provider/media", () => ({ createMediaRunner: h.createMediaRunner }));
 vi.mock("@worker/handlers/media-run.js", () => ({ runMedia: h.runMedia }));
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({ rewrittenPrompt: h.rewrittenPrompt, REWRITTEN_MODELS: new Set(["nano-banana-2"]) }));
-vi.mock("@worker/handlers/understand-slots.js", () => ({ withUnderstandSlot: h.withUnderstandSlot }));
 // The validator behaves like the real one: it drops every key the model does not declare.
 vi.mock("@worker/handlers/model-params.js", () => ({
   validateModelParams: (_modality: string, model: string, params: Record<string, unknown>): [string, Record<string, unknown>] => {
@@ -132,13 +130,6 @@ describe("runModelTask", () => {
     expect(await deps.sourceOf("https://elsewhere/a.png")).toBeNull();
   });
 
-  // The description a video element is created with is a reading of media like a canvas one (inner#1337 §3.3).
-  it("describes inside one of this process's reading places", async () => {
-    await runModelTask(TASK);
-    const deps = h.runMedia.mock.calls[0]![1] as { readingPlace: unknown };
-    expect(deps.readingPlace).toBe(h.withUnderstandSlot);
-  });
-
   it("builds the process's one media runner once, with the reading limit and the poll pace", async () => {
     // A fresh module, so the runner an earlier case built does not count.
     vi.resetModules();
@@ -162,7 +153,7 @@ describe("what a task from before provider left behind", () => {
 
     expect(await deps.legacy("task-1")).toEqual({
       providerTaskId: "pred-0",
-      steps: [{ position: 0, kind: "generate", endpoint: "kwaivgi/x", itemIndex: null, status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate", endpoint: "kwaivgi/x", status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 }],
     });
   });
 });
@@ -185,12 +176,12 @@ describe("Nano Banana 2's rewrite", () => {
   });
 
   it("rewrites a run from before provider whose generate step was never submitted", async () => {
-    const pending = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", itemIndex: null, status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 } as const;
+    const pending = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 } as const;
     expect((await handed(NANO, { steps: [pending] })).input.prompt).toBe('{"subject":"rewritten"}');
   });
 
   it("does not rewrite a run whose generate step an upstream already took", async () => {
-    const submitted = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", itemIndex: null, status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 } as const;
+    const submitted = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 } as const;
     const camera = JSON.stringify({ subject: "a cat", technical: { camera: "ARRI Alexa 35" } });
 
     expect((await handed(NANO, { steps: [submitted] })).input.prompt).toBe(camera);

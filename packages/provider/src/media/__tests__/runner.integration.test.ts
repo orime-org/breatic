@@ -714,7 +714,7 @@ describe("ticketFromLegacy", () => {
     const r = runner();
     a.answer(() => result("p-old", "processing"));
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
     };
     const answer = expectState(await r.ticketFromLegacy("seedance", video, DEFAULT, options(), legacy), "running");
     await r.poll(stored(answer.ticket), live());
@@ -725,7 +725,7 @@ describe("ticketFromLegacy", () => {
     const r = runner();
     a.answer(() => result("p-old", "processing"));
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
     };
     const answer = expectState(await r.ticketFromLegacy("seedance-limited", { ...video, params: { ...video.params, duration: 10 } }, DEFAULT, options(), legacy), "running");
     await r.poll(stored(answer.ticket), live());
@@ -766,8 +766,8 @@ describe("ticketFromLegacy", () => {
     });
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const speech = { prompt: "hello there", params: { audio: "https://cdn.example/a.mp3" } };
@@ -1024,7 +1024,7 @@ describe("ticketFromLegacy — the rows a run before the provider layer stored",
       if (path === "/predictions/p-voc/result") return result("p-voc", "completed", [{ vocal_id: "voc-1" }]);
       return result("p-song", "processing");
     });
-    const row = (position: number, kind: "upload_reference" | "upload_melody" | "vocal" | "generate", endpoint: string) => ({ position, kind, endpoint, itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 });
+    const row = (position: number, kind: "upload_reference" | "upload_melody" | "vocal" | "generate", endpoint: string) => ({ position, kind, endpoint, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 });
     const legacy = {
       steps: [
         row(0, "upload_reference", "mureka-ai/create-upload-id"),
@@ -1150,7 +1150,7 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
 
   it("answers failed with the upstream's own words for a step that already failed", async () => {
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "failed" as const, predictionId: "p1", output: { error: "content policy" }, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "failed" as const, predictionId: "p1", output: { error: "content policy" }, inlineCostUsd: 0 }],
     };
     const failed = expectState(await runner().ticketFromLegacy("seedance", video, DEFAULT, options(), legacy), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
@@ -1162,8 +1162,8 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
     a.answer(() => result("p-voice", "processing"));
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "submitted" as const, predictionId: "p-voice", output: {}, inlineCostUsd: 0 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "submitted" as const, predictionId: "p-voice", output: {}, inlineCostUsd: 0 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const cached: MediaClone[] = [{ upstream: "ws_a", kind: "voice", sourceKey: "sha-a", upstreamId: "voice-on-a" }];
@@ -1177,8 +1177,8 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
     a.answer(({ method }) => (method === "POST" ? accepted("p-speak") : result("p-speak", "processing")));
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const cached: MediaClone[] = [{ upstream: "ws_a", kind: "voice", sourceKey: "sha-a", upstreamId: "voice-on-a" }];
@@ -1195,7 +1195,7 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
     const r = runner();
     a.answer(({ path }) => (path === "/billings/search" ? billing([{ type: "deduct", price: 0.1 }]) : undefined));
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "done" as const, predictionId: "p1", output, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "done" as const, predictionId: "p1", output, inlineCostUsd: 0 }],
     };
     let answer = await r.ticketFromLegacy("seedance", video, DEFAULT, options(), legacy);
     if (answer.state === "running") answer = await r.poll(stored(answer.ticket), live());
@@ -1553,7 +1553,7 @@ describe("ticketFromLegacy at the edges of what the worker stored", () => {
 
   it("fails a legacy run whose failed step stored no words, naming the step", async () => {
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "failed" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "failed" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
     };
     const answer = expectState(await runner().ticketFromLegacy("seedance", video, DEFAULT, options(), legacy), "failed");
     expect(answer.reason).toBeInstanceOf(UpstreamTaskFailed);

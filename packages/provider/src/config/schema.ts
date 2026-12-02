@@ -76,25 +76,14 @@ const paramSchema = z.strictObject({
   transform: z.literal("pronunciation_pairs").optional(),
 });
 
-const describeSchema = z.strictObject({
-  /** Our LLM model id, routed by `understand_routes`. */
-  model: z.string().min(1),
-  question: z.string().min(1),
-  max_output_tokens: z.number().int().positive(),
-});
-
 const extraStepSchema = z.strictObject({
-  kind: z.enum(["upload_reference", "upload_melody", "vocal", "element", "speak", "rig"]),
+  kind: z.enum(["upload_reference", "upload_melody", "vocal", "speak", "rig"]),
   endpoint: z.string().min(1),
   at: z.enum(["before", "after"]),
   /** The param it serves; the step is skipped when the param asks for none (`stepRequested`: nothing, or a switch turned off). */
   for_param: z.string().optional(),
-  /** One step per item of the param. */
-  per_item: z.boolean().optional(),
   /** A failure of this step keeps the run: the previous step's output is delivered. */
   optional: z.boolean().optional(),
-  /** For an element step: how its reference image is described first. */
-  describe: describeSchema.optional(),
   /** What one call of this step costs. */
   pricing: pricingRule.optional(),
 });
@@ -105,7 +94,6 @@ const STEP_AT = {
   upload_reference: "before",
   upload_melody: "before",
   vocal: "before",
-  element: "before",
   speak: "after",
   rig: "after",
 } as const satisfies Record<z.infer<typeof extraStepSchema>["kind"], "before" | "after">;

@@ -25,7 +25,7 @@ describe("registerConfiguredSecrets", () => {
   it("registers values of credential-named variables", () => {
     registerConfiguredSecrets({
       OPENROUTER_API_KEY: "sk-or-v1-0123456789abcdef",
-      FAL_KEY: "fal-0123456789abcdef",
+      FAL_API_KEY: "fal-0123456789abcdef",
       INTERNAL_API_TOKEN: "tok-0123456789abcdef",
       SESSION_SECRET: "sec-0123456789abcdef",
       SMTP_PASSWORD: "pw-0123456789abcdef",
@@ -147,7 +147,7 @@ describe("initCore", () => {
 describe("isSecretEnvName", () => {
   it("matches credential names and not ordinary ones", () => {
     for (const name of [
-      "OPENROUTER_API_KEY", "FAL_KEY", "INTERNAL_API_TOKEN", "SESSION_SECRET", "SMTP_PASSWORD", "SMTP_PASS", "SENTRY_DSN",
+      "OPENROUTER_API_KEY", "FAL_API_KEY", "INTERNAL_API_TOKEN", "SESSION_SECRET", "SMTP_PASSWORD", "SMTP_PASS", "SENTRY_DSN",
       "PROVIDER_KEY_SECRETS", "INTERNAL_API_SECRET_PREVIOUS", "COMMERCE_API_SECRET_PREVIOUS", "GOOGLE_DATA_MANAGER_CREDENTIALS",
     ]) {
       expect(isSecretEnvName(name), name).toBe(true);

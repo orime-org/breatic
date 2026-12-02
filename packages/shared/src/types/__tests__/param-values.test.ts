@@ -6,10 +6,9 @@
  *
  * The image panel has always read these from a model's `values` list. Video
  * needs the same thing plus one more shape: some models express duration as a
- * RANGE rather than a list of allowed numbers. Among the five text-to-video
- * models the panel offers, `kling-o3-pro` is the only one (3 to 15 seconds);
- * two of the three image-to-video entries do the same. Left unhandled, the
- * duration group would find nothing to show and disappear for those models —
+ * RANGE rather than a list of allowed numbers (`kling-v4.0-text-to-video`
+ * states 3 to 30 seconds, and most video models do the same). Left unhandled,
+ * the duration group would find nothing to show and disappear for those models —
  * the user could not pick a duration at all, and the panel would give no hint
  * why.
  *
@@ -84,9 +83,8 @@ describe('paramValues', () => {
   });
 
   it('expands a range one step per second', () => {
-    // `kling-o3-pro`'s duration. Without this the whole duration group
-    // vanishes for it — and it is the only text-to-video model stating a
-    // range, so the group would be missing from exactly one of the five.
+    // A range-shaped duration. Without this the whole duration group
+    // vanishes for every model that states its duration this way.
     const model = modelWith('duration', { min: 3, max: 15 });
     expect(paramValues(model, 'duration')).toEqual([
       3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,

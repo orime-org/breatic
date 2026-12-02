@@ -167,7 +167,7 @@ models:
     mode: "relight"
     takes_prompt: true
     tier: "internal"
-    description: "Relights a picture, keeping everything else"
+    description: "Relights a picture, keeps the rest"
     guide: "The relight tool's model: the light settings travel in a JSON prompt, a light reference as the second image."
     generation_time: 90
     icon: "nano-banana"

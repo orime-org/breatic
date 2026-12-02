@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { shipped } from "../../../config/__tests__/shipped.js";
 import { buildBody } from "../../body.js";
 import { createProvider } from "../../../provider.js";
+import { wavespeedOf } from "./wavespeed-run.js";
 import type { EstimateInput } from "../../../pricing/estimate.js";
 
 const MODEL = "qwen3-tts-voice-design";
@@ -23,17 +24,6 @@ const provider = createProvider({
   llmMaxRetries: 0,
   cleanText: (t) => t,
 });
-
-/**
- * The model's WaveSpeed binding.
- * @returns The binding.
- * @throws {Error} When the model has none.
- */
-function binding(): NonNullable<ReturnType<typeof shipped>["media"]["models"][string]>["upstreams"][number] {
-  const found = shipped().media.models[MODEL]?.upstreams.find((b) => b.upstream === "wavespeed");
-  if (!found) throw new Error(`${MODEL} has no WaveSpeed binding`);
-  return found;
-}
 
 /**
  * A run's estimate input for one line.
@@ -52,12 +42,12 @@ function line(text: string): EstimateInput {
 
 describe("qwen3-tts-voice-design", () => {
   it("is bound to WaveSpeed's voice-design endpoint", () => {
-    expect(binding().model_id).toBe("wavespeed-ai/qwen3-tts/voice-design");
+    expect(wavespeedOf(MODEL).model_id).toBe("wavespeed-ai/qwen3-tts/voice-design");
   });
 
   it("sends the line as text, the description and the language", () => {
     expect(
-      buildBody(binding(), { params: { voice_description: "A calm narrator", language: "English" }, prompt: "Good evening." }),
+      buildBody(wavespeedOf(MODEL), { params: { voice_description: "A calm narrator", language: "English" }, prompt: "Good evening." }),
     ).toEqual({ text: "Good evening.", voice_description: "A calm narrator", language: "English" });
   });
 

@@ -26,6 +26,8 @@ export interface OverwriteTaskInput {
   model: string;
   /** The fully assembled request params, prompt and sources included. */
   params: Record<string, unknown>;
+  /** How many results the run asks for (inner#2037); one when absent. */
+  outputCount?: number;
   /**
    * The mode the run is in and the model's declared params. Params are
    * stored per model across modes, so one declared only for other modes is
@@ -52,5 +54,7 @@ export function buildOverwriteTaskPayload(
     source: 'task',
     target_node_id: input.nodeId,
     mode: 'overwrite',
+    // A run of several results says so beside the task type (inner#2037); a run of one sends nothing extra.
+    ...(input.outputCount !== undefined && input.outputCount !== 1 && { output_count: input.outputCount }),
   };
 }

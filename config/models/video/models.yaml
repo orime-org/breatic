@@ -620,6 +620,102 @@ models:
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
 
+  - name: "kling-v4.0-reference-to-video"
+    display_name: "Kling 4.0"
+    variant: "Reference"
+    mode: ["ref"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Up to 4K from images, videos and audio"
+    guide: "Builds a new 3-30 second shot from reference images, reference videos and reference audio you name in the prompt, up to 4K with optional HDR at 1080p and 4K; it can keep a reference video's own sound."
+    generation_time: 600
+    icon: "kling"
+    source_groups:
+      - mode: "ref"
+        any_of: ["images", "videos", "audios", "style_images"]
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "16:9", "9:16", "1:1", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 3
+        max: 30
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      dynamic_range:
+        description: "SDR, or 10-bit HDR at 1080p and 4K"
+        label: "Dynamic range"
+        default: "sdr"
+        values: ["sdr", "hdr"]
+        value_labels: {"sdr": "SDR", "hdr": "HDR"}
+        fill: "panel"
+      keep_original_sound:
+        description: "Keep the reference video's own sound instead of generating new audio"
+        label: "Keep original sound"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      audios:
+        description: "Reference audios"
+        default: null
+        type: "list"
+        max_items: 3
+        accepts: "audio"
+        optional: true
+        fill: "pool"
+        mention: "@Audio{n}"
+      images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        # The upstream takes 10 images; 3 of them are kept for the style slot.
+        max_items: 7
+        accepts: "image"
+        optional: true
+        fill: "pool"
+        mention: "@Image{n}"
+      style_images:
+        description: "Style reference images"
+        default: null
+        type: "list"
+        max_items: 3
+        accepts: "image"
+        fill: "canvas"
+        optional: true
+        joins: "images"
+        prompt_note: "Style references: {list}. Apply their style to the result."
+      videos:
+        description: "Reference videos"
+        default: null
+        type: "list"
+        max_items: 5
+        accepts: "video"
+        optional: true
+        fill: "pool"
+        mention: "@Video{n}"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["ref"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
+
   - name: "seedance-2.5-text-to-video"
     display_name: "Seedance 2.5"
     variant: "Text-to-Video"
@@ -711,6 +807,188 @@ models:
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
 
+  - name: "seedance-2.5-flash-text-to-video"
+    display_name: "Seedance 2.5 Flash"
+    variant: "Text-to-Video"
+    mode: ["t2v", "ref"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Quick takes up to 30s, or up to 20 refs"
+    guide: "The faster, cheaper tier of Seedance 2.5: 4-30 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
+    generation_time: 300
+    icon: "seedream"
+    source_groups:
+      - mode: "ref"
+        any_of: ["images", "videos", "audios", "style_images"]
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 30
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      audios:
+        description: "Reference audios"
+        default: null
+        type: "list"
+        max_items: 5
+        accepts: "audio"
+        optional: true
+        modes: ["ref"]
+        fill: "pool"
+        mention: "@audio{n}"
+      images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        # The upstream takes 10 images; 3 of them are kept for the style slot.
+        max_items: 7
+        accepts: "image"
+        optional: true
+        modes: ["ref"]
+        fill: "pool"
+        mention: "@image{n}"
+      style_images:
+        description: "Style reference images"
+        default: null
+        type: "list"
+        max_items: 3
+        accepts: "image"
+        modes: ["ref"]
+        fill: "canvas"
+        optional: true
+        joins: "images"
+        prompt_note: "Style references: {list}. Apply their style to the result."
+      videos:
+        description: "Reference videos"
+        default: null
+        type: "list"
+        max_items: 5
+        accepts: "video"
+        optional: true
+        modes: ["ref"]
+        fill: "pool"
+        mention: "@video{n}"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+        modes: ["t2v", "ref"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
+
+  - name: "seedance-2.0-fast-text-to-video"
+    display_name: "Seedance 2.0 Fast"
+    variant: "Text-to-Video"
+    mode: ["t2v", "ref"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Quick drafts to try an idea, 4-15s"
+    guide: "Quick drafts to see how an idea moves before a longer take: 4-15 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
+    generation_time: 300
+    icon: "seedream"
+    source_groups:
+      - mode: "ref"
+        any_of: ["images", "videos", "style_images"]
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 15
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "480p"
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      audios:
+        description: "Reference audios"
+        default: null
+        type: "list"
+        max_items: 3
+        accepts: "audio"
+        optional: true
+        modes: ["ref"]
+        fill: "pool"
+        mention: "@audio{n}"
+      images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        # The upstream takes 9 images; 3 of them are kept for the style slot.
+        max_items: 6
+        accepts: "image"
+        optional: true
+        modes: ["ref"]
+        fill: "pool"
+        mention: "@image{n}"
+      style_images:
+        description: "Style reference images"
+        default: null
+        type: "list"
+        max_items: 3
+        accepts: "image"
+        modes: ["ref"]
+        fill: "canvas"
+        optional: true
+        joins: "images"
+        prompt_note: "Style references: {list}. Apply their style to the result."
+      videos:
+        description: "Reference videos"
+        default: null
+        type: "list"
+        max_items: 3
+        accepts: "video"
+        optional: true
+        modes: ["ref"]
+        fill: "pool"
+        mention: "@video{n}"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        modes: ["t2v", "ref"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
+
   - name: "minimax-h3-text-to-video"
     display_name: "MiniMax H3"
     variant: "Text-to-Video"
@@ -755,67 +1033,53 @@ models:
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
 
-  - name: "kling-v3.0-4k-text-to-video"
-    display_name: "Kling 3.0 4K"
+  - name: "kling-v4.0-text-to-video"
+    display_name: "Kling 4.0"
+    variant: "Text-to-Video"
     mode: ["t2v"]
     takes_prompt: true
     tier: "optional"
-    description: "4K with a negative prompt"
-    guide: "The director's desk: 4K picture you can steer away from what you do not want with a negative prompt."
+    description: "Up to 4K HDR, 21:9, with stereo sound"
+    guide: "Cinematic clips of 3-30 seconds from a prompt alone, up to 4K with optional HDR at 1080p and 4K, framed as wide as 21:9, with stereo sound."
     generation_time: 600
     icon: "kling"
     params:
       aspect_ratio:
         description: "Output aspect ratio"
         default: "16:9"
-        values: ["16:9", "9:16", "1:1"]
+        values: ["16:9", "9:16", "1:1", "21:9"]
         fill: "panel"
       duration:
         description: "Length in seconds"
         default: 5
-        values: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        min: 3
+        max: 30
         fill: "panel"
-      multi_prompt:
-        description: "Shots, each with its own prompt"
-        label: "Storyboard"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      dynamic_range:
+        description: "SDR, or 10-bit HDR at 1080p and 4K"
+        label: "Dynamic range"
+        default: "sdr"
+        values: ["sdr", "hdr"]
+        value_labels: {"sdr": "SDR", "hdr": "HDR"}
+        fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
         default: null
         type: "items"
-        max_items: 6
         fields:
           prompt:
             type: "text"
-            max_chars: 512
           duration:
-            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-            default: 5
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
         modes: ["t2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
-      shot_type:
-        description: "Sent as customize when the shots are written one by one"
-        label: "Storyboard tier"
-        default: null
-        values: ["customize"]
-        modes: ["t2v"]
-        fill: "storyboard"
-      auto_shots:
-        description: "Let the model split the prompt into several shots itself"
-        default: false
-        values: [true, false]
-        absent_value: false
-        shots_auto: true
-        modes: ["t2v"]
-        fill: "panel"
-      negative_prompt:
-        description: "What to keep out of the video"
-        label: "Negative prompt"
-        default: null
-        type: "text"
-        fill: "panel"
-      generate_audio:
-        description: "Generate a soundtrack with the video"
-        default: false
-        values: [true, false]
-        fill: "panel"
 
   - name: "gemini-omni-1.1-flash-image-to-video"
     display_name: "Gemini Omni 1.1 Flash"
@@ -1024,70 +1288,175 @@ models:
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
 
-  - name: "kling-video-o3-4k-image-to-video"
-    display_name: "Kling Video O3 4K"
-    mode: ["i2v"]
+  - name: "seedance-2.5-flash-image-to-video"
+    display_name: "Seedance 2.5 Flash"
+    variant: "Image-to-Video"
+    mode: ["i2v", "first_last"]
     takes_prompt: true
     tier: "optional"
-    description: "Mentioned images held as elements, in 4K"
-    guide: "Keeping a character or product consistent: up to three images you mention become elements the model holds throughout the clip."
-    generation_time: 600
-    icon: "kling"
+    description: "Quick takes up to 30s from a frame"
+    guide: "The faster, cheaper tier of Seedance 2.5: start from a still, optionally end on another, and get 4-30 seconds with native sound."
+    generation_time: 300
+    icon: "seedream"
     params:
       duration:
         description: "Length in seconds"
         default: 5
-        values: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        min: 4
+        max: 30
         fill: "panel"
-      elements:
-        description: "Images kept consistent across shots"
-        default: null
-        type: "list"
-        max_items: 3
-        accepts: "image"
-        optional: true
-        fill: "pool"
-        mention: "Element {n}"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
       image:
         description: "Source image"
         default: null
         accepts: "image"
         fill: "canvas"
-      multi_prompt:
-        description: "Shots, each with its own prompt"
-        label: "Storyboard"
+      end_image:
+        description: "Last frame image"
+        default: null
+        accepts: "image"
+        modes: ["first_last"]
+        fill: "canvas"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
         default: null
         type: "items"
-        max_items: 6
         fields:
           prompt:
             type: "text"
-            max_chars: 512
           duration:
-            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-            default: 5
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
         modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
-      shot_type:
-        description: "Sent as customize when the shots are written one by one"
-        label: "Storyboard tier"
+
+  - name: "kling-v4.0-image-to-video"
+    display_name: "Kling 4.0"
+    variant: "Image-to-Video"
+    mode: ["i2v", "first_last"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Up to 4K HDR from a frame, 3-30s"
+    guide: "Start from a first frame, optionally end on another, and get 3-30 seconds at up to 4K, with optional HDR at 1080p and 4K and stereo sound."
+    generation_time: 600
+    icon: "kling"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "16:9", "9:16", "1:1", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 3
+        max: 30
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      dynamic_range:
+        description: "SDR, or 10-bit HDR at 1080p and 4K"
+        label: "Dynamic range"
+        default: "sdr"
+        values: ["sdr", "hdr"]
+        value_labels: {"sdr": "SDR", "hdr": "HDR"}
+        fill: "panel"
+      image:
+        description: "Source image"
         default: null
-        values: ["customize"]
+        accepts: "image"
+        fill: "canvas"
+      end_image:
+        description: "Last frame image"
+        default: null
+        accepts: "image"
+        modes: ["first_last"]
+        fill: "canvas"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
         modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
-      auto_shots:
-        description: "Let the model split the prompt into several shots itself"
-        default: false
-        values: [true, false]
-        absent_value: false
-        shots_auto: true
-        modes: ["i2v"]
+
+  - name: "seedance-2.0-fast-image-to-video"
+    display_name: "Seedance 2.0 Fast"
+    variant: "Image-to-Video"
+    mode: ["i2v", "first_last"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Quick drafts from a frame, 4-15s"
+    guide: "Quick drafts from a still to see how it moves before a longer take: start from a first frame, optionally end on another, 4-15 seconds with native sound."
+    generation_time: 300
+    icon: "seedream"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 15
         fill: "panel"
       generate_audio:
         description: "Generate a soundtrack with the video"
-        default: false
+        default: true
         values: [true, false]
         fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "480p"
+        values: ["480p", "720p", "1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "panel"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "canvas"
+      end_image:
+        description: "Last frame image"
+        default: null
+        accepts: "image"
+        modes: ["first_last"]
+        fill: "canvas"
+      shots:
+        description: "Shots, each with its own prompt, written into the prompt in order"
+        default: null
+        type: "items"
+        fields:
+          prompt:
+            type: "text"
+          duration:
+            values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        modes: ["i2v"]
+        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        fill: "storyboard"
 
   - name: "wan-2.2-animate-2"
     display_name: "Wan 2.2 Animate 2"
@@ -1274,15 +1643,16 @@ models:
         values: ["480p", "720p", "1080p"]
         fill: "tool"
 
-  - name: "kling-v3-pro-motion"
-    display_name: "Kling 3.0 Pro"
+  - name: "seedance-2.5-flash-motion-control"
+    display_name: "Seedance 2.5 Flash"
+    variant: "Motion Control"
     mode: "motion"
     takes_prompt: true
     tier: "internal"
-    description: "Precise transfer, keeps original audio"
-    guide: "Short, precise transfer that keeps the driving clip's own soundtrack."
-    generation_time: 180
-    icon: "kling"
+    description: "Up to 30s, keeps original audio"
+    guide: "Puts the character from a picture through the moves, gestures and camera of a driving clip of up to 30 seconds, keeping the clip's own soundtrack or making new sound."
+    generation_time: 600
+    icon: "seedream"
     params:
       image:
         description: "Source image"
@@ -1294,22 +1664,16 @@ models:
         default: null
         accepts: "video"
         fill: "tool"
-      character_orientation:
-        description: "Whether the character faces as in the image or as in the video"
-        default: "video"
-        values: ["image", "video"]
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
         fill: "tool"
       keep_original_sound:
         description: "Keep the driving video's soundtrack"
         default: true
         values: [true, false]
         fill: "tool"
-      negative_prompt:
-        description: "What to keep out of the result"
-        default: ""
-        type: "text"
-        fill: "tool"
-
   - name: "omnihuman-1.5"
     display_name: "OmniHuman 1.5"
     mode: "talking_head"
@@ -1336,7 +1700,7 @@ models:
     mode: "talking_head"
     takes_prompt: true
     tier: "recommended"
-    description: "A portrait that talks the audio, up to two minutes"
+    description: "A portrait talks the audio, up to 2 min"
     guide: "Turn a portrait and a voice recording into a presenter clip; the prompt steers expression and movement."
     generation_time: 180
     icon: "seedream"

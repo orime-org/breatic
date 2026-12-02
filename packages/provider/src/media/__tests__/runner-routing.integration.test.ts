@@ -18,7 +18,7 @@ import { accepted, fakeUpstream, type FakeUpstream, type Reply } from "./fake-up
 const NAMES = ["ws", "fal", "sandbase"] as const;
 type Name = (typeof NAMES)[number];
 const KINDS: Record<Name, string> = { ws: "wavespeed", fal: "fal", sandbase: "sandbase" };
-const ENVS: Record<Name, string> = { ws: "WS_KEY", fal: "FAL_KEY", sandbase: "SANDBASE_API_KEY" };
+const ENVS: Record<Name, string> = { ws: "WS_KEY", fal: "FAL_API_KEY", sandbase: "SANDBASE_API_KEY" };
 const DURATIONS = [5, 10, 15] as const;
 const VOICES = ["Alicia", "Adam", "Warren"] as const;
 

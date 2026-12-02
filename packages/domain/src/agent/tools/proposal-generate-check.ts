@@ -12,6 +12,8 @@ import {
   evaluateExecute,
   extractPromptText,
   neutralReference,
+  OUTPUT_COUNT_TASK_TYPES,
+  OUTPUT_COUNTS,
   PANEL_EDITOR_PARAM,
   promptPlainText,
   promptTaken,
@@ -19,7 +21,7 @@ import {
   proposalMarkSegments,
   referencePool,
   standInOf,
-  storyboardSend,
+  storyboardPrompt,
   wireParams,
   withStandInOn,
   type CanvasProposal,
@@ -115,16 +117,17 @@ export function takesPromptHere(node: ProposalNode, chosen: ModelInfo): boolean 
 function checkSettings(node: ProposalNode, chosen: ModelInfo, at: NodeLabel): ProposalVerdict {
   const values = checkParams(chosen, node, at);
   if (!values.ok) return values;
+  // The count control is on the picture, video, music and sound-effect panels only, with these counts (inner#2037); a
+  // sound node's speech models make one result, so the model's modality decides.
+  const counts: readonly number[] = OUTPUT_COUNT_TASK_TYPES.includes(proposalModelEntry(node)?.modality ?? node.type) ? OUTPUT_COUNTS : [1];
+  if (node.outputCount !== undefined && !counts.includes(node.outputCount)) {
+    return refuse("output-count-not-offered", `outputCount ${node.outputCount} is not a count the ${node.type} panel offers; it takes ${counts.join(", ")}.`, fixOn(at, `set outputCount to one of ${counts.join(", ")}.`));
+  }
   // Defined for a model that takes shots in the node's mode; a node carrying
   // shots is a multi-shot node (inner#2192).
   const board = chosen.storyboard;
   if (node.shots !== undefined && board === undefined) {
     return refuse("shots-not-taken", `"${chosen.name}" takes no shots in "${node.mode ?? ""}".`, fixOn(at, "leave shots out."));
-  }
-  // Writing the shots out and letting the model plan them are two choices of
-  // the same Shots control, sent through the same upstream field.
-  if (node.shots !== undefined && board?.autoParam !== undefined && node.params?.[board.autoParam] === true) {
-    return refuse("shots-with-auto", `${board.autoParam} lets "${chosen.name}" plan the shots itself, and this node writes its shots out.`);
   }
   // The multi-shot run sends the shots in place of the main prompt, so marks
   // in a main prompt beside them would be counted and priced but never sent.
@@ -366,8 +369,6 @@ function gateReason(verdict: ExecuteVerdict, node: ProposalNode, chosen: ModelIn
       return refuse("shot-empty", `Shot ${String(verdict.shot)} writes nothing. Every shot needs its own words.`);
     case "storyboard-too-many":
       return refuse("too-many-shots", `"${model}" takes at most ${String(verdict.limit)} shots, and this proposal gives ${String(verdict.found)}.`);
-    case "storyboard-shot-too-long":
-      return refuse("shot-too-long", `Shot ${String(verdict.shot)} is ${String(verdict.found)} characters, longer than the ${String(verdict.limit)} characters "${model}" takes for one shot.`);
     case "storyboard-duration-mismatch":
       return refuse("shots-duration", `The shots add up to ${String(verdict.seconds?.shots)} seconds and ${String(board?.totalParam)} is ${String(verdict.seconds?.total)}.`);
     case "prompt-missing":
@@ -387,7 +388,7 @@ function gateReason(verdict: ExecuteVerdict, node: ProposalNode, chosen: ModelIn
 
 /**
  * What a generation sends as its prompt: its lines written out as the script for a dialogue, the shots written into
- * one for a model with no field for them, else its prompt, each ref in the words that reach the model.
+ * one on a node with shots, else its prompt, each ref in the words that reach the model.
  * @param proposal - The whole proposal.
  * @param node - The generation.
  * @param chosen - Its model.
@@ -404,7 +405,7 @@ function sentPrompt(proposal: CanvasProposal, node: ProposalNode, chosen: ModelI
     ? proposalDialogueText(node, (segments) => promptTextOf(segments, refWords))
     : board === undefined
       ? promptTextOf(node.prompt ?? [], refWords)
-      : (storyboardSend(board, shots.map((shot) => ({ prompt: shot.text, duration: shot.duration }))).prompt ?? "");
+      : storyboardPrompt(board, shots.map((shot) => ({ prompt: shot.text, duration: shot.duration })));
   return { sent, shots };
 }
 
@@ -469,11 +470,6 @@ function checkPanelGate(proposal: CanvasProposal, node: ProposalNode, chosen: Mo
     const target = proposal.nodes[at];
     return target?.type === "text" ? [target] : [];
   });
-  const shotCap = board?.maxChars;
-  const long = shotCap === undefined ? undefined : scripts.find((n) => [...extractPromptText(promptPlainText(n.prompt ?? []))].length > shotCap);
-  if (long) {
-    return refuse("script-too-long-for-shot", `"${long.name}" is longer than the ${String(shotCap)} characters "${chosen.name}" takes for one shot, so @'ing it into a shot is refused at Generate.`);
-  }
   const totalParam = board?.totalParam;
   const total = totalParam === undefined ? undefined : Number(node.params?.[totalParam] ?? chosen.params[totalParam]?.default);
   // A dialogue's words are its lines, each held to having words as the
@@ -495,7 +491,7 @@ function checkPanelGate(proposal: CanvasProposal, node: ProposalNode, chosen: Mo
     ...(lyricsRequired ? { lyricsRequired, lyricsText: lyricsText ?? "" } : {}),
     ...(chosen.maxInputChars === undefined ? {} : { maxInputChars: chosen.maxInputChars }),
     ...(node.shots !== undefined && total !== undefined
-      ? { storyboard: { shots, total, ...(board === undefined ? {} : { maxShots: board.maxShots }), ...(shotCap === undefined ? {} : { maxChars: shotCap }) } }
+      ? { storyboard: { shots, total, ...(board === undefined ? {} : { maxShots: board.maxShots }) } }
       : {}),
   });
   return (verdict === null ? null : gateReason(verdict, node, chosen, sent, scripts, at)) ?? { ok: true };

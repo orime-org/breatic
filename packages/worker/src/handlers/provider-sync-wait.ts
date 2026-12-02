@@ -62,6 +62,26 @@ export interface ProviderSyncJobData {
   cloneOwner: string;
   keyId: string | null;
   llmKeyId: string | null;
+  /**
+   * The cell of a generation asking for several results (inner#2037) whose send this is, and the cell's attempts so
+   * far: its ticket, mark and fact live on that cell's result step. Absent for a run of one result.
+   */
+  cell?: { index: number; attempt: number };
+}
+
+/**
+ * A cell's child is added and its tasks job has yet to wait: the cells run waits once every cell's child is added, so
+ * one move to waiting covers them all.
+ */
+export class SyncChildAdded extends Error {
+  /**
+   * Name the child added.
+   * @param jobId - The child's id.
+   */
+  constructor(readonly jobId: string) {
+    super(`provider-sync job ${jobId} added`);
+    this.name = "SyncChildAdded";
+  }
 }
 
 /** The tasks job waiting on the send. */
@@ -88,17 +108,20 @@ function syncQueue(): SyncQueue {
 }
 
 /**
- * The child job id of one send: one per ticket version, tasks attempt and resend after a lost handover, so a woken
- * tasks job finds its child again and a retried attempt or a resend sends afresh. With no resend the id keeps the
- * form children already queued carry. BullMQ refuses a colon in a custom id.
+ * The child job id of one send: one per ticket version, attempt (a cell's own, counted on its step) and resend after a
+ * lost handover, so a woken tasks job finds its child again and a retried attempt or a resend sends afresh; a cell's
+ * names the cell. With no resend the id keeps the form children already queued carry. BullMQ refuses a colon in a
+ * custom id.
  * @param taskId - The task.
  * @param version - The ticket version.
- * @param attemptsMade - The tasks job's attempts so far.
+ * @param attempt - The attempts so far: the tasks job's, or the cell's.
+ * @param cell - The cell, for a run asking for several results.
  * @param resends - The resends after a lost handover so far.
  * @returns The id.
  */
-export function syncJobId(taskId: string, version: number, attemptsMade: number, resends = 0): string {
-  return `provider-sync-${taskId}-${version}-${attemptsMade}${resends > 0 ? `-${resends}` : ""}`;
+export function syncJobId(taskId: string, version: number, attempt: number, cell?: number, resends = 0): string {
+  const resent = resends > 0 ? `-${resends}` : "";
+  return cell === undefined ? `provider-sync-${taskId}-${version}-${attempt}${resent}` : `provider-sync-${taskId}-c${cell}-${version}-${attempt}${resent}`;
 }
 
 /**
@@ -149,13 +172,16 @@ function thrownFor(
 
 /**
  * The sync place a tasks job's media run sends through: the tasks job reads its child's outcome first, and only while
- * there is none adds the child (before the task's deadline) and waits on it. The child is added under one id per
- * ticket version and attempt and kept a while once it ends, so adding it again is the same job and sends nothing new.
+ * there is none adds the child (before the task's deadline) and waits on it; a cell's child leaves the wait to the
+ * cells run. The child is added under one id per ticket version and attempt and kept a while once it ends, so adding
+ * it again is the same job and sends nothing new.
  * @param parent - The tasks job and its lock token.
  * @param child - What the child job is handed besides the ticket version.
  * @param sync - The queue to add to; this process's provider-sync queue by default.
  * @returns The sync place.
  * @throws {DeadlinePassed} A child would be added past the task's deadline.
+ * @throws {SyncChildAdded} A cell's child was added.
+ * @throws {WaitingChildrenError} The tasks job now waits on its child.
  */
 export function syncPlaceFor(
   parent: SyncParent,
@@ -165,7 +191,7 @@ export function syncPlaceFor(
   return async (ticket: MediaTicket): Promise<MediaAnswer> => {
     const { job, token } = parent;
     const version = (ticket as { version: number }).version;
-    const jobId = syncJobId(child.taskId, version, job.attemptsMade, parent.resends);
+    const jobId = syncJobId(child.taskId, version, child.cell?.attempt ?? job.attemptsMade, child.cell?.index, parent.resends);
     let outcome = await childOutcome(job, jobId);
     if (outcome === undefined) {
       // Nothing new goes out past the deadline; a child already added has its outcome read above.
@@ -184,6 +210,7 @@ export function syncPlaceFor(
         removeOnComplete,
         removeOnFail,
       });
+      if (child.cell !== undefined) throw new SyncChildAdded(jobId);
       if (await job.moveToWaitingChildren(token)) throw new WaitingChildrenError();
       outcome = await childOutcome(job, jobId);
     }

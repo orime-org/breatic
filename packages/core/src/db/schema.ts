@@ -899,7 +899,8 @@ export const tasks = pgTable(
 
 /**
  * The upstream calls one task makes, in order (#2156): a Mureka upload, a
- * cloned voice, vocal or element, then the model's own call, and after it the
+ * cloned voice or vocal, then the model's own call (one result step per
+ * result when a canvas generation asks for several, inner#2037), and after it the
  * speech for Voice Cloning or the rig for a 3D generation asked to rig a skeleton. Written by the worker on the task's first run
  * and advanced only by its step executor, so a redelivered job resumes from
  * the first step that is not done and never submits a step twice.
@@ -919,14 +920,14 @@ export const taskUpstreamSteps = pgTable(
     kind: varchar("kind", { length: 24 }).notNull(),
     /** The WaveSpeed model path the step posts to. */
     endpoint: varchar("endpoint", { length: 200 }).notNull(),
-    /** Which item of a list param the step serves (one element per image). */
+    /** A container job step's place in the step list; null on other steps (older element rows hold the item they served). */
     itemIndex: integer("item_index"),
     status: varchar("status", { length: 16 }).default("pending").notNull(),
     /** The WaveSpeed prediction id, stored before the first question about it. */
     predictionId: text("prediction_id"),
-    /** What the step answered: an upload id, a clone id, an output url, a description. */
+    /** What the step answered: an upload id, a clone id, an output url; a result step's ticket and its cell's outcome. */
     output: jsonb("output").$type<Record<string, unknown>>(),
-    /** What the step cost outside its prediction, in USD (the understand call of an element). */
+    /** What the step cost outside its prediction, in USD. */
     inlineCostUsd: doublePrecision("inline_cost_usd").default(0).notNull(),
     ...timestamps,
   },
@@ -936,7 +937,7 @@ export const taskUpstreamSteps = pgTable(
 // ── Studio upstream clones ───────────────────────────────────────────
 
 /**
- * The voices, vocals and elements a studio has had cloned upstream, by the
+ * The voices and vocals a studio has had cloned upstream, by the
  * source they were cloned from (#2156): the first run on a source clones it,
  * every later run reuses the id. Read and written only by the worker.
  *
@@ -954,7 +955,7 @@ export const studioUpstreamClones = pgTable(
     /** The upstream that made the clone; a source has at most one live clone on each. */
     upstream: text("upstream").notNull(),
     kind: varchar("kind", { length: 16 }).notNull(),
-    /** The source asset's sha256; an element adds its name after a colon. */
+    /** The source asset's sha256 (older element rows add a name after a colon). */
     sourceKey: text("source_key").notNull(),
     upstreamId: text("upstream_id").notNull(),
     /** Whose upstream account holds the clone: `deployment` for our keys, else the `account_provider_keys` row it was made with (0131, inner#1953). */
@@ -1025,6 +1026,12 @@ export const nodeHistory = pgTable(
     durationSeconds: numeric("duration_seconds", { precision: 12, scale: 3, mode: "number" }),
     mimeType: varchar("mime_type", { length: 100 }),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
+    /**
+     * The result's place in its run (inner#2037): a run asking for several
+     * results records one success row per result on the same node. Zero for a
+     * run of one and for every row other than a generation's.
+     */
+    resultIndex: smallint("result_index").default(0).notNull(),
 
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -1039,12 +1046,12 @@ export const nodeHistory = pgTable(
       table.nodeId,
       table.createdAt,
     ),
-    // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id)
-    // WHERE entry_type='generation' AND status='success' AND deleted_at IS
-    // NULL lives in migration 0036 (Drizzle's builder does not emit partial
-    // unique indexes — same note as project_activities / project_invitations).
-    // Double-live executions and a billed-redelivery re-record of one task
-    // collapse to one row through it.
+    // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id,
+    // result_index) WHERE entry_type='generation' AND status='success' AND
+    // deleted_at IS NULL lives in migration 0154 (Drizzle's builder does not
+    // emit partial unique indexes — same note as project_activities /
+    // project_invitations). Double-live executions and a billed-redelivery
+    // re-record of one result collapse to one row through it.
     //
     // Content uniqueness (#2186): a partial UNIQUE (project_id, node_id,
     // md5(content)) WHERE status='success' AND content IS NOT NULL AND

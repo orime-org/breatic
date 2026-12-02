@@ -11,17 +11,19 @@
  * list of its own kind, under the param the model reads that kind from.
  */
 
-import type { NodeType, ReferencePool } from '@breatic/shared';
-import { describe, it, expect } from 'vitest';
+import { resetLocales, setLocale, setLocaleMessages, t as translate, type NodeType, type ReferencePool } from '@breatic/shared';
+import { afterEach, describe, it, expect } from 'vitest';
 
 import type { NodeRef, NodeViewOf } from '@web/data/yjs/node-view';
 import {
   mentionDurations,
   mentionTokens,
   mentionedReferenceUrls,
+  missingReferenceKind,
   poolCounts,
   poolParams,
 } from '@web/spaces/canvas/generate/reference-urls';
+import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
 
 /**
  * A canvas node carrying whatever a case needs it to.
@@ -216,5 +218,41 @@ describe('mentionDurations — how long the mentioned clips and tracks run', () 
       nodes: [clip('v1', 4), clip('v2')],
     });
     expect(durations).toEqual({});
+  });
+});
+
+describe('the reference a refusal asks for', () => {
+  const pool: ReferencePool = {
+    image: { param: 'images', cap: 6 },
+    video: { param: 'videos', cap: 3 },
+    audio: { param: 'audios', cap: 3 },
+  };
+
+  it('names the one kind a single param or a one-kind group needs', () => {
+    expect(missingReferenceKind(pool, ['videos'])).toBe('video');
+    expect(missingReferenceKind(pool, ['images', 'style_images'])).toBe('image');
+  });
+
+  it('asks for an image or a video when audio does not count, as on Seedance 2.0 Fast', () => {
+    expect(missingReferenceKind(pool, ['images', 'videos', 'style_images'])).toBe('imageOrVideo');
+  });
+
+  it('asks for any reference when every kind counts, or the params are not the pool', () => {
+    expect(missingReferenceKind(pool, ['images', 'videos', 'audios', 'style_images'])).toBe('other');
+    expect(missingReferenceKind(pool, ['image'])).toBe('other');
+    expect(missingReferenceKind(pool, [])).toBe('other');
+  });
+});
+
+describe('the missing-reference sentence', () => {
+  afterEach(() => resetLocales());
+
+  it.each(LOCALE_CATALOGS)('%s names an image or a video in its own words', (tag, catalog) => {
+    setLocaleMessages(tag, catalog as Record<string, unknown>);
+    setLocale(tag);
+    const key = 'canvas.generatePanel.errorNoReferenceMention';
+    const either = translate(key, { kind: 'imageOrVideo' });
+    expect(either, tag).not.toBe(translate(key, { kind: 'other' }));
+    expect(either, tag).not.toMatch(/[{}]/);
   });
 });

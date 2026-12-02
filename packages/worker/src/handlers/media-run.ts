@@ -32,6 +32,8 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 /** The run a task asks for. */
 export interface MediaRun {
   taskId: string;
+  /** The key provider derives the upstream's client keys from; the task id when absent (inner#2037: one per cell). */
+  idempotencyKey?: string;
   /** The studio whose clone cache the run reads and writes; null leaves the cache alone. */
   studioId: string | null;
   model: string;
@@ -52,14 +54,12 @@ export interface MediaRun {
   lastAttempt: boolean;
   /** The account's keys the media steps run on (inner#1953); absent on our keys. */
   keys?: KeySet;
-  /** The account's keys a language-model step inside the run runs on; absent on our keys. */
-  llmKeys?: KeySet;
   /** Whose keys make and reuse the run's clones: the account key row the media goes out on, or `deployment` for ours. */
   cloneOwner: upstreamCloneRepo.CloneKeyOwner;
 }
 
 /** What a send made by its own job needs of the run (inner#2160). */
-export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "deadlineAt" | "lastAttempt" | "outputCount" | "keys" | "llmKeys">;
+export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "deadlineAt" | "lastAttempt" | "outputCount" | "keys">;
 
 /** What a send made by its own job reads and writes besides provider. */
 export type SyncDeps = Pick<MediaRunDeps, "runner" | "tickets" | "clones">;
@@ -80,11 +80,6 @@ export interface MediaRunDeps {
    * @param taskId - The task.
    */
   legacy(taskId: string): Promise<LegacyRows>;
-  /**
-   * Run a description inside one of this process's reading places; throws `StillRunning` when none is free.
-   * @param work - The send.
-   */
-  readingPlace<T>(work: () => Promise<T>): Promise<T>;
   /**
    * Make a send that is one synchronous upstream call outside this pickup (inner#2160): the queue's provider-sync job
    * sends it while this job waits, holding no place. Absent, the send is made here. It checks the deadline itself
@@ -201,12 +196,12 @@ function durationsOf(params: Readonly<Record<string, unknown>>, lengths: Readonl
 }
 
 /**
- * The account key sets a run hands every call to provider, each left out on our keys.
+ * The account key set a run hands every call to provider, left out on our keys.
  * @param run - The run.
- * @returns The fields.
+ * @returns The field.
  */
-function keyBounds(run: SyncRun): { keys?: KeySet; llmKeys?: KeySet } {
-  return { ...(run.keys !== undefined && { keys: run.keys }), ...(run.llmKeys !== undefined && { llmKeys: run.llmKeys }) };
+function keyBounds(run: SyncRun): { keys?: KeySet } {
+  return run.keys === undefined ? {} : { keys: run.keys };
 }
 
 /**
@@ -228,7 +223,7 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
   }
   const shas = [...new Set(Object.values(sourceKeys))];
   const clones = run.studioId === null ? [] : await deps.clones.liveClonesFor(run.studioId, shas, run.cloneOwner);
-  const options = { idempotencyKey: run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
+  const options = { idempotencyKey: run.idempotencyKey ?? run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
   const left = (legacy.providerTaskId ?? null) !== null || (legacy.steps ?? []).length > 0;
   return left
     ? deps.runner.ticketFromLegacy(run.model, input, run.route, options, legacy)
@@ -333,7 +328,7 @@ export function doneOf(run: Pick<MediaRun, "outputCount">, answer: Extract<Media
  * @param run - The run.
  * @param deps - Its dependencies.
  * @returns What the run made, its costs and the upstream that served it.
- * @throws {StillRunning} When the run is running upstream, or no reading place is free for its description.
+ * @throws {StillRunning} When the run is running upstream.
  * @throws {MediaRunFailed} When provider answered the run failed.
  * @throws {DeadlinePassed} When the deadline passed before a step could be sent, or cut a call.
  * @throws {SendNotAccepted} When the upstream did not take a step; the queue retries it.
@@ -383,15 +378,9 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
           }
           // Nothing new goes out past the deadline; a step already sent is still asked about.
           assertBeforeDeadline(run.deadlineAt);
-          /**
-           * Send the ticket, the mark written first.
-           * @returns provider's answer.
-           */
-          const sent = async (): Promise<MediaAnswer> => {
-            marked = true;
-            return sendOnce(run, deps, ticket);
-          };
-          answer = answer.step.kind === "describe" ? await deps.readingPlace(sent) : await sent();
+          // sendOnce writes the sending mark before it sends.
+          marked = true;
+          answer = await sendOnce(run, deps, ticket);
           break;
         }
       }
@@ -401,7 +390,6 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
     // unanswered keeps its mark, so the next pickup recovers it.
     if (error instanceof SendNotAccepted) await deps.tickets.clearSending(run.taskId);
     // provider's deadline is the task's: the run ends the way every call on the task's chain ends there.
-    // Its cause is kept: a billed answer the deadline cut still reaches the failed run's costs.
     if (error instanceof ProviderDeadlinePassed) throw new DeadlinePassed(error);
     throw error;
   }

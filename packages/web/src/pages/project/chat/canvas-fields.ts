@@ -68,6 +68,11 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   multiShot: 'other',
   mode: 'idle',
   model: 'idle',
+  // How many results the next run asks for (inner#2037), picked in the panel like the model.
+  outputCount: 'idle',
+  // The last run's results point at its pictures and clips; which one the node shows says nothing of its own.
+  results: 'reference',
+  selectedResult: 'other',
   coverUrl: 'reference',
   styleImageUrls: 'reference',
   firstFrameUrl: 'reference',
@@ -266,7 +271,7 @@ export function fitPartsOf(entry: Entry, descriptors: Readonly<Record<string, Pa
     } else if (rule === 'shots') {
       // Sent only on Multi-shot (inner#2192), where the model takes shots in the mode.
       const board = mode === undefined ? undefined : storyboardSpec(descriptors ?? {}, mode);
-      if (effectiveShots(board, data.multiShot, {}) === 'multi') kept[key] = keepEach(value, ARRAY_FIELD_RULES.shots, at, texts);
+      if (effectiveShots(board, data.multiShot) === 'multi') kept[key] = keepEach(value, ARRAY_FIELD_RULES.shots, at, texts);
     } else if (rule === 'each') {
       kept[key] = keepEach(value, ARRAY_FIELD_RULES[key as keyof typeof ARRAY_FIELD_RULES], at, texts);
     } else if (rule === 'idle') {

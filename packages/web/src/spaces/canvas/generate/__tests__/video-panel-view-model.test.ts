@@ -18,8 +18,8 @@ import {
 /**
  * Builds a video ModelEntry fixture carrying only the fields the view model
  * reads. Defaults mirror a real t2v entry (`veo-3.1`): the four param groups
- * the video panel renders. One of them, `duration`, is stated as a RANGE by
- * `kling-o3-pro` and as a list by everything else the panel offers — see the
+ * the video panel renders. One of them, `duration`, is stated as a list by
+ * some models and as a RANGE by others (`kling-v4.0-text-to-video`) — see the
  * per-case override.
  * @param name - Model id.
  * @param over - Overrides (mode, tier, cost_per_call, params).
@@ -117,7 +117,7 @@ describe('selectVideoModeModels', () => {
     makeModel('rife-interpolation', { mode: 'interpolate' }),
     makeModel('veo-3.1-extend', { mode: 'extend' }),
     makeModel('kling-o3-pro-edit', { mode: 'edit' }),
-    makeModel('kling-v3-pro-motion', { mode: 'motion' }),
+    makeModel('seedance-2.5-flash-motion-control', { mode: 'motion' }),
   ];
 
   it('drops the non-generation video modes', () => {
@@ -305,7 +305,7 @@ describe('buildVideoPanelViewModel', () => {
   });
 
   it('keeps a range-shaped duration the model declares as min/max', () => {
-    // `kling-o3-pro` states duration as bounds, not a list. The panel
+    // Many models state duration as bounds, not a list. The panel
     // must still carry a duration value for them (the picker expands the
     // range) — dropping it would leave the submitted payload without one.
     const ranged = makeModel('kling-o3-pro', {

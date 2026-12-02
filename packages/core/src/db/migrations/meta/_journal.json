@@ -1079,6 +1079,13 @@
       "when": 1796111063794,
       "tag": "0153_drop_text_tool_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796125052517,
+      "tag": "0154_node_history_result_index",
+      "breakpoints": true
     }
   ]
 }
