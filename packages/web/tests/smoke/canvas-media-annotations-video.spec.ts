@@ -30,7 +30,8 @@ test('a pin on a video shows on its own frame, and a dragged range marks the str
     await page.getByTestId('node-menu-annotate').click();
     const dialog = page.getByTestId('media-annotation-dialog');
     // The picture takes a pin once the video's presentation is ready.
-    await expect(page.getByTestId('media-annotation-tool-pin')).toBeEnabled({ timeout: 5 * 60_000 });
+    await expect(page.getByTestId('media-annotation-tool-pin')).toBeVisible();
+    await expect(page.getByTestId('media-annotation-tool-pin')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 5 * 60_000 });
 
     await page.getByTestId('media-annotation-tool-pin').click();
     const picture = page.getByTestId('media-annotation-picture');

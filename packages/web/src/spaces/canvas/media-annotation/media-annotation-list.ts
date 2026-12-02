@@ -11,6 +11,13 @@ import type { ThreadData } from '@blocknote/core/comments';
 
 import { readMediaAnnotationAnchor, type MediaAnnotationAnchor, type MediaAnnotationNodeType } from '@breatic/shared';
 
+import {
+  frameIndexOfMediaTime,
+  frameMidpointSeconds,
+  gridSeconds,
+  type BrowserFrameGrid,
+} from '@web/spaces/canvas/video-presentation/frame-grid-time';
+
 /** The part of a BlockNote thread the dialog reads. */
 export type MediaAnnotationThread = Pick<ThreadData, 'id' | 'resolved' | 'deletedAt' | 'metadata' | 'comments' | 'createdAt'>;
 
@@ -95,14 +102,29 @@ export function showsOnPicture(anchor: MediaAnnotationAnchor, state: PictureStat
 }
 
 /**
- * A time on the nearest frame.
- * @param seconds - The time.
- * @param fps - The frame rate.
- * @returns The frame's time.
+ * The start of the grid frame a presented time shows, which is what a pin or drawing made on it
+ * is stored at (`frame-grid-time.ts`).
+ * @param seconds - A presented frame's media time.
+ * @param grid - The selected version's grid.
+ * @returns The frame's start in seconds.
  * @throws {never} Never.
  */
-export function snapToFrame(seconds: number, fps: number): number {
-  return Math.round(seconds * fps) / fps;
+export function frameStartOf(seconds: number, grid: BrowserFrameGrid): number {
+  return gridSeconds(grid, frameIndexOfMediaTime(seconds, grid));
+}
+
+/**
+ * Where a jump to a frame seeks: the middle of that frame, or of a neighbour, held to the grid
+ * (`frame-grid-time.ts`).
+ * @param seconds - A frame's start, or the frame shown now as a presented media time.
+ * @param grid - The selected version's grid.
+ * @param step - 0 for that frame, -1 for the one before, 1 for the one after.
+ * @returns The seconds to seek.
+ * @throws {never} Never.
+ */
+export function frameSeek(seconds: number, grid: BrowserFrameGrid, step: -1 | 0 | 1): number {
+  const index = Math.min(grid.frameCount - 1, Math.max(0, frameIndexOfMediaTime(seconds, grid) + step));
+  return frameMidpointSeconds(index, grid.fps);
 }
 
 /** How far one arrow press moves an audio time, in seconds. */

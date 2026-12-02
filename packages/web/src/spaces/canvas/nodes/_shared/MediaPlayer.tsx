@@ -34,6 +34,8 @@ export interface MediaPlayerHandle {
   read: () => MediaPlayerState;
   /** Pause it. */
   pause: () => void;
+  /** The element playing now: the presented version's, or the original's while there is none. */
+  media: () => HTMLMediaElement | null;
   /** Move it to a time and set its sound, leaving it paused or playing as it is. */
   apply: (state: MediaPlayerState) => void;
 }
@@ -319,6 +321,7 @@ export function MediaPlayer({
       if (binding) binding.pause();
       else ref.current?.pause();
     },
+    media: () => binding?.element ?? ref.current,
     apply: (state) => {
       if (binding) {
         binding.seek(state.time);

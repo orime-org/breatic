@@ -7,13 +7,15 @@ import { describe, expect, it } from 'vitest';
 import type { MediaAnnotationAnchor } from '@breatic/shared';
 
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
+import { gridFrameCovering } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import {
   formatAnnotationTime,
   listMediaAnnotations,
   openOnly,
   nudgeStep,
   showsOnPicture,
-  snapToFrame,
+  frameStartOf,
+  frameSeek,
   type MediaAnnotationThread,
 } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 
@@ -116,10 +118,28 @@ describe('showsOnPicture', () => {
 });
 
 describe('frames', () => {
-  it('snaps a time to the nearest frame', () => {
-    expect(snapToFrame(3.21, 25)).toBeCloseTo(3.2, 10);
-    expect(snapToFrame(3.239, 25)).toBeCloseTo(3.24, 10);
-    expect(snapToFrame(0, 30)).toBe(0);
+  const NTSC = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
+
+  it('takes the frame a presented time shows, at its start', () => {
+    expect(frameStartOf(5 * 1001 / 30000 + 1e-7, NTSC)).toBeCloseTo(5 * 1001 / 30000, 12);
+    expect(frameStartOf(0, NTSC)).toBe(0);
+  });
+
+  it('jumps to the middle of a frame or a neighbour, held to the grid', () => {
+    expect(frameSeek(5 * 1001 / 30000, NTSC, 0)).toBeCloseTo(5.5 * 1001 / 30000, 12);
+    expect(frameSeek(5 * 1001 / 30000, NTSC, 1)).toBeCloseTo(6.5 * 1001 / 30000, 12);
+    expect(frameSeek(0, NTSC, -1)).toBeCloseTo(0.5 * 1001 / 30000, 12);
+    expect(frameSeek(299 * 1001 / 30000, NTSC, 1)).toBeCloseTo(299.5 * 1001 / 30000, 12);
+  });
+
+  it('lands every step on the frame it names, so a pin made there belongs to it (property)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 298 }), fc.constantFrom(1, -1), (n, step) => {
+        const from = n * 1001 / 30000;
+        const target = Math.min(299, Math.max(0, n + step));
+        expect(gridFrameCovering(NTSC, frameSeek(from, NTSC, step))).toBe(target);
+      }),
+    );
   });
 
   it('nudges a video by one frame and audio by a hundredth of a second', () => {

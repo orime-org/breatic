@@ -28,16 +28,17 @@ import {
   type MediaAnnotationDraftEvent,
 } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
 import { MediaAnnotationList, timeLabel } from '@web/spaces/canvas/media-annotation/MediaAnnotationList';
-import { listMediaAnnotations, nudgeStep, openOnly, showsOnPicture, snapToFrame, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
+import { frameSeek, frameStartOf, listMediaAnnotations, nudgeStep, openOnly, showsOnPicture, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { MediaAnnotationPicture, type PicturePin, type PictureTool } from '@web/spaces/canvas/media-annotation/MediaAnnotationPicture';
 import { useMediaAnnotationStore } from '@web/spaces/canvas/media-annotation/media-annotation-store';
 import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
 import { AudioBandWaveform } from '@web/spaces/canvas/mini-tool/AudioBandWaveform';
 import { PlaybackStrip, useShownTime, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
-import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import type { MediaPlayerHandle, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
 import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-player';
+import { gridFrameCovering, gridSeconds, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
@@ -139,7 +140,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const [tool, setTool] = React.useState<PictureTool>(null);
   const drawing = React.useMemo(() => createMarkStore(), []);
 
-  // The players. Only the one for this kind is mounted; both hooks run so the order of hooks never changes.
+  // The players. A presented video moves through its binding and reports the frame it shows; audio, and a video
+  // whose presentation is not ready (or could not be made), play a plain element the dialog follows like any player.
   const [binding, setBinding] = React.useState<MediaSurfaceBinding | null>(null);
   const [videoTime, setVideoTime] = React.useState(0);
   const [videoPlaying, setVideoPlaying] = React.useState(false);
@@ -147,51 +149,57 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     if (binding === null) return undefined;
     const { element } = binding;
     const listeners = new AbortController();
-    /**
-     * Follow whether the video plays.
-     * @returns Nothing.
-     */
-    const follow = (): void => setVideoPlaying(!element.paused);
+    /** Follow whether the video plays; paused, the playhead is the frame on screen, which no frame callback reports. */
+    const follow = (): void => {
+      setVideoPlaying(!element.paused);
+      const frame = element.paused ? binding.getPresentedFrame() : null;
+      if (frame) setVideoTime(frame.mediaTime);
+    };
     for (const name of ['play', 'pause', 'ended']) element.addEventListener(name, follow, { signal: listeners.signal });
     follow();
     return () => listeners.abort();
   }, [binding]);
   const presentation = useResolvedVideoPresentation(projectId, content ?? '', kind === 'video' && content !== undefined);
-  // A video's picture takes pins and drawings once its presentation is ready: the player lays tool overlays only over a
-  // presented version, and the frame a pin belongs to is counted on that version's grid.
-  const pictureReady = kind !== 'video' || presentation.source !== null;
-  const fps = React.useMemo(() => {
-    const rate = presentation.source?.presentation.display.fps;
-    return rate === undefined ? FPS_BEFORE_PRESENTATION : rate.numerator / rate.denominator;
+  // The selected version's grid (use-canvas-video-bindings.ts), which a pin's frame is counted on.
+  const grid = React.useMemo((): BrowserFrameGrid | null => {
+    const display = presentation.source?.presentation.display;
+    return display === undefined ? null : { fps: display.fps, frameCount: display.frameCount };
   }, [presentation.source]);
-  const audioRef = React.useRef<HTMLAudioElement>(null);
-  const audio = useMediaPlayer(audioRef, facts.duration);
+  // A video's picture takes pins and drawings once its presented version plays: the player lays tool overlays only over
+  // it, the frame a pin belongs to is counted on its grid, and the playhead is the frame it presents.
+  const pictureReady = kind !== 'video' || (grid !== null && binding !== null);
+  const fps = grid === null ? FPS_BEFORE_PRESENTATION : grid.fps.numerator / grid.fps.denominator;
+  const [audioElement, setAudioElement] = React.useState<HTMLAudioElement | null>(null);
+  const [player, setPlayer] = React.useState<MediaPlayerHandle | null>(null);
+  // One ref object per element, so the player hook follows an element once it is mounted.
+  const plainElement = kind === 'audio' ? audioElement : binding === null ? player?.media() ?? null : null;
+  const plainRef = React.useMemo(() => ({ current: plainElement }), [plainElement]);
+  const plain = useMediaPlayer(plainRef, facts.duration);
   const onVideoBinding = React.useCallback((snapshot: MediaPlayerVideoSnapshot): void => setBinding(snapshot.binding), []);
   const transport = React.useMemo((): Transport => {
-    if (kind === 'audio') {
-      const el = audioRef.current;
+    if (binding === null) {
+      const el = plainRef.current;
       return {
-        playhead: audio.currentTime,
+        playhead: plain.currentTime,
         liveClock: el === null ? undefined : { element: el, read: () => el.currentTime },
-        playing: audio.playing,
-        seek: audio.seek,
-        pause: () => audioRef.current?.pause(),
-        toggle: audio.togglePlay,
+        playing: plain.playing,
+        seek: plain.seek,
+        pause: () => plainRef.current?.pause(),
+        toggle: plain.togglePlay,
       };
     }
     return {
       playhead: videoTime,
-      liveClock: binding === null ? undefined : { element: binding.element, read: () => binding.getPresentedFrame()?.mediaTime ?? null },
+      liveClock: { element: binding.element, read: () => binding.getPresentedFrame()?.mediaTime ?? null },
       playing: videoPlaying,
-      seek: (seconds) => binding?.seek(seconds),
-      pause: () => binding?.pause(),
+      seek: (seconds) => binding.seek(seconds),
+      pause: () => binding.pause(),
       toggle: () => {
-        if (binding === null) return;
         if (binding.element.paused) void binding.play();
         else binding.pause();
       },
     };
-  }, [kind, audio.currentTime, audio.playing, audio.seek, audio.togglePlay, videoTime, videoPlaying, binding]);
+  }, [binding, plainRef, plain.currentTime, plain.playing, plain.seek, plain.togglePlay, videoTime, videoPlaying]);
   // The video's playhead follows the frame it shows while paused, which is what a pin is placed on.
   const onPresentedFrame = React.useCallback((frame: { mediaTime: number }): void => {
     if (binding === null || binding.element.paused) setVideoTime(frame.mediaTime);
@@ -235,11 +243,16 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   }, [canWrite, content, write]);
 
   /**
-   * The playhead as the frame a pin or drawing is made on.
-   * @returns The frame's time on video, null otherwise.
+   * Where the player is now, read from the element while it plays.
+   * @returns Seconds.
    */
-  const frameNow = React.useCallback((): number | null => (kind === 'video' ? snapToFrame(transportRef.current.playhead, fps) : null), [kind, fps]);
-  const timeNow = React.useCallback((): number | null => (timed ? Math.min(transportRef.current.playhead, facts.duration || Number.POSITIVE_INFINITY) : null), [timed, facts.duration]);
+  const liveNow = React.useCallback((): number => transportRef.current.liveClock?.read() ?? transportRef.current.playhead, []);
+  /**
+   * The frame on screen, which a pin or drawing is made on.
+   * @returns The frame's start on a presented video, null otherwise.
+   */
+  const frameNow = React.useCallback((): number | null => (kind === 'video' && grid !== null ? frameStartOf(liveNow(), grid) : null), [kind, grid, liveNow]);
+  const timeNow = React.useCallback((): number | null => (timed ? Math.min(liveNow(), facts.duration || Number.POSITIVE_INFINITY) : null), [timed, facts.duration, liveNow]);
 
   // A drawing made on the picture becomes the draft's.
   React.useEffect(() => drawing.subscribe((state, before) => {
@@ -261,9 +274,13 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     if (item === undefined || !timed) return;
     transportRef.current.pause();
     // A pin belongs to a frame, and a jump to a frame lands on its middle (frame-grid-time.ts).
-    const at = item.anchor.frame !== null ? item.anchor.frame + 0.5 / fps : item.anchor.time?.start;
-    if (at !== undefined) transportRef.current.seek(at);
-  }, [listed, timed, fps]);
+    const frameStart = grid === null ? null : item.anchor.frame;
+    const at = frameStart !== null && grid !== null ? frameSeek(frameStart, grid, 0) : item.anchor.time?.start;
+    if (at === undefined) return;
+    transportRef.current.seek(at);
+    // The playhead goes there at once; the frame the seek presents confirms it.
+    if (kind === 'video') setVideoTime(frameStart ?? at);
+  }, [listed, timed, grid, kind]);
 
   // The playback strip's marks: a point, or a range, for every timed thread.
   const draftRange = draft.status !== 'idle' && draft.anchor.time !== null && draft.anchor.time.end > draft.anchor.time.start ? draft.anchor.time : undefined;
@@ -281,11 +298,15 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     const key = event.key.toLowerCase();
     if (timed && (key === 'arrowleft' || key === 'arrowright') && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
-      const next = Math.max(0, Math.min(facts.duration, transport.playhead + (key === 'arrowleft' ? -1 : 1) * nudgeStep(kind === 'video' ? 'video' : 'audio', fps)));
+      const step = key === 'arrowleft' ? -1 : 1;
       transport.pause();
-      transport.seek(next);
-      if (kind === 'audio') return;
-      setVideoTime(next);
+      // A presented video steps a frame of its grid. The playhead goes to that frame's start at once, so a key held down
+      // steps on from it before the seek's frame is presented.
+      if (binding !== null && grid !== null) {
+        const target = frameSeek(liveNow(), grid, step);
+        transport.seek(target);
+        setVideoTime(gridSeconds(grid, gridFrameCovering(grid, target)));
+      } else transport.seek(Math.max(0, Math.min(facts.duration, transport.playhead + step * nudgeStep(kind === 'video' ? 'video' : 'audio', fps))));
       return;
     }
     if (timed && canWrite && content !== undefined && (key === 'i' || key === 'o') && !event.metaKey && !event.ctrlKey) {
@@ -340,6 +361,18 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     onClose();
   };
 
+  /**
+   * Turn a picture tool on or off; on a video still being prepared, say so instead.
+   * @param picked - The tool pressed.
+   */
+  const pickTool = (picked: 'pin' | 'draw'): void => {
+    if (!pictureReady) {
+      toast.warning(t(presentation.failure === null ? 'canvas.miniTool.videoUI.preparingVideo' : 'canvas.miniTool.videoUI.preparationFailed'));
+      return;
+    }
+    setTool((held) => (held === picked ? null : picked));
+  };
+
   const listDraft = draft.status === 'idle' ? null : { anchor: draft.anchor, text: draft.text, sending: draft.status === 'sending' };
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -360,12 +393,12 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
             {canWrite && kind !== 'audio' ? (
               <div data-testid='media-annotation-tools' className='flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2'>
                 <div className='flex items-center gap-1'>
-                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'} disabled={!pictureReady}
-                    onClick={() => setTool((held) => (held === 'pin' ? null : 'pin'))}>
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'}
+                    aria-disabled={pictureReady ? undefined : true} className='aria-disabled:opacity-50' onClick={() => pickTool('pin')}>
                     {t('canvas.mediaAnnotation.pin')}
                   </Button>
-                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'} disabled={!pictureReady}
-                    onClick={() => setTool((held) => (held === 'draw' ? null : 'draw'))}>
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'}
+                    aria-disabled={pictureReady ? undefined : true} className='aria-disabled:opacity-50' onClick={() => pickTool('draw')}>
                     <Pencil className='mr-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.draw')}
                   </Button>
@@ -389,7 +422,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 fps={fps}
                 onVideoBinding={onVideoBinding}
                 onPresentedFrame={onPresentedFrame}
-                audioRef={audioRef}
+                onAudio={setAudioElement}
+                onPlayer={setPlayer}
               />
             </div>
             {timed && content !== undefined && facts.duration > 0 ? (
@@ -408,7 +442,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   liveClock={transport.liveClock}
                   onSeek={(seconds) => {
                     transport.seek(seconds);
-                    if (kind === 'video') setVideoTime(seconds);
+                    if (binding !== null) setVideoTime(seconds);
                   }}
                   range={draftRange}
                   onRangeChange={canWrite && content !== undefined ? (range) => write({ type: 'set_range', media: content, start: range.start, end: range.end }) : undefined}
@@ -521,7 +555,10 @@ interface StageProps {
   fps: number;
   onVideoBinding: (snapshot: MediaPlayerVideoSnapshot) => void;
   onPresentedFrame: (frame: { mediaTime: number }) => void;
-  audioRef: React.RefObject<HTMLAudioElement | null>;
+  /** Takes the audio element once it is mounted. */
+  onAudio: (element: HTMLAudioElement | null) => void;
+  /** Takes the video player's handle once it is mounted. */
+  onPlayer: (handle: MediaPlayerHandle | null) => void;
 }
 
 /**
@@ -568,7 +605,7 @@ function Stage(props: StageProps): React.JSX.Element {
       <div className='flex flex-col items-center gap-2 text-muted-foreground'>
         {/* No `controls`: the dialog draws its own play button and strip. */}
         {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-uploaded asset; no caption track until caption authoring lands. */}
-        <audio ref={props.audioRef} src={facts.content} preload='metadata' />
+        <audio ref={props.onAudio} src={facts.content} preload='metadata' />
         <span className='text-3xl tabular-nums text-foreground'>{timeLabel({ start: shownTime, end: shownTime })}</span>
       </div>
     );
@@ -585,6 +622,7 @@ function Stage(props: StageProps): React.JSX.Element {
   return (
     <div className='w-full max-w-5xl'>
       <PresentedMediaPlayer
+        ref={props.onPlayer}
         projectId={props.projectId}
         src={facts.content}
         size={facts.width !== undefined && facts.height !== undefined ? { width: facts.width, height: facts.height } : undefined}
