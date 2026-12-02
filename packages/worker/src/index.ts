@@ -11,7 +11,8 @@
 // MUST be first: reads process.env + initCore before any env.* read.
 import "@worker/bootstrap-config.js";
 import type { Worker } from "bullmq";
-import { exitProcess, initSentry } from "@worker/sentry.js";
+import { exitProcess, exitProcessAfter, initSentry } from "@worker/sentry.js";
+import { createDrainController } from "@worker/drain.js";
 import {
   env,
   initLogger,
@@ -48,6 +49,9 @@ import {
   adsConversionConfig,
   type AdsConversionJob,
   getCommerceConfig,
+  activeJobsByQueue,
+  pauseAllWorkers,
+  requeueActiveJobs,
 } from "@breatic/core";
 import { onDatabaseWaitTimeout } from "@breatic/core";
 import { googleDataManagerSink, runAdsConversion, type AdsConversionSink } from "@worker/handlers/ads-conversion.js";
@@ -568,6 +572,18 @@ export async function startWorker(): Promise<void> {
       }),
   });
 
+  // The instance drain a rolling deploy asks for (inner#2287): SIGTSTP stops this instance taking jobs and pulling
+  // completion messages while what it runs finishes; `/healthz` reports where it stands, and the deploy stops the
+  // container once it reads `drained`.
+  const drain = createDrainController({
+    pauseAll: pauseAllWorkers,
+    stopPull: () => completionPull.stop(),
+    activeJobsByQueue,
+    now: () => new Date(),
+    log: logger,
+  });
+  process.on("SIGTSTP", () => drain.drain());
+
   // Health probe - a load balancer or orchestrator replaces the
   // instance after N consecutive 503s when its Redis or Postgres pool
   // has drifted; single-host docker compose does not
@@ -603,7 +619,7 @@ export async function startWorker(): Promise<void> {
       }
     },
     // The pull loop's last success and last error; it is not a liveness check.
-    info: () => ({ completion_pull: completionPull.info() }),
+    info: () => ({ completion_pull: completionPull.info(), drain: drain.info() }),
     checks: [
       {
         name: "redis_general",
@@ -668,6 +684,12 @@ export async function startWorker(): Promise<void> {
         () => flushServerAnalytics(),
       ],
       deadlineMs: SHUTDOWN_DEADLINE_MS,
+      // Jobs still running at the deadline go back to wait for another instance at once, and the process ends right
+      // after Redis answers, so no handler of this process writes after the job changed hands (inner#2287).
+      atDeadline: async () => {
+        logger.warn({ active: activeJobsByQueue() }, "worker_jobs_requeue_at_shutdown");
+        await exitProcessAfter(() => requeueActiveJobs(), 0);
+      },
     });
     logger.info("worker_shutdown_complete");
     await exitProcess(0);

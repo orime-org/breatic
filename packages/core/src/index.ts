@@ -135,7 +135,7 @@ export type { GracefulShutdownDeps } from "@core/infra/graceful-shutdown.js";
 export { checkInfraReady, withoutPassword } from "@core/infra/connectivity-check.js";
 export { isIgnoredRejection } from "@core/infra/ignored-rejection.js";
 export { InfraNotReadyError, QueuesForbiddenError } from "@core/infra/errors.js";
-export { createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues, forbidQueues, forbiddenQueueAttempts } from "@core/infra/queue.js";
+export { activeJobsByQueue, createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues, forbidQueues, forbiddenQueueAttempts, pauseAllWorkers, requeueActiveJobs, type RequeueOutcome } from "@core/infra/queue.js";
 export {
   coverKeyFor,
   getStorageAdapter,
