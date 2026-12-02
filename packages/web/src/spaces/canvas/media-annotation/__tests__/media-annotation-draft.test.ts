@@ -26,10 +26,12 @@ const POINT: DraftAnchor = { time: { start: 3.2, end: 3.2 }, frame: null, pin: n
  * A draft being written.
  * @param text - What is typed.
  * @param anchor - Anchor fields over a point at 3.2 s.
+ * @param timeFromPlayhead - Whether its time still follows the playhead.
  * @returns The state.
  */
-const writing = (text: string, anchor: Partial<DraftAnchor> = {}): MediaAnnotationDraftState => ({ status: 'writing', media: MEDIA, anchor: { ...POINT, ...anchor }, text });
-const SENDING: MediaAnnotationDraftState = { status: 'sending', media: MEDIA, anchor: POINT, text: 'Too slow' };
+const writing = (text: string, anchor: Partial<DraftAnchor> = {}, timeFromPlayhead = true): MediaAnnotationDraftState =>
+  ({ status: 'writing', media: MEDIA, anchor: { ...POINT, ...anchor }, text, timeFromPlayhead });
+const SENDING: MediaAnnotationDraftState = { status: 'sending', media: MEDIA, anchor: POINT, text: 'Too slow', timeFromPlayhead: true };
 
 const start: MediaAnnotationDraftEvent = { type: 'start', media: MEDIA, time: 3.2 };
 const range: MediaAnnotationDraftEvent = { type: 'set_range', media: MEDIA, start: 12, end: 16.5 };
@@ -55,11 +57,11 @@ describe('transitionMediaAnnotationDraft: idle', () => {
   });
 
   it('starts with a range dragged on the timeline', () => {
-    expect(step(IDLE, range)).toEqual({ state: writing('', { time: { start: 12, end: 16.5 } }), effects: [{ type: 'pause' }] });
+    expect(step(IDLE, range)).toEqual({ state: writing('', { time: { start: 12, end: 16.5 } }, false), effects: [{ type: 'pause' }] });
   });
 
   it('orders a range dragged backwards', () => {
-    expect(step(IDLE, { type: 'set_range', media: MEDIA, start: 16.5, end: 12 }).state).toEqual(writing('', { time: { start: 12, end: 16.5 } }));
+    expect(step(IDLE, { type: 'set_range', media: MEDIA, start: 16.5, end: 12 }).state).toEqual(writing('', { time: { start: 12, end: 16.5 } }, false));
   });
 
   it('starts with a pin on the frame under the playhead', () => {
@@ -90,7 +92,7 @@ describe('transitionMediaAnnotationDraft: writing', () => {
   });
 
   it('changes the range, keeping a pin and its frame', () => {
-    expect(step(writing('a', { frame: 3.2, pin: { x: 0, y: 0 } }), range).state).toEqual(writing('a', { time: { start: 12, end: 16.5 }, frame: 3.2, pin: { x: 0, y: 0 } }));
+    expect(step(writing('a', { frame: 3.2, pin: { x: 0, y: 0 } }), range).state).toEqual(writing('a', { time: { start: 12, end: 16.5 }, frame: 3.2, pin: { x: 0, y: 0 } }, false));
   });
 
   it('takes the time off and puts a point back', () => {
@@ -102,6 +104,19 @@ describe('transitionMediaAnnotationDraft: writing', () => {
   it('moves the pin and replaces the drawing', () => {
     expect(step(writing('a', { frame: 1, pin: { x: 0, y: 0 } }), click).state).toEqual(writing('a', { frame: 3.2, pin: { x: 0.5, y: 0.25 } }));
     expect(step(writing('a', { frame: 3.2, pin: { x: 0.5, y: 0.25 } }), draw).state).toEqual(writing('a', { frame: 3.2, pin: { x: 0.5, y: 0.25 }, marks: [RECT] }));
+  });
+
+  it('keeps a time set by a range or the I and O keys off the playhead, and a point put back on it', () => {
+    const set = step(writing('a'), { type: 'set_range', media: MEDIA, start: 1, end: 1 }).state;
+    expect(set).toEqual(writing('a', { time: { start: 1, end: 1 } }, false));
+    expect(step(set, { type: 'restore_time', time: 4 }).state).toEqual(writing('a', { time: { start: 4, end: 4 } }));
+  });
+
+  it('keeps a frame only while the draft has a pin or a drawing on it', () => {
+    const erased = { ...draw, marks: [] };
+    expect(step(writing('a', { frame: 3.2, marks: [RECT] }), erased).state).toEqual(writing('a', { frame: null, marks: [] }));
+    expect(step(writing('a', { frame: 3.2, pin: { x: 0, y: 0 }, marks: [RECT] }), erased).state).toEqual(writing('a', { frame: 3.2, pin: { x: 0, y: 0 } }));
+    expect(step(IDLE, erased).state).toEqual(writing('', { frame: null }));
   });
 
   it('takes typing', () => {
@@ -141,7 +156,7 @@ describe('transitionMediaAnnotationDraft: sending', () => {
 
   it('hands the text back and says why when the write fails', () => {
     expect(step(SENDING, { type: 'write_failed', reason: 'full' })).toEqual({
-      state: { status: 'writing', media: MEDIA, anchor: POINT, text: 'Too slow' },
+      state: { status: 'writing', media: MEDIA, anchor: POINT, text: 'Too slow', timeFromPlayhead: true },
       effects: [{ type: 'toast_failed', reason: 'full' }],
     });
   });

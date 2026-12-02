@@ -307,10 +307,10 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     }
   };
 
-  // A point the user moves the playhead to while writing a point moves the point with it.
+  // A point taken from the playhead moves with it while nothing is on the picture; one set with I, O or a drag stays.
   React.useEffect(() => {
     const held = draftRef.current;
-    if (held.status !== 'writing' || held.anchor.time === null || held.anchor.time.start !== held.anchor.time.end) return;
+    if (held.status !== 'writing' || !held.timeFromPlayhead || held.anchor.time === null || held.anchor.time.start !== held.anchor.time.end) return;
     if (held.anchor.pin !== null || held.anchor.marks.length > 0 || transport.playing) return;
     if (held.anchor.time.start !== transport.playhead) write({ type: 'restore_time', time: transport.playhead });
   }, [transport.playhead, transport.playing, write]);

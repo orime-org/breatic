@@ -16,7 +16,14 @@ export type DraftAnchor = Omit<MediaAnnotationAnchor, 'media'>;
 /** The draft's state. */
 export type MediaAnnotationDraftState =
   | { status: 'idle' }
-  | { status: 'writing' | 'sending'; media: string; anchor: DraftAnchor; text: string };
+  | {
+    status: 'writing' | 'sending';
+    media: string;
+    anchor: DraftAnchor;
+    text: string;
+    /** Whether its time is the playhead's, which moves with the playhead while nothing is on the picture. */
+    timeFromPlayhead: boolean;
+  };
 
 type Point = { x: number; y: number };
 
@@ -64,6 +71,17 @@ function pointAt(time: number | null): DraftAnchor['time'] {
 }
 
 /**
+ * An anchor whose frame is kept only while it has a pin or a drawing on that frame, the only
+ * anchor a video thread may store (`readMediaAnnotationAnchor`).
+ * @param anchor - The anchor.
+ * @returns It, with no frame when nothing is on the picture.
+ * @throws {never} Never.
+ */
+function framed(anchor: DraftAnchor): DraftAnchor {
+  return anchor.pin === null && anchor.marks.length === 0 ? { ...anchor, frame: null } : anchor;
+}
+
+/**
  * The anchor an event changes, from the one held (or a fresh one when starting).
  * @param anchor - The anchor held, or null when the draft starts with this event.
  * @param event - An event that sets where the draft points.
@@ -84,7 +102,7 @@ function anchorAfter(
     case 'click_frame':
       return { ...(anchor ?? { time: pointAt(event.time), marks: [] }), frame: event.frame, pin: event.point };
     case 'draw':
-      return { ...(anchor ?? { time: pointAt(event.time), pin: null }), frame: event.frame, marks: [...event.marks] };
+      return framed({ ...(anchor ?? { time: pointAt(event.time), pin: null }), frame: event.frame, marks: [...event.marks] });
   }
 }
 
@@ -104,7 +122,10 @@ export function transitionMediaAnnotationDraft(state: MediaAnnotationDraftState,
         case 'set_range':
         case 'click_frame':
         case 'draw':
-          return { state: { status: 'writing', media: event.media, anchor: anchorAfter(null, event), text: '' }, effects: [{ type: 'pause' }] };
+          return {
+            state: { status: 'writing', media: event.media, anchor: anchorAfter(null, event), text: '', timeFromPlayhead: event.type !== 'set_range' },
+            effects: [{ type: 'pause' }],
+          };
         default:
           return stay;
       }
@@ -113,13 +134,14 @@ export function transitionMediaAnnotationDraft(state: MediaAnnotationDraftState,
         case 'start':
           return stay;
         case 'set_range':
+          return { state: { ...state, anchor: anchorAfter(state.anchor, event), timeFromPlayhead: false }, effects: [] };
         case 'click_frame':
         case 'draw':
           return { state: { ...state, anchor: anchorAfter(state.anchor, event) }, effects: [] };
         case 'clear_time':
           return { state: { ...state, anchor: { ...state.anchor, time: null } }, effects: [] };
         case 'restore_time':
-          return { state: { ...state, anchor: { ...state.anchor, time: pointAt(event.time) } }, effects: [] };
+          return { state: { ...state, anchor: { ...state.anchor, time: pointAt(event.time) }, timeFromPlayhead: true }, effects: [] };
         case 'type':
           return { state: { ...state, text: event.text }, effects: [] };
         case 'send':
