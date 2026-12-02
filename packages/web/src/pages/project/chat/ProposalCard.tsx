@@ -12,12 +12,12 @@ import { Button } from '@web/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { canvasApi } from '@web/data/api';
-import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
+import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
 import { firstVoiceKey } from '@web/spaces/canvas/generate/first-voice-query';
 import { runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
-import { useSpaceOpenRequestStore, type SpaceOpenRequestState } from '@web/stores/space-open-request';
+import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
 
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -33,19 +33,13 @@ import {
   writtenOf,
 } from '@web/pages/project/chat/proposal-card';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
-import { useCanvasStore, type ProposalOutcome } from '@web/stores';
+import { useCanvasStore, type ProposalOutcome, type ProposalPlacement } from '@web/stores';
 
 interface ProposalCardProps {
   /** The group the agent proposed, as the tool answered with it, with each generation's estimate (inner#2193). */
   proposal: CanvasProposal & { prices?: ProposalPrice[] };
-  /** The Project the card's canvases belong to. */
-  projectId: string;
   /** The tool call that answered with this proposal: one card's presses are told apart by it. */
   toolCallId: string;
-  /** The Project's Spaces, for the canvas menu. */
-  spaces: readonly ProjectSpace[];
-  /** The Space in front, if any. */
-  activeSpaceId: string | null;
 }
 
 /** Which button a press came from. */
@@ -55,12 +49,15 @@ type PressKind = 'place' | 'run';
 type PickedCanvas = { spaceId: string } | 'new';
 
 /**
- * Whether a request to open a canvas ended without opening one: it was dropped while being asked for or made.
- * @param seen - The states the request went through, in order.
- * @returns Whether it ended unopened.
+ * Whether the request is still in play: the one being asked for, made or opened, or the one queued behind a canvas
+ * being made.
+ * @param state - The requests' state.
+ * @param request - The request a press asked for.
+ * @returns Whether it is.
  */
-function endedUnopened(seen: readonly SpaceOpenRequestState['status'][]): boolean {
-  return seen.at(-1) === 'none' && !seen.includes('opened');
+function inPlay(state: SpaceOpenRequestState, request: SpaceOpenRequest): boolean {
+  if (state.status === 'none') return false;
+  return state.request === request || (state.status === 'creating' && state.next === request);
 }
 
 /**
@@ -78,20 +75,17 @@ function endedUnopened(seen: readonly SpaceOpenRequestState['status'][]): boolea
  * nodes.
  * @param root0 - The component props.
  * @param root0.proposal - The group the agent proposed.
- * @param root0.projectId - The Project.
  * @param root0.toolCallId - The tool call that answered with it.
- * @param root0.spaces - The Project's Spaces.
- * @param root0.activeSpaceId - The Space in front.
  * @returns The card.
  */
 export const ProposalCard = React.memo(function ProposalCard({
   proposal,
-  projectId,
   toolCallId,
-  spaces,
-  activeSpaceId,
 }: ProposalCardProps): React.JSX.Element | null {
   const t = useTranslation();
+  // Read here, not handed down: the Spaces change whenever anyone in the Project comes or goes, and only the cards
+  // need them.
+  const { projectId, spaces, activeSpaceId } = React.useContext(ProposalSurroundingsContext);
   const requestProposalPlacement = useCanvasStore((s) => s.requestProposalPlacement);
   const [busy, setBusy] = React.useState<PressKind | null>(null);
   const [menu, setMenu] = React.useState<PressKind | null>(null);
@@ -136,6 +130,7 @@ export const ProposalCard = React.memo(function ProposalCard({
    * @param nodeIds - The placed nodes, in proposal order.
    */
   const run = React.useCallback((spaceId: string, nodeIds: readonly string[]): void => {
+    // Freed however the press ends, also when it is let go with no answer (an account change, an unknown result).
     void runOnce(`proposal-run:${toolCallId}:${newId()}`, {
       scope: 'generate',
       // The catalog the card drew with may still be loading; the panels read the same query.
@@ -150,15 +145,10 @@ export const ProposalCard = React.memo(function ProposalCard({
         return { project_id: projectId, space_id: spaceId, steps: runStepsFor({ projectId, spaceId, proposal, nodeIds, catalog: models, firstVoiceOf }) };
       },
       send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
-      onDone: () => {
-        setBusy(null);
-        return undefined;
-      },
       onFailure: async (err) => {
-        setBusy(null);
         toast.error(await executeFailureMessage(err, t));
       },
-    });
+    }).finally(() => setBusy(null));
   }, [toolCallId, projectId, proposal, catalog, queryClient, t]);
 
   // The canvas answers each press on the reply it carries, once the group is
@@ -186,22 +176,23 @@ export const ProposalCard = React.memo(function ProposalCard({
       if (outcome === 'failed') toast.error(t('chat.proposal.failed'));
       else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
     };
-    requestProposalPlacement({ spaceId: target, proposal, settle });
-    // The canvas the request opens, or the canvas it made, is the one the group goes to; a request dropped before
-    // any canvas opened leaves the group with nowhere to land.
-    const seen: SpaceOpenRequestState['status'][] = [];
+    const placement: ProposalPlacement = { spaceId: target, proposal, kind, settle };
+    requestProposalPlacement(placement);
+    // The canvas this press's request opens, or makes, is the one the group goes to. A request that ends, or is
+    // overtaken by another, before it opened a canvas leaves the group with nowhere to land.
+    const request: SpaceOpenRequest = canvas === 'new' ? { type: 'canvas', fresh: true } : { type: 'canvas', spaceId: canvas.spaceId };
+    let opened = false;
     const stop = useSpaceOpenRequestStore.subscribe(({ state }) => {
-      seen.push(state.status);
-      if (state.status === 'opened') {
+      if (state.status === 'opened' && state.request === request && !opened) {
+        opened = true;
         placedOn = state.spaceId;
-        useCanvasStore.getState().bindProposalPlacement(state.spaceId);
+        useCanvasStore.getState().bindProposalPlacement(placement, state.spaceId);
       }
-      if (state.status === 'none') {
-        stop();
-        if (endedUnopened(seen)) useCanvasStore.getState().dropProposalPlacement();
-      }
+      if (inPlay(state, request)) return;
+      stop();
+      if (!opened) useCanvasStore.getState().dropProposalPlacement(placement);
     });
-    useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: canvas === 'new' ? { type: 'canvas', fresh: true } : { type: 'canvas', spaceId: canvas.spaceId } });
+    useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request });
   }, [proposal, requestProposalPlacement, run, t]);
 
   /**
@@ -213,7 +204,7 @@ export const ProposalCard = React.memo(function ProposalCard({
   const withMenu = (kind: PressKind, label: string): React.JSX.Element => (
     <Popover open={menu === kind} onOpenChange={(open) => setMenu(open ? kind : null)}>
       <PopoverTrigger asChild>
-        <ProposalAction data-testid={`proposal-${kind}`} disabled={busy !== null}>{label}</ProposalAction>
+        <ProposalAction data-testid={`proposal-${kind}`} loading={busy === kind} disabled={busy !== null && busy !== kind}>{label}</ProposalAction>
       </PopoverTrigger>
       <PopoverContent side='top' align='end' className='w-max min-w-48 max-w-72 p-1'>
         <p className='px-2 py-1.5 text-xs font-medium text-muted-foreground'>{t('chat.proposal.pickCanvas')}</p>

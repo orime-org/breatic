@@ -2569,7 +2569,7 @@ function CanvasSpaceInner({
     if (!synced || pendingProposal?.spaceId !== spaceId) return;
     const placement = useCanvasStore.getState().takeProposalPlacement(spaceId);
     if (placement === null) return;
-    const { proposal: posted, settle } = placement;
+    const { proposal: posted, kind, settle } = placement;
     const rect = containerRef.current?.getBoundingClientRect();
     if (readOnly || !rect) {
       // The card is waiting on an answer, and its button stays busy until one comes.
@@ -2593,7 +2593,8 @@ function CanvasSpaceInner({
           settle(placed);
           return;
         }
-        const focus = whatToFocus(proposal, placed);
+        // After Run the server generates every node, so no panel opens: its Generate would start a second run.
+        const focus = whatToFocus(proposal, placed, kind === 'run');
         // A Space opened empty and never framed still has its opening fit
         // queued for the first nodes to arrive; the framing below is that one.
         if (placed.bounds) clearOpeningFit();
@@ -2656,6 +2657,13 @@ function CanvasSpaceInner({
     setViewport,
     showPlaced,
   ]);
+
+  // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
+  // answers that proposal, or its card stays busy.
+  React.useEffect(() => () => {
+    const waiting = useCanvasStore.getState().pendingProposalPlacement;
+    if (waiting?.spaceId === spaceId) useCanvasStore.getState().dropProposalPlacement(waiting);
+  }, [spaceId]);
 
   // A request to open this canvas (inner#2193) is done once it is in front.
   const openRequest = useSpaceOpenRequestStore((state) => state.state);

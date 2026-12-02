@@ -2478,6 +2478,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
       spaceId: 's',
+      kind: 'place',
       settle,
       proposal: {
         nodes: [
@@ -2504,12 +2505,31 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     expect(settle.mock.calls).toEqual([['failed']]);
   });
 
+  it('a canvas that goes before it could take its proposal tells the card it was not placed', () => {
+    // Taken only once synced; a canvas closed, or switched away from, before then would leave the card busy.
+    mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
+    const settle = vi.fn();
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 's',
+      kind: 'place',
+      settle,
+      proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
+    });
+    const { unmount } = renderSpace();
+    expect(settle).not.toHaveBeenCalled();
+    unmount();
+    expect(settle.mock.calls).toEqual([['failed']]);
+    expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+  });
+
   it('a canvas takes only the proposal posted for it', async () => {
     mockUseCanvasSpace.mockReturnValue(mockSpace());
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
       spaceId: 'another-canvas',
+      kind: 'place',
       settle,
       proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
     });

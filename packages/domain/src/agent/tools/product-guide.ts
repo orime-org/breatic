@@ -1635,14 +1635,15 @@ export function renderProductGuide(): string {
       "Picking one opens that canvas and places the nodes there, in the middle of the user's view or, when " +
       "something is already there, at the first spot to its right where they cover nothing already on the canvas, joined " +
       "by the proposal's edges (a node filling a slot through fills gets no line) and grouped when there are two or more, as one step undo reverses; " +
-      "the view then moves to centre them, zooming out only as far as it takes to show all of them. Both buttons " +
-      "wait while this happens, and a short message says " +
+      "the view then moves to centre them, zooming out only as far as it takes to show all of them. The pressed " +
+      "button shows it is waiting while this happens and the other cannot be pressed, and a short message says " +
       `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. Both can be pressed again: each press asks ` +
       "which canvas again and places another group. A proposal kept from before its shape changed shows " +
       `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. ` +
-      "With one generating node its panel opens by itself, and the view instead moves once to show the nodes, " +
+      `After ${quoted(t("chat.proposal.place"))} with one generating node its panel opens by itself, and the view instead moves once to show the nodes, ` +
       "their names and the panel clear of the left menu, the toolbar at the bottom right and the minimap, " +
-      "zooming out only as far as that takes; with several, the group is selected. After " +
+      `zooming out only as far as that takes; after ${quoted(t("chat.proposal.run"))} that node is selected and no panel opens; ` +
+      "with several, the group is selected. After " +
       `${quoted(t("chat.proposal.place"))} the user generates each node by right-clicking it and choosing ` +
       `${quoted(t("canvas.nodeMenu.generate"))}.`,
     `${quoted(t("chat.proposal.run"))} then generates every generating node of the group it placed, on the server, ` +

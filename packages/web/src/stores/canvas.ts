@@ -24,6 +24,9 @@ export interface ProposalPlacement {
   /** The canvas that takes it; null while the canvas the card asked to be made does not exist yet. */
   spaceId: string | null;
   proposal: CanvasProposal;
+  /** Which of the card's buttons posted it: after Run the server generates, so no generation panel opens. */
+  kind: 'place' | 'run';
+  /** The card's answer, called once; it also tells one placement from another, as the store copies the rest. */
   settle: (outcome: ProposalOutcome) => void;
 }
 
@@ -126,17 +129,17 @@ interface CanvasState {
   setShowLockedOverlay: (show: boolean) => void;
   /** Post a create intent (node-library pick). */
   requestNodeCreate: (intent: CreateIntent) => void;
-  /** Post a proposal card's group for a canvas; a later press replaces one not yet taken. */
+  /** Post a proposal card's group for a canvas; a later press replaces one not yet taken, answering it as failed. */
   requestProposalPlacement: (placement: ProposalPlacement) => void;
-  /** Hand a group waiting for the canvas being made to that canvas once it exists. */
-  bindProposalPlacement: (spaceId: string) => void;
+  /** Hand this group, while it waits for the canvas being made, to that canvas once it exists. */
+  bindProposalPlacement: (placement: ProposalPlacement, spaceId: string) => void;
   /**
    * Take the group posted for this canvas, if any.
    * @returns The placement, or null.
    */
   takeProposalPlacement: (spaceId: string) => ProposalPlacement | null;
-  /** Drop a group whose canvas could not be made or opened, telling its card it failed. */
-  dropProposalPlacement: () => void;
+  /** Drop this group, while it waits, when its canvas could not be made or opened, telling its card it failed. */
+  dropProposalPlacement: (placement: ProposalPlacement) => void;
   /** Clear the mailbox once the canvas has fulfilled the intent. */
   consumePendingNodeCreate: () => void;
   /** Post picked upload files from chrome (left "upload assets" button). */
@@ -255,16 +258,22 @@ export const useCanvasStore = create<CanvasState>()(
       set((s) => {
         s.pendingNodeCreate = intent;
       }),
-    requestProposalPlacement: (placement) =>
+    requestProposalPlacement: (placement) => {
+      const replaced = get().pendingProposalPlacement;
       set((s) => {
         s.pendingProposalPlacement = placement;
-      }),
-    bindProposalPlacement: (spaceId) =>
+      });
+      // Its card waits on an answer, and its buttons stay busy until one comes.
+      replaced?.settle('failed');
+    },
+    bindProposalPlacement: (placement, spaceId) => {
+      if (get().pendingProposalPlacement?.settle !== placement.settle) return;
       set((s) => {
         if (s.pendingProposalPlacement !== null && s.pendingProposalPlacement.spaceId === null) {
           s.pendingProposalPlacement.spaceId = spaceId;
         }
-      }),
+      });
+    },
     takeProposalPlacement: (spaceId) => {
       const placement = get().pendingProposalPlacement;
       if (placement === null || placement.spaceId !== spaceId) return null;
@@ -273,9 +282,9 @@ export const useCanvasStore = create<CanvasState>()(
       });
       return placement;
     },
-    dropProposalPlacement: () => {
+    dropProposalPlacement: (dropped) => {
       const placement = get().pendingProposalPlacement;
-      if (placement === null) return;
+      if (placement === null || placement.settle !== dropped.settle) return;
       set((s) => {
         s.pendingProposalPlacement = null;
       });

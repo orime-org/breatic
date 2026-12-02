@@ -8,7 +8,6 @@ import { useTranslation } from '@web/i18n/use-translation';
 
 import { MarkdownMessage } from '@web/pages/project/chat/MarkdownMessage';
 import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCard';
-import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { ProposalCard } from '@web/pages/project/chat/ProposalCard';
 import { SceneGenerationProposalCard } from '@web/pages/project/chat/SceneGenerationProposalCard';
 import { QuestionnaireCard } from '@web/pages/project/chat/QuestionnaireCard';
@@ -72,7 +71,6 @@ export const MessageBubble = React.memo(function MessageBubble({
   afterReply,
 }: MessageBubbleProps): React.JSX.Element {
   const t = useTranslation();
-  const surroundings = React.useContext(ProposalSurroundingsContext);
   const isUser = message.role === 'user';
   // The newest call still running, which is the one the line names. Several
   // can run at once -- nothing disables parallel tool calls -- and one line
@@ -210,14 +208,7 @@ export const MessageBubble = React.memo(function MessageBubble({
           {running || message.proposals === undefined
             ? null
             : message.proposals.map(({ proposal, toolCallId }) => (
-              <ProposalCard
-                key={toolCallId}
-                proposal={proposal}
-                toolCallId={toolCallId}
-                projectId={surroundings.projectId}
-                spaces={surroundings.spaces}
-                activeSpaceId={surroundings.activeSpaceId}
-              />
+              <ProposalCard key={toolCallId} proposal={proposal} toolCallId={toolCallId} />
             ))}
           {running || message.documentProposals === undefined
             ? null

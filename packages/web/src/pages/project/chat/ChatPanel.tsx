@@ -107,15 +107,15 @@ export function ChatPanel({
         : { name: spaceName, type: spaceType, enabled: spaceContextEnabled, onToggle: toggleSpace },
     [spaceName, spaceType, spaceContextEnabled, toggleSpace],
   );
-  // Read through a ref at the press: the project meta hands over a fresh
-  // array each time anything in it changes, someone going online included,
-  // and a callback rebuilt for that would reach the memoised composer as a
-  // new onSubmit.
-  // What each proposal card in the conversation offers to place on (inner#2193).
+  // What each proposal card in the conversation offers to place on (inner#2193); the cards read it themselves.
   const proposalSurroundings = React.useMemo(
     () => ({ projectId, spaces, activeSpaceId: activeSpace?.id ?? null }),
     [projectId, spaces, activeSpace?.id],
   );
+  // Read through a ref at the press: the project meta hands over a fresh
+  // array each time anything in it changes, someone going online included,
+  // and a callback rebuilt for that would reach the memoised composer as a
+  // new onSubmit.
   const spaceSource = React.useRef({ activeSpace, spaces });
   spaceSource.current = { activeSpace, spaces };
   /** The user's Spaces as they stand; called at the press. */

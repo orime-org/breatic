@@ -24,6 +24,8 @@ import { formatCredits } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { ProposalCard } from '@web/pages/project/chat/ProposalCard';
+import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
+import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
@@ -138,15 +140,12 @@ function renderCard(proposal: CanvasProposal = PAIR, props: CardProps = {}): Que
   useCanvasStore.setState({ pendingProposalPlacement: null });
   useSpaceOpenRequestStore.setState({ state: { status: 'none' } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const surroundings = { projectId: 'p1', spaces: props.spaces ?? SPACES, activeSpaceId: props.activeSpaceId === undefined ? 'c2' : props.activeSpaceId };
   render(
     <QueryClientProvider client={client}>
-      <ProposalCard
-        proposal={proposal}
-        projectId='p1'
-        toolCallId='call-1'
-        spaces={props.spaces ?? SPACES}
-        activeSpaceId={props.activeSpaceId === undefined ? 'c2' : props.activeSpaceId}
-      />
+      <ProposalSurroundingsContext.Provider value={surroundings}>
+        <ProposalCard proposal={proposal} toolCallId='call-1' />
+      </ProposalSurroundingsContext.Provider>
     </QueryClientProvider>,
   );
   return client;
@@ -464,7 +463,7 @@ describe('Place', () => {
     await userEvent.click(screen.getByTestId('proposal-place'));
     await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
     expect(useSpaceOpenRequestStore.getState().state).toEqual({ status: 'requesting', request: { type: 'canvas', spaceId: 'c1' } });
-    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: PAIR, settle: expect.any(Function) });
+    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: PAIR, kind: 'place', settle: expect.any(Function) });
   });
 
   it('asks for a new canvas and leaves the group for it', async () => {
@@ -481,9 +480,11 @@ describe('Place', () => {
     renderCard();
     await userEvent.click(screen.getByTestId('proposal-place'));
     await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(true);
+    expect(screen.getByTestId('proposal-place').getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(true);
     act(() => postedSettle()({ placed: ['n1', 'n2'] }));
-    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false));
+    await waitFor(() => expect(screen.getByTestId('proposal-place').getAttribute('aria-busy')).toBeNull());
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false);
     expect(createRun).not.toHaveBeenCalled();
     expect(runStepsFor).not.toHaveBeenCalled();
   });
@@ -558,12 +559,28 @@ describe('Run', () => {
     createRun.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     renderCard();
     await runOn('c1');
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(true);
+    // The pressed button waits visibly; the other is out of reach meanwhile.
+    expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(true);
     await userEvent.click(screen.getByTestId('proposal-run'));
     expect(screen.queryByTestId('proposal-canvas-c1')).toBeNull();
     act(() => finish?.({ steps: [] }));
     await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false));
     expect(createRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('frees its buttons when the press is let go with no answer, as when the account changes', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    let finish: ((value: unknown) => void) | undefined;
+    createRun.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    act(() => resetRunOnceForTests());
+    act(() => finish?.({ steps: [] }));
+    await waitFor(() => expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBeNull());
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
   });
 
   it('says so in a toast when the server refused the run, and can be pressed again', async () => {
@@ -574,6 +591,41 @@ describe('Run', () => {
     await runOn('c1');
     await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false);
+  });
+});
+
+describe('a press another press overtakes', () => {
+  it('posts which button it came from, so a Run opens no panel on the canvas', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    expect(useCanvasStore.getState().pendingProposalPlacement?.kind).toBe('run');
+  });
+
+  it('is told it failed, and frees its buttons, when a later press replaces its waiting group', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: 'c2', proposal: PAIR, kind: 'place', settle: vi.fn() }));
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+  });
+
+  it('drops its group, and never hands it to another request\u2019s canvas, when that request overtakes its own', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-new'));
+    const mine = useCanvasStore.getState().pendingProposalPlacement;
+    // Another page action asks for another Space before the new canvas is made.
+    act(() => { useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'web_animation', spaceId: 'motion-1' } }); });
+    act(() => { useSpaceOpenRequestStore.getState().dispatch({ type: 'target_exists', spaceId: 'motion-1' }); });
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(mine).not.toBeNull();
+    expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
   });
 });
 
