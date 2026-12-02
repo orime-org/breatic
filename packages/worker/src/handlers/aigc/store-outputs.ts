@@ -236,12 +236,13 @@ function outputOf(stored: StoredAsset, output: FactOutput): PersistedOutput {
 }
 
 /**
- * See whether every output of a handover a pickup left (`pendingRun`, inner#2287) can still reach storage: only an
- * inline output whose instance is missing cannot, its bytes gone with the process that held them. A link output's
- * missing instance is created again from its link when the outputs are stored.
+ * See whether the inline outputs of a handover a pickup left (`pendingRun`, inner#2287) still have their bytes: an
+ * inline output whose instance is missing lost them with the process that held them. A link output's missing instance
+ * is created again from its link when the outputs are stored, and an instance that cannot be read has its grant voided,
+ * so storing the outputs then fails the run.
  * @param store - The outputs, with the grants the handover holds.
  * @returns Kept, or that an inline output's bytes are lost.
- * @throws {Error} When the ledger or an instance cannot be read.
+ * @throws {Error} When the ledger cannot be read or written.
  */
 export async function settleHandoverOutputs(store: OutputsToStore & { grants: readonly OutputGrant[] }): Promise<"kept" | "bytesLost"> {
   for (const [index, grant] of store.grants.entries()) {
