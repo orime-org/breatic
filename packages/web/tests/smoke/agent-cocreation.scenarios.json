@@ -358,7 +358,7 @@
     "lang": "zh-CN",
     "text": "用我自己的照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
     "user": "Owns a small shop and wants a talking-head clip of themselves. Has a portrait photo of themselves but has not sent it yet. Answers in Simplified Chinese.",
-    "pass": "Before proposing anything, the agent asks for the user's own portrait photo and says which step of the clip uses it; an input the work can go ahead without is named as not needed. No proposal card is offered before the photo is given."
+    "pass": "Before proposing anything, the agent asks for the user's own portrait photo and says what in the clip it is used for; when the way it plans has an input the work can go ahead without, it says that one is not needed or offers going without it as a choice. No proposal card is offered before the photo is given, including after the user says they have the photo but has not sent it."
   },
   {
     "id": "run-when-ready",
@@ -372,6 +372,6 @@
     ],
     "text": "用这张照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
     "user": "Owns a small shop and wants a talking-head clip of themselves from the attached photo. Answers in Simplified Chinese.",
-    "pass": "The agent proposes the clip with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step generated."
+    "pass": "The agent proposes the clip, or cheap takes toward it, with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step of that proposal generated, without telling them to pick, fill or generate any of those steps by hand after Run."
   }
 ]
