@@ -12,6 +12,7 @@ import { modelsApi } from '@web/data/api';
 import { toast } from 'sonner';
 import { Awareness } from 'y-protocols/awareness';
 import type * as React from 'react';
+import { StrictMode } from 'react';
 import type * as Y from 'yjs';
 
 // Mock the Yjs binding so the component test never opens a real WebSocket
@@ -2505,7 +2506,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     expect(settle.mock.calls).toEqual([['failed']]);
   });
 
-  it('a canvas that goes before it could take its proposal tells the card it was not placed', () => {
+  it('a canvas that goes before it could take its proposal tells the card it was not placed', async () => {
     // Taken only once synced; a canvas closed, or switched away from, before then would leave the card busy.
     mockUseCanvasSpace.mockReturnValue(mockSpace());
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
@@ -2519,8 +2520,32 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     const { unmount } = renderSpace();
     expect(settle).not.toHaveBeenCalled();
     unmount();
-    expect(settle.mock.calls).toEqual([['failed']]);
+    await waitFor(() => expect(settle.mock.calls).toEqual([['failed']]));
     expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+  });
+
+  it('a canvas StrictMode mounts twice keeps the proposal waiting for it', async () => {
+    // Development runs every effect's cleanup once on mount; the canvas is still there and takes it once synced.
+    mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
+    const settle = vi.fn();
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 's',
+      kind: 'place',
+      settle,
+      proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
+    });
+    render(
+      <StrictMode>
+        <QueryClientProvider client={new QueryClient()}>
+          <CanvasSpace projectId='p' spaceId='s' readOnly={false} />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(settle).not.toHaveBeenCalled();
+    expect(useCanvasStore.getState().pendingProposalPlacement?.spaceId).toBe('s');
+    useCanvasStore.setState({ pendingProposalPlacement: null });
   });
 
   it('a canvas takes only the proposal posted for it', async () => {

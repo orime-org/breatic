@@ -2659,10 +2659,19 @@ function CanvasSpaceInner({
   ]);
 
   // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
-  // answers that proposal, or its card stays busy.
-  React.useEffect(() => () => {
-    const waiting = useCanvasStore.getState().pendingProposalPlacement;
-    if (waiting?.spaceId === spaceId) useCanvasStore.getState().dropProposalPlacement(waiting);
+  // answers that proposal, or its card stays busy. Judged a task later: StrictMode runs this cleanup once on a canvas
+  // that stays mounted, and the effect running again in between marks it alive.
+  const mountedRef = React.useRef(false);
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      setTimeout(() => {
+        if (mountedRef.current) return;
+        const waiting = useCanvasStore.getState().pendingProposalPlacement;
+        if (waiting?.spaceId === spaceId) useCanvasStore.getState().dropProposalPlacement(waiting);
+      }, 0);
+    };
   }, [spaceId]);
 
   // A request to open this canvas (inner#2193) is done once it is in front.
