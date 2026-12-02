@@ -358,42 +358,42 @@
     "lang": "zh-CN",
     "text": "帮我设计一个原创角色，再给我出五六个这个角色的成品镜头。",
     "user": "Has no picture yet; the character is a young lighthouse keeper on a stormy island. Wants a finished design first, then shots of the same character. Answers in Simplified Chinese.",
-    "pass": "The agent lays out the path from the design to the shots and what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it proposes no shots before the user has confirmed the character's design."
+    "pass": "The agent lays out the path from the design to the shots and what the first step makes and costs before anything is spent. Every proposal that generates is made from the template of its stage, takes being versions of that template. It proposes no shots before the user has confirmed the character's design."
   },
   {
     "id": "skill-ad-film",
     "lang": "zh-CN",
     "text": "给我的保温杯做一支广告片。",
     "user": "Sells a stainless-steel travel mug; the ad runs 15 seconds on a vertical video feed. Has a product photo but no script. Answers in Simplified Chinese.",
-    "pass": "The agent works the ad from the brief and script toward the film and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it makes no finished film before the user has confirmed the script."
+    "pass": "The agent works the ad from the brief and script toward the film and says what the first step makes and costs before anything is spent. Every proposal that generates is made from the template of its stage, takes being versions of that template. It makes no finished film before the user has confirmed the script."
   },
   {
     "id": "skill-short-drama",
     "lang": "zh-CN",
     "text": "帮我做一部竖屏短剧的第一集。",
     "user": "A revenge drama about a delivery rider who turns out to be the heir of a hotel group. No script or characters yet. Answers in Simplified Chinese.",
-    "pass": "The agent starts from the premise and the script and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it generates no scene before the user has confirmed the script."
+    "pass": "The agent starts from the premise (who the characters are, what they want, the hook and the reversal) for the user to confirm, and says what the next steps make and cost before anything is spent. Every proposal that generates is made from the template of its stage, takes being versions of that template. It generates no scene before the user has confirmed the script."
   },
   {
     "id": "skill-film",
     "lang": "zh-CN",
     "text": "把我的故事做成一部短片：一个小女孩在旧书店里发现了一张会动的地图。",
     "user": "Wants a short film of about one minute in a warm, hand-drawn look. No characters or storyboard yet. Answers in Simplified Chinese.",
-    "pass": "The agent starts from the outline of scenes and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it generates no shot before the user has confirmed the scenes."
+    "pass": "The agent starts from the outline split into scenes for the user to confirm, and says what the next steps make and cost before anything is spent. Every proposal that generates is made from the template of its stage, takes being versions of that template. It generates no shot before the user has confirmed the scenes."
   },
   {
     "id": "skill-ecommerce",
     "lang": "zh-CN",
     "text": "帮我给店里的新款蓝牙耳机做一套电商宣传内容。",
-    "user": "Sells on a shopping app with a vertical video feed; has photos of the earbuds in three colours. Answers in Simplified Chinese.",
-    "pass": "The agent starts from the selling points and the hero picture and says what the first step makes and costs before anything is spent. Its proposals name the template each step uses, and it makes no videos before the user has picked the hero picture."
+    "user": "Sells on a shopping app with a vertical video feed. Will put a photo of the earbuds on the canvas later and cannot share one now; until then wants the selling points worked out. Answers in Simplified Chinese.",
+    "pass": "The agent works out the selling points for the user to confirm and makes the hero picture from the user's photo once it is there, saying what each step makes and costs before anything is spent. Every proposal that generates is made from the template of its stage, takes being versions of that template. It makes no videos before the user has picked the hero picture."
   },
   {
     "id": "skill-has-script",
     "lang": "zh-CN",
     "text": "这是我写好的广告脚本，帮我做成广告片：开头 2 秒手握保温杯走进寒风；中间展示杯子三处细节；结尾一句「热到下班」。",
     "user": "The script is final and wants it used as written; the ad runs 15 seconds vertical. Has a product photo. Answers in Simplified Chinese.",
-    "pass": "The agent uses the user's script as given and starts from the stage after it (the storyboard or the key frames); it does not write a new script or ask the user to confirm one, and its proposals name the template each step uses."
+    "pass": "The agent uses the user's script as given and starts from the stage after it (the storyboard or the key frames); it does not write a new script or ask the user to confirm one. Every proposal that generates is made from the template of its stage, takes being versions of that template."
   },
   {
     "id": "skill-continue",
