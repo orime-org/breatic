@@ -36,9 +36,8 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
     description:
       "Read a skill: the way a kind of work is done here. A flow gives a whole piece's recommended stages, the templates " +
       "each stage uses and where the user confirms before the next; a method gives the craft of one kind of step. Read the " +
-      "one that fits before planning that work, and a reference it names when a stage calls for it. A flow's stage is " +
-      "proposed from the template it names (propose_canvas_action's template), and takes of a stage are versions of that " +
-      "template. " +
+      "one that fits before planning that work, and a reference it names when a stage calls for it. A stage made " +
+      "with a template is proposed from it (propose_canvas_action's template). " +
       `Skills: ${skills.map(indexLine).join(" | ")}`,
     inputSchema: z.object({
       name: z.string().describe("The skill's name, from the list in this description."),

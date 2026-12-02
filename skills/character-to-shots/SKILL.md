@@ -17,7 +17,7 @@ Start from what the user already has. A picture of the character starts at stage
 
 ## Stages
 
-1. **The character.** With only a description, `character-design-from-text` draws the character as one full-body picture. Checkpoint: the user picks the look before anything else is built on it.
+1. **The character.** With only a description, the look is settled first; once it is, `character-design-from-text` draws the character as one full-body picture. Checkpoint: the user has the look they want before anything else is built on it.
 2. **The design.** `character-bible` turns the picked picture into one sheet of views, palette, expressions and poses; `costume-sheet` and `expression-sheet` add the outfit and the face when the shots need them. Checkpoint: the user confirms the sheet; it is the reference every later stage uses.
 3. **The shots planned.** The five or six shots are written as a shot list with the script-to-storyboard skill, and drawn with `storyboard-sheet-9` when the user wants to see them first. Checkpoint: the user confirms the shot list.
 4. **The shots made.** Each shot is a video from the sheet: `identity-locked-sequence` for continuous shots of the character, `character-showcase-orbit` for a turn around them, `single-view-refs-scene` when the user's photo is the only reference. Every shot is wired to the sheet from stage 2.
