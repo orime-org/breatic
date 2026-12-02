@@ -378,3 +378,35 @@ test('one image result shows no strip @needs-model', async () => {
   await expect(nodeEl(nodeId).getByTestId('image-node-img')).toBeVisible({ timeout: 15_000 });
   await expect(nodeEl(nodeId).getByTestId('node-result-strip')).toHaveCount(0);
 });
+
+test('two image results through a synchronous upstream: each result lands from its own send @needs-model', async () => {
+  // OpenRouter answers a picture in the request that asks for it, so each result is sent by a job of its own while
+  // the run waits (inner#2160). The run is pinned there through the task request's route, which the panel never sets.
+  test.setTimeout(GENERATION_WAIT_MS + 120_000);
+  await page.route(/\/canvas\/tasks(\?|$)/, async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.continue();
+    const body = { ...(request.postDataJSON() as Record<string, unknown>), route: { mode: 'upstream', upstream: 'openrouter' } };
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  const nodeId = crypto.randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'image', 0, { name: 'MR-sync', state: 'idle' });
+  await fit();
+  await nodeEl(nodeId).click({ button: 'right' });
+  await page.getByTestId('node-menu-generate').click();
+  await expect(page.getByTestId('generate-execute')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('generate-model-trigger').click();
+  await page.getByTestId('generate-model-option-seedream-v5.5-text-to-image').click();
+  await page.getByTestId('generate-ratio-trigger').click();
+  await page.getByTestId('generate-resolution-option-1k').click();
+  await page.keyboard.press('Escape');
+  await visibleSpace(page).getByTestId('generate-prompt-editor').locator('.ProseMirror').click();
+  await page.keyboard.type('a red apple on a white table');
+
+  const node = await runWithCount(nodeId, 'image', 2);
+
+  expect(node.data.results).toHaveLength(2);
+  expect(doneIndexes(node), 'both results of a two-result run succeed').toEqual([0, 1]);
+  const contents = node.data.results!.map((cell) => (cell as { result: { content: string } }).result.content);
+  expect(new Set(contents).size).toBe(2);
+});
