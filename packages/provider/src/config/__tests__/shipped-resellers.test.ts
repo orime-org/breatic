@@ -72,14 +72,17 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string; open
   // fal's minimax/h3 takes 5-15 s, renders 480P/768P natively and expands the prompt: MiniMax-H3-Max, not MiniMax-H3 (inner#1859).
   "minimax-h3-text-to-video": { sandbase: "minimax/h3/text-to-video" },
   // WaveSpeed defaults cfg_scale to 0.5; SandBase has no such field and Kling's docs state none (inner#1859).
-  // WaveSpeed only: Kling 4.0 and Seedance 2.0 Fast are added on WaveSpeed alone (inner#2037).
+  // WaveSpeed only: Kling 4.0 is added on WaveSpeed alone (inner#2037).
   "kling-v4.0-text-to-video": {},
-  "seedance-2.0-fast-text-to-video": {},
+  // Seedance 2.0 Fast on OpenRouter as well, and Seedance 2.5 Flash on fal and OpenRouter (inner#2037).
+  "seedance-2.0-fast-text-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
+  "seedance-2.5-flash-text-to-video": { fal: "bytedance/seedance-2.5/flash/text-to-video", openrouter: "bytedance/seedance-2.5-flash" },
   "gemini-omni-1.1-flash-image-to-video": { fal: "google/gemini-omni-flash/v1.1/image-to-video", sandbase: "google/gemini-omni-flash/1.1/image-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "minimax-h3-image-to-video": { sandbase: "minimax/h3/image-to-video" },
   "wan-3.0-image-to-video": { fal: "alibaba/wan-3.0/image-to-video" },
   "seedance-2.5-image-to-video": { fal: "bytedance/seedance-2.5/us/image-to-video", sandbase: "bytedance/seedance/2.5/image-to-video", openrouter: "bytedance/seedance-2.5" },
-  "seedance-2.0-fast-image-to-video": {},
+  "seedance-2.0-fast-image-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
+  "seedance-2.5-flash-image-to-video": { fal: "bytedance/seedance-2.5/flash/image-to-video", openrouter: "bytedance/seedance-2.5-flash" },
   "kling-v4.0-image-to-video": {},
   "wan-2.2-animate-2": {},
   "dreamactor-v2": { fal: "fal-ai/bytedance/dreamactor/v2", sandbase: "bytedance/dreamactor/2.0" },
@@ -683,6 +686,14 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.0-fast-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "(4-15s)"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [8, 7.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "must not exceed 15 seconds"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [8, 7.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [8, 7] } }, "must not exceed 15 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "(4-30s)"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "(4-30s)"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(4-30s)"],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "(4-30s)"],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 3 } }, { prompt: "a fox", params: { image: URL_A, duration: 4 } }, "(4-30s)"],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "(4-30s)"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14] } }, "must not exceed 30 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14] } }, "must not exceed 30 seconds"],
   ];
 
   // Each entry: a model on an upstream that cannot take a row's param, or the row's value of it, so it refuses the row's
@@ -712,6 +723,10 @@ describe("the limits a reseller states beyond its schema", () => {
     "tripo-h3.1-multiview on fal: generate_parts": "fal has no generate_parts field and serves only runs without parts",
     "tripo-h3.1-multiview on sandbase: generate_parts": "SandBase has no generate_parts field and serves only runs without parts",
     "seedance-2.5-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
+    "seedance-2.5-flash-text-to-video on fal: audios": "fal's text-to-video endpoint takes no reference audio",
+    "seedance-2.5-flash-text-to-video on fal: videos": "fal's text-to-video endpoint takes no reference video",
+    "seedance-2.5-flash-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
+    "seedance-2.0-fast-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
   };
 
@@ -777,6 +792,8 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["fal", "sandbase"]],
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["fal", "sandbase"]],
     ["seedance-2.5-video-extend", { prompt: "go on", params: { video: URL_A, resolution: "4k" }, durations: { video: [5] } }, []],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["fal", "openrouter"]],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["fal", "openrouter"]],
   ] as [string, Partial<EstimateInput>, string[]][])("serves a %s run at 4k on WaveSpeed only", async (model, fourK, without) => {
     const rules = provider.pricingRules(model);
     expect(await rejectedInput(rules, "wavespeed", run(withDefaults(model, fourK)))).toBeUndefined();

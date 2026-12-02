@@ -326,6 +326,8 @@ const RUNS = [
   ['Wan', WAN, 2, '480p'],
   // Seedance 2.0 Fast at 4 s, its shortest, and 480p, its lowest.
   ['Seedance 2.0 Fast', 'seedance-2.0-fast-text-to-video', 4, '480p'],
+  // Seedance 2.5 Flash at 4 s, its shortest, and 480p, its lowest.
+  ['Seedance 2.5 Flash', 'seedance-2.5-flash-text-to-video', 4, '480p'],
 ] as const;
 
 for (const [label, model, seconds, resolution] of RUNS) {

@@ -131,6 +131,31 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * (927408 * 24 / 1024) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(2520, 1080) * sku("video_tokens_1080p")(f) },
   ],
+  // Seedance 2.5 Flash and 2.0 Fast at the size OpenRouter lists for each resolution and ratio (supported_sizes), inner#2037.
+  "seedance-2.5-flash-text-to-video": [
+    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "480p", aspect_ratio: "21:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(992, 432) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", aspect_ratio: "4:3", duration: 10 }, usd: (f) => 10 * seedanceTokens(1112, 834) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", aspect_ratio: "9:16", duration: 30 }, usd: (f) => 30 * seedanceTokens(720, 1280) * sku("video_tokens")(f) },
+  ],
+  "seedance-2.5-flash-image-to-video": [
+    // The image decides the shape; the estimate takes the largest size OpenRouter lists for the resolution, an upper bound.
+    { input: { resolution: "480p", duration: 5 }, usd: (f) => 5 * seedanceTokens(992, 432) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", duration: 12 }, usd: (f) => 12 * seedanceTokens(1112, 834) * sku("video_tokens")(f) },
+  ],
+  "seedance-2.0-fast-text-to-video": [
+    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "480p", aspect_ratio: "1:1", duration: 5 }, usd: (f) => 5 * seedanceTokens(480, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "480p", aspect_ratio: "3:4", duration: 6 }, usd: (f) => 6 * seedanceTokens(480, 640) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", aspect_ratio: "21:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(1680, 720) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", aspect_ratio: "4:3", duration: 15 }, usd: (f) => 15 * seedanceTokens(960, 720) * sku("video_tokens")(f) },
+  ],
+  "seedance-2.0-fast-image-to-video": [
+    // A ratio the user picks is priced at its size; one that follows the image at the largest size of the resolution.
+    { input: { resolution: "480p", aspect_ratio: "9:16", duration: 4 }, usd: (f) => 4 * seedanceTokens(480, 854) * sku("video_tokens")(f) },
+    { input: { resolution: "480p", duration: 5 }, usd: (f) => 5 * seedanceTokens(1120, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", duration: 10 }, usd: (f) => 10 * seedanceTokens(1680, 720) * sku("video_tokens")(f) },
+  ],
   "gemini-3.8-flash-text-to-speech": [
     // 126 ASCII characters read as 10 seconds of audio (a real run read 48 in 3.8 s) and 31.5 input tokens (four characters a token)...
     { input: { input: "x".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 31.5 * Number((f.pricing as Record<string, string>).prompt) },
@@ -214,5 +239,42 @@ describe("a run with a value OpenRouter cannot take", () => {
     expect((await orderByPrice(rules, availability, run({ prompt: "a fox", params }))).map((e) => e.upstream)).toContain("openrouter");
     const withVideo = run({ prompt: "a fox", params: { ...params, videos: ["v0"] }, durations: { videos: [2] } });
     expect((await orderByPrice(rules, availability, withVideo)).map((e) => e.upstream)).not.toContain("openrouter");
+  });
+});
+
+describe("the default route of a Seedance run, now that OpenRouter serves Seedance 2.5 Flash and 2.0 Fast (inner#2037)", () => {
+  const run = (params: Record<string, unknown>): EstimateInput => ({ params, prompt: "a fox", durations: {}, placeholders: [], durationsMissing: [] });
+  /**
+   * Each upstream's estimate of a run, cheapest first, OpenRouter's top-up fee in its own.
+   * @param model - The model.
+   * @param params - The run's params.
+   * @returns Upstream and price.
+   */
+  const order = async (model: string, params: Record<string, unknown>): Promise<[string, number][]> =>
+    (await orderByPrice(provider.pricingRules(model), provider.availability(model), run(params))).map((e) => [e.upstream, e.usd]);
+  const fee = 1 + (config.upstreams.openrouter?.top_up_fee ?? 0);
+
+  it("opens a 5 s 480p 16:9 Seedance 2.5 Flash text run on OpenRouter, below WaveSpeed's $0.54 and fal's $0.6725", async () => {
+    const params = { aspect_ratio: "16:9", duration: 5, generate_audio: true, resolution: "480p" };
+    const priced = await order("seedance-2.5-flash-text-to-video", params);
+    expect(priced.map(([u]) => u)).toEqual(["openrouter", "wavespeed", "fal"]);
+    expect(priced[0]![1]).toBeCloseTo(0.33626 * fee, 4);
+    expect(priced[1]![1]).toBeCloseTo(0.54, 6);
+    expect(priced[2]![1]).toBeCloseTo(0.6725, 6);
+    expect((await estimateCost(provider.pricingRules("seedance-2.5-flash-text-to-video"), provider.availability("seedance-2.5-flash-text-to-video"), run(params), { mode: "default" }))?.upstream).toBe("openrouter");
+  });
+
+  it("opens a 1080p Seedance 2.5 Flash text run on WaveSpeed, the one upstream that renders it", async () => {
+    const params = { aspect_ratio: "16:9", duration: 5, generate_audio: true, resolution: "1080p" };
+    expect(await order("seedance-2.5-flash-text-to-video", params)).toEqual([["wavespeed", expect.closeTo(2.7, 6)]]);
+    expect((await estimateCost(provider.pricingRules("seedance-2.5-flash-text-to-video"), provider.availability("seedance-2.5-flash-text-to-video"), run(params), { mode: "default" }))?.upstream).toBe("wavespeed");
+  });
+
+  it("prices a 4 s 480p 16:9 Seedance 2.0 Fast text run on OpenRouter at $0.2152 before the fee, below WaveSpeed's $0.32", async () => {
+    const params = { aspect_ratio: "16:9", duration: 4, generate_audio: true, resolution: "480p" };
+    const priced = await order("seedance-2.0-fast-text-to-video", params);
+    expect(priced.map(([u]) => u)).toEqual(["openrouter", "wavespeed"]);
+    expect(priced[0]![1] / fee).toBeCloseTo(0.2152, 4);
+    expect(priced[1]![1]).toBeCloseTo(0.32, 6);
   });
 });

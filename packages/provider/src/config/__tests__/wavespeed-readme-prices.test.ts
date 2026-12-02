@@ -156,6 +156,49 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "480p", duration: 5, reference_images: urls(1), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 0.5 },
   ],
   "bytedance/seedance-2.0-fast/image-to-video": [{ input: { resolution: "480p", duration: 4 }, usd: 0.4 }],
+  // inner#2037: Seedance 2.5 Flash's list prices, from WaveSpeed's pages for both endpoints: output only $0.12 a second
+  // at 480p, $0.075 a second of reference input plus output with reference videos, 720p, 1080p and 4k at 2, 5 and 10
+  // times. A reference clip counts at least 2 seconds, the clips' total rounds up to a whole second and stops at 30, and
+  // the billed input is never less than two thirds of the output, rounded up.
+  "bytedance/seedance-2.5-flash/text-to-video": [
+    ...([
+      ["480p", 5, 0.6],
+      ["720p", 5, 1.2],
+      ["1080p", 5, 3],
+      ["4k", 5, 6],
+      ["480p", 10, 1.2],
+      ["720p", 10, 2.4],
+      ["480p", 30, 3.6],
+      ["4k", 30, 36],
+    ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration, reference_videos: [] }, usd })),
+    ...([
+      ["480p", 5, [5], 0.75],
+      ["480p", 5, [10], 1.125],
+      ["720p", 5, [5], 1.5],
+      ["720p", 5, [10], 2.25],
+      ["1080p", 5, [5], 3.75],
+      ["1080p", 5, [10], 5.625],
+      ["4k", 5, [5], 7.5],
+      ["4k", 5, [10], 11.25],
+      ["480p", 5, [1], 0.675],
+      ["480p", 5, [7.2], 0.975],
+      ["480p", 5, [20, 20], 2.625],
+    ] as const).map(([resolution, duration, clips, usd]) => ({
+      input: { resolution, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
+      usd,
+    })),
+    // Reference images and audio cost nothing.
+    { input: { resolution: "480p", duration: 5, reference_images: urls(1), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 0.6 },
+  ],
+  "bytedance/seedance-2.5-flash/image-to-video": ([
+    ["480p", 5, 0.6],
+    ["720p", 5, 1.2],
+    ["1080p", 5, 3],
+    ["4k", 5, 6],
+    ["480p", 10, 1.2],
+    ["720p", 30, 7.2],
+  ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration }, usd })),
   // A driving video under 4 seconds bills 4 and one over 30 bills 30.
   "bytedance/seedance-2.5-flash/motion-control": [
     { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.5 },

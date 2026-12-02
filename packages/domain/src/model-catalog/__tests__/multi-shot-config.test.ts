@@ -23,6 +23,7 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["gemini-omni-1.1-flash-text-to-video", ["t2v"]],
   ["wan-3.0-text-to-video", ["t2v"]],
   ["seedance-2.5-text-to-video", ["t2v", "ref"]],
+  ["seedance-2.5-flash-text-to-video", ["t2v", "ref"]],
   ["minimax-h3-text-to-video", ["t2v"]],
   ["kling-v4.0-text-to-video", ["t2v"]],
   ["seedance-2.0-fast-text-to-video", ["t2v", "ref"]],
@@ -30,6 +31,7 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["minimax-h3-image-to-video", ["i2v"]],
   ["wan-3.0-image-to-video", ["i2v"]],
   ["seedance-2.5-image-to-video", ["i2v"]],
+  ["seedance-2.5-flash-image-to-video", ["i2v"]],
   ["kling-v4.0-image-to-video", ["i2v"]],
   ["seedance-2.0-fast-image-to-video", ["i2v"]],
   ["minimax-h3-reference-to-video", ["ref"]],
@@ -146,6 +148,13 @@ describe("Seedance 2.0 Fast in reference to video", () => {
   });
 });
 
+describe("Seedance 2.5 Flash in text and reference to video", () => {
+  it("serves both modes and needs any one source in reference to video, as Seedance 2.5 does", () => {
+    expect(modesOf(videoEntry("seedance-2.5-flash-text-to-video")).sort()).toEqual(["ref", "t2v"]);
+    expect(videoEntry("seedance-2.5-flash-text-to-video").source_groups).toEqual([{ mode: "ref", any_of: ["images", "videos", "audios", "style_images"] }]);
+  });
+});
+
 describe("the model each mode opens on", () => {
   // The panel opens a mode on the first model the catalog lists for it, so an
   // entry placed ahead of these would change what every user sees.
@@ -161,7 +170,7 @@ describe("the model each mode opens on", () => {
 
   it("lists the Seedance models last in reference to video", () => {
     const ref = getFullModelConfig("video").models.filter((m) => modesOf(m).includes("ref")).map((m) => m.name);
-    expect(ref.slice(-2)).toEqual(["seedance-2.5-text-to-video", "seedance-2.0-fast-text-to-video"]);
+    expect(ref.slice(-3)).toEqual(["seedance-2.5-text-to-video", "seedance-2.5-flash-text-to-video", "seedance-2.0-fast-text-to-video"]);
   });
 });
 
