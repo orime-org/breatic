@@ -20,7 +20,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { commentBodyText } from '@web/lib/comment-body-text';
 import { cn } from '@web/lib/utils';
 import type { DraftAnchor } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
-import { formatAnnotationTime, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
+import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
 
@@ -90,6 +90,8 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
 interface MediaAnnotationListProps {
   /** The threads on the picture shown now, in order, resolved ones included. */
   listed: readonly ListedMediaAnnotation<ThreadData>[];
+  /** Those the filter shows. */
+  shown: readonly ListedMediaAnnotation<ThreadData>[];
   /** Each listed thread's number. */
   labels: ReadonlyMap<string, string>;
   hideResolved: boolean;
@@ -121,10 +123,9 @@ interface MediaAnnotationListProps {
  * @returns The side.
  */
 export const MediaAnnotationList = React.memo(function MediaAnnotationList(props: MediaAnnotationListProps): React.JSX.Element {
-  const { listed, labels, hideResolved, onHideResolved, selectedId, onSelect, store, myRole, viewerId, canWrite, timed, draft } = props;
+  const { listed, shown, labels, hideResolved, onHideResolved, selectedId, onSelect, store, myRole, viewerId, canWrite, timed, draft } = props;
   const t = useTranslation();
-  const shown = hideResolved ? listed.filter((item) => !item.thread.resolved) : listed;
-  const openCount = listed.filter((item) => !item.thread.resolved).length;
+  const openCount = React.useMemo(() => openOnly(listed).length, [listed]);
   const authorIds = React.useMemo(() => listed.map((item) => item.thread.comments[0]?.userId ?? '').filter(Boolean), [listed]);
   const profiles = useUserProfiles(authorIds);
   const selected = listed.find((item) => item.id === selectedId);

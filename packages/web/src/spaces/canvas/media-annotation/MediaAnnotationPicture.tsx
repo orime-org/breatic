@@ -31,8 +31,10 @@ export type PictureTool = 'pin' | 'draw' | null;
 interface MediaAnnotationPictureProps {
   /** The pins shown now. */
   pins: readonly PicturePin[];
-  /** The drawings shown now. */
+  /** The drawings shown now, apart from the selected thread's. */
   marks: readonly MarkObject[];
+  /** The selected thread's drawings, drawn over the others, which fade while a thread is selected. */
+  selectedMarks: readonly MarkObject[];
   selectedId: string | null;
   onSelect: (threadId: string) => void;
   /** The pin of the annotation being written. */
@@ -72,9 +74,10 @@ function useBoxSize(el: HTMLElement | null): { width: number; height: number } |
  * @param root0.box - The picture's drawn size.
  * @param root0.box.width - Its width.
  * @param root0.box.height - Its height.
+ * @param root0.faded - Whether it gives way to a selected thread's drawings.
  * @returns The layer.
  */
-function MarkPreview({ marks, box }: { marks: readonly MarkObject[]; box: { width: number; height: number } }): React.JSX.Element {
+function MarkPreview({ marks, box, faded }: { marks: readonly MarkObject[]; box: { width: number; height: number }; faded: boolean }): React.JSX.Element {
   const host = React.useRef<HTMLCanvasElement>(null);
   React.useEffect(() => {
     const el = host.current;
@@ -100,7 +103,7 @@ function MarkPreview({ marks, box }: { marks: readonly MarkObject[]; box: { widt
       dispose();
     };
   }, [marks, box]);
-  return <canvas ref={host} data-testid='media-annotation-marks' className='pointer-events-none absolute inset-0' />;
+  return <canvas ref={host} data-testid='media-annotation-marks' className={cn('pointer-events-none absolute inset-0', faded && 'opacity-40')} />;
 }
 
 /**
@@ -170,7 +173,7 @@ function DrawSurface({ store, box, active }: { store: StoreApi<MarkStoreState>; 
  * @returns The layer.
  */
 export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture(props: MediaAnnotationPictureProps): React.JSX.Element {
-  const { pins, marks, selectedId, onSelect, draftPin, tool, onPin, drawing } = props;
+  const { pins, marks, selectedMarks, selectedId, onSelect, draftPin, tool, onPin, drawing } = props;
   const [el, setEl] = React.useState<HTMLDivElement | null>(null);
   const box = useBoxSize(el);
   /**
@@ -188,7 +191,8 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
   };
   return (
     <div ref={setEl} data-testid='media-annotation-picture' className='absolute inset-0'>
-      {box !== null && marks.length > 0 ? <MarkPreview marks={marks} box={box} /> : null}
+      {box !== null && marks.length > 0 ? <MarkPreview marks={marks} box={box} faded={selectedId !== null} /> : null}
+      {box !== null && selectedMarks.length > 0 ? <MarkPreview marks={selectedMarks} box={box} faded={false} /> : null}
       {box !== null && drawing !== null ? <DrawSurface store={drawing} box={box} active={tool === 'draw'} /> : null}
       {/* Only a pin press is taken here; with no tool the picture passes presses to the player under it. */}
       {tool === 'pin' ? <div data-testid='media-annotation-pin-target' className='pointer-events-auto absolute inset-0 cursor-crosshair' onPointerDown={pinAt} /> : null}

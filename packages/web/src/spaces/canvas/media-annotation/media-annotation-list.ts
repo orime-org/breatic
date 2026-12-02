@@ -26,13 +26,12 @@ export interface ListOptions {
   readonly kind: MediaAnnotationNodeType;
   /** The node's `content` now; undefined while it has no picture. */
   readonly content: string | undefined;
-  readonly hideResolved: boolean;
 }
 
 /**
  * The threads the dialog lists, in its order.
  * @param threads - Every thread on the node.
- * @param options - The node's kind and picture, and the resolved filter.
+ * @param options - The node's kind and picture.
  * @returns The live threads on the current picture: whole-media notes, then by start time, then by when they were written.
  * @throws {never} Never.
  */
@@ -41,7 +40,6 @@ export function listMediaAnnotations<T extends MediaAnnotationThread>(threads: r
   const listed: ListedMediaAnnotation<T>[] = [];
   for (const thread of threads) {
     if (thread.deletedAt !== undefined) continue;
-    if (options.hideResolved && thread.resolved) continue;
     const anchor = readMediaAnnotationAnchor(thread.metadata, options.kind);
     if (anchor === null || anchor.media !== options.content) continue;
     listed.push({ id: thread.id, anchor, thread });
@@ -49,6 +47,16 @@ export function listMediaAnnotations<T extends MediaAnnotationThread>(threads: r
   return listed.sort(
     (a, b) => startOf(a.anchor) - startOf(b.anchor) || a.thread.createdAt.getTime() - b.thread.createdAt.getTime(),
   );
+}
+
+/**
+ * The listed threads not yet resolved, which is all the dialog shows while resolved ones are hidden.
+ * @param listed - The listed threads.
+ * @returns Those not resolved, in the same order.
+ * @throws {never} Never.
+ */
+export function openOnly<T extends MediaAnnotationThread>(listed: readonly ListedMediaAnnotation<T>[]): ListedMediaAnnotation<T>[] {
+  return listed.filter((item) => !item.thread.resolved);
 }
 
 /**

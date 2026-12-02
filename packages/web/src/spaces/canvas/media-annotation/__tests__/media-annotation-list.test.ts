@@ -10,6 +10,7 @@ import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import {
   formatAnnotationTime,
   listMediaAnnotations,
+  openOnly,
   nudgeStep,
   showsOnPicture,
   snapToFrame,
@@ -40,18 +41,18 @@ function thread(id: string, anchor: Partial<MediaAnnotationAnchor>, extra: Parti
 describe('listMediaAnnotations', () => {
   it('lists only the threads written on the picture the node shows now', () => {
     const threads = [thread('t1', {}), thread('t2', { media: V2 }), thread('t3', { time: { start: 2, end: 2 } })];
-    expect(listMediaAnnotations(threads, { kind: 'video', content: V1, hideResolved: false }).map((t) => t.id)).toEqual(['t1', 't3']);
-    expect(listMediaAnnotations(threads, { kind: 'video', content: V2, hideResolved: false }).map((t) => t.id)).toEqual(['t2']);
+    expect(listMediaAnnotations(threads, { kind: 'video', content: V1 }).map((t) => t.id)).toEqual(['t1', 't3']);
+    expect(listMediaAnnotations(threads, { kind: 'video', content: V2 }).map((t) => t.id)).toEqual(['t2']);
   });
 
   it('brings the old picture threads back when the old picture comes back, any number of times', () => {
     const threads = [thread('t1', {}), thread('t2', { media: V2 })];
-    const seen = [V1, V2, V1, V2, V1].map((content) => listMediaAnnotations(threads, { kind: 'video', content, hideResolved: false }).map((t) => t.id));
+    const seen = [V1, V2, V1, V2, V1].map((content) => listMediaAnnotations(threads, { kind: 'video', content }).map((t) => t.id));
     expect(seen).toEqual([['t1'], ['t2'], ['t1'], ['t2'], ['t1']]);
   });
 
   it('lists nothing while the node has no picture', () => {
-    expect(listMediaAnnotations([thread('t1', {})], { kind: 'image', content: undefined, hideResolved: false })).toEqual([]);
+    expect(listMediaAnnotations([thread('t1', {})], { kind: 'image', content: undefined })).toEqual([]);
   });
 
   it('puts whole-media notes first, then by start time, then by when they were written', () => {
@@ -61,10 +62,10 @@ describe('listMediaAnnotations', () => {
       thread('t1', {}),
       thread('t3', { time: { start: 3, end: 3 } }),
     ];
-    expect(listMediaAnnotations(threads, { kind: 'video', content: V1, hideResolved: false }).map((t) => t.id)).toEqual(['t1', 't2', 't3', 't4']);
+    expect(listMediaAnnotations(threads, { kind: 'video', content: V1 }).map((t) => t.id)).toEqual(['t1', 't2', 't3', 't4']);
   });
 
-  it('hides resolved threads on request and always drops deleted ones and unreadable anchors', () => {
+  it('keeps resolved threads and drops deleted ones and unreadable anchors', () => {
     const threads = [
       thread('t1', {}, { resolved: true }),
       thread('t2', {}, { deletedAt: new Date(5) }),
@@ -73,8 +74,8 @@ describe('listMediaAnnotations', () => {
       thread('t5', {}),
     ];
     // t4 is a video pin with no frame: not a valid video anchor.
-    expect(listMediaAnnotations(threads, { kind: 'video', content: V1, hideResolved: false }).map((t) => t.id)).toEqual(['t1', 't5']);
-    expect(listMediaAnnotations(threads, { kind: 'video', content: V1, hideResolved: true }).map((t) => t.id)).toEqual(['t5']);
+    expect(listMediaAnnotations(threads, { kind: 'video', content: V1 }).map((t) => t.id)).toEqual(['t1', 't5']);
+    expect(openOnly(listMediaAnnotations(threads, { kind: 'video', content: V1 })).map((t) => t.id)).toEqual(['t5']);
   });
 });
 

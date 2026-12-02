@@ -28,7 +28,7 @@ import {
   type MediaAnnotationDraftEvent,
 } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
 import { MediaAnnotationList, timeLabel } from '@web/spaces/canvas/media-annotation/MediaAnnotationList';
-import { listMediaAnnotations, nudgeStep, showsOnPicture, snapToFrame, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
+import { listMediaAnnotations, nudgeStep, openOnly, showsOnPicture, snapToFrame, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { MediaAnnotationPicture, type PicturePin, type PictureTool } from '@web/spaces/canvas/media-annotation/MediaAnnotationPicture';
 import { mediaAnnotationStore } from '@web/spaces/canvas/media-annotation/media-annotation-store';
 import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
@@ -130,9 +130,11 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const store = React.useMemo(() => mediaAnnotationStore({ doc, nodeId: node.id, readWho }), [doc, node.id, readWho]);
   const canWrite = !readOnly && store !== null && content !== undefined;
   const threads = useThreads(store);
-  const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content, hideResolved: false }), [threads, kind, content]);
+  const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
   const labels = React.useMemo(() => new Map(listed.map((item, index) => [item.id, String(index + 1)])), [listed]);
   const [hideResolved, setHideResolved] = React.useState(false);
+  // What the filter shows, on the list, the picture and the strip alike; numbers stay those of the whole list.
+  const shown = React.useMemo(() => (hideResolved ? openOnly(listed) : listed), [hideResolved, listed]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [tool, setTool] = React.useState<PictureTool>(null);
   const drawing = React.useMemo(() => createMarkStore(), []);
@@ -367,7 +369,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
               <Stage
                 facts={facts}
                 projectId={projectId}
-                listed={listed}
+                listed={shown}
                 labels={labels}
                 selectedId={selectedId}
                 onSelect={select}
@@ -405,13 +407,14 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   onDragRange={canWrite ? onDragRange : undefined}
                   rangeStep={nudgeStep(kind === 'video' ? 'video' : 'audio', fps)}
                 >
-                  <TimeMarks listed={listed} labels={labels} duration={facts.duration} selectedId={selectedId} onSelect={select} />
+                  <TimeMarks listed={shown} labels={labels} duration={facts.duration} selectedId={selectedId} onSelect={select} />
                 </PlaybackStrip>
               </div>
             ) : null}
           </div>
           <MediaAnnotationList
             listed={listed}
+            shown={shown}
             labels={labels}
             hideResolved={hideResolved}
             onHideResolved={setHideResolved}
@@ -523,11 +526,33 @@ function Stage(props: StageProps): React.JSX.Element {
   const t = useTranslation();
   // While playing, the picture follows the presented frame without re-rendering the dialog.
   const shownTime = useShownTime(transport.liveClock, transport.playhead) ?? transport.playhead;
-  const onPicture = listed.filter((item) => showsOnPicture(item.anchor, { kind: facts.kind, playhead: shownTime, fps, selected: item.id === selectedId }));
-  const pins: PicturePin[] = onPicture.flatMap((item) => (item.anchor.pin === null ? [] : [{ id: item.id, label: labels.get(item.id) ?? '', ...item.anchor.pin }]));
-  const marks = onPicture.flatMap((item) => item.anchor.marks);
+  // Which threads are on the picture changes only at their frames, while the playhead moves every frame: the layers
+  // are rebuilt only when that set does.
+  const onPictureKey = listed
+    .filter((item) => showsOnPicture(item.anchor, { kind: facts.kind, playhead: shownTime, fps, selected: item.id === selectedId }))
+    .map((item) => item.id)
+    .join(' ');
+  const layers = React.useMemo(() => {
+    const ids = new Set(onPictureKey.split(' '));
+    const onPicture = listed.filter((item) => ids.has(item.id));
+    return {
+      pins: onPicture.flatMap((item): PicturePin[] => (item.anchor.pin === null ? [] : [{ id: item.id, label: labels.get(item.id) ?? '', ...item.anchor.pin }])),
+      marks: onPicture.filter((item) => item.id !== selectedId).flatMap((item) => item.anchor.marks),
+      selectedMarks: onPicture.find((item) => item.id === selectedId)?.anchor.marks ?? [],
+    };
+  }, [onPictureKey, listed, labels, selectedId]);
   const overlay = (
-    <MediaAnnotationPicture pins={pins} marks={marks} selectedId={selectedId} onSelect={onSelect} draftPin={draft?.anchor.pin ?? null} tool={tool} onPin={onPin} drawing={drawing} />
+    <MediaAnnotationPicture
+      pins={layers.pins}
+      marks={layers.marks}
+      selectedMarks={layers.selectedMarks}
+      selectedId={selectedId}
+      onSelect={onSelect}
+      draftPin={draft?.anchor.pin ?? null}
+      tool={tool}
+      onPin={onPin}
+      drawing={drawing}
+    />
   );
   if (facts.content === undefined) return <p className='text-sm text-muted-foreground'>{t('canvas.mediaAnnotation.none')}</p>;
   if (facts.kind === 'audio') {
