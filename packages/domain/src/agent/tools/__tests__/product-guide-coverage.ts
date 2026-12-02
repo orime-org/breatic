@@ -1844,6 +1844,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.ai.selectionTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.document.comment.closeRail": { excluded: REASONS.SCREEN_READER, look: /and an X that closes it/ },
   "spaces.document.comment.deleteReply": { excluded: REASONS.SCREEN_READER, look: /each later reply has a small X/ },
+  "spaces.document.comment.edit": { excluded: REASONS.SCREEN_READER, look: /own words carry a small pencil/ },
   // inner#2142: the rail, the extract panel, setting cards and the style settings.
   "spaces.document.extract.read": { described: /read the whole document with AI/ },
   "spaces.document.extract.close": { excluded: REASONS.SCREEN_READER, look: /An X at the top right of the extract panel/ },

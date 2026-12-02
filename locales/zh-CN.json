@@ -3914,7 +3914,8 @@
         "resolve": "解决",
         "reopen": "重新打开",
         "deleteThread": "删除",
-        "deleteReply": "删除这条回复"
+        "deleteReply": "删除这条回复",
+        "edit": "编辑这条评论"
       },
       "schemaOutdated": {
         "headline": "Document 编辑器已更新",

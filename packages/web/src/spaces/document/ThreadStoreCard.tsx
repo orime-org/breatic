@@ -28,6 +28,8 @@ export interface ThreadStoreCardProps {
   onDraft: (threadId: string, body: string) => void;
   /** What a failed write says. */
   failedMessage: string;
+  /** Whether authors may rewrite their own comments here. */
+  editable?: boolean;
 }
 
 /**
@@ -43,10 +45,11 @@ export interface ThreadStoreCardProps {
  * @param props.draft - Its unsent reply.
  * @param props.onDraft - Keeps its unsent reply.
  * @param props.failedMessage - What a failed write says.
+ * @param props.editable - Whether authors may rewrite their own comments here.
  * @returns The card.
  * @throws {never} Never.
  */
-export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage }: ThreadStoreCardProps): React.JSX.Element {
+export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage, editable = false }: ThreadStoreCardProps): React.JSX.Element {
   const authorIds = React.useMemo(() => thread.comments.map((comment) => comment.userId), [thread.comments]);
   const profiles = useUserProfiles(authorIds);
   const card = React.useMemo((): CommentCardView => ({
@@ -86,6 +89,11 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
   const onReopen = React.useCallback((threadId: string): void => { void run(() => store.unresolveThread({ threadId })); }, [run, store]);
   const onDelete = React.useCallback((threadId: string): void => { void run(() => store.deleteThread({ threadId })); }, [run, store]);
   const onDeleteReply = React.useCallback((threadId: string, commentId: string): void => { void run(() => store.deleteComment({ threadId, commentId })); }, [run, store]);
+  const onEdit = React.useCallback(
+    (threadId: string, commentId: string, body: string): Promise<boolean> => run(() => store.updateComment({ threadId, commentId, comment: { body: asCommentBody(body) } })),
+    [run, store],
+  );
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
-    onReply={onReply} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply} />;
+    onReply={onReply} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
+    onEdit={editable ? onEdit : undefined} />;
 }

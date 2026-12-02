@@ -3914,7 +3914,8 @@
         "resolve": "解決",
         "reopen": "重新開啟",
         "deleteThread": "刪除",
-        "deleteReply": "刪除這條回覆"
+        "deleteReply": "刪除這條回覆",
+        "edit": "編輯這條評論"
       },
       "schemaOutdated": {
         "headline": "Document 編輯器已更新",

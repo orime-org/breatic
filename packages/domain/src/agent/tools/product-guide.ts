@@ -841,7 +841,7 @@ export function renderProductGuide(): string {
       "filmstrip under it and a sound has its waveform; each note with a time shows on that strip as a mark, a " +
       "range as a band. Pressing a note in the list, on the strip or its numbered pin selects it: the player " +
       "pauses and goes to its time, and its card opens under it in the list, where it can be replied to, resolved, " +
-      "reopened or deleted. Anyone but a viewer writes in the box at the bottom of the list, " +
+      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Anyone but a viewer writes in the box at the bottom of the list, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
       "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +

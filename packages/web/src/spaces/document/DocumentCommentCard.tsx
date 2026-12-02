@@ -38,7 +38,7 @@
  * work one is already the press that opens the thread.
  */
 
-import { X } from 'lucide-react';
+import { Pencil, X } from 'lucide-react';
 import * as React from 'react';
 
 import type { ProjectRole } from '@breatic/shared';
@@ -47,6 +47,7 @@ import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatRelativeTime } from '@web/lib/format-relative-time';
+import { cn } from '@web/lib/utils';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import {
   annotationRights,
@@ -175,6 +176,8 @@ interface DocumentCommentCardProps {
   onDelete: (threadId: string) => void;
   /** Withdraws one reply. */
   onDeleteReply: (threadId: string, commentId: string) => void;
+  /** Rewrites one comment, on cards that offer it to its author. Returns false when it did not land. */
+  onEdit?: (threadId: string, commentId: string, body: string) => Promise<boolean>;
 }
 
 /**
@@ -200,10 +203,14 @@ interface EntryProps {
   entry: CommentEntryView;
   /** Whether this user may withdraw it. */
   canDelete: boolean;
+  /** Whether this user may rewrite it. */
+  canEdit: boolean;
   /** Whether to cut it to three lines, which every unread card does. */
   shortened: boolean;
   /** Withdraws it. */
   onDelete: () => void;
+  /** Rewrites it; false when it did not land. */
+  onEdit: (body: string) => Promise<boolean>;
 }
 
 /**
@@ -211,18 +218,32 @@ interface EntryProps {
  * @param root0 - See {@link EntryProps}.
  * @param root0.entry - The comment to draw.
  * @param root0.canDelete - Whether this user may withdraw it.
+ * @param root0.canEdit - Whether this user may rewrite it.
  * @param root0.shortened - Whether to cut it to three lines.
  * @param root0.onDelete - Withdraws it.
+ * @param root0.onEdit - Rewrites it.
  * @returns The entry.
  */
 function Entry({
   entry,
   canDelete,
+  canEdit,
   shortened,
   onDelete,
+  onEdit,
 }: EntryProps): React.JSX.Element {
   const t = useTranslation();
   const author = entry.author ?? t('spaces.document.comment.unknownAuthor');
+  // The words being rewritten, while the box is open.
+  const [editing, setEditing] = React.useState<string | null>(null);
+  /** Send the rewritten words, closing the box once they land. */
+  const save = (): void => {
+    const body = editing?.trim() ?? '';
+    if (body === '') return;
+    void onEdit(body).then((landed) => {
+      if (landed) setEditing(null);
+    });
+  };
   return (
     <div className='mb-2 flex gap-2 last:mb-0' data-testid='doc-comment-entry'>
       <StudioAvatar
@@ -246,11 +267,23 @@ function Entry({
           >
             {formatRelativeTime(entry.createdAt.getTime(), t)}
           </time>
+          {canEdit && editing === null && (
+            <Button
+              variant='chrome-ghost'
+              size='icon'
+              className='ml-auto size-4.5'
+              aria-label={t('spaces.document.comment.edit')}
+              data-testid='doc-comment-edit'
+              onClick={() => setEditing(entry.body)}
+            >
+              <Pencil className='h-3 w-3' />
+            </Button>
+          )}
           {canDelete && (
             <Button
               variant='chrome-ghost'
               size='icon'
-              className='ml-auto size-4.5 hover-enabled:text-status-error-foreground'
+              className={cn('size-4.5 hover-enabled:text-status-error-foreground', !(canEdit && editing === null) && 'ml-auto')}
               aria-label={t('spaces.document.comment.deleteReply')}
               data-testid='doc-comment-delete-reply'
               onClick={onDelete}
@@ -259,13 +292,27 @@ function Entry({
             </Button>
           )}
         </div>
-        <div
-          className={`mt-0.5 whitespace-pre-wrap break-words text-sm ${
-          shortened ? FOLDED_LINE_CLAMP : ''
-        }`}
-        >
-          {entry.body}
-        </div>
+        {editing === null ? (
+          <div
+            className={`mt-0.5 whitespace-pre-wrap break-words text-sm ${
+            shortened ? FOLDED_LINE_CLAMP : ''
+          }`}
+          >
+            {entry.body}
+          </div>
+        ) : (
+          <DocumentCommentWriteBox
+            name='edit'
+            className='mt-1'
+            value={editing}
+            placeholder={t('spaces.document.comment.placeholder')}
+            onChange={setEditing}
+            onSave={save}
+            onCancel={() => setEditing(null)}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- a box the user just opened with the pencil; they expect to type immediately
+            autoFocus
+          />
+        )}
       </div>
     </div>
   );
@@ -286,6 +333,7 @@ function Entry({
  * @param root0.onReopen - Brings it back.
  * @param root0.onDelete - Withdraws the thread.
  * @param root0.onDeleteReply - Withdraws one reply.
+ * @param root0.onEdit - Rewrites one comment, where the card offers it.
  * @returns The card.
  */
 export const DocumentCommentCard = React.memo(function DocumentCommentCard({
@@ -301,6 +349,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
   onReopen,
   onDelete,
   onDeleteReply,
+  onEdit,
 }: DocumentCommentCardProps): React.JSX.Element {
   const t = useTranslation();
   const reply = draft;
@@ -366,10 +415,12 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
                 authorId: entry.authorId,
               }).canDelete
             }
+            canEdit={reading && onEdit !== undefined && annotationRights({ role: myRole, viewerId, authorId: entry.authorId }).canEdit}
             shortened={shortened}
             onDelete={() => {
               onDeleteReply(card.id, entry.id);
             }}
+            onEdit={(body) => onEdit?.(card.id, entry.id, body) ?? Promise.resolve(false)}
           />
           {/* Between the first comment and the most recent one, which is
               where what is being held back sits. */}

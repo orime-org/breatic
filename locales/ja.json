@@ -3914,7 +3914,8 @@
         "resolve": "解決",
         "reopen": "再開",
         "deleteThread": "削除",
-        "deleteReply": "この返信を削除"
+        "deleteReply": "この返信を削除",
+        "edit": "このコメントを編集"
       },
       "schemaOutdated": {
         "headline": "Document エディターが更新されました",

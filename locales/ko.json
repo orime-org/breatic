@@ -3914,7 +3914,8 @@
         "resolve": "해결",
         "reopen": "다시 열기",
         "deleteThread": "삭제",
-        "deleteReply": "이 답글 삭제"
+        "deleteReply": "이 답글 삭제",
+        "edit": "이 댓글 수정"
       },
       "schemaOutdated": {
         "headline": "Document 편집기가 업데이트되었습니다",

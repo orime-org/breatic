@@ -172,6 +172,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                     draft={replies.get(selected.id) ?? ''}
                     onDraft={onDraftReply}
                     failedMessage={t('canvas.mediaAnnotation.failed')}
+                    editable
                   />
                 </div>
               ) : null}

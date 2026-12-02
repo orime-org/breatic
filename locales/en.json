@@ -3914,7 +3914,8 @@
         "resolve": "Resolve",
         "reopen": "Reopen",
         "deleteThread": "Delete",
-        "deleteReply": "Delete this reply"
+        "deleteReply": "Delete this reply",
+        "edit": "Edit this comment"
       },
       "schemaOutdated": {
         "headline": "Document editor updated",
