@@ -48,7 +48,6 @@ const TOOL_ICONS: Readonly<Record<MarkTool, LucideIcon>> = {
 export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): React.JSX.Element {
   const t = useTranslation();
   const mark = useStore(store, (s) => s.mark);
-  const exporting = useStore(store, (s) => s.holding);
   const onSize = React.useCallback(
     (partial: Record<string, number>): void => {
       if (partial.size !== undefined) store.getState().setMarkSize(partial.size);
@@ -81,7 +80,6 @@ export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): Re
                 data-testid={`mini-tool-mark-${id}`}
                 aria-label={t(`canvas.miniTool.mark.${id}`)}
                 aria-pressed={mark.tool === id}
-                disabled={exporting}
                 onFocusCapture={suppressTooltipFocusOpen}
                 onClick={leavingEdit(() => store.getState().setMarkTool(id))}
                 className={ICON_BUTTON}
@@ -106,7 +104,7 @@ export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): Re
               size={null}
               data-testid={`mini-tool-mark-${id}`}
               aria-label={t(`canvas.miniTool.draw.${id}`)}
-              disabled={!can || exporting}
+              disabled={!can}
               onFocusCapture={suppressTooltipFocusOpen}
               onClick={leavingEdit(act)}
               className={ICON_BUTTON}
@@ -127,7 +125,6 @@ export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): Re
         onChange={onSize}
         testIdPrefix='mini-tool-mark'
         className={undefined}
-        disabled={exporting}
       />
       <div className='flex items-center justify-between'>
         <span data-testid='mini-tool-mark-color-label' className='text-xs font-medium text-muted-foreground'>
@@ -143,7 +140,6 @@ export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): Re
               data-testid={`mini-tool-mark-ink-${ink}`}
               aria-label={ink}
               aria-pressed={mark.color === ink}
-              disabled={exporting}
               onClick={() => store.getState().setMarkColor(ink)}
               className={SWATCH}
             >

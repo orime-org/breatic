@@ -10,7 +10,6 @@
 import type { ThreadData } from '@blocknote/core/comments';
 import { Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
-import { useStore } from 'zustand';
 import type { MediaAnnotationNodeType, ProjectRole } from '@breatic/shared';
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
@@ -340,7 +339,6 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   };
 
   const listDraft = draft.status === 'idle' ? null : { anchor: draft.anchor, text: draft.text, sending: draft.status === 'sending' };
-  const holding = useStore(drawing, (s) => s.holding);
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent fullScreen data-testid='media-annotation-dialog' aria-describedby={undefined} onKeyDown={onKeyDown}>
@@ -352,11 +350,11 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
             {canWrite && kind !== 'audio' ? (
               <div data-testid='media-annotation-tools' className='flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2'>
                 <div className='flex items-center gap-1'>
-                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'} disabled={holding || !pictureReady}
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'} disabled={!pictureReady}
                     onClick={() => setTool((held) => (held === 'pin' ? null : 'pin'))}>
                     {t('canvas.mediaAnnotation.pin')}
                   </Button>
-                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'} disabled={holding || !pictureReady}
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'} disabled={!pictureReady}
                     onClick={() => setTool((held) => (held === 'draw' ? null : 'draw'))}>
                     <Pencil className='mr-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.draw')}

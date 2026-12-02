@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
-import { createMarkStore, deleteMarkSelection, markCanClear, markCanRedo, markCanUndo, markEmpty, stepMarkHistory, steppedMarkSize, type MarkObject } from '@web/stores/mark-draft';
+import { createMarkStore, deleteMarkSelection, markCanClear, markCanRedo, markCanUndo, markEmpty, stepMarkHistory, type MarkObject } from '@web/stores/mark-draft';
 
 const A: MarkObject = { id: 'a', kind: 'rect', color: INK[0], size: 5, x: 0.1, y: 0.1, w: 0.3, h: 0.2 };
 const B: MarkObject = { id: 'b', kind: 'line', color: INK[1], size: 5, x1: 0.2, y1: 0.2, x2: 0.6, y2: 0.4 };
@@ -305,49 +305,6 @@ describe('redo as leaving the text edit would leave it', () => {
   });
 });
 
-describe('steppedMarkSize', () => {
-  const big: MarkObject = { id: 'b', kind: 'text', color: INK[0], size: 40.5, x: 0.1, y: 0.1, text: 'big' };
-  const small: MarkObject = { ...big, id: 's', size: 0.5 };
-
-  it('steps from the selected object\'s own size, never against the key', () => {
-    const store = withMark();
-    store.getState().commitMark([big, small]);
-    store.getState().selectMark('b');
-    expect(steppedMarkSize(mark(store), 1)).toBeNull();
-    expect(steppedMarkSize(mark(store), -1)).toBe(BRUSH_SIZE.max);
-    store.getState().selectMark('s');
-    expect(steppedMarkSize(mark(store), -1)).toBeNull();
-    expect(steppedMarkSize(mark(store), 1)).toBe(1.5);
-  });
-
-  // In its edit a text shows the panel's size once that changed; the canvas
-  // writes it back only when the edit ends.
-  it('steps from the size a text shows in its edit', () => {
-    const store = withMark();
-    store.getState().commitMark([{ ...big, size: 5 }]);
-    store.getState().selectMark('b');
-    store.getState().setMarkEditingText('big');
-    store.getState().setMarkSize(20);
-    expect(steppedMarkSize(mark(store), 1)).toBe(20 + BRUSH_SIZE.step);
-  });
-
-  it('steps from a scaled text\'s own size in its edit while the size is untouched', () => {
-    const store = withMark();
-    store.getState().commitMark([big]);
-    store.getState().selectMark('b');
-    store.getState().setMarkEditingText('big');
-    expect(steppedMarkSize(mark(store), 1)).toBeNull();
-    expect(steppedMarkSize(mark(store), -1)).toBe(BRUSH_SIZE.max);
-  });
-
-  it('steps the pen size with nothing selected, holding at the ends', () => {
-    const store = withMark();
-    expect(steppedMarkSize(mark(store), 1)).toBe(BRUSH_SIZE.initial + BRUSH_SIZE.step);
-    store.getState().setMarkSize(BRUSH_SIZE.max);
-    expect(steppedMarkSize(mark(store), 1)).toBeNull();
-  });
-});
-
 // Moved from the markup tool's keyboard routing (inner#2222): the annotation
 // dialog's keys act on its drawing the same way.
 describe('the keyboard on a drawing', () => {
@@ -409,13 +366,4 @@ describe('the keyboard on a drawing', () => {
     expect(mark(store).objects).toEqual([A]);
   });
 
-  it('leaves the delete key and undo alone while the drawing is being written', () => {
-    const store = createMarkStore();
-    store.getState().commitMark([A]);
-    store.getState().selectMark('a');
-    store.getState().setHolding(true);
-    expect(deleteMarkSelection(store.getState())).toBe(false);
-    stepMarkHistory(store.getState(), 'undo');
-    expect(mark(store).objects).toEqual([A]);
-  });
 });

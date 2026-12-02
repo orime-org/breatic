@@ -12,7 +12,7 @@ import { IText, Path, PencilBrush, Point, util } from 'fabric';
 import { MarkCanvasController } from '@web/spaces/canvas/mini-tool/mark-canvas';
 import { markFontPx } from '@web/spaces/canvas/mini-tool/mark-fabric';
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
-import { createMarkStore, markHostOf, steppedMarkSize, type MarkObject } from '@web/stores/mark-draft';
+import { createMarkStore, markHostOf, type MarkObject } from '@web/stores/mark-draft';
 
 const BOX = { width: 400, height: 300 };
 const RECT: MarkObject = { id: 'r', kind: 'rect', color: INK[0], size: 5, x: 0.1, y: 0.1, w: 0.25, h: 0.2 };
@@ -438,17 +438,14 @@ describe('MarkCanvasController', () => {
     expect(mark().objects[0]).toMatchObject({ size: 40.5 });
   });
 
-  // §6.2: the key moves a scaled text back toward the range, in its edit as out of it.
-  it('brings a scaled text into the range with one smaller step in its edit', () => {
+  it('takes a size set in its edit on a text scaled past the range', () => {
     store.getState().commitMark([{ ...TEXT, size: 40.5 }]);
     controller.sync();
     const text = controller.canvas.getObjects()[0] as IText;
     controller.canvas.setActiveObject(text);
     text.enterEditing();
     controller.sync();
-    const smaller = steppedMarkSize(mark(), -1);
-    expect(smaller).toBe(BRUSH_SIZE.max);
-    store.getState().setMarkSize(smaller ?? 0);
+    store.getState().setMarkSize(BRUSH_SIZE.max);
     controller.sync();
     expect(text.fontSize).toBe(markFontPx(BRUSH_SIZE.max, BOX));
     controller.channel.exitEditing();

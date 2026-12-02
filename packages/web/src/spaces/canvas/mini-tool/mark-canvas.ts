@@ -327,9 +327,8 @@ export class MarkCanvasController {
    * @param draft - The draft.
    */
   private applyTool(draft: MarkDraft): void {
-    const exporting = this.host.busy();
-    this.canvas.isDrawingMode = draft.tool === 'pen' && !exporting;
-    this.canvas.skipTargetFind = draft.tool !== 'select' || exporting;
+    this.canvas.isDrawingMode = draft.tool === 'pen';
+    this.canvas.skipTargetFind = draft.tool !== 'select';
     const brush = this.canvas.freeDrawingBrush;
     if (brush !== undefined) {
       brush.color = draft.color;
@@ -392,10 +391,10 @@ export class MarkCanvasController {
   /**
    * Whether a press is one this canvas draws or selects with.
    * @param opt - The pointer event.
-   * @returns True for the left button while nothing is exporting.
+   * @returns True for the left button.
    */
   private usable(opt: PointerInfo): boolean {
-    return this.live() !== null && !this.suppressed && (opt.e.button ?? 0) === 0 && !this.host.busy();
+    return this.live() !== null && !this.suppressed && (opt.e.button ?? 0) === 0;
   }
 
   /**

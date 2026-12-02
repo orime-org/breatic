@@ -248,24 +248,6 @@ export function markCanRedo(draft: MarkDraft): boolean {
 }
 
 /**
- * The size one press of `[` or `]` gives: one step from the selected object's
- * size as it shows, or from the size new objects take with nothing selected, held to the slider's
- * range. A text scaled past either end keeps its size until the key moves it
- * back toward the range.
- * @param draft - The draft.
- * @param step - -1 for smaller, 1 for larger.
- * @returns The new size, or null when the press would not move it the way it asks.
- * @throws {never} Never.
- */
-export function steppedMarkSize(draft: MarkDraft, step: number): number | null {
-  const held = draft.selectedId === null ? undefined : draft.objects.find((object) => object.id === draft.selectedId);
-  const shown = held !== undefined && draft.editingText !== null ? shownInEdit(draft, held) : held;
-  const from = shown?.size ?? draft.size;
-  const next = Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, from + step * BRUSH_SIZE.step));
-  return (next - from) * step > 0 ? next : null;
-}
-
-/**
  * Whether Undo has a step to take back, counting the step leaving the text
  * edit would record.
  * @param draft - The draft.
@@ -280,8 +262,6 @@ export function markCanUndo(draft: MarkDraft): boolean {
 export interface MarkHost {
   /** The draft, or null once it is gone. */
   draft: () => MarkDraft | null;
-  /** Whether presses are held, while what was drawn is being written. */
-  busy: () => boolean;
   setMarkTool: (tool: MarkTool) => void;
   selectMark: (id: string | null) => void;
   /** Write the objects as the canvas holds them, one step when they changed. */
@@ -294,8 +274,6 @@ export interface MarkHost {
 /** One drawing's draft and everything that changes it. */
 export interface MarkStoreState extends Omit<MarkHost, 'draft'> {
   readonly mark: MarkDraft;
-  /** Set while the drawing is being written. */
-  readonly holding: boolean;
   /** How the canvas is told to leave a text edit or drop its selection; null until it is built. */
   readonly channel: MarkChannel | null;
   registerChannel: (channel: MarkChannel | null) => void;
@@ -304,7 +282,6 @@ export interface MarkStoreState extends Omit<MarkHost, 'draft'> {
   undoMark: () => void;
   redoMark: () => void;
   clearMark: () => void;
-  setHolding: (holding: boolean) => void;
   /** Start again from nothing, keeping the tool, colour and size. */
   resetMark: () => void;
 }
@@ -324,10 +301,8 @@ export function createMarkStore(): StoreApi<MarkStoreState> {
     const update = (next: (mark: MarkDraft) => MarkDraft): void => set({ mark: next(get().mark) });
     return {
       mark: EMPTY_MARK,
-      holding: false,
       channel: null,
       registerChannel: (channel) => set({ channel }),
-      busy: () => get().holding,
       setMarkTool: (tool) => update((m) => ({ ...m, tool, selectedId: tool === 'select' ? m.selectedId : null })),
       setMarkColor: (color) => update((m) => restyled(m, { color })),
       setMarkSize: (size) => update((m) => restyled(m, { size })),
@@ -338,7 +313,6 @@ export function createMarkStore(): StoreApi<MarkStoreState> {
       selectMark: (id) => update((m) => selectedMark(m, id)),
       setMarkEditingText: (text) => update((m) => withEditingText(m, text)),
       markEditStyle: () => editStyleOf(get().mark),
-      setHolding: (holding) => set({ holding }),
       resetMark: () => update((m) => ({ ...EMPTY_MARK, tool: m.tool, color: m.color, size: m.size })),
     };
   });
@@ -355,7 +329,6 @@ export function markHostOf(store: StoreApi<MarkStoreState>, live: () => boolean 
   const state = store.getState;
   return {
     draft: () => (live() ? state().mark : null),
-    busy: () => state().busy(),
     setMarkTool: (tool) => state().setMarkTool(tool),
     selectMark: (id) => state().selectMark(id),
     commitMark: (objects) => state().commitMark(objects),
@@ -366,14 +339,12 @@ export function markHostOf(store: StoreApi<MarkStoreState>, live: () => boolean 
 
 /**
  * Undo or redo a drawing from the keyboard: a text being edited is left
- * first, by the usual write-back rules; nothing happens while the drawing is
- * being written.
+ * first, by the usual write-back rules.
  * @param state - The drawing's state.
  * @param action - Undo or redo.
  * @throws {never} Never.
  */
 export function stepMarkHistory(state: MarkStoreState, action: 'undo' | 'redo'): void {
-  if (state.holding) return;
   if (state.mark.editingText !== null) state.channel?.exitEditing();
   if (action === 'undo') state.undoMark();
   else state.redoMark();
@@ -388,7 +359,6 @@ export function stepMarkHistory(state: MarkStoreState, action: 'undo' | 'redo'):
  */
 export function deleteMarkSelection(state: MarkStoreState): boolean {
   const { mark } = state;
-  if (state.holding) return false;
   if (mark.editingText !== null) {
     state.channel?.exitEditing();
     return true;

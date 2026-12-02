@@ -175,7 +175,7 @@ function closure(roots, followDynamic, skip = new Set()) {
 /** three.js, which only the camera-angle sphere's own chunk may carry. */
 const THREE_JS = { label: 'three.js', holds: (src) => /node_modules\/three\//.test(src) };
 
-/** Fabric, which only the picture adjust and markup tools load when their panel opens. */
+/** Fabric, which only the picture adjust tool and media node annotations load when they open. */
 const FABRIC = { label: 'Fabric', holds: (src) => /node_modules\/fabric\//.test(src) };
 
 /**
@@ -251,7 +251,7 @@ const HEAVY = [
   // packages any other reader could pull in on its own.
   // The camera-angle sphere's renderer (inner#830), about 185 kB gzipped.
   THREE_JS,
-  // The picture adjust and markup tools' canvas library (inner#1303).
+  // The canvas library of the picture adjust tool and media node annotations (inner#1303, inner#2222).
   FABRIC,
   {
     label: 'mime sniffing',
