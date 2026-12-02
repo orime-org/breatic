@@ -19,7 +19,7 @@ import { join } from 'node:path';
 
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
-import { startNewConversation } from '../helpers/conversation';
+import { startNewConversation, waitForTurnEnd } from '../helpers/conversation';
 import { answerRuns } from '../helpers/fake-run';
 
 import { openSmokeProject } from '../helpers/project';
@@ -98,9 +98,7 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
 
   const bubbles = page.getByTestId('message-bubble');
   await expect(bubbles).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, {
-    timeout: 200_000,
-  });
+  await waitForTurnEnd(page, 200_000);
 
   const used = await toolsUsed(page);
   expect(used, `the turn proposed a group. Tools used: ${used.join(', ')}`).toContain(
@@ -258,7 +256,7 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const used = await toolsUsed(page);
   expect(used, `the turn proposed a group. Tools used: ${used.join(', ')}`).toContain(
     'propose_canvas_action',
@@ -342,7 +340,7 @@ test('starts a storyboard from its template, and reminds the user of what is the
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const named = await templatesProposed(page);
   expect(named, `the proposal started from the storyboard template. Named: ${named.join(', ')}`).toContain(
     'storyboard-grid-25',
@@ -382,7 +380,7 @@ test('chains a generated character into a template storyboard, a ref @-ing it @n
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const refs = await page.evaluate(async () => {
     // The Agent on screen, the one the rail marks selected (inner#2250).
     const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
@@ -418,7 +416,7 @@ test('writes the proposal prompt in the language the user asked in @needs-model'
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const words = await page.evaluate(async () => {
     // The Agent on screen, the one the rail marks selected (inner#2250).
     const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;

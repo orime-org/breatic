@@ -20,6 +20,8 @@ import { basename, extname } from 'node:path';
 
 import { expect, type Locator, type Page } from 'playwright/test';
 
+import { projectIdOf } from './tab-restore';
+
 /** What the "+" dialog is filled with; every field is left as it opens when not given. */
 export interface NewAgent {
   /** The name typed into the dialog. */
@@ -132,7 +134,41 @@ async function say(page: Page, text: string): Promise<void> {
   await expect(send).toBeEnabled({ timeout: SEND_WAIT_MS });
   await send.click();
   await expect(bubbles).toHaveCount(shown, { timeout: REPLY_BEGIN_WAIT_MS });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: REPLY_END_WAIT_MS });
+  await waitForTurnEnd(page, REPLY_END_WAIT_MS);
+}
+
+/** How long a turn must read as over, at one read a second, before it counts as over. */
+const TURN_OVER_READS = 3;
+
+/**
+ * Wait until the turn of the Agent on screen is over: its stop button is gone
+ * and the server lists it neither as running nor as paused at a read of
+ * Spaces. A turn that reads a Space stops once on screen, the page answers the
+ * read, and the turn goes on in a second part (inner#2258), so the stop button
+ * going away alone does not end it. A few reads in a row bridge the moment
+ * between the answer and the second part starting.
+ * @param page - A page with the Agent column showing.
+ * @param timeout - How long the whole turn may take.
+ */
+export async function waitForTurnEnd(page: Page, timeout: number): Promise<void> {
+  let over = 0;
+  await expect
+    .poll(
+      async () => {
+        const busy =
+          (await page.getByTestId('chat-composer-abort').count()) > 0 ||
+          (await page.evaluate(async (projectId) => {
+            const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') ?? '';
+            const res = await fetch(`/api/v1/chat/agent-status?project_id=${projectId}`, { credentials: 'include' });
+            const data = ((await res.json()) as { data?: { running_ids?: string[]; awaiting_read_ids?: string[] } }).data;
+            return (data?.running_ids ?? []).includes(id) || (data?.awaiting_read_ids ?? []).includes(id);
+          }, projectIdOf(page.url())));
+        over = busy ? 0 : over + 1;
+        return over;
+      },
+      { timeout, intervals: [1_000] },
+    )
+    .toBeGreaterThanOrEqual(TURN_OVER_READS);
 }
 
 /** A part of a stored message, as the conversation endpoint returns it. */
