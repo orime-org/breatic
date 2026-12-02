@@ -58,7 +58,6 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "sync-lipsync-2-pro": ["audio", "video"],
   "sync-lipsync-2": ["audio", "video"],
   "bytedance-latentsync": ["audio", "video"],
-  "latentsync": ["audio", "video"],
   "veed-lipsync": ["audio", "video"],
   "veed-lipsync-v2": ["audio", "video"],
   "pixverse-lipsync": ["audio", "video"],

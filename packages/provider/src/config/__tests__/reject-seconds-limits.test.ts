@@ -62,7 +62,7 @@ describe("seconds limits", () => {
   it("give the lip-sync models only the lengths their vendor pages state", () => {
     const limitsOf = (model: string): unknown[] => modelRejects().filter((r) => r.model === model).map((r) => r.reject.limit);
     const bound = new Set(Object.keys(shipped().media.models));
-    const models = ["sync-lipsync-2-pro", "sync-lipsync-2", "bytedance-latentsync", "latentsync", "veed-lipsync", "veed-lipsync-v2", "pixverse-lipsync", "kling-lipsync", "bytedance-lipsync"];
+    const models = ["sync-lipsync-2-pro", "sync-lipsync-2", "bytedance-latentsync", "veed-lipsync", "veed-lipsync-v2", "pixverse-lipsync", "kling-lipsync", "bytedance-lipsync"];
     expect(models.filter((model) => !bound.has(model)), "lip-sync models with no provider entry").toEqual([]);
     expect(limitsOf("sync-lipsync-3")).toEqual([{ field: "video", measure: "seconds", max: 300 }]);
     expect(limitsOf("sync-lipsync-2-pro")).toEqual([{ field: "audio", measure: "seconds", max: 300 }]);
@@ -74,7 +74,7 @@ describe("seconds limits", () => {
       { field: "video", measure: "seconds", min: 2 },
       { field: "video", measure: "seconds", max: 10 },
     ]));
-    for (const model of ["bytedance-latentsync", "latentsync", "veed-lipsync", "veed-lipsync-v2", "pixverse-lipsync", "bytedance-lipsync"]) {
+    for (const model of ["bytedance-latentsync", "veed-lipsync", "veed-lipsync-v2", "pixverse-lipsync", "bytedance-lipsync"]) {
       expect(limitsOf(model), model).toEqual([]);
     }
   });

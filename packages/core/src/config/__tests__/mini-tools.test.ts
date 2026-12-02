@@ -87,7 +87,6 @@ describe("getMiniToolsConfig", () => {
       { name: "sync-lipsync-2-pro", crop_size: 512 },
       { name: "sync-lipsync-2", crop_size: 512 },
       { name: "bytedance-latentsync", crop_size: 512 },
-      { name: "latentsync", crop_size: 512 },
       { name: "veed-lipsync", crop_size: 512 },
       { name: "veed-lipsync-v2", crop_size: 512 },
       { name: "pixverse-lipsync", crop_size: 512 },

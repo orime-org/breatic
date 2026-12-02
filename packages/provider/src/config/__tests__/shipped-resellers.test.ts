@@ -94,7 +94,6 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "sync-lipsync-2-pro": {},
   "sync-lipsync-2": {},
   "bytedance-latentsync": {},
-  "latentsync": {},
   "veed-lipsync": {},
   "veed-lipsync-v2": {},
   "pixverse-lipsync": {},

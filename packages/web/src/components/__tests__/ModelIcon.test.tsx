@@ -41,7 +41,6 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'inworld',
       'kling',
       'krea',
-      'latentsync',
       'ltx',
       'meta',
       'minimax',

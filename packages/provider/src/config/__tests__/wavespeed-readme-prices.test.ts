@@ -261,18 +261,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { audio: "a", video: "v" }, durations: { audio: [4.2], video: [8] }, usd: 0.15 },
     { input: { audio: "a", video: "v" }, durations: { audio: [700], video: [8] }, usd: 18 },
   ],
-  // wavespeed.ai/models/wavespeed-ai/latentsync: "The whole audio is billed per second", "rounded up to whole seconds",
-  // "The minimum price for audio of 3 s or shorter is $0.03"; "5 s" "$0.05", "10 s" "$0.10", "300 s" "$3.00",
-  // "600 s" "$6.00". The page states no cap.
-  "wavespeed-ai/latentsync": [
-    { input: { audio: "a", video: "v" }, durations: { audio: [2], video: [8] }, usd: 0.03 },
-    { input: { audio: "a", video: "v" }, durations: { audio: [5], video: [8] }, usd: 0.05 },
-    { input: { audio: "a", video: "v" }, durations: { audio: [10], video: [8] }, usd: 0.1 },
-    { input: { audio: "a", video: "v" }, durations: { audio: [300], video: [8] }, usd: 3 },
-    { input: { audio: "a", video: "v" }, durations: { audio: [600], video: [8] }, usd: 6 },
-    // (derived) 4.2 s rounded up to 5 s.
-    { input: { audio: "a", video: "v" }, durations: { audio: [4.2], video: [8] }, usd: 0.05 },
-  ],
   // wavespeed.ai/models/veed/lipsync: "charged per second", "Audio duration is rounded up to whole seconds", "The minimum
   // billed duration is 3 seconds", "The maximum billed duration is 600 seconds"; "3 seconds or less (minimum charge) |
   // $0.09", "5 seconds | $0.15", "60 seconds | $1.80", "5 minutes (300 seconds) | $9.00", "10 minutes (600 seconds,

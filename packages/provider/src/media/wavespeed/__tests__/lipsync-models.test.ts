@@ -19,7 +19,6 @@ const MODELS: readonly (readonly [string, string])[] = [
   ["sync-lipsync-2-pro", "sync/lipsync-2-pro"],
   ["sync-lipsync-2", "sync/lipsync-2"],
   ["bytedance-latentsync", "bytedance/latentsync"],
-  ["latentsync", "wavespeed-ai/latentsync"],
   ["veed-lipsync", "veed/lipsync"],
   ["veed-lipsync-v2", "veed/lipsync-v2"],
   ["pixverse-lipsync", "pixverse/lipsync"],
