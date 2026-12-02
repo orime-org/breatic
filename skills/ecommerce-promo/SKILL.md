@@ -13,7 +13,7 @@ metadata:
 
 ## Where to start
 
-Start from what the user already has: a hero picture they are happy with starts at stage 2. Stages they say they do not want are left out, and stages they want together are proposed together.
+Start from what the user already has: a hero picture they are happy with starts at stage 2. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
 
 ## Stages
 

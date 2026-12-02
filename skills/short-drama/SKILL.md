@@ -13,14 +13,14 @@ metadata:
 
 ## Where to start
 
-Start from what the user already has: a script starts at stage 2, designed characters at stage 3. Stages they say they do not want are left out, and stages they want together are proposed together.
+Start from what the user already has: a script starts at stage 3, designed characters and the set at stage 4. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
 
 ## Stages
 
 1. **The premise.** Who the characters are, what they want, the hook in the first seconds and the reversal that ends the episode, written in the reply for the user to confirm. Checkpoint: the user confirms the premise and the reversal.
 2. **The script.** Each episode as scenes of about 15 seconds, every line written as it is said, in the reply. Checkpoint: the user confirms the script.
-3. **The cast and the set.** Each character drawn with `character-design-from-text` (or from the user's picture) and kept with `costume-sheet`; each place drawn empty with `scene-plate`. Checkpoint: the user confirms the cast and the set.
-4. **The scenes.** The confirmed script goes on the canvas as written text nodes with the scenes that use it. `short-drama-episode` plays a whole episode of three scenes from the script; `short-drama-reversal` makes the hook scene; `drama-single-scene` makes one scene between two characters; `emotional-dialogue-timeline` makes one line said close up. Every scene is wired to the cast and the set from stage 3.
+3. **The cast and the set.** A character with no picture has their look settled first; once it is, `character-design-from-text` draws them and their character sheet. A character from the user's picture is kept the same from every side with `costume-sheet`. Each place is drawn empty with `scene-plate`. Checkpoint: the user confirms the cast and the set.
+4. **The scenes.** The confirmed script goes on the canvas as written text nodes with the scenes that use it. `short-drama-episode` plays a whole episode of three scenes from the script; `short-drama-reversal` makes the hook scene; `drama-single-scene` makes one scene between two characters, in the episode's 9:16 rather than its own 16:9; `emotional-dialogue-timeline` makes one line said close up. Every scene is wired to the cast and the set from stage 3.
 5. **Dialogue on its own.** `two-voice-dialogue` when the lines are wanted as sound alone, to place under scenes.
 
 ## Picking up

@@ -13,14 +13,13 @@ metadata:
 
 ## Where to start
 
-Start from what the user already has. A picture of the character starts at stage 2; a finished character sheet starts at stage 3; a storyboard of their own starts at stage 4. Stages they say they do not want are left out, and stages they want together are proposed together.
+Start from what the user already has: a finished character sheet starts at stage 2, a shot list of their own at stage 3. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
 
 ## Stages
 
-1. **The character.** With only a description, the look is settled first; once it is, `character-design-from-text` draws the character as one full-body picture. Checkpoint: the user has the look they want before anything else is built on it.
-2. **The design.** `character-bible` turns the picked picture into one sheet of views, palette, expressions and poses; `costume-sheet` and `expression-sheet` add the outfit and the face when the shots need them. Checkpoint: the user confirms the sheet; it is the reference every later stage uses.
-3. **The shots planned.** The five or six shots are written as a shot list with the script-to-storyboard skill, and drawn with `storyboard-sheet-9` when the user wants to see them first. Checkpoint: the user confirms the shot list.
-4. **The shots made.** Each shot is a video from the sheet: `identity-locked-sequence` for continuous shots of the character, `character-showcase-orbit` for a turn around them, `single-view-refs-scene` when the user's photo is the only reference. Every shot is wired to the sheet from stage 2.
+1. **The character sheet.** With only a description, the look is settled first; once it is, `character-design-from-text` draws the character as one full-body picture and then a full character sheet from it. From a picture of the user's, `character-bible` draws the sheet. `costume-sheet` and `expression-sheet` add the outfit and the face when the shots need more than the sheet shows. Checkpoint: the user confirms the sheet; it is the reference every later stage uses.
+2. **The shots planned.** The five or six shots are written as a shot list with the script-to-storyboard skill, and drawn with `storyboard-sheet-9`, the sheet as its character, when the user wants to see them first. Checkpoint: the user confirms the shot list.
+3. **The shots made.** `identity-locked-sequence` makes three continuous shots in one video of about 8 seconds, so the shot list goes to it three shots at a time; `character-showcase-orbit` turns around the character. Both take the sheet as their reference. When the user skipped the sheet and has one photo of the character, `single-view-refs-scene` makes a scene from that photo.
 
 ## Picking up
 

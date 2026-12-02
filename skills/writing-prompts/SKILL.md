@@ -19,4 +19,4 @@ A prompt says what the model should make, in words the model can act on. The cra
 | audio.md | music, a voice or sound effects |
 | character.md | a character drawn from a reference |
 
-Write every prompt in full, in the user's language, with the user's own story and details in it. A prompt for a model whose list entry names its own prompt conventions follows those conventions.
+Write the prompt with the user's own story and details in it. A prompt for a model whose list entry names its own prompt conventions follows those conventions.
