@@ -106,7 +106,10 @@ export async function startRun(input: { userId: string; accessVersion: number; r
     const taskId = taskOf.get(step.node_id) as string;
     const admitted = await admitGenerationRun({ taskId, released: false });
     failures.push(...(admitted.failures ?? []));
-    if (admitted.outcome === "refused") refused.push({ taskId, refusal: admitted.refusal });
+    if (admitted.outcome === "refused") {
+      refused.push({ taskId, refusal: admitted.refusal });
+      failures.push(...await releaseAfterEnd(taskId));
+    }
   }
   return { steps: run.steps.map((step) => ({ node_id: step.node_id, task_id: taskOf.get(step.node_id) as string })), refused, failures };
 }
@@ -138,8 +141,24 @@ async function release(taskId: string): Promise<void> {
 }
 
 /**
- * Release the steps waiting on a task whose every upstream step has now ended: the worker's fast path, run once it
- * has settled that task's node rows.
+ * Release the steps waiting on a step this run's own code just ended (a refusal, upstream_failed): no worker settle
+ * follows such an end, and the sweep would leave each later step of the chain a minute behind.
+ * @param taskId - The step that ended.
+ * @returns What did not go out, for the caller to log; the sweep releases those steps instead.
+ * @throws {never} Never.
+ */
+async function releaseAfterEnd(taskId: string): Promise<unknown[]> {
+  try {
+    await releaseDependentsOf(taskId);
+    return [];
+  } catch (error) {
+    return [error];
+  }
+}
+
+/**
+ * Release the steps waiting on a task whose every upstream step has now ended: the fast path, run once that task's
+ * node rows ended, settled by the worker or ended by this run's own code.
  * @param taskId - The task that just ended.
  * @returns How many steps it released.
  * @throws {Error} When reading the steps or releasing one fails.
@@ -210,10 +229,22 @@ export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
   if (filled === null) {
     // An upstream step that ended without a result decides it, and keeps deciding it: no row moves back to running.
     const ended = await failTask(taskId, "upstream_failed");
-    const tail = ended.publishFailures.length === 0 ? {} : { failures: ended.publishFailures };
-    return { outcome: ended.failed ? "failed" : "nothing", ...tail };
+    return taken(taskId, ended.failed ? "failed" : "nothing", ended.publishFailures);
   }
   const admitted = await admitGenerationRun({ taskId, params: filled, released: true });
   const outcome = admitted.outcome === "admitted" ? "admitted" : admitted.outcome === "refused" ? "failed" : "nothing";
-  return admitted.failures === undefined ? { outcome } : { outcome, failures: admitted.failures };
+  return taken(taskId, outcome, admitted.failures ?? []);
+}
+
+/**
+ * What taking a step came to, after releasing the steps waiting on it when taking it ended it.
+ * @param taskId - The step.
+ * @param outcome - What taking it came to.
+ * @param failures - What did not go out so far.
+ * @returns The outcome, with every failure.
+ * @throws {never} Never.
+ */
+async function taken(taskId: string, outcome: TakenRunStep["outcome"], failures: unknown[]): Promise<TakenRunStep> {
+  const all = outcome === "failed" ? [...failures, ...await releaseAfterEnd(taskId)] : failures;
+  return all.length === 0 ? { outcome } : { outcome, failures: all };
 }

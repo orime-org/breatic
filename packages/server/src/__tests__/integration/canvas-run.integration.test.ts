@@ -202,7 +202,10 @@ describe("POST /canvas/runs", () => {
     expect(res.status, await res.clone().text()).toBe(201);
     const a = await stepOn(chain.nodeA);
     expect(a).toMatchObject({ status: "failed", hold: undefined, row: { status: "failed", error: "no_credits" } });
-    expect((await stepOn(chain.nodeB)).row).toMatchObject({ status: "running", waiting: true });
+    const b = await stepOn(chain.nodeB);
+    expect(b.row).toMatchObject({ status: "running", waiting: true });
+    // Its end is decided here, so the step waiting on it is released at once, not by the next sweep.
+    expect(await released(b.taskId)).toBe(true);
   });
 });
 
@@ -249,6 +252,27 @@ describe("releasing a waiting step", () => {
     const b = await stepOn(chain.nodeB);
     expect(await runStepService.takeRunStep(b.taskId)).toEqual({ outcome: "failed" });
     expect(await stepOn(chain.nodeB)).toMatchObject({ status: "failed", hold: undefined, row: { status: "failed", error: "upstream_failed" } });
+  });
+
+  it("releases the step after one that ends with upstream_failed at once, not on the next sweep", async () => {
+    const chain = await freshChain();
+    const nodeC = crypto.randomUUID();
+    const res = await request(app, chain.a.cookie, "POST", "/canvas/runs", {
+      project_id: chain.a.projectId,
+      space_id: chain.a.spaceId,
+      steps: [
+        { step: 0, node_id: chain.nodeA, request: stepRequest(chain.a, chain.nodeA) },
+        { step: 1, node_id: chain.nodeB, request: stepRequest(chain.a, chain.nodeB, { images: [{ $fromNode: chain.nodeA }] }) },
+        { step: 2, node_id: nodeC, request: stepRequest(chain.a, nodeC, { images: [{ $fromNode: chain.nodeB }] }) },
+      ],
+    }, { "Idempotency-Key": crypto.randomUUID() });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const a = await stepOn(chain.nodeA);
+    await sql`update tasks set status = 'failed' where id = ${a.taskId}`;
+    await sql`update node_tasks set status = 'failed', error_message = 'no_result', settled_at = now() where task_id = ${a.taskId}`;
+    const b = await stepOn(chain.nodeB);
+    expect(await runStepService.takeRunStep(b.taskId)).toEqual({ outcome: "failed" });
+    expect(await released((await stepOn(nodeC)).taskId)).toBe(true);
   });
 
   it("is released by the sweep when the step it waits on ended outside the worker, through a cancel", async () => {
