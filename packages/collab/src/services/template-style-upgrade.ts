@@ -16,7 +16,7 @@
 import * as Y from "yjs";
 
 import { env } from "@breatic/core";
-import { CANVAS_NODES_KEY, matchTemplateStyle, setTemplateStyle, storedParagraphWords, templateStyleOf, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
+import { CANVAS_NODES_KEY, GENERATION_TEMPLATES, matchTemplateStyle, setTemplateStyle, storedParagraphWords, templateStyleOf, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
 
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
@@ -45,6 +45,16 @@ function placeOf(data: Y.Map<unknown>): TemplateNodePlace | undefined {
 }
 
 /**
+ * Whether the template a node's mark names is still registered.
+ * @param place - The node's place.
+ * @returns True when the template is still one of ours.
+ * @throws {never} Never.
+ */
+function registered(place: TemplateNodePlace): boolean {
+  return GENERATION_TEMPLATES.some((template) => template.id === place.template);
+}
+
+/**
  * Each paragraph a load must record, with the style it is and its words.
  * @param doc - A canvas document.
  * @returns The paragraphs, at most one per mode's prompt.
@@ -67,8 +77,9 @@ function unrecorded(doc: Y.Doc): { element: Y.XmlElement; style: TemplateStyleId
         const words = storedParagraphWords(paragraph);
         if (words === null) continue;
         // A node keeps the mark of the template that made it when another is applied on it, so its own
-        // template is tried first and then every styled template's anchor (design 4.4).
-        const style = (place === undefined ? null : matchTemplateStyle(words, place)) ?? matchTemplateStyle(words);
+        // template is tried first and then every styled template's anchor (design 4.4). A mark naming a
+        // template that was taken out stays plain text: its words were that template's (inner#2274).
+        const style = place === undefined ? matchTemplateStyle(words) : registered(place) ? (matchTemplateStyle(words, place) ?? matchTemplateStyle(words)) : null;
         if (style !== null) {
           out.push({ element: paragraph, style, words });
           return;

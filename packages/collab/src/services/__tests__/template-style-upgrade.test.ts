@@ -237,13 +237,16 @@ describe("upgradeTemplateStylesOnLoad", () => {
     expect(blocksOf(doc, "v", "multi_shot")).toEqual([{ text: "Nothing styled here.", style: null }]);
   });
 
-  it("reads still words on a node of a template that was taken out as film-style-still's, as on a node with no mark (inner#2274)", async () => {
+  it("leaves still words plain on a node of a template that was taken out, with or without its old record, and still reads them on a node with no mark (inner#2274)", async () => {
+    const oldRecord = { template: "film-style-shot", set: "film-styles", style: "impasto-oil", part: "still", words: STILL };
     const doc = canvasDoc({
       still: { type: "image", templateNode: { template: "film-style-shot", key: "still" }, prompts: { i2i: [{ text: "Redraw it." }, { text: STILL }] } },
+      recorded: { type: "image", templateNode: { template: "film-style-shot", key: "still" }, prompts: { i2i: [{ text: "Redraw it." }, { text: STILL, attrs: { [ATTR]: oldRecord } }] } },
       lone: { type: "image", prompts: { i2i: [{ text: "Redraw it." }, { text: STILL }] } },
     });
-    expect(await upgrade(doc)).toBe(2);
-    expect(blocksOf(doc, "still", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
+    expect(await upgrade(doc)).toBe(1);
+    expect(blocksOf(doc, "still", "i2i").at(-1)?.style).toBeNull();
+    expect(blocksOf(doc, "recorded", "i2i").at(-1)?.style).toEqual(oldRecord);
     expect(blocksOf(doc, "lone", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
   });
 
