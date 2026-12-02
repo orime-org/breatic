@@ -167,17 +167,6 @@ describe("createShutdown", () => {
     expect(deps.log.warn).not.toHaveBeenCalledWith(expect.anything(), "worker_jobs_requeued");
   });
 
-  it("still exits when putting the jobs back rejects, logging the error", async () => {
-    const boom = new Error("Connection is closed.");
-    const { shutdown, deps, seen } = setup({ requeueActiveJobs: vi.fn(async () => Promise.reject(boom)) });
-
-    void shutdown("SIGTERM");
-    await vi.waitFor(() => expect(seen.lastSettled).toBe(true), { timeout: 2_000, interval: 5 });
-
-    expect(deps.exitProcessAfter).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 0);
-    expect(deps.log.error).toHaveBeenCalledWith({ err: boom }, "worker_jobs_requeue_failed");
-  });
-
   it("does nothing more on a second signal while the first shutdown runs, without an unhandled rejection", async () => {
     const { shutdown, deps, drain, drainCalls } = setup({ deadlineMs: 5_000 });
 

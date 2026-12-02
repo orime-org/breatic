@@ -43,8 +43,9 @@ export function createShutdown(deps: ShutdownDeps): (signal: string) => Promise<
   let started = false;
 
   /**
-   * Put the running jobs back to wait, waiting at most the bound, and log what came of it.
-   * @returns Once the jobs moved, the move failed or the bound passed.
+   * Put the running jobs back to wait, waiting at most the bound, and log what came of it; a job whose move failed is
+   * among the outcomes.
+   * @returns Once the jobs moved or the bound passed.
    */
   const requeue = async (): Promise<void> => {
     const active = deps.activeJobsByQueue();
@@ -52,15 +53,10 @@ export function createShutdown(deps: ShutdownDeps): (signal: string) => Promise<
     const timedOut = new Promise<"timedOut">((resolve) => {
       timer = setTimeout(() => resolve("timedOut"), deps.requeueTimeoutMs);
     });
-    try {
-      const outcomes = await Promise.race([deps.requeueActiveJobs(), timedOut]);
-      if (outcomes === "timedOut") deps.log.error({ timeoutMs: deps.requeueTimeoutMs, active }, "worker_jobs_requeue_timed_out");
-      else deps.log.warn({ outcomes }, "worker_jobs_requeued");
-    } catch (err) {
-      deps.log.error({ err }, "worker_jobs_requeue_failed");
-    } finally {
-      clearTimeout(timer);
-    }
+    const outcomes = await Promise.race([deps.requeueActiveJobs(), timedOut]);
+    clearTimeout(timer);
+    if (outcomes === "timedOut") deps.log.error({ timeoutMs: deps.requeueTimeoutMs, active }, "worker_jobs_requeue_timed_out");
+    else deps.log.warn({ outcomes }, "worker_jobs_requeued");
   };
 
   return async (signal: string): Promise<void> => {
