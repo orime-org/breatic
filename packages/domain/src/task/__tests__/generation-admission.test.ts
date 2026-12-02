@@ -44,6 +44,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   defaultJobOpts: () => ({ attempts: 3 }),
   getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000 }),
   getStreamRedis: () => ({}),
+  // Holds are written only where credits are charged; every case here holds.
+  env: { CHARGING_ENABLED: true },
 }));
 vi.mock("@domain/model-catalog/model-catalog.js", () => ({
   getModelCatalog: () => h.catalog,
@@ -150,7 +152,7 @@ describe("admitting a generation request", () => {
     const admitted = await admit();
     expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [] });
     expect(h.order).toEqual(["hold", "storage", "task", "row", "queue"]);
-    expect(h.reserveCredits).toHaveBeenCalledWith(expect.objectContaining({ projectId: PID, actorUserId: "user-1", amount: 12, ttlMs: 7_200_000 }));
+    expect(h.reserveCredits.mock.calls[0]?.[0]).toMatchObject({ projectId: PID, actorUserId: "user-1", amount: 12, ttlMs: 7_200_000 });
     // The task row takes the held id, the run's params and the request's access epoch.
     expect(h.admitGeneration).toHaveBeenCalledWith("user-1", PID, SID, "image", "overwrite", request().params, "test-model", "task", heldKey(), { keyId: null, llmKeyId: null }, 3);
     expect(h.open).toHaveBeenCalledWith(expect.objectContaining({ projectId: PID, nodeId: NODE, taskId: heldKey(), kind: "generation", action: "generate", label: "test-model" }));

@@ -25,7 +25,6 @@ import {
   currentConsent,
   db,
   defaultJobOpts,
-  getNodeTaskConfig,
   lockActorAccess,
   projectAuthService,
   readAccountAccess,
@@ -35,11 +34,8 @@ import type { Route } from "@breatic/provider";
 import {
   ROLE_RANK,
   canvasSpaceDocName,
-  ceilToCreditCent,
   encodeTaskFailure,
   extractPromptText,
-  parseCreditDecimal,
-  quantizeQuotedCredits,
   t,
   type GenerationSource,
   type TaskEntity,
@@ -60,7 +56,7 @@ import {
 import { inputRefusalError, unservableError } from "@domain/model-catalog/run-refusals.js";
 import { accountKeys, runRoute, taskKeyRows, type RunKeys } from "@domain/provider/run-keys.js";
 import { creditsToHold, mediaRunKeys } from "@domain/provider/media-run-keys.js";
-import { reserveCredits, type ReserveOutcome } from "@domain/credit/creditHold.service.js";
+import { holdRefusalCause, holdRun } from "@domain/credit/run-hold.service.js";
 import { storageFullFor, storageFullError, type StorageFull } from "@domain/asset/storage-full.js";
 import * as taskRepo from "@domain/task/task.repo.js";
 import * as taskService from "@domain/task/task.service.js";
@@ -204,9 +200,9 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   try {
     credits = await creditsToHold(keys, projectId, userId, () => estimateTaskCredits(model, estimateInput, route));
   } catch (err) {
-    if (err instanceof SpendCapReachedError) return { reason: "spend_cap_reached", error: err };
-    if (err instanceof HoldRefused) return { reason: "no_credits", error: err };
-    throw err;
+    const refusal = holdRefusal(err);
+    if (refusal === null) throw err;
+    return refusal;
   }
   // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
   return { runParams: route === undefined ? params : { ...params, route }, keys, credits };
@@ -222,21 +218,19 @@ function isRefusal(judged: Admitted | AdmissionRefusal): judged is AdmissionRefu
 }
 
 /**
- * The cause a refused hold is told as, chosen as a single run's refusal sentence chooses it: a Studio that owes has no
- * credits; one whose running work holds what the run needs has its credits held; otherwise there are none.
- * @param outcome - The refused hold.
- * @param required - The run's settled estimate.
- * @returns The cause.
+ * The refusal a failed hold is told as: a spend limit, or the studio's cause as a single run's refusal sentence
+ * chooses it (`holdRefusalCause`): credits held by running work, otherwise none.
+ * @param err - What holding threw.
+ * @returns The refusal, or null when it was no refusal.
  */
-function holdReason(outcome: Exclude<ReserveOutcome, { ok: true }>, required: number): TaskFailureReason {
-  if (outcome.cap !== undefined) return "spend_cap_reached";
-  if (parseCreditDecimal(outcome.spendable) < 0n) return "no_credits";
-  if (parseCreditDecimal(outcome.held) > 0n && parseCreditDecimal(outcome.spendable) >= quantizeQuotedCredits(required)) return "credits_held";
-  return "no_credits";
+function holdRefusal(err: unknown): AdmissionRefusal | null {
+  if (err instanceof SpendCapReachedError) return { reason: "spend_cap_reached", error: err };
+  if (err instanceof HoldRefused) return { reason: holdRefusalCause(err.figures, err.required) === "held" ? "credits_held" : "no_credits", error: err };
+  return null;
 }
 
 /**
- * Hold a run's estimate for the task budget, the longest it may go on, inside the admission's transaction.
+ * Hold a run's estimate inside the admission's transaction.
  * @param input - The run.
  * @param input.projectId - Its Project; its Studio pays.
  * @param input.userId - Who runs it.
@@ -246,13 +240,14 @@ function holdReason(outcome: Exclude<ReserveOutcome, { ok: true }>, required: nu
  * @throws {Error} When the hold cannot be written.
  */
 async function hold(input: { projectId: string; userId: string; taskId: string; credits: number }): Promise<AdmissionRefusal | null> {
-  const amount = ceilToCreditCent(input.credits);
-  const outcome = await reserveCredits({
-    projectId: input.projectId, actorUserId: input.userId, referenceId: input.taskId, amount, ttlMs: getNodeTaskConfig().default_budget_ms,
-  });
-  if (outcome.ok) return null;
-  if (outcome.cap !== undefined) return { reason: "spend_cap_reached", error: new SpendCapReachedError(outcome.cap) };
-  return { reason: holdReason(outcome, amount), error: new HoldRefused(input.userId, amount, outcome) };
+  try {
+    await holdRun({ projectId: input.projectId, userId: input.userId, referenceId: input.taskId, required: input.credits });
+    return null;
+  } catch (err) {
+    const refusal = holdRefusal(err);
+    if (refusal === null) throw err;
+    return refusal;
+  }
 }
 
 /**

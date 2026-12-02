@@ -17,6 +17,7 @@
 
 import { vi } from "vitest";
 import type * as CoreModule from "@breatic/core";
+import { ceilToCreditCent } from "@breatic/shared";
 // The real names, read from the one file that holds them. A relative path
 // because this stub must not pull the domain barrel (and the `ai` SDK behind
 // it); test code is exempt from the alias rule.
@@ -679,6 +680,22 @@ async function domainWithDoubles(): Promise<Record<string, unknown>> {
     }
   };
   return {
+    // The hold every run takes, over the shared `reserveCredits` double so a suite's hold figures still decide it, and
+    // the real cause a refusal is told as (it reads no config).
+    runHoldService: {
+      holdRefusalCause: (await import("../../../../domain/src/credit/run-hold.service.js")).holdRefusalCause,
+      holdRun: async (request: { projectId: string; userId: string; referenceId: string; required: number }, outer?: unknown): Promise<void> => {
+        const { env, getNodeTaskConfig, HoldRefused, SpendCapReachedError } = await core();
+        if (!env.CHARGING_ENABLED) return;
+        const amount = ceilToCreditCent(request.required);
+        const outcome = await mocks.creditHoldService.reserveCredits({
+          projectId: request.projectId, actorUserId: request.userId, referenceId: request.referenceId, amount, ttlMs: getNodeTaskConfig().default_budget_ms,
+        }, outer) as { ok: boolean; cap?: unknown; studioId: string; spendable: string; held: string; available: string };
+        if (outcome.ok) return;
+        if (outcome.cap !== undefined) throw new SpendCapReachedError(outcome.cap as never);
+        throw new HoldRefused(request.userId, amount, outcome as never);
+      },
+    },
     ...(await import("../../../../domain/src/provider/media-run-keys.js")),
     ...(await import("../../../../domain/src/model-catalog/run-refusals.js")),
     RowOpenFailed,
