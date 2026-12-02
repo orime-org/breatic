@@ -813,8 +813,8 @@ models:
     mode: ["t2v", "ref"]
     takes_prompt: true
     tier: "optional"
-    description: "Faster, cheaper Seedance 2.5, 4-30s"
-    guide: "The faster, cheaper tier of Seedance 2.5 with results close to the flagship: 4-30 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
+    description: "Quicker, lower-cost takes, 4-30s"
+    guide: "The faster, cheaper tier of Seedance 2.5: 4-30 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
     generation_time: 300
     icon: "seedream"
     source_groups:
@@ -1294,8 +1294,8 @@ models:
     mode: ["i2v", "first_last"]
     takes_prompt: true
     tier: "optional"
-    description: "Faster, cheaper Seedance 2.5 from a frame"
-    guide: "The faster, cheaper tier of Seedance 2.5 with results close to the flagship: start from a still, optionally end on another, and get 4-30 seconds with native sound."
+    description: "Quicker, lower-cost takes from a frame"
+    guide: "The faster, cheaper tier of Seedance 2.5: start from a still, optionally end on another, and get 4-30 seconds with native sound."
     generation_time: 300
     icon: "seedream"
     params:
@@ -1700,7 +1700,7 @@ models:
     mode: "talking_head"
     takes_prompt: true
     tier: "recommended"
-    description: "A portrait that talks the audio, up to two minutes"
+    description: "A portrait talks the audio, up to 2 min"
     guide: "Turn a portrait and a voice recording into a presenter clip; the prompt steers expression and movement."
     generation_time: 180
     icon: "seedream"
