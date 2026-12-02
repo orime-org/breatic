@@ -236,6 +236,35 @@ function outputOf(stored: StoredAsset, output: FactOutput): PersistedOutput {
 }
 
 /**
+ * See whether every output of a handover a pickup left (`pendingRun`, inner#2287) can still reach storage: a present
+ * instance is kept, a link output's missing instance is created again from its link, and an inline output whose
+ * instance is missing lost its bytes with the process that held them.
+ * @param store - The outputs, with the grants the handover holds.
+ * @returns Kept, or that an inline output's bytes are lost.
+ * @throws {Error} When the ledger cannot be read.
+ */
+export async function settleHandoverOutputs(store: OutputsToStore & { grants: readonly OutputGrant[] }): Promise<"kept" | "bytesLost"> {
+  for (const [index, grant] of store.grants.entries()) {
+    if (grant === null || (await aigcOutputState(grant.storageKey)).state !== "pending") continue;
+    const output = store.outputs[index]!;
+    if ((await readInstance(store, output, grant)) !== "missing") continue;
+    if (!("url" in output)) return "bytesLost";
+    await create(store, output, grant, undefined);
+  }
+  return "kept";
+}
+
+/**
+ * Void every grant a handover holds, before its run is sent again: a write still in flight reports to a voided grant
+ * and is never registered.
+ * @param grants - The grants.
+ * @returns Once each is voided.
+ */
+export async function voidOutputGrants(grants: readonly OutputGrant[]): Promise<void> {
+  for (const grant of grants) if (grant !== null) await abortIngest(grant.storageKey, INGEST_NO_ANSWER);
+}
+
+/**
  * Store a model run's outputs, or see where storing them stands.
  * @param store - The outputs.
  * @returns Stored, waiting until a moment, or failed with a grant voided.

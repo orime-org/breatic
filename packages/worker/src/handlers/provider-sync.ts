@@ -19,10 +19,12 @@ import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed,
 import {
   endOnOutputMismatch,
   handOverReturned,
+  pendingRunOf,
   produced,
   runContextOf,
   runDoneOf,
   settledAtOf,
+  settlePendingRun,
   type TaskJobData,
 } from "@worker/handlers/dispatch.js";
 import { absorb, doneOf, MediaRunFailed, sendSyncStep, type SyncDeps, type SyncRun } from "@worker/handlers/media-run.js";
@@ -83,6 +85,20 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   // A delivery after the vendor answered, or after the task was settled, has nothing left to send.
   const row = await taskService.getByIdInternal(taskId);
   if (row !== null && (runDoneOf(row.result) !== null || settledAtOf(row.result))) return { state: "answered" };
+  // A handover an earlier delivery left (inner#2287): settled, it is answered; dropped, the send below goes again.
+  const pending = row === null ? null : pendingRunOf(row.result);
+  if (pending !== null) {
+    const task = data.task as unknown as TaskJobData;
+    const settled = await settlePendingRun({
+      runEnd: runContextOf(task, getStreamRedis()),
+      taskType: task.taskType,
+      deadlineAt: data.deadlineAt,
+      waiter: { queue: "tasks", jobId: data.parentJobId },
+      pending,
+      countSyncResend: false,
+    });
+    if (settled !== "resend") return { state: "answered" };
+  }
   const held = await deps.tickets.getProviderTicket(taskId);
   const ticket = held.ticket;
   if (ticket === null || (ticket as { version: number }).version !== data.version) {

@@ -68,6 +68,8 @@ export interface ProviderSyncJobData {
 export interface SyncParent {
   job: Job;
   token: string;
+  /** How many sends were handed to a new child after a handover lost its bytes (`result.syncResends`, inner#2287). */
+  resends?: number;
 }
 
 /** The parts of a queue the wait uses. */
@@ -86,15 +88,17 @@ function syncQueue(): SyncQueue {
 }
 
 /**
- * The child job id of one send: one per ticket version and tasks attempt, so a woken tasks job finds its child again
- * and a retried attempt sends afresh. BullMQ refuses a colon in a custom id.
+ * The child job id of one send: one per ticket version, tasks attempt and resend after a lost handover, so a woken
+ * tasks job finds its child again and a retried attempt or a resend sends afresh. With no resend the id keeps the
+ * form children already queued carry. BullMQ refuses a colon in a custom id.
  * @param taskId - The task.
  * @param version - The ticket version.
  * @param attemptsMade - The tasks job's attempts so far.
+ * @param resends - The resends after a lost handover so far.
  * @returns The id.
  */
-export function syncJobId(taskId: string, version: number, attemptsMade: number): string {
-  return `provider-sync-${taskId}-${version}-${attemptsMade}`;
+export function syncJobId(taskId: string, version: number, attemptsMade: number, resends = 0): string {
+  return `provider-sync-${taskId}-${version}-${attemptsMade}${resends > 0 ? `-${resends}` : ""}`;
 }
 
 /**
@@ -161,7 +165,7 @@ export function syncPlaceFor(
   return async (ticket: MediaTicket): Promise<MediaAnswer> => {
     const { job, token } = parent;
     const version = (ticket as { version: number }).version;
-    const jobId = syncJobId(child.taskId, version, job.attemptsMade);
+    const jobId = syncJobId(child.taskId, version, job.attemptsMade, parent.resends);
     let outcome = await childOutcome(job, jobId);
     if (outcome === undefined) {
       // Nothing new goes out past the deadline; a child already added has its outcome read above.

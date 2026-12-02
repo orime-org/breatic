@@ -916,6 +916,59 @@ export async function mergeResult(id: string, fields: Record<string, unknown>): 
 }
 
 /**
+ * CAS: turn the handover a pickup holds into the vendor-returned fact once every output's instance exists (inner#2287):
+ * `pendingRun` becomes `runDone` + `outputGrants` and is removed, only while it is still the one this pickup saw.
+ * @param id - The task.
+ * @param pendingRun - The `pendingRun` this pickup wrote or read.
+ * @returns True when this call turned it.
+ */
+export async function promotePendingRun(id: string, pendingRun: Record<string, unknown>): Promise<boolean> {
+  const rows = await db
+    .update(tasks)
+    .set({
+      result: sql`(${tasks.result} - 'pendingRun') || jsonb_build_object('runDone', ${tasks.result}->'pendingRun'->'runDone', 'outputGrants', ${tasks.result}->'pendingRun'->'outputGrants')`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(tasks.id, id), sql`${tasks.result}->'pendingRun' = ${JSON.stringify(pendingRun)}::jsonb`))
+    .returning({ id: tasks.id });
+  return rows.length > 0;
+}
+
+/**
+ * CAS: drop a handover whose inline bytes were lost so the run is sent again (inner#2287), counting the resend when a
+ * new provider-sync child must carry it; only while `pendingRun` is still the one this pickup read.
+ * @param id - The task.
+ * @param pendingRun - The `pendingRun` this pickup read.
+ * @param countSyncResend - Whether to add one to `syncResends`.
+ * @returns True when this call dropped it.
+ */
+export async function dropPendingRun(id: string, pendingRun: Record<string, unknown>, countSyncResend: boolean): Promise<boolean> {
+  const added = countSyncResend
+    ? sql`jsonb_build_object('syncResends', coalesce((${tasks.result}->>'syncResends')::int, 0) + 1)`
+    : sql`'{}'::jsonb`;
+  const rows = await db
+    .update(tasks)
+    .set({ result: sql`(${tasks.result} - 'pendingRun') || ${added}`, updatedAt: new Date() })
+    .where(and(eq(tasks.id, id), sql`${tasks.result}->'pendingRun' = ${JSON.stringify(pendingRun)}::jsonb`))
+    .returning({ id: tasks.id });
+  return rows.length > 0;
+}
+
+/**
+ * Whether a task still holds this handover.
+ * @param id - The task.
+ * @param pendingRun - The `pendingRun` a pickup wrote.
+ * @returns True while the row holds exactly it.
+ */
+export async function holdsPendingRun(id: string, pendingRun: Record<string, unknown>): Promise<boolean> {
+  const rows = await db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.id, id), sql`${tasks.result}->'pendingRun' = ${JSON.stringify(pendingRun)}::jsonb`));
+  return rows.length > 0;
+}
+
+/**
  * CAS: bill a task completed earlier, setting the guard only the first call sets.
  * @param id - The task.
  * @param credits - What the run consumed.
