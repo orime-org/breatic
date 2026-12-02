@@ -73,7 +73,8 @@ async function seedChat(): Promise<Chat> {
 async function seedCard(chat: Chat, kind: "questionnaire" | "space"): Promise<{ callId: string; answer: Record<string, unknown> }> {
   const callId = randomUUID();
   const toolName = kind === "questionnaire" ? "ask_user" : "request_space_content";
-  const input = kind === "questionnaire" ? QUESTION : { reason: "Read the requested Space", spaces: [{ id: randomUUID() }] };
+  const spaceId = randomUUID();
+  const input = kind === "questionnaire" ? QUESTION : { reason: "Read the requested Space", spaces: [{ id: spaceId }] };
   const part = { type: "tool", toolCallId: callId, toolName, input, status: "awaiting" };
   const call = { role: "assistant", content: [{ type: "tool-call", toolCallId: callId, toolName, input }] };
   await sql`
@@ -90,7 +91,7 @@ async function seedCard(chat: Chat, kind: "questionnaire" | "space"): Promise<{ 
     callId,
     answer: kind === "questionnaire"
       ? { answer: { toolCallId: callId, answers: [{ index: 0, selected: ["16:9"] }] } }
-      : { shared_spaces: { toolCallId: callId, decision: "declined" } },
+      : { shared_spaces: { toolCallId: callId, spaces: [{ id: spaceId, state: "gone" }] } },
   };
 }
 
@@ -207,7 +208,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       const card = await seedCard(chat, kind);
       const body = kind === "questionnaire"
         ? { answer: { toolCallId: randomUUID(), answers: [{ index: 0, selected: ["16:9"] }] } }
-        : { shared_spaces: { toolCallId: randomUUID(), decision: "declined" } };
+        : { shared_spaces: { toolCallId: randomUUID(), spaces: [] } };
       expect((await post(chat, body)).status).toBe(404);
       expect(await cardStatus(chat, card.callId)).toBe("awaiting");
       expect(await activityRows(sql, chat.userId)).toEqual([]);
@@ -218,7 +219,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       const card = await seedCard(chat, kind);
       const body = kind === "questionnaire"
         ? { answer: { toolCallId: card.callId, answers: [{ index: 0, selected: ["wrong ratio"] }] } }
-        : { shared_spaces: { toolCallId: card.callId, decision: "shared", spaces: [{ id: randomUUID(), state: "gone" }] } };
+        : { shared_spaces: { toolCallId: card.callId, spaces: [{ id: randomUUID(), state: "gone" }] } };
       expect((await post(chat, body)).status).toBe(422);
       expect(await cardStatus(chat, card.callId)).toBe("awaiting");
       expect(await activityRows(sql, chat.userId)).toEqual([]);

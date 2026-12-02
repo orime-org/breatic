@@ -5,11 +5,12 @@
  * The Agent's comment, rewrite and insert for a document land when the user
  * presses their card (inner#1509).
  *
- * The chat answer is served here, so no model is involved. It is built from
- * the message the browser actually sends: the open document's blocks, with
- * their ids and plain text, are read off that request and the proposal names
- * one of them -- so what is under test is the whole path from the document
- * read at the press to the card and back into the document.
+ * The chat answer is served here, so no model is involved. The served turn
+ * first reads the current document (inner#2258), which the page does by
+ * itself; the proposal is built from what the page sent back: the document's
+ * blocks, with their ids and plain text, are read off that answer and the
+ * proposal names one of them -- so what is under test is the whole path from
+ * the document read to the card and back into the document.
  */
 
 import { expect, type Page } from 'playwright/test';
@@ -26,7 +27,7 @@ import { liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
 import { projectIdOf } from '../helpers/tab-restore';
 
-/** One block of the open document as the message carries it. */
+/** One block of the document as the page's read of it carries it. */
 interface SentBlock {
   id: string;
   type: string;
@@ -77,29 +78,33 @@ async function openDocumentWithText(): Promise<string> {
 }
 
 /**
- * Turns the open Space on for the Agent, so the message carries the document.
- */
-async function sendTheOpenSpace(): Promise<void> {
-  const chip = page.getByTestId('chat-composer-space');
-  if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
-  await expect(chip).toHaveAttribute('aria-pressed', 'true');
-}
-
-/**
- * Answers the next message with a turn proposing what `propose` builds from
- * the blocks that message carried.
+ * Answers the next message with a turn that reads the current document and,
+ * once the page sent what it read, proposes what `propose` builds from the
+ * blocks the read carried.
  * @param propose - Builds the proposal.
  */
 async function answerWith(propose: Propose): Promise<void> {
   answering = await answerRuns(page, (body) => {
-    const sent = body as { current_space?: { id: string; blocks?: SentBlock[] } };
-    const blocks = sent.current_space?.blocks ?? [];
-    const output = { placed: true, ...propose(blocks, sent.current_space?.id ?? '') };
+    const shared = body.shared_spaces as { toolCallId: string; spaces: Array<{ id: string; blocks?: SentBlock[] }> } | undefined;
+    if (shared === undefined) {
+      const reading = { reason: 'To read the document first.', spaces: [{ id: String(body.current_space_id ?? '') }] };
+      return [
+        { type: 'data-conversation-titled', data: { title: 'document proposal' } },
+        { type: 'start', messageId: 'm-read' },
+        { type: 'start-step' },
+        { type: 'tool-input-available', toolCallId: 'read-1', toolName: 'request_space_content', input: reading },
+        { type: 'finish-step' },
+        { type: 'data-ask-awaiting', data: { toolCallId: 'read-1' } },
+        { type: 'finish' },
+      ];
+    }
+    const read = shared.spaces[0];
+    const output = { placed: true, ...propose(read?.blocks ?? [], read?.id ?? '') };
     return [
-      { type: 'data-conversation-titled', data: { title: 'document proposal' } },
+      { type: 'tool-output-available', toolCallId: shared.toolCallId, output: { spaces: shared.spaces.map(({ id }) => ({ id, state: 'read' })) } },
       { type: 'start', messageId: 'm-reply' },
       { type: 'start-step' },
-      { type: 'tool-input-available', toolCallId: 'call-1', toolName: 'propose_document_edit', input: {} },
+      { type: 'tool-input-available', toolCallId: 'call-1', toolName: 'propose_document_edit', input: { space_id: read?.id ?? '' } },
       { type: 'tool-output-available', toolCallId: 'call-1', output },
       { type: 'finish-step' },
       { type: 'finish' },
@@ -180,7 +185,6 @@ async function paragraphs(): Promise<string[]> {
 
 test('a comment lands on the quoted words, marked as from the Agent', async () => {
   await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith(onSecondBlock({ kind: 'comment', quote: 'her bags packed', body: 'Why is she leaving?' }));
 
   const card = await askForTheCard();
@@ -204,7 +208,6 @@ test('a comment lands on the quoted words, marked as from the Agent', async () =
 
 test('a manual comment filter survives a real Space switch after an Agent View', async () => {
   const id = await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith(onSecondBlock({ kind: 'comment', quote: 'her bags packed', body: 'Why is she leaving?' }));
   const card = await askForTheCard();
   await card.getByRole('button', { name: 'Add comment' }).click();
@@ -265,7 +268,6 @@ async function commentInTable(word = 'LASTCELL'): Promise<{ overflows: boolean; 
 
 test('a comment in a column of a wide table scrolled out of view is scrolled into it', async () => {
   await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith((blocks, spaceId) => ({ ...onSecondBlock({})(blocks, spaceId), kind: 'insert', body: WIDE_TABLE }));
   const insert = await askForTheCard();
   await insert.getByRole('button').last().click();
@@ -404,7 +406,6 @@ for (const theme of ['light', 'dark'] as const) {
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
       const spaceId = await openDocumentWithText();
-      await sendTheOpenSpace();
       let proposal!: DocumentProposal;
       await answerWith((blocks, id) => {
         const result = onSecondBlock({ kind, body: '| Agent header |\n| --- |\n| AGENT_CELL |' })(blocks, id);
@@ -453,7 +454,6 @@ test('a comment card brought up from the bottom of the window stops as far above
     await page.keyboard.press('Enter');
   }
   await page.keyboard.type('The last line of the scene.');
-  await sendTheOpenSpace();
   await answerWith((blocks, spaceId) => {
     const last = blocks[blocks.length - 1]!;
     return {
@@ -485,7 +485,6 @@ test('a comment card brought up from the bottom of the window stops as far above
 
 test('a rewrite replaces the passage as one undo step', async () => {
   const docId = await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith(onSecondBlock({ kind: 'rewrite', body: 'He opens the door. Her bags are packed.' }));
 
   const card = await askForTheCard();
@@ -523,7 +522,6 @@ for (const theme of ['light', 'dark']) {
       if (message.type() === 'error') errors.push(message.text());
     });
     const docId = await openDocumentWithText();
-    await sendTheOpenSpace();
     await answerWith((blocks, spaceId) => ({
       ...onSecondBlock({})(blocks, spaceId),
       kind: 'insert',
@@ -571,7 +569,6 @@ for (const theme of ['light', 'dark']) {
 
 test('a passage changed after the proposal is left alone, and a toast says so', async () => {
   await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith(onSecondBlock({ kind: 'rewrite', body: 'Something else.' }));
 
   const card = await askForTheCard();
@@ -587,7 +584,6 @@ test('a passage changed after the proposal is left alone, and a toast says so', 
 
 test('a card whose document was deleted says so in a toast and writes nothing', async () => {
   const docId = await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith(onSecondBlock({ kind: 'rewrite', body: 'Something else.' }));
 
   const card = await askForTheCard();
@@ -650,7 +646,6 @@ async function commentMarks(): Promise<number> {
 
 test('Locate brings a comment\'s quoted words in a long, wide table into view and outlines only them, writing nothing (inner#1646)', async () => {
   const docId = await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith((blocks, spaceId) => ({ ...onSecondBlock({})(blocks, spaceId), kind: 'insert', body: LONG_WIDE_TABLE }));
   const insert = await askForTheCard();
   await insert.getByRole('button', { name: 'Insert' }).click();
@@ -705,7 +700,6 @@ test('Locate on a rewrite opens its document from another Space and outlines the
   const docId = await openDocumentWithText();
   // A passage of several lines, so the outline can be told apart from its last line alone.
   await page.keyboard.type(LONG_TAIL);
-  await sendTheOpenSpace();
   await answerWith(onSecondBlock({ kind: 'rewrite', body: 'He opens the door. Her bags are packed.' }));
   const card = await askForTheCard();
   const steps = await undoStack(docId);
@@ -739,7 +733,6 @@ test('Locate on a rewrite opens its document from another Space and outlines the
 
 test('Locate on a passage deleted after the proposal says so and writes nothing (inner#1646)', async () => {
   const docId = await openDocumentWithText();
-  await sendTheOpenSpace();
   await answerWith(onSecondBlock({ kind: 'rewrite', body: 'Something else.' }));
   const card = await askForTheCard();
   const url = await liveModuleUrl(page, 'spaces/document/document-editor-cache.ts');

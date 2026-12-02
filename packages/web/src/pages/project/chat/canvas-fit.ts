@@ -7,9 +7,9 @@
  * Every node goes whole, as Add to Agent hands it over. While the canvas is
  * too long, the steps below are taken in turn, each until the canvas fits:
  * nodes go slim, their texts are cut, nodes go by name only, links are left
- * out, nodes are left out. Within every step the unselected nodes go first,
- * with the selected ones an attachment of the message holds unchanged, and
- * the other selected ones only once those are done; nodes go earliest first. A node is left out only when even names do not fit.
+ * out, nodes are left out. Within every step the unselected nodes go first
+ * and the selected ones only once those are done; nodes go earliest first. A
+ * node is left out only when even names do not fit.
  *
  * The length is kept as sums of each entry's length, so a step that changes
  * one entry costs that entry, and the whole canvas is written out once.
@@ -27,10 +27,8 @@ export interface FitNode extends FitParts {
   /** When it was made; with its id, the order nodes are reduced in. */
   createdAt: number;
   group: boolean;
-  /** Whether the user has it selected on screen; its entry says so. */
+  /** Whether the user has it selected on screen; its entry says so, and it is reduced last at every step. */
   selected: boolean;
-  /** Whether it is reduced last at every step: selected, and not held unchanged by an attachment. */
-  last: boolean;
   /** The node as Add to Agent hands it over. */
   whole: Record<string, unknown>;
 }
@@ -67,7 +65,6 @@ export function fitNodeOf(
     createdAt: typeof data.createdAt === 'number' ? data.createdAt : 0,
     group: entry.type === 'group',
     selected,
-    last: selected,
     whole: entry,
   };
 }
@@ -130,7 +127,7 @@ type Level = 0 | 1 | 2 | 3;
 /** What a selected node's entry ends with: `,"selected":true`. */
 const MARK_LENGTH = ',"selected":true'.length;
 
-/** The nodes that go first, then the selected ones no attachment holds unchanged. */
+/** The nodes that go first, then the selected ones. */
 type Tier = 'unselected' | 'selected';
 const TIERS: readonly Tier[] = ['unselected', 'selected'];
 
@@ -243,8 +240,7 @@ class Fitting {
       this.nodes.filter((n, i) => pick(n, this.level[i] ?? 0)).length;
     return {
       selected_total: counted((n) => n.selected),
-      selected_attached: counted((n) => n.selected && !n.last),
-      selected_whole: counted((n, at) => n.last && at === 0),
+      selected_whole: counted((n, at) => n.selected && at === 0),
       // A group's slim entry is its name only, so a group short of left out went slim.
       slim: this.nodes.some((n, i) => this.level[i] === 1 || (n.group && this.level[i] === 2)),
       texts_cut: this.nodes.reduce((sum, n, i) => (this.level[i] === 1 ? sum + this.cutCount(n) : sum), 0),
@@ -318,7 +314,7 @@ class Fitting {
     return this.edges
       .map((e, j) => ({ e, j, first: earlier(e) }))
       .filter(({ e }) => {
-        const touches = [e.source, e.target].some((id) => this.nodes[this.index.get(id) ?? -1]?.last === true);
+        const touches = [e.source, e.target].some((id) => this.nodes[this.index.get(id) ?? -1]?.selected === true);
         return (tier === 'selected') === touches;
       })
       .sort((x, y) => (x.first && y.first ? before(x.first, y.first) : 0))
@@ -331,7 +327,7 @@ class Fitting {
    * @returns Its tier.
    */
   private tierOf(n: FitNode): Tier {
-    return n.last ? 'selected' : 'unselected';
+    return n.selected ? 'selected' : 'unselected';
   }
 
   /**

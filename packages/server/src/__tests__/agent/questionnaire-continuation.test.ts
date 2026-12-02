@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelMessage } from "ai";
 import type * as CoreModule from "@breatic/core";
 import type { MessageData } from "@breatic/shared";
-import { lastFullSnapshotKey, prefixHash, replayRows, type RequestPrefix, type ReplayRow } from "@server/agent/history-replay.js";
+import { prefixHash, replayRows, type RequestPrefix, type ReplayRow } from "@server/agent/history-replay.js";
 import { costPerTurn } from "@server/agent/request-size.js";
 import { measureMessages } from "@server/agent/payload-size.js";
 import { saying } from "../helpers/model-double.js";
@@ -227,28 +227,5 @@ describe("what a turn of several replies weighs", () => {
       },
     ];
     expect(costPerTurn(replayRows(rows, PREFIX))).toEqual([{ turnIndex: 3, tokens: 10 }]);
-  });
-});
-
-describe("the open Space a resumed segment sent in full", () => {
-  it("is what the history last sent of it", () => {
-    const rows: ReplayRow[] = [
-      ...pausedTurn(),
-      {
-        role: "assistant",
-        content: "",
-        parts: [],
-        ts: "",
-        turnIndex: 3,
-        forModel: {
-          messages: [],
-          prefixHash: "x",
-          turnTokens: 1,
-          endTokens: 1,
-          snapshot: { spaceId: "s1", key: "k1", full: true },
-        },
-      },
-    ];
-    expect(lastFullSnapshotKey(rows, "s1")).toBe("k1");
   });
 });

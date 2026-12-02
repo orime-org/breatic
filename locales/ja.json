@@ -128,8 +128,8 @@
       "message_too_long": "このメッセージは長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
       "attachments_too_long": "添付した内容が長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
       "attachments_too_many": "添付が多すぎます。最大 {limit, number} 件までですが、これは {actual, number} 件あります。",
-      "current_space_too_long": "開いている Space の内容が長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
-      "shared_space_too_long": "{name} から共有した内容が長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
+      "shared_spaces_too_long": "Space から読み込んだ内容が長すぎます。合計で最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
+      "selected_nodes_too_many": "選択したノードが多すぎます。最大 {limit, number} 件までですが、これは {actual, number} 件あります。",
       "spaces_too_many": "一覧の Space が多すぎます。最大 {limit, number} 件までですが、これは {actual, number} 件あります。",
       "references_too_many": "添付の参照が多すぎます。1 件のメッセージにつき最大 {limit, number} 回までです。このメッセージには {actual, number} 回あります。",
       "ask_not_found": "この会話にこの質問カードはありません。",
@@ -325,10 +325,6 @@
       "sending": "送信中",
       "atLimit": "{limit, number} 文字の上限に達しました",
       "attach": "ファイルを添付",
-      "spaceContextOn": "Agent はこの Space を読み取ります · クリックでオフ",
-      "spaceContextOff": "Agent はこの Space を読み取りません · クリックでオン",
-      "spaceContextOnUnreadable": "Agent はこの Space が開いていることを知っていますが、内容は読み取れません · クリックでオフ",
-      "spaceContextOffUnreadable": "Agent はこの Space が開いていることを知りません · クリックでオン",
       "removeAttachment": "{name} を外す",
       "attachmentUploading": "アップロード中",
       "attachmentFailed": "{reason, select, upload {アップロード失敗} rate_limited {アップロードが多すぎます。後でお試しください} extract {読み取り失敗} too_long {長すぎます} other {失敗}}",
@@ -455,10 +451,11 @@
         "readMemory": "メモリの確認",
         "other": "{tool} の実行",
         "readTemplate": "テンプレートの確認",
-        "requestSpace": "Space の閲覧依頼",
+        "requestSpace": "Space の読み込み",
         "proposeScene": "3D 生成の提案を作成"
       },
-      "proposingSceneGeneration": "3D 生成の提案をまとめています"
+      "proposingSceneGeneration": "3D 生成の提案をまとめています",
+      "readGaveUp": "Space を読み取れませんでした。メッセージを送ると続けられます。"
     },
     "loadEarlier": "以前のメッセージを読み込む",
     "conversation": {
@@ -554,21 +551,6 @@
       "show": "開く",
       "hide": "閉じる",
       "atLeastOne": "少なくとも1問に答えてください"
-    },
-    "spaceRequest": {
-      "title": "Agent が次の内容の閲覧を求めています",
-      "allow": "閲覧を許可",
-      "decline": "閲覧を拒否",
-      "shared": "Agent に共有しました",
-      "declined": "Agent に共有しませんでした",
-      "partBlocks": "{to, select, end {ブロック {from} 以降} other {ブロック {from}–{to}}}",
-      "partNodes": "{count} 個のノード",
-      "state": {
-        "unreadable": "読み取れません",
-        "gone": "削除済み",
-        "timedOut": "タイムアウト",
-        "failed": "読み取りに失敗"
-      }
     },
     "sceneProposal": {
       "title": "3D 生成",

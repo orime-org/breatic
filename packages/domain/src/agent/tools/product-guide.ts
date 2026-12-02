@@ -510,7 +510,7 @@ export function renderProductGuide(): string {
       `waits in a list above the box headed ${quoted(t("chat.waiting.title", { count: 1 }))}, the same on every ` +
       "tab and device; hovering the two buttons on its row shows " +
       `${quoted(t("chat.waiting.retract"))}, which puts its words and attachments back in the box, and ` +
-      `${quoted(t("chat.waiting.delete"))}. While a questionnaire or Space request waits for an answer the list ` +
+      `${quoted(t("chat.waiting.delete"))}. While a questionnaire waits for an answer the list ` +
       `adds ${quoted(t("chat.waiting.awaitingCard"))} The messages go on once it is answered. With no ` +
       `credits the list adds ${quoted(t("chat.waiting.blocked"))} The messages go on once credits are added. ` +
       "Switching to another conversation or " +
@@ -551,23 +551,25 @@ export function renderProductGuide(): string {
       "Pasting canvas nodes copied on the canvas, or a picture copied in this chat, into the box " +
       "attaches them too. A sent message cannot be edited and a " +
       "reply cannot be regenerated: to ask again, send another message.",
-    "Right of that plus sign, a chip shows the icon and name of the Space whose tab is active; with no tab " +
-      "open there is none. Pressing it turns it off and on, and it stays as left for this account in this " +
-      "project. While it is on, each message the user sends carries that Space's content to the Agent -- a " +
-      "document's text, or a canvas's nodes and the links between them -- and hovering it shows " +
-      `${quoted(t("chat.composer.spaceContextOn"))}. Off, the Agent is not told which Space is open or what is ` +
-      "in it; the chip has a dashed border and grey words, and hovering it shows " +
-      `${quoted(t("chat.composer.spaceContextOff"))}. A Timeline's, a Motion Space's or a 3D Space's content cannot be read: with one ` +
-      "open and the chip on, the Agent is told it is open but not what is in it, and hovering shows " +
-      `${quoted(t("chat.composer.spaceContextOnUnreadable"))}; off, hovering shows ` +
-      `${quoted(t("chat.composer.spaceContextOffUnreadable"))}. On or off, every message tells the Agent the ` +
-      `name and type of the ${String(getAgentConfig().space_list_max_items)} newest Spaces in the project, and ` +
-      "how many more there are. Each message carries at most " +
-      `${getAgentConfig().current_space_max_chars.toLocaleString("en")} characters of the open Space's content: a ` +
-      "longer document goes as its start, and a larger canvas goes in less detail -- nodes without their other " +
-      "settings, then with their texts cut short, then by name only, then without their links, and on the largest " +
-      "canvases some nodes are left out, earliest first -- and the nodes the user has selected go last at every " +
-      "step, except those an attachment on the same message already holds as they are. " +
+    "Each message the user sends tells the Agent which Spaces the project has -- the current Space, the one " +
+      `whose tab is showing, first, then the newest others, ${String(getAgentConfig().space_list_max_items)} in ` +
+      "all, and how many more there are -- which one is current, and, when the current Space is a Canvas, the " +
+      "name and type of each node selected on it (a selected group brings its members). It carries none of " +
+      "their content: when the Agent needs what a Canvas or a Document holds, it reads it itself, whether its tab " +
+      "is open or not and without asking the user, and the tabs stay as they are. It can read a whole Space, a " +
+      "range of a Document's blocks or some of a Canvas's nodes; while it reads, the reply shows a line reading " +
+      `${quoted(t("chat.tool.step.requestSpace"))}. A Timeline's, a Motion Space's or a 3D Space's content ` +
+      "cannot be read, and the Agent is told so. One read takes at most " +
+      `${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all: a longer document goes as ` +
+      "its start, a larger canvas goes in less detail -- nodes without their other settings, then with their " +
+      "texts cut short, then by name only, then without their links, and on the largest canvases some nodes are " +
+      "left out, earliest first, the nodes the user has selected going last at every step -- and the Agent is " +
+      "told where it was cut, so it can read the rest. When the " +
+      "Project page is closed or in a background browser tab while the Agent reads, the reply waits there and " +
+      "goes on once the user opens the Project again or comes back to its tab. When the page cannot read or send what the Agent asked for -- out of credits, the server " +
+      "restarting, the connection dropping -- the line then reads " +
+      `${quoted(t("chat.tool.readGaveUp"))} and the reply goes on once the user sends another message; a toast ` +
+      "says why only if that conversation was on screen at the time. " +
       `To show the Agent some nodes in full, the user adds them with ${quoted(t("canvas.contextMenu.addToAgent"))}.`,
     "Typing @ in the box opens a list, just above the @, of the attachments that have finished uploading; it " +
       `reads ${quoted(t("chat.composer.atEmpty"))} when there are none. Typing narrows it and the list goes away ` +
@@ -627,22 +629,6 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.questionnaire.skipped"))} for one left alone. A short ` +
       `message says ${quoted(t("server.chat.answer_mismatch"))} when the answers do not fit the questions, and ` +
       `${quoted(t("server.chat.ask_not_found"))} when the card is no longer in the conversation.`,
-    "A reply can also end with a card asking to look at Spaces other than the open one, headed " +
-      `${quoted(t("chat.spaceRequest.title"))}, with why the assistant asks and one line per Space: its icon and ` +
-      "name, and the part asked for when it asks for only part: a range of a Document's blocks, such as " +
-      `${quoted(t("chat.spaceRequest.partBlocks", { from: 3, to: 7 }))} or one running from a block to the end, ` +
-      `or some of a Canvas's nodes, such as ${quoted(t("chat.spaceRequest.partNodes", { count: 3 }))}; a Space ` +
-      "no longer in the Project reads " +
-      `${quoted(t("chat.spaceRequest.state.gone"))}. Two buttons sit under it: ` +
-      `${quoted(t("chat.spaceRequest.decline"))} on the left and ${quoted(t("chat.spaceRequest.allow"))} on the ` +
-      "right. Allowing reads those Spaces, including ones not open in a tab, and the assistant goes on with what " +
-      "they hold; nothing is read until it is pressed, every time. While it reads and sends, neither button can be " +
-      `pressed. The card then reads ${quoted(t("chat.spaceRequest.shared"))} and lists the Spaces, marking each ` +
-      `one that could not be read: ${quoted(t("chat.spaceRequest.state.unreadable"))} (a Timeline, Motion or 3D Space), ` +
-      `${quoted(t("chat.spaceRequest.state.gone"))}, ${quoted(t("chat.spaceRequest.state.timedOut"))} or ` +
-      `${quoted(t("chat.spaceRequest.state.failed"))}. Declining reads ` +
-      `${quoted(t("chat.spaceRequest.declined"))}. Typing a message in the box instead also closes the card, ` +
-      `which then reads ${quoted(t("chat.questionnaire.replied"))}.`,
     `When the conversation has older messages, ${quoted(t("chat.loadEarlier"))} at the top shows them. After ` +
       "scrolling up, a round button with a downward arrow at the bottom goes back to the latest. A message that " +
       "cannot reach the server is sent again by itself until it does; when that never gets an answer, a short " +
@@ -1693,7 +1679,7 @@ export function renderProductGuide(): string {
       "already @'d; it is not @'d in the style prompt above it.",
     "",
     "## Document proposal cards",
-    "A comment, a rewrite or an insert you propose for the document the user has open appears in this chat as " +
+    "A comment, a rewrite or an insert you propose for a document you read appears in this chat as " +
       "a card: its title; a line naming the document, which for an insert says the content goes into it, " +
       "followed after a · by the nearest heading at or above the passage, or " +
       `${quoted(t("chat.documentProposal.end"))} for an insert at the end; then the passage. Its row of buttons ` +

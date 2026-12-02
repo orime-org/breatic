@@ -34,6 +34,17 @@ export const SpaceTypeSchema = z.enum(["canvas", "document", "timeline", "3d", "
 export type SpaceType = z.infer<typeof SpaceTypeSchema>;
 
 /**
+ * Whether a Space of this type has content the Agent can read. A Timeline's,
+ * a 3D Space's or a Motion Space's cannot: only its name and type are known.
+ * @param type - The Space's type.
+ * @returns True when its content is read.
+ * @throws {never} Never.
+ */
+export function spaceContentReadable(type: SpaceType): boolean {
+  return type === "canvas" || type === "document";
+}
+
+/**
  * One entry in `meta.spaces` (the canonical Space record).
  *
  * Persisted exclusively in Yjs; surfaced here as a TypeScript type

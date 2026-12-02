@@ -48,7 +48,7 @@ export function useRunningConversations(projectId: string, open: boolean): Reado
 
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) => chatApi.running(projectId, signal),
+    queryFn: async ({ signal }) => (await chatApi.running(projectId, signal)).conversation_ids,
     enabled: open,
     staleTime: 0,
     retry: false,

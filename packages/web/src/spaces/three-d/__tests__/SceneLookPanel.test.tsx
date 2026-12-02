@@ -381,9 +381,8 @@ describe('a part row waiting for its uploaded picture', () => {
     });
     const { doc, rerender } = panel();
     act(() => { (captured.section!.onChoosePicture as (part: string) => void)('0'); });
-    // jsdom's File has no stream(); the header read is mocked above. Defined on the file itself: an earlier file in
-    // the same fork can leave a read-only stream on the prototype, which an assignment cannot shadow.
-    const file = Object.defineProperty(new File(['x'], 'pattern.png', { type: 'image/png' }), 'stream', { value: () => new ReadableStream() });
+    // The header read is mocked above.
+    const file = new File(['x'], 'pattern.png', { type: 'image/png' });
     await act(async () => { (captured.picker!.onPickFile as (file: File) => void)(file); });
     await flush();
     expect((captured.section!.uploadPercentOf as (part: string) => number | null)('0')).toBe(100);

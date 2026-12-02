@@ -15,7 +15,7 @@ import { resolve } from "node:path";
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { getAgentConfig, getMiniToolsConfig, loadLocales, runWithLocale } from "@breatic/core";
-import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, t, templateGoalsFor } from "@breatic/shared";
+import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
 import { CANVAS_TOOLS, TOOL_MAP } from "@domain/agent/tools/index.js";
@@ -988,12 +988,10 @@ describe("what the guide says about each surface", () => {
     const chat = section("The chat panel");
     expect(chat).toContain(`up to ${CHAT_MESSAGE_MAX_CHARS.toLocaleString("en")} characters`);
     expect(chat).toContain(`attaches up to ${String(getAgentConfig().attachment_max_items)} pictures`);
-    expect(chat).toContain(`the ${String(getAgentConfig().space_list_max_items)} newest Spaces`);
-    expect(chat).toContain(
-      `at most ${getAgentConfig().current_space_max_chars.toLocaleString("en")} characters of the open Space's content`,
-    );
+    expect(chat).toContain(`then the newest others, ${String(getAgentConfig().space_list_max_items)} in all`);
+    expect(chat).toContain(`One read takes at most ${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all`);
     expect(chat).toContain("then without their links, and on the largest canvases some nodes are left out");
-    expect(chat).toContain("the nodes the user has selected go last at every step");
+    expect(chat).toContain("the nodes the user has selected going last at every step");
     expect(chat).toContain(`the user adds them with "${t("canvas.contextMenu.addToAgent")}"`);
     expect(renderProductGuide()).not.toMatch(/at most 50 connections/);
     // Written out by hand, the numbers would stay behind when their sources change.
@@ -1303,8 +1301,8 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(spaces).not.toMatch(new RegExp(`or ${q("spaces.kind.webAnimation")} card`));
   });
 
-  it("names every Space type whose content the chat chip cannot read, as the chip decides it", () => {
-    expect(webSource("pages/project/space-type.ts")).toContain("return type === 'canvas' || type === 'document';");
+  it("names every Space type whose content the Agent cannot read, as the page decides it", () => {
+    expect(SpaceTypeSchema.options.filter((type) => !spaceContentReadable(type))).toEqual(["timeline", "3d", "web_animation"]);
     expect(renderProductGuide()).toContain("A Timeline's, a Motion Space's or a 3D Space's content cannot be read");
   });
 
@@ -1316,5 +1314,23 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
 
   it("names the canvas menu item that opens a video's source animation", () => {
     expect(renderProductGuide()).toContain(q("canvas.nodeMenu.openSourceAnimation"));
+  });
+});
+
+describe("what the guide says about the Agent reading Spaces (inner#2258)", () => {
+  it("describes no switch for the current Space and no card asking to look at Spaces", () => {
+    const guide = renderProductGuide();
+
+    expect(guide).not.toContain("Right of that plus sign, a chip");
+    expect(guide).not.toContain("The Agent reads this Space");
+    expect(guide).not.toContain("Agent wants to look at");
+    expect(guide).not.toMatch(/nothing is read until it is pressed/i);
+  });
+
+  it("says each message names the current Space and the nodes selected on a canvas", () => {
+    const guide = renderProductGuide();
+
+    expect(guide).toMatch(/current Space/);
+    expect(guide).toMatch(/selected/i);
   });
 });

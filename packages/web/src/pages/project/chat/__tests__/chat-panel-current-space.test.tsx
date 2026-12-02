@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The chat panel tells the Agent about the user's Spaces (inner#1413): the
- * chip names the Space whose tab is active, pressing it turns that Space off
- * and on, and each message carries the project's Spaces with the open one
- * only while it is on.
+ * The chat panel once the Agent reads Spaces on its own (inner#2258): the
+ * composer has no chip for the current Space, and every message names the
+ * current Space by id at the head of the Space list, with no content.
  */
 
 import * as React from 'react';
@@ -96,7 +95,7 @@ beforeEach(() => {
   stubRunWire();
   vi.mocked(chatApi.sync).mockResolvedValue({ pending: [], running: false, awaiting: false, next_sync_ms: 3000 });
   vi.mocked(chatApi.sendMessage).mockResolvedValue({ status: 'queued', pending: [], running: false });
-  vi.mocked(chatApi.running).mockResolvedValue([]);
+  vi.mocked(chatApi.running).mockResolvedValue({ conversation_ids: [] });
   const current = { conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false };
   vi.mocked(chatApi.openChat).mockResolvedValue({ conversations: [{ id: 'c1' }], current } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
   // The history read again is what the open answered with.
@@ -105,7 +104,7 @@ beforeEach(() => {
     heartbeatIntervalMs: 5000,
     attachmentMaxChars: 200_000,
     attachmentMaxItems: 10,
-    currentSpaceMaxChars: 100_000,
+    spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200,
     spaceReadTimeoutMs: 20_000,
     runningPollIntervalMs: 5000, syncIntervalMs: 3_000,
@@ -119,81 +118,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the open Space in the chat panel', () => {
-  it('names the Space whose tab is active', () => {
-    renderPanel(storyboard);
-
-    expect(screen.getByTestId('chat-composer-space')).toHaveTextContent('Storyboard');
-  });
-
-  it('shows no chip when no tab is open', () => {
-    renderPanel(undefined);
-
-    expect(screen.queryByTestId('chat-composer-space')).toBeNull();
-  });
-
-  it('follows the tab that becomes active', () => {
-    const view = renderPanel(storyboard);
-    view.rerender(
-      <QueryClientProvider client={new QueryClient()}>
-        <TooltipProvider>
-          <ChatPanel
-            projectId='p1'
-            historyOpen={false}
-            onHistoryOpenChange={() => undefined}
-            activeSpace={cast}
-            spaces={SPACES}
-          />
-        </TooltipProvider>
-      </QueryClientProvider>,
-    );
-
-    expect(screen.getByTestId('chat-composer-space')).toHaveTextContent('Cast');
-  });
-
-  it('turns the open Space off and on when pressed', async () => {
-    const user = userEvent.setup();
-    useUIStore.getState().restoreAgentPanel('u1', 'p1');
-    renderPanel(storyboard);
-
-    await user.click(screen.getByTestId('chat-composer-space'));
-    expect(useUIStore.getState().spaceContextEnabled).toBe(false);
-    expect(screen.getByTestId('chat-composer-space')).toHaveAttribute('aria-pressed', 'false');
-
-    await user.click(screen.getByTestId('chat-composer-space'));
-    expect(useUIStore.getState().spaceContextEnabled).toBe(true);
-  });
-
-  it('sends the Spaces and the open one while it is on', async () => {
-    const user = userEvent.setup();
+describe('the current Space in the chat panel', () => {
+  it('has no chip to turn the current Space on or off', async () => {
     renderPanel(storyboard);
     await waitFor(() => expect(chatApi.openChat).toHaveBeenCalled());
 
-    conversationRuntime.setDraft('c1', 'summarise this');
+    expect(screen.queryByTestId('chat-composer-space')).toBeNull();
+    expect(useUIStore.getState()).not.toHaveProperty('spaceContextEnabled');
+  });
+
+  it('sends the current Space by id at the head of the Space list, with no content', async () => {
+    const user = userEvent.setup();
+    renderPanel(cast);
+    await waitFor(() => expect(chatApi.openChat).toHaveBeenCalled());
+
+    conversationRuntime.setDraft('c1', 'what is on this canvas?');
     await user.click(screen.getByTestId('chat-composer-send'));
 
     await waitFor(() => expect(sent()).toHaveLength(1));
     expect(sent()[0]).toMatchObject({
       spaces: [
-        { id: 's2', name: 'Storyboard', kind: 'document' },
         { id: 's1', name: 'Cast', kind: 'canvas' },
+        { id: 's2', name: 'Storyboard', kind: 'document' },
       ],
       spaces_total: 2,
-      current_space: { id: 's2', kind: 'document', state: 'loading' },
+      current_space_id: 's1',
     });
-  });
-
-  it('sends the Spaces without the open one while it is off', async () => {
-    const user = userEvent.setup();
-    renderPanel(storyboard);
-    await waitFor(() => expect(chatApi.openChat).toHaveBeenCalled());
-    await user.click(screen.getByTestId('chat-composer-space'));
-
-    conversationRuntime.setDraft('c1', 'which Spaces are there?');
-    await user.click(screen.getByTestId('chat-composer-send'));
-
-    await waitFor(() => expect(sent()).toHaveLength(1));
-    expect(sent()[0]).toMatchObject({ spaces_total: 2 });
     expect(sent()[0]).not.toHaveProperty('current_space');
   });
 });

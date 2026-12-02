@@ -110,7 +110,7 @@ Cross-service stream keys: [packages/core/AGENTS.md#stream-keys](../core/AGENTS.
 
 ### Relay, never broadcast
 
-**A message collab sends to pages (the project control channels, the `live_updates` triggers, `uploads:ended`) goes out with `relayStateless` through `relayOnMetaDoc` (`services/meta-signal.ts`), to this instance's connections only; never with `broadcastStateless`.** Every instance hears the same channel or trigger, and `broadcastStateless` also forwards through the Redis extension, so each extra instance would deliver one more copy. A message for one person is a filter on the connection's `user.id` on the meta documents this instance has loaded.
+**A message collab sends to pages (the project control channels, the `live_updates` triggers, `uploads:ended`, `chats:awaiting-read`) goes out with `relayStateless` through `relayOnMetaDoc` (`services/meta-signal.ts`), to this instance's connections only; never with `broadcastStateless`.** Every instance hears the same channel or trigger, and `broadcastStateless` also forwards through the Redis extension, so each extra instance would deliver one more copy. A message for one person is a filter on the connection's `user.id` on the meta documents this instance has loaded.
 
 ## Document formats
 

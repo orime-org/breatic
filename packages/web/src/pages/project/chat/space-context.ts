@@ -2,54 +2,43 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a message tells the Agent about the user's Spaces (inner#1413).
+ * What a message tells the Agent about the user's Spaces (inner#1413,
+ * inner#2258), and how a Space's content is packed when the Agent reads it.
  *
- * Read in two steps. At the press, synchronously and from what this tab
- * already holds: the project's Spaces, and the open one's content when the
- * user has it on. Nothing is created and nothing is asked for, so what goes
- * is the Space as it stood when send was pressed. Then, once the limits are
- * read from the server, cut to them: a document to its start, a canvas by
- * level of detail, with the selected nodes the message's attachments hold
- * unchanged going with the rest. Nothing more is read from the tab.
+ * A message carries no Space content. At the press, synchronously and from
+ * what this tab already holds: the project's Spaces with the current one
+ * first, which one is current, and on a current canvas the nodes selected on
+ * it by id, name and type. Nothing is created and nothing is asked for. Then,
+ * once the limits are read from the server, cut to them. The Agent reads
+ * content itself (`space-request-read.ts`), packed by the functions here: a
+ * document to its start, a canvas by level of detail.
  */
 
 import type { QueryClient } from '@tanstack/react-query';
-import { documentCommentThreads, isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
-import type { ChatAttachedChip, ChatCanvasDetail, ChatDocumentBlock, ChatSpace, ChatSpaceContext, ModelCatalog } from '@breatic/shared';
+import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
+import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog } from '@breatic/shared';
 import type * as Y from 'yjs';
 
 import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
-import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
-import type { FitInput, FitNode } from '@web/pages/project/chat/canvas-fit';
+import type { FitInput } from '@web/pages/project/chat/canvas-fit';
 import { canvasGraphs } from '@web/stores/canvas-graph';
-import { spaceContentReadable } from '@web/pages/project/space-type';
-import { peekDocumentEditor } from '@web/spaces/document/document-editor-cache';
-import { readTopBlocks } from '@web/spaces/document/document-blocks-read';
-import { anchoredMediaIds } from '@web/spaces/document/document-comment-media';
 import type { ReadBlock } from '@web/spaces/document/document-blocks-read';
-
-/** The open Space as read at the press, before its content is cut. */
-export type ReadCurrentSpace = ChatSpace &
-  (
-    | { state: 'loaded'; blocks: ReadBlock[] }
-    | { state: 'loaded'; canvas: FitInput }
-    | { state: 'loading' }
-    | { state: 'unreadable' }
-  );
 
 /** The user's Spaces as read at the press, before they are cut. */
 export interface ReadSpaces {
-  /** Every Space in the project, newest first. */
+  /** Every Space in the project, the current one first and the rest newest first. */
   spaces: ChatSpace[];
-  /** The open Space, when one is open and the user has it on. */
-  current?: ReadCurrentSpace;
+  /** The Space whose tab is active, if any. */
+  currentId?: string;
+  /** The nodes selected on the current Space when it is a canvas this tab holds synced. */
+  selected?: ChatSelectedNode[];
 }
 
 /** Where the read starts from. */
@@ -59,16 +48,12 @@ export interface SpaceContextSource {
   activeSpace: ProjectSpace | undefined;
   /** Every Space in the project. */
   spaces: readonly ProjectSpace[];
-  /** Whether the user has the open Space on. */
-  enabled: boolean;
-  /** Holds the model catalog and each model's first voice. */
-  queryClient: QueryClient;
 }
 
 /** The limits the server reads, from `GET /chat/stream-config`. */
 export interface SpaceContextLimits {
-  currentSpaceMaxChars: number;
   spaceListMaxItems: number;
+  selectedNodesMaxItems: number;
 }
 
 /**
@@ -105,9 +90,8 @@ function selectedOn(spaceId: string, nodes: ReadonlyArray<{ id: string; parentId
 
 /**
  * A synced canvas's nodes and the links between them, each node with the run
- * settings of the model it would run and whether the user selected it. The
- * open Space and a Space the Agent asked to look at are read by this one
- * function, so both reach the Agent alike.
+ * settings of the model it would run and whether the user selected it, as a
+ * read of Spaces the Agent asked for gives it.
  * @param doc - The canvas document, synced.
  * @param spaceId - The canvas, whose render buffer says what is selected.
  * @param queryClient - Holds each model's first voice.
@@ -144,20 +128,6 @@ export function readCanvas(
   };
 }
 
-/**
- * An open canvas, read from what this tab holds.
- * @param source - Where the read starts from.
- * @param space - The canvas.
- * @returns The canvas, or null while it or the model catalog has not loaded.
- */
-function readOpenCanvas(source: SpaceContextSource, space: ProjectSpace): FitInput | null {
-  const name = docName.canvasSpace(source.projectId, space.id);
-  if (!holdsSynced(name)) return null;
-  const catalog = source.queryClient.getQueryData<ModelCatalog>(modelCatalogQuery().queryKey);
-  if (catalog === undefined) return null;
-  return readCanvas(getDoc(name), space.id, source.queryClient, catalog);
-}
-
 /** A canvas as it goes to the Agent: its content, its length before fitting, and how far it was cut. */
 export interface FittedCanvas {
   content: string;
@@ -174,8 +144,10 @@ export interface FittedCanvas {
 export function fitCanvasContent(canvas: FitInput, max: number): FittedCanvas {
   const fitted = fitCanvas(canvas, max);
   // A canvas with nothing on it goes as empty, as an empty document does.
-  const empty = canvas.nodes.length === 0;
-  return { content: empty ? '' : fitted.text, total_chars: empty ? 0 : fitted.total, detail: fitted.detail };
+  if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail };
+  // Past the limit only once every node went unlisted, which the detail says:
+  // the canvas goes as empty, saying how long it was.
+  return { content: fitted.text.length > max ? '' : fitted.text, total_chars: fitted.total, detail: fitted.detail };
 }
 
 /** Content kept, and how long it was before it was cut. */
@@ -198,21 +170,6 @@ interface ClippedSpaceContent {
 function clipSpaceContent(text: string, max: number): ClippedSpaceContent {
   if (text.length <= max) return { text, total: text.length };
   return { text: text.slice(0, cutEnd(text, max)), total: text.length };
-}
-
-/**
- * An open document's top-level blocks that hold something.
- * @param source - Where the read starts from.
- * @param space - The document.
- * @returns Its blocks, or null while it has not loaded or has no editor yet.
- */
-function documentBlocks(source: SpaceContextSource, space: ProjectSpace): ReadBlock[] | null {
-  const name = docName.documentSpace(source.projectId, space.id);
-  if (!holdsSynced(name)) return null;
-  const handle = peekDocumentEditor(name);
-  return handle === undefined
-    ? null
-    : readTopBlocks(handle.editor, anchoredMediaIds(documentCommentThreads(getDoc(name))));
 }
 
 /** A document as it goes: its content and the blocks the content shows. */
@@ -256,87 +213,55 @@ export function clipDocument(blocks: readonly ReadBlock[], max: number, first = 
 }
 
 /**
- * The open Space as the message carries it.
- * @param source - Where the read starts from.
- * @param space - The open Space.
- * @returns What it holds, or why it holds nothing to read.
+ * The nodes selected on a canvas this tab holds synced, by id, name and
+ * type; a selected group brings its members.
+ * @param projectId - The project.
+ * @param space - The canvas.
+ * @returns The nodes, or none while the canvas has not synced here.
  */
-function readCurrent(source: SpaceContextSource, space: ProjectSpace): ReadCurrentSpace {
-  const base = listed(space);
-  if (!spaceContentReadable(space.type)) return { ...base, state: 'unreadable' };
-  if (space.type === 'canvas') {
-    const canvas = readOpenCanvas(source, space);
-    return canvas === null ? { ...base, state: 'loading' } : { ...base, state: 'loaded', canvas };
-  }
-  const blocks = documentBlocks(source, space);
-  return blocks === null ? { ...base, state: 'loading' } : { ...base, state: 'loaded', blocks };
+function selectedNodesOn(projectId: string, space: ProjectSpace): ChatSelectedNode[] {
+  const name = docName.canvasSpace(projectId, space.id);
+  if (!holdsSynced(name)) return [];
+  const nodes = readNodes(getDoc(name));
+  const selected = selectedOn(space.id, nodes);
+  return nodes
+    .filter((n) => selected.has(n.id))
+    .map((n) => {
+      const named = (n.data as { name?: unknown }).name;
+      return { id: n.id, name: typeof named === 'string' ? named : '', type: String(n.type) };
+    });
 }
 
 /**
  * The user's Spaces as they stand at the press. Synchronous, and reads only
  * what this tab holds.
  * @param source - Where the read starts from.
- * @returns The Spaces, and the open one when it goes.
+ * @returns The Spaces, which one is current, and what is selected on it.
  */
 export function readSpaceContext(source: SpaceContextSource): ReadSpaces {
-  const spaces = spacesNewestFirst(source.spaces).map(listed);
-  const open = source.enabled ? source.activeSpace : undefined;
-  return open === undefined ? { spaces } : { spaces, current: readCurrent(source, open) };
+  const current = source.activeSpace;
+  const others = spacesNewestFirst(source.spaces).filter((s) => s.id !== current?.id).map(listed);
+  if (current === undefined) return { spaces: others };
+  const spaces = [listed(current), ...others];
+  if (current.type !== 'canvas') return { spaces, currentId: current.id };
+  return { spaces, currentId: current.id, selected: selectedNodesOn(source.projectId, current) };
 }
 
 /**
- * The selected nodes that a canvas attachment of this message holds exactly
- * as they stand now: the attachment already gives them whole, so they go
- * with the rest. An attachment is a copy taken when it was added, so a node
- * changed since then stays selected.
- * @param nodes - The canvas's nodes.
- * @param attached - The message's attachments.
- * @returns The ids.
- */
-function heldUnchanged(nodes: readonly FitNode[], attached: readonly ChatAttachedChip[]): Set<string> {
-  const held = new Map<string, string>();
-  for (const chip of attached) {
-    if (chip.type !== 'canvas' || !Array.isArray(chip.data_snapshot.nodes)) continue;
-    for (const entry of chip.data_snapshot.nodes as Array<{ id?: unknown }>) {
-      if (typeof entry.id === 'string') held.set(entry.id, JSON.stringify(entry));
-    }
-  }
-  return new Set(nodes.filter((n) => n.selected && held.get(n.id) === JSON.stringify(n.whole)).map((n) => n.id));
-}
-
-/**
- * The read Spaces cut to the limits the server reads: the newest Spaces up to
- * the list's limit, the start of an open document, and an open canvas fitted
- * by level of detail.
+ * The read Spaces cut to the limits the server reads: the current Space and
+ * the newest others up to the list's limit, and the first selected nodes up
+ * to theirs, each with how many there were.
  * @param read - What was read at the press.
  * @param limits - The limits.
- * @param attached - The attachments the message goes with.
  * @returns What goes beside the message.
  */
-export function clipSpaceContext(
-  read: ReadSpaces,
-  limits: SpaceContextLimits,
-  attached: readonly ChatAttachedChip[],
-): ChatSpaceContext {
+export function clipSpaceContext(read: ReadSpaces, limits: SpaceContextLimits): ChatSpaceContext {
   const out: ChatSpaceContext = {
     spaces: read.spaces.slice(0, limits.spaceListMaxItems),
     spaces_total: read.spaces.length,
+    ...(read.currentId === undefined ? {} : { current_space_id: read.currentId }),
   };
-  const current = read.current;
-  if (current === undefined) return out;
-  if (current.state !== 'loaded') return { ...out, current_space: current };
-  const { id, name, kind } = current;
-  if (!('canvas' in current)) {
-    const clipped = clipDocument(current.blocks, limits.currentSpaceMaxChars);
-    return {
-      ...out,
-      current_space: { id, name, kind, state: 'loaded', content: clipped.content, total_chars: clipped.total, blocks: clipped.blocks },
-    };
-  }
-  const held = heldUnchanged(current.canvas.nodes, attached);
-  const nodes = current.canvas.nodes.map((n) => (held.has(n.id) ? { ...n, last: false } : n));
-  return {
-    ...out,
-    current_space: { id, name, kind, state: 'loaded', ...fitCanvasContent({ nodes, edges: current.canvas.edges }, limits.currentSpaceMaxChars) },
-  };
+  const selected = read.selected ?? [];
+  if (selected.length === 0) return out;
+  return { ...out, selected_nodes: selected.slice(0, limits.selectedNodesMaxItems), selected_nodes_total: selected.length };
 }

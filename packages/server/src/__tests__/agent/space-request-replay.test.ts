@@ -152,11 +152,11 @@ describe("a Space request replayed from the row's kept copy", () => {
     expect(resultOf(row!.messages)).toEqual({ type: "json", value: full });
   });
 
-  it("answers a call the copy holds no result for as not answered, the way an unanswered questionnaire is", () => {
+  it("answers a call the copy holds no result for as nothing read, to be asked again if still needed", () => {
     const [row] = replayRows([keptRow([CALL])], PREFIX);
     const output = resultOf(row!.messages) as { type: string; value: string };
     expect(output.type).toBe("error-text");
-    expect(output.value).toMatch(/did not answer/);
+    expect(output.value).toBe("Nothing was read for this request; call request_space_content again if you still need those Spaces.");
     expect(output.value).not.toBe("This call has no result: the turn ended before it did.");
   });
 });

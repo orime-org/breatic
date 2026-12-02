@@ -4,7 +4,8 @@
 /**
  * What the Project page does with each live update collab relays on its meta document (#1580, test spec area I):
  * the bell and the transfer are read again, an upload's ending goes to whoever waits for that key with the status the
- * message carries, and a ready waveform's address goes to the waveform readers. Nothing here asks the server on a
+ * message carries, a ready waveform's address goes to the waveform readers, and a turn of this user's paused at a read
+ * of Spaces goes to the page's read watcher (inner#2258). Nothing here asks the server on a
  * timer; the only requests are the reads the messages ask for.
  */
 
@@ -30,6 +31,7 @@ import { assetsApi } from '@web/data/api/assets';
 import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { onAudioPeaksReady } from '@web/spaces/canvas/mini-tool/audio-peaks-ready';
 import { useProjectLiveUpdates } from '@web/pages/project/use-project-live-updates';
+import { spaceReadWatcher } from '@web/stores/space-read-watcher';
 
 const P1 = '11111111-1111-4111-8111-111111111111';
 const P2 = '22222222-2222-4222-8222-222222222222';
@@ -225,5 +227,19 @@ describe('the meta provider', () => {
     vi.advanceTimersByTime(C);
     expect(invalidate).not.toHaveBeenCalled();
     view.unmount();
+  });
+});
+
+describe('a turn paused at a read of Spaces', () => {
+  it('goes to the read watcher at once, named by its conversation, for this Project only', () => {
+    const handed = vi.spyOn(spaceReadWatcher, 'awaitingRead').mockImplementation(() => undefined);
+    const double = providerDouble();
+    const view = mount(double.provider);
+    double.send({ t: 'chat:awaiting-read', projectId: P1, conversationId: 'c-1' });
+    double.send({ t: 'chat:awaiting-read', projectId: P2, conversationId: 'c-2' });
+    double.send({ t: 'chat:awaiting-read', projectId: P1 });
+    expect(handed.mock.calls).toEqual([[P1, 'c-1']]);
+    view.unmount();
+    handed.mockRestore();
   });
 });

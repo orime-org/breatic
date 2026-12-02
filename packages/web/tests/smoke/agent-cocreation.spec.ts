@@ -210,9 +210,10 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
   const project = await createProject(api, { studioId, name: `cocreation ${scenario.id} ${suffix}`, slug: `cocreation-${scenario.id}-${suffix}`, spaceType });
   try {
     const space = { id: randomUUID(), name: spaceType === 'document' ? 'Chapter one' : 'Space 1', type: spaceType };
-    // As the product sends them: a document's blocks each under its
-    // `<!-- b:N -->` marker, an open canvas with its (here empty) content, a
-    // Timeline or 3D Space as unreadable.
+    // As the product sends them: each message names the current Space by id
+    // and carries none of its content (inner#2258); a read of it gets a
+    // document's blocks each under its `<!-- b:N -->` marker, a canvas's
+    // (here empty) content, or a Timeline or 3D Space as unreadable.
     const piece = (from: number, list: readonly (readonly [string, string])[]): string =>
       list.map(([, text], i) => `<!-- b:${String(from + i)} -->\n${text}`).join('\n\n');
     const docRead = scenario.doc === undefined ? undefined : (() => {
@@ -221,11 +222,8 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
       return { content, total_chars: content.length, blocks };
     })();
     const readable = spaceType === 'canvas' || spaceType === 'document';
-    const canvasDetail = { selected_total: 0, selected_attached: 0, selected_whole: 0, slim: false, texts_cut: 0, names_only: 0, edges_not_listed: 0, nodes_not_listed: 0, groups_not_listed: 0 };
-    const extra: Record<string, unknown> = { spaces: [{ id: space.id, name: space.name, kind: space.type }] };
-    if (docRead !== undefined) extra.current_space = { id: space.id, name: space.name, kind: 'document', state: 'loaded', ...docRead };
-    else if (spaceType === 'canvas') extra.current_space = { id: space.id, name: space.name, kind: 'canvas', state: 'loaded', content: '', total_chars: 0, detail: canvasDetail };
-    else extra.current_space = { id: space.id, name: space.name, kind: space.type, state: 'unreadable' };
+    const canvasDetail = { selected_total: 0, selected_whole: 0, slim: false, texts_cut: 0, names_only: 0, edges_not_listed: 0, nodes_not_listed: 0, groups_not_listed: 0 };
+    const extra: Record<string, unknown> = { spaces: [{ id: space.id, name: space.name, kind: space.type }], spaces_total: 1, current_space_id: space.id };
     if (scenario.memory !== undefined) {
       const earlier = await dataOf<{ id: string }>(
         await api.post('/api/v1/chat/conversations', { headers: { 'Idempotency-Key': randomUUID() }, data: { project_id: project.id } }),
@@ -267,6 +265,7 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
         const range = asked?.blocks;
         const docPart = range === undefined || scenario.doc === undefined ? undefined : piece(range.from, scenario.doc.slice(range.from - 1, range.to));
         const content = docPart ?? docRead?.content ?? scenario.spaceContent ?? '';
+        const readBlocks = docRead === undefined ? [] : range === undefined ? docRead.blocks : docRead.blocks.slice(range.from - 1, range.to);
         const part = range !== undefined
           ? { part: { blocks: range }, blocks_total: scenario.doc?.length ?? 0 }
           : asked?.node_ids !== undefined
@@ -274,9 +273,12 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
             : {};
         answered.set(pending.toolCallId ?? '', readable ? `shared the Space: ${content}` : 'shared the Space, which cannot be read');
         const shared = readable
-          ? { id: space.id, name: space.name, kind: space.type, state: 'read', content, total_chars: content.length, ...(space.type === 'canvas' ? { detail: canvasDetail } : {}), ...part }
+          ? {
+            id: space.id, name: space.name, kind: space.type, state: 'read', content, total_chars: content.length,
+            ...(space.type === 'canvas' ? { detail: canvasDetail } : { blocks: readBlocks }), ...part,
+          }
           : { id: space.id, name: space.name, kind: space.type, state: 'unreadable', ...('part' in part ? { part: part.part } : {}) };
-        await send(api, scenario, { ...base, message: '', shared_spaces: { toolCallId: pending.toolCallId, decision: 'shared', spaces: [shared] } });
+        await send(api, scenario, { ...base, message: '', shared_spaces: { toolCallId: pending.toolCallId, spaces: [shared] } });
       }
     }
     const steps: RunStep[] = (await partsOf(api, conversation.id)).flatMap((part): RunStep[] => {
