@@ -158,10 +158,11 @@ describe("propose_canvas_action leaves asking about material to the working rule
 });
 
 describe("the skills say their own way of working, not the co-creation rules' judgements (inner#2139)", () => {
-  const texts = loadSkills().flatMap((skill) => [
-    { where: skill.name, text: flat(skill.body) },
-    ...[...skill.references].map(([file, text]) => ({ where: `${skill.name}/${file}`, text: flat(text) })),
-  ]);
+  const skills = loadSkills();
+  const bodies = skills.map((skill) => ({ where: skill.name, text: flat(skill.body) }));
+  const headers = skills.map((skill) => ({ where: `${skill.name} header`, text: flat([skill.description, ...skill.asks, ...skill.offerWhen].join(" ")) }));
+  const references = skills.flatMap((skill) => [...skill.references].map(([file, text]) => ({ where: `${skill.name}/${file}`, text: flat(text) })));
+  const texts = [...bodies, ...headers, ...references];
 
   it("never hands the creative work to the user", () => {
     const handing = texts.flatMap(({ where, text }) =>
@@ -172,10 +173,15 @@ describe("the skills say their own way of working, not the co-creation rules' ju
 
   it("leaves what to ask, how many takes and when to offer to the working rules", () => {
     const judging = texts.flatMap(({ where, text }) =>
-      [/\bunasked\b/i, /\bask (?:the user|them)\b/i, /\b(?:two|three|2|3) (?:or (?:three|four|3|4) )?takes\b/i, /\boffer (?:it|this|the flow)\b/i]
+      [/\bunasked\b/i, /\bask (?:the user|them)\b/i, /\b(?:two|three|several|a few|\d)(?:[- ]?(?:or|to)[- ]?(?:three|four|\d))? takes\b/i, /\boffer (?:it|this|the flow)\b/i]
         .filter((rule) => rule.test(text))
         .map((rule) => `${where}: ${String(rule)}`),
     );
+    expect(judging).toEqual([]);
+  });
+
+  it("never speaks of asking, offering, takes, versions or options in a skill's own text", () => {
+    const judging = bodies.flatMap(({ where, text }) => [...text.matchAll(/\b(?:ask\w*|takes|offer\w*|versions?|options?)\b/gi)].map((found) => `${where}: "${found[0]}"`));
     expect(judging).toEqual([]);
   });
 });
