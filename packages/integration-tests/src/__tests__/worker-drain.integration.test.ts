@@ -126,7 +126,7 @@ describe("pauseAllWorkers on real BullMQ", () => {
     await pause(1_500);
 
     expect(taken).toEqual([]);
-    expect(await job.getState()).toBe("wait");
+    expect(await job.getState()).toBe("waiting");
   });
 
   it("waits for the job running at pause time to finish before it resolves", async () => {
@@ -202,7 +202,7 @@ describe("requeueActiveJobs on real BullMQ", () => {
     const outcome = await requeueActiveJobs();
 
     expect(outcome).toEqual([{ queue: name, jobId: job.id!, result: 0 }]);
-    expect(await queue.getJobState(job.id!)).toBe("wait");
+    expect(await queue.getJobState(job.id!)).toBe("waiting");
     expect(await getQueueRedis().hget(key, "attemptsMade")).toBe(attemptsBefore);
     expect(await getQueueRedis().hget(key, "stc")).toBe(stcBefore);
     expect(activeJobsByQueue()).toEqual({});
