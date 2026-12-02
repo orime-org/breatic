@@ -108,7 +108,7 @@ function setup(over: Partial<ShutdownDeps> = {}): {
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     ...over,
   };
-  return { shutdown: createShutdown(deps as ShutdownDeps), deps: deps as never, drain, drainCalls: () => drainCalls, seen };
+  return { shutdown: createShutdown(deps), deps: deps as never, drain, drainCalls: () => drainCalls, seen };
 }
 
 describe("createShutdown", () => {
