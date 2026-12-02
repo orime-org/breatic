@@ -68,8 +68,10 @@ export function createShutdown(deps: ShutdownDeps): (signal: string) => Promise<
       releaseListenSocket: () => {},
       drains: deps.drains,
       deadlineMs: deps.deadlineMs,
-      // The jobs change hands only after pending error events were sent, and the process ends right after, so no
-      // handler of this process writes once another instance holds the job.
+      // The jobs change hands only after pending error events were sent, and the process ends once every move has
+      // answered or the requeue bound has passed, so a handler of this process can write after another instance took
+      // its job only within that bound; the lock fence before billing and the pendingRun compare-and-set stop such a
+      // write from counting.
       atDeadline: async () => {
         deps.log.warn({ active: deps.activeJobsByQueue() }, "worker_jobs_requeue_at_shutdown");
         await deps.exitProcessAfter(requeue, 0);

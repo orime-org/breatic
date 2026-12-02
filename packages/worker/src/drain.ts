@@ -3,14 +3,14 @@
 
 /**
  * The instance drain a deploy asks for with `SIGTSTP` (inner#2287): this instance stops taking jobs and stops pulling
- * completion messages, lets what it runs finish, and reports where it stands in `/healthz` as `info.drain`. It never
+ * completion messages, lets what it runs finish, and reports where it stands as `drain` in the `/healthz` body. It never
  * exits by itself; the deploy stops the container once it reads `drained`.
  */
 
 /** Where the drain stands. */
 export type DrainState = "running" | "draining" | "drained";
 
-/** What `/healthz` reports as `info.drain`. */
+/** What the `/healthz` body reports as `drain`. */
 export interface DrainInfo {
   state: DrainState;
   /** When the drain began, ISO; null while running. */

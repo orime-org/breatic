@@ -4,7 +4,7 @@
 /**
  * The instance drain controller (inner#2287 design 3.1, 4.2): `drain()` moves the instance from running to draining
  * once, stops the completion pull and pauses every worker; it becomes drained when the pause resolves and stays
- * draining when it rejects. `info()` is what `/healthz` reports as `info.drain`.
+ * draining when it rejects. `info()` is what the `/healthz` body reports as `drain`.
  */
 
 import { describe, expect, it, vi } from "vitest";
