@@ -473,6 +473,12 @@ models:
         limit: { field: audios, measure: seconds, max: 30 }
         reason: "Seedance 2.5 Flash reference audios: total length must not exceed 30 seconds"
         source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/text-to-video
+      - when: get_duration(videos, min=1.8, max=1000000, total=1000000) > get_duration(videos)
+        reason: "Seedance 2.5 Flash reference videos: Each video must be 1.8 to 30.2 seconds"
+        source: https://fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video
+      - when: get_duration(audios, min=1.8, max=1000000, total=1000000) > get_duration(audios)
+        reason: "Seedance 2.5 Flash reference audios: Each file must be 1.8 to 30.2 seconds"
+        source: https://fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -675,11 +681,12 @@ models:
             - seed
         # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.0-fast), times the
         # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size it
-        # lists for each resolution and aspect ratio (supported_sizes).
+        # lists for each resolution and aspect ratio (supported_sizes), 480p 16:9 and 9:16 at the 864x496 a real 480p
+        # 16:9 run came back at and was billed for (inner#2037).
         pricing:
           kind: formula
           base_price: 5.6
-          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 409920, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * base_price)}'
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 428544, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 428544, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * base_price)}'
           discount_rate: 100
   minimax-h3-text-to-video:
     rejects:
@@ -1308,12 +1315,13 @@ models:
             - seed
         # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.0-fast), times the
         # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size it
-        # lists for the chosen resolution and aspect ratio (supported_sizes). A ratio left to the input image is priced
+        # lists for the chosen resolution and aspect ratio (supported_sizes), 480p 16:9 and 9:16 at the measured 864x496
+        # as on text to video. A ratio left to the input image is priced
         # at the resolution's largest size (21:9), so the price is an upper bound.
         pricing:
           kind: formula
           base_price: 5.6
-          formula: '{"total_price": ($sized := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 409920, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); $pixels := $exists($sized) ? $sized : (resolution = "480p" ? 537600 : 1209600); duration * $pixels * 24 / 1024 * base_price)}'
+          formula: '{"total_price": ($sized := $lookup($lookup({"480p": {"16:9": 428544, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 428544, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); $pixels := $exists($sized) ? $sized : (resolution = "480p" ? 537600 : 1209600); duration * $pixels * 24 / 1024 * base_price)}'
           discount_rate: 100
           bound: at_most
   kling-v4.0-image-to-video:

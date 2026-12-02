@@ -65,6 +65,25 @@ const nanoBanana2: readonly PriceCase[] = Object.entries(FLASH_IMAGE_TOKENS).map
 const TTS_TOKENS_PER_SECOND = 25;
 /** Output video tokens a second: width * height * 24 / 1024, as OpenRouter states for Seedance 2.0. */
 const seedanceTokens = (width: number, height: number): number => (width * height * 24) / 1024;
+/**
+ * A case for every ratio at every resolution of a Seedance model on OpenRouter, each priced at the output size given.
+ * @param sizes - Width and height of the output, by resolution and ratio.
+ * @param seconds - The run's length.
+ * @returns The cases.
+ */
+const seedanceGrid = (sizes: Readonly<Record<string, Readonly<Record<string, readonly [number, number]>>>>, seconds: number): PriceCase[] =>
+  Object.entries(sizes).flatMap(([resolution, byRatio]) => Object.entries(byRatio).map(([ratio, [width, height]]) => ({
+    input: { resolution, aspect_ratio: ratio, duration: seconds },
+    usd: (f: PriceFact) => seconds * seedanceTokens(width, height) * sku("video_tokens")(f),
+  })));
+/**
+ * Seedance 2.0 Fast's output size on OpenRouter by resolution and ratio (supported_sizes), but 480p 16:9 and 9:16: a
+ * real 480p 16:9 run came back 864x496 and was billed for it (inner#2037).
+ */
+const FAST_SIZES = {
+  "480p": { "16:9": [864, 496], "4:3": [640, 480], "1:1": [480, 480], "3:4": [480, 640], "9:16": [496, 864], "21:9": [1120, 480] },
+  "720p": { "16:9": [1280, 720], "4:3": [960, 720], "1:1": [720, 720], "3:4": [720, 960], "9:16": [720, 1280], "21:9": [1680, 720] },
+} as const;
 const seedream = (images: number): readonly PriceCase[] => [
   { input: { resolution: "1k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
   { input: { resolution: "1.5k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
@@ -132,27 +151,19 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(2520, 1080) * sku("video_tokens_1080p")(f) },
   ],
   // Seedance 2.5 Flash and 2.0 Fast at the size OpenRouter lists for each resolution and ratio (supported_sizes), inner#2037.
-  "seedance-2.5-flash-text-to-video": [
-    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
-    { input: { resolution: "480p", aspect_ratio: "21:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(992, 432) * sku("video_tokens")(f) },
-    { input: { resolution: "720p", aspect_ratio: "4:3", duration: 10 }, usd: (f) => 10 * seedanceTokens(1112, 834) * sku("video_tokens")(f) },
-    { input: { resolution: "720p", aspect_ratio: "9:16", duration: 30 }, usd: (f) => 30 * seedanceTokens(720, 1280) * sku("video_tokens")(f) },
-  ],
+  "seedance-2.5-flash-text-to-video": seedanceGrid({
+    "480p": { "16:9": [854, 480], "4:3": [752, 560], "1:1": [640, 640], "3:4": [560, 752], "9:16": [480, 854], "21:9": [992, 432] },
+    "720p": { "16:9": [1280, 720], "4:3": [1112, 834], "1:1": [960, 960], "3:4": [834, 1112], "9:16": [720, 1280], "21:9": [1470, 630] },
+  }, 5),
   "seedance-2.5-flash-image-to-video": [
     // The image decides the shape; the estimate takes the largest size OpenRouter lists for the resolution, an upper bound.
     { input: { resolution: "480p", duration: 5 }, usd: (f) => 5 * seedanceTokens(992, 432) * sku("video_tokens")(f) },
     { input: { resolution: "720p", duration: 12 }, usd: (f) => 12 * seedanceTokens(1112, 834) * sku("video_tokens")(f) },
   ],
-  "seedance-2.0-fast-text-to-video": [
-    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
-    { input: { resolution: "480p", aspect_ratio: "1:1", duration: 5 }, usd: (f) => 5 * seedanceTokens(480, 480) * sku("video_tokens")(f) },
-    { input: { resolution: "480p", aspect_ratio: "3:4", duration: 6 }, usd: (f) => 6 * seedanceTokens(480, 640) * sku("video_tokens")(f) },
-    { input: { resolution: "720p", aspect_ratio: "21:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(1680, 720) * sku("video_tokens")(f) },
-    { input: { resolution: "720p", aspect_ratio: "4:3", duration: 15 }, usd: (f) => 15 * seedanceTokens(960, 720) * sku("video_tokens")(f) },
-  ],
+  "seedance-2.0-fast-text-to-video": seedanceGrid(FAST_SIZES, 4),
   "seedance-2.0-fast-image-to-video": [
     // A ratio the user picks is priced at its size; one that follows the image at the largest size of the resolution.
-    { input: { resolution: "480p", aspect_ratio: "9:16", duration: 4 }, usd: (f) => 4 * seedanceTokens(480, 854) * sku("video_tokens")(f) },
+    ...seedanceGrid(FAST_SIZES, 6),
     { input: { resolution: "480p", duration: 5 }, usd: (f) => 5 * seedanceTokens(1120, 480) * sku("video_tokens")(f) },
     { input: { resolution: "720p", duration: 10 }, usd: (f) => 10 * seedanceTokens(1680, 720) * sku("video_tokens")(f) },
   ],
@@ -270,11 +281,11 @@ describe("the default route of a Seedance run, now that OpenRouter serves Seedan
     expect((await estimateCost(provider.pricingRules("seedance-2.5-flash-text-to-video"), provider.availability("seedance-2.5-flash-text-to-video"), run(params), { mode: "default" }))?.upstream).toBe("wavespeed");
   });
 
-  it("prices a 4 s 480p 16:9 Seedance 2.0 Fast text run on OpenRouter at $0.2152 before the fee, below WaveSpeed's $0.32", async () => {
+  it("prices a 4 s 480p 16:9 Seedance 2.0 Fast text run on OpenRouter at $0.2250 before the fee (its 864x496 output), below WaveSpeed's $0.32", async () => {
     const params = { aspect_ratio: "16:9", duration: 4, generate_audio: true, resolution: "480p" };
     const priced = await order("seedance-2.0-fast-text-to-video", params);
     expect(priced.map(([u]) => u)).toEqual(["openrouter", "wavespeed"]);
-    expect(priced[0]![1] / fee).toBeCloseTo(0.2152, 4);
+    expect(priced[0]![1] / fee).toBeCloseTo(0.2250, 4);
     expect(priced[1]![1]).toBeCloseTo(0.32, 6);
   });
 });

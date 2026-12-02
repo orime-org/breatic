@@ -694,6 +694,8 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "(4-30s)"],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14] } }, "must not exceed 30 seconds"],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14] } }, "must not exceed 30 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.7] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.8] } }, "1.8 to 30.2 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.7] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.8] } }, "1.8 to 30.2 seconds"],
   ];
 
   // Each entry: a model on an upstream that cannot take a row's param, or the row's value of it, so it refuses the row's
