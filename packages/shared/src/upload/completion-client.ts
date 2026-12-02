@@ -185,9 +185,9 @@ export async function pullCompletionsAtIngest(
 ): Promise<CompletionPullResponse> {
   const answered = await askWorker<unknown>(
     `${baseUrl}/completions/pull`,
-    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     // A repeat leases what the first did not; nothing is lost either way.
-    { replaySafe: true },
+    { replaySafe: true, ...(signal !== undefined && { bound: { signal } }) },
   );
   return completionPullResponseSchema.parse(answered);
 }
@@ -266,9 +266,9 @@ export async function startPageReadAtIngest(
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/page-reads`,
-    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     // The request id names the reader: a repeat meets the first one.
-    { replaySafe: true },
+    { replaySafe: true, ...(signal !== undefined && { bound: { signal } }) },
   );
 }
 
@@ -362,8 +362,8 @@ export async function startMediaReadAtIngest(
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/media-reads`,
-    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
-    { replaySafe: true },
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
+    { replaySafe: true, ...(signal !== undefined && { bound: { signal } }) },
   );
 }
 
