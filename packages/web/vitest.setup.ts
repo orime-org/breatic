@@ -37,6 +37,7 @@ import { canvasGraphs } from '@web/stores/canvas-graph';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { endAllKeptEditors } from '@web/spaces/canvas/kept-editors';
 import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
+import { jsdomPrototypes, takePrototypeBaseline } from '@web/test-utils/prototype-baseline';
 
 // Register every locale we ship, once, so components rendered through
 // `useTranslation` return real strings in tests. Default to English — suites
@@ -352,6 +353,19 @@ if (
 // `new URL(...)` at import time throw "URL is not a constructor".
 afterAll(() => {
   vi.unstubAllGlobals();
+});
+
+// A file's changes to the DOM prototypes end with the file, the same way: a
+// method one file put on `HTMLElement.prototype` and never took back reached
+// every later file's elements. The baseline is taken once, from the first
+// file, after the polyfills above; this file runs again for every file while
+// the window stays the same one, so it is kept on the window. `afterAll` hooks
+// run in the reverse of the order they were registered and setup files
+// register first, so this runs after a file's own `afterAll` restores.
+const baselineWindow = window as typeof window & { restorePrototypes?: () => void };
+const restorePrototypes = (baselineWindow.restorePrototypes ??= takePrototypeBaseline(jsdomPrototypes()));
+afterAll(() => {
+  restorePrototypes();
 });
 
 // Run-once presses live in a module-level registry, outside any component.
