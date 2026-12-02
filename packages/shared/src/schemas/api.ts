@@ -23,7 +23,7 @@ import {
 
 import { askUserAnswerSchema } from "@shared/agent/ask-user.js";
 import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
-import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS } from "@shared/types/canvas-node.js";
+import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS } from "@shared/output-count.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
