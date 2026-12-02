@@ -17,6 +17,7 @@ import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Skeleton } from '@web/components/ui/skeleton';
+import { StyleCategoryButtons, stylesInCategory } from '@web/features/template-styles/StyleCategoryButtons';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 
@@ -47,7 +48,7 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
   const { open, onOpenChange, words, added, pending, onPick, onWriteOwn } = props;
   const t = useTranslation();
   const [category, setCategory] = React.useState<string | null>(null);
-  const shown = category === null ? FILM.styles : FILM.styles.filter((style) => style.category === category);
+  const shown = stylesInCategory(FILM, category);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex h-[min(720px,85vh)] w-[920px] max-w-[calc(100vw-2rem)] flex-col p-0' data-testid='template-style-picker'>
@@ -57,19 +58,14 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
             <span className='text-xs font-normal text-muted-foreground'>{t('spaces.document.styles.picker.count', { count: FILM.styles.length })}</span>
           </DialogTitle>
         </DialogHeader>
-        <div className='flex flex-wrap gap-1 px-4'>
-          {[null, ...(FILM.categories ?? [])].map((id) => (
-            <Button
-              key={id ?? 'all'}
-              variant={category === id ? 'default' : 'outline'}
-              size='sm'
-              onClick={() => setCategory(id)}
-              data-testid={`picker-category-${id ?? 'all'}`}
-            >
-              {id === null ? t('spaces.document.styles.picker.all') : words === 'ready' ? t(`canvas.template.styleSet.film-styles.category.${id}`) : id}
-            </Button>
-          ))}
-        </div>
+        <StyleCategoryButtons
+          set={FILM}
+          value={category}
+          onChange={setCategory}
+          testIdPrefix='picker-category'
+          namesReady={words === 'ready'}
+          className='flex-wrap px-4'
+        />
         <ScrollArea className='min-h-0 flex-1'>
           <DialogBody className='grid grid-cols-3 gap-3'>
             {words === 'failed' ? (
