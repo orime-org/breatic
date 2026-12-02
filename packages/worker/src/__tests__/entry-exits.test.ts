@@ -109,4 +109,12 @@ describe("worker drain and shutdown wiring", () => {
     expect(call).toMatch(/requeueActiveJobs/);
     expect(call).toMatch(/exitProcessAfter/);
   });
+
+  it("keeps the 4 s shutdown deadline and passes it to createShutdown", () => {
+    expect(code).toMatch(/const SHUTDOWN_DEADLINE_MS = 4000;/);
+    const at = code.indexOf("createShutdown(");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const call = code.slice(at, code.indexOf("});", at));
+    expect(call).toMatch(/deadlineMs: SHUTDOWN_DEADLINE_MS\b/);
+  });
 });
