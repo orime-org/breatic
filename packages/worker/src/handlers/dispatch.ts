@@ -33,7 +33,7 @@ import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActi
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
-import { ticketState, type MediaTicket } from "@breatic/provider/media";
+import { ticketState } from "@breatic/provider/media";
 import { failureOutcome, keyOwnerOf, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
@@ -655,7 +655,7 @@ async function runTaskBody(
   if (existing !== null && pending !== null) {
     const startedAt = existing.startedAt ?? (await taskService.markRunning(taskId, job.id ?? "", new Date()));
     const deadlineAt = await taskDeadline(taskId, startedAt);
-    const held = (await taskRepo.getProviderTicket(taskId)).ticket as MediaTicket | null;
+    const held = (await taskRepo.getProviderTicket(taskId)).ticket;
     const step = held === null ? null : ticketState(held);
     const countSyncResend = token !== undefined && step !== null && step.phase === "send" && step.sync === true;
     const settled = await settlePendingRun({ runEnd, taskType, deadlineAt, waiter: { queue: "tasks", jobId: job.id ?? taskId }, pending, countSyncResend });
@@ -1030,13 +1030,15 @@ export async function handOverReturned(returned: {
 }): Promise<Handover> {
   const { runEnd, taskType, deadlineAt, fact, waiter } = returned;
   const { taskId } = runEnd;
-  let held: PendingRun | null = null;
+  // Written by the grants' recorder below, read after the store returns.
+  const handover: { held: PendingRun | null } = { held: null };
   /**
    * End the handover when storing failed: settled as a Stage 2 failure, unless another pickup took the handover over.
    * @param err - What broke, when something threw.
    * @returns The end.
    */
   const failed = async (err: unknown): Promise<Handover> => {
+    const { held } = handover;
     if (held !== null && !(await taskRepo.holdsPendingRun(taskId, held as unknown as Record<string, unknown>))) return { ended: { superseded: true } };
     return { ended: await failStorage(runEnd, deadlineAt, err) };
   };
@@ -1046,8 +1048,8 @@ export async function handOverReturned(returned: {
       ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone),
       grants: undefined,
       recordGrants: async (outputGrants) => {
-        held = { runDone: fact.runDone, outputGrants };
-        await taskRepo.mergeResult(taskId, { pendingRun: held });
+        handover.held = { runDone: fact.runDone, outputGrants };
+        await taskRepo.mergeResult(taskId, { pendingRun: handover.held });
       },
       inline: fact.inline,
     });
@@ -1055,6 +1057,7 @@ export async function handOverReturned(returned: {
     return await failed(err);
   }
   if (standing.state === "failed") return await failed(undefined);
+  const { held } = handover;
   if (held === null || !(await taskRepo.promotePendingRun(taskId, held as unknown as Record<string, unknown>))) return { ended: { superseded: true } };
   await recordReturned(taskId, fact.runDone);
   return { standing };
