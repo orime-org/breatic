@@ -13,7 +13,7 @@ import { makeGetSkill } from "@domain/agent/tools/get-skill.js";
 import { BASELINE_TOOLS } from "@domain/agent/tools/index.js";
 import { GET_SKILL } from "@domain/agent/tools/tool-names.js";
 
-const references: Record<string, string> = { "shots.md": "How to write a shot list." };
+const references = new Map([["shots.md", "How to write a shot list."]]);
 const flow: Skill = {
   name: "ad-film",
   description: "Make an ad film from a brief to the finished cut.",
@@ -24,12 +24,7 @@ const flow: Skill = {
   templates: ["product-ad-15s"],
   sources: [],
   body: "## Where to start\n\nFrom what they have.\n\n## Stages\n\n1. product-ad-15s\n\n## Picking up\n\nRead the canvas.",
-  references: Object.keys(references),
-  reference: (file) => {
-    const text = references[file];
-    if (text === undefined) throw new Error(`no ${file}`);
-    return text;
-  },
+  references,
 };
 
 /**
@@ -62,7 +57,7 @@ describe("get_skill", () => {
   });
 
   it("answers one reference of a skill", async () => {
-    expect(String(await call({ name: "ad-film", file: "shots.md" }))).toBe(references["shots.md"]);
+    expect(String(await call({ name: "ad-film", file: "shots.md" }))).toBe(references.get("shots.md"));
   });
 
   it("throws, naming the skills there are, for a skill that does not exist", async () => {

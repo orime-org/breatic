@@ -23,7 +23,9 @@ import { loadSkills } from "@domain/agent/skills/skill-loader.js";
 function craftPart(part: "picture" | "video" | "audio" | "character"): string {
   const skill = loadSkills().find((one) => one.name === "writing-prompts");
   if (skill === undefined) throw new Error("skills/writing-prompts is missing; the template craft is read from its references.");
-  return skill.reference(`${part}.md`);
+  const text = skill.references.get(`${part}.md`);
+  if (text === undefined) throw new Error(`skills/writing-prompts/references/${part}.md is missing; the template craft is read from it.`);
+  return text;
 }
 
 /** The craft sections, each one paragraph the agent reads. */

@@ -29,6 +29,7 @@ function indexLine(skill: Skill): string {
  * The skill tool over a set of skills.
  * @param skills - The skills it reads.
  * @returns The tool.
+ * @throws {Error} When, left to read the repository's skills, a skill does not hold.
  */
 export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ name: string; file?: string | undefined }, string> {
   const byName = new Map(skills.map((skill) => [skill.name, skill]));
@@ -37,7 +38,8 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
       "Read a skill: the way a kind of work is done here. A flow gives a whole piece's recommended stages, the templates " +
       "each stage uses and where the user confirms before the next; a method gives the craft of one kind of step. Read the " +
       "one that fits before planning that work, and a reference it names when a stage calls for it. A stage made " +
-      "with a template is proposed from it (propose_canvas_action's template). " +
+      "with a template is proposed from it (propose_canvas_action's template). A skill's stages are a recommendation: the " +
+      "working rules and the Project Instructions come first, and what the user has and asks for decides where to start. " +
       `Skills: ${skills.map(indexLine).join(" | ")}`,
     inputSchema: z.object({
       name: z.string().describe("The skill's name, from the list in this description."),
@@ -48,25 +50,14 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
       const skill = byName.get(name);
       if (skill === undefined) throw new Error(`No skill "${name}". The skills are: ${[...byName.keys()].join(", ")}.`);
       if (file !== undefined) {
-        if (!skill.references.includes(file)) {
-          throw new Error(`Skill "${name}" has no reference "${file}". Its references are: ${skill.references.join(", ") || "none"}.`);
+        const text = skill.references.get(file);
+        if (text === undefined) {
+          throw new Error(`Skill "${name}" has no reference "${file}". Its references are: ${[...skill.references.keys()].join(", ") || "none"}.`);
         }
-        return skill.reference(file);
+        return text;
       }
-      return skill.references.length === 0 ? skill.body : `${skill.body}\n\nReferences, read with file: ${skill.references.join(", ")}`;
+      const files = [...skill.references.keys()];
+      return files.length === 0 ? skill.body : `${skill.body}\n\nReferences, read with file: ${files.join(", ")}`;
     },
   });
-}
-
-/** The skill tool over the repository's skills, built on first use. */
-let shared: ReturnType<typeof makeGetSkill> | undefined;
-
-/**
- * The skill tool over the repository's skills.
- * @returns The tool.
- * @throws {Error} When a skill does not hold.
- */
-export function getSkill(): ReturnType<typeof makeGetSkill> {
-  shared ??= makeGetSkill();
-  return shared;
 }

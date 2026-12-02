@@ -160,7 +160,7 @@ describe("propose_canvas_action leaves asking about material to the working rule
 describe("the skills say their own way of working, not the co-creation rules' judgements (inner#2139)", () => {
   const texts = loadSkills().flatMap((skill) => [
     { where: skill.name, text: flat(skill.body) },
-    ...skill.references.map((file) => ({ where: `${skill.name}/${file}`, text: flat(skill.reference(file)) })),
+    ...[...skill.references].map(([file, text]) => ({ where: `${skill.name}/${file}`, text: flat(text) })),
   ]);
 
   it("never hands the creative work to the user", () => {

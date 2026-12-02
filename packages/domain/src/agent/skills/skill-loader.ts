@@ -48,10 +48,8 @@ export interface Skill {
   sources: readonly SkillSource[];
   /** Its `SKILL.md` body, below the header. */
   body: string;
-  /** The file names in its `references/`. */
-  references: readonly string[];
-  /** One reference's text. */
-  reference: (file: string) => string;
+  /** Its `references/` markdown files: each file name and its text. */
+  references: ReadonlyMap<string, string>;
 }
 
 /**
@@ -91,20 +89,47 @@ function sourceOf(text: string): SkillSource {
 }
 
 /**
- * One skill directory, read and checked.
+ * A text file's content with a byte order mark dropped and line ends made `\n`,
+ * as extractPromptText normalises them, so a file saved on Windows reads the same.
+ * @param path - The file.
+ * @returns Its text.
+ * @throws {Error} When it cannot be read.
+ */
+function readText(path: string): string {
+  return readFileSync(path, "utf8").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+}
+
+/**
+ * The header of one `SKILL.md`, checked.
+ * @param dir - The skill's directory name.
+ * @param yaml - The header's YAML.
+ * @returns The header.
+ * @throws {Error} When it does not parse or hold, naming the file.
+ */
+function headerOf(dir: string, yaml: string): z.infer<typeof headerSchema> {
+  try {
+    return headerSchema.parse(parseYaml(yaml));
+  } catch (error) {
+    throw new Error(`skills/${dir}/SKILL.md header: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
+}
+
+/**
+ * One skill directory, read and checked; its references are read here, once.
  * @param root - The skills directory.
  * @param dir - The skill's directory name.
  * @returns The skill.
  * @throws {Error} When its `SKILL.md` is missing, its header does not hold or its name is not its directory's.
  */
 function readSkill(root: string, dir: string): Skill {
-  const text = readFileSync(join(root, dir, "SKILL.md"), "utf8");
-  const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
+  const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(readText(join(root, dir, "SKILL.md")));
   if (match === null) throw new Error(`skills/${dir}/SKILL.md has no YAML header between --- lines.`);
-  const header = headerSchema.parse(parseYaml(match[1]!));
+  const header = headerOf(dir, match[1]!);
   if (header.name !== dir) throw new Error(`skills/${dir}/SKILL.md is named "${header.name}", not its directory's name.`);
   const referenceDir = join(root, dir, "references");
-  const references = existsSync(referenceDir) ? readdirSync(referenceDir).sort() : [];
+  const files = existsSync(referenceDir)
+    ? readdirSync(referenceDir, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(".md")).map((entry) => entry.name).sort()
+    : [];
   return {
     name: header.name,
     description: header.description,
@@ -115,11 +140,7 @@ function readSkill(root: string, dir: string): Skill {
     templates: listOf(header.metadata.templates, ","),
     sources: listOf(header.metadata.sources, ";").map(sourceOf),
     body: match[2]!.trim(),
-    references,
-    reference: (file) => {
-      if (!references.includes(file)) throw new Error(`skills/${dir} has no reference "${file}".`);
-      return readFileSync(join(referenceDir, file), "utf8").trim();
-    },
+    references: new Map(files.map((file) => [file, readText(join(referenceDir, file)).trim()])),
   };
 }
 

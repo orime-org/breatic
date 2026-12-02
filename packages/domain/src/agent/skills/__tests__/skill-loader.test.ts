@@ -8,7 +8,8 @@
  * can use wherever it runs.
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -30,7 +31,7 @@ const ALLOWED_LICENSES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "
  * @returns Those texts.
  */
 function textsOf(skill: Skill): string[] {
-  return [skill.body, ...skill.references.map((file) => skill.reference(file))];
+  return [skill.body, ...skill.references.values()];
 }
 
 describe("the skill set", () => {
@@ -51,7 +52,7 @@ describe.each(skills.map((skill) => [skill.name, skill] as const))("the skill %s
   });
 
   it("keeps its references one level deep, as markdown files", () => {
-    for (const file of skill.references) expect(file).toMatch(/^[a-z0-9-]+\.md$/);
+    for (const file of skill.references.keys()) expect(file).toMatch(/^[a-z0-9-]+\.md$/);
   });
 
   it("asks for no local file, path or script", () => {
@@ -94,5 +95,48 @@ describe("the craft a template is read with", () => {
     const file = readFileSync(join(SKILLS_ROOT, "writing-prompts", "references", `${part}.md`), "utf8").trim();
     expect(TEMPLATE_CRAFT[part]).toBe(file);
     expect(createHash("sha256").update(TEMPLATE_CRAFT[part]).digest("hex")).toBe(FINGERPRINTS[part]);
+  });
+});
+
+describe("reading a skills directory", () => {
+  /**
+   * A skills directory with one skill written as given.
+   * @param skillText - Its SKILL.md.
+   * @param files - Its references/ entries: a name and its text, or a name and null for a directory.
+   * @returns The directory.
+   */
+  function skillsDir(skillText: string, files: [string, string | null][] = []): string {
+    const root = mkdtempSync(join(tmpdir(), "skills-"));
+    mkdirSync(join(root, "demo", "references"), { recursive: true });
+    writeFileSync(join(root, "demo", "SKILL.md"), skillText);
+    for (const [name, text] of files) {
+      if (text === null) mkdirSync(join(root, "demo", "references", name));
+      else writeFileSync(join(root, "demo", "references", name), text);
+    }
+    return root;
+  }
+  const HEADER = ["---", "name: demo", "description: A demo.", "license: MIT", "metadata:", "  kind: method", "---", "", "The body."];
+
+  it("reads a SKILL.md saved with Windows line ends and a byte order mark", () => {
+    const [skill] = loadSkills(skillsDir("\uFEFF" + HEADER.join("\r\n")));
+    expect(skill?.name).toBe("demo");
+    expect(skill?.body).toBe("The body.");
+  });
+
+  it("keeps only markdown files from references/", () => {
+    const [skill] = loadSkills(skillsDir(HEADER.join("\n"), [["craft.md", "Craft."], [".DS_Store", "binary"], ["nested", null]]));
+    expect([...(skill?.references.keys() ?? [])]).toEqual(["craft.md"]);
+  });
+
+  it("names the skill whose header does not hold", () => {
+    const root = skillsDir(HEADER.join("\n").replace("kind: method", "kind: workflow"));
+    expect(() => loadSkills(root)).toThrow(/skills\/demo\/SKILL\.md/);
+  });
+
+  it("reads the references once, when the skills are loaded", () => {
+    const root = skillsDir(HEADER.join("\n"), [["craft.md", "Craft."]]);
+    const [skill] = loadSkills(root);
+    rmSync(join(root, "demo", "references", "craft.md"));
+    expect(skill?.references.get("craft.md")).toBe("Craft.");
   });
 });
