@@ -34,11 +34,11 @@ describe("the catalog's model descriptions", () => {
     expect(long).toEqual([]);
   });
 
-  it("never repeat the model's name", () => {
-    // The first word of the display name is the model family ("Seedance" in "Seedance 2.5 Flash").
-    const named = models()
-      .filter((m) => m.description.toLowerCase().includes(m.display_name.split(" ")[0]!.toLowerCase()))
-      .map((m) => `${m.name}: ${m.description}`);
+  it("never repeat the model's family name", () => {
+    // The first word of the display name is the model family ("Seedance" in "Seedance 2.5 Flash"), matched as a word.
+    const family = (m: { display_name: string }): RegExp =>
+      new RegExp(`\\b${m.display_name.split(" ")[0]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+    const named = models().filter((m) => family(m).test(m.description)).map((m) => `${m.name}: ${m.description}`);
     expect(named).toEqual([]);
   });
 });
