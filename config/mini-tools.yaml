@@ -68,6 +68,24 @@ executions:
     models:
       - name: "sync-lipsync-3"
         crop_size: 512
+      - name: "sync-lipsync-2-pro"
+        crop_size: 512
+      - name: "sync-lipsync-2"
+        crop_size: 512
+      - name: "bytedance-latentsync"
+        crop_size: 512
+      - name: "latentsync"
+        crop_size: 512
+      - name: "veed-lipsync"
+        crop_size: 512
+      - name: "veed-lipsync-v2"
+        crop_size: 512
+      - name: "pixverse-lipsync"
+        crop_size: 512
+      - name: "kling-lipsync"
+        crop_size: 720
+      - name: "bytedance-lipsync"
+        crop_size: 512
     tracking:
       model: "sam3-video-rle"
     max_people: 2

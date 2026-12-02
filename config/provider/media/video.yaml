@@ -1702,6 +1702,164 @@ models:
           base_price: 135000
           formula: '{"total_price": base_price * $min([get_duration(video), get_duration(audio)])}'
           discount_rate: 100
+  sync-lipsync-2-pro:
+    rejects:
+      - when: get_duration(audio) > 300
+        limit: { field: audio, measure: seconds, max: 300 }
+        reason: "Sync lipsync-2-pro: Input audio is trimmed to a maximum of 300 seconds before processing"
+        source: https://wavespeed.ai/models/sync/lipsync-2-pro
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sync/lipsync-2-pro
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 105000
+          formula: '{"total_price": $ceil($min([get_duration(video), $min([get_duration(audio), 300])])) * base_price}'
+          discount_rate: 100
+  sync-lipsync-2:
+    rejects:
+      - when: get_duration(video) > 120
+        limit: { field: video, measure: seconds, max: 120 }
+        reason: "Sync lipsync-2: The input video is trimmed to a maximum of 120 seconds before processing"
+        source: https://wavespeed.ai/models/sync/lipsync-2
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sync/lipsync-2
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": $ceil($min([get_duration(video), get_duration(audio)])) * base_price}'
+          discount_rate: 100
+  bytedance-latentsync:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/latentsync
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 30000
+          formula: '{"total_price": $max([3, $min([$ceil(get_duration(audio)), 600])]) * base_price}'
+          discount_rate: 100
+  latentsync:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: wavespeed-ai/latentsync
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 10000
+          formula: '{"total_price": $max([3, $ceil(get_duration(audio))]) * base_price}'
+          discount_rate: 100
+  veed-lipsync:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: veed/lipsync
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 30000
+          formula: '{"total_price": $max([3, $min([$ceil(get_duration(audio)), 600])]) * base_price}'
+          discount_rate: 100
+  veed-lipsync-v2:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: veed/lipsync-v2
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 75000
+          formula: '{"total_price": $min([$ceil(get_duration(audio)), 600]) * base_price}'
+          discount_rate: 100
+  pixverse-lipsync:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: pixverse/lipsync
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 40000
+          formula: '{"total_price": $max([3, $min([$ceil(get_duration(audio)), 600])]) * base_price}'
+          discount_rate: 100
+  kling-lipsync:
+    rejects:
+      - when: get_duration(audio, min=2, max=1000000, total=1000000) > get_duration(audio)
+        limit: { field: audio, measure: seconds, min: 2 }
+        reason: "Kling lipsync: the length of the input audio and video must be at least 2 seconds"
+        source: https://wavespeed.ai/models/kwaivgi/kling-lipsync/audio-to-video
+      - when: get_duration(video, min=2, max=1000000, total=1000000) > get_duration(video)
+        limit: { field: video, measure: seconds, min: 2 }
+        reason: "Kling lipsync: the length of the input audio and video must be at least 2 seconds"
+        source: https://wavespeed.ai/models/kwaivgi/kling-lipsync/audio-to-video
+      - when: get_duration(video) > 10
+        limit: { field: video, measure: seconds, max: 10 }
+        reason: "Kling lipsync: video length does not exceed 10s and is not shorter than 2s"
+        source: https://wavespeed.ai/docs/docs-api/kwaivgi/kwaivgi-kling-lipsync-audio-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-lipsync/audio-to-video
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 30000
+          formula: '{"total_price": $max([3, $min([$ceil(get_duration(audio)), 600])]) * base_price}'
+          discount_rate: 100
+  bytedance-lipsync:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/lipsync/audio-to-video
+        params:
+          audio:
+            field: audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 30000
+          formula: '{"total_price": $max([3, $min([$ceil(get_duration(audio)), 600])]) * base_price}'
+          discount_rate: 100
   infinitetalk-video-to-video:
     upstreams:
       - upstream: wavespeed

@@ -9,7 +9,8 @@ import * as React from 'react';
  * rather than reproducing the trademarked artwork; where reproducing it would
  * be reproducing the trademark itself, or no vendor mark is recognisable (an
  * open model served by the gateway), the mark names what the model does
- * instead (`qwen`, `sonilo`, `vocal-isolator`, `infinitetalk`, `rife`).
+ * instead (`qwen`, `sonilo`, `vocal-isolator`, `infinitetalk`, `rife`,
+ * `latentsync`).
  * ByteDance's Seed models all carry `seedream`.
  *
  * Every model a picker offers names one of these, and every one of these is
@@ -136,6 +137,18 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
   // A pair of lips, for Sync's lipsync.
   sync: (
     <><path d='M2.5 11.6c2.6-3.4 5.7-5.1 7.5-5.1 1 0 1.5.5 2 .5s1-.5 2-.5c1.8 0 4.9 1.7 7.5 5.1-2.4-.6-6.1-.7-9.5-.7s-7.1.1-9.5.7Z' /><path d='M2.5 12.6c2.4.5 6.1.8 9.5.8s7.1-.3 9.5-.8c-2.2 3.4-5.5 5.4-9.5 5.4s-7.3-2-9.5-5.4Z' /></>
+  ),
+  // Speech inside a mouth: what the model does, lip sync on the open LatentSync model.
+  latentsync: (
+    <><path fill='none' stroke='currentColor' strokeWidth='1.8' d='M2.5 12c2.8-4 6-6 9.5-6s6.7 2 9.5 6c-2.8 4-6 6-9.5 6s-6.7-2-9.5-6Z' /><rect x='7.6' y='10.6' width='1.8' height='2.8' rx='.9' /><rect x='11.1' y='8.8' width='1.8' height='6.4' rx='.9' /><rect x='14.6' y='10.1' width='1.8' height='3.8' rx='.9' /></>
+  ),
+  // A bold V, for VEED.
+  veed: (
+    <><path d='M2.8 4h4.6L12 15.2 16.6 4h4.6l-7 16h-4.4Z' /></>
+  ),
+  // Four pixels, two of them faint, for PixVerse.
+  pixverse: (
+    <><rect x='3' y='3' width='8' height='8' rx='1.5' /><rect x='13' y='3' width='8' height='8' rx='1.5' opacity='.45' /><rect x='3' y='13' width='8' height='8' rx='1.5' opacity='.45' /><rect x='13' y='13' width='8' height='8' rx='1.5' /></>
   ),
   // An aperture, for Lightricks LTX.
   ltx: (

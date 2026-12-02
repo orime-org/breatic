@@ -1378,6 +1378,195 @@ models:
         accepts: "video"
         fill: "canvas"
 
+  - name: "sync-lipsync-2-pro"
+    display_name: "Sync Lipsync 2 Pro"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Sync's detail-keeping redub, 5 minutes"
+    guide: "Re-dubbing with Sync's pro model — keep the footage and replace only the mouth; audio past five minutes is trimmed."
+    generation_time: 600
+    icon: "sync"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "sync-lipsync-2"
+    display_name: "Sync Lipsync 2"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Sync's redub for videos up to 2 minutes"
+    guide: "Re-dubbing with Sync's earlier model — change only the mouth, on a video of up to two minutes."
+    generation_time: 600
+    icon: "sync"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "bytedance-latentsync"
+    display_name: "ByteDance LatentSync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "ByteDance LatentSync lip sync"
+    guide: "Lip-syncing an existing video to new speech with ByteDance's LatentSync model."
+    generation_time: 600
+    icon: "seedream"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "latentsync"
+    display_name: "LatentSync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Open LatentSync model on WaveSpeed"
+    guide: "Lip-syncing an existing video to new speech with the open LatentSync model, served by WaveSpeed."
+    generation_time: 600
+    icon: "latentsync"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "veed-lipsync"
+    display_name: "VEED Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "VEED lip sync for talking footage"
+    guide: "Lip-syncing talking footage to new speech with VEED's model."
+    generation_time: 600
+    icon: "veed"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "veed-lipsync-v2"
+    display_name: "VEED Lipsync v2"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "VEED's second lip-sync model"
+    guide: "Lip-syncing talking footage to new speech with VEED's second-generation model."
+    generation_time: 600
+    icon: "veed"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "pixverse-lipsync"
+    display_name: "PixVerse Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "PixVerse lip sync for video"
+    guide: "Lip-syncing an existing video to new speech with PixVerse's model."
+    generation_time: 600
+    icon: "pixverse"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "kling-lipsync"
+    display_name: "Kling Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Kling lip sync for clips of 2 to 10 s"
+    guide: "Short clips only — re-syncs the mouth on a video of two to ten seconds whose sides are 720 to 1920 pixels."
+    generation_time: 600
+    icon: "kling"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "bytedance-lipsync"
+    display_name: "ByteDance Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "ByteDance lip sync, audio to video"
+    guide: "Lip-syncing an existing video to new speech with ByteDance's lip-sync model."
+    generation_time: 600
+    icon: "seedream"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
   - name: "infinitetalk-video-to-video"
     display_name: "InfiniteTalk"
     variant: "Video-to-Video"
