@@ -11,13 +11,13 @@ const h = vi.hoisted(() => ({
   workers: [] as Array<{ name: string; on: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }>,
   recoveryWorkers: [] as Array<Pick<Worker, "close">>,
   createWorker: vi.fn(), createQueue: vi.fn(), add: vi.fn(), schedule: vi.fn(), removeSchedule: vi.fn(),
-  health: vi.fn(), error: vi.fn(), exit: vi.fn(), settlement: vi.fn(), sweep: vi.fn(),
+  health: vi.fn(), error: vi.fn(), exit: vi.fn(), exitAfter: vi.fn(), settlement: vi.fn(), sweep: vi.fn(),
   exitError: new Error("fixture application exit"),
 }));
 // Import the actual composition root while suppressing runtime configuration reads
 // and external sockets. The delivery startup helper itself remains call-through.
 vi.mock("@worker/bootstrap-config.js", () => ({}));
-vi.mock("@worker/sentry.js", () => ({ initSentry: () => "disabled", exitProcess: h.exit }));
+vi.mock("@worker/sentry.js", () => ({ initSentry: () => "disabled", exitProcess: h.exit, exitProcessAfter: h.exitAfter }));
 vi.mock("@breatic/core", async (original) => ({ ...await original<typeof coreModule>(),
   env: { WORKER_HEALTH_PORT: 19101, AMPLITUDE_API_KEY: undefined },
   initLogger: vi.fn(), loadLocales: vi.fn(), getAgentConfig: () => ({}), assertKnownQueues: vi.fn(),

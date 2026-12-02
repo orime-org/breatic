@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The tasks job's side of a synchronous upstream call (inner#2160 design 4.1): the send goes to a child job on the
+ * The tasks job's side of a synchronous upstream call (inner#2160): the send goes to a child job on the
  * provider-sync queue, and the tasks job waits on it holding no place (BullMQ's parent and child jobs). The child's
  * answer comes back as a serializable outcome, which this side turns back into what the run loop would have got had
  * the send been made here.
@@ -88,6 +88,8 @@ export class SyncChildAdded extends Error {
 export interface SyncParent {
   job: Job;
   token: string;
+  /** How many sends were handed to a new child after a handover lost its bytes (`result.syncResends`, inner#2287). */
+  resends?: number;
 }
 
 /** The parts of a queue the wait uses. */
@@ -106,17 +108,20 @@ function syncQueue(): SyncQueue {
 }
 
 /**
- * The child job id of one send: one per ticket version and attempt (a cell's own, counted on its step), so a woken
- * tasks job finds its child again and a retried attempt sends afresh; a cell's names the cell. BullMQ refuses a colon
- * in a custom id.
+ * The child job id of one send: one per ticket version, attempt (a cell's own, counted on its step) and resend after a
+ * lost handover, so a woken tasks job finds its child again and a retried attempt or a resend sends afresh; a cell's
+ * names the cell. With no resend the id keeps the form children already queued carry. BullMQ refuses a colon in a
+ * custom id.
  * @param taskId - The task.
  * @param version - The ticket version.
  * @param attempt - The attempts so far: the tasks job's, or the cell's.
  * @param cell - The cell, for a run asking for several results.
+ * @param resends - The resends after a lost handover so far.
  * @returns The id.
  */
-export function syncJobId(taskId: string, version: number, attempt: number, cell?: number): string {
-  return cell === undefined ? `provider-sync-${taskId}-${version}-${attempt}` : `provider-sync-${taskId}-c${cell}-${version}-${attempt}`;
+export function syncJobId(taskId: string, version: number, attempt: number, cell?: number, resends = 0): string {
+  const resent = resends > 0 ? `-${resends}` : "";
+  return cell === undefined ? `provider-sync-${taskId}-${version}-${attempt}${resent}` : `provider-sync-${taskId}-c${cell}-${version}-${attempt}${resent}`;
 }
 
 /**
@@ -186,7 +191,7 @@ export function syncPlaceFor(
   return async (ticket: MediaTicket): Promise<MediaAnswer> => {
     const { job, token } = parent;
     const version = (ticket as { version: number }).version;
-    const jobId = syncJobId(child.taskId, version, child.cell?.attempt ?? job.attemptsMade, child.cell?.index);
+    const jobId = syncJobId(child.taskId, version, child.cell?.attempt ?? job.attemptsMade, child.cell?.index, parent.resends);
     let outcome = await childOutcome(job, jobId);
     if (outcome === undefined) {
       // Nothing new goes out past the deadline; a child already added has its outcome read above.

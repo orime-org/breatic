@@ -33,6 +33,7 @@ import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActi
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
+import { ticketState } from "@breatic/provider/media";
 import { failureOutcome, keyOwnerOf, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
@@ -61,7 +62,9 @@ import {
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
 import {
+  settleHandoverOutputs,
   storeOutputsAtIngest,
+  voidOutputGrants,
   type FactOutput,
   type OutputGrant,
   type OutputsStanding,
@@ -141,7 +144,7 @@ export interface RunProduce {
 
 /**
  * What the vendor answered a model run, written on the task row before anything else happens to it (`result.runDone`,
- * inner#2072 design 4.7, F7): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
+ * inner#2072): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
  * who served it. Once written, the run is never asked of the vendor again; it is billed from this.
  */
 export interface RunDone {
@@ -232,7 +235,7 @@ export interface TaskJobData {
   userId: string;
   /**
    * The requesting browser's analytics consent when the task was queued
-   * (inner#1442 §4.4.5). Absent on jobs queued before it existed; read as no consent.
+   * (inner#1442). Absent on jobs queued before it existed; read as no consent.
    */
   analyticsConsent?: ConsentSnapshot;
   /**
@@ -259,7 +262,7 @@ export interface TaskJobData {
   toolId?: string;
   /** The stored object a container tool reads. */
   sourceKey?: string;
-  /** The stored objects a join reads after its source, in order (inner#1825 §6.4). */
+  /** The stored objects a join reads after its source, in order (inner#1825). */
   extraKeys?: string[];
   /**
    * Target canvas node IDs whose task rows this run settles.
@@ -274,13 +277,13 @@ export interface TaskJobData {
    */
   sceneRowId?: string;
   /**
-   * Execution mode (spec §10.13 / §10.15). Required — producer (server
+   * Execution mode. Required — producer (server
    * routes) must always declare intent.
    *
    * When `'overwrite'`, the server already SETNX-locked the (single)
    * target node before enqueuing this job. The worker:
    *   1. Verifies the lock value still matches `taskId` before publishing
-   *      results (TTL-expiry / reclaim defense, spec §10.15.5).
+   *      results (TTL-expiry / reclaim defense).
    *   2. Releases the lock in `finally` (compare-and-delete via the helper).
    *
    * `'append'` flows skip the lock entirely (the new sibling has a fresh
@@ -425,7 +428,7 @@ function resolveCanvasDocName(
  *   2. Provider invocation may be retried (network blips, 429, etc.).
  *   3. Once the provider has returned a result, it is never asked again —
  *      a model run's redelivery after `result.runDone` was written goes on
- *      storing its outputs (inner#2072 design 4.7); any other run's redelivery
+ *      storing its outputs (inner#2072); any other run's redelivery
  *      after `providerResultUrl` was recorded fails the task at once.
  *   4. Each successful completion charges exactly once: the `tasks.billed_at`
  *      CAS and the task's charge request commit together in
@@ -650,12 +653,28 @@ async function runTaskBody(
     const keys = { media: keyId === null ? undefined : await liveKeys(keyId), llm: llmKeyId === null ? undefined : await liveKeys(llmKeyId) };
     return await settleCostWait({ job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, keys, ...waiting });
   }
-  // A failure that settled the task: only its closing effects are replayed (inner#2072 design 4.7 re-entry guard). A
+  // A failure that settled the task: only its closing effects are replayed (inner#2072 re-entry guard). A
   // failure a retry follows records only its attempt's error, and its retry runs.
   if (existing !== null && settledAtOf(existing.result)) {
     return await replaySettledFailure(runEnd, existing);
   }
-  // A model run the vendor already answered: its outputs are being stored, and it is never run again (design 4.7).
+  // A handover a pickup left (inner#2287): settled into the vendor-returned fact, or dropped so the run is sent again.
+  let syncResends = syncResendsOf(existing?.result);
+  const pending = existing === null || runDoneOf(existing.result) !== null ? null : pendingRunOf(existing.result);
+  if (existing !== null && pending !== null) {
+    const startedAt = existing.startedAt ?? (await taskService.markRunning(taskId, job.id ?? "", new Date()));
+    const deadlineAt = await taskDeadline(taskId, startedAt);
+    const held = (await taskRepo.getProviderTicket(taskId)).ticket;
+    const step = held === null ? null : ticketState(held);
+    const countSyncResend = token !== undefined && step !== null && step.phase === "send" && step.sync === true;
+    const settled = await settlePendingRun({ runEnd, taskType, deadlineAt, waiter: { queue: "tasks", jobId: job.id ?? taskId }, pending, countSyncResend });
+    if (settled === "superseded") return await runTask(job, token);
+    if (settled === "done") {
+      return await storeAndComplete({ job, token, runEnd, taskType, startedAt, deadlineAt, runDone: pending.runDone, grants: pending.outputGrants });
+    }
+    if (countSyncResend) syncResends += 1;
+  }
+  // A model run the vendor already answered: its outputs are being stored, and it is never run again (inner#2072).
   const runDone = existing === null ? null : runDoneOf(existing.result);
   if (existing !== null && runDone !== null) {
     const startedAt = existing.startedAt ?? (await taskService.markRunning(taskId, job.id ?? "", new Date()));
@@ -768,7 +787,7 @@ async function runTaskBody(
         lastAttempt: isTerminalAttempt(job),
         ...(keyId !== null && { keyId }),
         ...(llmKeyId !== null && { llmKeyId }),
-        ...(token !== undefined && { sync: { job, token } }),
+        ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
       });
     } else if (taskType === "understand") {
       // A reading answers with one piece of text, and the row on the node it
@@ -819,7 +838,7 @@ async function runTaskBody(
         feature: "canvas_generation",
         ...(keyId !== null && { keyId }),
         ...(llmKeyId !== null && { llmKeyId }),
-        ...(token !== undefined && { sync: { job, token } }),
+        ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
       }), { keyId, llmKeyId }, "canvas_generation", 1);
     } else {
       throw new Error(`Task type '${taskType}' has no runner`);
@@ -891,14 +910,14 @@ async function runTaskBody(
 
   // ─── Point of no return: record that the provider has returned ───
   // From here on, any failure must NOT re-run the provider. A model run writes
-  // the vendor-returned fact first (design 4.7): a pickup that finds it goes on
+  // the vendor-returned fact first (inner#2072): a pickup that finds it goes on
   // storing the outputs, and the run is billed from it. Any other run writes
   // provider_result_url (or a sentinel if it returned raw bytes with no
   // upstream URL) so the re-entry guard at the top of runTask can detect a
   // duplicate delivery and fail-fast.
-  const providerUrlSentinel = unified.outputs[0]?.url ?? `buffer://${taskId}`;
+  const providerUrlSentinel = providerUrlOf(taskId, unified.outputs[0]?.url);
   if (run.fact !== undefined) {
-    const handed = await handOverReturned({ runEnd, taskType, deadlineAt, run, fact: run.fact, waiter });
+    const handed = await handOverReturned({ runEnd, taskType, deadlineAt, fact: run.fact, waiter });
     if ("ended" in handed) return handed.ended;
     return await finishStanding({ job, token, runEnd, taskType, startedAt, deadlineAt, runDone: run.fact.runDone }, handed.standing);
   }
@@ -1241,8 +1260,6 @@ interface OutputsHandover {
   grants: OutputGrant[] | undefined;
   /** The job each output's completion message wakes: the generation job. */
   waiter: CompletionWaiter;
-  /** The job the vendor answered in: the provider result it records and the inline bytes only it holds. */
-  fresh?: { providerUrl: string; inline: (Blob | undefined)[] };
 }
 
 /** Where a handover left a run: settled as a Stage 2 failure, or its outputs standing in storage. */
@@ -1267,15 +1284,52 @@ export async function endOnOutputMismatch(runEnd: RunContext, result: Record<str
   return { failed: true, reason: "output_count_mismatch" };
 }
 
+/** A handover in progress (`result.pendingRun`, inner#2287): the vendor's answer and the grants its outputs go to. */
+export interface PendingRun {
+  runDone: RunDone;
+  outputGrants: OutputGrant[];
+}
+
 /**
- * The vendor-returned step of a model run, in the job the vendor answered in (design 4.7; inner#2160 4.2): the fact is
- * written, then the provider result is recorded, the sending mark cleared and the outputs handed to storage, each
- * naming the waiter its completion message wakes. From here on the vendor is never asked again.
+ * How many times a run's send was handed to a new provider-sync child after its handover lost its bytes (inner#2287).
+ * @param result - The task's stored result.
+ * @returns The count, 0 when none.
+ */
+function syncResendsOf(result: unknown): number {
+  const count = typeof result === "object" && result !== null ? (result as { syncResends?: unknown }).syncResends : undefined;
+  return typeof count === "number" ? count : 0;
+}
+
+/**
+ * The handover a task's result holds, if any.
+ * @param result - The task's stored result.
+ * @returns The handover, or null.
+ */
+export function pendingRunOf(result: unknown): PendingRun | null {
+  const pending = typeof result === "object" && result !== null ? (result as { pendingRun?: unknown }).pendingRun : undefined;
+  return typeof pending === "object" && pending !== null ? (pending as PendingRun) : null;
+}
+
+/**
+ * The provider result a run records: its first output's link, or a sentinel when that output is raw bytes.
+ * @param taskId - The task.
+ * @param firstUrl - The first output's link, if it has one.
+ * @returns The url to record.
+ */
+function providerUrlOf(taskId: string, firstUrl: string | undefined): string {
+  return firstUrl ?? `buffer://${taskId}`;
+}
+
+/**
+ * The vendor-returned step of a model run, in the job the vendor answered in (inner#2072, inner#2160,
+ * inner#2287): the grants are opened and held with the answer as `pendingRun`, every output's ft_ or up_ instance is
+ * created (inline bytes leave this process here), then `pendingRun` turns into the vendor-returned fact and the
+ * provider result is recorded and the sending mark cleared. From here on the vendor is never asked again. A pickup that
+ * lost the handover to another one meanwhile writes nothing more.
  * @param returned - The run, its fact and its waiter.
  * @param returned.runEnd - The run.
  * @param returned.taskType - Its task type.
  * @param returned.deadlineAt - Its deadline.
- * @param returned.run - What it produced.
  * @param returned.fact - Its vendor-returned fact and inline bytes.
  * @param returned.waiter - The generation job.
  * @returns Where the handover left the run.
@@ -1284,44 +1338,135 @@ export async function handOverReturned(returned: {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  run: RunProduce;
   fact: NonNullable<RunProduce["fact"]>;
   waiter: CompletionWaiter;
 }): Promise<Handover> {
-  const { runEnd, taskType, deadlineAt, run, fact, waiter } = returned;
-  const providerUrl = toUnifiedOutputs(run.result).outputs[0]?.url ?? `buffer://${runEnd.taskId}`;
-  await taskRepo.mergeResult(runEnd.taskId, { runDone: fact.runDone });
-  return await standOutputs({ runEnd, taskType, deadlineAt, runDone: fact.runDone, grants: undefined, waiter, fresh: { providerUrl, inline: fact.inline } });
+  const { runEnd, taskType, deadlineAt, fact, waiter } = returned;
+  const { taskId } = runEnd;
+  // Written by the grants' recorder below, read after the store returns.
+  const handover: { held: PendingRun | null } = { held: null };
+  /**
+   * End the handover when storing failed: settled as a Stage 2 failure, unless another pickup took the handover over.
+   * @param err - What broke, when something threw.
+   * @returns The end.
+   */
+  const failed = async (err: unknown): Promise<Handover> => {
+    const { held } = handover;
+    if (held !== null && !(await taskRepo.holdsPendingRun(taskId, held))) return { ended: { superseded: true } };
+    return { ended: await failStorage(runEnd, deadlineAt, err) };
+  };
+  let standing: OutputsStanding;
+  try {
+    standing = await storeOutputsAtIngest({
+      ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone),
+      grants: undefined,
+      recordGrants: async (outputGrants) => {
+        const pendingRun: PendingRun = { runDone: fact.runDone, outputGrants };
+        await taskRepo.mergeResult(taskId, { pendingRun });
+        // Held only once written: a write that failed leaves nothing another pickup could have taken over.
+        handover.held = pendingRun;
+      },
+      inline: fact.inline,
+    });
+  } catch (err) {
+    return await failed(err);
+  }
+  if (standing.state === "failed") return await failed(undefined);
+  const { held } = handover;
+  if (held === null || !(await taskRepo.promotePendingRun(taskId, held))) return { ended: { superseded: true } };
+  await recordReturned(taskId, fact.runDone);
+  return { standing };
 }
 
 /**
- * Hand a model run's outputs to storage, or see where storing them stands. The vendor-returned fact is already
- * written, so a failure here settles the task as a Stage 2 failure with no charge and never goes back to the queue.
+ * Record a model run's provider result and clear its sending mark, once its vendor-returned fact is written: the send
+ * that finished the run kept its mark until then (inner#1743).
+ * @param taskId - The task.
+ * @param runDone - The fact.
+ * @returns Once both are written.
+ */
+async function recordReturned(taskId: string, runDone: RunDone): Promise<void> {
+  const first = runDone.outputs[0];
+  await taskService.recordProviderResult(taskId, providerUrlOf(taskId, first !== undefined && "url" in first ? first.url : undefined));
+  await taskRepo.clearSending(taskId);
+}
+
+/**
+ * What storing a run's outputs needs besides its grants.
+ * @param runEnd - The run.
+ * @param taskType - Its task type.
+ * @param deadlineAt - Its deadline.
+ * @param waiter - The job each completion message wakes.
+ * @param runDone - The vendor's answer.
+ * @returns The outputs to store.
+ */
+function outputsToStore(runEnd: RunContext, taskType: string, deadlineAt: number, waiter: CompletionWaiter, runDone: RunDone): Omit<Parameters<typeof storeOutputsAtIngest>[0], "grants" | "recordGrants"> {
+  const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
+  return {
+    taskId: runEnd.taskId,
+    projectId: runEnd.projectId,
+    userId: runEnd.userId,
+    deadlineAt,
+    waiter,
+    outputs: runDone.outputs,
+    kinds: runDone.outputs.map((output) => outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined)),
+  };
+}
+
+/**
+ * Settle a handover a pickup left behind (`pendingRun` with no `runDone`, inner#2287); both re-entry guards (a tasks
+ * job, a provider-sync child) call it. Every output that can still reach storage keeps the vendor's answer, so it turns
+ * into the vendor-returned fact and the vendor is not asked again. An inline output whose bytes left with the process
+ * that held them voids every grant and drops the handover so the run is sent again once; a resend a new provider-sync
+ * child must carry is counted in `syncResends`, which gives that child a new id.
+ * @param settling - The run and the handover.
+ * @param settling.runEnd - The run.
+ * @param settling.taskType - Its task type.
+ * @param settling.deadlineAt - Its deadline.
+ * @param settling.waiter - The job each completion message wakes.
+ * @param settling.pending - The handover.
+ * @param settling.countSyncResend - Whether a resend goes through a new provider-sync child.
+ * @returns `done` once it is the vendor-returned fact, `resend` once dropped, `superseded` when another pickup took it.
+ */
+export async function settlePendingRun(settling: {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  waiter: CompletionWaiter;
+  pending: PendingRun;
+  countSyncResend: boolean;
+}): Promise<"done" | "resend" | "superseded"> {
+  const { runEnd, taskType, deadlineAt, waiter, pending, countSyncResend } = settling;
+  const { taskId } = runEnd;
+  const reach = await settleHandoverOutputs({
+    ...outputsToStore(runEnd, taskType, deadlineAt, waiter, pending.runDone),
+    grants: pending.outputGrants,
+    recordGrants: async () => undefined,
+  });
+  if (reach === "bytesLost") {
+    logger.warn({ taskId }, "aigc_handover_bytes_lost_resending");
+    await voidOutputGrants(pending.outputGrants);
+    return (await taskRepo.dropPendingRun(taskId, pending, countSyncResend)) ? "resend" : "superseded";
+  }
+  if (!(await taskRepo.promotePendingRun(taskId, pending))) return "superseded";
+  await recordReturned(taskId, pending.runDone);
+  return "done";
+}
+
+/**
+ * Hand a model run's outputs to storage, or see where storing them stands, once the vendor-returned fact is written:
+ * a failure here settles the task as a Stage 2 failure with no charge and never goes back to the queue.
  * @param handover - The outputs.
  * @returns Where they stand, or the failure marker once the task is settled.
  */
 async function standOutputs(handover: OutputsHandover): Promise<Handover> {
-  const { runEnd, taskType, deadlineAt, runDone, fresh } = handover;
-  const { taskId } = runEnd;
+  const { runEnd, taskType, deadlineAt, runDone } = handover;
   let standing: OutputsStanding;
   try {
-    if (fresh !== undefined) {
-      await taskService.recordProviderResult(taskId, fresh.providerUrl);
-      // The send that finished the run kept its mark until the result was recorded (inner#1743).
-      await taskRepo.clearSending(taskId);
-    }
-    const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
     standing = await storeOutputsAtIngest({
-      taskId,
-      projectId: runEnd.projectId,
-      userId: runEnd.userId,
-      deadlineAt,
-      waiter: handover.waiter,
-      outputs: runDone.outputs,
-      kinds: runDone.outputs.map((output) => outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined)),
+      ...outputsToStore(runEnd, taskType, deadlineAt, handover.waiter, runDone),
       grants: handover.grants,
-      recordGrants: (outputGrants) => taskRepo.mergeResult(taskId, { outputGrants }),
-      ...(fresh !== undefined && { inline: fresh.inline }),
+      recordGrants: (outputGrants) => taskRepo.mergeResult(runEnd.taskId, { outputGrants }),
     });
   } catch (err) {
     return { ended: await failStorage(runEnd, deadlineAt, err) };
@@ -1332,7 +1477,7 @@ async function standOutputs(handover: OutputsHandover): Promise<Handover> {
 
 /**
  * Store a model run's outputs through the ingest Worker, then bill and deliver once every one is registered
- * (design 4.7, F3). The vendor-returned fact is already written, so a failure here settles the task as a Stage 2
+ * (inner#2072). The vendor-returned fact is already written, so a failure here settles the task as a Stage 2
  * failure with no charge and never goes back to the queue; a pickup still waiting on an output sleeps until its next
  * check.
  * @param storing - The run.
@@ -2181,12 +2326,12 @@ export async function recordGenerationForNodes(
         if (opts.rethrowOnRecordFailure) throw err;
       }
     }
-    // The row this run opened on that node (#186, design §3.6). It settles
+    // The row this run opened on that node (#186). It settles
     // either way: a run that came back with nothing was still billed by
     // Stage 3, and a row left unsettled is harvested as `expired` by the next
     // read of the node's list (#196) — which names a deadline that never
     // passed. The cause is one we author, so it travels as a code and becomes
-    // a sentence in the user's language (§7.1).
+    // a sentence in the user's language.
     const ending: Parameters<typeof settleTaskForNode>[2] =
       result === null
         ? {
@@ -2615,7 +2760,7 @@ const OUTPUT_CONTENT_TYPES: Record<string, string> = {
 
 /**
  * The type a run's model declares it returns, which its result is stored as
- * (inner#1305 §7.4). A mini-tool's job carries no model, so a model tool's is
+ * (inner#1305). A mini-tool's job carries no model, so a model tool's is
  * the one the registry pins it to.
  * @param model - The job's model.
  * @param toolId - The job's mini-tool, when it runs one.
@@ -2630,7 +2775,7 @@ export function declaredOutputType(model: string | undefined, toolId: string | u
 
 /**
  * What one of a task's outputs is stored as: the key's segment and extension, and the type its ticket declares. A
- * model that declares what it returns (inner#1305 §7.4) names both; inline bytes keep the type they were answered
+ * model that declares what it returns (inner#1305) names both; inline bytes keep the type they were answered
  * as.
  * @param taskType - The task type, which decides the key's segment and, failing a declared type, its extension.
  * @param outputType - The type the run's model declares it returns.
@@ -2709,7 +2854,7 @@ interface RunMiniToolOpts {
 
 /**
  * Execution path 1: run a mini-tool the way its registry entry says
- * (inner#888 §6.2). A model tool runs on its pinned model, whatever the
+ * (inner#888). A model tool runs on its pinned model, whatever the
  * params name, through provider; a container tool runs as a container job.
  *
  * Exported for its tests: the model branch must hand provider the tool's own

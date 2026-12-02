@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The provider-sync job (inner#2160 design 4.2): it sends the ticket its tasks job stored, mark first, recovering a
+ * The provider-sync job (inner#2160): it sends the ticket its tasks job stored, mark first, recovering a
  * send an earlier delivery cut; a done answer runs the vendor-returned step here, naming the tasks job as the waiter
  * of every output; anything else goes back as a serializable outcome.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as dispatchModule from "@worker/handlers/dispatch.js";
 
 const h = vi.hoisted(() => ({
   getByIdInternal: vi.fn(),
@@ -28,7 +29,8 @@ vi.mock("@breatic/domain", () => ({
   upstreamStepRepo: { listSteps: async (taskId: string) => structuredClone(h.steps.filter((step) => step.taskId === taskId)) },
 }));
 vi.mock("@worker/handlers/model-task.js", () => ({ keysWhenAsked: vi.fn(), mediaRunner: vi.fn() }));
-vi.mock("@worker/handlers/dispatch.js", () => ({
+vi.mock("@worker/handlers/dispatch.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof dispatchModule>()),
   produced: h.produced,
   endOnOutputMismatch: h.endOnOutputMismatch,
   handOverReturned: h.handOverReturned,

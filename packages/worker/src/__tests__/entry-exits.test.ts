@@ -58,7 +58,7 @@ describe("worker task failure log", () => {
   });
 });
 
-describe("worker Timeline configuration check (#1502 design §2)", () => {
+describe("worker Timeline configuration check (#1502)", () => {
   it("reads the Timeline configuration before it schedules the execution sweep, and logs and exits when it cannot", () => {
     const check = code.indexOf("getTimelineConfig();");
     const failed = code.indexOf('"timeline_config_invalid"');
@@ -78,5 +78,43 @@ describe("worker startup log", () => {
     const at = code.indexOf('"BullMQ workers started"');
     const block = code.slice(code.lastIndexOf("logger.info(", at), at);
     expect(block).toMatch(/queues: runningQueues/);
+  });
+});
+
+// inner#2287: the drain a deploy asks for and the shutdown on a termination signal.
+describe("worker drain and shutdown wiring", () => {
+  it("drains the instance on SIGTSTP and reports the drain in the health info", () => {
+    expect(code).toMatch(/const drain = createDrainController\(/);
+    expect(code).toMatch(/process\.on\("SIGTSTP", \(\) => drain\.drain\(\)\);/);
+    expect(code).toMatch(/info: \(\) => \(\{[^}]*\bdrain: drain\.info\(\)/);
+  });
+
+  it("wires SIGTERM and SIGINT to the shutdown createShutdown builds, defining no shutdown body of its own", () => {
+    const built = /const (\w+) = createShutdown\(/.exec(code);
+    expect(built).not.toBeNull();
+    const name = built![1]!;
+    for (const signal of ["SIGTERM", "SIGINT"]) {
+      expect(code).toMatch(new RegExp(`process\\.on\\("${signal}", (?:${name}|\\(\\) => (?:void )?${name}\\("${signal}"\\))\\);`));
+    }
+    expect(code).not.toMatch(/runGracefulShutdown\(/);
+    expect(code).not.toMatch(/"worker_shutdown_starting"/);
+    expect(code).not.toMatch(/"worker_jobs_requeue_at_shutdown"/);
+  });
+
+  it("bounds putting the running jobs back at the deadline by the configured shutdown_requeue_timeout_ms", () => {
+    const at = code.indexOf("createShutdown(");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const call = code.slice(at, code.indexOf("});", at));
+    expect(call).toMatch(/requeueTimeoutMs: getWorkerConfig\(\)\.shutdown_requeue_timeout_ms/);
+    expect(call).toMatch(/requeueActiveJobs/);
+    expect(call).toMatch(/exitProcessAfter/);
+  });
+
+  it("keeps the 4 s shutdown deadline and passes it to createShutdown", () => {
+    expect(code).toMatch(/const SHUTDOWN_DEADLINE_MS = 4000;/);
+    const at = code.indexOf("createShutdown(");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const call = code.slice(at, code.indexOf("});", at));
+    expect(call).toMatch(/deadlineMs: SHUTDOWN_DEADLINE_MS\b/);
   });
 });
