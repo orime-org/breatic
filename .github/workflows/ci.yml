@@ -224,8 +224,8 @@ jobs:
 
   test-web:
     name: Test (web, shard ${{ matrix.shard }}/4)
-    # web holds most of the unit tests (804 files measured 2026-10-11) and ran
-    # alone for about six minutes; four shards run side by side.
+    # web holds most of the unit tests (1551 files, about 29 minutes one file
+    # after another, each in a fresh fork); four shards run side by side.
     strategy:
       fail-fast: false
       matrix:

@@ -14,8 +14,7 @@
  * deletes the whole body (PF-02, PF-04) opens a fresh `BIG(n)` for every
  * measurement and closes it after; the others measure on one document.
  * Mounting `BIG(16000)` takes about 20 s in jsdom, so every case has a
- * ten-minute timeout. The file runs as the `size-perf` project in
- * `vitest.config.mts`, in a fork of its own.
+ * ten-minute timeout.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

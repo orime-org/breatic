@@ -58,7 +58,7 @@ Check: can the mocked module be imported on its own?
 
 **A package's `test` script is `vitest run`.** Bare `vitest` starts watch mode and turbo waits on it forever.
 
-**`Error: [vitest-worker]: Timeout calling "onTaskUpdate"` after a few files means one file kept the single fork busy too long, not that the machine is loaded.** Time the file the log printed last on your branch and on `main` (`pnpm exec vitest run <file>` in each); a file several times slower on the branch is the change's own regression, usually per-case setup that redoes expensive work such as parsing every config file before each case.
+**`Error: [vitest-worker]: Timeout calling "onTaskUpdate"` after a few files means one file kept its fork busy too long, not that the machine is loaded.** Time the file the log printed last on your branch and on `main` (`pnpm exec vitest run <file>` in each); a file several times slower on the branch is the change's own regression, usually per-case setup that redoes expensive work such as parsing every config file before each case.
 
 **Adding an alias to `packages/web/vite.config.mts` means adding the same alias to `packages/web/vitest.config.mts` in the same change.** The vitest config has its own `resolve.alias`; without the mirror every test importing through the alias fails with `Failed to resolve import`.
 
@@ -68,24 +68,23 @@ Check: can the mocked module be imported on its own?
 vi.mock('@core/x', async (importOriginal) => ({ ...(await importOriginal<typeof import('@core/x')>()), fn: vi.fn() }));
 ```
 
-**The unit tests of every Node package except `@breatic/ingest` (and of `eslint-rules`) run each file in a fresh fork, one at a time (`pool: 'forks'`, `maxWorkers: 1`, `isolate: true`): a shared process keeps every earlier file's module copies after the registry reset, and domain's and worker's grew past the heap limit. Web runs all its unit test files in one process (`isolate: false`), because each fresh fork rebuilds its jsdom environment; its `size-perf` project gets a fork of its own, since vitest starts a fresh fork per project. The integration configs of `integration-tests` and `collab` also share one process, and server's run one file at a time, each in a fresh fork (`packages/server/vitest.integration.config.ts`).** vitest 4 has no `singleFork`: `isolate: false` alone shares every module between files, including copies evaluated under another file's `vi.mock`, so a single-process config lists `scripts/vitest-file-isolation.mjs` first in `setupFiles`; it resets only the module registry after each file. Within a single-fork package these survive from file to file:
+**The unit tests of every package except `@breatic/ingest` (web and `eslint-rules` included) run each file in a fresh fork, one at a time (`pool: 'forks'`, `maxWorkers: 1`, `isolate: true`): a shared fork kept every earlier file's module copies after the registry reset, so domain's and worker's suites and web's full run ran out of heap, and web's files also saw what earlier files left in the shared jsdom document. The integration config of `integration-tests` shares one process; server's runs one file per fresh fork (`packages/server/vitest.integration.config.ts`), and collab's inherits the fresh fork per file from the unit config it spreads.** vitest 4 has no `singleFork`: `isolate: false` alone shares every module between files, including copies evaluated under another file's `vi.mock`, so a single-process config lists `scripts/vitest-file-isolation.mjs` first in `setupFiles`; it resets only the module registry after each file. In a single-process config such as `packages/integration-tests/vitest.integration.config.ts` these survive from file to file:
 
 | Shared state | Example |
 |---|---|
 | Module-level state of `node_modules` packages | ProseMirror names the second `new PluginKey('x')` `x$1`; Radix focus-guards keep a counter |
 | Process singletons | React Query's `onlineManager` left offline |
-| Stubbed globals | Web sets `unstubGlobals: true`; other packages do not |
-| The jsdom document | Nodes appended by hand; `cleanup()` removes only what testing-library rendered |
+| Stubbed globals | A `vi.stubGlobal` a file never undoes, unless the config sets `unstubGlobals: true` |
 
 Look plugins up by key object (`key.get(state)`), never by printed name. Resets of shared state belong in the package's global setup (`vitest.setup.ts`), never in a test body that a failure can skip.
 
 Check: does this test change something that exists once per process and does not belong to this file?
 
-**In `vitest.setup.ts`, run the resets that must always happen before any hygiene step that can throw.** One exception in an `afterEach` skips the lines after it for every later file in the package, not only the failing test.
+**In `vitest.setup.ts`, run the resets that must always happen before any hygiene step that can throw.** One exception in an `afterEach` skips the lines after it for every later test in the file, not only the failing test.
 
-**A suite that leaves the fork's heap large slows every file that runs after it in the same fork, and vitest's file order changes from run to run; give such a suite a vitest project of its own.** A test that fails on its timeout only on some runs, and passes alone, points here. A project with `extends: true` adds its `include` to the root's, so declare `include` in each project and none at the root, and clear `projects` in a config that spreads this one (`packages/collab/vitest.integration.config.ts`).
+**A suite that leaves the process heap large slows every file that runs after it in a single-process config, and vitest's file order changes from run to run; give such a suite a vitest project of its own.** A test that fails on its timeout only on some runs, and passes alone, points here. A project with `extends: true` adds its `include` to the root's, so declare `include` in each project and none at the root, and clear `projects` in a config that spreads this one (`packages/collab/vitest.integration.config.ts`).
 
-**Run web's unit tests in four shards as CI does: an unsharded run puts the `size-perf` timing cases beside every other file, and their warning-to-full ratios can fail under that load.** `pnpm turbo run test --filter=@breatic/web -- --shard=N/4` for N from 1 to 4. Web's and server's forks get an 8 GB heap from the root `execArgv` in their vitest config, and the root value overrides `NODE_OPTIONS`.
+**Web's unit tests can run unsharded locally, since each file has a fork of its own; CI splits them into four shards only to cut wall time.** To reproduce one CI shard, run `pnpm turbo run test --filter=@breatic/web -- --shard=N/4`. Web's and server's forks get an 8 GB heap from the root `execArgv` in their vitest config, and the root value overrides `NODE_OPTIONS`.
 
 **vitest has no `list` reporter.** `--reporter=list` makes it look for a package named `list`, it runs no tests, and the exit looks like a finished run. Use one of vitest's own reporter names (`default`, `tree`, `verbose`, `dot`, `json`); in vitest 4 `verbose` is a flat list and `tree` is the old nested one.
 
