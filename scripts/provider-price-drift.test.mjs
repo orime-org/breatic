@@ -7,23 +7,23 @@ import assert from "node:assert/strict";
 import { priceFactDrift, statedPrice } from "./provider-price-drift.mjs";
 
 test("stores a price fact seen for the first time and reports nothing", () => {
-  assert.deepEqual(priceFactDrift(undefined, "1 minutes", "m s/x on sandbase: price_formula"), { store: true, problem: undefined });
+  assert.deepEqual(priceFactDrift(undefined, "1 minutes", "m x on openrouter: price"), { store: true, problem: undefined });
 });
 
 test("keeps an unchanged price fact as it is", () => {
-  assert.deepEqual(priceFactDrift("1 minutes", "1 minutes", "m s/x on sandbase: price_formula"), { store: false, problem: undefined });
-  assert.deepEqual(priceFactDrift({ a: [1, 2] }, { a: [1, 2] }, "m s/x on sandbase: price_formula"), { store: false, problem: undefined });
+  assert.deepEqual(priceFactDrift("1 minutes", "1 minutes", "m x on openrouter: price"), { store: false, problem: undefined });
+  assert.deepEqual(priceFactDrift({ a: [1, 2] }, { a: [1, 2] }, "m x on openrouter: price"), { store: false, problem: undefined });
 });
 
 test("reports a changed price fact naming both values, and leaves the stored one for the reviewer", () => {
-  const drift = priceFactDrift("1 minutes", "1 seconds", "m s/x on sandbase: price_formula");
+  const drift = priceFactDrift("1 minutes", "1 seconds", "m x on openrouter: price");
   assert.equal(drift.store, false);
-  assert.match(drift.problem, /^m s\/x on sandbase: price_formula changed/);
+  assert.match(drift.problem, /^m x on openrouter: price changed/);
   assert.match(drift.problem, /"1 minutes" -> "1 seconds"/);
 });
 
 test("reports a fact that disappeared", () => {
-  assert.match(priceFactDrift("0.1 * seconds", null, "m s/x on sandbase: price_formula").problem, /"0\.1 \* seconds" -> null/);
+  assert.match(priceFactDrift("0.1 * seconds", null, "m x on openrouter: price").problem, /"0\.1 \* seconds" -> null/);
 });
 
 test("reads the price WaveSpeed charges from a /model/price answer", () => {

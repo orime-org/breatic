@@ -14,7 +14,7 @@
  * `packages/provider/test/fixtures/upstream-schemas/<upstream>/<endpoint>.json`,
  * which `bindings-match-upstream-schema.test.ts` checks the bindings against.
  * Each binding's formula is written by hand from a price fact its upstream
- * states: SandBase's `price_formula`. The fact is stored under
+ * states: OpenRouter's stated price. The fact is stored under
  * `packages/provider/test/fixtures/upstream-prices/<upstream>/<endpoint>.json`
  * the first time it is seen; a fact that changed later is a problem and is not
  * overwritten (`priceFactDrift`), so it is reported until the formula is
@@ -23,8 +23,6 @@
  * where the binding's price for the catalog's default run differs from what
  * WaveSpeed's `/model/price` charges for it (`discounted_price`), without
  * rewriting either.
- * SandBase: each snapshot also records who serves the model (`owned_by` in
- * SandBase's model list).
  * OpenRouter media (inner#2160), read from its public endpoints without a key: each binding's snapshot is the
  * request schema of the binding's API in OpenRouter's OpenAPI document (`openapi.json`), narrowed to what the model
  * states it takes (an image model's `supported_parameters` at its cheapest endpoint in
@@ -64,7 +62,6 @@ import { snapshotOf, type SchemaSnapshot } from "../packages/provider/src/config
 import { buildBody } from "../packages/provider/src/media/body.js";
 import { assess } from "../packages/provider/src/pricing/estimate.js";
 import { createProvider } from "../packages/provider/src/provider.js";
-import { servedDocuments } from "./provider-endpoint-docs.mjs";
 import { syncedLlmYaml } from "./provider-llm-prices.mjs";
 import { priceFactDrift, statedPrice } from "./provider-price-drift.mjs";
 
@@ -95,7 +92,6 @@ const catalogModels = new Map(catalog().models.map((m) => [m.name, m]));
 const MICRO = 1_000_000;
 
 const WAVESPEED = "https://api.wavespeed.ai/api/v3";
-const SANDBASE_MODELS = "https://api.sandbase.ai/v1/models";
 const OPENROUTER_API = "https://openrouter.ai/api/v1";
 const OPENROUTER_MODELS = `${OPENROUTER_API}/models`;
 const OPENROUTER_OPENAPI = "https://openrouter.ai/openapi.json";
@@ -267,43 +263,6 @@ function priceFactKept(upstream: string, endpoint: string, label: string, fact: 
   if (drift.store) writeJson(file, stored);
   if (drift.problem !== undefined) problems.push(drift.problem);
   return drift.problem === undefined;
-}
-
-/**
- * Sync the SandBase bindings: snapshots with execution modes and owner of the model and its extra steps, and the stored price formulas.
- * @param upstream - The upstream's name.
- * @param list - Its bindings.
- */
-async function syncSandBase(upstream: string, list: typeof bindings): Promise<void> {
-  const key = keyOf(upstream);
-  if (key === undefined) return;
-  // The bare list holds only the language models; each media type is listed under its own `type`.
-  const owners = new Map<string, string | undefined>();
-  for (const type of ["", "?type=image", "?type=video", "?type=audio"]) {
-    for (const m of at(await json(`${SANDBASE_MODELS}${type}`, { headers: { Authorization: `Bearer ${key}` } }), "data") as { id: string; owned_by?: string }[]) owners.set(m.id, m.owned_by);
-  }
-  let written = 0;
-  for (const { model, binding } of list) {
-    const endpoints = [binding.model_id, ...(binding.extra_steps ?? []).map((s) => s.endpoint)];
-    const read = await servedDocuments(model, endpoints, (endpoint) => json(`${SANDBASE_MODELS}/${endpoint}`, { headers: { Authorization: `Bearer ${key}` } }, { absentOn404: true }), "SandBase no longer lists");
-    problems.push(...read.problems);
-    for (const [endpoint, answer] of read.served) {
-      const source = `${SANDBASE_MODELS}/${endpoint}`;
-      const doc = at(answer, "unified_schema");
-      const input = at(doc, "paths", "/v1/run", "post", "requestBody", "content", "application/json", "schema");
-      if (input === undefined) {
-        problems.push(`${model}: SandBase's schema for ${endpoint} has no input schema`);
-        continue;
-      }
-      const modes = [at(answer, "execution_mode"), ...((at(answer, "supported_modes") as unknown[] | null) ?? [])].filter((m): m is string => typeof m === "string");
-      const owner = owners.get(endpoint);
-      writeSnapshot(upstream, endpoint, { ...snapshotOf(input, { root: doc, source }), modes: [...new Set(modes)], ...(owner === undefined ? {} : { owned_by: owner }) });
-      written += 1;
-      const formula = at(answer, "model_card", "price_formula") ?? null;
-      priceFactKept(upstream, endpoint, `${model} ${endpoint} on ${upstream}: price_formula`, "price_formula", { source, price_formula: formula });
-    }
-  }
-  process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 }
 
 /** One of OpenRouter's generation APIs, as a binding names it. */
@@ -547,7 +506,7 @@ async function syncOpenRouterPrices(): Promise<void> {
   process.stdout.write(`openrouter: ${synced.priced} of ${synced.asked} token prices written\n${synced.notices.map((n) => `  ${n}\n`).join("")}`);
 }
 
-const SYNC: Readonly<Record<string, (upstream: string, list: typeof bindings) => Promise<void>>> = { wavespeed: syncWaveSpeed, sandbase: syncSandBase, openrouter: syncOpenRouterMedia };
+const SYNC: Readonly<Record<string, (upstream: string, list: typeof bindings) => Promise<void>>> = { wavespeed: syncWaveSpeed, openrouter: syncOpenRouterMedia };
 
 for (const upstream of [...new Set(bindings.map((b) => b.binding.upstream))]) {
   const kind = upstreams[upstream]?.kind ?? "";

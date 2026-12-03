@@ -3,7 +3,7 @@
 
 /**
  * How `scripts/provider-prices.ts` treats a price fact a binding's formula was written from by
- * hand (SandBase's `price_formula`, OpenRouter's stated price): stored the first time it is seen, and
+ * hand (OpenRouter's stated price): stored the first time it is seen, and
  * when it later changes, reported and left as stored, so it is reported until a reviewer rewrites
  * the formula and the stored fact with it (inner#1775).
  */

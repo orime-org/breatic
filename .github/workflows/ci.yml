@@ -196,7 +196,7 @@ jobs:
 
       - name: Test provider scripts
         if: matrix.shard == 1
-        run: node --test scripts/provider-price-drift.test.mjs scripts/provider-llm-prices.test.mjs scripts/provider-endpoint-docs.test.mjs
+        run: node --test scripts/provider-price-drift.test.mjs scripts/provider-llm-prices.test.mjs
 
       - name: Test the CLA check
         if: matrix.shard == 1
