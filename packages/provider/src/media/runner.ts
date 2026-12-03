@@ -881,7 +881,15 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   });
 
   /**
-   * Read the caller's ticket. Upstreams the deployment stopped declaring after the ticket was planned (inner#2312) are
+   * Whether the configuration still binds the model on the upstream; a binding's upstream is always declared.
+   * @param model - The model.
+   * @param upstream - The upstream.
+   * @returns Whether it is bound there.
+   */
+  const bound = (model: string, upstream: string): boolean => config.models[model]?.some((b) => b.upstream === upstream) ?? false;
+
+  /**
+   * Read the caller's ticket. Upstreams that stopped running its model after the ticket was planned (inner#2312) are
    * left out of the ones it may move on to.
    * @param raw - The ticket as stored.
    * @param phase - The phase it must be in.
@@ -891,17 +899,17 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   const read = (raw: MediaTicket, phase: Ticket["phase"]): Ticket => {
     const ticket = raw as unknown as Ticket;
     if (ticket.phase !== phase) throw new Error(`The ticket is ${String(ticket.phase)}, not ${phase}`);
-    return { ...ticket, next: ticket.next.filter((u) => Object.hasOwn(config.upstreams, u)) };
+    return { ...ticket, next: ticket.next.filter((u) => bound(ticket.model, u)) };
   };
 
   /**
-   * The answer for a ticket on an upstream the deployment no longer declares, or undefined when it still does: a run no
-   * upstream has accepted moves on to the next upstream still declared, and any other run fails with what it cost.
+   * The answer for a ticket on an upstream that no longer runs its model, or undefined when it still does: a run no
+   * upstream has accepted moves on to the next upstream that runs the model, and any other run fails with what it cost.
    * @param ticket - The ticket.
    * @returns The answer, or undefined.
    */
   const withdrawn = (ticket: Ticket): MediaAnswer | undefined => {
-    if (Object.hasOwn(config.upstreams, ticket.upstream)) return undefined;
+    if (bound(ticket.model, ticket.upstream)) return undefined;
     const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), { upstream: ticket.upstream, kind: "not_offered" }];
     const [to, ...rest] = ticket.next;
     if (ticket.accepted || to === undefined) return failed(ticket, new NoUpstreamAvailable(ticket.model, reasons));
