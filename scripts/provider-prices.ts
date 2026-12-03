@@ -57,7 +57,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parse, parseDocument, type Document } from "yaml";
+import { parse } from "yaml";
 import { parseProviderConfig, type ProviderConfigInput } from "../packages/provider/src/config/schema.js";
 import { openRouterLevels } from "../packages/provider/src/llm/upstreams/openrouter.js";
 import { snapshotOf, type SchemaSnapshot } from "../packages/provider/src/config/upstream-schema.js";
@@ -67,7 +67,6 @@ import { createProvider } from "../packages/provider/src/provider.js";
 import { servedDocuments } from "./provider-endpoint-docs.mjs";
 import { syncedLlmYaml } from "./provider-llm-prices.mjs";
 import { priceFactDrift, statedPrice } from "./provider-price-drift.mjs";
-import { yamlText } from "./provider-yaml.mjs";
 
 // The test helpers read `__dirname`, which only a CommonJS load of them has.
 const { catalog, resolvedParams } = createRequire(import.meta.url)("../packages/provider/src/config/__tests__/shipped.ts") as typeof import("../packages/provider/src/config/__tests__/shipped.js");
@@ -173,12 +172,11 @@ function writeSnapshot(upstream: string, endpoint: string, snapshot: SchemaSnaps
 }
 
 const upstreams = yaml<{ upstreams: Record<string, Upstream> }>("config/provider/upstreams.yaml").upstreams;
-const docs = new Map<string, Document>(MODALITIES.map((m) => [m, parseDocument(readFileSync(resolve(ROOT, `config/provider/media/${m}.yaml`), "utf8"))]));
+const mediaModels = MODALITIES.map((m) => yaml<{ models: Record<string, { upstreams: Binding[] }> }>(`config/provider/media/${m}.yaml`).models);
 
-/** Every binding of a catalog model with where it sits in its file; a retired model's bindings only finish runs opened on it. */
-const bindings = [...docs].flatMap(([modality, doc]) =>
-  Object.entries((doc.toJS() as { models: Record<string, { upstreams: Binding[] }> }).models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) =>
-    list.map((binding, index) => ({ modality, model, index, binding }))));
+/** Every binding of a catalog model; a retired model's bindings only finish runs opened on it. */
+const bindings = mediaModels.flatMap((models) =>
+  Object.entries(models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) => list.map((binding) => ({ model, binding }))));
 
 /**
  * The key of an upstream, or undefined after recording that it is missing.
@@ -229,7 +227,7 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
   process.stdout.write(`${upstream}: ${differences.length} live base prices differ from the binding's\n${differences.map((d) => `  ${d}\n`).join("")}`);
 
   // The binding's price for the catalog's default run against what WaveSpeed charges for it; listed, never rewritten.
-  const media = Object.assign({}, ...[...docs.values()].map((doc) => (doc.toJS() as { models: Record<string, unknown> }).models)) as ProviderConfigInput["media"]["models"];
+  const media = Object.assign({}, ...mediaModels) as ProviderConfigInput["media"]["models"];
   const provider = createProvider({ config: { upstreams: upstreams as ProviderConfigInput["upstreams"], media: { models: media } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
   const charged: string[] = [];
   for (const { model } of list) {
@@ -559,12 +557,6 @@ for (const upstream of [...new Set(bindings.map((b) => b.binding.upstream))]) {
     continue;
   }
   await sync(upstream, bindings.filter((b) => b.binding.upstream === upstream));
-}
-
-for (const [modality, doc] of docs) {
-  const path = resolve(ROOT, `config/provider/media/${modality}.yaml`);
-  const text = yamlText(doc, { lineWidth: 0 });
-  if (text !== readFileSync(path, "utf8")) writeFileSync(path, text);
 }
 
 await syncOpenRouterPrices();
