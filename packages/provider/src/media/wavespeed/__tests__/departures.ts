@@ -6,10 +6,10 @@ import { isPresent } from "../../../pricing/estimate.js";
 /** Where the WaveSpeed bindings depart from what the code before provider sent, for the fixture tests that compare the two. */
 
 /** Models WaveSpeed no longer serves (absent from `/api/v3/models`, rechecked on 2026-11-02): they carry no WaveSpeed binding. */
-export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["veed-clean-audio", "recraft-v4-style-text-to-image"]);
+export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image"]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -70,11 +70,11 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Values of ours WaveSpeed cannot serve, by model and param: those it refuses with a 400, and
- * a true for a switch it has no field for (probed 2026-11-01; inner#1872, inner#1873). Its
- * bindings keep them out (`supported`, or `drops: [false]`), so a run holding one is never sent to WaveSpeed.
+ * Values of ours that only fal served (WaveSpeed refuses them with a 400, or has no field for a switch turned on, probed
+ * 2026-11-01; inner#1872, inner#1873). They left the catalog with fal (inner#2312), so the frozen cases holding one no
+ * longer run.
  */
-export const REFUSED: Readonly<Record<string, Readonly<Record<string, readonly unknown[]>>>> = {
+export const LEFT_CATALOG: Readonly<Record<string, Readonly<Record<string, readonly unknown[]>>>> = {
   "nano-banana-2-relight": { output_format: ["webp"] },
   "nano-banana-2-quick-edit": { output_format: ["webp"] },
   "muse-image-edit": { aspect_ratio: ["9:21"] },
@@ -147,13 +147,13 @@ export const OUTSIDE_VENDOR: Readonly<Record<string, (run: Run) => boolean>> = {
 };
 
 /**
- * Whether a run holds a value WaveSpeed cannot serve for this model.
+ * Whether a run holds a value that left the catalog with fal.
  * @param model - The model.
  * @param input - The run's params.
- * @returns True when WaveSpeed refuses the run.
+ * @returns True when it does.
  */
-export function holdsRefused(model: string, input: Run): boolean {
-  return Object.entries(REFUSED[model] ?? {}).some(([param, values]) => values.includes(input.params[param]));
+export function holdsLeftValue(model: string, input: Run): boolean {
+  return Object.entries(LEFT_CATALOG[model] ?? {}).some(([param, values]) => values.includes(input.params[param]));
 }
 
 /**

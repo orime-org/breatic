@@ -1314,9 +1314,6 @@
         },
         "pitch": {
           "label": "Pitch shift"
-        },
-        "enhance": {
-          "label": "Enhance"
         }
       },
       "param": {

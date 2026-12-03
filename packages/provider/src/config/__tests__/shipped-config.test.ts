@@ -20,11 +20,10 @@ describe("the shipped provider configuration", () => {
     expect(() => assertBindsCatalog(config, catalog())).not.toThrow();
   });
 
-  it("declares no fal upstream and binds no model on one, with VEED Clean Audio on WaveSpeed (inner#2312)", () => {
+  it("declares no fal upstream and binds no model on one (inner#2312)", () => {
     const { upstreams, models } = parseProviderConfig(shipped());
     expect(Object.entries(upstreams).filter(([name, decl]) => name === "fal" || decl.kind === "fal").map(([name]) => name)).toEqual([]);
     expect(Object.entries(models).filter(([, bindings]) => bindings.some((b) => b.upstream === "fal")).map(([name]) => name)).toEqual([]);
-    expect(models["veed-clean-audio"]?.map((b) => `${b.upstream}:${b.model_id}`)).toEqual(["wavespeed:veed/clean-audio"]);
   });
 
   it("offers only values some bound upstream takes: each value of a param that lists its values passes some binding's limits (inner#2312)", () => {

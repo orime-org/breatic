@@ -1314,9 +1314,6 @@
         },
         "pitch": {
           "label": "피치 변경"
-        },
-        "enhance": {
-          "label": "음성 보정"
         }
       },
       "param": {

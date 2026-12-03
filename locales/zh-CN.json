@@ -1314,9 +1314,6 @@
         },
         "pitch": {
           "label": "变调"
-        },
-        "enhance": {
-          "label": "增强"
         }
       },
       "param": {

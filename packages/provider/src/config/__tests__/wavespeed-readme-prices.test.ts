@@ -409,8 +409,8 @@ function wavespeedEndpoints(): Map<string, { base_price: number; formula: string
   return byEndpoint;
 }
 
-// recraft-v4-style-text-to-image and veed-clean-audio are served off WaveSpeed (OFF_WAVESPEED), so their readme
-// examples are not WaveSpeed's to price.
+// recraft-v4-style-text-to-image is served off WaveSpeed (OFF_WAVESPEED), so its readme examples are not WaveSpeed's
+// to price.
 describe("WaveSpeed pricing contracts in the shipped configuration", () => {
   const endpoints = wavespeedEndpoints();
 
