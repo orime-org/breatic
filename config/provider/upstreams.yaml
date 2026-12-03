@@ -2,7 +2,6 @@
 # it, its address, the environment variable that holds its key, and for media
 # upstreams how many requests one process sends it at once. An upstream whose
 # key variable is empty is skipped, and the call says which variable is missing.
-# billing_url is where a fal upstream's costs are read, its platform API;
 # empty_output_wait_ms is how long a SandBase run answered completed without
 # outputs is waited for.
 # display_name and key_url are how the bring-your-own-key settings list an
@@ -19,14 +18,6 @@ upstreams:
     base_url: https://api.wavespeed.ai/api/v3
     key_env: WAVESPEED_API_KEY
     concurrency: 50
-  fal:
-    kind: fal
-    display_name: fal
-    key_url: https://fal.ai/dashboard/keys
-    base_url: https://queue.fal.run
-    billing_url: https://api.fal.ai/v1
-    key_env: FAL_API_KEY
-    concurrency: 10
   sandbase:
     kind: sandbase
     display_name: SandBase

@@ -27,6 +27,21 @@ describe("the shipped provider configuration", () => {
     expect(models["veed-clean-audio"]?.map((b) => `${b.upstream}:${b.model_id}`)).toEqual(["wavespeed:veed/clean-audio"]);
   });
 
+  it("offers only values some bound upstream takes: each value of a param that lists its values passes some binding's limits (inner#2312)", () => {
+    const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    const unserved = catalog().models.flatMap((model) => {
+      const upstreams = provider.pricingRules(model.name).upstreams;
+      if (upstreams.length === 0) return [];
+      return Object.entries(model.params as Record<string, { values?: unknown[] }>).flatMap(([param, spec]) =>
+        (spec.values ?? []).filter((value) => !upstreams.some((u) => {
+          const limit = u.limits?.[param];
+          const voices = u.voices?.[param];
+          return (limit === undefined || limit.includes(value as never)) && (voices === undefined || voices.includes(String(value)));
+        })).map((value) => `${model.name} ${param}=${String(value)}`));
+    });
+    expect(unserved).toEqual([]);
+  });
+
   it("puts every catalog model WaveSpeed still serves on WaveSpeed at weight 1", () => {
     const { models } = parseProviderConfig(shipped());
     const off = Object.entries(models).filter(([name, bindings]) => !OFF_WAVESPEED.has(name) && bindings.find((b) => b.upstream === "wavespeed")?.weight !== 1);

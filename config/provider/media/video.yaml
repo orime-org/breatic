@@ -161,29 +161,6 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: google/gemini-omni-flash/v1.1/text-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          resolution:
-            field: resolution
-        drops:
-          shots: "*"
-        rejects:
-          - when: $length(prompt) > 20000
-            limit: { field: prompt, measure: characters, max: 20000 }
-            reason: fal prompt maxLength 20000
-        pricing:
-          kind: formula
-          base_price: 30000
-          formula: '{"total_price": base_price * duration * (resolution = "720p" ? 10 / 3 : resolution = "1080p" ? 5 : resolution = "4k" ? 10 : 1)}'
-          discount_rate: 100
       - upstream: sandbase
         weight: 3
         model_id: google/gemini-omni-flash/1.1/text-to-video
@@ -265,29 +242,6 @@ models:
           base_price: 500000
           formula: '{"total_price": base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * $min([$max([$ceil(duration), 2]), 30]) / 5}'
           discount_rate: 95
-      - upstream: fal
-        weight: 2
-        model_id: alibaba/wan-3.0/text-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          generate_audio:
-            field: audio
-          resolution:
-            field: resolution
-        drops:
-          shots: "*"
-        fixed:
-          enable_prompt_expansion: false
-        pricing:
-          kind: formula
-          base_price: 50000
-          formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 4 : resolution = "720p" ? 2 : 1)}'
-          discount_rate: 100
   seedance-2.5-text-to-video:
     rejects:
       - when: get_duration(videos) > 30
@@ -339,38 +293,6 @@ models:
           base_price: 900000
           formula: '{"total_price": ($scale := (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $count(reference_videos) > 0 ? ($reference_duration := $min([$ceil(get_duration(reference_videos, min=2, max=30, total=30)), 30]); 110000 * $scale * ($max([2, $reference_duration]) + (duration ? duration : $max([4, $reference_duration])))) : base_price * $scale * duration / 5)}'
           discount_rate: 90
-      - upstream: fal
-        weight: 2
-        model_id: bytedance/seedance-2.5/us/text-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-            as: string
-          generate_audio:
-            field: generate_audio
-          resolution:
-            field: resolution
-            supported:
-              - 480p
-              - 720p
-              - 1080p
-        drops:
-          audios: []
-          images: []
-          videos: []
-          style_images: "*"
-          shots: "*"
-        mentions:
-          images: "@image{n}"
-        pricing:
-          kind: formula
-          base_price: 21400
-          formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 1.164 : resolution = "480p" ? 0.2205 : 0.473) / 0.0214}'
-          discount_rate: 100
       - upstream: sandbase
         weight: 3
         model_id: bytedance/seedance/2.5/text-to-video
@@ -513,38 +435,6 @@ models:
           base_price: 600000
           formula: '{"total_price": ($scale := (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $refs := $ceil(get_duration(reference_videos, min=2, max=30, total=30)); $refs > 0 ? 75000 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration / 5)}'
           discount_rate: 90
-      - upstream: fal
-        weight: 2
-        model_id: bytedance/seedance-2.5/flash/text-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-            as: string
-          generate_audio:
-            field: generate_audio
-          resolution:
-            field: resolution
-            supported:
-              - 480p
-              - 720p
-        drops:
-          audios: []
-          images: []
-          videos: []
-          style_images: "*"
-          shots: "*"
-        mentions:
-          images: "@image{n}"
-        # fal's page: $0.014 per 1,000 tokens, roughly $0.1345 a second of output at 480p and $0.3024 at 720p.
-        pricing:
-          kind: formula
-          base_price: 14000
-          formula: '{"total_price": base_price * duration * (resolution = "480p" ? 0.1345 : 0.3024) / 0.014}'
-          discount_rate: 100
       - upstream: openrouter
         weight: 3
         model_id: bytedance/seedance-2.5-flash
@@ -787,33 +677,6 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: google/gemini-omni-flash/v1.1/image-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          image:
-            field: image_url
-          end_image:
-            field: end_image_url
-          resolution:
-            field: resolution
-        drops:
-          shots: "*"
-        rejects:
-          - when: $length(prompt) > 20000
-            limit: { field: prompt, measure: characters, max: 20000 }
-            reason: fal prompt maxLength 20000
-        pricing:
-          kind: formula
-          base_price: 30000
-          formula: '{"total_price": base_price * duration * (resolution = "720p" ? 10 / 3 : resolution = "1080p" ? 5 : resolution = "4k" ? 10 : 1)}'
-          discount_rate: 100
       - upstream: sandbase
         weight: 3
         model_id: google/gemini-omni-flash/1.1/image-to-video
@@ -972,34 +835,6 @@ models:
           base_price: 500000
           formula: '{"total_price": base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * $min([$max([$ceil(duration), 2]), 30]) / 5}'
           discount_rate: 95
-      - upstream: fal
-        weight: 2
-        model_id: alibaba/wan-3.0/image-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-            absent_value: auto
-          duration:
-            field: duration
-          generate_audio:
-            field: audio
-          image:
-            field: start_image_url
-          end_image:
-            field: end_image_url
-          resolution:
-            field: resolution
-        drops:
-          shots: "*"
-        fixed:
-          enable_prompt_expansion: false
-        pricing:
-          kind: formula
-          base_price: 50000
-          formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 4 : resolution = "720p" ? 2 : 1)}'
-          discount_rate: 100
   seedance-2.5-image-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -1028,34 +863,6 @@ models:
           base_price: 900000
           formula: '{"total_price": 900000 * (resolution = "4k" ? 10 : (resolution = "1080p" ? 5 : (resolution = "720p" ? 2 : 1))) * duration / 5}'
           discount_rate: 90
-      - upstream: fal
-        weight: 2
-        model_id: bytedance/seedance-2.5/us/image-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          duration:
-            field: duration
-            as: string
-          generate_audio:
-            field: generate_audio
-          image:
-            field: image_url
-          end_image:
-            field: end_image_url
-          resolution:
-            field: resolution
-            supported:
-              - 480p
-              - 720p
-              - 1080p
-        drops:
-          shots: "*"
-        pricing:
-          kind: formula
-          base_price: 21400
-          formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 1.164 : resolution = "480p" ? 0.2205 : 0.473) / 0.0214}'
-          discount_rate: 100
       - upstream: sandbase
         weight: 3
         model_id: bytedance/seedance/2.5/image-to-video
@@ -1167,34 +974,6 @@ models:
           base_price: 600000
           formula: '{"total_price": base_price * (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * duration / 5}'
           discount_rate: 90
-      - upstream: fal
-        weight: 2
-        model_id: bytedance/seedance-2.5/flash/image-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          duration:
-            field: duration
-            as: string
-          generate_audio:
-            field: generate_audio
-          image:
-            field: image_url
-          end_image:
-            field: end_image_url
-          resolution:
-            field: resolution
-            supported:
-              - 480p
-              - 720p
-        drops:
-          shots: "*"
-        # fal's page: $0.014 per 1,000 tokens, roughly $0.1345 a second of output at 480p and $0.3024 at 720p.
-        pricing:
-          kind: formula
-          base_price: 14000
-          formula: '{"total_price": base_price * duration * (resolution = "480p" ? 0.1345 : 0.3024) / 0.014}'
-          discount_rate: 100
       - upstream: openrouter
         weight: 3
         model_id: bytedance/seedance-2.5-flash
@@ -1449,20 +1228,6 @@ models:
           base_price: 50000
           formula: '{"total_price": $min([$ceil(get_duration(video)), 30]) * base_price}'
           discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: fal-ai/bytedance/dreamactor/v2
-        output_field: video
-        params:
-          image:
-            field: image_url
-          video:
-            field: video_url
-        pricing:
-          kind: formula
-          base_price: 50000
-          formula: '{"total_price": $min([$ceil(get_duration(video_url)), 30]) * base_price}'
-          discount_rate: 100
       - upstream: sandbase
         weight: 3
         model_id: bytedance/dreamactor/2.0
@@ -1604,37 +1369,6 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: google/gemini-omni-flash/v1.1/reference-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          images:
-            field: image_urls
-          videos:
-            field: reference_video_urls
-          resolution:
-            field: resolution
-        drops:
-          style_images: "*"
-          shots: "*"
-        mentions:
-          images: <IMAGE_REF_{i}>
-          videos: <VIDEO_REF_{i}>
-        rejects:
-          - when: $length(prompt) > 20000
-            limit: { field: prompt, measure: characters, max: 20000 }
-            reason: fal prompt maxLength 20000
-        pricing:
-          kind: formula
-          base_price: 30000
-          formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "720p" ? 10 / 3 : resolution = "1080p" ? 5 : resolution = "4k" ? 10 : 1)}'
-          discount_rate: 100
       - upstream: sandbase
         weight: 3
         model_id: google/gemini-omni-flash/1.1/reference-to-video
@@ -1761,43 +1495,6 @@ models:
           base_price: 500000
           formula: '{"total_price": base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * ($min([duration, 30]) + $ceil($min([get_duration(reference_videos, min=1, max=15, total=15), 15]))) / 5}'
           discount_rate: 95
-      - upstream: fal
-        weight: 2
-        model_id: alibaba/wan-3.0/reference-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          generate_audio:
-            field: audio
-          audios:
-            field: reference_audio_urls
-          images:
-            field: reference_image_urls
-          videos:
-            field: reference_video_urls
-          resolution:
-            field: resolution
-        drops:
-          style_images: "*"
-          shots: "*"
-        mentions:
-          audios: Audio {n}
-          images: Image {n}
-          videos: Video {n}
-        fixed:
-          enable_prompt_expansion: false
-        rejects:
-          - when: duration < 2
-            reason: "fal duration: minimum 2"
-        pricing:
-          kind: formula
-          base_price: 50000
-          formula: '{"total_price": base_price * (resolution = "1080p" ? 4 : resolution = "720p" ? 2 : 1) * ($min([duration, 30]) + $min([get_duration(reference_video_urls), 15]))}'
-          discount_rate: 100
   happyhorse-1.1-reference-to-video:
     rejects:
       - when: $length(prompt) > 5000
@@ -1834,34 +1531,6 @@ models:
           kind: formula
           base_price: 700000
           formula: '{"total_price": 700000 * (resolution = "1080p" ? 1.35 : 1) * duration / 5}'
-          discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: alibaba/happy-horse/v1.1/reference-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          images:
-            field: image_urls
-          resolution:
-            field: resolution
-        drops:
-          style_images: "*"
-          shots: "*"
-        mentions:
-          images: character{n}
-        rejects:
-          - when: $length(prompt) > 2500
-            limit: { field: prompt, measure: characters, max: 2500 }
-            reason: "fal prompt: Max 2500 characters"
-        pricing:
-          kind: formula
-          base_price: 140000
-          formula: '{"total_price": base_price * (duration ? duration : 5) * (resolution = "1080p" ? 18 / 14 : 1)}'
           discount_rate: 100
       - upstream: sandbase
         weight: 3
@@ -1952,29 +1621,6 @@ models:
           kind: formula
           base_price: 850000
           formula: '{"total_price": base_price * $min([$ceil($number(duration)), 20]) / 5 * ($lowercase($string(resolution)) = "1080p" ? 29 / 17 : 1)}'
-          discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: blackforestlabs/flux-3/first-last-frame-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          end_image:
-            field: end_image_url
-          generate_audio:
-            field: generate_audio
-          resolution:
-            field: resolution
-          image:
-            field: start_image_url
-        pricing:
-          kind: formula
-          base_price: 85000
-          formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 290 / 85 : 2)}'
           discount_rate: 100
       - upstream: openrouter
         weight: 3
@@ -2138,22 +1784,6 @@ models:
           base_price: 160000
           formula: '{"total_price": $min([$ceil(get_duration(audio)), 600]) * base_price}'
           discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: fal-ai/bytedance/omnihuman/v1.5
-        output_field: video
-        params:
-          audio:
-            field: audio_url
-          image:
-            field: image_url
-        fixed:
-          resolution: 720p
-        pricing:
-          kind: formula
-          base_price: 160000
-          formula: '{"total_price": base_price * get_duration(audio_url)}'
-          discount_rate: 100
       - upstream: sandbase
         weight: 3
         model_id: bytedance/omnihuman/1.5
@@ -2203,20 +1833,6 @@ models:
           kind: formula
           base_price: 135000
           formula: '{"total_price": $min([$ceil(get_duration(video)), 300]) * base_price}'
-          discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: fal-ai/sync-lipsync/v3
-        output_field: video
-        params:
-          audio:
-            field: audio_url
-          video:
-            field: video_url
-        pricing:
-          kind: formula
-          base_price: 8000000
-          formula: '{"total_price": base_price * get_duration(video_url) / 60}'
           discount_rate: 100
       - upstream: sandbase
         weight: 3
@@ -2304,26 +1920,6 @@ models:
           base_price: 835000
           formula: '{"total_price": $min([$ceil(get_duration(audio)), 15]) / 5 * base_price}'
           discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: fal-ai/sync-lipsync/react-1
-        output_field: video
-        params:
-          audio:
-            field: audio_url
-          emotion:
-            field: emotion
-          model_mode:
-            field: model_mode
-          video:
-            field: video_url
-        fixed:
-          lipsync_mode: loop
-        pricing:
-          kind: formula
-          base_price: 10000000
-          formula: '{"total_price": base_price * $min([get_duration(audio_url), 15]) / 60}'
-          discount_rate: 100
   ltx-2.3-lipsync:
     upstreams:
       - upstream: wavespeed
@@ -2380,16 +1976,4 @@ models:
           kind: formula
           base_price: 10000
           formula: '{"total_price": $max([1, $min([$ceil(get_duration(video)), 600])]) * base_price}'
-          discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: fal-ai/rife/video
-        output_field: video
-        params:
-          video:
-            field: video_url
-        pricing:
-          kind: formula
-          base_price: 1300
-          formula: '{"total_price": base_price * $max([1, $ceil(get_duration(video_url))])}'
           discount_rate: 100
