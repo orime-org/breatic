@@ -43,15 +43,15 @@ describe("the fee in the catalog's availability", () => {
 
   it("is carried for each upstream that declares a fee, on every model bound to it", () => {
     useFullCatalog();
-    // fal is given a fee here, beside OpenRouter's shipped one, to show the fee follows the declaration and nothing else.
+    // SandBase is given a fee here, beside OpenRouter's shipped one, to show the fee follows the declaration and nothing else.
     const config = readProviderConfig();
-    const withFee = { ...config, upstreams: { ...config.upstreams, fal: { ...config.upstreams.fal!, top_up_fee: 0.1 } } };
+    const withFee = { ...config, upstreams: { ...config.upstreams, sandbase: { ...config.upstreams.sandbase!, top_up_fee: 0.1 } } };
     initProvider(createProvider({ config: withFee, keyOf: getRawEnvVar, llmMaxRetries: 0, cleanText: (text) => text }));
     resetModelCatalog();
     const upstreams = catalogUpstreams();
     expect(upstreams.some((u) => u.upstream === "sandbase")).toBe(true);
     for (const u of upstreams) {
-      if (u.upstream === "sandbase") expect(u.fee, `${u.model} on fal`).toBe(0.1);
+      if (u.upstream === "sandbase") expect(u.fee, `${u.model} on sandbase`).toBe(0.1);
       else if (u.upstream === "openrouter") expect(u.fee, `${u.model} on openrouter`).toBe(0.055);
       else expect(u, `${u.model} on ${u.upstream}`).not.toHaveProperty("fee");
     }
