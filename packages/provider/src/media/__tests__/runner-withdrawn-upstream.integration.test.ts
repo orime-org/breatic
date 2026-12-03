@@ -73,6 +73,9 @@ function config(withGone: boolean): ProviderConfigInput {
         // `kept` first, with `gone` behind it, so a move on from `kept` passes `gone` by.
         ordered: pick([bound("kept", 1, video), bound("gone", 2, video), bound("other", 3, video)], [bound("kept", 1, video), bound("other", 3, video)]),
         pair: pick([bound("kept", 1, video), bound("gone", 2, video)], [bound("kept", 1, video)]),
+        // Bound on `other` before, and no longer, though `other` stays declared for `ordered`.
+        dropped: pick([bound("kept", 1, video), bound("other", 2, video)], [bound("kept", 1, video)]),
+        moved: pick([bound("other", 1, video), bound("kept", 2, video)], [bound("kept", 2, video)]),
       },
     },
   };
@@ -201,6 +204,29 @@ describe("a ticket on an offered upstream with one no longer offered behind it",
 
     await expect(runner(false).send(stored(planned.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
     expect(gone.seen).toHaveLength(0);
+  });
+});
+
+describe("a ticket on an upstream still offered that no longer runs its model", () => {
+  it("passes that upstream by when the run moves on", async () => {
+    kept.answer(() => ({ status: 503, body: {} }));
+    const planned = expectState(await runner(true).plan("dropped", run, DEFAULT, options), "send");
+    expect((planned.ticket as unknown as { next: string[] }).next).toEqual(["other"]);
+
+    await expect(runner(false).send(stored(planned.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
+    expect(other.seen).toHaveLength(0);
+  });
+
+  it("moves a step no upstream has accepted off it, on to the next upstream that runs the model", async () => {
+    kept.answer(() => accepted("p-kept"));
+    const planned = expectState(await runner(true).plan("moved", run, DEFAULT, options), "send");
+    expect(planned.ticket.upstream).toBe("other");
+
+    const after = runner(false);
+    const moved = expectState(await after.send(stored(planned.ticket), live()), "send");
+    expect(moved.ticket.upstream).toBe("kept");
+    expectState(await after.send(stored(moved.ticket), live()), "running");
+    expect(other.seen).toHaveLength(0);
   });
 });
 
