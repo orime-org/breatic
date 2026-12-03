@@ -486,6 +486,18 @@ describe("GET /api/v1/account/byok", () => {
     expect(data.choices[WAVESPEED_ONLY]).toEqual(["wavespeed"]);
   });
 
+  it("leaves out a saved key for an upstream this deployment no longer offers, and the choices it held (inner#2312)", async () => {
+    const { userId, cookie } = await signedIn();
+    await sql`INSERT INTO account_provider_keys (user_id, upstream, ciphertext, display_hint, last_connected) VALUES (${userId}, 'withdrawn', 'sealed', '...1234', true)`;
+    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, "withdrawn");
+
+    const { data } = await settings(cookie);
+    expect(data.upstreams.map((u) => u.upstream)).not.toContain("withdrawn");
+    expect(data.keys).toEqual([]);
+    expect(data.models).toEqual([]);
+    expect(data.choices).toEqual({});
+  });
+
   it("never answers a key or a sealed text, only hints", async () => {
     const { userId, cookie } = await signedIn();
     const keys = { openrouter: freshKey(), fal: freshKey("fal-"), wavespeed: freshKey("ws-"), sandbase: freshKey("sb-") };
