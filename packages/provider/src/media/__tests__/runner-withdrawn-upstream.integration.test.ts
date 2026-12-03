@@ -1,0 +1,169 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
+import { NoUpstreamAvailable } from "../../errors.js";
+import { createProvider } from "../../provider.js";
+import type { Route } from "../../routing/route.js";
+import { createMediaRunner, type MediaAnswer, type MediaRunner, type MediaTicket, type PlanOptions } from "../runner.js";
+import { accountKeys } from "../../__tests__/keys-harness.js";
+import { accepted, result, submits, type FakeUpstream, fakeUpstream } from "./fake-upstream.js";
+
+// A deployment stops offering an upstream (inner#2312) while tickets on it are stored: each one ends in a defined
+// answer on the configuration that no longer declares it, never in a throw.
+
+const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
+const DEFAULT: Route = { mode: "default" };
+
+let kept: FakeUpstream;
+let gone: FakeUpstream;
+
+beforeEach(async () => {
+  kept = await fakeUpstream();
+  gone = await fakeUpstream();
+});
+
+afterEach(async () => {
+  await Promise.all([kept.close(), gone.close()]);
+});
+
+/**
+ * One binding of a model.
+ * @param upstream - The upstream.
+ * @param weight - Its weight.
+ * @param extra - The rest of the binding.
+ * @returns The binding.
+ */
+function bound(upstream: string, weight: number, extra: Partial<MediaBinding>): MediaBinding {
+  return { upstream, weight, model_id: "m", pricing, ...extra } as MediaBinding;
+}
+
+const video: Partial<MediaBinding> = { model_id: "bytedance/seedance", prompt_field: "prompt", params: { duration: { field: "duration" } } };
+const clone: Partial<MediaBinding> = {
+  model_id: "minimax/voice-clone",
+  params: { audio: { field: "audio" } },
+  reused_by: "audio",
+  extra_steps: [{ kind: "speak", endpoint: "minimax/speech-2.8-hd", at: "after" }],
+};
+
+/**
+ * The configuration before and after the deployment stopped offering `gone`.
+ * @param withGone - Whether `gone` is still declared.
+ * @returns The raw configuration.
+ */
+function config(withGone: boolean): ProviderConfigInput {
+  const upstreams: ProviderConfigInput["upstreams"] = { kept: { kind: "wavespeed", base_url: kept.url, key_env: "KEPT_KEY" } };
+  if (withGone) upstreams.gone = { kind: "wavespeed", base_url: gone.url, key_env: "GONE_KEY" };
+  const pick = (both: MediaBinding[], after: MediaBinding[]): { upstreams: MediaBinding[] } => ({ upstreams: withGone ? both : after });
+  return {
+    upstreams,
+    media: {
+      models: {
+        // Equal prices: the default route takes `gone` first by weight.
+        seedance: pick([bound("gone", 1, video), bound("kept", 2, video)], [bound("kept", 2, video)]),
+        // Bound on `gone` alone before, so a ticket planned then has no next upstream.
+        solo: pick([bound("gone", 1, video)], [bound("kept", 1, video)]),
+        "voice-clone": pick([bound("gone", 1, clone), bound("kept", 2, clone)], [bound("kept", 2, clone)]),
+      },
+    },
+  };
+}
+
+/**
+ * A runner on one of the two configurations.
+ * @param withGone - Whether `gone` is still declared.
+ * @returns The runner.
+ */
+function runner(withGone: boolean): MediaRunner {
+  const keys: Record<string, string> = { KEPT_KEY: "key-kept", GONE_KEY: "key-gone" };
+  const provider = createProvider({ config: config(withGone), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
+  return createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+}
+
+const stored = (ticket: MediaTicket): MediaTicket => JSON.parse(JSON.stringify(ticket)) as MediaTicket;
+const live = (): { deadlineAt: number } => ({ deadlineAt: Date.now() + 60_000 });
+const options: PlanOptions = { idempotencyKey: "task-1", sourceKeys: { "https://cdn.example/a.mp3": "sha-a" }, clones: [], durations: {} };
+const run = { prompt: "a fox in snow", params: { duration: 5 } };
+const speech = { prompt: "hello there", params: { audio: "https://cdn.example/a.mp3" } };
+
+/**
+ * Narrow an answer to one state, failing the case otherwise.
+ * @param answer - The answer.
+ * @param state - The state expected.
+ * @returns The answer, narrowed.
+ */
+function expectState<S extends MediaAnswer["state"]>(answer: MediaAnswer, state: S): Extract<MediaAnswer, { state: S }> {
+  expect(answer.state).toBe(state);
+  return answer as Extract<MediaAnswer, { state: S }>;
+}
+
+/**
+ * Expect a failed answer that names `gone` as no longer offered.
+ * @param answer - The answer.
+ * @returns Its costs.
+ */
+function notOffered(answer: MediaAnswer): unknown[] {
+  const failed = expectState(answer, "failed");
+  expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);
+  expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "gone", kind: "not_offered" }]);
+  return failed.costs;
+}
+
+describe("a ticket on an upstream the deployment no longer offers", () => {
+  it("moves a step no upstream has accepted on to the next upstream still offered", async () => {
+    kept.answer(() => accepted("p-kept"));
+    const planned = expectState(await runner(true).plan("seedance", run, DEFAULT, options), "send");
+    expect(planned.ticket.upstream).toBe("gone");
+
+    const after = runner(false);
+    const moved = expectState(await after.send(stored(planned.ticket), live()), "send");
+    expect(moved.ticket.upstream).toBe("kept");
+    expectState(await after.send(stored(moved.ticket), live()), "running");
+    expect(submits(kept.seen)).toHaveLength(1);
+    expect(gone.seen).toHaveLength(0);
+  });
+
+  it("fails a step no upstream has accepted when no next upstream is offered", async () => {
+    const planned = expectState(await runner(true).plan("solo", run, DEFAULT, options), "send");
+    expect(notOffered(await runner(false).send(stored(planned.ticket), live()))).toEqual([]);
+    expect(gone.seen).toHaveLength(0);
+    expect(kept.seen).toHaveLength(0);
+  });
+
+  it("fails a run whose earlier step the upstream accepted, handing back that step's cost", async () => {
+    gone.answer(({ method, path }) => {
+      if (method === "POST" && path === "/minimax/voice-clone") return accepted("p-voice");
+      return result("p-voice", "completed", []);
+    });
+    const before = runner(true);
+    const planned = expectState(await before.plan("voice-clone", speech, DEFAULT, options), "send");
+    const cloning = expectState(await before.send(stored(planned.ticket), live()), "running");
+    const next = expectState(await before.poll(stored(cloning.ticket), live()), "send");
+    expect(next.step.kind).toBe("speak");
+
+    const costs = notOffered(await runner(false).send(stored(next.ticket), live()));
+    expect(costs).toEqual([{ state: "pending", lookup: { upstream: "gone", predictionId: "p-voice" } }]);
+    expect(submits(gone.seen)).toHaveLength(1);
+    expect(kept.seen).toHaveLength(0);
+  });
+
+  it("fails a running step on poll and on recover, handing back its pending cost", async () => {
+    gone.answer(() => accepted("p-gone"));
+    const before = runner(true);
+    const planned = expectState(await before.plan("seedance", run, DEFAULT, options), "send");
+    const running = expectState(await before.send(stored(planned.ticket), live()), "running");
+
+    const after = runner(false);
+    const pending = [{ state: "pending", lookup: { upstream: "gone", predictionId: "p-gone" } }];
+    expect(notOffered(await after.poll(stored(running.ticket), { ...live(), finalAsk: false }))).toEqual(pending);
+    expect(notOffered(await after.recover(stored(planned.ticket), live()))).toEqual([]);
+    expect(kept.seen).toHaveLength(0);
+  });
+
+  it("fails a run routed to the account's key on that upstream, without its key reading as missing", async () => {
+    const answer = await runner(false).plan("seedance", run, { mode: "upstream", upstream: "gone" }, { ...options, keys: accountKeys({ gone: "user-key" }) });
+    expect(notOffered(answer)).toEqual([]);
+    expect(gone.seen).toHaveLength(0);
+  });
+});
