@@ -405,6 +405,9 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    */
   const bindingOf = (ticket: Pick<Ticket, "model" | "upstream">, upstream = ticket.upstream): MediaBinding => {
     const binding = config.models[ticket.model]?.find((b) => b.upstream === upstream);
+    // Every entry reads a ticket through withdrawn(), which moves it off or ends it on an upstream that no longer runs
+    // its model, and route() orders only bound upstreams, so no input reaches this.
+    /* v8 ignore next -- @preserve */
     if (binding === undefined) throw new Error(`${ticket.model} is not bound to ${upstream}`);
     return binding;
   };
