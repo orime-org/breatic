@@ -125,7 +125,7 @@ export const TASK_FAILURE_REASONS = [
   "account_key_missing",
   /** The upstream an account's key runs on could not be reached, or kept failing (inner#1953). */
   "upstream_unavailable",
-  /** The upstream the run was on is no longer offered by this deployment (inner#2312); running it again picks another. */
+  /** The upstream the run was on no longer runs its model here (inner#2312); running it again picks another. */
   "upstream_not_offered",
   /** The mini-tool the run was queued for is no longer offered by this deployment (inner#2312); it cannot be run again. */
   "tool_not_offered",

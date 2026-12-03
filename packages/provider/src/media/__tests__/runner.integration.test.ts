@@ -239,8 +239,9 @@ describe("plan", () => {
     expect(submits(b.seen)).toHaveLength(1);
   });
 
-  it("throws UpstreamRequestRejected for an upstream the model is not bound to", async () => {
-    await expect(runner().plan("voice-clone", video, { mode: "upstream", upstream: "ws_b" }, options())).rejects.toThrow(UpstreamRequestRejected);
+  it("refuses a route naming an upstream the model is not bound to as not offered (inner#2312)", async () => {
+    const failed = expectState(await runner().plan("voice-clone", video, { mode: "upstream", upstream: "ws_b" }, options()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "ws_b", kind: "not_offered" }]);
   });
 });
 

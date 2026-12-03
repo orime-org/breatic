@@ -795,16 +795,16 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
   const route = async (model: string, input: MediaInput, chosen: Route, planOptions: PlanOptions, keys: KeySet): Promise<RoutePlan> => {
-    if (chosen.mode === "upstream" && !Object.hasOwn(config.upstreams, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
+    if (chosen.mode === "upstream" && !bound(model, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
     const rules = provider.pricingRules(model);
     const { durations } = planOptions;
     // A source sent without a known length is priced as a lower bound, and ranks after every known price.
     const durationsMissing = Object.keys(input.params).filter((p) => isPresent(input.params[p]) && durations[p] === undefined);
     // The live clones leave out each call an upstream holds, as planSteps does.
     const run = { params: input.params, prompt: input.prompt, durations, placeholders: [], durationsMissing, known: { sourceKeys: planOptions.sourceKeys, clones: planOptions.clones } };
-    const bound = candidatesOf(config, model, keys);
-    assertAccountReaches(model, keys, bound);
-    const candidates = await Promise.all(bound.map(async (c): Promise<Candidate> => {
+    const reachable = candidatesOf(config, model, keys);
+    assertAccountReaches(model, keys, reachable);
+    const candidates = await Promise.all(reachable.map(async (c): Promise<Candidate> => {
       const read = await assess(rules, c.upstream, run);
       // The rules come from the same configuration as the candidates, so every candidate has one; undefined is for the type.
       /* v8 ignore next -- @preserve */
