@@ -22,16 +22,11 @@ const weighted = z.strictObject({ upstream: z.string(), weight: z.number().int()
  */
 const pricingRule = z.unknown().pipe(pricingRuleSchema).transform((rule): unknown => rule);
 
-/** How long a SandBase run answered completed without outputs is waited for by default, in ms. */
-const EMPTY_OUTPUT_WAIT_MS = 600_000;
-
 const upstreamSchema = z.strictObject({
   kind: z.string().min(1),
   base_url: z.string().min(1),
   key_env: z.string().min(1),
   concurrency: z.number().int().positive().optional(),
-  /** How long a run answered completed without outputs may still be storing them, in ms; SandBase reads it. */
-  empty_output_wait_ms: z.number().int().positive().default(EMPTY_OUTPUT_WAIT_MS),
   /** The name a user knows the upstream by, where they add their own key for it (inner#1953). */
   display_name: z.string().min(1).optional(),
   /** Where the upstream hands out keys (inner#1953). */

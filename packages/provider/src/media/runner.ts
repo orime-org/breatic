@@ -186,8 +186,6 @@ interface Step {
   param?: string;
   status: "pending" | "submitted" | "done" | "failed";
   predictionId?: string;
-  /** What the adapter needs to ask about the prediction again. */
-  handle?: Record<string, string>;
   output?: StepOutput;
   /** What the step cost, rated when its answer said so; a step that carries it is never asked about by billing. */
   cost?: Cost;
@@ -1019,7 +1017,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (at === undefined) return finish(ticket, bounds, { warnings: [] });
       let asked;
       try {
-        asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream, bounds.keys), at.step.predictionId!, bounds, { binding: bindingOf(ticket), handle: at.step.handle, kind: at.step.kind }));
+        asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream, bounds.keys), at.step.predictionId!, bounds, { binding: bindingOf(ticket), kind: at.step.kind }));
       } catch (error) {
         const resendable = error instanceof NoAnswer || error instanceof NotSent || (error instanceof HttpStatus && passingStatus(error.status, "media_submit"));
         if (error instanceof Aborted && pollOptions.finalAsk !== true && cutAtDeadline(pollOptions)) throw new DeadlinePassed(pollOptions.deadlineAt);
@@ -1035,10 +1033,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         if (!resendable) throw error;
         return waiting(ticket, { warnings: [{ code: "poll_request_failed", detail: { upstream: ticket.upstream, predictionId: at.step.predictionId, error: String(error) } }] });
       }
-      if (asked.state === "running") {
-        if (asked.handle === undefined) return waiting(ticket);
-        return waiting(next(ticket, { steps: ticket.steps.map((s, i) => (i === at.index ? { ...s, handle: asked.handle } : s)) }));
-      }
+      if (asked.state === "running") return waiting(ticket);
       if (asked.state === "failed") {
         // A task the upstream failed on the account's side is a failure of the account's key (inner#1953).
         const turned = bounds.keys.owner === "account" && asked.refusal !== undefined ? accountFailureOf({ kind: asked.refusal }, "media_submit") : undefined;

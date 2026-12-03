@@ -47,10 +47,6 @@ export interface SchemaSnapshot {
   requiredAnyOf?: string[][];
   /** The result's fields, for an upstream that publishes its result schema. */
   outputs?: Record<string, Leaf[]>;
-  /** The execution modes the upstream runs the endpoint in (SandBase). */
-  modes?: string[];
-  /** Who serves the model behind the upstream, as its model list says (SandBase's `owned_by`, `fal.ai` for a model it passes on to fal). */
-  owned_by?: string;
 }
 
 /** A JSON schema node as read. */

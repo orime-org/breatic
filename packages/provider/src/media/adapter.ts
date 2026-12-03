@@ -52,8 +52,7 @@ export interface Submitted {
 
 /** What one question about a prediction answered. */
 export type Asked =
-  /** `handle` replaces the step's handle for the next question; it survives a JSON round trip in the ticket. */
-  | { state: "running"; handle?: Record<string, string> }
+  | { state: "running" }
   | { state: "done"; outputs: unknown[] }
   /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would; `detail` is the upstream's own error fields (such as its code and error), kept as it answered. */
   | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
@@ -111,8 +110,6 @@ export type Refusal = "model_not_found" | "insufficient_balance" | "provider_una
 /** What a question about a prediction needs besides its id. */
 export interface AskContext {
   binding: MediaBinding;
-  /** What the submit handed back for later questions, if it did. */
-  handle: Record<string, string> | undefined;
   /** The kind of step asked about: the model's own call reads output files, an extra step its own fields. */
   kind: StepKind;
 }

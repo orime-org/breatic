@@ -72,11 +72,6 @@ const CHECKERS: Readonly<Record<string, Checker>> = {
     auth: (key) => `Bearer ${key}`,
     balance: (body) => usd(at(body, "data.balance")),
   },
-  sandbase: {
-    url: (decl) => `${decl.base_url}/account/balance`,
-    auth: (key) => `Bearer ${key}`,
-    balance: (body) => usd(at(body, "balance")),
-  },
   openrouter: {
     url: (decl) => `${decl.base_url}/key`,
     auth: (key) => `Bearer ${key}`,

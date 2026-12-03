@@ -3,11 +3,10 @@
 
 import type { MediaAdapter } from "@provider/media/adapter.js";
 import { openRouterAdapter } from "@provider/media/openrouter/adapter.js";
-import { sandbaseAdapter } from "@provider/media/sandbase/adapter.js";
 import { wavespeedAdapter } from "@provider/media/wavespeed/adapter.js";
 
 /** Every media upstream kind provider speaks to, by the kind the configuration names. */
-const ADAPTERS: Readonly<Record<string, MediaAdapter>> = { wavespeed: wavespeedAdapter, sandbase: sandbaseAdapter, openrouter: openRouterAdapter };
+const ADAPTERS: Readonly<Record<string, MediaAdapter>> = { wavespeed: wavespeedAdapter, openrouter: openRouterAdapter };
 
 /**
  * The adapter for upstreams of a kind, if provider has one.
