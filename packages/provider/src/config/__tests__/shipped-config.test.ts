@@ -20,6 +20,13 @@ describe("the shipped provider configuration", () => {
     expect(() => assertBindsCatalog(config, catalog())).not.toThrow();
   });
 
+  it("declares no fal upstream and binds no model on one, with VEED Clean Audio on WaveSpeed (inner#2312)", () => {
+    const { upstreams, models } = parseProviderConfig(shipped());
+    expect(Object.entries(upstreams).filter(([name, decl]) => name === "fal" || decl.kind === "fal").map(([name]) => name)).toEqual([]);
+    expect(Object.entries(models).filter(([, bindings]) => bindings.some((b) => b.upstream === "fal")).map(([name]) => name)).toEqual([]);
+    expect(models["veed-clean-audio"]?.map((b) => `${b.upstream}:${b.model_id}`)).toEqual(["wavespeed:veed/clean-audio"]);
+  });
+
   it("puts every catalog model WaveSpeed still serves on WaveSpeed at weight 1", () => {
     const { models } = parseProviderConfig(shipped());
     const off = Object.entries(models).filter(([name, bindings]) => !OFF_WAVESPEED.has(name) && bindings.find((b) => b.upstream === "wavespeed")?.weight !== 1);
