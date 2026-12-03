@@ -120,6 +120,9 @@ function failureMessage(reason: Error, displayName: string): string {
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
   if (reason instanceof UpstreamTaskFailed) return redactText(`${reason.upstream} task failed: ${reason.upstreamError}`);
+  // The upstream the run was on is no longer offered here (inner#2312): running it again picks another.
+  const withdrawn = reason instanceof NoUpstreamAvailable ? reason.reasons.find((r) => r.kind === "not_offered") : undefined;
+  if (withdrawn !== undefined) return encodeTaskFailure("upstream_not_offered", { model: displayName, upstream: withdrawn.upstream });
   if (reason instanceof NoUpstreamAvailable && reason.reasons.length > 0 && reason.reasons.every((r) => r.kind === "missing_key")) {
     const envVars = reason.reasons.map((r) => (r.kind === "missing_key" ? r.envVar : ""));
     return encodeTaskFailure("model_not_configured", { model: displayName, envVars });
