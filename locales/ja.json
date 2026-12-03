@@ -3418,8 +3418,7 @@
         "nudgeFar": "大きく移動",
         "pan": "パン",
         "zoom": "ズーム",
-        "brushSize": "ブラシ・マークのサイズ",
-        "deleteMark": "選択したマークを削除",
+        "brushSize": "ブラシのサイズ",
         "closePanel": "パネルを閉じる",
         "exitPick": "選択モードを終了",
         "cancelNote": "注釈の配置をキャンセル"

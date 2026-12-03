@@ -3418,8 +3418,7 @@
         "nudgeFar": "더 멀리 이동",
         "pan": "화면 이동",
         "zoom": "확대/축소",
-        "brushSize": "브러시 또는 마크 크기",
-        "deleteMark": "선택한 마크 삭제",
+        "brushSize": "브러시 크기",
         "closePanel": "패널 닫기",
         "exitPick": "선택 모드 종료",
         "cancelNote": "주석 배치 취소"

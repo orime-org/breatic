@@ -3418,8 +3418,7 @@
         "nudgeFar": "Nudge further",
         "pan": "Pan",
         "zoom": "Zoom",
-        "brushSize": "Brush or mark size",
-        "deleteMark": "Delete selected mark",
+        "brushSize": "Brush size",
         "closePanel": "Close panel",
         "exitPick": "Stop picking",
         "cancelNote": "Cancel placing a note"

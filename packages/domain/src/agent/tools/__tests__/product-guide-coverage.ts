@@ -1368,7 +1368,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.shortcuts.row.pan": { described: /keyboard shortcuts and pointer gestures in groups/ },
   "canvas.shortcuts.row.zoom": { described: /keyboard shortcuts and pointer gestures in groups/ },
   "canvas.shortcuts.row.brushSize": { described: /keyboard shortcuts and pointer gestures in groups/ },
-  "canvas.shortcuts.row.deleteMark": { described: /keyboard shortcuts and pointer gestures in groups/ },
   "canvas.shortcuts.row.closePanel": { described: /keyboard shortcuts and pointer gestures in groups/ },
   "canvas.shortcuts.row.exitPick": { described: /keyboard shortcuts and pointer gestures in groups/ },
   "canvas.shortcuts.row.cancelNote": { described: /keyboard shortcuts and pointer gestures in groups/ },
