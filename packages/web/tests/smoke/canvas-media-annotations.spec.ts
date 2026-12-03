@@ -196,3 +196,44 @@ test('follows a sound as it plays and takes a range from the I and O keys', asyn
   await page.keyboard.press('o');
   await expect(page.getByTestId('media-annotation-time-chip')).toHaveText(/0:00\.\d\d – 0:01\.\d\d/);
 });
+
+test('lays pins over the picture itself, takes typing right after a send, and keeps the dialog on Escape in an edit box', async () => {
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'image', 0, { content: RED, mimeType: 'image/png', mediaWidth: 64, mediaHeight: 40 });
+  await openAnnotations(nodeId);
+  // What is laid over the picture has the picture's shape, so a pin's share is a share of the picture.
+  const overlay = (await page.getByTestId('media-annotation-picture').boundingBox())!;
+  expect(Math.abs(overlay.width / overlay.height - 64 / 40)).toBeLessThan(0.01);
+
+  const box = page.getByTestId('doc-comment-media-annotation-input');
+  await box.click();
+  await page.keyboard.type('one');
+  await page.keyboard.press('Enter');
+  await expect(item('one')).toBeVisible();
+  await page.keyboard.type('two');
+  await page.keyboard.press('Enter');
+  await expect(item('two')).toBeVisible();
+
+  // The note just sent is selected; Escape in its edit box closes only the box.
+  await page.getByTestId('media-annotation-card').getByTestId('doc-comment-edit').click();
+  await page.getByTestId('doc-comment-edit-input').fill('two, later');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('doc-comment-edit-input')).toBeHidden();
+  await expect(page.getByTestId('media-annotation-dialog')).toBeVisible();
+  await expect(item('two')).toBeVisible();
+});
+
+test('plays a sound whose node has no duration, and steps it on while it plays', async () => {
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'audio', 0, { content: toneWav(), mimeType: 'audio/wav' });
+  await openAnnotations(nodeId);
+  const dialog = page.getByTestId('media-annotation-dialog');
+  const audio = dialog.locator('audio');
+  await page.getByTestId('media-annotation-play').click();
+  await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0.6);
+  await dialog.locator('header').click();
+  const before = await audio.evaluate((el: HTMLAudioElement) => el.currentTime);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
+  expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThanOrEqual(before);
+});
