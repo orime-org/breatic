@@ -26,12 +26,13 @@ export default defineConfig({
     // constructed, and the file's next test threw. Safe here because no
     // suite stubs in `beforeAll` and expects the stub to outlive a test.
     unstubGlobals: true,
-    // A fresh fork per file, one at a time: one shared fork kept every
-    // earlier file's module copies and its one jsdom document, so the heap
-    // ran out on a full run and a file could see what an earlier file left
-    // in the document (inner#2293). CI splits the files into shards.
+    // A fresh fork per file: one shared fork kept every earlier file's module
+    // copies and its one jsdom document, so the heap ran out on a full run and
+    // a file could see what an earlier file left in the document (inner#2293).
+    // Half the machine's cores run files side by side; CI also splits the
+    // files into shards.
     pool: 'forks',
-    maxWorkers: 1,
+    maxWorkers: '50%',
     isolate: true,
     // Node's default heap is about 4 GB. The 10 MiB body timing cases alone
     // need close to that (measured: pass at 4096, fail at 3584).
