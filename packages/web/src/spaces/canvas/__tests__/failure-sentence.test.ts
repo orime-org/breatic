@@ -95,8 +95,8 @@ describe('a model run refused here', () => {
   it('names the variables a deployment is missing', () => {
     setLocale('en');
     const t = renderHook(() => useTranslation()).result.current;
-    expect(failureSentence(encodeTaskFailure('model_not_configured', { model: 'Voice Model', envVars: ['WAVESPEED_API_KEY', 'SANDBASE_API_KEY'] }), t))
-      .toBe('Voice Model is not set up on this deployment: it needs WAVESPEED_API_KEY, SANDBASE_API_KEY.');
+    expect(failureSentence(encodeTaskFailure('model_not_configured', { model: 'Voice Model', envVars: ['WAVESPEED_API_KEY', 'OPENROUTER_API_KEY'] }), t))
+      .toBe('Voice Model is not set up on this deployment: it needs WAVESPEED_API_KEY, OPENROUTER_API_KEY.');
   });
 });
 

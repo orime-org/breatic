@@ -156,8 +156,8 @@ describe("a failure of an account's key ends the run with its own code", () => {
   });
 
   it("names the upstream it could not reach", async () => {
-    const failed = await failedWith(keyFailure("upstream_unavailable", { upstream: "sandbase" }));
-    expect(readTaskFailure(failed.message)).toMatchObject({ reason: "upstream_unavailable", upstream: "sandbase" });
+    const failed = await failedWith(keyFailure("upstream_unavailable", { upstream: "wavespeed" }));
+    expect(readTaskFailure(failed.message)).toMatchObject({ reason: "upstream_unavailable", upstream: "wavespeed" });
   });
 
   it("keeps an upstream's own task failure in its own words", async () => {

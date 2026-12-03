@@ -670,7 +670,7 @@ describe("after the vendor answered done", () => {
 
   it("keeps only a marker for an output answered as inline bytes in the fact, never the bytes", async () => {
     const bytes = new TextEncoder().encode("INLINE-PIXELS-0123456789");
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "wavespeed" });
 
     await pickup();
 
@@ -755,7 +755,7 @@ describe("handing each output to storage", () => {
 
   it("writes inline bytes into the grant through the ingest upload and finishes them in an up_ instance that wakes this job", async () => {
     const bytes = new TextEncoder().encode("inline-png-bytes");
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "wavespeed" });
 
     const result = await pickup();
 
@@ -802,7 +802,7 @@ describe("handing each output to storage", () => {
 
   it("voids the grant and fails the task with no charge when the inline bytes cannot be handed over", async () => {
     ingest.parts = "unavailable";
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
 
     const result = await pickup();
 
@@ -974,7 +974,7 @@ describe("each pickup after the outputs were handed over", () => {
 
   it("voids an inline output's grant and fails the task when its up_ was never created, the bytes having been lost with the process", async () => {
     ingest.open = "hang";
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
     // The first pickup's process stops while it opens the upload: it never comes back.
     void pickup();
     await vi.waitFor(() => expect(ingest.asked.some((a) => a.path === "/uploads")).toBe(true));
@@ -1092,7 +1092,7 @@ describe("settling a handover a pickup left", () => {
   });
 
   it("answers bytesLost for an inline output whose instance is missing, creating nothing", async () => {
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
     await pickup();
     const grants = h.world.row.result?.outputGrants as OutputGrant[];
     ingest.created.clear();

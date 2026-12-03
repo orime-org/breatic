@@ -21,7 +21,7 @@ describe("choiceHolds", () => {
 
   it("holds for no model the configuration does not name, whatever its name", () => {
     for (const name of ["constructor", "__proto__", "toString", "valueOf", "nope"]) {
-      expect(choiceHolds(name, "sandbase"), name).toBe(false);
+      expect(choiceHolds(name, "wavespeed"), name).toBe(false);
     }
   });
 });

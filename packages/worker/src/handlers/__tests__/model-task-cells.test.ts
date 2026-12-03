@@ -156,7 +156,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.steps.length = 0;
   for (let i = 0; i < 4; i++) h.steps.push(resultStep(i));
-  h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "sandbase", passedOverCosts: [] });
+  h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "wavespeed", passedOverCosts: [] });
 });
 
 describe("what a task from before provider left behind", () => {

@@ -42,9 +42,9 @@ describe("the causes a run on an account's key can fail on", () => {
       reason: "account_key_missing",
       upstream: "openrouter",
     });
-    expect(readTaskFailure(encodeTaskFailure("upstream_unavailable", { upstream: "sandbase" }))).toEqual({
+    expect(readTaskFailure(encodeTaskFailure("upstream_unavailable", { upstream: "wavespeed" }))).toEqual({
       reason: "upstream_unavailable",
-      upstream: "sandbase",
+      upstream: "wavespeed",
     });
   });
 

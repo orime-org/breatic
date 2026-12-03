@@ -840,7 +840,7 @@ describe("rebuilding a billed N-result delivery", () => {
 });
 
 describe("N results waiting on a cost the vendor has not billed yet", () => {
-  /** Cell 0's run: 1 credit known, the rest pending at fal. */
+  /** Cell 0's run: 1 credit known, the rest pending upstream. */
   const PENDING_LOOKUP = { upstream: "reseller", predictionId: "p-0" };
   const pendingCell0 = (): Record<string, unknown> => ({
     ...done(0, 1),
@@ -1197,7 +1197,7 @@ describe("a cell's last attempt", () => {
 describe("each cell's usage under its own upstream", () => {
   it("records a cell's known costs under the upstream that served that cell", async () => {
     h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
-    answerCells({ 0: () => ({ ...done(0, 1), servedBy: "wavespeed" }), 1: () => ({ ...done(1, 2), servedBy: "sandbase" }) });
+    answerCells({ 0: () => ({ ...done(0, 1), servedBy: "wavespeed" }), 1: () => ({ ...done(1, 2), servedBy: "openrouter" }) });
 
     await pickup(jobOf(2));
 
@@ -1205,7 +1205,7 @@ describe("each cell's usage under its own upstream", () => {
     const recorded = vi.mocked(createUsageRecorder).mock.results.flatMap(
       (result) => (result.value as { recordModelCall: ReturnType<typeof vi.fn> }).recordModelCall.mock.calls.map(([call]) => call as { upstream: string; cost: { usd: number } }),
     );
-    expect(recorded.map((call) => [call.cost.usd, call.upstream]).sort()).toEqual([[1, "wavespeed"], [2, "sandbase"]]);
+    expect(recorded.map((call) => [call.cost.usd, call.upstream]).sort()).toEqual([[1, "wavespeed"], [2, "openrouter"]]);
   });
 });
 

@@ -55,12 +55,12 @@ describe("admitModelCall on the run's keys (execution design §12.4)", () => {
 
   it("takes the payer's chosen upstream as the route when the payer's key pays", async () => {
     const keys = onPayer();
-    const fal: KeySet = { owner: "account", keyOf: (upstream) => (upstream === "sandbase" ? "payer-fal-key" : undefined) };
-    keys.media = { ...keys.media, keys: fal, route: { mode: "upstream", upstream: "sandbase" } };
+    const openrouter: KeySet = { owner: "account", keyOf: (upstream) => (upstream === "openrouter" ? "payer-or-key" : undefined) };
+    keys.media = { ...keys.media, keys: openrouter, route: { mode: "upstream", upstream: "openrouter" } };
     catalog.servability.mockReturnValue({ servable: true });
     await admitModelCall(MODEL, INPUT, keys);
-    expect(catalog.servability).toHaveBeenCalledExactlyOnceWith(MODEL, { mode: "upstream", upstream: "sandbase" }, fal);
-    expect(catalog.estimateModelCredits).toHaveBeenCalledExactlyOnceWith(MODEL, INPUT, { mode: "upstream", upstream: "sandbase" }, fal);
+    expect(catalog.servability).toHaveBeenCalledExactlyOnceWith(MODEL, { mode: "upstream", upstream: "openrouter" }, openrouter);
+    expect(catalog.estimateModelCredits).toHaveBeenCalledExactlyOnceWith(MODEL, INPUT, { mode: "upstream", upstream: "openrouter" }, openrouter);
   });
 
   it("checks a deployment-paid call on the frozen WaveSpeed route with no account key set", async () => {

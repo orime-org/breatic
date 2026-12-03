@@ -29,13 +29,13 @@ const MIDJOURNEY = {
   availability: {
     upstreams: [
       { upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' },
-      { upstream: 'sandbase', weight: 2, configured: true, envVar: 'SANDBASE_API_KEY' },
+      { upstream: 'openrouter', weight: 2, configured: true, envVar: 'OPENROUTER_API_KEY' },
     ],
   },
   pricing_rules: {
     model: 'midjourney',
-    // fal is dearer for every run, so the default route, the cheapest one, prices on WaveSpeed.
-    upstreams: [rule('wavespeed', '{"total_price": base_price * (hd ? 1.5 : 1)}'), rule('sandbase', '{"total_price": base_price * 2}')],
+    // OpenRouter is dearer for every run, so the default route, the cheapest one, prices on WaveSpeed.
+    upstreams: [rule('wavespeed', '{"total_price": base_price * (hd ? 1.5 : 1)}'), rule('openrouter', '{"total_price": base_price * 2}')],
   },
 } as unknown as ModelEntry;
 
@@ -59,7 +59,7 @@ describe('useRunAnswer — the estimate', () => {
   });
 
   it('prices the upstream the route names', async () => {
-    const { result } = renderHook(() => useRunAnswer(MIDJOURNEY, { params: {} }, 1, { mode: 'upstream', upstream: 'sandbase' }).estimate);
+    const { result } = renderHook(() => useRunAnswer(MIDJOURNEY, { params: {} }, 1, { mode: 'upstream', upstream: 'openrouter' }).estimate);
 
     await waitFor(() => expect(result.current).toEqual({ credits: 20, bound: 'exact' }));
   });

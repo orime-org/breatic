@@ -89,8 +89,8 @@ test('the account menu opens BYOK settings on the keys tab, the upstreams side b
   const dialog = await openByok(page);
   await expect(dialog.getByRole('tab', { name: 'Upstream keys' })).toHaveAttribute('aria-selected', 'true');
 
-  // Three rows in the deployment's order, no groups and no search.
-  const rows = ['openrouter', 'wavespeed', 'sandbase'].map((id) => dialog.getByTestId(`byok-upstream-${id}`));
+  // Two rows in the deployment's order, no groups and no search.
+  const rows = ['openrouter', 'wavespeed'].map((id) => dialog.getByTestId(`byok-upstream-${id}`));
   for (const row of rows) await expect(row).toBeVisible();
   const tops = await Promise.all(rows.map(topOf));
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
@@ -109,8 +109,8 @@ test('the account menu opens BYOK settings on the keys tab, the upstreams side b
   await expect(detail.getByTestId('byok-runs-llm')).toBeVisible();
   await expect(detail.getByTestId('byok-runs-image')).toBeVisible();
 
-  await rows[2].click();
-  await expect(dialog.getByTestId('byok-detail-sandbase')).toBeVisible();
+  await rows[1].click();
+  await expect(dialog.getByTestId('byok-detail-wavespeed')).toBeVisible();
   await expect(dialog.getByTestId('byok-detail-openrouter')).toHaveCount(0);
 });
 
@@ -203,33 +203,33 @@ test('a team Studio\'s account menu opens the same BYOK settings', async ({ page
 });
 
 /**
- * The first image model the catalog binds on SandBase, with its availability.
+ * The first image model the catalog binds on WaveSpeed, with its availability.
  * @param page - The signed-in page.
  * @returns Its name and availability.
  */
-async function sandBaseImageModel(page: Page): Promise<{ name: string; availability: { upstreams: { upstream: string }[] } }> {
+async function waveSpeedImageModel(page: Page): Promise<{ name: string; availability: { upstreams: { upstream: string }[] } }> {
   const catalog = (await (await page.request.get('/api/v1/models')).json()) as { data: { image: { name: string; availability: { upstreams: { upstream: string }[] } }[] } };
-  const model = catalog.data.image.find((entry) => entry.availability.upstreams.some((u) => u.upstream === 'sandbase'));
-  if (model === undefined) throw new Error('the catalog binds no image model on SandBase');
+  const model = catalog.data.image.find((entry) => entry.availability.upstreams.some((u) => u.upstream === 'wavespeed'));
+  if (model === undefined) throw new Error('the catalog binds no image model on WaveSpeed');
   return model;
 }
 
 test('the models tab points a model at an upstream the account holds a key for', async ({ page }) => {
-  // A key that connects needs a real upstream, so the account's settings are answered here with a SandBase key held.
-  const model = await sandBaseImageModel(page);
+  // A key that connects needs a real upstream, so the account's settings are answered here with a WaveSpeed key held.
+  const model = await waveSpeedImageModel(page);
   const real = ((await (await page.request.get('/api/v1/account/byok')).json()) as { data: Record<string, unknown> }).data;
   let chosen: { model: string; upstream: string }[] = [];
   const settings = (): Record<string, unknown> => ({
     ...real,
-    keys: [{ upstream: 'sandbase', displayHint: '…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, lastUsageTotal: null, lastUsageMonth: null }],
+    keys: [{ upstream: 'wavespeed', displayHint: '…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, lastUsageTotal: null, lastUsageMonth: null }],
     models: chosen,
-    choices: { [model.name]: ['sandbase'] },
+    choices: { [model.name]: ['wavespeed'] },
   });
   const put: string[] = [];
   await page.route('**/api/v1/account/byok', (route) => route.fulfill({ json: { data: settings() } }));
   await page.route(`**/api/v1/account/byok/models/${model.name}`, async (route) => {
     put.push(route.request().postData() ?? '');
-    chosen = [{ model: model.name, upstream: 'sandbase' }];
+    chosen = [{ model: model.name, upstream: 'wavespeed' }];
     await route.fulfill({ json: { data: null } });
   });
 
@@ -238,10 +238,10 @@ test('the models tab points a model at an upstream the account holds a key for',
   const row = dialog.getByTestId(`byok-model-${model.name}`);
   await expect(row.getByRole('combobox')).toHaveText('Platform key (uses credits)');
   await row.getByRole('combobox').click();
-  await page.getByRole('option', { name: 'SandBase', exact: true }).click();
+  await page.getByRole('option', { name: 'WaveSpeed', exact: true }).click();
 
-  await expect.poll(() => put).toEqual([JSON.stringify({ upstream: 'sandbase' })]);
-  await expect(row.getByRole('combobox')).toHaveText('SandBase');
+  await expect.poll(() => put).toEqual([JSON.stringify({ upstream: 'wavespeed' })]);
+  await expect(row.getByRole('combobox')).toHaveText('WaveSpeed');
 });
 
 test('the generation panel says a model on the payer\'s own key uses no credits', async ({ page }) => {

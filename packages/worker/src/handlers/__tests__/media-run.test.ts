@@ -422,13 +422,13 @@ describe("how a run ends", () => {
     setLocale("en");
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
-      { upstream: "sandbase", kind: "missing_key", envVar: "SANDBASE_API_KEY" },
+      { upstream: "openrouter", kind: "missing_key", envVar: "OPENROUTER_API_KEY" },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
     await expect(runMedia(run, deps)).rejects.toMatchObject({
       reason,
-      message: encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "SANDBASE_API_KEY"] }),
+      message: encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "OPENROUTER_API_KEY"] }),
     });
   });
 
@@ -437,7 +437,7 @@ describe("how a run ends", () => {
     setLocale("en");
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "unsupported_input", reason: "WaveSpeed text maxLength 8000", limit: { field: "prompt", measure: "characters", max: 8000 } },
-      { upstream: "sandbase", kind: "missing_key", envVar: "SANDBASE_API_KEY" },
+      { upstream: "openrouter", kind: "missing_key", envVar: "OPENROUTER_API_KEY" },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
@@ -479,7 +479,7 @@ describe("how a run ends", () => {
   it("keeps provider's words when an upstream that had its key failed too", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
-      { upstream: "sandbase", kind: "failed", failure: "http_status", status: 503 },
+      { upstream: "openrouter", kind: "failed", failure: "http_status", status: 503 },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 

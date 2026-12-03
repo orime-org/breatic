@@ -89,12 +89,12 @@ describe("taskCreateSchema — output_count by task type (inner#2037)", () => {
 describe("a run's route is the request's own field, never one of its params", () => {
   const task = {
     task_type: "image",
-    params: { prompt: "a cat", route: { mode: "upstream", upstream: "sandbase" } },
+    params: { prompt: "a cat", route: { mode: "upstream", upstream: "wavespeed" } },
     project_id: "11111111-1111-4111-8111-111111111111",
     space_id: "22222222-2222-4222-8222-222222222222",
     mode: "append" as const,
   };
-  const scene = { mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a chair", params: { route: "sandbase" }, origin: "space" };
+  const scene = { mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a chair", params: { route: "wavespeed" }, origin: "space" };
 
   it.each([
     ["a task", taskCreateSchema, task],
