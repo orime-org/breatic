@@ -883,7 +883,6 @@
         "dynamic_range": "다이내믹 레인지",
         "motion_prompt": "동작 설명",
         "ambience": "주변음",
-        "double_output": "두 가지 생성",
         "light_azimuth": "조명 방향",
         "light_elevation": "조명 높이",
         "light_color": "조명 색",

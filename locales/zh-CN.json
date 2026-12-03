@@ -883,7 +883,6 @@
         "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",
-        "double_output": "生成两版",
         "light_azimuth": "光源方向",
         "light_elevation": "光源高度",
         "light_color": "光的颜色",

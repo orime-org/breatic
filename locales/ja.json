@@ -883,7 +883,6 @@
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
-        "double_output": "2 パターン生成",
         "light_azimuth": "光の方向",
         "light_elevation": "光の高さ",
         "light_color": "光の色",
