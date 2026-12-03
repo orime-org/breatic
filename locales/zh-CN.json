@@ -5349,8 +5349,6 @@
     "balanceForbidden": "这把 key 没有查余额的权限，换一把有账单权限的 key 就能看到。",
     "balanceNoCap": "这把 key 没设额度上限。",
     "balanceUnsupported": "这家查不到余额。",
-    "costsUnreadable": "这把 key 记不到实际花费，换一把有账单权限的 key 就能看到。",
-    "balanceAndCostsUnreadable": "这把 key 查不到余额和实际花费，换一把有账单权限的 key 就能看到。",
     "refresh": "刷新",
     "replace": "替换",
     "delete": "删除",

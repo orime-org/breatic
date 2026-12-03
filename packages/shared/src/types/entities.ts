@@ -989,8 +989,6 @@ export interface AccountProviderKey {
   lastBalanceCurrency: string | null;
   lastBalanceState: ProviderKeyBalanceState | null;
   lastFailure: string | null;
-  /** Whether the key can read the actual costs of its calls (fal); null where the upstream has no such probe. */
-  lastCostsReadable: boolean | null;
   /** What the key has spent in USD, in all, where its upstream states it (OpenRouter, inner#2160); null otherwise. */
   lastUsageTotal: number | null;
   /** What the key has spent in USD this UTC month, beside `lastUsageTotal`. */

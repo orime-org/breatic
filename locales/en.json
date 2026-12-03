@@ -5349,8 +5349,6 @@
     "balanceForbidden": "This key can't read the balance. Use a key with billing access to see it.",
     "balanceNoCap": "This key has no spending limit.",
     "balanceUnsupported": "This upstream does not report a balance.",
-    "costsUnreadable": "This key can't read actual costs. Use a key with billing access to see them.",
-    "balanceAndCostsUnreadable": "This key can't read the balance or actual costs. Use a key with billing access to see them.",
     "refresh": "Refresh",
     "replace": "Replace",
     "delete": "Delete",

@@ -54,11 +54,6 @@ export interface ByokSavedKey {
   lastBalanceCurrency: string | null;
   /** Why the last check did not connect, as a reason code the web translates. */
   lastFailure: string | null;
-  /**
-   * Whether the key can read the actual costs of its calls (fal's billing events); false is said as "this key cannot
-   * read actual costs", null where the upstream has no such probe.
-   */
-  costsReadable: boolean | null;
   /** What the key has spent in USD, as decimal text, in all and this month; null where its upstream states none. */
   lastUsageTotal: string | null;
   lastUsageMonth: string | null;
@@ -163,7 +158,6 @@ function savedKeyView(key: AccountProviderKey): ByokSavedKey {
     lastBalanceAmount: key.lastBalanceAmount === null ? null : String(key.lastBalanceAmount),
     lastBalanceCurrency: key.lastBalanceCurrency,
     lastFailure: key.lastFailure,
-    costsReadable: key.lastCostsReadable,
     lastUsageTotal: key.lastUsageTotal === null ? null : String(key.lastUsageTotal),
     lastUsageMonth: key.lastUsageMonth === null ? null : String(key.lastUsageMonth),
   };
@@ -183,7 +177,6 @@ function checkRecord(check: KeyCheck): ProviderKeyCheckRecord {
     balanceAmount: known ? balance.amount : null,
     balanceCurrency: known ? balance.currency : null,
     failure: check.connected ? null : (check.reason ?? "invalid"),
-    costsReadable: check.costsReadable ?? null,
     usage: check.usage ?? null,
   };
 }
