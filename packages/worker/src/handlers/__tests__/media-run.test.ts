@@ -456,6 +456,16 @@ describe("how a run ends", () => {
     await expect(runMedia(run, deps)).rejects.toMatchObject({ message: encodeTaskFailure("input_refused", { model: "Voice Model" }) });
   });
 
+  it("stores that the run's upstream is no longer offered, naming it, for each viewer's own sentence (inner#2312)", async () => {
+    const reason = new NoUpstreamAvailable("voice-model", [{ upstream: "fal", kind: "not_offered" }]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({
+      reason,
+      message: encodeTaskFailure("upstream_not_offered", { model: "Voice Model", upstream: "fal" }),
+    });
+  });
+
   it("keeps provider's words when an upstream that had its key failed too", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },

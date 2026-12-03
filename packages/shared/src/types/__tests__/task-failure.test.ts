@@ -224,6 +224,14 @@ describe("a model run refused here (#1521)", () => {
     });
   });
 
+  it("keeps the model's name and the upstream that is no longer offered (inner#2312)", () => {
+    expect(readTaskFailure(encodeTaskFailure("upstream_not_offered", { model: "Voice Model", upstream: "fal" }))).toEqual({
+      reason: "upstream_not_offered",
+      model: "Voice Model",
+      upstream: "fal",
+    });
+  });
+
   it("keeps a seconds limit a media run was refused on, fractional bounds included", () => {
     const limits = [
       { field: "videos", measure: "seconds", max: 30 },
