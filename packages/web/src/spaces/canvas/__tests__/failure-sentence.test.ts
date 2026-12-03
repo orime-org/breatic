@@ -198,3 +198,13 @@ describe('a run on an account key that failed', () => {
     expect(failureSentence(noBalance, t)).toBe('The wavespeed key is out of balance. Top up at wavespeed.');
   });
 });
+
+describe('a run whose upstream no longer runs its model here (inner#2312)', () => {
+  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const)('names the model and never the upstream id the page cannot name (%s)', (locale) => {
+    setLocale(locale);
+    const t = renderHook(() => useTranslation()).result.current;
+    const sentence = failureSentence(encodeTaskFailure('upstream_not_offered', { model: 'Nano Banana 2', upstream: 'sandbase' }), t);
+    expect(sentence).toContain('Nano Banana 2');
+    expect(sentence).not.toMatch(/sandbase|\{|\}/i);
+  });
+});

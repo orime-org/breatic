@@ -217,6 +217,13 @@ describe("a ticket on an upstream still offered that no longer runs its model", 
     expect(other.seen).toHaveLength(0);
   });
 
+  it("refuses a route naming that upstream as no longer offered, before anything is sent", async () => {
+    const answer = await runner(false).plan("dropped", run, { mode: "upstream", upstream: "other" }, options);
+    const failed = expectState(answer, "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "other", kind: "not_offered" }]);
+    expect(other.seen).toHaveLength(0);
+  });
+
   it("moves a step no upstream has accepted off it, on to the next upstream that runs the model", async () => {
     kept.answer(() => accepted("p-kept"));
     const planned = expectState(await runner(true).plan("moved", run, DEFAULT, options), "send");
