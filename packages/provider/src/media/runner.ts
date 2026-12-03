@@ -568,7 +568,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   const outputOf = (ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined): StepOutput => {
     const billedAs = prediction === undefined ? {} : { prediction };
     if (step.kind === "generate") {
-      // A fal answer is read at its output_field by its adapter; a WaveSpeed answer of objects names it in each output.
+      // A WaveSpeed answer of objects names the file at the binding's output_field in each output.
       const field = bindingOf(ticket).output_field;
       const read = field !== undefined && outputs.every((o) => typeof o === "object" && o !== null) ? outputs.map((o) => outputField([o], field)) : outputs;
       return { urls: outputUrls(read), ...billedAs };

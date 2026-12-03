@@ -112,23 +112,18 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
   try {
     const kind = config.upstreams[binding.upstream]!.kind;
     const pending: { kind: string }[] = [];
-    const answered = new Map<string, Record<string, unknown>>();
     let n = 0;
     fake.answer(({ method, path, body }) => {
       if (kind === "openrouter") return openRouterAnswer({ method, path });
-      if (method === "GET" && path.startsWith("/status/")) return { status: 200, body: { status: "COMPLETED" } };
-      if (method === "GET" && path.startsWith("/result/")) return { status: 200, body: answered.get(path.slice("/result/".length)) };
-      if (method === "GET" && path === "/models/billing-events") return { status: 200, body: { billing_events: [], has_more: false } };
       if (method !== "POST") return undefined;
       const id = `p${++n}`;
       const answer = sampleAnswer(binding, pending.at(-1)?.kind ?? "generate", body as Record<string, unknown>);
-      if (kind === "sandbase") return { status: 200, body: { id, status: "completed", outputs: [answer] } };
-      answered.set(id, answer);
-      return { status: 200, body: { request_id: id, status_url: `${fake.url}/status/${id}`, response_url: `${fake.url}/result/${id}` } };
+      // Every reseller other than OpenRouter is SandBase, whose run finishes in its submit answer here.
+      return { status: 200, body: { id, status: "completed", outputs: [answer] } };
     });
     const only: ProviderConfigInput = {
       ...config,
-      upstreams: { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url, ...(kind === "fal" ? { billing_url: fake.url } : {}) } },
+      upstreams: { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url } },
       media: { models: { ...config.media.models, [model]: { ...config.media.models[model]!, upstreams: [{ ...binding, weight: 0 }] } } },
     };
     const runner = createMediaRunner(createProvider({ config: only, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
@@ -144,7 +139,7 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
     const posts = fake.seen.filter((s) => s.method === "POST");
     return posts.map((s, i) => {
       const body = s.body as Record<string, unknown>;
-      return { kind: pending[i]!.kind, endpoint: kind === "sandbase" || kind === "openrouter" ? String(body.model) : s.path.slice(1), body };
+      return { kind: pending[i]!.kind, endpoint: String(body.model), body };
     });
   } finally {
     await fake.close();

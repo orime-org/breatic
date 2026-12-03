@@ -21,8 +21,6 @@ export interface KeyCheck {
   balance?: KeyBalance;
   /** Why it is not connected: the upstream refused the key, limited it, could not be reached, or refused the check. */
   reason?: "invalid" | "rate_limited" | "unavailable" | "refused";
-  /** fal only: whether the key can read the billing events actual costs are read from. */
-  costsReadable?: boolean;
   /** OpenRouter only: what the key has spent in USD, in all and in the current UTC month (`usage`, `usage_monthly`). */
   usage?: KeyUsage;
 }
@@ -68,24 +66,11 @@ function at(body: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((v, k) => (typeof v === "object" && v !== null ? (v as Record<string, unknown>)[k] : undefined), body);
 }
 
-/** The billing events of a request that does not exist: costs nothing, and is refused only to a key without billing permission. */
-const PROBE_REQUEST_ID = "00000000-0000-0000-0000-000000000000";
-
 const CHECKERS: Readonly<Record<string, Checker>> = {
   wavespeed: {
     url: (decl) => `${decl.base_url}/balance`,
     auth: (key) => `Bearer ${key}`,
     balance: (body) => usd(at(body, "data.balance")),
-  },
-  fal: {
-    // The configuration load refuses a fal upstream without billing_url.
-    url: (decl) => `${decl.billing_url!}/account/billing?expand=credits`,
-    auth: (key) => `Key ${key}`,
-    balance: (body) => {
-      const amount = usd(at(body, "credits.current_balance"));
-      const currency = at(body, "credits.currency");
-      return typeof amount === "object" && typeof currency === "string" ? { ...amount, currency } : amount;
-    },
   },
   sandbase: {
     url: (decl) => `${decl.base_url}/account/balance`,
@@ -128,7 +113,7 @@ async function ask(url: string, authorization: string): Promise<{ status: number
  * @param config - The validated configuration.
  * @param upstream - The upstream, by its name in the configuration.
  * @param key - The key.
- * @returns Whether it reaches the upstream, its balance and, on fal, whether it reads billing.
+ * @returns Whether it reaches the upstream and its balance.
  * @throws {MalformedKey} When the key is not printable ASCII; nothing is sent.
  * @throws {Error} When the upstream is unknown or provider cannot check its keys.
  */
@@ -138,19 +123,13 @@ export async function checkKey(config: Pick<ProviderConfig, "upstreams">, upstre
   if (decl === undefined || checker === undefined) throw new Error(`provider cannot check keys of upstream ${upstream}`);
   const authorization = checker.auth(wellFormed(upstream, key));
   const { status, body } = await ask(checker.url(decl), authorization);
-  let check: KeyCheck;
   if (isSuccess(status)) {
     const usage = checker.usage?.(body);
-    check = { connected: true, balance: checker.balance(body), ...(usage === undefined ? {} : { usage }) };
+    return { connected: true, balance: checker.balance(body), ...(usage === undefined ? {} : { usage }) };
   }
-  else if (status === 403) check = { connected: true, balance: "forbidden" };
-  else if (status === 401) check = { connected: false, reason: "invalid" };
-  else if (status === 429) check = { connected: false, reason: "rate_limited" };
-  else if (status === 0 || status === 408 || isServerError(status)) check = { connected: false, reason: "unavailable" };
-  else check = { connected: false, reason: "refused" };
-  if (decl.kind !== "fal" || !check.connected) return check;
-  const query = new URLSearchParams({ request_id: PROBE_REQUEST_ID, start: new Date(Date.now() - 24 * 3600 * 1000).toISOString() });
-  const probe = await ask(`${decl.billing_url!}/models/billing-events?${query.toString()}`, authorization);
-  if (isSuccess(probe.status)) return { ...check, costsReadable: true };
-  return probe.status === 401 || probe.status === 403 ? { ...check, costsReadable: false } : check;
+  if (status === 403) return { connected: true, balance: "forbidden" };
+  if (status === 401) return { connected: false, reason: "invalid" };
+  if (status === 429) return { connected: false, reason: "rate_limited" };
+  if (status === 0 || status === 408 || isServerError(status)) return { connected: false, reason: "unavailable" };
+  return { connected: false, reason: "refused" };
 }

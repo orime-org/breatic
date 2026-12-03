@@ -8,30 +8,30 @@ import { planRoute, type Candidate } from "../route.js";
 
 const official: Candidate = { upstream: "kling", weight: 0, configured: true, envVar: "KLING_ACCESS_KEY", estimate: { usd: 0.5, atLeast: false } };
 const wavespeed: Candidate = { upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY", estimate: { usd: 0.4, atLeast: false } };
-const fal: Candidate = { upstream: "fal", weight: 2, configured: true, envVar: "FAL_API_KEY", estimate: { usd: 0.45, atLeast: false } };
+const reseller: Candidate = { upstream: "reseller", weight: 2, configured: true, envVar: "RESELLER_API_KEY", estimate: { usd: 0.45, atLeast: false } };
 
 describe("planRoute — default", () => {
   it("orders configured upstreams by weight, lowest first", () => {
-    const plan = planRoute("m", { mode: "default" }, [fal, official, wavespeed]);
-    expect(plan.order.map((c) => c.upstream)).toEqual(["kling", "wavespeed", "fal"]);
+    const plan = planRoute("m", { mode: "default" }, [reseller, official, wavespeed]);
+    expect(plan.order.map((c) => c.upstream)).toEqual(["kling", "wavespeed", "reseller"]);
     expect(plan.skipped).toEqual([]);
   });
 
   it("skips an upstream without a key and names its env var", () => {
-    const plan = planRoute("m", { mode: "default" }, [{ ...official, configured: false }, wavespeed, fal]);
-    expect(plan.order.map((c) => c.upstream)).toEqual(["wavespeed", "fal"]);
+    const plan = planRoute("m", { mode: "default" }, [{ ...official, configured: false }, wavespeed, reseller]);
+    expect(plan.order.map((c) => c.upstream)).toEqual(["wavespeed", "reseller"]);
     expect(plan.skipped).toEqual([{ upstream: "kling", kind: "missing_key", envVar: "KLING_ACCESS_KEY" }]);
   });
 
   it("throws NoUpstreamAvailable naming every missing env var when nothing is configured", () => {
-    const all = [official, wavespeed, fal].map((c) => ({ ...c, configured: false }));
+    const all = [official, wavespeed, reseller].map((c) => ({ ...c, configured: false }));
     const error = captured(() => planRoute("seedance", { mode: "default" }, all));
     expect(error).toBeInstanceOf(NoUpstreamAvailable);
     expect((error as NoUpstreamAvailable).model).toBe("seedance");
     expect((error as NoUpstreamAvailable).reasons).toEqual([
       { upstream: "kling", kind: "missing_key", envVar: "KLING_ACCESS_KEY" },
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
-      { upstream: "fal", kind: "missing_key", envVar: "FAL_API_KEY" },
+      { upstream: "reseller", kind: "missing_key", envVar: "RESELLER_API_KEY" },
     ]);
   });
 
@@ -51,8 +51,8 @@ describe("planRoute — default", () => {
 
 describe("planRoute — explicit upstream", () => {
   it("plans only the named upstream", () => {
-    const plan = planRoute("m", { mode: "upstream", upstream: "fal" }, [official, wavespeed, fal]);
-    expect(plan.order.map((c) => c.upstream)).toEqual(["fal"]);
+    const plan = planRoute("m", { mode: "upstream", upstream: "reseller" }, [official, wavespeed, reseller]);
+    expect(plan.order.map((c) => c.upstream)).toEqual(["reseller"]);
   });
 
   it("rejects an upstream the model has no binding for, without trying another", () => {
@@ -62,9 +62,9 @@ describe("planRoute — explicit upstream", () => {
   });
 
   it("throws NoUpstreamAvailable naming the env var when the named upstream has no key", () => {
-    const error = captured(() => planRoute("m", { mode: "upstream", upstream: "fal" }, [official, { ...fal, configured: false }]));
+    const error = captured(() => planRoute("m", { mode: "upstream", upstream: "reseller" }, [official, { ...reseller, configured: false }]));
     expect(error).toBeInstanceOf(NoUpstreamAvailable);
-    expect((error as NoUpstreamAvailable).reasons).toEqual([{ upstream: "fal", kind: "missing_key", envVar: "FAL_API_KEY" }]);
+    expect((error as NoUpstreamAvailable).reasons).toEqual([{ upstream: "reseller", kind: "missing_key", envVar: "RESELLER_API_KEY" }]);
   });
 
   it("property: the plan never holds any upstream but the named one", () => {
@@ -79,18 +79,18 @@ describe("planRoute — explicit upstream", () => {
 
 describe("planRoute — cheapest", () => {
   it("puts an upstream with no estimate after every priced one, whatever its weight", () => {
-    const plan = planRoute("m", { mode: "cheapest" }, [{ ...official, estimate: undefined }, fal]);
-    expect(plan.order.map((c) => c.upstream)).toEqual(["fal", "kling"]);
+    const plan = planRoute("m", { mode: "cheapest" }, [{ ...official, estimate: undefined }, reseller]);
+    expect(plan.order.map((c) => c.upstream)).toEqual(["reseller", "kling"]);
   });
 
   it("orders by this call's estimate, lowest first", () => {
-    const plan = planRoute("m", { mode: "cheapest" }, [official, wavespeed, fal]);
-    expect(plan.order.map((c) => c.upstream)).toEqual(["wavespeed", "fal", "kling"]);
+    const plan = planRoute("m", { mode: "cheapest" }, [official, wavespeed, reseller]);
+    expect(plan.order.map((c) => c.upstream)).toEqual(["wavespeed", "reseller", "kling"]);
   });
 
   it("breaks an estimate tie by weight", () => {
-    const plan = planRoute("m", { mode: "cheapest" }, [{ ...fal, estimate: { usd: 0.4, atLeast: false } }, wavespeed]);
-    expect(plan.order.map((c) => c.upstream)).toEqual(["wavespeed", "fal"]);
+    const plan = planRoute("m", { mode: "cheapest" }, [{ ...reseller, estimate: { usd: 0.4, atLeast: false } }, wavespeed]);
+    expect(plan.order.map((c) => c.upstream)).toEqual(["wavespeed", "reseller"]);
   });
 
   it("property: the first upstream tried has the lowest estimate among configured ones", () => {

@@ -15,17 +15,17 @@ import { accepted, fakeUpstream, type FakeUpstream, type Reply } from "./fake-up
 // Which upstream a run is sent to: one that can take its input, in the route's order, and a lasting refusal
 // from the last one ends the run.
 
-const NAMES = ["ws", "fal", "sandbase"] as const;
+const NAMES = ["ws", "ws2", "sandbase"] as const;
 type Name = (typeof NAMES)[number];
-const KINDS: Record<Name, string> = { ws: "wavespeed", fal: "fal", sandbase: "sandbase" };
-const ENVS: Record<Name, string> = { ws: "WS_KEY", fal: "FAL_API_KEY", sandbase: "SANDBASE_API_KEY" };
+const KINDS: Record<Name, string> = { ws: "wavespeed", ws2: "wavespeed", sandbase: "sandbase" };
+const ENVS: Record<Name, string> = { ws: "WS_KEY", ws2: "WS2_KEY", sandbase: "SANDBASE_API_KEY" };
 const DURATIONS = [5, 10, 15] as const;
 const VOICES = ["Alicia", "Adam", "Warren"] as const;
 
 let fakes: Record<Name, FakeUpstream>;
 
 beforeEach(async () => {
-  fakes = { ws: await fakeUpstream(), fal: await fakeUpstream(), sandbase: await fakeUpstream() };
+  fakes = { ws: await fakeUpstream(), ws2: await fakeUpstream(), sandbase: await fakeUpstream() };
 });
 
 afterEach(async () => {
@@ -70,7 +70,6 @@ function binding(name: Name, weight: number, limits: Limits, price: number): Med
     ...(limits.maxAudio === null ? {} : { rejects: [{ when: `get_duration(audio) > ${limits.maxAudio}`, reason: `audio up to ${limits.maxAudio} s` }] }),
     ...(limits.webDrop === null ? {} : { drops: { web: limits.webDrop } }),
     ...(limits.voices === null ? {} : { voice_map: { voice_id: Object.fromEntries(limits.voices.map((v) => [v, v.toLowerCase()])) } }),
-    ...(name === "fal" ? { output_field: "video" } : {}),
     pricing: { kind: "formula", base_price: price, formula: "", discount_rate: 100 },
   };
 }
@@ -83,12 +82,7 @@ function binding(name: Name, weight: number, limits: Limits, price: number): Med
  */
 function submitReply(name: Name, answer: Answer): Reply {
   if (answer === "busy") return { status: 503, body: {} };
-  if (name === "ws") return answer === "accept" ? accepted("w1") : { status: 400, body: { code: 400, message: "Model not found." } };
-  if (name === "fal") {
-    if (answer === "accept") return { status: 200, body: { request_id: "f1", status_url: `${fakes.fal.url}/m/requests/f1/status`, response_url: `${fakes.fal.url}/m/requests/f1` } };
-    if (answer === "balance") return { status: 403, body: { detail: "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." } };
-    return { status: 404, body: { detail: 'Application "m" not found' } };
-  }
+  if (name !== "sandbase") return answer === "accept" ? accepted("w1") : { status: 400, body: { code: 400, message: "Model not found." } };
   if (answer === "accept") return { status: 202, body: { id: "s1", status: "pending" } };
   if (answer === "balance") return { status: 402, body: { error: "insufficient balance" } };
   return { status: 404, body: { error: "model not found: m" } };
@@ -120,7 +114,7 @@ describe("a run is sent only where its input can go (critical path)", () => {
         fc.tuple(fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 1000 })),
         fc.record({ duration: fc.constantFrom(5, 10, 15, null, null), web: fc.constantFrom(true, false, null, null), voice_id: fc.constantFrom("Alicia", "Adam", "Warren", null, null), audio: fc.constantFrom("https://cdn.example/a.mp3", null) }),
         fc.constantFrom(5, 20, 45),
-        fc.tuple(fc.constantFrom<Answer>("accept", "busy", "noModel"), fc.constantFrom<Answer>("accept", "busy", "balance", "noModel"), fc.constantFrom<Answer>("accept", "busy", "balance", "noModel")),
+        fc.tuple(fc.constantFrom<Answer>("accept", "busy", "noModel"), fc.constantFrom<Answer>("accept", "busy", "noModel"), fc.constantFrom<Answer>("accept", "busy", "balance", "noModel")),
         fc.oneof(
           { arbitrary: fc.constant<Route>({ mode: "default" }), weight: 3 },
           { arbitrary: fc.constant<Route>({ mode: "cheapest" }), weight: 2 },
@@ -136,7 +130,7 @@ describe("a run is sent only where its input can go (critical path)", () => {
           const weights = NAMES.map((_, i) => overrides[i] ?? shipped[i]!);
           const overridden = Object.fromEntries(NAMES.flatMap((n, i) => (overrides[i] === undefined ? [] : [[n, overrides[i]]])));
           const config: ProviderConfigInput = {
-            upstreams: Object.fromEntries(NAMES.map((n) => [n, { kind: KINDS[n], base_url: fakes[n].url, key_env: ENVS[n], ...(n === "fal" ? { billing_url: `${fakes[n].url}/v1` } : {}) }])),
+            upstreams: Object.fromEntries(NAMES.map((n) => [n, { kind: KINDS[n], base_url: fakes[n].url, key_env: ENVS[n] }])),
             media: {
               models: {
                 m: {

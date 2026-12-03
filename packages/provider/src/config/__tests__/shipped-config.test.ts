@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OFF_WAVESPEED } from "../../media/wavespeed/__tests__/departures.js";
 import { createProvider } from "../../provider.js";
-import { assess } from "../../pricing/estimate.js";
+import { assess, type UpstreamPricing } from "../../pricing/estimate.js";
 import { assertBindsCatalog, parseProviderConfig } from "../schema.js";
 import { catalog, ROOT, shipped, yaml } from "./shipped.js";
 
@@ -33,10 +33,10 @@ describe("the shipped provider configuration", () => {
       const upstreams = provider.pricingRules(model.name).upstreams;
       if (upstreams.length === 0) return [];
       return Object.entries(model.params as Record<string, { values?: unknown[] }>).flatMap(([param, spec]) =>
-        (spec.values ?? []).filter((value) => !upstreams.some((u) => {
+        (spec.values ?? []).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
           const limit = u.limits?.[param];
           const voices = u.voices?.[param];
-          return (limit === undefined || limit.includes(value as never)) && (voices === undefined || voices.includes(String(value)));
+          return (limit === undefined || (limit as unknown[]).includes(value)) && (voices === undefined || voices.includes(String(value)));
         })).map((value) => `${model.name} ${param}=${String(value)}`));
     });
     expect(unserved).toEqual([]);
@@ -153,7 +153,7 @@ describe("the shipped provider configuration", () => {
       const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
       const rules = provider.pricingRules(model);
       const run = (rig: boolean) => ({ params: { rig_skeleton: rig }, prompt: "a knight", durations: {}, placeholders: [], durationsMissing: [] });
-      for (const upstream of ["fal", "sandbase"]) {
+      for (const upstream of ["sandbase"]) {
         expect(await assess(rules, upstream, run(true)), upstream).toHaveProperty("rejected");
         expect(await assess(rules, upstream, run(false)), upstream).toHaveProperty("estimate");
       }

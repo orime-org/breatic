@@ -11,8 +11,8 @@ import { deploymentKeyOf, malformedKeyArb, printableKeyArb, settled, textOf } fr
 // Checking a key a user fills in (inner#1953): whether it reaches the upstream, and what balance it may read, each
 // upstream asked its own way; the key never appears in what comes back, and a malformed key is refused unsent.
 
-type Upstream = "wavespeed" | "fal" | "sandbase" | "openrouter";
-const UPSTREAMS: readonly Upstream[] = ["wavespeed", "fal", "sandbase", "openrouter"];
+type Upstream = "wavespeed" | "sandbase" | "openrouter";
+const UPSTREAMS: readonly Upstream[] = ["wavespeed", "sandbase", "openrouter"];
 
 /** The result of a check, as the design describes it. */
 interface Checked {
@@ -20,8 +20,6 @@ interface Checked {
   balance?: { amount: number; currency: string } | "unsupported" | "forbidden" | "no_cap";
   /** Why a key is not connected. */
   reason?: string;
-  /** fal only: whether the key can read the billing events actual costs are read from. */
-  costsReadable?: boolean;
   /** OpenRouter only: what the key has spent in USD, in all and in the current UTC month. */
   usage?: { total: number; month: number };
 }
@@ -29,8 +27,8 @@ interface Checked {
 let fakes: Record<Upstream, FakeUpstream>;
 
 beforeEach(async () => {
-  const [wavespeed, fal, sandbase, openrouter] = await Promise.all(UPSTREAMS.map(() => fakeUpstream()));
-  fakes = { wavespeed: wavespeed!, fal: fal!, sandbase: sandbase!, openrouter: openrouter! };
+  const [wavespeed, sandbase, openrouter] = await Promise.all(UPSTREAMS.map(() => fakeUpstream()));
+  fakes = { wavespeed: wavespeed!, sandbase: sandbase!, openrouter: openrouter! };
 });
 
 afterEach(async () => {
@@ -45,7 +43,6 @@ function config(): ProviderConfigInput {
   return {
     upstreams: {
       wavespeed: { kind: "wavespeed", base_url: `${fakes.wavespeed.url}/api/v3`, key_env: "WAVESPEED_API_KEY" },
-      fal: { kind: "fal", base_url: fakes.fal.url, billing_url: `${fakes.fal.url}/v1`, key_env: "FAL_API_KEY" },
       sandbase: { kind: "sandbase", base_url: `${fakes.sandbase.url}/v1`, key_env: "SANDBASE_API_KEY" },
       openrouter: { kind: "openrouter", base_url: `${fakes.openrouter.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
     },
@@ -58,7 +55,7 @@ function config(): ProviderConfigInput {
  * @returns The provider, its check and the spy, cleared of whatever building it read.
  */
 function started(): { provider: Provider; checkKey: (upstream: string, key: string) => Promise<Checked>; deploymentKeys: ReturnType<typeof deploymentKeyOf> } {
-  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", FAL_API_KEY: "dep-fal", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" });
+  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" });
   const provider = createProvider({ config: config(), keyOf: deploymentKeys, llmMaxRetries: 0, cleanText: (t) => t });
   deploymentKeys.mockClear();
   const check = (provider as unknown as { checkKey?: unknown }).checkKey;
@@ -119,66 +116,6 @@ describe("checkKey on any status", () => {
     const { checkKey } = started();
     await expect(checkKey("nope", "user-key")).rejects.toThrow("provider cannot check keys of upstream nope");
     expect(Object.values(fakes).flatMap((f) => f.seen)).toHaveLength(0);
-  });
-});
-
-describe("checkKey on fal", () => {
-  /**
-   * fal answering its balance and its billing events.
-   * @param balance - The balance answer.
-   * @param events - The billing events answer.
-   */
-  const falAnswers = (balance: Reply, events: Reply): void =>
-    fakes.fal.answer(({ path }) => {
-      if (path === "/v1/account/billing") return balance;
-      if (path === "/v1/models/billing-events") return events;
-      return undefined;
-    });
-
-  it("reads credits.current_balance from /v1/account/billing?expand=credits, and probes the billing events actual costs come from", async () => {
-    const { checkKey, deploymentKeys } = started();
-    falAnswers({ status: 200, body: { username: "u", credits: { current_balance: 12.5, currency: "USD" } } }, { status: 200, body: { billing_events: [] } });
-    expect(await checkKey("fal", "user-fal")).toMatchObject({ connected: true, balance: { amount: 12.5, currency: "USD" }, costsReadable: true });
-    const balance = gets("fal", "/v1/account/billing");
-    expect(balance.map((s) => s.authorization)).toEqual(["Key user-fal"]);
-    expect(new URLSearchParams(balance[0]!.query).get("expand")).toBe("credits");
-    // The probe asks about a request that does not exist: it costs nothing.
-    expect(gets("fal", "/v1/models/billing-events").map((s) => s.authorization)).toEqual(["Key user-fal"]);
-    expect(fakes.fal.seen.filter((s) => s.method === "POST")).toHaveLength(0);
-    expect(deploymentKeys).not.toHaveBeenCalled();
-  });
-
-  it("reads a fal balance with no currency as USD, and one with no balance as unsupported", async () => {
-    const { checkKey } = started();
-    falAnswers({ status: 200, body: { credits: { current_balance: 3 } } }, { status: 200, body: { billing_events: [] } });
-    expect(await checkKey("fal", "user-fal")).toMatchObject({ connected: true, balance: { amount: 3, currency: "USD" } });
-    // A balance in fal's own currency keeps that currency.
-    falAnswers({ status: 200, body: { credits: { current_balance: 3, currency: "EUR" } } }, { status: 200, body: { billing_events: [] } });
-    expect(await checkKey("fal", "user-fal")).toMatchObject({ connected: true, balance: { amount: 3, currency: "EUR" } });
-    falAnswers({ status: 200, body: { credits: { currency: "EUR" } } }, { status: 200, body: { billing_events: [] } });
-    expect(await checkKey("fal", "user-fal")).toMatchObject({ connected: true, balance: "unsupported" });
-  });
-
-  it("answers a default API key's 403 on the balance as connected with a forbidden balance, and says when it cannot read costs", async () => {
-    const { checkKey } = started();
-    falAnswers({ status: 403, body: { detail: "Forbidden" } }, { status: 403, body: { detail: "Forbidden" } });
-    expect(await checkKey("fal", "user-fal")).toMatchObject({ connected: true, balance: "forbidden", costsReadable: false });
-  });
-
-  it("says nothing about reading costs when the billing probe cannot be answered", async () => {
-    const { checkKey } = started();
-    falAnswers({ status: 200, body: { username: "u", credits: { current_balance: 1, currency: "USD" } } }, { status: 503, body: {} });
-    const checked = await checkKey("fal", "user-fal");
-    expect(checked).toMatchObject({ connected: true, balance: { amount: 1, currency: "USD" } });
-    expect(checked).not.toHaveProperty("costsReadable");
-  });
-
-  it("answers not connected for a key it refuses", async () => {
-    const { checkKey } = started();
-    falAnswers({ status: 401, body: { detail: "No user found for Key ID and Secret" } }, { status: 401, body: { detail: "No user found for Key ID and Secret" } });
-    const checked = await checkKey("fal", "user-fal");
-    expect(checked.connected).toBe(false);
-    expect(checked.reason).toEqual(expect.any(String));
   });
 });
 

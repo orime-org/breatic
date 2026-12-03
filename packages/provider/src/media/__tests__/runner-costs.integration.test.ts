@@ -470,11 +470,10 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
   });
 });
 
-describe("a run's billed answers on fal and SandBase reach the caller once, however it ends (critical path)", () => {
-  const FAL_SUBMITS = ["accept", "unreadable", "cut", "busy", "locked", "noModel", "cut503", "cut429", "cut403Locked", "cut400"] as const;
-  const FAL_STATUSES = ["inProgress", "completed", "completedWithError"] as const;
-  const FAL_RESULTS = ["ok", "dataUri", "busyForAPoll", "refused"] as const;
-  const FAL_BILLINGS = ["events", "none", "forbidden", "busy", "malformed"] as const;
+describe("a run's billed answers on WaveSpeed and SandBase reach the caller once, however it ends (critical path)", () => {
+  const WS_SUBMITS = ["accept", "unreadable", "cut", "busy", "credits", "noModel", "cut503", "cut429", "cut400"] as const;
+  const WS_RESULTS = ["completed", "processing", "failed", "dataUri", "busyForAPoll"] as const;
+  const WS_BILLINGS = ["billed", "none", "busy", "malformed"] as const;
   /** A refusal whose body breaks off, with and without an id header: billed by nobody. */
   const CUT_REFUSALS = ["cut503", "cut503Named", "cut429", "cut429Named", "cut402", "cut402Named", "cut400", "cut400Named"] as const;
   const SB_SUBMITS = ["accept", "finishNow", "finishNowDataUri", "finishNowNoId", "failedNow", "overLimitNamed", "overLimitUnnamed", "unreadable", "cutNamed", "cutUnnamed", "cutEmptyTaskId", "emptyId", "emptyHeader", "busy", "balance", "noModel", ...CUT_REFUSALS] as const;
@@ -487,15 +486,15 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
   const song = { prompt: "a song", params: { song: "https://cdn.example/a.mp3" } };
 
   /**
-   * fal (on fake a) with a reference upload before the song, and SandBase (on fake b) with the song alone.
-   * @param falFirst - Whether fal has the lower weight.
+   * WaveSpeed (on fake a) with a reference upload before the song, and SandBase (on fake b) with the song alone.
+   * @param wsFirst - Whether WaveSpeed has the lower weight.
    * @param fees - The top-up fee each upstream's credits carry; none by default.
    * @returns The raw configuration.
    */
-  function resellers(falFirst: boolean, fees: Fees = {}): ProviderConfigInput {
+  function resellers(wsFirst: boolean, fees: Fees = {}): ProviderConfigInput {
     return {
       upstreams: withFees({
-        fal: { kind: "fal", base_url: a.url, billing_url: `${a.url}/v1`, key_env: "FAL_API_KEY" },
+        ws: { kind: "wavespeed", base_url: a.url, key_env: "WAVESPEED_API_KEY" },
         // A completed run without outputs fails at the next poll, so the property reaches that ending too.
         sandbase: { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 1 },
       }, fees),
@@ -504,16 +503,15 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           song: {
             upstreams: [
               {
-                upstream: "fal",
-                weight: falFirst ? 1 : 2,
+                upstream: "ws",
+                weight: wsFirst ? 1 : 2,
                 model_id: "mureka/song",
                 prompt_field: "prompt",
                 params: { song: { field: "reference_id" } },
                 extra_steps: [{ kind: "upload_reference", endpoint: "mureka/upload", at: "before", for_param: "song" }],
-                output_field: "audio",
                 pricing,
               },
-              { upstream: "sandbase", weight: falFirst ? 2 : 1, model_id: "mureka/song", prompt_field: "prompt", params: { song: { field: "song_url" } }, pricing },
+              { upstream: "sandbase", weight: wsFirst ? 2 : 1, model_id: "mureka/song", prompt_field: "prompt", params: { song: { field: "song_url" } }, pricing },
             ],
           },
         },
@@ -529,30 +527,28 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
    */
   const draw = <T>(script: { list: readonly T[]; at: number }, fallback: T): T => script.list[script.at++] ?? fallback;
 
-  it("property: whatever fal and SandBase answer to submits, questions and cost lookups", async () => {
+  it("property: whatever WaveSpeed and SandBase answer to submits, questions and cost lookups", async () => {
     const scripts = fc.record({
-      falFirst: fc.boolean(),
-      falSubmit: fc.array(fc.constantFrom(...FAL_SUBMITS), { maxLength: 5 }),
-      falStatus: fc.array(fc.constantFrom(...FAL_STATUSES), { maxLength: 5 }),
-      falResult: fc.array(fc.constantFrom(...FAL_RESULTS), { maxLength: 4 }),
-      falBilling: fc.array(fc.constantFrom(...FAL_BILLINGS), { maxLength: 3 }),
+      wsFirst: fc.boolean(),
+      wsSubmit: fc.array(fc.constantFrom(...WS_SUBMITS), { maxLength: 5 }),
+      wsResult: fc.array(fc.constantFrom(...WS_RESULTS), { maxLength: 5 }),
+      wsBilling: fc.array(fc.constantFrom(...WS_BILLINGS), { maxLength: 3 }),
       sbSubmit: fc.array(fc.constantFrom(...SB_SUBMITS), { maxLength: 5 }),
       sbAsk: fc.array(fc.constantFrom(...SB_ASKS), { maxLength: 4 }),
       sbCost: fc.array(fc.constantFrom(...SB_COSTS), { maxLength: 3 }),
       // The turn at which the caller's deadline has passed or the caller stopped, if any.
       endAt: fc.option(fc.nat(8), { nil: undefined }),
       endBy: fc.constantFrom("deadline", "abort"),
-      fees: fc.record({ fal: feeArb, sandbase: feeArb }),
+      fees: fc.record({ ws: feeArb, sandbase: feeArb }),
       onAccount: fc.boolean(),
     });
     await fc.assert(
       fc.asyncProperty(scripts, async (s) => {
         vi.spyOn(Math, "random").mockReturnValue(0);
         const at = <T>(list: readonly T[]): { list: readonly T[]; at: number } => ({ list, at: 0 });
-        const falSubmit = at(s.falSubmit);
-        const falStatus = at(s.falStatus);
-        const falResult = at(s.falResult);
-        const falBilling = at(s.falBilling);
+        const wsSubmit = at(s.wsSubmit);
+        const wsResult = at(s.wsResult);
+        const wsBilling = at(s.wsBilling);
         const sbSubmit = at(s.sbSubmit);
         const sbAsk = at(s.sbAsk);
         const sbCost = at(s.sbCost);
@@ -564,12 +560,12 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
         // Whether the last billing answer each id got was a failed read (a refusal, a 503 after the transport's sends,
         // a body the reader cannot read): such a cost is missing at once, never looked up again.
         const billingFailed = new Map<string, boolean>();
-        const falKinds = new Map<string, "upload" | "song">();
+        const wsKinds = new Map<string, "upload" | "song">();
         let resultBusy = 0;
         const usdOf = (id: string): number => 2 ** -Number(id.slice(1));
         /**
          * Bill a new id on one of the fakes.
-         * @param prefix - `r` for fal, `s` for SandBase.
+         * @param prefix - `w` for WaveSpeed, `s` for SandBase.
          * @returns The id.
          */
         const bill = (prefix: string): string => {
@@ -577,22 +573,21 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           billedAs.push(id);
           return id;
         };
-        a.answer(({ method, path, query }): Reply | undefined => {
-          if (path === "/v1/models/billing-events") {
-            const id = new URLSearchParams(query).get("request_id") ?? "";
-            const next = draw(falBilling, "events");
-            billingFailed.set(id, next === "forbidden" || next === "busy" || next === "malformed");
-            if (next === "busy") return { status: 503, body: { detail: "busy" } };
-            if (next === "malformed") return { status: 200, body: { billing_events: [{ request_id: id, cost_total: "a lot", quantity: 1 }], has_more: false } };
-            if (next === "forbidden") return { status: 403, body: { error: { type: "authorization_error", message: "forbidden" } } };
-            return { status: 200, body: { billing_events: next === "none" ? [] : [{ request_id: id, cost_total: usdOf(id), quantity: 1 }], has_more: false } };
+        a.answer(({ method, path, body }): Reply | undefined => {
+          if (path === "/billings/search") {
+            const id = (body as { prediction_uuids?: string[] }).prediction_uuids?.[0] ?? "";
+            const next = draw(wsBilling, "billed");
+            billingFailed.set(id, next === "busy" || next === "malformed");
+            if (next === "busy") return { status: 503, body: { code: 503, message: "busy" } };
+            if (next === "malformed") return { status: 200, body: { code: 200, data: "n/a" } };
+            return next === "none" ? { status: 200, body: { code: 200, data: { items: [] } } } : billing([{ type: "deduct", price: usdOf(id) }]);
           }
           if (method === "POST") {
-            const next = draw(falSubmit, "accept");
+            const next = draw(wsSubmit, "accept");
             if (next === "accept") {
-              const id = bill("r");
-              falKinds.set(id, path === "/mureka/upload" ? "upload" : "song");
-              return { status: 200, body: { request_id: id, status_url: `${a.url}/q/requests/${id}/status`, response_url: `${a.url}/q/requests/${id}`, queue_position: 0 } };
+              const id = bill("w");
+              wsKinds.set(id, path === "/mureka/upload" ? "upload" : "song");
+              return accepted(id);
             }
             if (next === "unreadable") {
               anonymous++;
@@ -600,37 +595,31 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
             }
             if (next === "cut") {
               anonymous++;
-              return { status: 200, raw: "{\"request_id\":\"r", contentType: "application/json", cut: true };
+              return { status: 200, raw: "{\"code\":200,\"data\":{\"id\":\"w", contentType: "application/json", cut: true };
             }
-            if (next === "busy") return { status: 503, body: { detail: "busy" } };
-            if (next.startsWith("cut")) {
-              const raw = next === "cut403Locked" ? "{\"detail\":\"User is locked. Reason: Exhausted bal" : "{\"detail\":\"bu";
-              return { status: Number(next.slice(3, 6)), raw, contentType: "application/json", cut: true };
-            }
-            if (next === "locked") return { status: 403, body: { detail: "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." } };
-            return { status: 404, body: { detail: 'Application "mureka" not found' } };
+            if (next === "busy") return { status: 503, body: { code: 503, message: "busy" } };
+            if (next.startsWith("cut")) return { status: Number(next.slice(3, 6)), raw: "{\"code\":40", contentType: "application/json", cut: true };
+            // wavespeed.ai/docs/error-codes: 1407 insufficient_credits.
+            if (next === "credits") return { status: 400, body: { code: 1407, message: "insufficient credits" } };
+            return { status: 400, body: { code: 400, message: "Model not found." } };
           }
-          const asked = /^\/q\/requests\/([^/]+)(\/status)?$/.exec(path);
+          const asked = /^\/predictions\/([^/]+)\/result$/.exec(path);
           if (asked === null) return undefined;
           const id = asked[1]!;
-          if (asked[2] !== undefined) {
-            const next = draw(falStatus, "completed");
-            if (next === "inProgress") return { status: 202, body: { status: "IN_PROGRESS" } };
-            return { status: 200, body: next === "completed" ? { status: "COMPLETED" } : { status: "COMPLETED", error: "content policy violation" } };
-          }
           if (resultBusy > 0) {
             resultBusy--;
-            return { status: 503, body: { detail: "busy" } };
+            return { status: 503, body: { code: 503, message: "busy" } };
           }
-          const next = draw(falResult, "ok");
+          const next = draw(wsResult, "completed");
           if (next === "busyForAPoll") {
             // Every delivery of this poll's result read answers 503.
             resultBusy = 2;
-            return { status: 503, body: { detail: "busy" } };
+            return { status: 503, body: { code: 503, message: "busy" } };
           }
-          if (next === "refused") return { status: 422, body: { detail: [{ msg: "no media generated", type: "no_media_generated" }] } };
-          if (falKinds.get(id) === "upload") return { status: 200, body: { id: `upload-${id}`, purpose: "reference" } };
-          return { status: 200, body: { audio: { url: next === "dataUri" ? smallDataUri : `https://out.example/${id}.mp3` } } };
+          if (next === "processing") return result(id, "processing");
+          if (next === "failed") return result(id, "failed", [], "boom");
+          if (wsKinds.get(id) === "upload") return result(id, "completed", [{ reference_id: `upload-${id}` }]);
+          return result(id, "completed", [next === "dataUri" ? smallDataUri : `https://out.example/${id}.mp3`]);
         });
         b.answer(({ method, path }): Reply | undefined => {
           if (method === "POST" && path === "/v1/run") {
@@ -694,12 +683,12 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           if (next === "unknown") return { status: 404, body: { error: "task not found" } };
           return { status: 200, body: { id: cost[1], settled: next === "settled", currency: "USD", cost: String(usdOf(cost[1]!)) } };
         });
-        const keys: Record<string, string> = { FAL_API_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
-        const p = createProvider({ config: resellers(s.falFirst, s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+        const keys: Record<string, string> = { WAVESPEED_API_KEY: "ws-key", SANDBASE_API_KEY: "sb-key" };
+        const p = createProvider({ config: resellers(s.wsFirst, s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
         const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
         const reached: Cost[] = [];
         // On the payer's own keys (inner#1953) the run is held to the first upstream the account holds a key for.
-        const held = s.onAccount ? { keys: accountKeys({ fal: "acct-fal", sandbase: "acct-sb" }) } : {};
+        const held = s.onAccount ? { keys: accountKeys({ ws: "acct-ws", sandbase: "acct-sb" }) } : {};
         let answer: MediaAnswer = await r.plan("song", song, DEFAULT, { ...options, ...held });
         let givenUp = false;
         for (let turn = 0; turn < 24 && (answer.state === "send" || answer.state === "running"); turn++) {
@@ -732,7 +721,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           if (cost.state === "missing") missing++;
           else if (cost.state === "pending") {
             identified.push(String(cost.lookup.predictionId));
-            expect(cost.lookup.upstream).toBe(String(cost.lookup.predictionId).startsWith("r") ? "fal" : "sandbase");
+            expect(cost.lookup.upstream).toBe(String(cost.lookup.predictionId).startsWith("w") ? "ws" : "sandbase");
           } else {
             expect(cost.source).toBe("billing");
             const raw = rawCharged(cost, s.fees);
@@ -751,9 +740,9 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
   });
 
   it.each([
-    ["fal", 503, false, true],
-    ["fal", 429, false, true],
-    ["fal", 400, false, false],
+    ["ws", 503, false, true],
+    ["ws", 429, false, true],
+    ["ws", 400, false, false],
     ["sandbase", 503, false, true],
     ["sandbase", 503, true, true],
     ["sandbase", 429, false, true],
@@ -765,9 +754,9 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
   ] as const)("a %s submit answered %i whose body breaks off (id header: %s) is that status, nothing billed; moves on: %s", async (first, status, named, moves) => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const refuse = (): Reply => ({ status, raw: "{\"error\":\"insufficient bal", contentType: "application/json", headers: named ? { "x-task-id": "t1", "x-request-id": "t1" } : undefined, cut: true });
-    (first === "fal" ? a : b).answer(({ method }) => (method === "POST" ? refuse() : undefined));
-    const keys: Record<string, string> = { FAL_API_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
-    const p = createProvider({ config: resellers(first === "fal"), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+    (first === "ws" ? a : b).answer(({ method }) => (method === "POST" ? refuse() : undefined));
+    const keys: Record<string, string> = { WAVESPEED_API_KEY: "ws-key", SANDBASE_API_KEY: "sb-key" };
+    const p = createProvider({ config: resellers(first === "ws"), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
     const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
     const planned = expectState(await r.plan("song", song, DEFAULT, options), "send");
     const answer = await r.send(stored(planned.ticket), live());

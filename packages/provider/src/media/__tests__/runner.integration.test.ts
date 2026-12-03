@@ -84,12 +84,12 @@ function config(): ProviderConfigInput {
     upstreams: {
       ws_a: { kind: "wavespeed", base_url: a.url, key_env: "WS_A_KEY", concurrency: 1 },
       ws_b: { kind: "wavespeed", base_url: b.url, key_env: "WS_B_KEY" },
-      fal_c: { kind: "fal", base_url: b.url, billing_url: `${b.url}/v1`, key_env: "FAL_C_KEY" },
+      sb_c: { kind: "sandbase", base_url: b.url, key_env: "SB_C_KEY" },
     },
     media: {
       models: {
         seedance: { upstreams: seedance() },
-        "fal-only": { upstreams: [{ upstream: "fal_c", weight: 1, model_id: "fal-ai/x", prompt_field: "prompt", params: { duration: { field: "duration" } }, output_field: "video", pricing }] },
+        "off-wavespeed": { upstreams: [{ upstream: "sb_c", weight: 1, model_id: "vendor/x", prompt_field: "prompt", params: { duration: { field: "duration" } }, pricing }] },
         // ws_a takes only 5 s runs now; a run it took before the provider layer may have been 10 s.
         "seedance-limited": { upstreams: seedance().map((b) => (b.upstream === "ws_a" ? { ...b, params: { ...b.params, duration: { field: "duration", supported: [5] } } } : b)) },
         "voice-clone": { upstreams: voiceClone },
@@ -743,8 +743,8 @@ describe("ticketFromLegacy", () => {
   });
 
   it("fails a legacy run of a model with no WaveSpeed binding with a typed reason", async () => {
-    const r = runner({ WS_A_KEY: "key-a", WS_B_KEY: "key-b", FAL_C_KEY: "key-c" });
-    const answer = expectState(await r.ticketFromLegacy("fal-only", video, DEFAULT, options(), { providerTaskId: "p-old" }), "failed");
+    const r = runner({ WS_A_KEY: "key-a", WS_B_KEY: "key-b", SB_C_KEY: "key-c" });
+    const answer = expectState(await r.ticketFromLegacy("off-wavespeed", video, DEFAULT, options(), { providerTaskId: "p-old" }), "failed");
     expect(answer.reason).toBeInstanceOf(NoUpstreamAvailable);
     expect(answer.costs).toEqual([]);
     expect(b.seen).toHaveLength(0);

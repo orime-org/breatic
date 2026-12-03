@@ -4,7 +4,6 @@
 import { describe, expect, it } from "vitest";
 import { bearerHeaders, inlineLimits, limits, outputField, outputUrls, type Reach } from "../adapter.js";
 import { adapterOf } from "../adapters.js";
-import { falAdapter } from "../fal/adapter.js";
 import { openRouterAdapter } from "../openrouter/adapter.js";
 import { sandbaseAdapter } from "../sandbase/adapter.js";
 import { wavespeedAdapter } from "../wavespeed/adapter.js";
@@ -54,7 +53,7 @@ describe("a bearer upstream's headers", () => {
 
 describe("the adapter of an upstream kind", () => {
   it("is the one that speaks to it", () => {
-    expect([adapterOf("wavespeed"), adapterOf("fal"), adapterOf("sandbase"), adapterOf("openrouter")]).toEqual([wavespeedAdapter, falAdapter, sandbaseAdapter, openRouterAdapter]);
+    expect([adapterOf("wavespeed"), adapterOf("sandbase"), adapterOf("openrouter")]).toEqual([wavespeedAdapter, sandbaseAdapter, openRouterAdapter]);
   });
 
   it("OpenRouter has no cached clones to be gone, since it has no clone step", () => {
