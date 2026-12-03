@@ -148,7 +148,7 @@ describe("a ticket on an upstream the deployment no longer offers", () => {
     expect(kept.seen).toHaveLength(0);
   });
 
-  it("fails a running step on poll and on recover, handing back its pending cost", async () => {
+  it("fails a running step on poll, handing back its pending cost, and moves an unanswered send on through recover", async () => {
     gone.answer(() => accepted("p-gone"));
     const before = runner(true);
     const planned = expectState(await before.plan("seedance", run, DEFAULT, options), "send");
@@ -157,8 +157,9 @@ describe("a ticket on an upstream the deployment no longer offers", () => {
     const after = runner(false);
     const pending = [{ state: "pending", lookup: { upstream: "gone", predictionId: "p-gone" } }];
     expect(notOffered(await after.poll(stored(running.ticket), { ...live(), finalAsk: false }))).toEqual(pending);
-    expect(notOffered(await after.recover(stored(planned.ticket), live()))).toEqual([]);
     expect(kept.seen).toHaveLength(0);
+    // No upstream accepted the planned ticket's step that went unanswered: as any recovered send, it goes out again.
+    expect(expectState(await after.recover(stored(planned.ticket), live()), "send").ticket.upstream).toBe("kept");
   });
 
   it("fails a run routed to the account's key on that upstream, without its key reading as missing", async () => {

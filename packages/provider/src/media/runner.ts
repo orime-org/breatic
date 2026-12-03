@@ -793,6 +793,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
   const route = async (model: string, input: MediaInput, chosen: Route, planOptions: PlanOptions, keys: KeySet): Promise<RoutePlan> => {
+    if (chosen.mode === "upstream" && !Object.hasOwn(config.upstreams, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
     const rules = provider.pricingRules(model);
     const { durations } = planOptions;
     // A source sent without a known length is priced as a lower bound, and ranks after every known price.
@@ -892,6 +893,22 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     return ticket;
   };
 
+  /**
+   * The answer for a ticket on an upstream the deployment no longer declares, or undefined when it still does: a run no
+   * upstream has accepted moves on to the next upstream still declared, and any other run fails with what it cost.
+   * @param ticket - The ticket.
+   * @returns The answer, or undefined.
+   */
+  const withdrawn = (ticket: Ticket): MediaAnswer | undefined => {
+    if (Object.hasOwn(config.upstreams, ticket.upstream)) return undefined;
+    const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), { upstream: ticket.upstream, kind: "not_offered" }];
+    const declared = ticket.next.filter((u) => Object.hasOwn(config.upstreams, u));
+    const [to, ...rest] = declared;
+    if (ticket.accepted || to === undefined) return failed(ticket, new NoUpstreamAvailable(ticket.model, reasons));
+    const moved = planned({ ...ticket, version: ticket.version + 1, upstream: to, next: rest, reasons });
+    return waiting(moved, { warnings: [{ code: "upstream_switched", detail: { model: ticket.model, from: ticket.upstream, to, failure: "not_offered" } }] });
+  };
+
   return {
     async plan(model, input, chosen, planOptions) {
       const result = await open(model, input, chosen, planOptions);
@@ -900,6 +917,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
     async send(raw, given) {
       const ticket = read(raw, "send");
+      const left = withdrawn(ticket);
+      if (left !== undefined) return left;
       const bounds: SendOptions & Run = { ...given, keys: mediaKeys(ticket, given.keys) };
       const at = current(ticket);
       // A send ticket comes only from waiting(), which answers send only while a step is left to send.
@@ -978,6 +997,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
     async poll(raw, pollOptions) {
       const ticket = read(raw, "running");
+      const left = withdrawn(ticket);
+      if (left !== undefined) return left;
       const bounds: Run = {
         keys: mediaKeys(ticket, pollOptions.keys),
         ...(pollOptions.finalAsk === true ? {} : { deadlineAt: pollOptions.deadlineAt }),
@@ -1032,6 +1053,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
     async recover(raw, bounds) {
       const ticket = read(raw, "send");
+      const left = withdrawn(ticket);
+      if (left !== undefined) return left;
       mediaKeys(ticket, bounds.keys);
       const at = current(ticket);
       return waiting(ticket, { warnings: [{ code: "potential_duplicate_cost", detail: { model: ticket.model, upstream: ticket.upstream, step: at?.step.kind } }] });
