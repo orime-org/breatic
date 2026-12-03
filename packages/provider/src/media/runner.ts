@@ -881,7 +881,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   });
 
   /**
-   * Read the caller's ticket.
+   * Read the caller's ticket. Upstreams the deployment stopped declaring after the ticket was planned (inner#2312) are
+   * left out of the ones it may move on to.
    * @param raw - The ticket as stored.
    * @param phase - The phase it must be in.
    * @returns The ticket.
@@ -890,7 +891,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   const read = (raw: MediaTicket, phase: Ticket["phase"]): Ticket => {
     const ticket = raw as unknown as Ticket;
     if (ticket.phase !== phase) throw new Error(`The ticket is ${String(ticket.phase)}, not ${phase}`);
-    return ticket;
+    return { ...ticket, next: ticket.next.filter((u) => Object.hasOwn(config.upstreams, u)) };
   };
 
   /**
@@ -902,8 +903,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   const withdrawn = (ticket: Ticket): MediaAnswer | undefined => {
     if (Object.hasOwn(config.upstreams, ticket.upstream)) return undefined;
     const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), { upstream: ticket.upstream, kind: "not_offered" }];
-    const declared = ticket.next.filter((u) => Object.hasOwn(config.upstreams, u));
-    const [to, ...rest] = declared;
+    const [to, ...rest] = ticket.next;
     if (ticket.accepted || to === undefined) return failed(ticket, new NoUpstreamAvailable(ticket.model, reasons));
     const moved = planned({ ...ticket, version: ticket.version + 1, upstream: to, next: rest, reasons });
     return waiting(moved, { warnings: [{ code: "upstream_switched", detail: { model: ticket.model, from: ticket.upstream, to, failure: "not_offered" } }] });
