@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { NoUpstreamAvailable } from "../../errors.js";
+import { NoUpstreamAvailable, SendNotAccepted } from "../../errors.js";
 import { createProvider } from "../../provider.js";
 import type { Route } from "../../routing/route.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner, type MediaTicket, type PlanOptions } from "../runner.js";
@@ -18,14 +18,16 @@ const DEFAULT: Route = { mode: "default" };
 
 let kept: FakeUpstream;
 let gone: FakeUpstream;
+let other: FakeUpstream;
 
 beforeEach(async () => {
   kept = await fakeUpstream();
   gone = await fakeUpstream();
+  other = await fakeUpstream();
 });
 
 afterEach(async () => {
-  await Promise.all([kept.close(), gone.close()]);
+  await Promise.all([kept.close(), gone.close(), other.close()]);
 });
 
 /**
@@ -53,7 +55,10 @@ const clone: Partial<MediaBinding> = {
  * @returns The raw configuration.
  */
 function config(withGone: boolean): ProviderConfigInput {
-  const upstreams: ProviderConfigInput["upstreams"] = { kept: { kind: "wavespeed", base_url: kept.url, key_env: "KEPT_KEY" } };
+  const upstreams: ProviderConfigInput["upstreams"] = {
+    kept: { kind: "wavespeed", base_url: kept.url, key_env: "KEPT_KEY" },
+    other: { kind: "wavespeed", base_url: other.url, key_env: "OTHER_KEY" },
+  };
   if (withGone) upstreams.gone = { kind: "wavespeed", base_url: gone.url, key_env: "GONE_KEY" };
   const pick = (both: MediaBinding[], after: MediaBinding[]): { upstreams: MediaBinding[] } => ({ upstreams: withGone ? both : after });
   return {
@@ -65,6 +70,9 @@ function config(withGone: boolean): ProviderConfigInput {
         // Bound on `gone` alone before, so a ticket planned then has no next upstream.
         solo: pick([bound("gone", 1, video)], [bound("kept", 1, video)]),
         "voice-clone": pick([bound("gone", 1, clone), bound("kept", 2, clone)], [bound("kept", 2, clone)]),
+        // `kept` first, with `gone` behind it, so a move on from `kept` passes `gone` by.
+        ordered: pick([bound("kept", 1, video), bound("gone", 2, video), bound("other", 3, video)], [bound("kept", 1, video), bound("other", 3, video)]),
+        pair: pick([bound("kept", 1, video), bound("gone", 2, video)], [bound("kept", 1, video)]),
       },
     },
   };
@@ -76,7 +84,7 @@ function config(withGone: boolean): ProviderConfigInput {
  * @returns The runner.
  */
 function runner(withGone: boolean): MediaRunner {
-  const keys: Record<string, string> = { KEPT_KEY: "key-kept", GONE_KEY: "key-gone" };
+  const keys: Record<string, string> = { KEPT_KEY: "key-kept", GONE_KEY: "key-gone", OTHER_KEY: "key-other" };
   const provider = createProvider({ config: config(withGone), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
   return createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
 }
@@ -167,6 +175,31 @@ describe("a ticket on an upstream the deployment no longer offers", () => {
   it("fails a run routed to the account's key on that upstream, without its key reading as missing", async () => {
     const answer = await runner(false).plan("seedance", run, { mode: "upstream", upstream: "gone" }, { ...options, keys: accountKeys({ gone: "user-key" }) });
     expect(notOffered(answer)).toEqual([]);
+    expect(gone.seen).toHaveLength(0);
+  });
+});
+
+describe("a ticket on an offered upstream with one no longer offered behind it", () => {
+  it("passes the withdrawn upstream by when the offered one sends the run on", async () => {
+    kept.answer(() => ({ status: 503, body: {} }));
+    other.answer(() => accepted("p-other"));
+    const planned = expectState(await runner(true).plan("ordered", run, DEFAULT, options), "send");
+    expect([planned.ticket.upstream, (planned.ticket as unknown as { next: string[] }).next]).toEqual(["kept", ["gone", "other"]]);
+
+    const after = runner(false);
+    const moved = expectState(await after.send(stored(planned.ticket), live()), "send");
+    expect(moved.ticket.upstream).toBe("other");
+    expectState(await after.send(stored(moved.ticket), live()), "running");
+    expect(submits(other.seen)).toHaveLength(1);
+    expect(gone.seen).toHaveLength(0);
+  });
+
+  it("leaves the run unsent, to be tried again, when only the withdrawn upstream was behind it", async () => {
+    kept.answer(() => ({ status: 503, body: {} }));
+    const planned = expectState(await runner(true).plan("pair", run, DEFAULT, options), "send");
+    expect((planned.ticket as unknown as { next: string[] }).next).toEqual(["gone"]);
+
+    await expect(runner(false).send(stored(planned.ticket), live())).rejects.toBeInstanceOf(SendNotAccepted);
     expect(gone.seen).toHaveLength(0);
   });
 });
