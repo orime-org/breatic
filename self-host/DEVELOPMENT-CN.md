@@ -174,7 +174,7 @@ INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 
 所有模型调用都经过 provider 层：文本模型按权重依次尝试各家上游，媒体模型从算上充值手续费后最便宜的那家开始，没配密钥的那家跳过。每家上游读的环境变量名写在 `config/provider/upstreams.yaml` 的 `key_env`。在 `.env` 中填写自己的 `OPENROUTER_API_KEY`，并确认该账户有可用额度、能访问配置中的模型：文本模型配了厂商自己的密钥就走厂商官方 API，否则走 OpenRouter（`config/provider/llm.yaml`）。不准备使用的 `OPENAI_API_KEY`、`GOOGLE_API_KEY`、`ANTHROPIC_API_KEY`、`DEEPSEEK_API_KEY` 请留空。
 
-OpenRouter 的密钥也能跑绑在 OpenRouter 上的图像、视频、音频和语音模型，其余模型要靠别家上游。这些模型各自的上游列在 `config/provider/media/<类型>.yaml`，至少配上其中一家的密钥，例如 `WAVESPEED_API_KEY`、`FAL_API_KEY` 或 `OPENROUTER_API_KEY`。无论配了什么，模型都会出现在列表里；一家可用上游都没有的模型，发起生成时会被拒绝，并写明缺哪些环境变量。没配的模型不作为本次验收项。
+OpenRouter 的密钥也能跑绑在 OpenRouter 上的图像、视频、音频和语音模型，其余模型要靠别家上游。这些模型各自的上游列在 `config/provider/media/<类型>.yaml`，至少配上其中一家的密钥，例如 `WAVESPEED_API_KEY`、`SANDBASE_API_KEY` 或 `OPENROUTER_API_KEY`。无论配了什么，模型都会出现在列表里；一家可用上游都没有的模型，发起生成时会被拒绝，并写明缺哪些环境变量。没配的模型不作为本次验收项。
 
 Google 登录、真实 SMTP 邮件和 Brave 搜索是独立可选集成，不是启动前置条件。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`COMMERCE_API_URL` 留空、不出售积分或会员（LICENSE 第 10、11 条）。需要这些功能时，再按 `.env.dev` 对应配置段提供凭据；不要通过打开 `CHARGING_ENABLED` 来解决 AI 供应商额度问题。
 
