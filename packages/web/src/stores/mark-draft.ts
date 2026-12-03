@@ -2,13 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A drawing's draft (inner#1303 §6.2, now drawn on media node annotations,
- * inner#2222). The object list is the only copy of what is drawn; the canvas
- * renders from it and writes the user's gestures back. Positions are shares of the source, as a drawing's
- * are, so one list draws the preview at the node's size and the export at the
- * source's. Size is the brush slider's value, taken against the source's
- * shorter side: a stroke is size/400 of it and a text's font size/100 of it
- * (`markStrokePx`, `markFontPx`).
+ * A drawing's draft on a media annotation (inner#2222). The object list is the only copy of what is
+ * drawn; the canvas renders from it and writes the user's gestures back. Positions are shares of the
+ * picture, and size is the brush slider's value taken against the drawn box's shorter side: a stroke is
+ * size/400 of it and a text's font size/100 of it (`markStrokePx`, `markFontPx`).
  */
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -25,7 +22,7 @@ export const MARK_TOOLS: readonly MarkTool[] = ['select', 'arrow', 'rect', 'elli
 /** One drawn object, as an annotation stores it. */
 export type MarkObject = StoredMarkObject;
 
-/** The markup tool's draft. */
+/** A drawing's draft. */
 export interface MarkDraft {
   readonly tool: MarkTool;
   /** The colour a new object takes, and the selected one's when it changes. */
@@ -52,7 +49,7 @@ export interface MarkChannel {
   discardSelection: () => void;
 }
 
-/** The draft the markup tool opens with. */
+/** The draft a drawing opens with. */
 export const EMPTY_MARK: Readonly<MarkDraft> = Object.freeze({
   tool: 'select',
   color: INK[0],
