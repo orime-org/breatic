@@ -13,7 +13,6 @@ import { charge, rate, type Cost, type Payer, type UpstreamCharge } from "@provi
 import { BilledAnswerLost } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, isSuccess, send, type ReadOptions } from "@provider/http/request.js";
-import { buildBody } from "@provider/media/body.js";
 import type { MediaWarning, StepKind } from "@provider/media/runner.js";
 
 /** One upstream as a call reaches it. */
@@ -297,12 +296,3 @@ export function bearerHeaders(reach: Reach): Record<string, string> {
 export function minimaxVoiceGone(message: string): boolean {
   return /Voice ID does not exist/.test(message);
 }
-
-/**
- * MiniMax's clone on a reseller that makes the voice id and answers it. The clone's preview text is
- * not sent: the speak step after it says the run's text.
- */
-export const resellerVoiceClone: StepCodec = {
-  body: (context) => buildBody(context.binding, { params: context.params, prompt: "" }),
-  output: (outputs) => ({ voiceId: outputField(outputs, "custom_voice_id") }),
-};
