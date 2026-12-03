@@ -466,6 +466,16 @@ describe("how a run ends", () => {
     });
   });
 
+  it("names the upstream that ended the run, not a withdrawn one the run moved off (inner#2312)", async () => {
+    const reason = new NoUpstreamAvailable("voice-model", [
+      { upstream: "reseller", kind: "not_offered" },
+      { upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 },
+    ]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: "No upstream can serve voice-model" });
+  });
+
   it("keeps provider's words when an upstream that had its key failed too", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
