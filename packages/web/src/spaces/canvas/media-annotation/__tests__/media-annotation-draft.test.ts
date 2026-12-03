@@ -72,10 +72,14 @@ describe('transitionMediaAnnotationDraft: idle', () => {
     expect(step(IDLE, draw)).toEqual({ state: writing('', { frame: 3.2, marks: [RECT] }), effects: [{ type: 'pause' }] });
   });
 
+  it('starts at the playhead when the user types into an empty box', () => {
+    expect(step(IDLE, { type: 'type', media: MEDIA, time: 3.2, text: 'x' })).toEqual({ state: writing('x'), effects: [{ type: 'pause' }] });
+  });
+
   it.each([
     { type: 'clear_time' },
     { type: 'restore_time', time: 1 },
-    { type: 'type', text: 'x' },
+    { type: 'follow', time: 1, frame: 1 },
     { type: 'send' },
     { type: 'written' },
     { type: 'write_failed', reason: 'full' },
@@ -120,7 +124,27 @@ describe('transitionMediaAnnotationDraft: writing', () => {
   });
 
   it('takes typing', () => {
-    expect(step(writing('a'), { type: 'type', text: 'ab' }).state).toEqual(writing('ab'));
+    expect(step(writing('a'), { type: 'type', media: MEDIA, time: 9, text: 'ab' }).state).toEqual(writing('ab'));
+  });
+
+  it('follows the frame on screen: a point taken from the playhead, and the frame of what is on the picture', () => {
+    expect(step(writing('a'), { type: 'follow', time: 5, frame: 4.98 }).state).toEqual(writing('a', { time: { start: 5, end: 5 } }));
+    expect(step(writing('a', { frame: 3.2, pin: { x: 0, y: 0 } }), { type: 'follow', time: 5, frame: 4.98 }).state)
+      .toEqual(writing('a', { time: { start: 5, end: 5 }, frame: 4.98, pin: { x: 0, y: 0 } }));
+  });
+
+  it('keeps a range and a taken-off time where they are while the frame of what is on the picture follows', () => {
+    const ranged = writing('a', { time: { start: 1, end: 2 }, frame: 1, pin: { x: 0, y: 0 } }, false);
+    expect(step(ranged, { type: 'follow', time: 5, frame: 4.98 }).state).toEqual(writing('a', { time: { start: 1, end: 2 }, frame: 4.98, pin: { x: 0, y: 0 } }, false));
+    expect(step(writing('a', { time: null }), { type: 'follow', time: 5, frame: 4.98 }).state).toEqual(writing('a', { time: null }));
+  });
+
+  it('puts a pin or a drawing made on another frame, and the point taken from the playhead, on that frame', () => {
+    const held = writing('a', { frame: 3.2, pin: { x: 0, y: 0 } });
+    const later = { ...click, time: 6, frame: 5.98 };
+    expect(step(held, later).state).toEqual(writing('a', { time: { start: 6, end: 6 }, frame: 5.98, pin: { x: 0.5, y: 0.25 } }));
+    const ranged = writing('a', { time: { start: 1, end: 2 } }, false);
+    expect(step(ranged, { ...draw, time: 6, frame: 5.98 }).state).toEqual(writing('a', { time: { start: 1, end: 2 }, frame: 5.98, marks: [RECT] }, false));
   });
 
   it('sends the anchor with the picture it was written on', () => {
@@ -165,7 +189,7 @@ describe('transitionMediaAnnotationDraft: sending', () => {
     expect(step(SENDING, { type: 'drop' })).toEqual({ state: IDLE, effects: [] });
   });
 
-  it.each([start, range, click, draw, { type: 'clear_time' }, { type: 'type', text: 'x' }, { type: 'send' }, { type: 'cancel', confirmed: true }] as MediaAnnotationDraftEvent[])(
+  it.each([start, range, click, draw, { type: 'clear_time' }, { type: 'type', media: MEDIA, time: 1, text: 'x' }, { type: 'send' }, { type: 'cancel', confirmed: true }] as MediaAnnotationDraftEvent[])(
     'waits for the result on $type',
     (event) => {
       expect(step(SENDING, event)).toEqual({ state: SENDING, effects: [] });

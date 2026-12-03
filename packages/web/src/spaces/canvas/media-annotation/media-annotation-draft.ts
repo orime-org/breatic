@@ -21,7 +21,7 @@ export type MediaAnnotationDraftState =
     media: string;
     anchor: DraftAnchor;
     text: string;
-    /** Whether its time is the playhead's, which moves with the playhead while nothing is on the picture. */
+    /** Whether its time is a point taken from the playhead, which moves with the frame on screen. */
     timeFromPlayhead: boolean;
   };
 
@@ -35,7 +35,9 @@ export type MediaAnnotationDraftEvent =
   | { type: 'restore_time'; time: number }
   | { type: 'click_frame'; media: string; time: number | null; frame: number | null; point: Point }
   | { type: 'draw'; media: string; time: number | null; frame: number | null; marks: readonly MarkObject[] }
-  | { type: 'type'; text: string }
+  /** The playhead came to rest on another frame. */
+  | { type: 'follow'; time: number | null; frame: number | null }
+  | { type: 'type'; media: string; time: number | null; text: string }
   | { type: 'send' }
   | { type: 'written' }
   | { type: 'write_failed'; reason: string }
@@ -79,6 +81,21 @@ function pointAt(time: number | null): DraftAnchor['time'] {
  */
 function framed(anchor: DraftAnchor): DraftAnchor {
   return anchor.pin === null && anchor.marks.length === 0 ? { ...anchor, frame: null } : anchor;
+}
+
+/**
+ * The anchor on the frame on screen (inner#2222 DD §7.1): a point taken from the playhead moves to it, and so does
+ * what is on the picture, which is stored on the frame it is shown over when the note is sent.
+ * @param anchor - The anchor held.
+ * @param timeFromPlayhead - Whether its time is a point taken from the playhead.
+ * @param time - The playhead's time.
+ * @param frame - The frame on screen, null where frames are not counted.
+ * @returns The anchor on that frame.
+ * @throws {never} Never.
+ */
+function onScreen(anchor: DraftAnchor, timeFromPlayhead: boolean, time: number | null, frame: number | null): DraftAnchor {
+  const pointed = timeFromPlayhead && anchor.time !== null && anchor.time.start === anchor.time.end;
+  return framed({ ...anchor, time: pointed ? pointAt(time) : anchor.time, frame });
 }
 
 /**
@@ -126,6 +143,11 @@ export function transitionMediaAnnotationDraft(state: MediaAnnotationDraftState,
             state: { status: 'writing', media: event.media, anchor: anchorAfter(null, event), text: '', timeFromPlayhead: event.type !== 'set_range' },
             effects: [{ type: 'pause' }],
           };
+        case 'type':
+          return {
+            state: { status: 'writing', media: event.media, anchor: anchorAfter(null, { type: 'start', media: event.media, time: event.time }), text: event.text, timeFromPlayhead: true },
+            effects: [{ type: 'pause' }],
+          };
         default:
           return stay;
       }
@@ -137,7 +159,9 @@ export function transitionMediaAnnotationDraft(state: MediaAnnotationDraftState,
           return { state: { ...state, anchor: anchorAfter(state.anchor, event), timeFromPlayhead: false }, effects: [] };
         case 'click_frame':
         case 'draw':
-          return { state: { ...state, anchor: anchorAfter(state.anchor, event) }, effects: [] };
+          return { state: { ...state, anchor: onScreen(anchorAfter(state.anchor, event), state.timeFromPlayhead, event.time, event.frame) }, effects: [] };
+        case 'follow':
+          return { state: { ...state, anchor: onScreen(state.anchor, state.timeFromPlayhead, event.time, event.frame) }, effects: [] };
         case 'clear_time':
           return { state: { ...state, anchor: { ...state.anchor, time: null } }, effects: [] };
         case 'restore_time':

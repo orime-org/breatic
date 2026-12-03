@@ -11,6 +11,7 @@ import type { ThreadData } from '@blocknote/core/comments';
 
 import { readMediaAnnotationAnchor, type MediaAnnotationAnchor, type MediaAnnotationNodeType } from '@breatic/shared';
 
+import { preparationFailureKey } from '@web/spaces/canvas/video-presentation/VideoPreparationNotice';
 import {
   frameIndexOfMediaTime,
   frameMidpointSeconds,
@@ -125,6 +126,48 @@ export function frameStartOf(seconds: number, grid: BrowserFrameGrid): number {
 export function frameSeek(seconds: number, grid: BrowserFrameGrid, step: -1 | 0 | 1): number {
   const index = Math.min(grid.frameCount - 1, Math.max(0, frameIndexOfMediaTime(seconds, grid) + step));
   return frameMidpointSeconds(index, grid.fps);
+}
+
+/**
+ * Where selecting an annotation puts the playhead (inner#2222 DD §7.2): a range's start, the middle of
+ * the frame a point note's pin or drawing is on, a point's time, or nowhere for a whole-media note.
+ * @param anchor - The annotation's anchor.
+ * @param grid - The selected version's grid, null before it is known or on audio.
+ * @returns The seconds to seek, or undefined.
+ * @throws {never} Never.
+ */
+export function selectionSeek(anchor: MediaAnnotationAnchor, grid: BrowserFrameGrid | null): number | undefined {
+  if (anchor.time !== null && anchor.time.end > anchor.time.start) return anchor.time.start;
+  if (anchor.frame !== null && grid !== null) return frameSeek(anchor.frame, grid, 0);
+  return anchor.time?.start;
+}
+
+/**
+ * The selection the dialog acts on: none once the selected annotation is no longer shown (hidden as resolved,
+ * deleted, or written on another picture), as DD §7.2 has a deleted thread leave nothing selected.
+ * @param shown - The annotations shown.
+ * @param selectedId - The one picked last, or null.
+ * @returns It while shown, else null.
+ * @throws {never} Never.
+ */
+export function shownSelection(shown: readonly ListedMediaAnnotation[], selectedId: string | null): string | null {
+  return selectedId !== null && shown.some((item) => item.id === selectedId) ? selectedId : null;
+}
+
+/**
+ * Why pins and drawings are not ready on a video yet, in the words the video tool panel uses
+ * (`VideoToolPanelContainer.tsx`).
+ * @param state - What is known about the video's presentation.
+ * @param state.readFailed - Whether reading the presentation failed.
+ * @param state.surfaceFailed - Whether the presented version failed to play.
+ * @param state.failure - Why preparing it failed, or null.
+ * @returns The message key.
+ * @throws {never} Never.
+ */
+export function pictureToolBlockedKey(state: { readFailed: boolean; surfaceFailed: boolean; failure: string | null }): string {
+  if (state.readFailed) return 'canvas.miniTool.videoUI.sourceUnavailable';
+  if (state.surfaceFailed) return 'canvas.miniTool.videoUI.mediaError';
+  return state.failure === null ? 'canvas.miniTool.videoUI.preparingVideo' : preparationFailureKey(state.failure);
 }
 
 /** How far one arrow press moves an audio time, in seconds. */

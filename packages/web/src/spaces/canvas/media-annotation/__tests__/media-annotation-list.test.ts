@@ -16,11 +16,15 @@ import {
   showsOnPicture,
   frameStartOf,
   frameSeek,
+  pictureToolBlockedKey,
+  selectionSeek,
+  shownSelection,
   type MediaAnnotationThread,
 } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 
 const V1 = 'https://cdn.example/v1.mp4';
 const V2 = 'https://cdn.example/v2.mp4';
+const NTSC = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
 
 /**
  * A stored thread on a picture.
@@ -118,7 +122,6 @@ describe('showsOnPicture', () => {
 });
 
 describe('frames', () => {
-  const NTSC = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
 
   it('takes the frame a presented time shows, at its start', () => {
     expect(frameStartOf(5 * 1001 / 30000 + 1e-7, NTSC)).toBeCloseTo(5 * 1001 / 30000, 12);
@@ -154,5 +157,41 @@ describe('formatAnnotationTime', () => {
     expect(formatAnnotationTime(3.2)).toBe('0:03.20');
     expect(formatAnnotationTime(61.366)).toBe('1:01.37');
     expect(formatAnnotationTime(-1)).toBe('0:00.00');
+  });
+});
+
+describe('selectionSeek', () => {
+  const at = (anchor: Partial<MediaAnnotationAnchor>): MediaAnnotationAnchor => ({ media: V1, time: null, frame: null, pin: null, marks: [], ...anchor });
+
+  it('goes to the start of a range, whatever frame its pin is on', () => {
+    expect(selectionSeek(at({ time: { start: 2, end: 5 }, frame: 5, pin: { x: 0, y: 0 } }), NTSC)).toBe(2);
+  });
+
+  it('goes to the middle of the frame a point note is drawn on', () => {
+    const frame = 5 * 1001 / 30000;
+    expect(selectionSeek(at({ time: { start: frame, end: frame }, frame, pin: { x: 0, y: 0 } }), NTSC)).toBeCloseTo(5.5 * 1001 / 30000, 12);
+  });
+
+  it('goes to a point with nothing on the picture, and nowhere for a whole-media note', () => {
+    expect(selectionSeek(at({ time: { start: 3, end: 3 } }), null)).toBe(3);
+    expect(selectionSeek(at({}), NTSC)).toBeUndefined();
+  });
+});
+
+describe('shownSelection', () => {
+  it('keeps a selection only while its annotation is shown', () => {
+    const shown = listMediaAnnotations([thread('t1', {}), thread('t2', {})], { kind: 'image', content: V1 });
+    expect(shownSelection(shown, 't2')).toBe('t2');
+    expect(shownSelection(shown, 't9')).toBeNull();
+    expect(shownSelection(shown, null)).toBeNull();
+  });
+});
+
+describe('pictureToolBlockedKey', () => {
+  it('says why pins and drawings are not ready on a video, as the video tool panel does', () => {
+    expect(pictureToolBlockedKey({ readFailed: true, surfaceFailed: false, failure: null })).toBe('canvas.miniTool.videoUI.sourceUnavailable');
+    expect(pictureToolBlockedKey({ readFailed: false, surfaceFailed: true, failure: null })).toBe('canvas.miniTool.videoUI.mediaError');
+    expect(pictureToolBlockedKey({ readFailed: false, surfaceFailed: false, failure: 'too_long' })).toBe('canvas.miniTool.videoUI.tooLongToPrepare');
+    expect(pictureToolBlockedKey({ readFailed: false, surfaceFailed: false, failure: null })).toBe('canvas.miniTool.videoUI.preparingVideo');
   });
 });

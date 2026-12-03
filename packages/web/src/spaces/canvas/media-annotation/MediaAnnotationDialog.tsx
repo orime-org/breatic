@@ -28,7 +28,18 @@ import {
   type MediaAnnotationDraftEvent,
 } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
 import { MediaAnnotationList, timeLabel } from '@web/spaces/canvas/media-annotation/MediaAnnotationList';
-import { frameSeek, frameStartOf, listMediaAnnotations, nudgeStep, openOnly, showsOnPicture, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
+import {
+  frameSeek,
+  frameStartOf,
+  listMediaAnnotations,
+  nudgeStep,
+  openOnly,
+  pictureToolBlockedKey,
+  selectionSeek,
+  showsOnPicture,
+  shownSelection,
+  type ListedMediaAnnotation,
+} from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { MediaAnnotationPicture, type PicturePin, type PictureTool } from '@web/spaces/canvas/media-annotation/MediaAnnotationPicture';
 import { useMediaAnnotationStore } from '@web/spaces/canvas/media-annotation/media-annotation-store';
 import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
@@ -136,7 +147,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const [hideResolved, setHideResolved] = React.useState(false);
   // What the filter shows, on the list, the picture and the strip alike; numbers stay those of the whole list.
   const shown = React.useMemo(() => (hideResolved ? openOnly(listed) : listed), [hideResolved, listed]);
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [picked, setSelectedId] = React.useState<string | null>(null);
+  const selectedId = shownSelection(shown, picked);
   const [tool, setTool] = React.useState<PictureTool>(null);
   const drawing = React.useMemo(() => createMarkStore(), []);
 
@@ -174,8 +186,14 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   // One ref object per element, so the player hook follows an element once it is mounted.
   const plainElement = kind === 'audio' ? audioElement : binding === null ? player?.media() ?? null : null;
   const plainRef = React.useMemo(() => ({ current: plainElement }), [plainElement]);
-  const plain = useMediaPlayer(plainRef, facts.duration);
-  const onVideoBinding = React.useCallback((snapshot: MediaPlayerVideoSnapshot): void => setBinding(snapshot.binding), []);
+  const plain = useMediaPlayer(plainRef, facts.duration || undefined);
+  // A node may carry no duration; the element's own, or the presented grid's, stands in as the node players do.
+  const duration = facts.duration || plain.duration || (grid === null ? 0 : gridSeconds(grid, grid.frameCount));
+  const [surfaceFailed, setSurfaceFailed] = React.useState(false);
+  const onVideoBinding = React.useCallback((snapshot: MediaPlayerVideoSnapshot): void => {
+    setBinding(snapshot.binding);
+    setSurfaceFailed(snapshot.status === 'failed');
+  }, []);
   const transport = React.useMemo((): Transport => {
     if (binding === null) {
       const el = plainRef.current;
@@ -252,7 +270,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
    * @returns The frame's start on a presented video, null otherwise.
    */
   const frameNow = React.useCallback((): number | null => (kind === 'video' && grid !== null ? frameStartOf(liveNow(), grid) : null), [kind, grid, liveNow]);
-  const timeNow = React.useCallback((): number | null => (timed ? Math.min(liveNow(), facts.duration || Number.POSITIVE_INFINITY) : null), [timed, facts.duration, liveNow]);
+  const timeNow = React.useCallback((): number | null => (timed ? Math.min(liveNow(), duration || Number.POSITIVE_INFINITY) : null), [timed, duration, liveNow]);
 
   // A drawing made on the picture becomes the draft's.
   React.useEffect(() => drawing.subscribe((state, before) => {
@@ -268,19 +286,32 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     if (content !== undefined && canWrite) write({ type: 'start', media: content, time: timeNow() });
   }, [content, canWrite, write, timeNow]);
 
+  /**
+   * Put the playhead somewhere at once; on a presented video the frame the seek presents confirms it.
+   * @param seconds - Where to.
+   */
+  const seekTo = React.useCallback((seconds: number): void => {
+    transportRef.current.seek(seconds);
+    if (binding !== null) setVideoTime(grid === null ? seconds : gridSeconds(grid, gridFrameCovering(grid, seconds)));
+  }, [binding, grid]);
+
   const select = React.useCallback((threadId: string): void => {
-    setSelectedId((held) => (held === threadId ? null : threadId));
+    setSelectedId(selectedId === threadId ? null : threadId);
     const item = listed.find((entry) => entry.id === threadId);
     if (item === undefined || !timed) return;
     transportRef.current.pause();
-    // A pin belongs to a frame, and a jump to a frame lands on its middle (frame-grid-time.ts).
-    const frameStart = grid === null ? null : item.anchor.frame;
-    const at = frameStart !== null && grid !== null ? frameSeek(frameStart, grid, 0) : item.anchor.time?.start;
-    if (at === undefined) return;
-    transportRef.current.seek(at);
-    // The playhead goes there at once; the frame the seek presents confirms it.
-    if (kind === 'video') setVideoTime(frameStart ?? at);
-  }, [listed, timed, grid, kind]);
+    const at = selectionSeek(item.anchor, grid);
+    if (at !== undefined) seekTo(at);
+  }, [selectedId, listed, timed, grid, seekTo]);
+  // Playing or moving the playhead lets go of the selection (DD §7.2).
+  const togglePlay = React.useCallback((): void => {
+    setSelectedId(null);
+    transportRef.current.toggle();
+  }, []);
+  const onStripSeek = React.useCallback((seconds: number): void => {
+    setSelectedId(null);
+    seekTo(seconds);
+  }, [seekTo]);
 
   // The playback strip's marks: a point, or a range, for every timed thread.
   const draftRange = draft.status !== 'idle' && draft.anchor.time !== null && draft.anchor.time.end > draft.anchor.time.start ? draft.anchor.time : undefined;
@@ -300,19 +331,17 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       event.preventDefault();
       const step = key === 'arrowleft' ? -1 : 1;
       transport.pause();
+      setSelectedId(null);
       // A presented video steps a frame of its grid. The playhead goes to that frame's start at once, so a key held down
       // steps on from it before the seek's frame is presented.
-      if (binding !== null && grid !== null) {
-        const target = frameSeek(liveNow(), grid, step);
-        transport.seek(target);
-        setVideoTime(gridSeconds(grid, gridFrameCovering(grid, target)));
-      } else transport.seek(Math.max(0, Math.min(facts.duration, transport.playhead + step * nudgeStep(kind === 'video' ? 'video' : 'audio', fps))));
+      if (binding !== null && grid !== null) seekTo(frameSeek(liveNow(), grid, step));
+      else transport.seek(Math.max(0, Math.min(duration, liveNow() + step * nudgeStep(kind === 'video' ? 'video' : 'audio', fps))));
       return;
     }
     if (timed && canWrite && content !== undefined && (key === 'i' || key === 'o') && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
       const held = draftRef.current.status === 'idle' ? null : draftRef.current.anchor.time;
-      const now = transport.playhead;
+      const now = timeNow() ?? 0;
       const start = key === 'i' ? now : Math.min(held?.start ?? now, now);
       const end = key === 'o' ? now : Math.max(held?.end ?? now, now);
       write({ type: 'set_range', media: content, start, end });
@@ -330,21 +359,22 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     }
   };
 
-  // A point taken from the playhead moves with it while nothing is on the picture; one set with I, O or a drag stays.
+  // The draft follows the frame on screen once the playhead comes to rest (DD §7.1): a point taken from the playhead,
+  // and the frame of what is on the picture. A range set with I, O or a drag stays.
   React.useEffect(() => {
-    const held = draftRef.current;
-    if (held.status !== 'writing' || !held.timeFromPlayhead || held.anchor.time === null || held.anchor.time.start !== held.anchor.time.end) return;
-    if (held.anchor.pin !== null || held.anchor.marks.length > 0 || transport.playing) return;
-    if (held.anchor.time.start !== transport.playhead) write({ type: 'restore_time', time: transport.playhead });
-  }, [transport.playhead, transport.playing, write]);
+    if (draftRef.current.status !== 'writing' || transport.playing) return;
+    write({ type: 'follow', time: timeNow(), frame: frameNow() });
+  }, [transport.playhead, transport.playing, write, timeNow, frameNow]);
 
   const onToggleTime = React.useCallback((): void => {
     const held = draftRef.current;
     if (held.status === 'idle') return;
-    write(held.anchor.time === null ? { type: 'restore_time', time: transportRef.current.playhead } : { type: 'clear_time' });
-  }, [write]);
+    write(held.anchor.time === null ? { type: 'restore_time', time: timeNow() ?? 0 } : { type: 'clear_time' });
+  }, [write, timeNow]);
   const onCancel = React.useCallback((): void => write({ type: 'cancel', confirmed: false }), [write]);
-  const onType = React.useCallback((text: string): void => write({ type: 'type', text }), [write]);
+  const onType = React.useCallback((text: string): void => {
+    if (content !== undefined && canWrite) write({ type: 'type', media: content, time: timeNow(), text });
+  }, [content, canWrite, write, timeNow]);
   const onSend = React.useCallback((): void => write({ type: 'send' }), [write]);
 
   /**
@@ -367,7 +397,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
    */
   const pickTool = (picked: 'pin' | 'draw'): void => {
     if (!pictureReady) {
-      toast.warning(t(presentation.failure === null ? 'canvas.miniTool.videoUI.preparingVideo' : 'canvas.miniTool.videoUI.preparationFailed'));
+      toast.warning(t(pictureToolBlockedKey({ readFailed: presentation.query.isError, surfaceFailed, failure: presentation.failure })));
       return;
     }
     setTool((held) => (held === picked ? null : picked));
@@ -382,7 +412,9 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         aria-describedby={undefined}
         onKeyDown={onKeyDown}
         onEscapeKeyDown={(event) => {
-          if (escapeMark(drawing.getState())) event.preventDefault();
+          // Esc in a drawn text, or in a box holding words, closes only that (`MotionFrameCard.tsx` leaveWordsToTheBox).
+          const words = event.target instanceof HTMLTextAreaElement && event.target.value !== '';
+          if (escapeMark(drawing.getState()) || words) event.preventDefault();
         }}
       >
         <DialogHeader className='shrink-0 border-b border-border'>
@@ -406,7 +438,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 {tool === 'draw' ? <div className='max-w-md'><MarkControls store={drawing} /></div> : null}
               </div>
             ) : null}
-            <div className='flex min-h-0 flex-1 items-center justify-center p-4'>
+            <div className='flex min-h-0 flex-1 items-center justify-center p-4 [container-type:size]'>
               <Stage
                 facts={facts}
                 projectId={projectId}
@@ -426,30 +458,27 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 onPlayer={setPlayer}
               />
             </div>
-            {timed && content !== undefined && facts.duration > 0 ? (
+            {timed && content !== undefined && duration > 0 ? (
               <div className='shrink-0 border-t border-border px-4 py-3'>
                 <div className='mb-2 flex items-center gap-2 text-xs tabular-nums text-muted-foreground'>
-                  <Button type='button' variant='ghost' size='icon' data-testid='media-annotation-play' aria-label={t(transport.playing ? 'timeline.pause' : 'timeline.play')} onClick={transport.toggle}>
+                  <Button type='button' variant='ghost' size='icon' data-testid='media-annotation-play' aria-label={t(transport.playing ? 'timeline.pause' : 'timeline.play')} onClick={togglePlay}>
                     {transport.playing ? <Pause className='h-4 w-4' aria-hidden='true' /> : <Play className='h-4 w-4' aria-hidden='true' />}
                   </Button>
                 </div>
                 <PlaybackStrip
                   background={kind === 'video'
-                    ? <FilmStrip src={content} source={presentation.source} duration={facts.duration} aspect={(facts.width ?? 16) / (facts.height ?? 9)} />
-                    : <AudioBandWaveform url={content} duration={facts.duration} sizeBytes={undefined} />}
-                  duration={facts.duration}
+                    ? <FilmStrip src={content} source={presentation.source} duration={duration} aspect={(facts.width ?? 16) / (facts.height ?? 9)} />
+                    : <AudioBandWaveform url={content} duration={duration} sizeBytes={undefined} />}
+                  duration={duration}
                   presentedTime={transport.playhead}
                   liveClock={transport.liveClock}
-                  onSeek={(seconds) => {
-                    transport.seek(seconds);
-                    if (binding !== null) setVideoTime(seconds);
-                  }}
+                  onSeek={onStripSeek}
                   range={draftRange}
                   onRangeChange={canWrite && content !== undefined ? (range) => write({ type: 'set_range', media: content, start: range.start, end: range.end }) : undefined}
                   onDragRange={canWrite ? onDragRange : undefined}
                   rangeStep={nudgeStep(kind === 'video' ? 'video' : 'audio', fps)}
                 >
-                  <TimeMarks listed={shown} labels={labels} duration={facts.duration} selectedId={selectedId} onSelect={select} />
+                  <TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} />
                 </PlaybackStrip>
               </div>
             ) : null}
@@ -562,6 +591,17 @@ interface StageProps {
 }
 
 /**
+ * A box of the picture's shape as large as the stage allows, so the picture fills it and what is laid over it lands
+ * on the picture (`MediaFullscreen.tsx` caps its width by the height the same way).
+ * @param aspect - The picture's width over its height.
+ * @returns The box's style, inside the stage's size container.
+ * @throws {never} Never.
+ */
+function fitted(aspect: number): React.CSSProperties {
+  return { aspectRatio: String(aspect), width: `min(100cqw, calc(100cqh * ${String(aspect)}))` };
+}
+
+/**
  * The picture, the video or the audio's play position, with what is on the picture now laid over it.
  * @param props - The medium, its threads and its player.
  * @returns The stage.
@@ -613,20 +653,20 @@ function Stage(props: StageProps): React.JSX.Element {
   const aspect = facts.width !== undefined && facts.height !== undefined ? facts.width / facts.height : undefined;
   if (facts.kind === 'image') {
     return (
-      <div className='relative max-h-full max-w-full' style={aspect === undefined ? undefined : { aspectRatio: String(aspect), height: '100%' }}>
+      <div className='relative max-h-full max-w-full' style={aspect === undefined ? undefined : fitted(aspect)}>
         <img src={facts.content} alt='' draggable={false} className='h-full w-full object-contain' />
         {overlay}
       </div>
     );
   }
   return (
-    <div className='w-full max-w-5xl'>
+    <div className='w-full max-w-5xl' style={aspect === undefined ? undefined : fitted(aspect)}>
       <PresentedMediaPlayer
         ref={props.onPlayer}
         projectId={props.projectId}
         src={facts.content}
         size={facts.width !== undefined && facts.height !== undefined ? { width: facts.width, height: facts.height } : undefined}
-        duration={facts.duration}
+        duration={facts.duration || undefined}
         onVideoBinding={props.onVideoBinding}
         onPresentedFrame={props.onPresentedFrame}
       >
