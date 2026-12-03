@@ -59,8 +59,24 @@ interface TemplateStyleChoicesProps {
   set: TemplateStyleSet;
   state: StyleWordsState;
   onPick: (template: GenerationTemplate, style?: string) => void;
-  /** The style in effect, marked in the list (inner#2196). */
+  /** The style in effect, marked in the list (inner#2196) and scrolled into the middle of it as it opens. */
   current?: string;
+  /** The element that scrolls the list: a category pick takes it back to the top. */
+  scroller: React.RefObject<HTMLDivElement | null>;
+}
+
+/**
+ * Scrolls a list so one of its rows sits in its middle. Measured as drawn, then divided by how far the list's opening
+ * animation has scaled it, so the scroll is in the list's own pixels.
+ * @param scroller - The element that scrolls the list.
+ * @param row - The row.
+ */
+function centreIn(scroller: HTMLElement, row: HTMLElement): void {
+  const box = scroller.getBoundingClientRect();
+  const scale = scroller.offsetHeight > 0 ? box.height / scroller.offsetHeight : 1;
+  const at = row.getBoundingClientRect();
+  const top = (at.top - box.top) / scale + scroller.scrollTop;
+  scroller.scrollTo({ top: top - (box.height - at.height) / scale / 2 });
 }
 
 /**
@@ -74,6 +90,7 @@ interface TemplateStyleChoicesProps {
  * @param root0.state - Where the style words stand.
  * @param root0.onPick - Applies the template with the picked style.
  * @param root0.current - The style in effect, marked.
+ * @param root0.scroller - The element that scrolls the list.
  * @returns The list.
  */
 export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
@@ -82,9 +99,36 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
   state,
   onPick,
   current,
+  scroller,
 }: TemplateStyleChoicesProps): React.JSX.Element {
   const t = useTranslation();
   const [category, setCategory] = React.useState<string | null>(null);
+  const currentRow = React.useRef<HTMLDivElement>(null);
+  // After commit, not in the layout pass: the scroller is an ancestor, and React attaches an ancestor's ref after
+  // its children's layout effects run. The menu caps its height only once it has measured its room, so the style is
+  // centred the first time the scroller can scroll, and never again: a later resize leaves the user's scroll alone.
+  React.useEffect(() => {
+    const box = scroller.current;
+    const row = currentRow.current;
+    if (state !== 'ready' || box === null || row === null) return undefined;
+    const watch = new ResizeObserver(() => place());
+    /** Centres the style once the scroller can scroll. */
+    function place(): void {
+      if (box === null || row === null || box.scrollHeight <= box.clientHeight) return;
+      watch.disconnect();
+      centreIn(box, row);
+    }
+    watch.observe(box);
+    place();
+    return () => watch.disconnect();
+  }, [state, scroller]);
+  const pickCategory = React.useCallback(
+    (next: string | null): void => {
+      setCategory(next);
+      scroller.current?.scrollTo({ top: 0 });
+    },
+    [scroller],
+  );
   if (state === 'loading') {
     return <p data-testid='generate-template-styles-loading' className='px-2 py-1.5 text-sm text-muted-foreground'>{t('common.loading')}</p>;
   }
@@ -97,15 +141,17 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
       <StyleCategoryButtons
         set={set}
         value={category}
-        onChange={setCategory}
+        onChange={pickCategory}
         testIdPrefix='generate-template-style-category'
-        className='sticky top-0 z-10 bg-popover p-1'
-        buttonClassName='h-7 shrink-0 px-2 text-xs'
+        // Out to the list's edges, so the line under it spans the list and it stays where it rests once scrolled; at
+        // the top of the list it also takes the rows' top padding. Its buttons line up with the thumbnails' left edge.
+        className='sticky top-0 z-10 -mx-1 border-b border-border bg-popover px-2.5 pb-2.5 pt-2 first:-mt-1'
       />
       <div className={set.thumbnails ? 'grid grid-cols-4 gap-1' : undefined}>
         {shown.map((style) => (
           <DropdownMenuItem
             key={style.id}
+            ref={style.id === current ? currentRow : undefined}
             data-testid={`generate-template-style-${style.id}`}
             onSelect={() => onPick(template, style.id)}
             className={cn(set.thumbnails && 'flex-col items-start gap-1 p-1.5', style.id === current && 'bg-accent-strong focus:bg-accent-strong')}
@@ -118,7 +164,7 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
                 className='aspect-[4/3] w-full rounded-content-xs bg-muted object-cover'
               />
             )}
-            <span className={set.thumbnails ? 'text-xs' : undefined}>
+            <span className={set.thumbnails ? 'text-pretty text-xs' : undefined}>
               {keepHyphenatedWordsWhole(t(templateStyleKey(set.id, style.id, 'name')))}
             </span>
           </DropdownMenuItem>
@@ -167,6 +213,7 @@ interface TemplateRowProps {
  */
 function TemplateRow({ testId, title, template, available, styleState, onPick }: TemplateRowProps): React.JSX.Element {
   const t = useTranslation();
+  const scroller = React.useRef<HTMLDivElement>(null);
   const set = templateStylesOf(template);
   const label = (
     <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>
@@ -185,8 +232,8 @@ function TemplateRow({ testId, title, template, available, styleState, onPick }:
         <DropdownMenuSubTrigger data-testid={testId} className='items-start gap-2 [&>svg]:mt-0.5'>
           {label}
         </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className={set.thumbnails ? THUMBNAIL_STYLE_LIST : undefined} collisionPadding={STYLE_LIST_MARGIN}>
-          <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} />
+        <DropdownMenuSubContent className={set.thumbnails ? THUMBNAIL_STYLE_LIST : undefined} collisionPadding={STYLE_LIST_MARGIN} viewportRef={scroller}>
+          <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} scroller={scroller} />
         </DropdownMenuSubContent>
       </DropdownMenuSub>
     );

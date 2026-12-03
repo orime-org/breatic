@@ -155,6 +155,22 @@ describe('TemplateMenu with a styled template', () => {
     expect(screen.getByTestId('generate-template-style-woodcut')).toBeInTheDocument();
   });
 
+  it('scrolls the list back to its top when a category is pressed, so the category shows from its first style', async () => {
+    openStyles(GROUPED);
+    await arrive(true);
+    const viewport = screen.getByTestId('generate-template-style-oil').closest('[data-radix-scroll-area-viewport]') as HTMLElement;
+    const scrollTo = vi.fn();
+    Object.defineProperty(viewport, 'scrollTo', { configurable: true, value: scrollTo });
+    fireEvent.click(screen.getByTestId('generate-template-style-category-print'));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
+  it('balances a style name that wraps, so its last line is not one word', async () => {
+    openStyles(GROUPED);
+    await arrive(true);
+    expect(screen.getByTestId('generate-template-style-oil').querySelector('span')).toHaveClass('text-pretty');
+  });
+
   it('keeps a hyphenated word of a style name on one line', async () => {
     openStyles(GROUPED);
     await arrive(true);

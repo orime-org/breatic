@@ -25,8 +25,6 @@ interface StyleCategoryButtonsProps {
   readonly namesReady?: boolean;
   /** Classes of the row. */
   readonly className?: string;
-  /** Classes of each button. */
-  readonly buttonClassName?: string;
 }
 
 /**
@@ -41,7 +39,6 @@ export const StyleCategoryButtons = React.memo(function StyleCategoryButtons({
   testIdPrefix,
   namesReady = true,
   className,
-  buttonClassName,
 }: StyleCategoryButtonsProps): React.JSX.Element | null {
   const t = useTranslation();
   if (set.categories === undefined) return null;
@@ -55,7 +52,8 @@ export const StyleCategoryButtons = React.memo(function StyleCategoryButtons({
           variant={value === id ? 'default' : 'outline'}
           aria-pressed={value === id}
           data-testid={`${testIdPrefix}-${id ?? 'all'}`}
-          className={buttonClassName}
+          // The picked button keeps the 1px border the others draw, so a pick moves none of them.
+          className={cn('shrink-0 px-2 text-xs', value === id && 'border border-transparent')}
           onClick={() => onChange(id)}
         >
           {id === null ? t('spaces.document.styles.picker.all') : namesReady ? t(`canvas.template.styleSet.${set.id}.category.${id}`) : id}

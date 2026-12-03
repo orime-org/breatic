@@ -99,6 +99,7 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
   const [open, setOpen] = React.useState(false);
   useFollowCanvasViewport(open);
   const button = React.useRef<HTMLButtonElement>(null);
+  const scroller = React.useRef<HTMLDivElement>(null);
   const template = GENERATION_TEMPLATES.find((one) => one.id === record.template);
   const set = template === undefined ? undefined : templateStylesOf(template);
   // Until the style words are in, `t` answers with the key, and the name stays empty (design 4.2).
@@ -158,6 +159,7 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
           align='start'
           avoidCollisions={false}
           collisionPadding={STYLE_LIST_MARGIN}
+          viewportRef={scroller}
           className={set.thumbnails ? THUMBNAIL_STYLE_LIST : 'max-h-96 w-max max-w-72'}
           {...{ [KEEPS_DIALOG_OPEN]: '' }}
           // Focus is put back by the pick or the removal, on what the write leaves.
@@ -167,7 +169,7 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
             {t(`canvas.template.styleRemove.${set.id}`)}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <TemplateStyleChoices template={template} set={set} state={words} onPick={pick} current={record.style} />
+          <TemplateStyleChoices template={template} set={set} state={words} onPick={pick} current={record.style} scroller={scroller} />
         </DropdownMenuContent>
       )}
     </DropdownMenu>

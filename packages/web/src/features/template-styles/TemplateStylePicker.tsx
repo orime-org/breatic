@@ -48,6 +48,11 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
   const { open, onOpenChange, words, added, pending, onPick, onWriteOwn } = props;
   const t = useTranslation();
   const [category, setCategory] = React.useState<string | null>(null);
+  const scroller = React.useRef<HTMLDivElement>(null);
+  const pickCategory = React.useCallback((next: string | null): void => {
+    setCategory(next);
+    scroller.current?.scrollTo({ top: 0 });
+  }, []);
   const shown = stylesInCategory(FILM, category);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -61,12 +66,12 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
         <StyleCategoryButtons
           set={FILM}
           value={category}
-          onChange={setCategory}
+          onChange={pickCategory}
           testIdPrefix='picker-category'
           namesReady={words === 'ready'}
           className='flex-wrap px-4'
         />
-        <ScrollArea className='min-h-0 flex-1'>
+        <ScrollArea className='min-h-0 flex-1' viewportRef={scroller}>
           <DialogBody className='grid grid-cols-3 gap-3'>
             {words === 'failed' ? (
               <p className='col-span-3 py-8 text-center text-sm text-muted-foreground'>{t('spaces.document.styles.failed')}</p>

@@ -40,6 +40,17 @@ describe('StyleCategoryButtons', () => {
     expect(screen.getByTestId('row-print')).toBe(buttons[2]);
   });
 
+  it('gives the picked button the 1px border the others have, so picking one moves none of them', () => {
+    render(<StyleCategoryButtons set={SET} value='print' onChange={() => {}} testIdPrefix='row' />);
+    expect(screen.getByTestId('row-print')).toHaveClass('border', 'border-transparent');
+    expect(screen.getByTestId('row-all')).toHaveClass('border');
+  });
+
+  it('draws every button at one compact size wherever the row is shown', () => {
+    render(<StyleCategoryButtons set={SET} value={null} onChange={() => {}} testIdPrefix='row' />);
+    for (const button of screen.getAllByRole('button')) expect(button).toHaveClass('shrink-0', 'px-2', 'text-xs');
+  });
+
   it('hands the clicked category up, and null for All', () => {
     const onChange = vi.fn();
     render(<StyleCategoryButtons set={SET} value='print' onChange={onChange} testIdPrefix='row' />);
