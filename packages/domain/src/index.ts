@@ -22,6 +22,7 @@
 // designation, and what is left on it.
 export * as creditSourceRepo from "@domain/credit/creditSource.repo.js";
 export * as creditLotService from "@domain/credit/creditLot.service.js";
+export * as creditLotInvalidationService from "@domain/credit/creditLotInvalidation.service.js";
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
 export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";

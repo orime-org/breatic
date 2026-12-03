@@ -42,6 +42,7 @@ import type {
 } from "@breatic/shared";
 import type { AdsConversionJob } from "@core/ads/ads-types.js";
 import type { CreditGrantResult, CreditGrantWrite } from "@core/credit/credit-grant-contract.js";
+import type { CreditLotInvalidationResult, CreditLotInvalidationWrite } from "@core/credit/credit-lot-invalidation-contract.js";
 import type { EnterpriseCreditPurchaseResult, EnterpriseCreditPurchaseWrite } from "@core/credit/enterprise-credit-purchase-contract.js";
 import type { EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@core/auth/enterprise-membership-contract.js";
 import type { AccountManagementWrite, AccountManagementDecision, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
@@ -1277,6 +1278,18 @@ export const creditGrantOperations = pgTable("credit_grant_operations", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+/** Original invalidation decisions retain their keys even for absent logical lots. */
+export const creditLotInvalidationOperations = pgTable("credit_lot_invalidation_operations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  lotId: uuid("lot_id").notNull(),
+  requestedBy: uuid("requested_by").notNull(),
+  requestBody: jsonb("request_body").$type<CreditLotInvalidationWrite>().notNull(),
+  result: jsonb("result").$type<CreditLotInvalidationResult>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 /** Original enterprise purchase decisions retain keys after membership changes. */
 export const enterpriseCreditPurchaseOperations = pgTable("enterprise_credit_purchase_operations", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -1593,7 +1606,7 @@ export const creditLots = pgTable(
       { onDelete: "restrict" },
     ),
     // One of `active` / `depleted` / `refund_pending` / `refunding` /
-    // `refunded`. CHECK in 0061.
+    // `refunded` / `invalidated`. CHECK widened in 0154.
     lifecycle: varchar("lifecycle", { length: 16 }).notNull(),
     refundAttempts: integer("refund_attempts").default(0).notNull(),
     /**

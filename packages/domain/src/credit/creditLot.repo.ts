@@ -290,6 +290,48 @@ export async function lockLiveLot(
   return rows[0] ? toLotEntity(rows[0]) : null;
 }
 
+/** An invalidation decision distinguishes a deleted historical lot from an absent ID. */
+export interface InvalidationLot { lot: CreditLotEntity; deletedAt: Date | null }
+
+/**
+ * Read the lot's current facts without discarding its deletion state.
+ * @param lotId - The original lot identity.
+ * @param tx - The enclosing read transaction, when present.
+ * @returns The lot and deletion fact, or null for an absent ID.
+ * @throws {Error} When the database read fails.
+ */
+export async function readInvalidationLot(lotId: string, tx?: DbTx): Promise<InvalidationLot | null> {
+  const [row] = await (tx ?? db).select().from(creditLots).where(eq(creditLots.id, lotId)).limit(1);
+  return row ? { lot: toLotEntity(row), deletedAt: row.deletedAt } : null;
+}
+
+/**
+ * Lock by immutable identity, then return every fact the decision rechecks.
+ * @param lotId - The original lot identity.
+ * @param tx - The transaction already holding the expected Studio debt lock.
+ * @returns Its current locked facts, or null for an absent ID.
+ * @throws {Error} When the database cannot acquire the row lock.
+ */
+export async function lockInvalidationLot(lotId: string, tx: DbTx): Promise<InvalidationLot | null> {
+  const [row] = await tx.select().from(creditLots).where(eq(creditLots.id, lotId)).for("update");
+  return row ? { lot: toLotEntity(row), deletedAt: row.deletedAt } : null;
+}
+
+/**
+ * Terminate a locked live active or depleted lot without changing its original funding.
+ * @param lotId - The lot whose snapshot the caller checked under its row lock.
+ * @param tx - The transaction retaining the ledger and original operation together.
+ * @returns The updated lot, or null if the allowed transition did not apply.
+ * @throws {Error} When the database write fails.
+ */
+export async function markInvalidated(lotId: string, tx: DbTx): Promise<CreditLotEntity | null> {
+  const [row] = await tx.update(creditLots)
+    .set({ lifecycle: "invalidated", remainingCredits: "0", designatedStudioId: null, updatedAt: sql`now()` })
+    .where(and(eq(creditLots.id, lotId), isNull(creditLots.deletedAt), inArray(creditLots.lifecycle, ["active", "depleted"])))
+    .returning();
+  return row ? toLotEntity(row) : null;
+}
+
 /**
  * The lot a payment opened, read in the caller's transaction.
  * @param paymentId - The payment, which is the lot's source.
