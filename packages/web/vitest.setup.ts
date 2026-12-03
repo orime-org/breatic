@@ -37,7 +37,7 @@ import { canvasGraphs } from '@web/stores/canvas-graph';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { endAllKeptEditors } from '@web/spaces/canvas/kept-editors';
 import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
-import { jsdomPrototypes, takePrototypeBaseline } from '@web/test-utils/prototype-baseline';
+import { jsdomPrototypes, takeBaseline } from '@web/test-utils/prototype-baseline';
 
 // Register every locale we ship, once, so components rendered through
 // `useTranslation` return real strings in tests. Default to English — suites
@@ -167,6 +167,11 @@ afterEach(() => {
   // them hands back jsdom's own, which reads visible.
   delete (document as { visibilityState?: unknown }).visibilityState;
   delete (document as { hidden?: unknown }).hidden;
+  // jsdom has no `execCommand`; a test that gives the document a copy command
+  // would hand it to every later file, where code that copies then succeeds.
+  // The document itself stays out of the prototype baseline because React and
+  // user-event leave markers on it that must outlive a file.
+  delete (document as { execCommand?: unknown }).execCommand;
   // A canvas's render buffer, session and text editors are kept by Space id
   // for as long as the tab is open, so they outlive an unmount the way the
   // online state does: every test renders a fresh canvas, and a later one
@@ -357,13 +362,14 @@ afterAll(() => {
 
 // A file's changes to the DOM prototypes end with the file, the same way: a
 // method one file put on `HTMLElement.prototype` and never took back reached
-// every later file's elements. The baseline is taken once, from the first
+// every later file's elements, and a `URL.createObjectURL` one file replaced
+// answered every later file. The baseline is taken once, from the first
 // file, after the polyfills above; this file runs again for every file while
 // the window stays the same one, so it is kept on the window. `afterAll` hooks
 // run in the reverse of the order they were registered and setup files
 // register first, so this runs after a file's own `afterAll` restores.
 const baselineWindow = window as typeof window & { restorePrototypes?: () => void };
-const restorePrototypes = (baselineWindow.restorePrototypes ??= takePrototypeBaseline(jsdomPrototypes()));
+const restorePrototypes = (baselineWindow.restorePrototypes ??= takeBaseline([...jsdomPrototypes(), URL]));
 afterAll(() => {
   restorePrototypes();
 });

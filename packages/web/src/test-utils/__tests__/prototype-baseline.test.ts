@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { jsdomPrototypes, takePrototypeBaseline } from '@web/test-utils/prototype-baseline';
+import { jsdomPrototypes, takeBaseline } from '@web/test-utils/prototype-baseline';
 
 class Box {
   measure(): number {
@@ -16,9 +16,9 @@ class Box {
   }
 }
 
-describe('takePrototypeBaseline', () => {
+describe('takeBaseline', () => {
   it('puts a replaced method back, deletes an added one and brings back a deleted one', () => {
-    const restore = takePrototypeBaseline([Box.prototype]);
+    const restore = takeBaseline([Box.prototype]);
     const proto = Box.prototype as unknown as Record<string, unknown>;
     const measure = Object.getOwnPropertyDescriptor(Box.prototype, 'measure');
     proto.measure = () => 2;
@@ -32,7 +32,7 @@ describe('takePrototypeBaseline', () => {
   });
 
   it('puts an inherited method back to being inherited', () => {
-    const restore = takePrototypeBaseline([HTMLElement.prototype]);
+    const restore = takeBaseline([HTMLElement.prototype]);
     HTMLElement.prototype.scrollIntoView = () => {};
     restore();
     expect(Object.hasOwn(HTMLElement.prototype, 'scrollIntoView')).toBe(false);
@@ -45,5 +45,46 @@ describe('jsdomPrototypes', () => {
     const covered = (proto: object): boolean => protos.includes(proto);
     expect([Element, HTMLElement, HTMLMediaElement, Range, Selection, Storage].map((type) => covered(type.prototype))).toEqual([true, true, true, true, true, true]);
     expect([Object, Function].map((type) => covered(type.prototype))).toEqual([false, false]);
+  });
+
+  it('leaves out an interface with no prototype object', () => {
+    expect(typeof (NodeFilter as unknown as { prototype?: unknown }).prototype).not.toBe('object');
+    expect(jsdomPrototypes().every((proto) => typeof proto === 'object')).toBe(true);
+  });
+
+  it('throws outside the jsdom environment', () => {
+    const global = globalThis as { jsdom?: unknown };
+    const jsdom = global.jsdom;
+    global.jsdom = undefined;
+    try {
+      expect(() => jsdomPrototypes()).toThrow('no jsdom environment');
+    } finally {
+      global.jsdom = jsdom;
+    }
+  });
+});
+
+// Whether vitest.setup.ts registers the restore after every file can only be
+// seen across two files; these cases check what it restores and the reset it
+// runs after every test.
+describe('the baseline vitest.setup.ts keeps', () => {
+  it('puts back the DOM prototypes and the methods of URL itself', () => {
+    const restore = (window as { restorePrototypes?: () => void }).restorePrototypes;
+    expect(restore).toBeTypeOf('function');
+    const createObjectURL = URL.createObjectURL;
+    (HTMLElement.prototype as unknown as Record<string, unknown>).leftOver = 1;
+    URL.createObjectURL = (): string => 'blob:left-over';
+    restore!();
+    expect(Object.hasOwn(HTMLElement.prototype, 'leftOver')).toBe(false);
+    expect(URL.createObjectURL).toBe(createObjectURL);
+  });
+
+  it('lets a test give the document a copy command', () => {
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => true });
+    expect(Object.hasOwn(document, 'execCommand')).toBe(true);
+  });
+
+  it('takes the copy command away after that test', () => {
+    expect(Object.hasOwn(document, 'execCommand')).toBe(false);
   });
 });
