@@ -82,7 +82,9 @@ sse_heartbeat_interval_ms: 5000
 running_poll_interval_ms: 5000
 
 # How many messages one conversation may hold waiting for the Agent to read
-# them while a turn runs; the next send past this is refused.
+# them while a turn runs; the next send past this is refused. A message a turn
+# took but its stored reply did not record goes back to the head of the queue
+# even past this, since it was already accepted.
 chat_queue_max: 10
 
 # How long a conversation remembers the ids of messages it queued, in

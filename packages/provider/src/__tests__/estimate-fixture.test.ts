@@ -19,7 +19,7 @@ const fixture = JSON.parse(readFileSync(resolve(__dirname, "../../test/fixtures/
 const provider = createProvider({ config: shipped(), keyOf: (name) => (name === "WAVESPEED_API_KEY" ? "k" : undefined), llmMaxRetries: 0, cleanText: (t) => t });
 
 describe("the estimate fixture prices every extra step with its param present", () => {
-  it("has a case with each priced step's param filled, and two or more items for a per-item step", () => {
+  it("has a case with each priced step's param filled", () => {
     const unsampled: string[] = [];
     for (const [model, { upstreams }] of Object.entries(shipped().media.models)) {
       for (const step of upstreams.find((b) => b.upstream === "wavespeed")?.extra_steps ?? []) {
@@ -30,7 +30,6 @@ describe("the estimate fixture prices every extra step with its param present", 
         const filled = fixture.cases.some((c) => {
           if (c.model !== model) return false;
           const value = c.input.params[name];
-          if (step.per_item === true) return Array.isArray(value) && value.length >= 2;
           // A switch turned off asks for no step, so it samples nothing (inner#1692).
           return value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && value.length === 0);
         });

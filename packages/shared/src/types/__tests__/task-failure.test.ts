@@ -217,10 +217,10 @@ describe("a model run refused here (#1521)", () => {
   });
 
   it("keeps the model's name and the variables a deployment is missing", () => {
-    expect(readTaskFailure(encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "FAL_KEY"] }))).toEqual({
+    expect(readTaskFailure(encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "FAL_API_KEY"] }))).toEqual({
       reason: "model_not_configured",
       model: "Voice Model",
-      envVars: ["WAVESPEED_API_KEY", "FAL_KEY"],
+      envVars: ["WAVESPEED_API_KEY", "FAL_API_KEY"],
     });
   });
 

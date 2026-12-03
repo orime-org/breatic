@@ -367,7 +367,7 @@ describe("a ref to material a slot takes through fills (inner#1315)", () => {
       type: "video",
       name: "Clip",
       mode: "i2v",
-      model: "kling-video-o3-4k-image-to-video",
+      model: "seedance-2.5-image-to-video",
       fills: { image: [0] },
       prompt: [{ text: "Animate " }, { ref: 0 }],
     };

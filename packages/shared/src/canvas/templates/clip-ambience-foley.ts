@@ -8,7 +8,7 @@ export const CLIP_AMBIENCE_FOLEY: GenerationTemplate = {
   id: "clip-ambience-foley",
   anchor: "result",
   nodes: [
-    { key: "result", role: "generate", type: "video", mode: "t2v", model: "kling-v3.0-4k-text-to-video", params: { aspect_ratio: "16:9", duration: 5, generate_audio: false } },
+    { key: "result", role: "generate", type: "video", mode: "t2v", model: "seedance-2.5-text-to-video", params: { aspect_ratio: "16:9", duration: 5, generate_audio: false } },
     { key: "foley", role: "generate", type: "audio", mode: "sfx", model: "hunyuan-video-foley", params: {} },
   ],
   edges: [

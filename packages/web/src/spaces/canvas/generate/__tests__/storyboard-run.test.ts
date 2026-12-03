@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a node's shots add to a run on Multi-shot: Kling's go out in their own
- * field, another model's are written into the prompt.
+ * What a node's shots add to a run on Multi-shot: they are written into the
+ * prompt.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -12,19 +12,6 @@ import { storyboardSpec, type ParamDescriptor } from '@breatic/shared';
 
 import { storyboardRun } from '@web/spaces/canvas/generate/storyboard-run';
 
-const KLING: Record<string, ParamDescriptor> = {
-  duration: { description: '', default: 5, values: [3, 5, 10], fill: 'panel' },
-  multi_prompt: {
-    description: '',
-    default: null,
-    type: 'items',
-    max_items: 6,
-    modes: ['t2v'],
-    fill: 'storyboard',
-    fields: { prompt: { type: 'text', max_chars: 512 }, duration: { values: [1, 2, 3, 4, 5] } },
-  },
-  shot_type: { description: '', default: null, values: ['customize'], modes: ['t2v'], fill: 'storyboard' },
-};
 const WAN: Record<string, ParamDescriptor> = {
   duration: { description: '', default: 5, min: 2, max: 30, fill: 'panel' },
   shots: {
@@ -64,31 +51,15 @@ const GATE = {
 describe('the shots part of a run', () => {
   it('adds nothing and keeps the main prompt off Multi-shot', () => {
     expect(storyboardRun(undefined, SHOTS, 5, [], {})).toEqual({
-      sendsPrompt: true,
       writtenPrompt: undefined,
-      params: {},
       gate: undefined,
     });
   });
 
-  it('sends Kling every shot in its own field in place of the prompt, and hands the gate the same shots', () => {
-    expect(storyboardRun(storyboardSpec(KLING, 't2v'), SHOTS, 5, [], {})).toEqual({
-      sendsPrompt: false,
-      writtenPrompt: undefined,
-      params: {
-        shot_type: 'customize',
-        multi_prompt: [{ prompt: 'a paper boat', duration: 2 }, { prompt: 'the pond', duration: 3 }],
-      },
-      gate: { ...GATE, maxChars: 512 },
-    });
-  });
-
-  it('writes the shots into the prompt for a model with no field for them', () => {
+  it('writes the shots into the prompt in place of the main one, and hands the gate the same shots', () => {
     expect(storyboardRun(storyboardSpec(WAN, 't2v'), SHOTS, 5, [], {})).toEqual({
-      sendsPrompt: false,
       writtenPrompt: 'Shot 1 [0-2s]: a paper boat\nShot 2 [2-5s]: the pond',
-      params: {},
-      gate: { ...GATE, maxChars: undefined },
+      gate: GATE,
     });
   });
 });

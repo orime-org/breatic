@@ -189,14 +189,15 @@ describe("redactText", () => {
       let best = Infinity;
       for (let run = 0; run < 3; run++) {
         const started = performance.now();
-        redactText("eyJ-".repeat(12_500 * times));
-        redactText("-----BEGIN PRIVATE KEY-----".repeat(2_000 * times));
+        redactText("eyJ-".repeat(6_250 * times));
+        redactText("-----BEGIN PRIVATE KEY-----".repeat(1_000 * times));
         best = Math.min(best, performance.now() - started);
       }
       return best;
     };
-    // Four times the text costs about four times the time; a quadratic scan would cost sixteen.
-    expect(fastest(4)).toBeLessThan(fastest(1) * 8);
+    // Sixteen times the text measured about 26 times the time, and a quadratic scan about 270. The bound sits about
+    // three times from each, so a busy runner's noise crosses neither.
+    expect(fastest(16)).toBeLessThan(fastest(1) * 80);
   });
 
   it("keeps the lines after a credential header whose value is empty", () => {

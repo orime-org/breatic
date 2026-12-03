@@ -2,22 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
-import type * as React from 'react';
-
-// Pass the tooltip primitives through: real Radix Tooltip throws without the
-// app-level provider, and this trigger is both a TooltipTrigger and a
-// PopoverTrigger.
-vi.mock('@web/components/ui/tooltip', () => ({
-  Tooltip: ({ children }: { children?: React.ReactNode }) => children,
-  TooltipTrigger: ({ children }: { children?: React.ReactNode }) => children,
-  TooltipContent: () => null,
-  TooltipProvider: ({ children }: { children?: React.ReactNode }) => children,
-}));
 
 import { AudioSettingsPicker } from '@web/spaces/canvas/generate/AudioSettingsPicker';
+import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { speakerColour } from '@web/spaces/canvas/generate/dialogue-line';
 import { resolveParamsForModel } from '@web/spaces/canvas/generate/model-params';
 import { initialVoiceListState } from '@web/spaces/canvas/generate/voice-list-state';
@@ -100,6 +90,17 @@ function open(
   );
   fireEvent.click(screen.getByTestId('generate-audio-settings-trigger'));
 }
+
+describe('AudioSettingsPicker — the pill', () => {
+  it('reads the whole summary on hover, where the pill cuts it short', async () => {
+    render(<AudioSettingsPicker mode='tts' model={ELEVENLABS} value={resolveParamsForModel(ELEVENLABS, { stability: 0.5, similarity: 0.75 })} onChange={() => {}} voice={NO_VOICE} />);
+    const trigger = screen.getByTestId('generate-audio-settings-trigger');
+    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
+    const summary = trigger.querySelector('span.truncate')?.textContent ?? '';
+    expect(summary).not.toBe('');
+    expect((await screen.findByRole('tooltip')).textContent).toBe(summary);
+  });
+});
 
 describe('AudioSettingsPicker — the speaking params the active model declares', () => {
   it('offers stability as a slider carrying the model\'s own bounds', () => {

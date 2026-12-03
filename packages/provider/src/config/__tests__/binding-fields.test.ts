@@ -8,7 +8,7 @@ const pricing = { kind: "formula", base_price: 100000, formula: "", discount_rat
 
 const upstreams = {
   wavespeed: { kind: "wavespeed", base_url: "https://api.wavespeed.ai/api/v3", key_env: "WAVESPEED_API_KEY" },
-  fal: { kind: "fal", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_KEY" },
+  fal: { kind: "fal", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_API_KEY" },
   sandbase: { kind: "sandbase", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY" },
   openrouter: { kind: "openrouter", base_url: "https://openrouter.ai/api/v1", key_env: "OPENROUTER_API_KEY" },
 };
@@ -108,8 +108,8 @@ describe("reseller bindings load", () => {
     ]);
   });
 
-  it("still loads two params that write one field, as the kling shot_type and auto_shots bindings do", () => {
-    expect(loadProblems([bind("wavespeed", 1, { params: { shot_type: { field: "shot_type" }, auto_shots: { field: "shot_type", values: { true: "intelligence" }, absent_value: false } } })])).toEqual([]);
+  it("loads two params that write one field", () => {
+    expect(loadProblems([bind("wavespeed", 1, { params: { mode: { field: "mode" }, auto_mode: { field: "mode", values: { true: "auto" }, absent_value: false } } })])).toEqual([]);
   });
 
   it("refuses a pricing formula that reads a dotted field", () => {
@@ -211,9 +211,9 @@ describe("reseller bindings against the catalog", () => {
 
 describe("extra steps against the upstream's adapter", () => {
   it("refuses an extra step kind the upstream's adapter does not speak, naming model, upstream and kind", () => {
-    const step = (kind: string): Record<string, unknown> => ({ extra_steps: [{ kind, endpoint: "e", at: "before", for_param: "p" }] });
-    expect(loadProblems([bind("fal", 2, step("element"))])).toEqual([expect.stringMatching(/m.*fal.*element/)]);
+    const step = (kind: string, at = "before"): Record<string, unknown> => ({ extra_steps: [{ kind, endpoint: "e", at, for_param: "p" }] });
+    expect(loadProblems([bind("fal", 2, step("rig", "after"))])).toEqual([expect.stringMatching(/m.*fal.*rig/)]);
     expect(loadProblems([bind("sandbase", 3, step("upload_reference"))])).toEqual([expect.stringMatching(/m.*sandbase.*upload_reference/)]);
-    expect(loadProblems([bind("fal", 2, step("upload_reference")), bind("wavespeed", 1, step("element")), bind("sandbase", 3, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
+    expect(loadProblems([bind("fal", 2, step("upload_reference")), bind("wavespeed", 1, step("rig", "after")), bind("sandbase", 3, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
   });
 });

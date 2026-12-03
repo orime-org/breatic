@@ -120,7 +120,15 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, recordAttemptError: h.recordAttemptError, mergeResult: vi.fn() },
+  taskRepo: {
+    clearSending: vi.fn(),
+    updateCostWait: h.updateCostWait,
+    recordAttemptError: h.recordAttemptError,
+    mergeResult: vi.fn(),
+    // The row keeps no result here, so it always still holds the handover this pickup wrote.
+    promotePendingRun: vi.fn(async () => true),
+    holdsPendingRun: vi.fn(async () => true),
+  },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   // No source is a stored long media file here.
@@ -309,7 +317,7 @@ describe("a model generation on an account's key", () => {
   });
 });
 
-// inner#2160 design 4.1: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
+// inner#2160: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
 describe("a model run waiting on its synchronous send's provider-sync job", () => {
   it("hands the run its tasks job and lock token", async () => {
     h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [], servedBy: "openrouter", passedOverCosts: [] });
@@ -317,7 +325,7 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
 
     await runTask(job, "lock-token");
 
-    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ sync: { job, token: "lock-token" } }));
+    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ sync: { job, token: "lock-token", resends: 0 } }));
   });
 
   it("lets BullMQ's wait for children through untouched: nothing is failed, logged as failed or delayed", async () => {
@@ -332,7 +340,7 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
   });
 });
 
-// inner#2072 design 4.13: one call point judges a failure of the payer's own key for every lane. A reading or a
+// inner#2072: one call point judges a failure of the payer's own key for every lane. A reading or a
 // transcription relies only on the transport's own sends and settles at once whatever the failure; a generation and
 // a model mini-tool keep main's `keyFailure.lasting`, a passing one (a 429, a 5xx, the upstream unreachable) going
 // back to the queue on the same key (inner#2177).

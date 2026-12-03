@@ -72,23 +72,30 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string; open
   // fal's minimax/h3 takes 5-15 s, renders 480P/768P natively and expands the prompt: MiniMax-H3-Max, not MiniMax-H3 (inner#1859).
   "minimax-h3-text-to-video": { sandbase: "minimax/h3/text-to-video" },
   // WaveSpeed defaults cfg_scale to 0.5; SandBase has no such field and Kling's docs state none (inner#1859).
-  "kling-v3.0-4k-text-to-video": { fal: "fal-ai/kling-video/v3/4k/text-to-video" },
+  // WaveSpeed only: Kling 4.0 is added on WaveSpeed alone (inner#2037).
+  "kling-v4.0-text-to-video": {},
+  // Seedance 2.0 Fast on OpenRouter as well, and Seedance 2.5 Flash on fal and OpenRouter (inner#2037).
+  "seedance-2.0-fast-text-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
+  "seedance-2.5-flash-text-to-video": { fal: "bytedance/seedance-2.5/flash/text-to-video", openrouter: "bytedance/seedance-2.5-flash" },
   "gemini-omni-1.1-flash-image-to-video": { fal: "google/gemini-omni-flash/v1.1/image-to-video", sandbase: "google/gemini-omni-flash/1.1/image-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "minimax-h3-image-to-video": { sandbase: "minimax/h3/image-to-video" },
   "wan-3.0-image-to-video": { fal: "alibaba/wan-3.0/image-to-video" },
   "seedance-2.5-image-to-video": { fal: "bytedance/seedance-2.5/us/image-to-video", sandbase: "bytedance/seedance/2.5/image-to-video", openrouter: "bytedance/seedance-2.5" },
-  "kling-video-o3-4k-image-to-video": { fal: "fal-ai/kling-video/o3/4k/image-to-video", sandbase: "kwaivgi/kling-video/o3/4k/image-to-video" },
+  "seedance-2.0-fast-image-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
+  "seedance-2.5-flash-image-to-video": { fal: "bytedance/seedance-2.5/flash/image-to-video", openrouter: "bytedance/seedance-2.5-flash" },
+  "kling-v4.0-image-to-video": {},
   "wan-2.2-animate-2": {},
   "dreamactor-v2": { fal: "fal-ai/bytedance/dreamactor/v2", sandbase: "bytedance/dreamactor/2.0" },
   "minimax-h3-reference-to-video": { sandbase: "minimax/h3/reference-to-video" },
   "gemini-omni-1.1-flash-reference-to-video": { fal: "google/gemini-omni-flash/v1.1/reference-to-video", sandbase: "google/gemini-omni-flash/1.1/reference-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "wan-3.0-reference-to-video": { fal: "alibaba/wan-3.0/reference-to-video" },
   "happyhorse-1.1-reference-to-video": { fal: "alibaba/happy-horse/v1.1/reference-to-video", sandbase: "alibaba/happy-horse/1.1/reference-to-video", openrouter: "alibaba/happyhorse-1.1" },
+  "kling-v4.0-reference-to-video": {},
   "flux-3-start-end-to-video": { fal: "blackforestlabs/flux-3/first-last-frame-to-video", openrouter: "black-forest-labs/flux-3-video" },
   // WaveSpeed returns the source joined to the new segment; fal and SandBase document only the new clip (inner#1859).
   "seedance-2.5-video-extend": {},
   "wan-3.0-video-edit": {},
-  "kling-v3-pro-motion": { fal: "fal-ai/kling-video/v3/pro/motion-control", sandbase: "kwaivgi/kling-video/v3/pro/motion-control" },
+  "seedance-2.5-flash-motion-control": {},
   "omnihuman-1.5": { fal: "fal-ai/bytedance/omnihuman/v1.5", sandbase: "bytedance/omnihuman/1.5" },
   "seedance-2.5-talking-avatar": {},
   "sync-lipsync-3": { fal: "fal-ai/sync-lipsync/v3", sandbase: "sync/lipsync/3.0/video-to-video" },
@@ -166,7 +173,7 @@ describe("a run as the application resolves it", () => {
 
 describe("the reseller upstreams", () => {
   it("declares fal and SandBase", () => {
-    expect(config.upstreams.fal).toEqual({ kind: "fal", display_name: "fal", key_url: "https://fal.ai/dashboard/keys", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_KEY", concurrency: 10 });
+    expect(config.upstreams.fal).toEqual({ kind: "fal", display_name: "fal", key_url: "https://fal.ai/dashboard/keys", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_API_KEY", concurrency: 10 });
     expect(config.upstreams.sandbase).toEqual({ kind: "sandbase", display_name: "SandBase", key_url: "https://www.sandbase.ai/console/keys", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY", concurrency: 10, empty_output_wait_ms: 600_000 });
   });
 
@@ -210,11 +217,6 @@ describe("the reseller bindings that serve only part of a model, or always send 
     expect(bindingOf("minimax-speech-2.8-hd", "fal")?.fixed).toMatchObject({ "normalization_setting.enabled": false });
   });
 
-  it.each([null, ""])("sends fal Kling 3.0 4K an empty negative prompt when the run's is %j, as WaveSpeed applies none", (value) => {
-    const fal = bindingOf("kling-v3.0-4k-text-to-video", "fal")!;
-    expect(buildBody(fal, { prompt: "a fox", params: { negative_prompt: value } }).negative_prompt).toBe("");
-  });
-
   it("returns a seedream-v4.5 edit on SandBase as JPEG, as WaveSpeed does", () => {
     expect(bindingOf("seedream-v4.5-edit", "sandbase")?.fixed).toMatchObject({ output_format: "jpeg" });
   });
@@ -229,13 +231,6 @@ describe("the reseller bindings that serve only part of a model, or always send 
 
   it("loops a short video under the audio on fal, as WaveSpeed does", () => {
     expect(bindingOf("sync-react-1", "fal")?.fixed).toMatchObject({ lipsync_mode: "loop" });
-  });
-
-  it.each(["kling-video-o3-4k-image-to-video"])("serves %s on SandBase only as a single shot", (model) => {
-    const sandbase = bindingOf(model, "sandbase");
-    expect(sandbase?.drops?.multi_prompt).toEqual([]);
-    expect(sandbase?.params?.multi_prompt).toBeUndefined();
-    expect((sandbase?.rejects ?? []).filter((r) => r.when.includes("multi_prompt"))).toEqual([]);
   });
 
   it.each(["gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit"])("serves %s on fal only at 1k 1:1, the one preset as large as WaveSpeed's 1k", (model) => {
@@ -486,12 +481,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-text-to-video", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
     ["seedance-2.5-image-to-video", "sandbase", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
     ["seedance-2.5-image-to-video", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
-    ["kling-v3.0-4k-text-to-video", "fal", { prompt: "x".repeat(2501) }, { prompt: "x".repeat(2500) }, "maxLength 2500"],
-    ["kling-v3.0-4k-text-to-video", "fal", { prompt: "a fox", params: { duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, { params: { duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, "but not both"],
-    ["kling-v3.0-4k-text-to-video", "fal", { prompt: "a fox", params: { negative_prompt: "x".repeat(2501) } }, { prompt: "a fox", params: { negative_prompt: "x".repeat(2500) } }, "negative_prompt maxLength 2500"],
-    ["kling-video-o3-4k-image-to-video", "fal", { prompt: "x".repeat(2501), params: { image: URL_A } }, { prompt: "x".repeat(2500), params: { image: URL_A } }, "maxLength 2500"],
-    ["kling-video-o3-4k-image-to-video", "fal", { prompt: "a fox", params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, { params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, "but not both"],
-    ["kling-video-o3-4k-image-to-video", "sandbase", { prompt: "x".repeat(2501), params: { image: URL_A } }, { prompt: "x".repeat(2500), params: { image: URL_A } }, "maxLength 2500"],
     ["minimax-h3-reference-to-video", "sandbase", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "at least one reference image or video"],
     ["happyhorse-1.1-reference-to-video", "fal", { prompt: "x".repeat(2501), params: { images: [URL_A] } }, { prompt: "x".repeat(2500), params: { images: [URL_A] } }, "Max 2500"],
     ["happyhorse-1.1-reference-to-video", "sandbase", { prompt: "x".repeat(2501), params: { images: [URL_A] } }, { prompt: "x".repeat(2500), params: { images: [URL_A] } }, "Max 2500"],
@@ -543,9 +532,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 8] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "15 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [0.5] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1] } }, "[1, 15]"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [16] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [15] } }, "15 seconds"],
-    ["kling-v3-pro-motion", { prompt: "dance", params: { image: URL_A, video: URL_A }, durations: { video: [2.9] } }, { prompt: "dance", params: { image: URL_A, video: URL_A }, durations: { video: [3] } }, "3 seconds"],
-    ["kling-v3.0-4k-text-to-video", { prompt: "x".repeat(3073), params: { duration: 5 } }, { prompt: "x".repeat(3072), params: { duration: 5 } }, "3072"],
-    ["kling-video-o3-4k-image-to-video", { prompt: "x".repeat(3073), params: { duration: 5, image: URL_A } }, { prompt: "x".repeat(3072), params: { duration: 5, image: URL_A } }, "3072"],
     ["recraft-v4.1-pro-text-to-vector", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
@@ -597,8 +583,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "[4, 30]"],
     ["seedance-2.5-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "[4, 30]"],
     ["minimax-h3-text-to-video", { prompt: "x".repeat(7001) }, { prompt: "x".repeat(7000) }, "7000"],
-    ["kling-v3.0-4k-text-to-video", { params: { duration: 10, multi_prompt: [{ prompt: "a", duration: 5 }, { prompt: "b", duration: 4 }] } }, { params: { duration: 10, multi_prompt: [{ prompt: "a", duration: 5 }, { prompt: "b", duration: 5 }] } }, "equal the total"],
-    ["kling-v3.0-4k-text-to-video", { params: { duration: 5, multi_prompt: [{ prompt: "x".repeat(513), duration: 5 }] } }, { params: { duration: 5, multi_prompt: [{ prompt: "x".repeat(512), duration: 5 }] } }, "max 512"],
     ["minimax-h3-image-to-video", { prompt: "x".repeat(7001), params: { image: URL_A } }, { prompt: "x".repeat(7000), params: { image: URL_A } }, "7000"],
     ["wan-3.0-image-to-video", { prompt: "x".repeat(20001), params: { image: URL_A } }, { prompt: "x".repeat(20000), params: { image: URL_A } }, "20,000"],
     ["wan-3.0-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "[2, 30]"],
@@ -607,8 +591,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "[4, 30]"],
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 3 } }, { prompt: "a fox", params: { image: URL_A, duration: 4 } }, "[4, 30]"],
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "integer"],
-    ["kling-video-o3-4k-image-to-video", { params: { image: URL_A, duration: 10, multi_prompt: [{ prompt: "a", duration: 5 }, { prompt: "b", duration: 4 }] } }, { params: { image: URL_A, duration: 10, multi_prompt: [{ prompt: "a", duration: 5 }, { prompt: "b", duration: 5 }] } }, "equal the total"],
-    ["kling-video-o3-4k-image-to-video", { params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "x".repeat(513), duration: 5 }] } }, { params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "x".repeat(512), duration: 5 }] } }, "max 512"],
     ["minimax-h3-reference-to-video", { prompt: "x".repeat(7001), params: { images: [URL_A] } }, { prompt: "x".repeat(7000), params: { images: [URL_A] } }, "7000"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [1.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [2] } }, "[2, 15] s"],
     ["wan-3.0-reference-to-video", { prompt: "x".repeat(20001), params: { images: [URL_A] } }, { prompt: "x".repeat(20000), params: { images: [URL_A] } }, "20,000"],
@@ -636,9 +618,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-video-edit", { prompt: "edit", params: { video: URL_A, duration: 16 }, durations: { video: [15] } }, { prompt: "edit", params: { video: URL_A, duration: 15 }, durations: { video: [15] } }, "must not exceed 30 seconds"],
     ["wan-3.0-video-edit", { prompt: "edit", params: { video: URL_A, reference_audios: [URL_A] }, durations: { video: [5], reference_audios: [15.5] } }, { prompt: "edit", params: { video: URL_A, reference_audios: [URL_A] }, durations: { video: [5], reference_audios: [15] } }, "no more than 15 seconds"],
     ["wan-3.0-video-edit", { prompt: "edit", params: { video: URL_A, reference_audios: [URL_A] }, durations: { video: [5], reference_audios: [0.9] } }, { prompt: "edit", params: { video: URL_A, reference_audios: [URL_A] }, durations: { video: [5], reference_audios: [1] } }, "[1, 15] seconds per clip"],
-    ["kling-v3-pro-motion", { prompt: "x".repeat(2501), params: { image: URL_A, video: URL_A }, durations: { video: [5] } }, { prompt: "x".repeat(2500), params: { image: URL_A, video: URL_A }, durations: { video: [5] } }, "2500 characters"],
-    ["kling-v3-pro-motion", { prompt: "dance", params: { image: URL_A, video: URL_A, character_orientation: "image" }, durations: { video: [10.5] } }, { prompt: "dance", params: { image: URL_A, video: URL_A, character_orientation: "image" }, durations: { video: [10] } }, "up to 10 s"],
-    ["kling-v3-pro-motion", { prompt: "dance", params: { image: URL_A, video: URL_A }, durations: { video: [30.5] } }, { prompt: "dance", params: { image: URL_A, video: URL_A }, durations: { video: [30] } }, "up to 30 s"],
     ["omnihuman-1.5", { params: { image: URL_A, audio: URL_A }, durations: { audio: [60] } }, { params: { image: URL_A, audio: URL_A }, durations: { audio: [59.9] } }, "less than 60 seconds"],
     ["tripo-h3.1-t23d", unforced({ prompt: "a fox", params: { generate_parts: true, smart_low_poly: true } }), { prompt: "a fox", params: { generate_parts: true } }, "Not compatible with smart_low_poly"],
     ["tripo-h3.1-i23d", unforced({ params: { image: URL_A, generate_parts: true, smart_low_poly: true } }), { params: { image: URL_A, generate_parts: true } }, "Not compatible with smart_low_poly"],
@@ -677,6 +656,46 @@ describe("the limits a reseller states beyond its schema", () => {
     ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], generate_parts: true, texture: null, pbr: false } }), { params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000001 } }, { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000000 } }, "Ultra mode ceiling"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A, URL_A, URL_A, URL_A] } }, { params: { images: [URL_A, URL_A, URL_A, URL_A] } }, "Exactly 4 strings"],
+    // Kling 4.0 and Seedance 2.0 Fast, in the words of their WaveSpeed pages (inner#2037).
+    ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "(3-30)"],
+    ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 2 } }, { prompt: "a fox", params: { duration: 3 } }, "(3-30)"],
+    ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(3-30)"],
+    ["kling-v4.0-text-to-video", { prompt: "a fox", params: { resolution: "720p", dynamic_range: "hdr" } }, { prompt: "a fox", params: { resolution: "1080p", dynamic_range: "hdr" } }, "needs resolution 1080p or 4k"],
+    ["kling-v4.0-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "(3-30)"],
+    ["kling-v4.0-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 2 } }, { prompt: "a fox", params: { image: URL_A, duration: 3 } }, "(3-30)"],
+    ["kling-v4.0-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "(3-30)"],
+    ["kling-v4.0-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "720p", dynamic_range: "hdr" } }, { prompt: "a fox", params: { image: URL_A, resolution: "1080p", dynamic_range: "hdr" } }, "needs resolution 1080p or 4k"],
+    ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 31 } }, { prompt: "a fox", params: { images: [URL_A], duration: 30 } }, "(3-30)"],
+    ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 2 } }, { prompt: "a fox", params: { images: [URL_A], duration: 3 } }, "(3-30)"],
+    ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 5.5 } }, { prompt: "a fox", params: { images: [URL_A], duration: 5 } }, "(3-30)"],
+    ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], resolution: "720p", dynamic_range: "hdr" } }, { prompt: "a fox", params: { images: [URL_A], resolution: "1080p", dynamic_range: "hdr" } }, "needs resolution 1080p or 4k"],
+    ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [4.9] } }, { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [5] } }, "5-30 seconds each"],
+    ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [30.1] } }, { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [30] } }, "5-30 seconds each"],
+    ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], keep_original_sound: true } }, { prompt: "a fox", params: { videos: [URL_A], keep_original_sound: true }, durations: { videos: [5] } }, "Requires videos"],
+    [
+      "kling-v4.0-reference-to-video",
+      { prompt: "a fox", params: { images: Array(10).fill(URL_A), videos: Array(5).fill(URL_A), audios: [URL_A] }, durations: { videos: [5, 5, 5, 5, 5], audios: [5] } },
+      { prompt: "a fox", params: { images: Array(10).fill(URL_A), videos: Array(5).fill(URL_A) }, durations: { videos: [5, 5, 5, 5, 5] } },
+      "15 files at most",
+    ],
+    ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 16 } }, { prompt: "a fox", params: { duration: 15 } }, "(4-15s)"],
+    ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "(4-15s)"],
+    ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(4-15s)"],
+    ["seedance-2.0-fast-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 16 } }, { prompt: "a fox", params: { image: URL_A, duration: 15 } }, "(4-15s)"],
+    ["seedance-2.0-fast-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 3 } }, { prompt: "a fox", params: { image: URL_A, duration: 4 } }, "(4-15s)"],
+    ["seedance-2.0-fast-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "(4-15s)"],
+    ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [8, 7.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "must not exceed 15 seconds"],
+    ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [8, 7.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [8, 7] } }, "must not exceed 15 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "(4-30s)"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "(4-30s)"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(4-30s)"],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "(4-30s)"],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 3 } }, { prompt: "a fox", params: { image: URL_A, duration: 4 } }, "(4-30s)"],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "(4-30s)"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14] } }, "must not exceed 30 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14] } }, "must not exceed 30 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.7] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.8] } }, "1.8 to 30.2 seconds"],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.7] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.8] } }, "1.8 to 30.2 seconds"],
   ];
 
   // Each entry: a model on an upstream that cannot take a row's param, or the row's value of it, so it refuses the row's
@@ -687,7 +706,6 @@ describe("the limits a reseller states beyond its schema", () => {
     "seedance-2.5-text-to-video on sandbase: audios": "SandBase's text-to-video endpoint takes no reference audio",
     "seedance-2.5-text-to-video on sandbase: videos": "SandBase's text-to-video endpoint takes no reference video",
     "sfx-1.6-text-to-audio on wavespeed: loop": "WaveSpeed offers no loop control",
-    "kling-video-o3-4k-image-to-video on sandbase: multi_prompt": "SandBase serves the model only as a single shot",
     "tripo-h3.1-t23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-t23d on sandbase: smart_low_poly": "SandBase has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-i23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
@@ -707,15 +725,16 @@ describe("the limits a reseller states beyond its schema", () => {
     "tripo-h3.1-multiview on fal: generate_parts": "fal has no generate_parts field and serves only runs without parts",
     "tripo-h3.1-multiview on sandbase: generate_parts": "SandBase has no generate_parts field and serves only runs without parts",
     "seedance-2.5-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
+    "seedance-2.5-flash-text-to-video on fal: audios": "fal's text-to-video endpoint takes no reference audio",
+    "seedance-2.5-flash-text-to-video on fal: videos": "fal's text-to-video endpoint takes no reference video",
+    "seedance-2.5-flash-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
+    "seedance-2.0-fast-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
   };
 
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the
   // nearest run the vendor takes, keyed "<model> on <upstream>", with that reject's exact reason.
   const STRICTER: Readonly<Record<string, string>> = {
-    "kling-v3.0-4k-text-to-video on fal": "fal prompt maxLength 2500",
-    "kling-video-o3-4k-image-to-video on fal": "fal prompt maxLength 2500",
-    "kling-video-o3-4k-image-to-video on sandbase": "SandBase prompt maxLength 2500",
     "happyhorse-1.1-reference-to-video on fal": "fal prompt: Max 2500 characters",
     "happyhorse-1.1-reference-to-video on sandbase": "SandBase prompt: Max 2500 characters",
     "minimax-speech-2.8-hd on sandbase": "SandBase text maxLength 5000",
@@ -775,6 +794,8 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["fal", "sandbase"]],
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["fal", "sandbase"]],
     ["seedance-2.5-video-extend", { prompt: "go on", params: { video: URL_A, resolution: "4k" }, durations: { video: [5] } }, []],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["fal", "openrouter"]],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["fal", "openrouter"]],
   ] as [string, Partial<EstimateInput>, string[]][])("serves a %s run at 4k on WaveSpeed only", async (model, fourK, without) => {
     const rules = provider.pricingRules(model);
     expect(await rejectedInput(rules, "wavespeed", run(withDefaults(model, fourK)))).toBeUndefined();

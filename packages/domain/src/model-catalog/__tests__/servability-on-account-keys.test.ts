@@ -50,7 +50,7 @@ describe("a media model on an account's key", () => {
   });
 
   it("is not servable on an upstream only the deployment has a key for", () => {
-    useEnvWithKeys(["WAVESPEED_API_KEY", "FAL_KEY"]);
+    useEnvWithKeys(["WAVESPEED_API_KEY", "FAL_API_KEY"]);
     expect(on.servability(IMAGE, { mode: "upstream", upstream: "wavespeed" }, accountKeys({ fal: "acct-fal" }))).toMatchObject({ servable: false });
   });
 

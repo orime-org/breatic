@@ -785,7 +785,7 @@ test('picking the silent shot with foley places a foley node right of the video,
   await openGoal('sound');
   await page.getByTestId('generate-template-goal-sound').click();
 
-  await expect(page.getByTestId('generate-model-trigger')).toContainText('Kling', { timeout: 15_000 });
+  await expect(page.getByTestId('generate-model-trigger')).toContainText('Seedance 2.5', { timeout: 15_000 });
   await expect(visibleSpace(page).locator('.react-flow__node')).toHaveCount(2, { timeout: 15_000 });
   expect(await graph()).toEqual({ names: ['Foley', 'video-template'], edges: ['video-template -> Foley'] });
   expect((await namesByType()).audio).toEqual(['Foley']);

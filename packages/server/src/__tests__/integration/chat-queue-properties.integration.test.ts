@@ -19,7 +19,9 @@
  *
  * The facts the properties read are kept beside Redis, never derived from
  * it: which ids were accepted, taken back or cleared, and what the store
- * holds. The queue cap is 3, so a send is refused as full.
+ * holds. The queue cap is 3, so a send is refused as full. The cap is checked
+ * on a send only: a taken message the stored reply did not record goes back to
+ * the head of the queue even when the queue is full, since it was accepted.
  */
 
 import { describe, it, expect, beforeAll, vi } from "vitest";
@@ -45,6 +47,7 @@ import {
   createChatQueue,
   type ChatQueue,
   type ChatQueueKeys as Keys,
+  type EnqueueResult,
   type QueueItem,
   type RunEnding,
 } from "@server/modules/chat-queue/chat-queue.service.js";
@@ -235,6 +238,8 @@ interface World {
   cards: number;
   /** A start was handed out while a runner held the conversation. */
   doubleStarts: number;
+  /** What the send in the current step answered, or null when the step sent nothing. */
+  sent: { id: string; status: EnqueueResult["status"] } | null;
 }
 
 /** A property's id. */
@@ -325,6 +330,7 @@ function freshWorld(): World {
     cardTurn: new Map(),
     cards: 0,
     doubleStarts: 0,
+    sent: null,
   };
 }
 
@@ -467,6 +473,7 @@ async function stepRunner(w: World, pick: number): Promise<void> {
  */
 async function sendId(w: World, id: string): Promise<void> {
   const out = await q.enqueue(w.c, item(id));
+  w.sent = { id, status: out.status };
   tally(`enqueue ${out.status}`);
   if (out.status === "start" || out.status === "queued") w.accepted.push(id);
   if (out.status === "start") adopt(w, out.runId);
@@ -659,9 +666,16 @@ function checkStep(pb: Pb, w: World, before: Lists, after: Lists, what: string):
       expect({ what, queue: after.queue }).toEqual({ what, queue: [...new Set(after.queue)] });
       for (const id of w.used) expect(stored(id), `${what}: ${id} stored more than once`).toBeLessThanOrEqual(1);
       return;
-    case "PB-07":
-      expect(after.queue.length, what).toBeLessThanOrEqual(QUEUE_MAX);
+    case "PB-07": {
+      // A send is accepted only while fewer than the cap wait, and a refused one changes nothing.
+      const accepted = w.sent?.status === "start" || w.sent?.status === "queued" ? w.sent.id : null;
+      if (accepted !== null) expect(before.queue.length, `${what}: accepted into a full queue`).toBeLessThan(QUEUE_MAX);
+      if (w.sent?.status === "full") expect({ what, full: before.queue.length >= QUEUE_MAX, queue: after.queue }).toEqual({ what, full: true, queue: before.queue });
+      // Nothing else enters the queue but a taken message the reply did not record.
+      const entered = after.queue.filter((id) => !before.queue.includes(id) && id !== accepted);
+      expect({ what, entered: entered.filter((id) => !before.taken.includes(id)) }).toEqual({ what, entered: [] });
       return;
+    }
   }
 }
 
@@ -675,6 +689,7 @@ function checkStep(pb: Pb, w: World, before: Lists, after: Lists, what: string):
 async function checked(pb: Pb, w: World, what: string, run: () => Promise<void>): Promise<void> {
   const before = await lists(w.k);
   lastStale = null;
+  w.sent = null;
   await run();
   checkStep(pb, w, before, await lists(w.k), what);
 }
@@ -816,7 +831,7 @@ describe("chat queue properties (inner#1717)", () => {
     await property("PB-06");
   }, 600_000);
 
-  it("never lets the queue grow past chat_queue_max (PB-07)", async () => {
+  it("accepts a send only while fewer than chat_queue_max wait, and lets nothing else but an unrecorded taken message into the queue (PB-07)", async () => {
     await property("PB-07");
   }, 600_000);
 

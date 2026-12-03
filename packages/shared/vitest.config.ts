@@ -3,13 +3,11 @@ import { resolve } from "node:path";
 
 export default defineConfig({
   test: {
-    // One process for this package instead of one per file — rationale and
-    // measurements in packages/web/vitest.config.mts, where the effect was
-    // largest.
+    // A fresh fork per file: one shared process keeps every earlier file's
+    // module copies after the registry reset, and its heap ran out (inner#2293).
     pool: "forks",
     maxWorkers: 1,
-    isolate: false,
-    setupFiles: ["../../scripts/vitest-file-isolation.mjs"],
+    isolate: true,
     globals: true,
     // 15s rather than vitest's 5s default: under turbo's cross-package
     // parallelism a test gets well under one core, and the 5s default was

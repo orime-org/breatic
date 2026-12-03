@@ -287,7 +287,6 @@
         "prompt": "the text",
         "negative_prompt": "the negative prompt",
         "lyrics": "the lyrics",
-        "multi_prompt": "the shot prompts",
         "video": "the video",
         "audio": "the audio"
       }
@@ -773,7 +772,7 @@
       "imageParams": "Parameters",
       "videoParams": "Parameters",
       "videoPromptPlaceholder": "Describe the video you want to generate, @ to add a reference",
-      "errorNoReferenceMention": "Still missing {kind, select, video {a reference video} audio {a reference audio clip} image {a reference image} other {a reference}} — connect one to this node and type @ in the prompt to use it",
+      "errorNoReferenceMention": "Still missing {kind, select, video {a reference video} audio {a reference audio clip} image {a reference image} imageOrVideo {a reference image or video} other {a reference}} — connect one to this node and type @ in the prompt to use it",
       "firstFrame": "First frame",
       "firstFrameTip": "Pick an image to start the video from",
       "removeFirstFrame": "Remove first frame",
@@ -895,8 +894,8 @@
         "duration": "Duration",
         "generate_audio": "Generate audio",
         "enable_prompt_expansion": "Expand prompt",
-        "character_orientation": "Orientation from",
         "keep_original_sound": "Keep original sound",
+        "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
         "double_output": "Two takes",
@@ -932,6 +931,7 @@
         "pronunciation": "Read as"
       },
       "storyboard": {
+        "shots": "Shots",
         "shot": "Shot {n, number}",
         "removeShot": "Remove",
         "addShot": "Add shot",
@@ -940,13 +940,10 @@
         "noSecondToSpare": "Lengthen the video to add a shot",
         "single": "Single shot",
         "multi": "Multi-shot",
-        "multiHint": "Write each shot yourself",
-        "auto": "Auto multi-shot",
-        "autoHint": "The model plans the shots"
+        "multiHint": "Write each shot yourself"
       },
       "refuseStoryboardShotEmpty": "Shot {shot, number} is empty",
       "refuseStoryboardTooMany": "Up to {limit, number} shots",
-      "refuseStoryboardShotTooLong": "Shot {shot, number} is over the {limit, number}-character limit",
       "refuseStoryboardDurationMismatch": "Shots add up to {shots, number}s, the video is {total, number}s",
       "style": "Style",
       "styleTip": "Pick up to 3 images as style references",
@@ -975,11 +972,8 @@
       "integerBlank": "Blank for auto",
       "ownKeyLabel": "Your key",
       "studioKeyLabel": "Studio key",
-      "alsoCredits": "credits",
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
-      "usesOwnKeyDescribing": "Uses your key; describing elements takes credits",
-      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits",
       "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
       "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits"
     },
@@ -3418,6 +3412,9 @@
       "exit": "Exit full screen",
       "inProgress": "Editing in full screen",
       "readOnly": "Read-only"
+    },
+    "resultStrip": {
+      "split": "Split into {count} nodes"
     },
     "toolsBar": {
       "more": "More"

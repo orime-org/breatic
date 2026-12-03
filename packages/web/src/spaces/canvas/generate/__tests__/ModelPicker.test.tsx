@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import type { ModelEntry } from '@breatic/shared';
 
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
+import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import {
   expectChosenFill,
   expectHoverableSiblingFill,
@@ -46,15 +47,24 @@ const MODELS = [
 ];
 
 describe('ModelPicker — pick the generation model from the catalog', () => {
+  it('names the whole model on hover, where the trigger cuts its name short', async () => {
+    // The trigger is capped at 8rem, so "Seedance 2.0 Fast" shows as "Seedanc…"
+    // and reads the same as Seedance 2.5.
+    const fast = model('seedance-2.0-fast-text-to-video', 'Seedance 2.0 Fast');
+    render(<ModelPicker models={[fast, model('seedance-2.5-text-to-video', 'Seedance 2.5')]} value={fast.name} onChange={() => {}} />);
+    fireEvent.pointerMove(screen.getByTestId('generate-model-trigger'), { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Seedance 2.0 Fast');
+  });
+
   it('joins a variant onto a name only where the list holds two models of that name', () => {
     const t2v = { ...model('g-t2v', 'Gemini Omni 1.1 Flash'), variant: 'Text-to-Video' };
     const ref = { ...model('g-ref', 'Gemini Omni 1.1 Flash'), variant: 'Reference' };
-    const kling = { ...model('kling', 'Kling 3.0 4K'), variant: 'Text-to-Video' };
+    const kling = { ...model('kling', 'Kling 4.0'), variant: 'Text-to-Video' };
     render(<ModelPicker models={[t2v, ref, kling]} value='g-ref' onChange={() => {}} />);
     expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent('Gemini Omni 1.1 Flash Reference');
     fireEvent.click(screen.getByTestId('generate-model-trigger'));
     expect(screen.getByTestId('generate-model-option-g-t2v')).toHaveTextContent('Gemini Omni 1.1 Flash Text-to-Video');
-    expect(screen.getByTestId('generate-model-option-kling')).toHaveTextContent('Kling 3.0 4K');
+    expect(screen.getByTestId('generate-model-option-kling')).toHaveTextContent('Kling 4.0');
     expect(screen.getByTestId('generate-model-option-kling')).not.toHaveTextContent('Text-to-Video');
   });
 

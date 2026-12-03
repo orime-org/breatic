@@ -23,7 +23,7 @@ function entry(display_name: string, variant?: string): { display_name: string; 
 const GEMINI_T2V = entry("Gemini Omni 1.1 Flash", "Text-to-Video");
 const GEMINI_I2V = entry("Gemini Omni 1.1 Flash", "Image-to-Video");
 const GEMINI_REF = entry("Gemini Omni 1.1 Flash", "Reference");
-const KLING = entry("Kling 3.0 4K");
+const KLING = entry("Kling 4.0");
 
 describe("a model's name on screen", () => {
   it("is the vendor's name alone when nothing else in the list shares it", () => {
@@ -34,7 +34,7 @@ describe("a model's name on screen", () => {
     const multiShot = [GEMINI_T2V, GEMINI_I2V, GEMINI_REF, KLING];
     expect(modelLabel(GEMINI_T2V, multiShot)).toBe("Gemini Omni 1.1 Flash Text-to-Video");
     expect(modelLabel(GEMINI_REF, multiShot)).toBe("Gemini Omni 1.1 Flash Reference");
-    expect(modelLabel(KLING, multiShot)).toBe("Kling 3.0 4K");
+    expect(modelLabel(KLING, multiShot)).toBe("Kling 4.0");
   });
 
   it("stays the vendor's name for a model with no variant, even beside a namesake", () => {

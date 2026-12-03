@@ -181,6 +181,10 @@ const proposalNode = z
           "the dialogue, one line per turn, each { speaker, prompt }, speaker the number of a speaker in params counted from 1, " +
           "prompt only the words said, with no name or colon in front. The main prompt is not sent then, so leave it out; refs and notes go in a line too",
       ),
+    outputCount: z
+      .number()
+      .optional()
+      .describe("role generate only, on a picture or video node or a music or sound-effect model: how many results its run makes, 1, 2 or 4; one when left out"),
     // Last on purpose. While this sat before mode and model the default model
     // never wrote it: asked to copy an input holding it character for
     // character, it wrote params, prompt and shots in its place, and 62

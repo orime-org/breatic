@@ -189,6 +189,7 @@ function conflictedRow(
  * @param data.content - Reference to the generated content (e.g. asset URL).
  * @param data.thumbnailUrl - Thumbnail URL for previews, if available.
  * @param data.taskId - ID of the task that produced this result.
+ * @param data.resultIndex - The result's place in its run; 0 for a run of one result.
  * @param data.metadata - Arbitrary generation metadata (model, cost, params, etc.).
  * @param data.media - The media numbers the result landed on the node with.
  * @returns The inserted entity, or the pre-existing one on conflict.
@@ -201,9 +202,12 @@ export async function createGenerationSuccessIfAbsent(data: {
   content: string;
   thumbnailUrl?: string;
   taskId: string;
+  /** The result's place in its run; 0 for a run of one result. */
+  resultIndex?: number;
   metadata?: Record<string, unknown>;
   media: NodeMediaNumbers;
 }): Promise<NodeHistoryEntity> {
+  const resultIndex = data.resultIndex ?? 0;
   const inserted = await db
     .insert(nodeHistory)
     .values({
@@ -215,6 +219,7 @@ export async function createGenerationSuccessIfAbsent(data: {
       content: data.content,
       thumbnailUrl: data.thumbnailUrl ?? null,
       taskId: data.taskId,
+      resultIndex,
       metadata: data.metadata ?? {},
       ...mediaColumns(data.media),
     })
@@ -228,6 +233,7 @@ export async function createGenerationSuccessIfAbsent(data: {
       and(
         eq(nodeHistory.taskId, data.taskId),
         eq(nodeHistory.nodeId, data.nodeId),
+        eq(nodeHistory.resultIndex, resultIndex),
         eq(nodeHistory.entryType, "generation"),
         eq(nodeHistory.status, "success"),
         isNull(nodeHistory.deletedAt),
@@ -246,15 +252,17 @@ export async function createGenerationSuccessIfAbsent(data: {
  * Write the credits a task was billed on its generation rows, and clear the `billing: "pending"` they carried while
  * the task waited on its cost (inner#1743).
  * @param taskId - The task.
- * @param credits - What it was billed.
+ * @param credits - What it was billed, or, with `resultIndex`, what that one result was billed.
+ * @param resultIndex - The one result's place in its run (inner#2037); every row of the task when absent.
  */
-export async function updateGenerationCredits(taskId: string, credits: number): Promise<void> {
+export async function updateGenerationCredits(taskId: string, credits: number, resultIndex?: number): Promise<void> {
   await db
     .update(nodeHistory)
     .set({ metadata: sql`(coalesce(${nodeHistory.metadata}, '{}'::jsonb) - 'billing') || jsonb_build_object('credits', ${credits}::numeric)` })
     .where(
       and(
         eq(nodeHistory.taskId, taskId),
+        ...(resultIndex === undefined ? [] : [eq(nodeHistory.resultIndex, resultIndex)]),
         eq(nodeHistory.entryType, "generation"),
         eq(nodeHistory.status, "success"),
         isNull(nodeHistory.deletedAt),

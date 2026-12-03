@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Storing a model run's outputs through the ingest Worker (inner#2072 design 4.7, F3, F9).
+ * Storing a model run's outputs through the ingest Worker (inner#2072).
  *
  * Once the vendor has returned, each output the task writes gets an upload grant (`result.outputGrants`, in output
  * order): a link output is pulled by an ft_ instance, inline bytes are written into the grant and finished by an up_
@@ -118,7 +118,7 @@ function failureReason(err: unknown): string {
 }
 
 /**
- * Read a pending grant's instance: errored or unreadable voids it, complete registers its output (design F9).
+ * Read a pending grant's instance: errored or unreadable voids it, complete registers its output (inner#2072).
  * @param store - The outputs.
  * @param output - This output.
  * @param grant - Its grant.
@@ -233,6 +233,34 @@ async function standingOf(store: OutputsToStore, index: number, grant: OutputGra
  */
 function outputOf(stored: StoredAsset, output: FactOutput): PersistedOutput {
   return { ...storedAsOutput(stored), ...("url" in output && { extra: { url_original: output.url } }) };
+}
+
+/**
+ * See whether the inline outputs of a handover a pickup left (`pendingRun`, inner#2287) still have their bytes: an
+ * inline output whose instance is missing lost them with the process that held them. A link output's missing instance
+ * is created again from its link when the outputs are stored, and an instance that cannot be read has its grant voided,
+ * so storing the outputs then fails the run.
+ * @param store - The outputs, with the grants the handover holds.
+ * @returns Kept, or that an inline output's bytes are lost.
+ * @throws {Error} When the ledger cannot be read or written.
+ */
+export async function settleHandoverOutputs(store: OutputsToStore & { grants: readonly OutputGrant[] }): Promise<"kept" | "bytesLost"> {
+  for (const [index, grant] of store.grants.entries()) {
+    const output = store.outputs[index]!;
+    if (grant === null || "url" in output || (await aigcOutputState(grant.storageKey)).state !== "pending") continue;
+    if ((await readInstance(store, output, grant)) === "missing") return "bytesLost";
+  }
+  return "kept";
+}
+
+/**
+ * Void every grant a handover holds, before its run is sent again: a write still in flight reports to a voided grant
+ * and is never registered.
+ * @param grants - The grants.
+ * @returns Once each is voided.
+ */
+export async function voidOutputGrants(grants: readonly OutputGrant[]): Promise<void> {
+  for (const grant of grants) if (grant !== null) await abortIngest(grant.storageKey, INGEST_NO_ANSWER);
 }
 
 /**

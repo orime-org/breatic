@@ -140,7 +140,7 @@ describe("a style segment the check refuses", () => {
     // Unchanged behaviour that must stay, so each refusal below comes from the style segment alone.
     const speakers = [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }];
     const placed = [
-      { role: "generate", type: "video", name: "Clip", template: { id: "impact-frame-hit" }, mode: "t2v", model: "kling-v3.0-4k-text-to-video", params: { duration: 5 }, shots: [{ prompt: [{ text: "A wide shot of a harbour." }], duration: 5 }] },
+      { role: "generate", type: "video", name: "Clip", template: { id: "impact-frame-hit" }, mode: "t2v", model: "kling-v4.0-text-to-video", params: { duration: 5 }, shots: [{ prompt: [{ text: "A wide shot of a harbour." }], duration: 5 }] },
       { role: "generate", type: "audio", name: "Voice", mode: "tts", model: "gemini-3.8-flash-text-to-speech", params: { speakers }, lines: [{ speaker: 1, prompt: [{ text: "Hi." }] }, { speaker: 2, prompt: [{ text: "Hello." }] }] },
       { role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt: [{ text: OWN }] },
       { role: "generate", type: "audio", name: "Loose", mode: "t2m", model: SOUND_MODEL, prompt: [{ text: OWN }] },
@@ -158,7 +158,7 @@ describe("a style segment the check refuses", () => {
           name: "Clip",
           template: { id: "impact-frame-hit" },
           mode: "t2v",
-          model: "kling-v3.0-4k-text-to-video",
+          model: "kling-v4.0-text-to-video",
           params: { duration: 5 },
           shots: [{ prompt: [{ text: "A wide shot of a harbour." }, { style: "white-flash", text: "A white flash." }], duration: 5 }],
         },

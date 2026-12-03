@@ -25,7 +25,7 @@ import { runMiniToolDeliveryJob } from "@worker/handlers/mini-tool/delivery-work
 import { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB, type MiniToolDeliveryWake, type MiniToolDeliveryDiscovery } from "@breatic/core";
 import { assertBeforeDeadline, DeadlinePassed, extensionOfMediaType, type CompletionWaiter } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
-import type { SyncParent } from "@worker/handlers/provider-sync-wait.js";
+import { SyncChildAdded, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
@@ -33,6 +33,7 @@ import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActi
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
+import { ticketState } from "@breatic/provider/media";
 import { failureOutcome, keyOwnerOf, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
@@ -61,27 +62,34 @@ import {
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
 import {
+  settleHandoverOutputs,
   storeOutputsAtIngest,
+  voidOutputGrants,
   type FactOutput,
   type OutputGrant,
   type OutputsStanding,
 } from "@worker/handlers/aigc/store-outputs.js";
 import { resolveRegisteredProjectMedia } from "@worker/services/project-media.service.js";
 import {
+  cellsOf,
   generationMetadata,
+  nodeResultOf,
   nodeResultsFrom,
   storedAsOutput,
   type PersistedOutput,
+  type StoredCell,
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
-import type { NodeTaskCountsEvent, NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/shared";
+import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
-import { abandonedCosts, runModelTask, type ModelTask } from "@worker/handlers/model-task.js";
+import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
+import { RESULT_STEP } from "@worker/handlers/result-step.js";
 import { MediaRunFailed, type MediaRunDone } from "@worker/handlers/media-run.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
   billedCredits,
+  cellBilledCredits,
   costWaitOf,
   holdUntil,
   lastLookup,
@@ -100,6 +108,7 @@ import {
   liveKeys,
 } from "@worker/handlers/cost-wait.js";
 import { understandQuestion } from "@worker/handlers/understand-question.js";
+import { splitChargedCredits } from "@worker/handlers/split-charge.js";
 import {
   isTranscription,
   transcribeQuestion,
@@ -111,14 +120,18 @@ import { passRunningGate } from "@worker/handlers/running-gate.js";
 /** The task types that run a catalog model. */
 const MODEL_TASK_TYPES: ReadonlySet<string> = new Set(["image", "audio", "video", "tts", "three_d"]);
 
+
 /** What a run produced and what it cost, as the completion reads it. */
 export interface RunProduce {
   /** The outputs and whatever else the run reported. */
   result: Record<string, unknown>;
   /** The credits of what is known of its cost. */
   credits: number;
-  /** Costs no upstream has billed yet; the task waits on them before it is billed. */
-  pending: Extract<Cost, { state: "pending" }>[];
+  /**
+   * Costs no upstream has billed yet; the task waits on them before it is billed. On a run of several results each
+   * names the result whose call it is (inner#2037).
+   */
+  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number }>;
   /** The upstream that served a model run, which the charge names. */
   servedBy?: string;
   /** How its pending calls are recorded once looked up. */
@@ -131,7 +144,7 @@ export interface RunProduce {
 
 /**
  * What the vendor answered a model run, written on the task row before anything else happens to it (`result.runDone`,
- * inner#2072 design 4.7, F7): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
+ * inner#2072): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
  * who served it. Once written, the run is never asked of the vendor again; it is billed from this.
  */
 export interface RunDone {
@@ -222,7 +235,7 @@ export interface TaskJobData {
   userId: string;
   /**
    * The requesting browser's analytics consent when the task was queued
-   * (inner#1442 §4.4.5). Absent on jobs queued before it existed; read as no consent.
+   * (inner#1442). Absent on jobs queued before it existed; read as no consent.
    */
   analyticsConsent?: ConsentSnapshot;
   /**
@@ -249,7 +262,7 @@ export interface TaskJobData {
   toolId?: string;
   /** The stored object a container tool reads. */
   sourceKey?: string;
-  /** The stored objects a join reads after its source, in order (inner#1825 §6.4). */
+  /** The stored objects a join reads after its source, in order (inner#1825). */
   extraKeys?: string[];
   /**
    * Target canvas node IDs whose task rows this run settles.
@@ -264,13 +277,13 @@ export interface TaskJobData {
    */
   sceneRowId?: string;
   /**
-   * Execution mode (spec §10.13 / §10.15). Required — producer (server
+   * Execution mode. Required — producer (server
    * routes) must always declare intent.
    *
    * When `'overwrite'`, the server already SETNX-locked the (single)
    * target node before enqueuing this job. The worker:
    *   1. Verifies the lock value still matches `taskId` before publishing
-   *      results (TTL-expiry / reclaim defense, spec §10.15.5).
+   *      results (TTL-expiry / reclaim defense).
    *   2. Releases the lock in `finally` (compare-and-delete via the helper).
    *
    * `'append'` flows skip the lock entirely (the new sibling has a fresh
@@ -415,7 +428,7 @@ function resolveCanvasDocName(
  *   2. Provider invocation may be retried (network blips, 429, etc.).
  *   3. Once the provider has returned a result, it is never asked again —
  *      a model run's redelivery after `result.runDone` was written goes on
- *      storing its outputs (inner#2072 design 4.7); any other run's redelivery
+ *      storing its outputs (inner#2072); any other run's redelivery
  *      after `providerResultUrl` was recorded fails the task at once.
  *   4. Each successful completion charges exactly once: the `tasks.billed_at`
  *      CAS and the task's charge request commit together in
@@ -586,14 +599,13 @@ async function runTaskBody(
             toolId: source === "mini_tool" ? toolId : undefined,
           }),
         },
-        nodeResultsFrom(nodeIds, storedOutputs),
+        nodeResultsFrom(nodeIds, storedOutputs, cellsOf(existing.result)),
         { rethrowOnRecordFailure: true },
       );
       // A task billed after waiting on its cost wrote its rows with the part
       // known then (inner#1743); they carry the billed amount from here on.
-      if (costWaitOf(existing.result) !== null) {
-        await nodeHistoryService.updateGenerationCredits(taskId, existing.billedCredits ?? 0);
-      }
+      const waited = costWaitOf(existing.result);
+      if (waited !== null) await writeBilledHistoryCredits(taskId, existing.result, waited.pending, existing.billedCredits ?? 0);
     }
     // The 3D Space's row is settled from the stored output the same way.
     if (sceneRowId !== undefined) {
@@ -641,12 +653,28 @@ async function runTaskBody(
     const keys = { media: keyId === null ? undefined : await liveKeys(keyId), llm: llmKeyId === null ? undefined : await liveKeys(llmKeyId) };
     return await settleCostWait({ job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, keys, ...waiting });
   }
-  // A failure that settled the task: only its closing effects are replayed (inner#2072 design 4.7 re-entry guard). A
+  // A failure that settled the task: only its closing effects are replayed (inner#2072 re-entry guard). A
   // failure a retry follows records only its attempt's error, and its retry runs.
   if (existing !== null && settledAtOf(existing.result)) {
     return await replaySettledFailure(runEnd, existing);
   }
-  // A model run the vendor already answered: its outputs are being stored, and it is never run again (design 4.7).
+  // A handover a pickup left (inner#2287): settled into the vendor-returned fact, or dropped so the run is sent again.
+  let syncResends = syncResendsOf(existing?.result);
+  const pending = existing === null || runDoneOf(existing.result) !== null ? null : pendingRunOf(existing.result);
+  if (existing !== null && pending !== null) {
+    const startedAt = existing.startedAt ?? (await taskService.markRunning(taskId, job.id ?? "", new Date()));
+    const deadlineAt = await taskDeadline(taskId, startedAt);
+    const held = (await taskRepo.getProviderTicket(taskId)).ticket;
+    const step = held === null ? null : ticketState(held);
+    const countSyncResend = token !== undefined && step !== null && step.phase === "send" && step.sync === true;
+    const settled = await settlePendingRun({ runEnd, taskType, deadlineAt, waiter: { queue: "tasks", jobId: job.id ?? taskId }, pending, countSyncResend });
+    if (settled === "superseded") return await runTask(job, token);
+    if (settled === "done") {
+      return await storeAndComplete({ job, token, runEnd, taskType, startedAt, deadlineAt, runDone: pending.runDone, grants: pending.outputGrants });
+    }
+    if (countSyncResend) syncResends += 1;
+  }
+  // A model run the vendor already answered: its outputs are being stored, and it is never run again (inner#2072).
   const runDone = existing === null ? null : runDoneOf(existing.result);
   if (existing !== null && runDone !== null) {
     const startedAt = existing.startedAt ?? (await taskService.markRunning(taskId, job.id ?? "", new Date()));
@@ -697,6 +725,13 @@ async function runTaskBody(
     startedAt = gate.started;
   }
 
+  // A canvas picture, video, music or sound-effect generation asking for several results runs them as cells of this
+  // one task (inner#2037); any other run makes one result, whatever its params say.
+  const cellCount = outputCountOf(params);
+  if (cellCount > 1 && source !== "mini_tool" && OUTPUT_COUNT_TASK_TYPES.includes(taskType)) {
+    if (!model) throw new Error(`a ${taskType} task names no model`);
+    return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, keyId, llmKeyId });
+  }
 
   // ─── Stage 1: Run the work ────────────────────────────────────────
   // Errors here rethrow → BullMQ retries. A model run goes ticket by ticket
@@ -752,7 +787,7 @@ async function runTaskBody(
         lastAttempt: isTerminalAttempt(job),
         ...(keyId !== null && { keyId }),
         ...(llmKeyId !== null && { llmKeyId }),
-        ...(token !== undefined && { sync: { job, token } }),
+        ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
       });
     } else if (taskType === "understand") {
       // A reading answers with one piece of text, and the row on the node it
@@ -803,7 +838,7 @@ async function runTaskBody(
         feature: "canvas_generation",
         ...(keyId !== null && { keyId }),
         ...(llmKeyId !== null && { llmKeyId }),
-        ...(token !== undefined && { sync: { job, token } }),
+        ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
       }), { keyId, llmKeyId }, "canvas_generation", 1);
     } else {
       throw new Error(`Task type '${taskType}' has no runner`);
@@ -875,14 +910,14 @@ async function runTaskBody(
 
   // ─── Point of no return: record that the provider has returned ───
   // From here on, any failure must NOT re-run the provider. A model run writes
-  // the vendor-returned fact first (design 4.7): a pickup that finds it goes on
+  // the vendor-returned fact first (inner#2072): a pickup that finds it goes on
   // storing the outputs, and the run is billed from it. Any other run writes
   // provider_result_url (or a sentinel if it returned raw bytes with no
   // upstream URL) so the re-entry guard at the top of runTask can detect a
   // duplicate delivery and fail-fast.
-  const providerUrlSentinel = unified.outputs[0]?.url ?? `buffer://${taskId}`;
+  const providerUrlSentinel = providerUrlOf(taskId, unified.outputs[0]?.url);
   if (run.fact !== undefined) {
-    const handed = await handOverReturned({ runEnd, taskType, deadlineAt, run, fact: run.fact, waiter });
+    const handed = await handOverReturned({ runEnd, taskType, deadlineAt, fact: run.fact, waiter });
     if ("ended" in handed) return handed.ended;
     return await finishStanding({ job, token, runEnd, taskType, startedAt, deadlineAt, runDone: run.fact.runDone }, handed.standing);
   }
@@ -900,6 +935,397 @@ async function runTaskBody(
     return await failStorage(runEnd, deadlineAt, err);
   }
   return await completeRun({ job, token, runEnd, taskType, startedAt, run, extras: unified.extras, outputs: persistedOutputs });
+}
+
+/**
+ * How many results a task's params ask for (inner#2037); one for anything that is not a count on offer.
+ * @param params - The task's params.
+ * @returns The count.
+ */
+function outputCountOf(params: Record<string, unknown>): number {
+  const count = params.output_count;
+  return typeof count === "number" && (OUTPUT_COUNTS as readonly number[]).includes(count) ? count : 1;
+}
+
+/** A canvas generation asking for several results, on one pickup. */
+interface CellsRun {
+  job: Job<TaskJobData>;
+  token: string | undefined;
+  runEnd: RunContext;
+  taskType: string;
+  model: string;
+  startedAt: Date;
+  cellCount: number;
+  keyId: string | null;
+  llmKeyId: string | null;
+}
+
+/** Where one cell stands after this pickup advanced it. */
+type CellStanding =
+  | { state: "done"; index: number; output: PersistedOutput; runDone: RunDone }
+  | { state: "failed"; index: number; reason: string }
+  | { state: "waiting"; resumeAt: number }
+  /** Its synchronous send went to a provider-sync child this pickup added. */
+  | { state: "children" };
+
+/** What a result step of a several-result generation holds (inner#2037). */
+interface CellOutput {
+  runDone?: RunDone;
+  /** A handover in progress (inner#2287), as `result.pendingRun` is for a run of one. */
+  pendingRun?: PendingRun;
+  outputGrants?: OutputGrant[];
+  /** How many times this cell's send was handed to a new provider-sync child after its handover lost its bytes. */
+  syncResends?: number;
+  stored?: PersistedOutput;
+  attempts?: number;
+  error?: string;
+}
+
+/**
+ * Run a canvas generation that asked for several results (inner#2037 design 2.1): one model request per cell, each on
+ * its own result step with its own ticket, vendor-returned fact and output grants. Every pickup moves every cell on;
+ * whatever a cell throws stays with that cell. Once every cell has an outcome the task is billed once with what the
+ * successful cells cost and delivers all of them, or, with none successful, fails as a run of one does.
+ * @param cells - The run.
+ * @returns The result, or a failure marker.
+ * @throws {DelayedError} When a cell still waits on its upstream or its storage: the job sleeps, spending no attempt.
+ * @throws {WaitingChildrenError} When a cell's synchronous send went to a provider-sync child: the job waits on every
+ *   cell's child at once, holding no place.
+ * @throws {Error} When billing or delivery fails after every cell ended; the queue delivers the job again.
+ */
+async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
+  const { job, token, runEnd, taskType, model } = cells;
+  const { taskId } = runEnd;
+  const deadlineAt = await taskDeadline(taskId, cells.startedAt);
+  const planned = Array.from({ length: cells.cellCount }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP } }));
+  const steps = (await upstreamStepRepo.ensureSteps(taskId, planned)).filter((step) => step.output.type === RESULT_STEP);
+  // Every cell's request settles before a failed one is answered, so no cell is left mid-send when the pickup ends.
+  const settled = await Promise.allSettled(steps.map((step) => advanceCell(cells, deadlineAt, step)));
+  const rejected = settled.find((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
+  if (rejected !== undefined) throw rejected.reason;
+  const standings = (settled as PromiseFulfilledResult<CellStanding>[]).map((outcome) => outcome.value);
+
+  // Every cell's child is added before the job waits, so their ends wake it once and every cell comes round again.
+  if (token !== undefined && standings.some((standing) => standing.state === "children")) {
+    if (await job.moveToWaitingChildren(token)) throw new WaitingChildrenError();
+    return await comeBackFor(job, token, taskId, Date.now(), {});
+  }
+  const waiting = standings.filter((standing): standing is Extract<CellStanding, { state: "waiting" }> => standing.state === "waiting");
+  if (waiting.length > 0) return await comeBackFor(job, token, taskId, Math.min(...waiting.map((w) => w.resumeAt)), {});
+
+  const ended = standings as Exclude<CellStanding, { state: "waiting" | "children" }>[];
+  const stored: StoredCell[] = ended.map((cell) => (cell.state === "done"
+    ? { index: cell.index, status: "done", output: cell.output, credits: cell.runDone.credits }
+    : { index: cell.index, status: "failed", reason: cell.reason }));
+  const done = ended.filter((cell): cell is Extract<CellStanding, { state: "done" }> => cell.state === "done");
+  const first = done[0];
+  if (first === undefined) {
+    const failed = ended as Extract<CellStanding, { state: "failed" }>[];
+    const reason = failed[0]?.reason ?? ("internal" satisfies TaskFailureReason);
+    const expired = failed.every((cell) => cell.reason === new DeadlinePassed().message);
+    await finishFailedRun({ ...runEnd, errorMessage: reason, settles: true, outcome: expired ? "expired" : "failed" });
+    return { failed: true, reason };
+  }
+  // The run is billed as one: the successful cells' costs together, rounded once, and only theirs.
+  const run: RunProduce = {
+    // The stored outputs go to completeRun on their own, as produceOf leaves them out of a run of one.
+    result: { outputs: [], model: first.runDone.model },
+    credits: done.reduce((total, cell) => total + cell.runDone.credits, 0),
+    pending: done.flatMap((cell) => cell.runDone.pending.map((cost) => ({ ...cost, cell: cell.index }))),
+    servedBy: first.runDone.servedBy,
+    // Each cell's costs name the upstream that served that cell, so a usage row never falls back to the first cell's.
+    ...(done.some((cell) => cell.runDone.costs !== undefined) && {
+      costs: done.flatMap((cell) => (cell.runDone.costs ?? []).map((cost) => (
+        cost.state === "pending" || cost.upstream !== undefined ? cost : { ...cost, upstream: cell.runDone.servedBy }
+      ))),
+    }),
+    ...(first.runDone.recordAs !== undefined && { recordAs: first.runDone.recordAs }),
+  };
+  return await completeRun({
+    job,
+    token,
+    runEnd,
+    taskType,
+    startedAt: cells.startedAt,
+    run,
+    extras: { model: first.runDone.model ?? model, cells: stored },
+    outputs: done.map((cell) => cell.output),
+  });
+}
+
+/**
+ * Move one cell on as far as this pickup can: send its request until the vendor returns, then store its output.
+ * @param cells - The run.
+ * @param deadlineAt - The task's deadline.
+ * @param step - The cell's result step.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails; nothing of the cell is lost, and the queue delivers the job again.
+ */
+async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep): Promise<CellStanding> {
+  const { runEnd, taskType, model, job, token } = cells;
+  const { taskId } = runEnd;
+  const index = step.position;
+  const output = step.output as CellOutput;
+  if (step.status === "failed") return { state: "failed", index, reason: output.error ?? ("internal" satisfies TaskFailureReason) };
+  let runDone = output.runDone;
+  if (step.status === "done" && output.stored !== undefined && runDone !== undefined) return { state: "done", index, output: output.stored, runDone };
+  const waiter: CompletionWaiter = { queue: "tasks", jobId: job.id ?? taskId };
+  let grants = output.outputGrants;
+  let syncResends = output.syncResends ?? 0;
+  // A handover a pickup left (inner#2287): settled into the cell's vendor-returned fact, or dropped so the cell is
+  // sent again.
+  if (runDone === undefined && output.pendingRun !== undefined) {
+    const pending = output.pendingRun;
+    const held = (await stepTickets(taskId, step.id).getProviderTicket(taskId)).ticket;
+    const ticketStep = held === null ? null : ticketState(held);
+    const countSyncResend = token !== undefined && ticketStep !== null && ticketStep.phase === "send" && ticketStep.sync === true;
+    const settled = await settleCellPending({ runEnd, taskType, deadlineAt, waiter, step, pending, countSyncResend });
+    if (settled === "superseded") return { state: "waiting", resumeAt: Date.now() };
+    if (settled === "done") {
+      runDone = pending.runDone;
+      grants = pending.outputGrants;
+    } else if (countSyncResend) syncResends += 1;
+  }
+
+  if (runDone === undefined) {
+    let fact: NonNullable<RunProduce["fact"]>;
+    try {
+      const answer = await runModelTask({
+        taskId,
+        modality: taskType as CatalogModality,
+        model,
+        params: runEnd.params,
+        projectId: runEnd.projectId,
+        outputCount: 1,
+        deadlineAt,
+        // Counted on the cell's step as `cellFailure` counts them, against the queue's allowance as `isTerminalAttempt` does.
+        lastAttempt: (output.attempts ?? 0) + 1 >= (job.opts?.attempts ?? 1),
+        actorUserId: runEnd.userId,
+        feature: "canvas_generation",
+        cell: index,
+        cellAttempts: output.attempts ?? 0,
+        ...(cells.keyId !== null && { keyId: cells.keyId }),
+        ...(cells.llmKeyId !== null && { llmKeyId: cells.llmKeyId }),
+        ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
+      });
+      fact = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", 1).fact!;
+    } catch (thrown) {
+      return await cellFailure(cells, deadlineAt, step, thrown);
+    }
+    return await handOverCell({ runEnd, taskType, deadlineAt, step, fact, waiter });
+  }
+
+  return await storeCellOutputs({ runEnd, taskType, deadlineAt, step, runDone, grants, waiter });
+}
+
+/** One cell whose vendor-returned fact is written, its outputs on their way to storage. */
+interface CellHandover {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
+  runDone: RunDone;
+  /** The output grants the fact goes with. */
+  grants: OutputGrant[] | undefined;
+  /** The job each output's completion message wakes: the generation job. */
+  waiter: CompletionWaiter;
+}
+
+/**
+ * End one cell as failed, with no charge.
+ * @param step - The cell's result step.
+ * @param deadlineAt - The task's deadline.
+ * @returns The cell's standing.
+ * @throws {Error} When the step write fails.
+ */
+async function storageFailedCell(step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">, deadlineAt: number): Promise<CellStanding> {
+  const reason = failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed().message : ("internal" satisfies TaskFailureReason);
+  await upstreamStepRepo.markFailed(step.id, reason);
+  return { state: "failed", index: step.position, reason };
+}
+
+/**
+ * Where one cell stands once its outputs' storage reports where it stands.
+ * @param taskId - The task.
+ * @param step - The cell's result step.
+ * @param deadlineAt - The task's deadline.
+ * @param runDone - The cell's vendor-returned fact.
+ * @param standing - Where storing its outputs stands.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails.
+ */
+async function cellStandingOf(taskId: string, step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">, deadlineAt: number, runDone: RunDone, standing: OutputsStanding): Promise<CellStanding> {
+  if (standing.state === "waiting") return { state: "waiting", resumeAt: standing.resumeAt };
+  const storedOutput = standing.state === "stored" ? standing.outputs[0] : undefined;
+  if (storedOutput === undefined) {
+    logger.error({ taskId, cell: step.position }, "persist_failed_no_charge");
+    return await storageFailedCell(step, deadlineAt);
+  }
+  await upstreamStepRepo.markDone(step.id, { stored: storedOutput });
+  return { state: "done", index: step.position, output: storedOutput, runDone };
+}
+
+/**
+ * See where one cell's outputs stand in storage once its vendor-returned fact is written: a failure here ends the cell
+ * with no charge and never sends it again.
+ * @param handover - The cell.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails.
+ */
+async function storeCellOutputs(handover: CellHandover): Promise<CellStanding> {
+  const { runEnd, taskType, deadlineAt, step, runDone } = handover;
+  let standing: OutputsStanding;
+  try {
+    standing = await storeOutputsAtIngest({
+      ...outputsToStore(runEnd, taskType, deadlineAt, handover.waiter, runDone),
+      grants: handover.grants,
+      recordGrants: (outputGrants) => upstreamStepRepo.mergeStepOutput(runEnd.taskId, step.id, { outputGrants }),
+    });
+  } catch (err) {
+    logger.error({ err, taskId: runEnd.taskId, cell: step.position }, "persist_failed_no_charge");
+    return await storageFailedCell(step, deadlineAt);
+  }
+  return await cellStandingOf(runEnd.taskId, step, deadlineAt, runDone, standing);
+}
+
+/**
+ * The vendor-returned step of one cell (inner#2037), in the job its vendor answered in, as `handOverReturned` is for a
+ * run of one (inner#2287): the grants are opened and held with the answer as the step's `pendingRun`, every output's
+ * ft_ or up_ instance is created (inline bytes leave this process here), then `pendingRun` turns into the cell's
+ * vendor-returned fact. A pickup that lost the handover to another one meanwhile writes nothing more.
+ * @param returned - The cell, its fact and its waiter.
+ * @param returned.runEnd - The run.
+ * @param returned.taskType - Its task type.
+ * @param returned.deadlineAt - Its deadline.
+ * @param returned.step - The cell's result step.
+ * @param returned.fact - The cell's vendor-returned fact and inline bytes.
+ * @param returned.waiter - The generation job.
+ * @returns Where the cell stands; waiting at once when another pickup took the handover over.
+ * @throws {Error} When a step write fails before `pendingRun` is written.
+ */
+export async function handOverCell(returned: {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
+  fact: NonNullable<RunProduce["fact"]>;
+  waiter: CompletionWaiter;
+}): Promise<CellStanding> {
+  const { runEnd, taskType, deadlineAt, step, fact, waiter } = returned;
+  const { taskId } = runEnd;
+  // Written by the grants' recorder below, read after the store returns.
+  const handover: { held: PendingRun | null } = { held: null };
+  const superseded: CellStanding = { state: "waiting", resumeAt: Date.now() };
+  /**
+   * End the handover when storing failed: the cell fails with no charge, unless another pickup took it over.
+   * @param err - What broke, when something threw.
+   * @returns Where the cell stands.
+   */
+  const failed = async (err: unknown): Promise<CellStanding> => {
+    const { held } = handover;
+    if (held !== null && !(await upstreamStepRepo.holdsStepPendingRun(taskId, step.id, held))) return superseded;
+    logger.error({ err, taskId, cell: step.position }, "persist_failed_no_charge");
+    return await storageFailedCell(step, deadlineAt);
+  };
+  let standing: OutputsStanding;
+  try {
+    standing = await storeOutputsAtIngest({
+      ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone),
+      grants: undefined,
+      recordGrants: async (outputGrants) => {
+        const pendingRun: PendingRun = { runDone: fact.runDone, outputGrants };
+        await upstreamStepRepo.mergeStepOutput(taskId, step.id, { pendingRun });
+        // Held only once written: a write that failed leaves nothing another pickup could have taken over.
+        handover.held = pendingRun;
+      },
+      inline: fact.inline,
+    });
+  } catch (err) {
+    return await failed(err);
+  }
+  if (standing.state === "failed") return await failed(undefined);
+  const { held } = handover;
+  if (held === null || !(await upstreamStepRepo.promoteStepPendingRun(taskId, step.id, held))) return superseded;
+  return await cellStandingOf(taskId, step, deadlineAt, fact.runDone, standing);
+}
+
+/**
+ * Settle a cell's handover a pickup left behind (the step's `pendingRun`, inner#2287), as `settlePendingRun` does for
+ * a run of one; both re-entry guards (the tasks job, the cell's provider-sync child) call it. Every output that can
+ * still reach storage keeps the vendor's answer, so it turns into the cell's vendor-returned fact. An inline output
+ * whose bytes left with the process that held them voids every grant and drops the handover so the cell is sent again
+ * once; a resend a new provider-sync child must carry is counted in the step's `syncResends`.
+ * @param settling - The cell and its handover.
+ * @param settling.runEnd - The run.
+ * @param settling.taskType - Its task type.
+ * @param settling.deadlineAt - Its deadline.
+ * @param settling.waiter - The job each completion message wakes.
+ * @param settling.step - The cell's result step.
+ * @param settling.pending - The handover.
+ * @param settling.countSyncResend - Whether a resend goes through a new provider-sync child.
+ * @returns `done` once it is the vendor-returned fact, `resend` once dropped, `superseded` when another pickup took it.
+ */
+export async function settleCellPending(settling: {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  waiter: CompletionWaiter;
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">;
+  pending: PendingRun;
+  countSyncResend: boolean;
+}): Promise<"done" | "resend" | "superseded"> {
+  const { runEnd, taskType, deadlineAt, waiter, step, pending, countSyncResend } = settling;
+  const { taskId } = runEnd;
+  const reach = await settleHandoverOutputs({
+    ...outputsToStore(runEnd, taskType, deadlineAt, waiter, pending.runDone),
+    grants: pending.outputGrants,
+    recordGrants: async () => undefined,
+  });
+  if (reach === "bytesLost") {
+    logger.warn({ taskId, cell: step.position }, "aigc_handover_bytes_lost_resending");
+    await voidOutputGrants(pending.outputGrants);
+    return (await upstreamStepRepo.dropStepPendingRun(taskId, step.id, pending, countSyncResend)) ? "resend" : "superseded";
+  }
+  return (await upstreamStepRepo.promoteStepPendingRun(taskId, step.id, pending)) ? "done" : "superseded";
+}
+
+/**
+ * What a cell's failed send comes to (inner#2037 design 2.1): it stays with that cell. Upstream work still going waits
+ * until the deadline; a failure that settles now ends the cell; any other takes another attempt of the cell's own, up
+ * to the queue's allowance, counted on its step.
+ * @param cells - The run.
+ * @param deadlineAt - The task's deadline.
+ * @param step - The cell's result step.
+ * @param thrown - What its send threw.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails.
+ */
+async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, thrown: unknown): Promise<CellStanding> {
+  const { taskId } = cells.runEnd;
+  const index = step.position;
+  // Its send went to a provider-sync child; the cells run waits on every child at once.
+  if (thrown instanceof SyncChildAdded) return { state: "children" };
+  const now = Date.now();
+  let err = thrown;
+  if (err instanceof StillRunning) {
+    if (now < deadlineAt) return { state: "waiting", resumeAt: err.resumeAt };
+    err = new DeadlinePassed();
+  }
+  if (!(err instanceof DeadlinePassed) && failureOutcome(deadlineAt) === "expired") err = new DeadlinePassed();
+  const keyOwner = accountKeyFailureIn(err instanceof MediaRunFailed ? err.reason : err) === undefined ? undefined : await keyOwnerOf(cells.keyId ?? cells.llmKeyId);
+  const reason = storedFailure(cells.taskType, err, undefined, undefined, keyOwner);
+  logger.error({ err: thrown, taskId, cell: index, error: reason }, "provider_call_failed");
+  const attempts = ((step.output as CellOutput).attempts ?? 0) + 1;
+  if (!settlesNow(err, false) && attempts < (cells.job.opts?.attempts ?? 1)) {
+    await upstreamStepRepo.mergeStepOutput(taskId, step.id, { attempts });
+    return { state: "waiting", resumeAt: now + getWorkerConfig().poll_interval };
+  }
+  // A failed cell is not charged; what it cost upstream is logged. A failed answer carries every cost of the cell; any
+  // other ending leaves its own ticket's to ask for, as a run of one does (`logFailedRunCosts`).
+  const costs = thrown instanceof MediaRunFailed ? thrown.costs : [...costsOf(thrown), ...(await abandonedCosts(taskId, index))];
+  if (costs.length > 0) logger.warn({ taskId, cell: index, costs }, "failed_run_costs");
+  await upstreamStepRepo.markFailed(step.id, reason);
+  return { state: "failed", index, reason };
 }
 
 /** A model run whose vendor has returned, on the pickup that stores its outputs. */
@@ -925,8 +1351,6 @@ interface OutputsHandover {
   grants: OutputGrant[] | undefined;
   /** The job each output's completion message wakes: the generation job. */
   waiter: CompletionWaiter;
-  /** The job the vendor answered in: the provider result it records and the inline bytes only it holds. */
-  fresh?: { providerUrl: string; inline: (Blob | undefined)[] };
 }
 
 /** Where a handover left a run: settled as a Stage 2 failure, or its outputs standing in storage. */
@@ -951,15 +1375,52 @@ export async function endOnOutputMismatch(runEnd: RunContext, result: Record<str
   return { failed: true, reason: "output_count_mismatch" };
 }
 
+/** A handover in progress (`result.pendingRun`, inner#2287): the vendor's answer and the grants its outputs go to. */
+export interface PendingRun {
+  runDone: RunDone;
+  outputGrants: OutputGrant[];
+}
+
 /**
- * The vendor-returned step of a model run, in the job the vendor answered in (design 4.7; inner#2160 4.2): the fact is
- * written, then the provider result is recorded, the sending mark cleared and the outputs handed to storage, each
- * naming the waiter its completion message wakes. From here on the vendor is never asked again.
+ * How many times a run's send was handed to a new provider-sync child after its handover lost its bytes (inner#2287).
+ * @param result - The task's stored result.
+ * @returns The count, 0 when none.
+ */
+function syncResendsOf(result: unknown): number {
+  const count = typeof result === "object" && result !== null ? (result as { syncResends?: unknown }).syncResends : undefined;
+  return typeof count === "number" ? count : 0;
+}
+
+/**
+ * The handover a task's result holds, if any.
+ * @param result - The task's stored result.
+ * @returns The handover, or null.
+ */
+export function pendingRunOf(result: unknown): PendingRun | null {
+  const pending = typeof result === "object" && result !== null ? (result as { pendingRun?: unknown }).pendingRun : undefined;
+  return typeof pending === "object" && pending !== null ? (pending as PendingRun) : null;
+}
+
+/**
+ * The provider result a run records: its first output's link, or a sentinel when that output is raw bytes.
+ * @param taskId - The task.
+ * @param firstUrl - The first output's link, if it has one.
+ * @returns The url to record.
+ */
+function providerUrlOf(taskId: string, firstUrl: string | undefined): string {
+  return firstUrl ?? `buffer://${taskId}`;
+}
+
+/**
+ * The vendor-returned step of a model run, in the job the vendor answered in (inner#2072, inner#2160,
+ * inner#2287): the grants are opened and held with the answer as `pendingRun`, every output's ft_ or up_ instance is
+ * created (inline bytes leave this process here), then `pendingRun` turns into the vendor-returned fact and the
+ * provider result is recorded and the sending mark cleared. From here on the vendor is never asked again. A pickup that
+ * lost the handover to another one meanwhile writes nothing more.
  * @param returned - The run, its fact and its waiter.
  * @param returned.runEnd - The run.
  * @param returned.taskType - Its task type.
  * @param returned.deadlineAt - Its deadline.
- * @param returned.run - What it produced.
  * @param returned.fact - Its vendor-returned fact and inline bytes.
  * @param returned.waiter - The generation job.
  * @returns Where the handover left the run.
@@ -968,44 +1429,135 @@ export async function handOverReturned(returned: {
   runEnd: RunContext;
   taskType: string;
   deadlineAt: number;
-  run: RunProduce;
   fact: NonNullable<RunProduce["fact"]>;
   waiter: CompletionWaiter;
 }): Promise<Handover> {
-  const { runEnd, taskType, deadlineAt, run, fact, waiter } = returned;
-  const providerUrl = toUnifiedOutputs(run.result).outputs[0]?.url ?? `buffer://${runEnd.taskId}`;
-  await taskRepo.mergeResult(runEnd.taskId, { runDone: fact.runDone });
-  return await standOutputs({ runEnd, taskType, deadlineAt, runDone: fact.runDone, grants: undefined, waiter, fresh: { providerUrl, inline: fact.inline } });
+  const { runEnd, taskType, deadlineAt, fact, waiter } = returned;
+  const { taskId } = runEnd;
+  // Written by the grants' recorder below, read after the store returns.
+  const handover: { held: PendingRun | null } = { held: null };
+  /**
+   * End the handover when storing failed: settled as a Stage 2 failure, unless another pickup took the handover over.
+   * @param err - What broke, when something threw.
+   * @returns The end.
+   */
+  const failed = async (err: unknown): Promise<Handover> => {
+    const { held } = handover;
+    if (held !== null && !(await taskRepo.holdsPendingRun(taskId, held))) return { ended: { superseded: true } };
+    return { ended: await failStorage(runEnd, deadlineAt, err) };
+  };
+  let standing: OutputsStanding;
+  try {
+    standing = await storeOutputsAtIngest({
+      ...outputsToStore(runEnd, taskType, deadlineAt, waiter, fact.runDone),
+      grants: undefined,
+      recordGrants: async (outputGrants) => {
+        const pendingRun: PendingRun = { runDone: fact.runDone, outputGrants };
+        await taskRepo.mergeResult(taskId, { pendingRun });
+        // Held only once written: a write that failed leaves nothing another pickup could have taken over.
+        handover.held = pendingRun;
+      },
+      inline: fact.inline,
+    });
+  } catch (err) {
+    return await failed(err);
+  }
+  if (standing.state === "failed") return await failed(undefined);
+  const { held } = handover;
+  if (held === null || !(await taskRepo.promotePendingRun(taskId, held))) return { ended: { superseded: true } };
+  await recordReturned(taskId, fact.runDone);
+  return { standing };
 }
 
 /**
- * Hand a model run's outputs to storage, or see where storing them stands. The vendor-returned fact is already
- * written, so a failure here settles the task as a Stage 2 failure with no charge and never goes back to the queue.
+ * Record a model run's provider result and clear its sending mark, once its vendor-returned fact is written: the send
+ * that finished the run kept its mark until then (inner#1743).
+ * @param taskId - The task.
+ * @param runDone - The fact.
+ * @returns Once both are written.
+ */
+async function recordReturned(taskId: string, runDone: RunDone): Promise<void> {
+  const first = runDone.outputs[0];
+  await taskService.recordProviderResult(taskId, providerUrlOf(taskId, first !== undefined && "url" in first ? first.url : undefined));
+  await taskRepo.clearSending(taskId);
+}
+
+/**
+ * What storing a run's outputs needs besides its grants.
+ * @param runEnd - The run.
+ * @param taskType - Its task type.
+ * @param deadlineAt - Its deadline.
+ * @param waiter - The job each completion message wakes.
+ * @param runDone - The vendor's answer.
+ * @returns The outputs to store.
+ */
+function outputsToStore(runEnd: RunContext, taskType: string, deadlineAt: number, waiter: CompletionWaiter, runDone: RunDone): Omit<Parameters<typeof storeOutputsAtIngest>[0], "grants" | "recordGrants"> {
+  const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
+  return {
+    taskId: runEnd.taskId,
+    projectId: runEnd.projectId,
+    userId: runEnd.userId,
+    deadlineAt,
+    waiter,
+    outputs: runDone.outputs,
+    kinds: runDone.outputs.map((output) => outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined)),
+  };
+}
+
+/**
+ * Settle a handover a pickup left behind (`pendingRun` with no `runDone`, inner#2287); both re-entry guards (a tasks
+ * job, a provider-sync child) call it. Every output that can still reach storage keeps the vendor's answer, so it turns
+ * into the vendor-returned fact and the vendor is not asked again. An inline output whose bytes left with the process
+ * that held them voids every grant and drops the handover so the run is sent again once; a resend a new provider-sync
+ * child must carry is counted in `syncResends`, which gives that child a new id.
+ * @param settling - The run and the handover.
+ * @param settling.runEnd - The run.
+ * @param settling.taskType - Its task type.
+ * @param settling.deadlineAt - Its deadline.
+ * @param settling.waiter - The job each completion message wakes.
+ * @param settling.pending - The handover.
+ * @param settling.countSyncResend - Whether a resend goes through a new provider-sync child.
+ * @returns `done` once it is the vendor-returned fact, `resend` once dropped, `superseded` when another pickup took it.
+ */
+export async function settlePendingRun(settling: {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  waiter: CompletionWaiter;
+  pending: PendingRun;
+  countSyncResend: boolean;
+}): Promise<"done" | "resend" | "superseded"> {
+  const { runEnd, taskType, deadlineAt, waiter, pending, countSyncResend } = settling;
+  const { taskId } = runEnd;
+  const reach = await settleHandoverOutputs({
+    ...outputsToStore(runEnd, taskType, deadlineAt, waiter, pending.runDone),
+    grants: pending.outputGrants,
+    recordGrants: async () => undefined,
+  });
+  if (reach === "bytesLost") {
+    logger.warn({ taskId }, "aigc_handover_bytes_lost_resending");
+    await voidOutputGrants(pending.outputGrants);
+    return (await taskRepo.dropPendingRun(taskId, pending, countSyncResend)) ? "resend" : "superseded";
+  }
+  if (!(await taskRepo.promotePendingRun(taskId, pending))) return "superseded";
+  await recordReturned(taskId, pending.runDone);
+  return "done";
+}
+
+/**
+ * Hand a model run's outputs to storage, or see where storing them stands, once the vendor-returned fact is written:
+ * a failure here settles the task as a Stage 2 failure with no charge and never goes back to the queue.
  * @param handover - The outputs.
  * @returns Where they stand, or the failure marker once the task is settled.
  */
 async function standOutputs(handover: OutputsHandover): Promise<Handover> {
-  const { runEnd, taskType, deadlineAt, runDone, fresh } = handover;
-  const { taskId } = runEnd;
+  const { runEnd, taskType, deadlineAt, runDone } = handover;
   let standing: OutputsStanding;
   try {
-    if (fresh !== undefined) {
-      await taskService.recordProviderResult(taskId, fresh.providerUrl);
-      // The send that finished the run kept its mark until the result was recorded (inner#1743).
-      await taskRepo.clearSending(taskId);
-    }
-    const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
     standing = await storeOutputsAtIngest({
-      taskId,
-      projectId: runEnd.projectId,
-      userId: runEnd.userId,
-      deadlineAt,
-      waiter: handover.waiter,
-      outputs: runDone.outputs,
-      kinds: runDone.outputs.map((output) => outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined)),
+      ...outputsToStore(runEnd, taskType, deadlineAt, handover.waiter, runDone),
       grants: handover.grants,
-      recordGrants: (outputGrants) => taskRepo.mergeResult(taskId, { outputGrants }),
-      ...(fresh !== undefined && { inline: fresh.inline }),
+      recordGrants: (outputGrants) => taskRepo.mergeResult(runEnd.taskId, { outputGrants }),
     });
   } catch (err) {
     return { ended: await failStorage(runEnd, deadlineAt, err) };
@@ -1016,7 +1568,7 @@ async function standOutputs(handover: OutputsHandover): Promise<Handover> {
 
 /**
  * Store a model run's outputs through the ingest Worker, then bill and deliver once every one is registered
- * (design 4.7, F3). The vendor-returned fact is already written, so a failure here settles the task as a Stage 2
+ * (inner#2072). The vendor-returned fact is already written, so a failure here settles the task as a Stage 2
  * failure with no charge and never goes back to the queue; a pickup still waiting on an output sleeps until its next
  * check.
  * @param storing - The run.
@@ -1153,6 +1705,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     credits: creditsUsed,
     durationMs,
     notice: result.notice,
+    ...(cellsOf(result) !== undefined && { cells: cellsOf(result) }),
   };
 
   // ─── Stage 3, waiting on the cost: complete, deliver, come back to bill ──
@@ -1163,7 +1716,11 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     const now = Date.now();
     // The wait keeps the known part unrounded: the bill adds what the lookups find and rounds the sum once.
     const wait = openWait(run.credits, servedBy, now);
-    const pendingCosts: WaitingCost[] = run.pending.map((cost) => ({ lookup: cost.lookup, ...(run.recordAs !== undefined && { recordAs: run.recordAs }) }));
+    const pendingCosts: WaitingCost[] = run.pending.map((cost) => ({
+      lookup: cost.lookup,
+      ...(run.recordAs !== undefined && { recordAs: run.recordAs }),
+      ...(cost.cell !== undefined && { cell: cost.cell }),
+    }));
     const waitingResult = { ...result, costWait: wait, pendingCosts };
     const wasFirst = await taskService.markCompleted(taskId, waitingResult, durationMs);
     await creditHoldService.extendHold(taskId, holdUntil(wait, now));
@@ -1228,6 +1785,8 @@ interface Delivery {
   billingPending?: boolean;
   /** What the result says beside its outputs, such as `rig_failed`. */
   notice?: unknown;
+  /** Every result of a run that asked for several (inner#2037). */
+  cells?: StoredCell[];
 }
 
 /**
@@ -1263,7 +1822,7 @@ async function deliver(end: RunContext, taskType: string, delivery: Delivery): P
           billingPending: delivery.billingPending,
         }),
       },
-      nodeResultsFrom(nodeIds, delivery.outputs),
+      nodeResultsFrom(nodeIds, delivery.outputs, delivery.cells),
       { rethrowOnRecordFailure: true },
     );
   }
@@ -1502,7 +2061,8 @@ export async function deliverWaiting(
  */
 function storedDelivery(result: Record<string, unknown>, durationMs: number | undefined, credits: number): Delivery {
   const stored = result as { model?: string; outputs?: PersistedOutput[]; notice?: unknown };
-  return { outputs: stored.outputs ?? [], reportedModel: stored.model, credits, durationMs, notice: stored.notice };
+  const cells = cellsOf(result);
+  return { outputs: stored.outputs ?? [], reportedModel: stored.model, credits, durationMs, notice: stored.notice, ...(cells !== undefined && { cells }) };
 }
 
 /**
@@ -1582,10 +2142,36 @@ export async function billWaitingTask(
   }
   await write("charge", () => settleRunCharge({ taskId, userId, projectId: projectId ?? null, wasFirst: billed, creditsUsed: credits }));
   // The rows written while it waited carry the billed amount now.
-  if (runEnd.nodeIds.length > 0) await write("history_credits", () => nodeHistoryService.updateGenerationCredits(taskId, credits));
+  if (runEnd.nodeIds.length > 0) await write("history_credits", () => writeBilledHistoryCredits(taskId, result, pending, credits));
   await write("activity", () => recordDeliveredActivity(runEnd, taskType, delivery));
   logger.info({ taskId, taskType, credits, billed }, "task_billed_after_cost_wait");
   return billed;
+}
+
+/**
+ * Write what a task that waited on its cost was billed on its history rows: the billed total on a run of one result's
+ * rows; on a run of several (inner#2037), the billed total split across the results' rows by each one's share, the
+ * part known when it finished and what its own calls' lookups found, so the rows add up to the total.
+ * @param taskId - The task.
+ * @param result - The task's stored result, carrying its cells when it made several.
+ * @param pending - The costs and what their lookups found.
+ * @param credits - What the task was billed.
+ * @throws {Error} When a row could not be written.
+ */
+export async function writeBilledHistoryCredits(
+  taskId: string,
+  result: unknown,
+  pending: readonly WaitingCost[],
+  credits: number,
+): Promise<void> {
+  const cells = cellsOf(result);
+  if (cells === undefined) {
+    await nodeHistoryService.updateGenerationCredits(taskId, credits);
+    return;
+  }
+  const done = cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, credits: cellBilledCredits(cell, pending) }] : []));
+  const shares = splitChargedCredits(credits, done);
+  for (const [i, cell] of done.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, cell.index);
 }
 
 // ─── Activity feed emission ─────────────────────────────────────────
@@ -1763,6 +2349,8 @@ export async function recordGenerationForNodes(
     mimeType?: string | null;
     size?: number | null;
     resultOrigin?: NodeTaskCountsEvent["resultOrigin"];
+    /** Every result of a run that asked for several (inner#2037): one history row per success, all on the settle. */
+    cells?: StoredCell[];
   }>,
   opts: {
     rethrowOnRecordFailure?: boolean;
@@ -1788,19 +2376,37 @@ export async function recordGenerationForNodes(
           };
     /** The history row holding this result, which the task row points at. */
     let historyId: string | undefined;
-    if (result !== null) {
+    // A run of several results keeps one history row per result that succeeded, each under its place in the run.
+    const recorded = o.cells === undefined
+      ? (result === null ? [] : [{ index: 0, result, credits: undefined }])
+      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: taskResultOf(cell.output), credits: cell.credits }] : []));
+    // The rows of a run of several split what it was charged, so they add up to it (inner#2037).
+    const total = ctx.metadata.credits;
+    const shares = o.cells !== undefined && total !== undefined ? splitChargedCredits(total, recorded.map(({ index, credits }) => ({ index, credits: credits ?? 0 }))) : undefined;
+    // Each row of a run of several also keeps the run's cells, so restoring it brings back the node's strip (inner#2037).
+    const cells = o.cells?.map(nodeCellOf);
+    if (recorded.length > 0) {
       try {
-        const entry = await nodeHistoryService.recordGenerationSuccess({
-          projectId: ctx.projectId,
-          nodeId: o.nodeId,
-          userId: ctx.userId,
-          content: result.content,
-          thumbnailUrl: o.coverUrl ?? (ctx.taskType === "image" ? result.content : undefined),
-          taskId: ctx.taskId,
-          metadata: ctx.metadata,
-          media: result,
-        });
-        historyId = entry.id;
+        for (const [i, { index, result: each, credits }] of recorded.entries()) {
+          const share = shares?.[i] ?? (credits === undefined ? undefined : toChargeCredits(credits));
+          const entry = await nodeHistoryService.recordGenerationSuccess({
+            projectId: ctx.projectId,
+            nodeId: o.nodeId,
+            userId: ctx.userId,
+            content: each.content,
+            thumbnailUrl: each.coverUrl ?? (ctx.taskType === "image" ? each.content : undefined),
+            taskId: ctx.taskId,
+            ...(o.cells !== undefined && { resultIndex: index }),
+            // Each result's row carries its share of what the run was charged, not the run's total (inner#2037).
+            metadata: {
+              ...ctx.metadata,
+              ...(share !== undefined && { credits: share }),
+              ...(cells !== undefined && { results: cells, resultIndex: index }),
+            },
+            media: each,
+          });
+          historyId ??= entry.id;
+        }
         opts.onHistoryRecorded?.();
       } catch (err) {
         // #1618 A: a billed generation MUST land in node_history. On a live run
@@ -1811,12 +2417,12 @@ export async function recordGenerationForNodes(
         if (opts.rethrowOnRecordFailure) throw err;
       }
     }
-    // The row this run opened on that node (#186, design §3.6). It settles
+    // The row this run opened on that node (#186). It settles
     // either way: a run that came back with nothing was still billed by
     // Stage 3, and a row left unsettled is harvested as `expired` by the next
     // read of the node's list (#196) — which names a deadline that never
     // passed. The cause is one we author, so it travels as a code and becomes
-    // a sentence in the user's language (§7.1).
+    // a sentence in the user's language.
     const ending: Parameters<typeof settleTaskForNode>[2] =
       result === null
         ? {
@@ -1832,6 +2438,7 @@ export async function recordGenerationForNodes(
             ...(historyId !== undefined && { nodeHistoryId: historyId }),
             result,
             ...(o.resultOrigin !== undefined && { resultOrigin: o.resultOrigin }),
+            ...(cells !== undefined && { results: cells }),
           };
     try {
       const verdict = await settleTaskForNode(streamRedis, docName, ending);
@@ -1845,6 +2452,25 @@ export async function recordGenerationForNodes(
       if (opts.rethrowOnRecordFailure) throw err;
     }
   }
+}
+
+/**
+ * The content fields a node is handed for one stored output.
+ * @param output - The output.
+ * @returns Its fields, with no content when it holds none.
+ */
+function taskResultOf(output: PersistedOutput): NodeTaskResult {
+  const fields = nodeResultOf(output);
+  return { ...fields, content: fields.content ?? "", coverUrl: fields.coverUrl ?? null };
+}
+
+/**
+ * What a node is told about one result of a run that asked for several (inner#2037).
+ * @param cell - The stored cell.
+ * @returns The cell in the event's shape.
+ */
+function nodeCellOf(cell: StoredCell): NodeResultCell {
+  return cell.status === "done" ? { status: "done", result: taskResultOf(cell.output) } : { status: "failed", reason: cell.reason };
 }
 
 /**
@@ -2225,7 +2851,7 @@ const OUTPUT_CONTENT_TYPES: Record<string, string> = {
 
 /**
  * The type a run's model declares it returns, which its result is stored as
- * (inner#1305 §7.4). A mini-tool's job carries no model, so a model tool's is
+ * (inner#1305). A mini-tool's job carries no model, so a model tool's is
  * the one the registry pins it to.
  * @param model - The job's model.
  * @param toolId - The job's mini-tool, when it runs one.
@@ -2240,7 +2866,7 @@ export function declaredOutputType(model: string | undefined, toolId: string | u
 
 /**
  * What one of a task's outputs is stored as: the key's segment and extension, and the type its ticket declares. A
- * model that declares what it returns (inner#1305 §7.4) names both; inline bytes keep the type they were answered
+ * model that declares what it returns (inner#1305) names both; inline bytes keep the type they were answered
  * as.
  * @param taskType - The task type, which decides the key's segment and, failing a declared type, its extension.
  * @param outputType - The type the run's model declares it returns.
@@ -2319,7 +2945,7 @@ interface RunMiniToolOpts {
 
 /**
  * Execution path 1: run a mini-tool the way its registry entry says
- * (inner#888 §6.2). A model tool runs on its pinned model, whatever the
+ * (inner#888). A model tool runs on its pinned model, whatever the
  * params name, through provider; a container tool runs as a container job.
  *
  * Exported for its tests: the model branch must hand provider the tool's own

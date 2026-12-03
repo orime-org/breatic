@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The reset every package's one-process run does after each test file. The
+ * The reset a single-process vitest config (`scripts/vitest-file-isolation.mjs`)
+ * does after each test file. The
  * module runner keeps a `vi.mock` factory in the metadata of the module it
  * replaces and reads it from there before the current file's mocks, so the
  * reset has to leave no module carrying one; otherwise a later file that

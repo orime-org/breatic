@@ -77,7 +77,7 @@ const HEAD = "omnihuman-1.5";
 const SCORE = "sonilo-video-to-music";
 const SONG = "mureka-v9.5-generate-song";
 const TTS = "realtime-tts-2";
-const SHOTS = "kling-v3.0-4k-text-to-video";
+const SHOTS = "kling-v4.0-text-to-video";
 const VID = "minimax-h3-image-to-video";
 const OMNI_SHOTS = "gemini-omni-1.1-flash-image-to-video";
 const DUO = "gemini-3.8-flash-text-to-speech";
@@ -135,9 +135,6 @@ const TWO_SHOTS = [
 ];
 /** A multi-shot video. */
 const STORY = gen("video", "t2v", SHOTS, { prompt: undefined, params: { duration: 5 }, shots: TWO_SHOTS });
-
-/** Words longer than one shot of the multi-shot model holds. */
-const LONG_SCRIPT = "x".repeat(600);
 
 /** An empty clip node. */
 const CLIP_EMPTY: Sent["nodes"][number] = { role: "source", type: "video", name: "Clip" };
@@ -563,7 +560,7 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     fix: group([DIALOGUE]),
   }],
   "style-outside-prompt": [{
-    meets: group([{ role: "generate", type: "video", name: "Clip", template: { id: "impact-frame-hit" }, mode: "multi_shot", model: "kling-v3.0-4k-text-to-video", shots: [{ prompt: [{ text: "A wide shot." }, { style: "white-flash", text: "A white flash." }], duration: 5 }] }]),
+    meets: group([{ role: "generate", type: "video", name: "Clip", template: { id: "impact-frame-hit" }, mode: "multi_shot", model: "kling-v4.0-text-to-video", shots: [{ prompt: [{ text: "A wide shot." }, { style: "white-flash", text: "A white flash." }], duration: 5 }] }]),
     states: ['"Clip" writes a style segment in a shot. A style segment goes only in the node\'s prompt, as its last paragraph.'],
   }],
   "style-untemplated": [{
@@ -629,9 +626,10 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     states: [`"${T2I}" takes no shots in "t2i". On node 0 ("Gen"), leave shots out.`],
     fix: group([gen("image", "t2i", T2I, { prompt: undefined })]),
   }],
-  "shots-with-auto": [{
-    meets: group([{ ...STORY, params: { duration: 5, auto_shots: true } }]),
-    states: [`auto_shots lets "${SHOTS}" plan the shots itself, and this node writes its shots out.`],
+  "output-count-not-offered": [{
+    meets: group([gen("image", "t2i", T2I, { outputCount: 3 })]),
+    states: ["outputCount 3 is not a count the image panel offers; it takes 1, 2, 4."],
+    fix: group([gen("image", "t2i", T2I, { outputCount: 2 })]),
   }],
   "lines-missing": [{
     meets: group([gen("audio", "tts", DUO, { params: { speakers: PAIR }, prompt: [{ text: "Ava: Hi.\nLeo: Hello." }] })]),
@@ -793,10 +791,6 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     states: [`"${SHOTS}" takes at most 6 shots, and this proposal gives 7.`],
     absent: ["seconds"],
   }],
-  "shot-too-long": [{
-    meets: group([{ ...STORY, shots: [{ prompt: [{ text: LONG_SCRIPT }], duration: 2 }, TWO_SHOTS[1] as (typeof TWO_SHOTS)[number]] }]),
-    states: [`Shot 1 is 600 characters, longer than the 512 characters "${SHOTS}" takes for one shot.`],
-  }],
   "shots-duration": [{
     meets: group([{ ...STORY, params: { duration: 8 } }]),
     states: ["The shots add up to 5 seconds and duration is 8."],
@@ -813,10 +807,6 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
   "prompt-too-long": [{
     meets: group([gen("audio", "tts", TTS, { prompt: [{ text: "y".repeat(2100) }] })]),
     states: [`"${TTS}" takes`, "and this prompt is 2100."],
-  }],
-  "script-too-long-for-shot": [{
-    meets: group([{ ...WORDS, prompt: [{ text: LONG_SCRIPT }] }, { ...STORY, shots: [{ prompt: [{ ref: 0 }], duration: 2 }, TWO_SHOTS[1] as (typeof TWO_SHOTS)[number]] }], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
-    states: ['so @\'ing it into a shot is refused at Generate.'],
   }],
   "written-takes-no-mark": [{
     meets: group([{ ...WORDS, prompt: [{ text: "Copy " }, NOTE] }, DRAW]),
@@ -946,8 +936,8 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     fix: group([gen("image", "i2i", EDIT)]),
   }],
   "param-storyboard": [{
-    meets: group([{ ...STORY, params: { duration: 5, multi_prompt: "x" } }]),
-    states: ['"multi_prompt" is set by the node\'s shots. On node 0 ("Gen"), leave "multi_prompt" out of params.'],
+    meets: group([{ ...STORY, params: { duration: 5, shots: "x" } }]),
+    states: ['"shots" is set by the node\'s shots. On node 0 ("Gen"), leave "shots" out of params.'],
     fix: group([STORY]),
   }],
   "param-storyboard-other-mode": [{

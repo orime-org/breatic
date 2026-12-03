@@ -109,7 +109,7 @@ export class UnderstandInterrupted extends Error {
 
 /**
  * Every cost an error and its causes carry, in order from the outermost: the way to account
- * for a thrown understand call or describe step whatever it ended with.
+ * for a thrown understand call whatever it ended with.
  * @param error - What was thrown.
  * @returns The costs found.
  */

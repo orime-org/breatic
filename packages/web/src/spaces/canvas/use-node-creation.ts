@@ -8,6 +8,7 @@ import {
   CANVAS_NODES_KEY,
   currentModelName,
   newId,
+  OUTPUT_COUNT_TASK_TYPES,
   PANEL_EDITOR_PARAM,
   promptPlainText,
   proposalMarkSegments,
@@ -34,6 +35,7 @@ import {
   setNodeMode,
   setNodeModel,
   setNodeName,
+  setNodeOutputCount,
   setNodeParent,
   setNodeShots,
   setNodeTemplateNode,
@@ -50,6 +52,7 @@ import {
 import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import { catalogEntryOf } from '@breatic/shared/mini-tools';
+import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import { writeProposalFills } from '@web/spaces/canvas/generate/proposal-fills';
 import { withStandInOn } from '@web/spaces/canvas/generate/stand-in';
 import {
@@ -564,6 +567,13 @@ export function useNodeCreation(
                 // And record it as a choice: written only as a mode switch it
                 // is forgotten the moment they look at another mode and come back.
                 setNodeModel(projectId, spaceId, id, node.mode, node.model, params);
+              }
+              // The count a picture, video, music or sound-effect generation asks for, in the same step (inner#2037); a
+              // count the panel does not offer lands as one, and a speech model makes one result. The model's own
+              // modality decides, the node's type while the catalog has not loaded.
+              const modality = (catalog && node.model ? catalogEntryOf(catalog, node.model) : undefined)?.modality ?? node.type;
+              if (node.role === 'generate' && OUTPUT_COUNT_TASK_TYPES.includes(modality) && node.outputCount !== undefined) {
+                setNodeOutputCount(projectId, spaceId, id, outputCountOf(node));
               }
             });
             // Two or more new nodes are one piece of work, and a group is how

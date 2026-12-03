@@ -62,9 +62,8 @@ describe('isBlankCanvasRelease — what counts as visually blank canvas', () => 
    * The shared `cleanup()` in vitest.setup.ts only removes the containers
    * testing-library itself created by `render()`; anything appended to
    * `document.body` by hand is this file's own to remove. Left behind, the
-   * eight chains below survive into every later file in the run — and the
-   * a11y assertions elsewhere scan `document.body`, so they end up judging
-   * this file's leftovers.
+   * eight chains below survive into every later test of the file, and any
+   * check that scans `document.body` ends up judging them.
    */
   const attached: HTMLElement[] = [];
 

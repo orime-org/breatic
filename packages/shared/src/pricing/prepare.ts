@@ -46,6 +46,8 @@ export interface EstimateInput {
    * slots are `fill: tool`).
    */
   readonly sources?: readonly string[];
+  /** How many results the run asks for (inner#2037); one when absent. Each is its own request, priced the same. */
+  readonly outputCount?: number;
 }
 
 /** One run as provider prices it: provider's `EstimateInput`, which this shape is checked against where it is passed. */
@@ -151,4 +153,16 @@ export function creditEstimateOf(
 ): CreditEstimate | undefined {
   if (estimate === null) return undefined;
   return { credits: ceilToCreditCent(estimate.usd * CENTS_PER_USD * creditMultiplier), bound: estimate.bound };
+}
+
+/**
+ * An estimate of one result scaled to the results a run asks for (inner#2037): every result is one more request
+ * priced like the first, rounded up to the cent once on the total.
+ * @param estimate - The estimate of one result, or undefined without one.
+ * @param outputCount - How many results the run asks for; one when absent.
+ * @returns The estimate of the whole run, or undefined without one.
+ */
+export function estimateForResults(estimate: CreditEstimate | undefined, outputCount: number | undefined): CreditEstimate | undefined {
+  if (estimate === undefined || outputCount === undefined || outputCount === 1) return estimate;
+  return { credits: ceilToCreditCent(estimate.credits * outputCount), bound: estimate.bound };
 }

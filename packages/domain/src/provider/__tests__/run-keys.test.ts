@@ -25,12 +25,12 @@ describe("the run's keys in domain (execution design §12.4)", () => {
   });
 
   it("routes a deployment-paid call as asked and a payer-paid call to the payer's upstream", () => {
-    expect(runRoute({ media: OURS, llm: null, llmCharged: false }, WAVESPEED)).toEqual(WAVESPEED);
-    expect(runRoute({ media: PAYERS, llm: null, llmCharged: false }, WAVESPEED)).toEqual({ mode: "upstream", upstream: "fal" });
+    expect(runRoute({ media: OURS, llm: null }, WAVESPEED)).toEqual(WAVESPEED);
+    expect(runRoute({ media: PAYERS, llm: null }, WAVESPEED)).toEqual({ mode: "upstream", upstream: "fal" });
   });
 
   it("records the media key row, null on our keys", () => {
-    expect(taskKeyRows({ media: OURS, llm: null, llmCharged: false })).toEqual({ keyId: null, llmKeyId: null });
-    expect(taskKeyRows({ media: PAYERS, llm: null, llmCharged: false })).toEqual({ keyId: PAYERS.keyId, llmKeyId: null });
+    expect(taskKeyRows({ media: OURS, llm: null })).toEqual({ keyId: null, llmKeyId: null });
+    expect(taskKeyRows({ media: PAYERS, llm: null })).toEqual({ keyId: PAYERS.keyId, llmKeyId: null });
   });
 });

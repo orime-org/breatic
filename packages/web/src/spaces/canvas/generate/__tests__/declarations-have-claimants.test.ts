@@ -262,9 +262,6 @@ function claimsFor(
     for (const control of modelControls({ params: model.params } as unknown as ModelEntry, mode)) {
       controls.add(control.name);
     }
-    // The video panel's Shots control draws the model planning its own shots (inner#2192).
-    const auto = node === 'video' ? storyboardSpec(model.params as Record<string, ParamDescriptor>, mode)?.autoParam : undefined;
-    if (auto !== undefined) controls.add(auto);
   }
   if (sceneDialogServes(model, mode)) {
     for (const [param, spec] of Object.entries(model.params)) if (spec?.accepts === 'image') slots.add(param);
@@ -475,9 +472,9 @@ describe('what the catalog declares', () => {
       const spec = offeredModes(model)
         .map((mode) => storyboardSpec(model.params as Record<string, ParamDescriptor>, mode))
         .find((one) => one !== undefined);
-      if (spec === undefined) return 'declares fill: storyboard without a fill: storyboard items param to hold the shots';
-      if (param !== spec.shotsParam && !(param in spec.fixed)) {
-        return `is a fill: storyboard param beside '${spec.shotsParam}' with more than one value, and the shots write none of them into it`;
+      if (spec === undefined) return 'declares fill: storyboard without a fill: storyboard items param with into_prompt to hold the shots';
+      if (param !== spec.shotsParam) {
+        return `is a fill: storyboard param beside '${spec.shotsParam}', and the shots write nothing into it`;
       }
       const fields = (model.params[spec.shotsParam] as { fields?: Record<string, unknown> }).fields ?? {};
       if (!('prompt' in fields)) return `'${spec.shotsParam}' has no prompt field, and each shot's text box writes one`;

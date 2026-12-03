@@ -3,7 +3,7 @@
 
 /**
  * A 3D generation runs on the catalog lane and settles the 3D Space's own
- * task row (inner#1691, design sections 2.2 and 5).
+ * task row (inner#1691).
  *
  * The job carries no target node: the row it settles is the Space-level
  * generation row the submit route opened, named by `sceneRowId`. Where a
@@ -95,8 +95,15 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
   },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
-  // An attempt with a retry to come keeps the task running (inner#1968 design 3.9).
-  taskRepo: { clearSending: vi.fn(), recordAttemptError: vi.fn(async () => true), mergeResult: vi.fn() },
+  // An attempt with a retry to come keeps the task running (inner#1968).
+  taskRepo: {
+    clearSending: vi.fn(),
+    recordAttemptError: vi.fn(async () => true),
+    mergeResult: vi.fn(),
+    // The row keeps no result here, so it always still holds the handover this pickup wrote.
+    promotePendingRun: vi.fn(async () => true),
+    holdsPendingRun: vi.fn(async () => true),
+  },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {
     settleCharge: h.settleCharge,

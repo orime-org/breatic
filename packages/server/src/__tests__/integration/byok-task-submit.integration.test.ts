@@ -43,8 +43,7 @@ import {
   sessionCookieName,
   setSession,
 } from "@breatic/core";
-import { estimateTaskCredits, initProvider, readProviderConfig, timelineExecutionRepo, webAnimationSourceRepo } from "@breatic/domain";
-import { ceilToCreditCent } from "@breatic/shared";
+import { initProvider, readProviderConfig, timelineExecutionRepo, webAnimationSourceRepo } from "@breatic/domain";
 import { seedDesignatedLot } from "@server/__tests__/integration/studio-credit-fixtures.js";
 import { webAnimationGrantRepo as grantRepo } from "@breatic/domain";
 
@@ -85,21 +84,11 @@ const IMAGE = "gpt-image-2.5-sunburst-text-to-image";
 const REWRITTEN = "nano-banana-2";
 /** The model `image.remove-bg` runs, bound on WaveSpeed and fal. */
 const REMOVE_BG = "bria-remove-background";
-/** A video model whose run first describes each element image on a language model, bound on WaveSpeed and fal (which takes no elements). */
-const KLING_O3 = "kling-video-o3-4k-image-to-video";
-/** A Kling O3 run with one element, so its description step runs. */
-const KLING_PARAMS = {
-  prompt: "Element 1 walks along a beach at sunset",
-  image: "https://assets.example.test/start.png",
-  elements: ["https://assets.example.test/element.png"],
-  duration: 5,
-};
-
 /** A 3D model bound on WaveSpeed, fal and SandBase; only WaveSpeed takes its default `delight`. */
 const T23D = "tripo-h3.1-t23d";
 
 const FAL_KEY = "fal-account-key-never-stored";
-/** fal takes neither Tripo's default `delight` nor Kling O3's `elements`, so the runs that need them go to WaveSpeed. */
+/** fal does not take Tripo's default `delight`, so the runs that need it go to WaveSpeed. */
 const WAVESPEED_KEY = "ws-account-key-never-stored";
 const OPENROUTER_KEY = "sk-or-v1-account-key-never-stored";
 
@@ -343,74 +332,6 @@ describe("a canvas generation", () => {
     expect((await holdsFor(taskId)).length).toBe(1);
     const [task] = await sql<{ params: Record<string, unknown> }[]>`SELECT params FROM tasks WHERE id = ${taskId}`;
     expect(task!.params.route).toBeUndefined();
-  });
-});
-
-describe("Kling O3 with elements, whose description step runs on a language model", () => {
-  /**
-   * Submit the run.
-   * @param fx - Who.
-   * @returns The response.
-   */
-  const submitKling = (fx: Fixture): Promise<Response> =>
-    post(fx, "/canvas/tasks", { project_id: fx.projectId, space_id: fx.spaceId, task_type: "video", model: KLING_O3, mode: "append", params: KLING_PARAMS });
-
-  /**
-   * What the media alone is held for: the run's estimate, which leaves the description step out.
-   * @returns The credits.
-   */
-  const mediaEstimate = async (): Promise<number> =>
-    ceilToCreditCent(await estimateTaskCredits(KLING_O3, { params: KLING_PARAMS, prompt: KLING_PARAMS.prompt }));
-
-  it("records the payer's OpenRouter key row for the description and holds only the media's estimate on our keys", async () => {
-    const fx = await seed(100_000);
-    const llmKeyId = await saveKey(fx.userId, "openrouter", OPENROUTER_KEY);
-
-    const { taskId } = await acceptedTask(await submitKling(fx));
-
-    expect(await keyColumns(taskId)).toEqual({ key_id: null, llm_key_id: llmKeyId });
-    expect(await holdsFor(taskId)).toEqual([await mediaEstimate()]);
-    expect(await taskRowText(taskId)).not.toContain(OPENROUTER_KEY);
-  });
-
-  it("is admitted with no credits in the Studio, holding nothing, when the media and the description both run on the payer's keys", async () => {
-    const fx = await seed(0);
-    const keyId = await pointAt(fx.userId, KLING_O3, "wavespeed", WAVESPEED_KEY);
-    const llmKeyId = await saveKey(fx.userId, "openrouter", OPENROUTER_KEY);
-
-    const { taskId } = await acceptedTask(await submitKling(fx));
-
-    expect(await keyColumns(taskId)).toEqual({ key_id: keyId, llm_key_id: llmKeyId });
-    expect(await holdsFor(taskId)).toEqual([]);
-  });
-
-  it("is refused with no credits in the Studio when the media runs on the payer's key and the charged description on ours", async () => {
-    const fx = await seed(0);
-    await pointAt(fx.userId, KLING_O3, "wavespeed", WAVESPEED_KEY);
-
-    expect((await submitKling(fx)).status).toBe(402);
-  });
-
-  it("on our keys holds only the media's estimate, nothing for the description, as before", async () => {
-    const fx = await seed(100_000);
-
-    const { taskId } = await acceptedTask(await submitKling(fx));
-
-    expect(await holdsFor(taskId)).toEqual([await mediaEstimate()]);
-  });
-
-  it("on our keys is refused with no credits in the Studio, as before", async () => {
-    const fx = await seed(0);
-
-    expect((await submitKling(fx)).status).toBe(402);
-  });
-
-  it("on our keys records no key row", async () => {
-    const fx = await seed(100_000);
-
-    const { taskId } = await acceptedTask(await submitKling(fx));
-
-    expect(await keyColumns(taskId)).toEqual({ key_id: null, llm_key_id: null });
   });
 });
 
