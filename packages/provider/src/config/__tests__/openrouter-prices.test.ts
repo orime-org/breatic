@@ -236,7 +236,7 @@ describe("a run with a value OpenRouter cannot take", () => {
     const aria = run({ prompt: line1000, params: { voice_id: "Aria" } });
     expect(await rejectedInput(rules, "openrouter", aria)).toBeDefined();
     expect((await orderByPrice(rules, availability, aria)).map((e) => e.upstream)).not.toContain("openrouter");
-    expect((await estimateCost(rules, availability, aria, { mode: "default" }))?.upstream).toBe("fal");
+    expect((await estimateCost(rules, availability, aria, { mode: "default" }))?.upstream).toBe("wavespeed");
   });
 
   it("leaves OpenRouter out of a Gemini Omni reference run that carries reference videos", async () => {
@@ -261,13 +261,12 @@ describe("the default route of a Seedance run, now that OpenRouter serves Seedan
     (await orderByPrice(provider.pricingRules(model), provider.availability(model), run(params))).map((e) => [e.upstream, e.usd]);
   const fee = 1 + (config.upstreams.openrouter?.top_up_fee ?? 0);
 
-  it("opens a 5 s 480p 16:9 Seedance 2.5 Flash text run on OpenRouter, below WaveSpeed's $0.54 and fal's $0.6725", async () => {
+  it("opens a 5 s 480p 16:9 Seedance 2.5 Flash text run on OpenRouter, below WaveSpeed's $0.54", async () => {
     const params = { aspect_ratio: "16:9", duration: 5, generate_audio: true, resolution: "480p" };
     const priced = await order("seedance-2.5-flash-text-to-video", params);
-    expect(priced.map(([u]) => u)).toEqual(["openrouter", "wavespeed", "fal"]);
+    expect(priced.map(([u]) => u)).toEqual(["openrouter", "wavespeed"]);
     expect(priced[0]![1]).toBeCloseTo(0.33626 * fee, 4);
     expect(priced[1]![1]).toBeCloseTo(0.54, 6);
-    expect(priced[2]![1]).toBeCloseTo(0.6725, 6);
     expect((await estimateCost(provider.pricingRules("seedance-2.5-flash-text-to-video"), provider.availability("seedance-2.5-flash-text-to-video"), run(params), { mode: "default" }))?.upstream).toBe("openrouter");
   });
 

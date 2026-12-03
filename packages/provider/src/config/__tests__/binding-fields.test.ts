@@ -206,8 +206,9 @@ describe("reseller bindings against the catalog", () => {
 describe("extra steps against the upstream's adapter", () => {
   it("refuses an extra step kind the upstream's adapter does not speak, naming model, upstream and kind", () => {
     const step = (kind: string, at = "before"): Record<string, unknown> => ({ extra_steps: [{ kind, endpoint: "e", at, for_param: "p" }] });
-    expect(loadProblems([bind("reseller", 2, step("rig", "after"))])).toEqual([expect.stringMatching(/m.*reseller.*rig/)]);
+    expect(loadProblems([bind("sandbase", 3, step("rig", "after"))])).toEqual([expect.stringMatching(/m.*sandbase.*rig/)]);
     expect(loadProblems([bind("sandbase", 3, step("upload_reference"))])).toEqual([expect.stringMatching(/m.*sandbase.*upload_reference/)]);
-    expect(loadProblems([bind("reseller", 2, step("upload_reference")), bind("wavespeed", 1, step("rig", "after")), bind("sandbase", 3, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
+    expect(loadProblems([bind("wavespeed", 1, step("upload_reference")), bind("sandbase", 3, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
+    expect(loadProblems([bind("wavespeed", 1, step("rig", "after"))])).toEqual([]);
   });
 });

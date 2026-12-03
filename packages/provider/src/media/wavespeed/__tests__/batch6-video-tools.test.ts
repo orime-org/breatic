@@ -130,7 +130,7 @@ describe("output_field on a binding", () => {
     expect(problemsOf(withBinding("ws"))).toEqual([]);
   });
 
-  it("is refused on an upstream kind that never reads it, naming fal and WaveSpeed", () => {
-    expect(problemsOf(withBinding("sb"))).toContain('sam3: the binding to "sb" has an output_field, which only a fal or WaveSpeed binding reads');
+  it("is refused on an upstream kind that never reads it, naming WaveSpeed", () => {
+    expect(problemsOf(withBinding("sb"))).toContain('sam3: the binding to "sb" has an output_field, which only a WaveSpeed binding reads');
   });
 });
