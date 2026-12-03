@@ -25,7 +25,7 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-image-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-reference-to-video": { rename: { enable_audio: "generate_audio" } },
-  // WaveSpeed's background now defaults to opaque; the binding keeps OpenAI's default auto, which fal and SandBase run.
+  // WaveSpeed's background now defaults to opaque; the binding keeps OpenAI's default auto.
   "gpt-image-2.5-sunburst-text-to-image": { add: { background: "auto" } },
   "elevenlabs-v3": { omit: ["similarity"] },
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },

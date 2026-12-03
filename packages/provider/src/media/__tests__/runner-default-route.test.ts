@@ -10,8 +10,8 @@ import { createMediaRunner } from "../runner.js";
 // A media run on the default route goes to the upstream that is cheapest for it after each upstream's top-up fee,
 // equal prices by weight; the estimate the user is shown names that same upstream (inner#2160).
 
-const NAMES = ["ws", "ws2", "sandbase"] as const;
-const KINDS = { ws: "wavespeed", ws2: "wavespeed", sandbase: "sandbase" } as const;
+const NAMES = ["ws", "ws2", "ws3"] as const;
+const KINDS = { ws: "wavespeed", ws2: "wavespeed", ws3: "wavespeed" } as const;
 
 /**
  * A provider whose one model is bound to three upstreams at flat prices, each upstream's credits carrying a fee.
@@ -82,6 +82,6 @@ describe("the default route of a media run (critical path)", () => {
     const provider = priced([300_000, 100_000, 200_000], [0, 0, 0], [true, true, true]);
     const runner = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
     const answer = await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, options);
-    expect(answer).toMatchObject({ state: "send", ticket: { upstream: "ws2", next: ["sandbase", "ws"], route: { mode: "default" } } });
+    expect(answer).toMatchObject({ state: "send", ticket: { upstream: "ws2", next: ["ws3", "ws"], route: { mode: "default" } } });
   });
 });

@@ -24,7 +24,7 @@ function bound(configured: readonly [boolean, boolean] = [true, true]): ReturnTy
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        reseller: { kind: "sandbase", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
+        reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
       },
       media: {
         models: {
@@ -36,7 +36,7 @@ function bound(configured: readonly [boolean, boolean] = [true, true]): ReturnTy
                 rejects: [{ when: "$length(text) > 10", reason: "WaveSpeed text maxLength 10", limit: { field: "prompt", measure: "characters", max: 10 } }],
               },
               {
-                upstream: "reseller", weight: 2, model_id: "m", prompt_field: "prompt", pricing,
+                upstream: "reseller", weight: 2, model_id: "m", api: "video", prompt_field: "prompt", pricing,
                 rejects: [{ when: "$length(prompt) > 20", reason: "reseller prompt maxLength 20" }],
               },
             ],

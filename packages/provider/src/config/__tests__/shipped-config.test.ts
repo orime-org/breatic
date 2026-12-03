@@ -152,7 +152,7 @@ describe("the shipped provider configuration", () => {
       const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
       const rules = provider.pricingRules(model);
       const run = (rig: boolean) => ({ params: { rig_skeleton: rig }, prompt: "a knight", durations: {}, placeholders: [], durationsMissing: [] });
-      expect(rules.upstreams.map((u) => u.upstream)).toEqual(["wavespeed"]);
+      expect((rules.upstreams as UpstreamPricing[]).map((u) => u.upstream)).toEqual(["wavespeed"]);
       expect(await assess(rules, "wavespeed", run(true))).toHaveProperty("estimate");
       expect(await assess(rules, "wavespeed", run(false))).toHaveProperty("estimate");
     });

@@ -23,7 +23,7 @@ function codeOf(source: string): string {
 
 describe("the main flow names no upstream", () => {
   it("knows the kinds it guards against", () => {
-    expect(KINDS).toEqual(expect.arrayContaining(["openrouter", "google", "anthropic", "deepseek", "openai", "wavespeed", "sandbase"]));
+    expect(KINDS).toEqual(expect.arrayContaining(["openrouter", "google", "anthropic", "deepseek", "openai", "wavespeed"]));
   });
 
   it.each(MAIN_FLOW)("%s names no upstream kind outside its comments", (file) => {

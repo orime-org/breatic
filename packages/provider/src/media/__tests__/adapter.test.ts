@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { bearerHeaders, inlineLimits, limits, outputField, outputUrls, type Reach } from "../adapter.js";
 import { adapterOf } from "../adapters.js";
 import { openRouterAdapter } from "../openrouter/adapter.js";
-import { sandbaseAdapter } from "../sandbase/adapter.js";
 import { wavespeedAdapter } from "../wavespeed/adapter.js";
 
 describe("the read limits of a media request", () => {
@@ -53,14 +52,14 @@ describe("a bearer upstream's headers", () => {
 
 describe("the adapter of an upstream kind", () => {
   it("is the one that speaks to it", () => {
-    expect([adapterOf("wavespeed"), adapterOf("sandbase"), adapterOf("openrouter")]).toEqual([wavespeedAdapter, sandbaseAdapter, openRouterAdapter]);
+    expect([adapterOf("wavespeed"), adapterOf("openrouter")]).toEqual([wavespeedAdapter, openRouterAdapter]);
   });
 
   it("OpenRouter has no cached clones to be gone, since it has no clone step", () => {
     expect(openRouterAdapter.gone("voice", "Voice ID does not exist", "v1")).toBe(false);
   });
 
-  it.each(["falai", "anthropic", "toString"])("is refused for %s, which no media adapter speaks to", (kind) => {
+  it.each(["falai", "sandbase", "anthropic", "toString"])("is refused for %s, which no media adapter speaks to", (kind) => {
     expect(() => adapterOf(kind)).toThrow(`No media adapter speaks to upstreams of kind "${kind}"`);
   });
 });

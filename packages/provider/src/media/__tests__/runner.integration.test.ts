@@ -76,7 +76,8 @@ afterEach(async () => {
 });
 
 /**
- * The configuration of these cases: two WaveSpeed-kind upstreams on the fakes.
+ * The configuration of these cases: two WaveSpeed-kind upstreams on the fakes, and an OpenRouter-kind one that binds
+ * the model WaveSpeed does not.
  * @returns The raw configuration.
  */
 function config(): ProviderConfigInput {
@@ -84,12 +85,12 @@ function config(): ProviderConfigInput {
     upstreams: {
       ws_a: { kind: "wavespeed", base_url: a.url, key_env: "WS_A_KEY", concurrency: 1 },
       ws_b: { kind: "wavespeed", base_url: b.url, key_env: "WS_B_KEY" },
-      sb_c: { kind: "sandbase", base_url: b.url, key_env: "SB_C_KEY" },
+      or_c: { kind: "openrouter", base_url: b.url, key_env: "OR_C_KEY" },
     },
     media: {
       models: {
         seedance: { upstreams: seedance() },
-        "off-wavespeed": { upstreams: [{ upstream: "sb_c", weight: 1, model_id: "vendor/x", prompt_field: "prompt", params: { duration: { field: "duration" } }, pricing }] },
+        "off-wavespeed": { upstreams: [{ upstream: "or_c", weight: 1, model_id: "vendor/x", api: "video", prompt_field: "prompt", params: { duration: { field: "duration" } }, pricing }] },
         // ws_a takes only 5 s runs now; a run it took before the provider layer may have been 10 s.
         "seedance-limited": { upstreams: seedance().map((b) => (b.upstream === "ws_a" ? { ...b, params: { ...b.params, duration: { field: "duration", supported: [5] } } } : b)) },
         "voice-clone": { upstreams: voiceClone },
@@ -747,7 +748,7 @@ describe("ticketFromLegacy", () => {
   });
 
   it("fails a legacy run of a model with no WaveSpeed binding with a typed reason", async () => {
-    const r = runner({ WS_A_KEY: "key-a", WS_B_KEY: "key-b", SB_C_KEY: "key-c" });
+    const r = runner({ WS_A_KEY: "key-a", WS_B_KEY: "key-b", OR_C_KEY: "key-c" });
     const answer = expectState(await r.ticketFromLegacy("off-wavespeed", video, DEFAULT, options(), { providerTaskId: "p-old" }), "failed");
     expect(answer.reason).toBeInstanceOf(NoUpstreamAvailable);
     expect(answer.costs).toEqual([]);
@@ -851,6 +852,8 @@ describe("the outputs of a finished run", () => {
   it.each([
     ["a url with a comma", "https://out.example/a,b.png", { kind: "url", url: "https://out.example/a,b.png" }],
     ["a data URI without a type, as text", "data:,hi", { kind: "bytes", bytes: new Uint8Array([104, 105]), contentType: "text/plain" }],
+    // Each %XX is one byte, not UTF-8; a stray "%" stays as it is.
+    ["a percent-encoded data URI, byte for byte", "data:image/jpeg,%FF%D8%FF%E0A%", { kind: "bytes", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 65, 37]), contentType: "image/jpeg" }],
   ])("delivers %s", async (_label, url, output) => {
     const r = runner();
     a.answer(({ method, path }) => {
@@ -1565,29 +1568,3 @@ describe("ticketFromLegacy at the edges of what the worker stored", () => {
   });
 });
 
-describe("a SandBase speech that first completes without its output", () => {
-  it("keeps waiting on it while the clone before it stays done, and delivers it once the output is stored", async () => {
-    const raw = config();
-    raw.upstreams.sandbase = { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 60_000 };
-    raw.media.models["sb-voice"] = { upstreams: [{ ...voiceClone[0]!, upstream: "sandbase" }] };
-    const provider = createProvider({ config: raw, keyOf: (name) => ({ SANDBASE_API_KEY: "key-sb" })[name], llmMaxRetries: 2, cleanText: (t) => t });
-    const r = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
-    let asked = 0;
-    b.answer(({ method, path, body }) => {
-      if (path.endsWith("/cost")) return { status: 200, body: { settled: true, cost: 0.1 } };
-      if (method === "POST") {
-        return (body as { model: string }).model === "minimax/voice-clone"
-          ? { status: 200, body: { id: "s-voice", status: "completed", outputs: [{ url: "https://out.example/voice.json", custom_voice_id: "V1" }] } }
-          : { status: 200, body: { id: "s-speak", status: "running" } };
-      }
-      return ++asked === 1 ? { status: 200, body: { id: "s-speak", status: "completed", outputs: [] } } : { status: 200, body: { id: "s-speak", status: "completed", outputs: [{ url: "https://out.example/s.mp3" }] } };
-    });
-    const planned = expectState(await r.plan("sb-voice", { prompt: "hello", params: { audio: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
-    const toSpeak = expectState(await r.send(stored(planned.ticket), live()), "send");
-    const speaking = expectState(await r.send(stored(toSpeak.ticket), live()), "running");
-    const empty = expectState(await r.poll(stored(speaking.ticket), live()), "running");
-    const done = expectState(await r.poll(stored(empty.ticket), live()), "done");
-    expect(done.outputs).toEqual([{ kind: "url", url: "https://out.example/s.mp3" }]);
-    expect(done.costs).toEqual([expect.objectContaining({ state: "known", usd: 0.1 }), expect.objectContaining({ state: "known", usd: 0.1 })]);
-  });
-});

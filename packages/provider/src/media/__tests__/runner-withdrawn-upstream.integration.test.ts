@@ -52,27 +52,28 @@ const clone: Partial<MediaBinding> = {
 /**
  * The configuration before and after the deployment stopped offering `gone`.
  * @param withGone - Whether `gone` is still declared.
+ * @param name - The name `gone` is declared under; a stand-in of another kind, since the ticket records only the name.
  * @returns The raw configuration.
  */
-function config(withGone: boolean): ProviderConfigInput {
+function config(withGone: boolean, name = "gone"): ProviderConfigInput {
   const upstreams: ProviderConfigInput["upstreams"] = {
     kept: { kind: "wavespeed", base_url: kept.url, key_env: "KEPT_KEY" },
     other: { kind: "wavespeed", base_url: other.url, key_env: "OTHER_KEY" },
   };
-  if (withGone) upstreams.gone = { kind: "wavespeed", base_url: gone.url, key_env: "GONE_KEY" };
+  if (withGone) upstreams[name] = { kind: "wavespeed", base_url: gone.url, key_env: "GONE_KEY" };
   const pick = (both: MediaBinding[], after: MediaBinding[]): { upstreams: MediaBinding[] } => ({ upstreams: withGone ? both : after });
   return {
     upstreams,
     media: {
       models: {
         // Equal prices: the default route takes `gone` first by weight.
-        seedance: pick([bound("gone", 1, video), bound("kept", 2, video)], [bound("kept", 2, video)]),
+        seedance: pick([bound(name, 1, video), bound("kept", 2, video)], [bound("kept", 2, video)]),
         // Bound on `gone` alone before, so a ticket planned then has no next upstream.
-        solo: pick([bound("gone", 1, video)], [bound("kept", 1, video)]),
-        "voice-clone": pick([bound("gone", 1, clone), bound("kept", 2, clone)], [bound("kept", 2, clone)]),
+        solo: pick([bound(name, 1, video)], [bound("kept", 1, video)]),
+        "voice-clone": pick([bound(name, 1, clone), bound("kept", 2, clone)], [bound("kept", 2, clone)]),
         // `kept` first, with `gone` behind it, so a move on from `kept` passes `gone` by.
-        ordered: pick([bound("kept", 1, video), bound("gone", 2, video), bound("other", 3, video)], [bound("kept", 1, video), bound("other", 3, video)]),
-        pair: pick([bound("kept", 1, video), bound("gone", 2, video)], [bound("kept", 1, video)]),
+        ordered: pick([bound("kept", 1, video), bound(name, 2, video), bound("other", 3, video)], [bound("kept", 1, video), bound("other", 3, video)]),
+        pair: pick([bound("kept", 1, video), bound(name, 2, video)], [bound("kept", 1, video)]),
         // Bound on `other` before, and no longer, though `other` stays declared for `ordered`.
         dropped: pick([bound("kept", 1, video), bound("other", 2, video)], [bound("kept", 1, video)]),
         moved: pick([bound("other", 1, video), bound("kept", 2, video)], [bound("kept", 2, video)]),
@@ -84,11 +85,12 @@ function config(withGone: boolean): ProviderConfigInput {
 /**
  * A runner on one of the two configurations.
  * @param withGone - Whether `gone` is still declared.
+ * @param name - The name `gone` is declared under.
  * @returns The runner.
  */
-function runner(withGone: boolean): MediaRunner {
+function runner(withGone: boolean, name = "gone"): MediaRunner {
   const keys: Record<string, string> = { KEPT_KEY: "key-kept", GONE_KEY: "key-gone", OTHER_KEY: "key-other" };
-  const provider = createProvider({ config: config(withGone), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
+  const provider = createProvider({ config: config(withGone, name), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
   return createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
 }
 
@@ -112,12 +114,13 @@ function expectState<S extends MediaAnswer["state"]>(answer: MediaAnswer, state:
 /**
  * Expect a failed answer that names `gone` as no longer offered.
  * @param answer - The answer.
+ * @param name - The name `gone` was declared under.
  * @returns Its costs.
  */
-function notOffered(answer: MediaAnswer): unknown[] {
+function notOffered(answer: MediaAnswer, name = "gone"): unknown[] {
   const failed = expectState(answer, "failed");
   expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);
-  expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "gone", kind: "not_offered" }]);
+  expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: name, kind: "not_offered" }]);
   return failed.costs;
 }
 
@@ -179,6 +182,66 @@ describe("a ticket on an upstream the deployment no longer offers", () => {
     const answer = await runner(false).plan("seedance", run, { mode: "upstream", upstream: "gone" }, { ...options, keys: accountKeys({ gone: "user-key" }) });
     expect(notOffered(answer)).toEqual([]);
     expect(gone.seen).toHaveLength(0);
+  });
+});
+
+describe("a stored SandBase ticket whose step still carries the poll handle SandBase handed back (inner#2312)", () => {
+  /**
+   * A ticket as SandBase's adapter left it: the step at `index` holding the handle its questions read.
+   * @param ticket - The ticket.
+   * @param index - The step.
+   * @returns The stored ticket.
+   */
+  const withHandle = (ticket: MediaTicket, index: number): MediaTicket => {
+    const stored = JSON.parse(JSON.stringify(ticket)) as MediaTicket & { steps: Record<string, unknown>[] };
+    stored.steps[index] = { ...stored.steps[index], handle: { status_url: "https://api.example/v1/run/s1" } };
+    return stored;
+  };
+
+  it("moves a step SandBase never accepted on to the next upstream still bound, without a throw", async () => {
+    kept.answer(() => accepted("p-kept"));
+    const planned = expectState(await runner(true, "sandbase").plan("seedance", run, DEFAULT, options), "send");
+    expect(planned.ticket.upstream).toBe("sandbase");
+
+    const after = runner(false);
+    const moved = expectState(await after.send(withHandle(planned.ticket, 0), live()), "send");
+    expect(moved.ticket.upstream).toBe("kept");
+    expectState(await after.send(stored(moved.ticket), live()), "running");
+    expect(submits(kept.seen)).toHaveLength(1);
+    expect(gone.seen).toHaveLength(0);
+  });
+
+  it("fails a step SandBase never accepted as not offered when no upstream still binds the model", async () => {
+    const planned = expectState(await runner(true, "sandbase").plan("solo", run, DEFAULT, options), "send");
+    expect(notOffered(await runner(false).send(withHandle(planned.ticket, 0), live()), "sandbase")).toEqual([]);
+    expect([...gone.seen, ...kept.seen]).toHaveLength(0);
+  });
+
+  it("fails a step SandBase accepted on poll as not offered, handing back its pending cost, without a throw", async () => {
+    gone.answer(() => accepted("p-sb"));
+    const before = runner(true, "sandbase");
+    const planned = expectState(await before.plan("seedance", run, DEFAULT, options), "send");
+    const running = expectState(await before.send(stored(planned.ticket), live()), "running");
+
+    const costs = notOffered(await runner(false).poll(withHandle(running.ticket, 0), { ...live(), finalAsk: false }), "sandbase");
+    expect(costs).toEqual([{ state: "pending", lookup: { upstream: "sandbase", predictionId: "p-sb" } }]);
+    expect(submits(gone.seen)).toHaveLength(1);
+    expect(kept.seen).toHaveLength(0);
+  });
+
+  it("fails the next step of a run whose earlier step SandBase accepted, handing back that step's cost, without a throw", async () => {
+    gone.answer(({ method, path }) => {
+      if (method === "POST" && path === "/minimax/voice-clone") return accepted("p-voice");
+      return result("p-voice", "completed", []);
+    });
+    const before = runner(true, "sandbase");
+    const planned = expectState(await before.plan("voice-clone", speech, DEFAULT, options), "send");
+    const cloning = expectState(await before.send(stored(planned.ticket), live()), "running");
+    const next = expectState(await before.poll(stored(cloning.ticket), live()), "send");
+
+    const costs = notOffered(await runner(false).send(withHandle(next.ticket, 0), live()), "sandbase");
+    expect(costs).toEqual([{ state: "pending", lookup: { upstream: "sandbase", predictionId: "p-voice" } }]);
+    expect(kept.seen).toHaveLength(0);
   });
 });
 

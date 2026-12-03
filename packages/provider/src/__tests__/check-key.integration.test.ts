@@ -11,8 +11,8 @@ import { deploymentKeyOf, malformedKeyArb, printableKeyArb, settled, textOf } fr
 // Checking a key a user fills in (inner#1953): whether it reaches the upstream, and what balance it may read, each
 // upstream asked its own way; the key never appears in what comes back, and a malformed key is refused unsent.
 
-type Upstream = "wavespeed" | "sandbase" | "openrouter";
-const UPSTREAMS: readonly Upstream[] = ["wavespeed", "sandbase", "openrouter"];
+type Upstream = "wavespeed" | "openrouter";
+const UPSTREAMS: readonly Upstream[] = ["wavespeed", "openrouter"];
 
 /** The result of a check, as the design describes it. */
 interface Checked {
@@ -27,8 +27,8 @@ interface Checked {
 let fakes: Record<Upstream, FakeUpstream>;
 
 beforeEach(async () => {
-  const [wavespeed, sandbase, openrouter] = await Promise.all(UPSTREAMS.map(() => fakeUpstream()));
-  fakes = { wavespeed: wavespeed!, sandbase: sandbase!, openrouter: openrouter! };
+  const [wavespeed, openrouter] = await Promise.all(UPSTREAMS.map(() => fakeUpstream()));
+  fakes = { wavespeed: wavespeed!, openrouter: openrouter! };
 });
 
 afterEach(async () => {
@@ -43,7 +43,6 @@ function config(): ProviderConfigInput {
   return {
     upstreams: {
       wavespeed: { kind: "wavespeed", base_url: `${fakes.wavespeed.url}/api/v3`, key_env: "WAVESPEED_API_KEY" },
-      sandbase: { kind: "sandbase", base_url: `${fakes.sandbase.url}/v1`, key_env: "SANDBASE_API_KEY" },
       openrouter: { kind: "openrouter", base_url: `${fakes.openrouter.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
     },
     media: { models: {} },
@@ -55,7 +54,7 @@ function config(): ProviderConfigInput {
  * @returns The provider, its check and the spy, cleared of whatever building it read.
  */
 function started(): { provider: Provider; checkKey: (upstream: string, key: string) => Promise<Checked>; deploymentKeys: ReturnType<typeof deploymentKeyOf> } {
-  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" });
+  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", OPENROUTER_API_KEY: "dep-or" });
   const provider = createProvider({ config: config(), keyOf: deploymentKeys, llmMaxRetries: 0, cleanText: (t) => t });
   deploymentKeys.mockClear();
   const check = (provider as unknown as { checkKey?: unknown }).checkKey;
@@ -116,22 +115,6 @@ describe("checkKey on any status", () => {
     const { checkKey } = started();
     await expect(checkKey("nope", "user-key")).rejects.toThrow("provider cannot check keys of upstream nope");
     expect(Object.values(fakes).flatMap((f) => f.seen)).toHaveLength(0);
-  });
-});
-
-describe("checkKey on SandBase", () => {
-  it("reads the balance string from /v1/account/balance as USD", async () => {
-    const { checkKey, deploymentKeys } = started();
-    fakes.sandbase.answer(({ path }) => (path === "/v1/account/balance" ? { status: 200, body: { balance: "7.25" } } : undefined));
-    expect(await checkKey("sandbase", "user-sb")).toMatchObject({ connected: true, balance: { amount: 7.25, currency: "USD" } });
-    expect(gets("sandbase", "/v1/account/balance").map((s) => s.authorization)).toEqual(["Bearer user-sb"]);
-    expect(deploymentKeys).not.toHaveBeenCalled();
-  });
-
-  it("answers not connected for a key it refuses", async () => {
-    const { checkKey } = started();
-    fakes.sandbase.answer(() => ({ status: 401, body: { error: "invalid api key" } }));
-    expect(await checkKey("sandbase", "user-sb")).toMatchObject({ connected: false, reason: expect.any(String) });
   });
 });
 

@@ -13,21 +13,21 @@ import { clipArb, overVendorLimit, vendorAudioLimit, vendorMaxArb } from "./vend
 const pricing = (base: number): Record<string, unknown> => ({ kind: "formula", base_price: base, formula: "", discount_rate: 100 });
 
 /**
- * A provider whose one model is bound to WaveSpeed, the reseller and SandBase; the reseller takes only 5 and 10 for duration and
- * maps two voices, SandBase drops web search unless it is off.
- * @param prices - Each upstream's flat price, in millionths of a dollar: WaveSpeed, the reseller, SandBase.
+ * A provider whose one model is bound to WaveSpeed, the reseller and the relay; the reseller takes only 5 and 10 for duration and
+ * maps two voices, the relay drops web search unless it is off.
+ * @param prices - Each upstream's flat price, in millionths of a dollar: WaveSpeed, the reseller, the relay.
  * @param configured - Which upstreams have a key.
  * @param vendorMax - The longest audio clip the model's vendor takes, as the model's own reject; null for none.
  * @returns The provider.
  */
 function bound(prices: readonly number[] = [300, 100, 200], configured: readonly boolean[] = [true, true, true], vendorMax: number | null = null): ReturnType<typeof createProvider> {
-  const names = ["wavespeed", "reseller", "sandbase"];
+  const names = ["wavespeed", "reseller", "relay"];
   return createProvider({
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        reseller: { kind: "sandbase", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
-        sandbase: { kind: "sandbase", base_url: "https://s.example", key_env: "SANDBASE_API_KEY" },
+        reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
+        relay: { kind: "openrouter", base_url: "https://s.example", key_env: "RELAY_API_KEY" },
       },
       media: {
         models: {
@@ -39,11 +39,12 @@ function bound(prices: readonly number[] = [300, 100, 200], configured: readonly
                 upstream: "reseller",
                 weight: 2,
                 model_id: "m",
+                api: "video",
                 params: { duration: { field: "duration", supported: [5, 10] }, voice_id: { field: "voice" }, web: { field: "web" } },
                 voice_map: { voice_id: { Alicia: "alicia", Adam: "adam" } },
                 pricing: pricing(prices[1]!),
               },
-              { upstream: "sandbase", weight: 3, model_id: "m", params: { duration: { field: "duration" }, voice_id: { field: "voice" } }, drops: { web: [false] }, pricing: pricing(prices[2]!) },
+              { upstream: "relay", weight: 3, model_id: "m", api: "video", params: { duration: { field: "duration" }, voice_id: { field: "voice" } }, drops: { web: [false] }, pricing: pricing(prices[2]!) },
             ],
           },
         },
@@ -92,8 +93,8 @@ describe("rejectedInput", () => {
 
   it("takes a dropped param only at the listed values", async () => {
     const p = bound();
-    expect(await refused(p, "sandbase", { web: false })).toBeUndefined();
-    expect(await refused(p, "sandbase", { web: true })).toEqual({ param: "web", value: true });
+    expect(await refused(p, "relay", { web: false })).toBeUndefined();
+    expect(await refused(p, "relay", { web: true })).toEqual({ param: "web", value: true });
   });
 
   it("takes anything on an upstream with no limits", async () => {
@@ -140,7 +141,7 @@ describe("estimates skip an upstream that cannot take the run", () => {
 
   it("estimates default on the first configured upstream that takes the run", async () => {
     const p = bound([300, 100, 200], [false, true, true]);
-    expect((await estimateCost(p.pricingRules("m"), p.availability("m"), run({ duration: 15 }), { mode: "default" }))?.upstream).toBe("sandbase");
+    expect((await estimateCost(p.pricingRules("m"), p.availability("m"), run({ duration: 15 }), { mode: "default" }))?.upstream).toBe("relay");
   });
 
   it("estimates nothing for a named upstream that cannot take the run", async () => {
@@ -207,7 +208,7 @@ function limited(configured: readonly boolean[] = [true, true]): ReturnType<type
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        reseller: { kind: "sandbase", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
+        reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
       },
       media: {
         models: {
@@ -218,6 +219,7 @@ function limited(configured: readonly boolean[] = [true, true]): ReturnType<type
                 upstream: "reseller",
                 weight: 2,
                 model_id: "m",
+                api: "video",
                 prompt_field: "text",
                 params: { audio: { field: "audio_url" }, shots: { field: "multi_prompt" } },
                 rejects: [
@@ -290,13 +292,13 @@ describe("an upstream's own input limits (rejects)", () => {
       config: {
         upstreams: {
           wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-          reseller: { kind: "sandbase", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
+          reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
         },
         media: {
           models: {
             m: {
               upstreams: [
-                { upstream: "reseller", weight: 1, model_id: "m", params: { tag: { field: "tag" } }, rejects: [{ when: "$contains(tag, /x/)", reason: "reseller tag pattern" }], pricing: pricing(100) },
+                { upstream: "reseller", weight: 1, model_id: "m", api: "video", params: { tag: { field: "tag" } }, rejects: [{ when: "$contains(tag, /x/)", reason: "reseller tag pattern" }], pricing: pricing(100) },
                 { upstream: "wavespeed", weight: 2, model_id: "m", params: { tag: { field: "tag" } }, pricing: pricing(300) },
               ],
             },
@@ -320,21 +322,21 @@ describe("an upstream's own input limits (rejects)", () => {
 
   describe("a source whose length the caller has not read", () => {
     /**
-     * A provider where SandBase bills each second of the audio and WaveSpeed a flat price.
+     * A provider where the relay bills each second of the audio and WaveSpeed a flat price.
      * @returns The provider.
      */
     const perSecond = (): ReturnType<typeof createProvider> => createProvider({
       config: {
         upstreams: {
           wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-          sandbase: { kind: "sandbase", base_url: "https://s.example", key_env: "SANDBASE_API_KEY" },
+          relay: { kind: "openrouter", base_url: "https://s.example", key_env: "RELAY_API_KEY" },
         },
         media: {
           models: {
             m: {
               upstreams: [
                 { upstream: "wavespeed", weight: 1, model_id: "m", params: { audio: { field: "audio" } }, pricing: { kind: "formula", base_price: 150_000, formula: "", discount_rate: 100 } },
-                { upstream: "sandbase", weight: 2, model_id: "m", params: { audio: { field: "audio" } }, pricing: { kind: "formula", base_price: 300_000, formula: '{"total_price": base_price * get_duration(audio)}', discount_rate: 100 } },
+                { upstream: "relay", weight: 2, model_id: "m", api: "video", params: { audio: { field: "audio" } }, pricing: { kind: "formula", base_price: 300_000, formula: '{"total_price": base_price * get_duration(audio)}', discount_rate: 100 } },
               ],
             },
           },
@@ -348,7 +350,7 @@ describe("an upstream's own input limits (rejects)", () => {
     it("ranks an upstream that bills by its length after every upstream with a known price", async () => {
       const p = perSecond();
       const input = { ...run({ audio: "https://a/x.mp3" }), prompt: "", durationsMissing: ["audio"] };
-      expect((await orderByPrice(p.pricingRules("m"), p.availability("m"), input)).map((e) => [e.upstream, e.bound])).toEqual([["wavespeed", "exact"], ["sandbase", "at_least"]]);
+      expect((await orderByPrice(p.pricingRules("m"), p.availability("m"), input)).map((e) => [e.upstream, e.bound])).toEqual([["wavespeed", "exact"], ["relay", "at_least"]]);
       expect((await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "cheapest" }))?.upstream).toBe("wavespeed");
     });
 
@@ -377,13 +379,13 @@ describe("an upstream's own input limits (rejects)", () => {
       config: {
         upstreams: {
           wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-          reseller: { kind: "sandbase", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
+          reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
         },
         media: {
           models: {
             m: {
               upstreams: [
-                { upstream: "reseller", weight: 1, model_id: "m", params: { duration: { field: "duration" } }, pricing: { kind: "formula", base_price: 100, formula: '{"total_price": base_price * duration}', discount_rate: 100 } },
+                { upstream: "reseller", weight: 1, model_id: "m", api: "video", params: { duration: { field: "duration" } }, pricing: { kind: "formula", base_price: 100, formula: '{"total_price": base_price * duration}', discount_rate: 100 } },
                 { upstream: "wavespeed", weight: 2, model_id: "m", params: { duration: { field: "duration" } }, pricing: { kind: "formula", base_price: 300, formula: '{"total_price": base_price * $number(duration)}', discount_rate: 100 } },
               ],
             },
@@ -438,8 +440,8 @@ describe("an upstream's own input limits (rejects)", () => {
   it("refuses a configuration whose condition is not JSONata, naming model, upstream and the condition", () => {
     const bad = (): unknown => createProvider({
       config: {
-        upstreams: { reseller: { kind: "sandbase", base_url: "https://f.example", key_env: "RESELLER_API_KEY" } },
-        media: { models: { m: { upstreams: [{ upstream: "reseller", weight: 2, model_id: "m", rejects: [{ when: "$length(", reason: "broken" }], pricing: pricing(1) }] } } },
+        upstreams: { reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" } },
+        media: { models: { m: { upstreams: [{ upstream: "reseller", weight: 2, model_id: "m", api: "video", rejects: [{ when: "$length(", reason: "broken" }], pricing: pricing(1) }] } } },
       },
       keyOf: () => "k",
       llmMaxRetries: 0,
@@ -465,7 +467,7 @@ describe("a model vendor's own input limits (model-level rejects)", () => {
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        reseller: { kind: "sandbase", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
+        reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
       },
       media: {
         models: {
@@ -473,7 +475,7 @@ describe("a model vendor's own input limits (model-level rejects)", () => {
             rejects: rejects as { when: string; reason: string; source: string; from?: string }[],
             upstreams: [
               { upstream: "wavespeed", weight: 1, model_id: "m", prompt_field: "prompt", params: { audio: { field: "audio" } }, pricing: pricing(300) },
-              { upstream: "reseller", weight: 2, model_id: "m", prompt_field: "text", params: { audio: { field: "audio_url" } }, mentions: { audio: "Audio {n}" }, pricing: pricing(100) },
+              { upstream: "reseller", weight: 2, model_id: "m", api: "video", prompt_field: "text", params: { audio: { field: "audio_url" } }, mentions: { audio: "Audio {n}" }, pricing: pricing(100) },
             ],
           },
         },

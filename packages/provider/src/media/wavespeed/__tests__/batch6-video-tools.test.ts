@@ -119,11 +119,11 @@ describe("output_field on a binding", () => {
   const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
   const upstreams = {
     ws: { kind: "wavespeed", base_url: "https://ws.example", key_env: "WS_KEY" },
-    sb: { kind: "sandbase", base_url: "https://sb.example", key_env: "SB_KEY" },
+    or: { kind: "openrouter", base_url: "https://or.example", key_env: "OR_KEY" },
   };
-  const withBinding = (upstream: "ws" | "sb"): ProviderConfigInput => ({
+  const withBinding = (upstream: "ws" | "or"): ProviderConfigInput => ({
     upstreams,
-    media: { models: { sam3: { upstreams: [{ upstream, weight: 1, model_id: "wavespeed-ai/sam3-video-rle", params: { video: { field: "video" } }, output_field: "rle_url", pricing }] } } },
+    media: { models: { sam3: { upstreams: [{ upstream, weight: 1, model_id: "wavespeed-ai/sam3-video-rle", params: { video: { field: "video" } }, output_field: "rle_url", pricing, ...(upstream === "or" ? { api: "video" } : {}) }] } } },
   });
 
   it("is accepted on a WaveSpeed binding", () => {
@@ -131,6 +131,6 @@ describe("output_field on a binding", () => {
   });
 
   it("is refused on an upstream kind that never reads it, naming WaveSpeed", () => {
-    expect(problemsOf(withBinding("sb"))).toContain('sam3: the binding to "sb" has an output_field, which only a WaveSpeed binding reads');
+    expect(problemsOf(withBinding("or"))).toEqual(['sam3: the binding to "or" has an output_field, which only a WaveSpeed binding reads']);
   });
 });

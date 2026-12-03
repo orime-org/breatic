@@ -15,17 +15,17 @@ import { accepted, fakeUpstream, type FakeUpstream, type Reply } from "./fake-up
 // Which upstream a run is sent to: one that can take its input, in the route's order, and a lasting refusal
 // from the last one ends the run.
 
-const NAMES = ["ws", "ws2", "sandbase"] as const;
+const NAMES = ["ws", "ws2", "ws3"] as const;
 type Name = (typeof NAMES)[number];
-const KINDS: Record<Name, string> = { ws: "wavespeed", ws2: "wavespeed", sandbase: "sandbase" };
-const ENVS: Record<Name, string> = { ws: "WS_KEY", ws2: "WS2_KEY", sandbase: "SANDBASE_API_KEY" };
+const KINDS: Record<Name, string> = { ws: "wavespeed", ws2: "wavespeed", ws3: "wavespeed" };
+const ENVS: Record<Name, string> = { ws: "WS_KEY", ws2: "WS2_KEY", ws3: "WS3_KEY" };
 const DURATIONS = [5, 10, 15] as const;
 const VOICES = ["Alicia", "Adam", "Warren"] as const;
 
 let fakes: Record<Name, FakeUpstream>;
 
 beforeEach(async () => {
-  fakes = { ws: await fakeUpstream(), ws2: await fakeUpstream(), sandbase: await fakeUpstream() };
+  fakes = { ws: await fakeUpstream(), ws2: await fakeUpstream(), ws3: await fakeUpstream() };
 });
 
 afterEach(async () => {
@@ -75,17 +75,16 @@ function binding(name: Name, weight: number, limits: Limits, price: number): Med
 }
 
 /**
- * The fake's answer to a submit, in its upstream's own words.
- * @param name - The upstream.
+ * The fake's answer to a submit, in WaveSpeed's words.
  * @param answer - How it answers.
  * @returns The reply.
  */
-function submitReply(name: Name, answer: Answer): Reply {
+function submitReply(answer: Answer): Reply {
   if (answer === "busy") return { status: 503, body: {} };
-  if (name !== "sandbase") return answer === "accept" ? accepted("w1") : { status: 400, body: { code: 400, message: "Model not found." } };
-  if (answer === "accept") return { status: 202, body: { id: "s1", status: "pending" } };
-  if (answer === "balance") return { status: 402, body: { error: "insufficient balance" } };
-  return { status: 404, body: { error: "model not found: m" } };
+  if (answer === "accept") return accepted("w1");
+  // WaveSpeed's insufficient_credits code.
+  if (answer === "balance") return { status: 402, body: { code: 1407, message: "insufficient credits" } };
+  return { status: 400, body: { code: 400, message: "Model not found." } };
 }
 
 const limitsArb: fc.Arbitrary<Limits> = fc.record({
@@ -157,7 +156,7 @@ describe("a run is sent only where its input can go (critical path)", () => {
             fakes[name].answer(({ method }) => {
               if (method !== "POST") return undefined;
               submitted.push(name);
-              return submitReply(name, answers[i]!);
+              return submitReply(answers[i]!);
             });
           }
           const rules = provider.pricingRules("m");

@@ -8,20 +8,20 @@ const pricing = { kind: "formula", base_price: 100000, formula: "", discount_rat
 
 const upstreams = {
   wavespeed: { kind: "wavespeed", base_url: "https://api.wavespeed.ai/api/v3", key_env: "WAVESPEED_API_KEY" },
-  reseller: { kind: "sandbase", base_url: "https://reseller.example/v1", key_env: "RESELLER_API_KEY" },
-  sandbase: { kind: "sandbase", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY" },
+  // A reseller of a kind that is not WaveSpeed's, standing in for any such upstream.
+  reseller: { kind: "openrouter", base_url: "https://reseller.example/v1", key_env: "RESELLER_API_KEY" },
   openrouter: { kind: "openrouter", base_url: "https://openrouter.ai/api/v1", key_env: "OPENROUTER_API_KEY" },
 };
 
 /**
- * A binding of the test model.
+ * A binding of the test model; one to the reseller carries the api its kind needs.
  * @param upstream - The upstream.
  * @param weight - Its weight.
  * @param extra - Fields to add.
  * @returns The binding.
  */
 function bind(upstream: string, weight: number, extra: Record<string, unknown> = {}): MediaBinding {
-  return { upstream, weight, model_id: `${upstream}/m`, pricing, ...extra };
+  return { upstream, weight, model_id: `${upstream}/m`, pricing, ...(upstream === "reseller" ? { api: "video" } : {}), ...extra };
 }
 
 /**
@@ -70,12 +70,12 @@ describe("reseller bindings load", () => {
         },
         drops: { seed: { all_values: "the reseller derives its own seed; results differ only by sampling" }, web: [false] },
       }),
-      bind("sandbase", 3, { fixed: { mode: "async" }, params: { duration: { field: "duration" } } }),
+      bind("openrouter", 3, { api: "video", fixed: { "provider.only": ["vendor"] }, params: { duration: { field: "duration" } } }),
     ])).toEqual([]);
   });
 
   it("refuses output_field on a binding to an upstream that is not WaveSpeed", () => {
-    expect(loadProblems([bind("sandbase", 3, { output_field: "video" })])).toEqual([expect.stringMatching(/m.*sandbase.*output_field/)]);
+    expect(loadProblems([bind("openrouter", 4, { api: "video", output_field: "video" })])).toEqual([expect.stringMatching(/m.*openrouter.*output_field/)]);
   });
 
   it("loads an OpenRouter binding of each api, a music one with the prompt_field its message is written from", () => {
@@ -89,7 +89,7 @@ describe("reseller bindings load", () => {
   });
 
   it("refuses api on a binding to an upstream that is not OpenRouter", () => {
-    expect(loadProblems([bind("sandbase", 3, { api: "image" })])).toEqual([expect.stringMatching(/m.*sandbase.*an api/)]);
+    expect(loadProblems([bind("wavespeed", 1, { api: "image" })])).toEqual([expect.stringMatching(/m.*wavespeed.*an api/)]);
   });
 
   it("refuses a fixed field that a param or the prompt also writes, or that is a prefix of a dotted param field", () => {
@@ -206,9 +206,10 @@ describe("reseller bindings against the catalog", () => {
 describe("extra steps against the upstream's adapter", () => {
   it("refuses an extra step kind the upstream's adapter does not speak, naming model, upstream and kind", () => {
     const step = (kind: string, at = "before"): Record<string, unknown> => ({ extra_steps: [{ kind, endpoint: "e", at, for_param: "p" }] });
-    expect(loadProblems([bind("sandbase", 3, step("rig", "after"))])).toEqual([expect.stringMatching(/m.*sandbase.*rig/)]);
-    expect(loadProblems([bind("sandbase", 3, step("upload_reference"))])).toEqual([expect.stringMatching(/m.*sandbase.*upload_reference/)]);
-    expect(loadProblems([bind("wavespeed", 1, step("upload_reference")), bind("sandbase", 3, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
+    expect(loadProblems([bind("openrouter", 4, { api: "video", ...step("rig", "after") })])).toEqual([expect.stringMatching(/m.*openrouter.*rig/)]);
+    expect(loadProblems([bind("openrouter", 4, { api: "video", ...step("upload_reference") })])).toEqual([expect.stringMatching(/m.*openrouter.*upload_reference/)]);
+    expect(loadProblems([bind("wavespeed", 1, step("upload_reference"))])).toEqual([]);
+    expect(loadProblems([bind("wavespeed", 1, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
     expect(loadProblems([bind("wavespeed", 1, step("rig", "after"))])).toEqual([]);
   });
 });
