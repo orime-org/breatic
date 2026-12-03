@@ -1957,7 +1957,7 @@ describe('film styles are for text to image only (inner#2274)', () => {
     ]);
   });
 
-  it('gives every film style only the words of a picture', () => {
+  it('gives every film style a picture\'s words and a setting card\'s subject, and no shot or sound words', () => {
     // `subject` is a document setting card's words (inner#2142), which no template node takes.
     expect(templateStyleSet('film-styles').parts).toEqual(['still', 'subject']);
   });

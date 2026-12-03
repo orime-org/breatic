@@ -58,8 +58,9 @@ interface Excluded {
 }
 
 /**
- * Every style set's words (inner#1817): category buttons and style names are the third level of the template
- * menu, and a style's parts are the paragraph picking it writes into the prompt.
+ * Every style set's words (inner#1817): category buttons and style names are the style list a styled template opens
+ * in the template menu (from the goal's row when the goal holds only that template, else from the template's row),
+ * and a style's parts are the paragraph picking it writes into the prompt.
  */
 const STYLE_SET_WORDS: Readonly<Record<string, Described>> = Object.fromEntries(
   TEMPLATE_STYLE_SETS.flatMap((set) => [

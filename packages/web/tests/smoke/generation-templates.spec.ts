@@ -3,7 +3,9 @@
 
 /**
  * The template button in a generate panel's corner (inner#977, inner#1345,
- * inner#1807): the panel lists creative goals, each opening its templates;
+ * inner#1807): the panel lists creative goals; a goal holding several
+ * templates opens them, and a goal holding one is that template itself
+ * (inner#2274);
  * picking one sets the panel up, @s the reference already wired in or places
  * an empty one beside the node, wired and @'d, places the generations a
  * template runs first, and picking it again reuses what it placed; a template

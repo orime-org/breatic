@@ -42,7 +42,10 @@ import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/
  */
 export const THUMBNAIL_STYLE_LIST = 'w-[46rem] max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))]';
 
-/** How far a style list keeps from the screen's edges, in px, wherever it opens, so it never sits flush against one. */
+/**
+ * How far a style list keeps from the screen's edges, in px: the template menu's list is moved and capped to keep it;
+ * the list a style thumbnail opens follows the canvas, so it only caps its height by it.
+ */
 export const STYLE_LIST_MARGIN = 16;
 
 interface TemplateMenuProps {

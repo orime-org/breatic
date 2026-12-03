@@ -281,11 +281,14 @@ function wholeWord(word: string): RegExp {
   return new RegExp(`(?<![\\p{Script=Latin}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{Script=Latin}\\p{N}])`, 'u');
 }
 
-/** The templates of the film style goal (inner#1817), whose words the forbidden-name check reads too. */
+/**
+ * The templates that use the film styles' words and names (inner#1817): film-style-still, the film styles goal's one
+ * template, and era-walkthrough-montage in the cinematic goal, whose film eras the forbidden-name check reads too.
+ */
 const FILM_STYLE_TEMPLATES = ['film-style-still', 'era-walkthrough-montage'];
 
 /**
- * The main catalog's words of the film style goal's templates and the goal's name, by dotted key.
+ * The main catalog's words of those templates and the film styles goal's name, by dotted key.
  * @param locale - The locale.
  * @returns Their leaves.
  */
