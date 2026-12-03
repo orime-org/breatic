@@ -105,25 +105,25 @@ describe("keysById", () => {
 
   it("answers a live row as its account's key for that row's upstream alone", async () => {
     const userId = await seedUser();
-    const keyId = await saveKey(userId, "sandbase", "sb-live-key");
+    const keyId = await saveKey(userId, "wavespeed", "ws-live-key");
     await saveKey(userId, "openrouter", "sk-or-v1-other");
 
     const read = await keysById(keyId);
     expect(read?.keys.owner).toBe("account");
-    expect(read?.keys.keyOf("sandbase")).toBe("sb-live-key");
+    expect(read?.keys.keyOf("wavespeed")).toBe("ws-live-key");
     expect(read?.keys.keyOf("openrouter")).toBeUndefined();
-    expect(read?.keys.keyOf("wavespeed")).toBeUndefined();
+    expect(read?.keys.keyOf("google")).toBeUndefined();
   });
 
   it("fails as account_key_missing for a row that was replaced, never answering the replacing key", async () => {
     const userId = await seedUser();
-    const oldId = await saveKey(userId, "sandbase", "sb-old");
-    await saveKey(userId, "sandbase", "sb-new");
+    const oldId = await saveKey(userId, "wavespeed", "ws-old");
+    await saveKey(userId, "wavespeed", "ws-new");
 
     const err = await thrownBy(keysById(oldId));
     expect(kindOf(err)).toBe("account_key_missing");
-    expect(accountKeyFailureIn(err)?.upstream).toBe("sandbase");
-    expect(String(err)).not.toContain("sb-new");
+    expect(accountKeyFailureIn(err)?.upstream).toBe("wavespeed");
+    expect(String(err)).not.toContain("ws-new");
   });
 
   it("fails as account_key_missing for a row that was deleted", async () => {
@@ -138,13 +138,13 @@ describe("keysById", () => {
 
   it("names the row's upstream when this deployment no longer opens account keys", async () => {
     const userId = await seedUser();
-    const keyId = await saveKey(userId, "sandbase", "sb-ring-off");
+    const keyId = await saveKey(userId, "wavespeed", "ws-ring-off");
     const { PROVIDER_KEY_SECRET_ID: _id, PROVIDER_KEY_SECRETS: _secrets, ...withoutRing } = process.env;
     initCore(withoutRing);
     try {
       const err = await thrownBy(keysById(keyId));
       expect(kindOf(err)).toBe("account_key_missing");
-      expect(accountKeyFailureIn(err)?.upstream).toBe("sandbase");
+      expect(accountKeyFailureIn(err)?.upstream).toBe("wavespeed");
     } finally {
       initCore({ ...process.env, BYOK_ENABLED: "true", PROVIDER_KEY_SECRET_ID: "t1", PROVIDER_KEY_SECRETS: JSON.stringify({ t1: SECRET.toString("hex") }) });
     }
@@ -152,8 +152,8 @@ describe("keysById", () => {
 
   it("names the account a row belongs to, live or retired, and none for our keys or an unknown id", async () => {
     const userId = await seedUser();
-    const oldId = await saveKey(userId, "sandbase", "sb-owner-old");
-    const liveId = await saveKey(userId, "sandbase", "sb-owner-new");
+    const oldId = await saveKey(userId, "wavespeed", "ws-owner-old");
+    const liveId = await saveKey(userId, "wavespeed", "ws-owner-new");
 
     expect(await keyOwnerOf(liveId)).toBe(userId);
     expect(await keyOwnerOf(oldId)).toBe(userId);

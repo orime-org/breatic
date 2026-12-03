@@ -115,7 +115,7 @@ describe("the ticket a task holds", () => {
 });
 
 describe("a completion whose cost is still being looked up", () => {
-  const WAITING = { url: "https://x/a.png", costWait: { knownCredits: 2, lookups: 0, servedBy: "sandbase" }, pendingCosts: [{ state: "pending" }] };
+  const WAITING = { url: "https://x/a.png", costWait: { knownCredits: 2, lookups: 0, servedBy: "wavespeed" }, pendingCosts: [{ state: "pending" }] };
 
   it("completes the task without billing it, and only the first call wins", async () => {
     const { taskId } = await seedTask();
@@ -179,7 +179,7 @@ describe("a completion whose cost is still being looked up", () => {
 describe("a model run's vendor-returned fact and output grants", () => {
   it("merges each into the result, keeping every field already there", async () => {
     const { taskId } = await seedTask();
-    const runDone = { outputs: [{ url: "https://vendor.example/out.png" }], model: "m", servedBy: "sandbase", credits: 2, pending: [], passedOverCosts: [] };
+    const runDone = { outputs: [{ url: "https://vendor.example/out.png" }], model: "m", servedBy: "wavespeed", credits: 2, pending: [], passedOverCosts: [] };
 
     expect(await taskRepo.mergeResult(taskId, { runDone })).toBe(true);
     expect(await taskRepo.mergeResult(taskId, { outputGrants: [{ storageKey: "image/k.png", contentType: "image/png" }, null] })).toBe(true);

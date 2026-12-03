@@ -79,10 +79,10 @@ async function signedIn(): Promise<string> {
  * @returns The response.
  */
 const save = async (cookie: string): Promise<Response> =>
-  app.request("/api/v1/account/byok/keys/sandbase", {
+  app.request("/api/v1/account/byok/keys/wavespeed", {
     method: "PUT",
     headers: { Cookie: cookie, "Content-Type": "application/json" },
-    body: JSON.stringify({ key: `sb-${crypto.randomBytes(12).toString("hex")}` }),
+    body: JSON.stringify({ key: `ws-${crypto.randomBytes(12).toString("hex")}` }),
   });
 
 /**
@@ -91,7 +91,7 @@ const save = async (cookie: string): Promise<Response> =>
  * @returns The response.
  */
 const recheck = async (cookie: string): Promise<Response> =>
-  app.request("/api/v1/account/byok/keys/sandbase/check", { method: "POST", headers: { Cookie: cookie } });
+  app.request("/api/v1/account/byok/keys/wavespeed/check", { method: "POST", headers: { Cookie: cookie } });
 
 /**
  * Point a model back at the platform key.

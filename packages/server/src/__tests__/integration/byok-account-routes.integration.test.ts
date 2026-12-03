@@ -49,7 +49,7 @@ const BYOK_ENV = {
   PROVIDER_KEY_SECRETS: JSON.stringify({ t1: SECRET.toString("hex") }),
 };
 
-/** A media model bound on WaveSpeed and SandBase. */
+/** A media model bound on WaveSpeed, which OpenRouter does not run. */
 const MODEL = "gpt-image-2.5-sunburst-text-to-image";
 /** A media model bound on OpenRouter beside the resellers (inner#2160). */
 const OPENROUTER_MODEL = "nano-banana-2";
@@ -226,7 +226,7 @@ describe("the BYOK routes' gate", () => {
     const res = await app.request(`/api/v1/account/byok${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
-      ...(method === "PUT" ? { body: JSON.stringify({ key: freshKey(), upstream: "sandbase" }) } : {}),
+      ...(method === "PUT" ? { body: JSON.stringify({ key: freshKey(), upstream: "wavespeed" }) } : {}),
     });
     expect(res.status).toBe(401);
     expect(checkKey).not.toHaveBeenCalled();
@@ -263,10 +263,10 @@ describe("PUT /api/v1/account/byok/keys/:upstream", () => {
 
   it("answers 422 with the reason when the check fails, and saves nothing", async () => {
     const { userId, cookie } = await signedIn();
-    const key = freshKey("sb-");
+    const key = freshKey("ws-");
     checkKey.mockImplementation(async () => ({ connected: false, reason: "invalid" }));
 
-    const res = await putKey(cookie, "sandbase", key);
+    const res = await putKey(cookie, "wavespeed", key);
 
     expect(res.status).toBe(422);
     const text = await res.text();
@@ -328,35 +328,43 @@ describe("PUT /api/v1/account/byok/keys/:upstream", () => {
     expect(await keyRows(userId)).toEqual([]);
   });
 
+  it.each(["fal", "sandbase"])("takes no key for %s, an upstream this deployment no longer offers (inner#2312)", async (upstream) => {
+    const { userId, cookie } = await signedIn();
+
+    expect((await putKey(cookie, upstream, freshKey())).status).toBe(422);
+    expect(checkKey).not.toHaveBeenCalled();
+    expect(await keyRows(userId)).toEqual([]);
+  });
+
   it("replaces a key: the new one is checked and saved, the old row's sealed text cleared at once", async () => {
     const { userId, cookie } = await signedIn();
-    const oldKey = freshKey("sb-");
-    const newKey = freshKey("sb-");
-    expect((await putKey(cookie, "sandbase", oldKey)).status).toBe(200);
+    const oldKey = freshKey("ws-");
+    const newKey = freshKey("ws-");
+    expect((await putKey(cookie, "wavespeed", oldKey)).status).toBe(200);
 
-    const res = await putKey(cookie, "sandbase", newKey);
+    const res = await putKey(cookie, "wavespeed", newKey);
 
     expect(res.status).toBe(200);
-    expect(checkKey).toHaveBeenLastCalledWith("sandbase", newKey);
+    expect(checkKey).toHaveBeenLastCalledWith("wavespeed", newKey);
     const rows = await keyRows(userId);
     expect(rows.map((r) => [r.ciphertext === null, r.deleted_at === null])).toEqual([
       [true, false],
       [false, true],
     ]);
     const { data, text } = await settings(cookie);
-    expect(data.keys.map((k) => [k.upstream, k.displayHint])).toEqual([["sandbase", hintOf(newKey)]]);
+    expect(data.keys.map((k) => [k.upstream, k.displayHint])).toEqual([["wavespeed", hintOf(newKey)]]);
     expect(text).not.toContain(oldKey);
     expect(text).not.toContain(newKey);
   });
 
   it("keeps the old key untouched when the replacing key fails its check", async () => {
     const { userId, cookie } = await signedIn();
-    const oldKey = freshKey("sb-");
-    expect((await putKey(cookie, "sandbase", oldKey)).status).toBe(200);
+    const oldKey = freshKey("ws-");
+    expect((await putKey(cookie, "wavespeed", oldKey)).status).toBe(200);
     const before = await keyRows(userId);
     checkKey.mockImplementation(async () => ({ connected: false, reason: "invalid" }));
 
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(422);
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(422);
 
     expect(await keyRows(userId)).toEqual(before);
     expect((await settings(cookie)).data.keys.map((k) => k.displayHint)).toEqual([hintOf(oldKey)]);
@@ -402,14 +410,14 @@ describe("POST /api/v1/account/byok/keys/:upstream/check", () => {
 
   it("keeps a key that no longer connects, marked as not connected with the reason", async () => {
     const { userId, cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
     checkKey.mockImplementation(async () => ({ connected: false, reason: "invalid" }));
 
-    expect((await call(cookie, "POST", "/keys/sandbase/check")).status).toBe(200);
+    expect((await call(cookie, "POST", "/keys/wavespeed/check")).status).toBe(200);
 
     const [entry] = (await settings(cookie)).data.keys;
     // A reason code the web translates, never a sentence.
-    expect(entry).toMatchObject({ upstream: "sandbase", lastConnected: false, lastFailure: "invalid" });
+    expect(entry).toMatchObject({ upstream: "wavespeed", lastConnected: false, lastFailure: "invalid" });
     expect((await keyRows(userId)).filter((r) => r.deleted_at === null && r.ciphertext !== null)).toHaveLength(1);
   });
 
@@ -419,7 +427,7 @@ describe("POST /api/v1/account/byok/keys/:upstream/check", () => {
     expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
     checkKey.mockClear();
 
-    expect((await call(cookie, "POST", "/keys/sandbase/check")).status).toBe(404);
+    expect((await call(cookie, "POST", "/keys/openrouter/check")).status).toBe(404);
     expect(checkKey).not.toHaveBeenCalled();
     // The same route answers for an upstream the account does hold a key for.
     expect((await call(cookie, "POST", "/keys/wavespeed/check")).status).toBe(200);
@@ -429,18 +437,18 @@ describe("POST /api/v1/account/byok/keys/:upstream/check", () => {
 describe("DELETE /api/v1/account/byok/keys/:upstream", () => {
   it("clears the sealed text, retires the row and drops only the model choices naming that upstream", async () => {
     const { userId, cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
     expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
-    expect((await putModel(cookie, MODEL, "sandbase")).status).toBe(200);
+    expect((await putModel(cookie, OPENROUTER_MODEL, "openrouter")).status).toBe(200);
     expect((await putModel(cookie, WAVESPEED_ONLY, "wavespeed")).status).toBe(200);
 
-    const res = await call(cookie, "DELETE", "/keys/sandbase");
+    const res = await call(cookie, "DELETE", "/keys/openrouter");
 
     expect(res.ok).toBe(true);
-    const sandbase = (await keyRows(userId)).filter((r) => r.upstream === "sandbase");
-    expect(sandbase).toHaveLength(1);
-    expect(sandbase[0]).toMatchObject({ ciphertext: null });
-    expect(sandbase[0]!.deleted_at).not.toBeNull();
+    const openrouter = (await keyRows(userId)).filter((r) => r.upstream === "openrouter");
+    expect(openrouter).toHaveLength(1);
+    expect(openrouter[0]).toMatchObject({ ciphertext: null });
+    expect(openrouter[0]!.deleted_at).not.toBeNull();
     const { data } = await settings(cookie);
     expect(data.keys.map((k) => k.upstream)).toEqual(["wavespeed"]);
     expect(data.models).toEqual([{ model: WAVESPEED_ONLY, upstream: "wavespeed" }]);
@@ -451,7 +459,7 @@ describe("DELETE /api/v1/account/byok/keys/:upstream", () => {
 
     expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
 
-    expect((await call(cookie, "DELETE", "/keys/sandbase")).status).toBe(404);
+    expect((await call(cookie, "DELETE", "/keys/openrouter")).status).toBe(404);
     // The same route deletes a key the account does hold.
     expect((await call(cookie, "DELETE", "/keys/wavespeed")).ok).toBe(true);
   });
@@ -471,28 +479,28 @@ describe("GET /api/v1/account/byok", () => {
 
   it("offers each media model the upstreams holding a key that can run it, OpenRouter among them, and no language model", async () => {
     const { cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
     expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
 
     let { data } = await settings(cookie);
-    expect(data.choices[MODEL]).toEqual(["sandbase"]);
-    expect([...(data.choices[OPENROUTER_MODEL] ?? [])].sort()).toEqual(["openrouter", "sandbase"]);
+    expect(data.choices[OPENROUTER_MODEL]).toEqual(["openrouter"]);
+    expect(data.choices[MODEL] ?? []).toEqual([]);
     expect(data.choices[WAVESPEED_ONLY] ?? []).toEqual([]);
     expect(data.choices[LLM_MODEL]).toBeUndefined();
 
     expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
     ({ data } = await settings(cookie));
-    expect([...(data.choices[MODEL] ?? [])].sort()).toEqual(["sandbase", "wavespeed"]);
+    expect([...(data.choices[OPENROUTER_MODEL] ?? [])].sort()).toEqual(["openrouter", "wavespeed"]);
+    expect(data.choices[MODEL]).toEqual(["wavespeed"]);
     expect(data.choices[WAVESPEED_ONLY]).toEqual(["wavespeed"]);
   });
 
-  it("leaves out a saved key for an upstream this deployment no longer offers, and the choices it held (inner#2312)", async () => {
+  it.each(["fal", "sandbase", "withdrawn"])("leaves out a saved key for %s, an upstream this deployment no longer offers, and the choices it held (inner#2312)", async (withdrawn) => {
     const { userId, cookie } = await signedIn();
-    await sql`INSERT INTO account_provider_keys (user_id, upstream, ciphertext, display_hint, last_connected) VALUES (${userId}, 'withdrawn', 'sealed', '...1234', true)`;
-    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, "withdrawn");
+    await sql`INSERT INTO account_provider_keys (user_id, upstream, ciphertext, display_hint, last_connected) VALUES (${userId}, ${withdrawn}, 'sealed', '...1234', true)`;
+    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, withdrawn);
 
     const { data } = await settings(cookie);
-    expect(data.upstreams.map((u) => u.upstream)).not.toContain("withdrawn");
+    expect(data.upstreams.map((u) => u.upstream)).not.toContain(withdrawn);
     expect(data.keys).toEqual([]);
     expect(data.models).toEqual([]);
     expect(data.choices).toEqual({});
@@ -500,7 +508,7 @@ describe("GET /api/v1/account/byok", () => {
 
   it("never answers a key or a sealed text, only hints", async () => {
     const { userId, cookie } = await signedIn();
-    const keys = { openrouter: freshKey(), wavespeed: freshKey("ws-"), sandbase: freshKey("sb-") };
+    const keys = { openrouter: freshKey(), wavespeed: freshKey("ws-") };
     for (const [upstream, key] of Object.entries(keys)) expect((await putKey(cookie, upstream, key)).status).toBe(200);
 
     const { data, text } = await settings(cookie);
@@ -522,6 +530,8 @@ describe("GET /api/v1/account/byok", () => {
       for (const model of Object.values(parsed.models ?? {})) for (const binding of model.upstreams ?? []) bound.add(binding.upstream);
     }
     expect(data.upstreams.map((u) => u.upstream).sort()).toEqual([...bound].sort());
+    // The shipped configuration offers OpenRouter and WaveSpeed alone (inner#2312).
+    expect(data.upstreams.map((u) => u.upstream).sort()).toEqual(["openrouter", "wavespeed"]);
     expect(data.upstreams[0]!.upstream).toBe("openrouter");
     for (const entry of data.upstreams) {
       expect(Object.keys(entry).sort()).toEqual(["keyUrl", "languageModels", "name", "upstream"]);
@@ -538,64 +548,64 @@ describe("one account's settings", () => {
   it("are seen and changed by that account alone, whatever id a request sends along", async () => {
     const a = await signedIn();
     const b = await signedIn();
-    const aKey = freshKey("sb-");
-    expect((await putKey(a.cookie, "sandbase", aKey)).status).toBe(200);
-    expect((await putModel(a.cookie, MODEL, "sandbase")).status).toBe(200);
+    const aKey = freshKey("ws-");
+    expect((await putKey(a.cookie, "wavespeed", aKey)).status).toBe(200);
+    expect((await putModel(a.cookie, MODEL, "wavespeed")).status).toBe(200);
 
     const seen = await app.request(`/api/v1/account/byok?userId=${a.userId}`, { headers: { Cookie: b.cookie } });
     const bView = (await seen.json()) as { data: Settings };
     expect(bView.data.keys).toEqual([]);
     expect(bView.data.models).toEqual([]);
 
-    expect((await call(b.cookie, "DELETE", `/keys/sandbase?userId=${a.userId}`)).status).toBe(404);
-    expect((await call(b.cookie, "POST", "/keys/sandbase/check")).status).toBe(404);
-    expect((await putModel(b.cookie, MODEL, "sandbase")).status).toBe(422);
+    expect((await call(b.cookie, "DELETE", `/keys/wavespeed?userId=${a.userId}`)).status).toBe(404);
+    expect((await call(b.cookie, "POST", "/keys/wavespeed/check")).status).toBe(404);
+    expect((await putModel(b.cookie, MODEL, "wavespeed")).status).toBe(422);
 
     const { data } = await settings(a.cookie);
-    expect(data.keys.map((k) => [k.upstream, k.displayHint])).toEqual([["sandbase", hintOf(aKey)]]);
-    expect(data.models).toEqual([{ model: MODEL, upstream: "sandbase" }]);
+    expect(data.keys.map((k) => [k.upstream, k.displayHint])).toEqual([["wavespeed", hintOf(aKey)]]);
+    expect(data.models).toEqual([{ model: MODEL, upstream: "wavespeed" }]);
   });
 });
 
 describe("PUT /api/v1/account/byok/models/:model", () => {
   it("points a media model at an upstream with a live key that runs it, and back at the deployment's keys", async () => {
     const { cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
+    expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
 
-    expect((await putModel(cookie, MODEL, "sandbase")).status).toBe(200);
-    expect((await settings(cookie)).data.models).toEqual([{ model: MODEL, upstream: "sandbase" }]);
+    expect((await putModel(cookie, OPENROUTER_MODEL, "wavespeed")).status).toBe(200);
+    expect((await settings(cookie)).data.models).toEqual([{ model: OPENROUTER_MODEL, upstream: "wavespeed" }]);
 
-    expect((await putModel(cookie, MODEL, "sandbase")).status).toBe(200);
-    expect((await settings(cookie)).data.models).toEqual([{ model: MODEL, upstream: "sandbase" }]);
+    expect((await putModel(cookie, OPENROUTER_MODEL, "openrouter")).status).toBe(200);
+    expect((await settings(cookie)).data.models).toEqual([{ model: OPENROUTER_MODEL, upstream: "openrouter" }]);
 
-    expect((await putModel(cookie, MODEL, null)).status).toBe(200);
+    expect((await putModel(cookie, OPENROUTER_MODEL, null)).status).toBe(200);
     expect((await settings(cookie)).data.models).toEqual([]);
   });
 
   it("refuses an upstream the account holds no live key for", async () => {
     const { cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
-    expect((await call(cookie, "DELETE", "/keys/sandbase")).ok).toBe(true);
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
+    expect((await call(cookie, "DELETE", "/keys/wavespeed")).ok).toBe(true);
 
-    expect((await putModel(cookie, MODEL, "sandbase")).status).toBe(422);
     expect((await putModel(cookie, MODEL, "wavespeed")).status).toBe(422);
+    expect((await putModel(cookie, OPENROUTER_MODEL, "openrouter")).status).toBe(422);
     expect((await settings(cookie)).data.models).toEqual([]);
   });
 
   it("refuses an upstream that cannot run the model, though the account holds its key", async () => {
     const { cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
 
-    expect((await putModel(cookie, WAVESPEED_ONLY, "sandbase")).status).toBe(422);
+    expect((await putModel(cookie, WAVESPEED_ONLY, "openrouter")).status).toBe(422);
     expect((await settings(cookie)).data.models).toEqual([]);
   });
 
   it("lists no choice whose upstream no longer runs the model, as when the configuration drops that binding", async () => {
     const { userId, cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
     // A choice saved while the binding existed: the repository writes it as stored, the way it once passed the route.
-    await accountModelUpstreamsRepo.setModelUpstream(userId, WAVESPEED_ONLY, "sandbase");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, WAVESPEED_ONLY, "openrouter");
 
     expect((await settings(cookie)).data.models).toEqual([]);
   });
@@ -603,10 +613,10 @@ describe("PUT /api/v1/account/byok/models/:model", () => {
   it("gives a language model no upstream of its own, since every language-model call runs on the OpenRouter key", async () => {
     const { cookie } = await signedIn();
     expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
 
     expect((await putModel(cookie, LLM_MODEL, "openrouter")).status).toBe(422);
-    expect((await putModel(cookie, LLM_MODEL, "sandbase")).status).toBe(422);
+    expect((await putModel(cookie, LLM_MODEL, "wavespeed")).status).toBe(422);
     expect((await settings(cookie)).data.models).toEqual([]);
   });
 
@@ -621,9 +631,9 @@ describe("PUT /api/v1/account/byok/models/:model", () => {
 
   it("refuses a model the catalog does not have", async () => {
     const { cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
 
-    expect((await putModel(cookie, "no-such-model", "sandbase")).status).toBe(422);
+    expect((await putModel(cookie, "no-such-model", "wavespeed")).status).toBe(422);
   });
 });
 
@@ -649,7 +659,7 @@ describe("a deployment without master keys", () => {
 describe("a deployment with master keys that has not turned BYOK on (#1618)", () => {
   it("shows BYOK as off, answers 503 to saving, and keeps the keys saved while it was on", async () => {
     const { userId, cookie } = await signedIn();
-    expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
     const saved = await keyRows(userId);
     const { BYOK_ENABLED: _on, ...off } = BYOK_ENV;
     initCore(off);

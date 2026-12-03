@@ -182,7 +182,7 @@ describe("Tasks routes", () => {
 
     it("hands the worker the route the run was checked, priced and held on", async () => {
       mockQueueAdd.mockClear();
-      const route = { mode: "upstream", upstream: "sandbase" };
+      const route = { mode: "upstream", upstream: "openrouter" };
       const res = await createApp().request("/api/v1/canvas/tasks", {
         method: "POST",
         headers: AUTH,

@@ -46,7 +46,7 @@ import type { Hono } from "hono";
 
 const SECRET = randomBytes(32);
 const RING = { current: "t1", keys: { t1: SECRET } };
-/** A media model bound on WaveSpeed and SandBase. */
+/** A media model bound on WaveSpeed alone, so an OpenRouter key does not run it. */
 const MODEL = "gpt-image-2.5-sunburst-text-to-image";
 /** A model only WaveSpeed runs. */
 const WAVESPEED_ONLY = "ideogram-v3-quality";
@@ -176,25 +176,37 @@ describe("GET /api/v1/projects/:id/key-plan", () => {
     const { userId, cookie } = await signedIn();
     const { projectId } = await seedStudio(userId, "personal");
     const or = { key: `sk-or-v1-${crypto.randomBytes(12).toString("hex")}` };
-    const sb = { key: `sb-${crypto.randomBytes(12).toString("hex")}` };
-    const saved = [{ ...or, ...(await saveKey(userId, "openrouter", or.key)) }, { ...sb, ...(await saveKey(userId, "sandbase", sb.key)) }];
-    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, "sandbase");
+    const ws = { key: `ws-${crypto.randomBytes(12).toString("hex")}` };
+    const saved = [{ ...or, ...(await saveKey(userId, "openrouter", or.key)) }, { ...ws, ...(await saveKey(userId, "wavespeed", ws.key)) }];
+    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, "wavespeed");
 
     const { status, plan, text } = await keyPlan(cookie, projectId);
 
     expect(status).toBe(200);
     expect(plan!.payer).toBe("self");
     expect(plan!.llm.usesAccountKey).toBe(true);
-    expect(plan!.models[MODEL]!.upstream).toBe("sandbase");
-    expect(plan!.models[MODEL]!.availability.upstreams.filter((u) => u.configured).map((u) => u.upstream)).toEqual(["sandbase"]);
+    expect(plan!.models[MODEL]!.upstream).toBe("wavespeed");
+    expect(plan!.models[MODEL]!.availability.upstreams.filter((u) => u.configured).map((u) => u.upstream)).toEqual(["wavespeed"]);
     expectNoKeyTrace(text, saved);
   });
 
   it("leaves out a choice whose upstream no longer runs the model, so the panel prices it on the deployment's keys", async () => {
     const { userId, cookie } = await signedIn();
     const { projectId } = await seedStudio(userId, "personal");
-    await saveKey(userId, "sandbase", `sb-${crypto.randomBytes(12).toString("hex")}`);
-    await accountModelUpstreamsRepo.setModelUpstream(userId, WAVESPEED_ONLY, "sandbase");
+    await saveKey(userId, "openrouter", `sk-or-v1-${crypto.randomBytes(12).toString("hex")}`);
+    await accountModelUpstreamsRepo.setModelUpstream(userId, WAVESPEED_ONLY, "openrouter");
+
+    const { status, plan } = await keyPlan(cookie, projectId);
+
+    expect(status).toBe(200);
+    expect(plan!.models).toEqual({});
+  });
+
+  it.each(["fal", "sandbase"])("leaves out a choice of %s, an upstream this deployment no longer offers, so the panel prices it on the deployment's keys (inner#2312)", async (withdrawn) => {
+    const { userId, cookie } = await signedIn();
+    const { projectId } = await seedStudio(userId, "personal");
+    await saveKey(userId, withdrawn, `withdrawn-${crypto.randomBytes(12).toString("hex")}`);
+    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, withdrawn);
 
     const { status, plan } = await keyPlan(cookie, projectId);
 
@@ -218,17 +230,17 @@ describe("GET /api/v1/projects/:id/key-plan", () => {
     const member = await signedIn();
     const { studioId, projectId } = await seedStudio(admin.userId, "team");
     await addMember(studioId, member.userId, projectId);
-    const sb = { key: `sb-${crypto.randomBytes(12).toString("hex")}` };
+    const ws = { key: `ws-${crypto.randomBytes(12).toString("hex")}` };
     const memberOr = { key: `sk-or-v1-${crypto.randomBytes(12).toString("hex")}` };
-    const saved = [{ ...sb, ...(await saveKey(admin.userId, "sandbase", sb.key)) }, { ...memberOr, ...(await saveKey(member.userId, "openrouter", memberOr.key)) }];
-    await accountModelUpstreamsRepo.setModelUpstream(admin.userId, MODEL, "sandbase");
+    const saved = [{ ...ws, ...(await saveKey(admin.userId, "wavespeed", ws.key)) }, { ...memberOr, ...(await saveKey(member.userId, "openrouter", memberOr.key)) }];
+    await accountModelUpstreamsRepo.setModelUpstream(admin.userId, MODEL, "wavespeed");
 
     const asMember = await keyPlan(member.cookie, projectId);
     expect(asMember.status).toBe(200);
     expect(asMember.plan!.payer).toBe("admin");
     expect(asMember.plan!.payerUserId).toBe(admin.userId);
     expect(asMember.plan!.llm.usesAccountKey).toBe(false);
-    expect(asMember.plan!.models[MODEL]!.upstream).toBe("sandbase");
+    expect(asMember.plan!.models[MODEL]!.upstream).toBe("wavespeed");
     expectNoKeyTrace(asMember.text, saved);
 
     const asAdmin = await keyPlan(admin.cookie, projectId);
@@ -242,7 +254,10 @@ describe("GET /api/v1/projects/:id/key-plan", () => {
     const { status, plan } = await keyPlan(cookie, projectId);
 
     expect(status).toBe(200);
-    expect(plan!.upstreamNames).toMatchObject({ openrouter: "OpenRouter", wavespeed: "WaveSpeed", sandbase: "SandBase" });
+    expect(plan!.upstreamNames).toMatchObject({ openrouter: "OpenRouter", wavespeed: "WaveSpeed" });
+    // Upstreams this deployment no longer offers have no name to give (inner#2312).
+    expect(plan!.upstreamNames).not.toHaveProperty("fal");
+    expect(plan!.upstreamNames).not.toHaveProperty("sandbase");
   });
 
   it("answers 404 to an account that is not on the Project, Studio member or not", async () => {
@@ -269,39 +284,39 @@ describe("the BYOK reads behind key resolution and the key plan", () => {
     const { studioId } = await seedStudio(admin.userId, "team");
     await addMember(studioId, member.userId);
     const or = await saveKey(admin.userId, "openrouter", "sk-or-v1-admin-plan-key");
-    const sb = await saveKey(admin.userId, "sandbase", "sb-admin-plan-key");
+    const ws = await saveKey(admin.userId, "wavespeed", "ws-admin-plan-key");
     await saveKey(member.userId, "wavespeed", "ws-member-plan-key");
-    await accountModelUpstreamsRepo.setModelUpstream(admin.userId, MODEL, "sandbase");
+    await accountModelUpstreamsRepo.setModelUpstream(admin.userId, MODEL, "wavespeed");
 
     expect(await studioProviderKey(studioId, { kind: "llm" })).toMatchObject({
       payerUserId: admin.userId, keyId: or.id, upstream: "openrouter", ciphertext: or.ciphertext,
     });
     expect(await studioProviderKey(studioId, { kind: "media", model: MODEL })).toMatchObject({
-      payerUserId: admin.userId, keyId: sb.id, upstream: "sandbase", ciphertext: sb.ciphertext,
+      payerUserId: admin.userId, keyId: ws.id, upstream: "wavespeed", ciphertext: ws.ciphertext,
     });
     expect(await studioProviderKey(studioId, { kind: "media", model: "ideogram-v3-quality" })).toBeNull();
   });
 
   it("providerKeyById answers a live row's sealed text, a retired row's upstream without it, and null for no row", async () => {
     const { userId } = await signedIn();
-    const old = await saveKey(userId, "sandbase", "sb-first-plan-key");
-    const replacing = await saveKey(userId, "sandbase", "sb-second-plan-key");
+    const old = await saveKey(userId, "wavespeed", "ws-first-plan-key");
+    const replacing = await saveKey(userId, "wavespeed", "ws-second-plan-key");
 
-    expect(await providerKeyById(old.id)).toEqual({ id: old.id, userId, upstream: "sandbase", ciphertext: null });
-    expect(await providerKeyById(replacing.id)).toMatchObject({ id: replacing.id, userId, upstream: "sandbase", ciphertext: replacing.ciphertext });
+    expect(await providerKeyById(old.id)).toEqual({ id: old.id, userId, upstream: "wavespeed", ciphertext: null });
+    expect(await providerKeyById(replacing.id)).toMatchObject({ id: replacing.id, userId, upstream: "wavespeed", ciphertext: replacing.ciphertext });
 
-    await accountProviderKeysRepo.deleteKey(userId, "sandbase");
-    expect(await providerKeyById(replacing.id)).toEqual({ id: replacing.id, userId, upstream: "sandbase", ciphertext: null });
+    await accountProviderKeysRepo.deleteKey(userId, "wavespeed");
+    expect(await providerKeyById(replacing.id)).toEqual({ id: replacing.id, userId, upstream: "wavespeed", ciphertext: null });
     expect(await providerKeyById(crypto.randomUUID())).toBeNull();
   });
 
   it("studioKeyPlan answers upstream names and model choices without any sealed text", async () => {
     const { userId } = await signedIn();
     const { studioId } = await seedStudio(userId, "personal");
-    const keys = { openrouter: "sk-or-v1-plan-global-key", sandbase: "sb-plan-global-key" };
+    const keys = { openrouter: "sk-or-v1-plan-global-key", wavespeed: "ws-plan-global-key" };
     const saved = [];
     for (const [upstream, key] of Object.entries(keys)) saved.push({ key, ...(await saveKey(userId, upstream, key)) });
-    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, "sandbase");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, MODEL, "wavespeed");
 
     const answer = await studioKeyPlan(studioId);
     const text = JSON.stringify(answer);
