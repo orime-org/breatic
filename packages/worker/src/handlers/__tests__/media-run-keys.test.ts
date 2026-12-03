@@ -21,7 +21,7 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 
 const NONE = { clones: [], retiredClones: [], warnings: [] };
 const LATER = Date.now() + 3_600_000;
-const KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "fal" ? "acct-fal" : undefined) };
+const KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "reseller" ? "acct-fal" : undefined) };
 const ACCOUNT = "user-admin-1";
 
 const ticket = (version: number, phase: "send" | "running"): MediaTicket => ({ version, phase, steps: [{ kind: "generate", status: phase === "send" ? "pending" : "submitted" }] });
@@ -58,7 +58,7 @@ function setup(held: { ticket: MediaTicket | null; sendingAt: Date | null }, run
     model: "seedream-5",
     displayName: "Seedream 5",
     input: vi.fn(async () => ({ prompt: "a fox", params: { image: "https://cdn/a.png" } })),
-    route: { mode: "upstream", upstream: "fal" },
+    route: { mode: "upstream", upstream: "reseller" },
     deadlineAt: LATER,
     outputCount: 1,
     lastAttempt: false,
@@ -120,13 +120,13 @@ describe("the clone cache is kept per key owner", () => {
   it("reads and writes the clones of the account whose key runs the media", async () => {
     const plan = vi.fn(async (): Promise<MediaAnswer> => ({
       ...send(ticket(1, "send")),
-      clones: [{ upstream: "fal", kind: "voice", sourceKey: "sha-a", upstreamId: "v-1" }],
+      clones: [{ upstream: "reseller", kind: "voice", sourceKey: "sha-a", upstreamId: "v-1" }],
     }));
     const { run, deps, liveClonesFor, recordClone } = setup({ ticket: null, sendingAt: null }, { plan, send: vi.fn(async () => running(ticket(2, "running"))) });
 
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
     expect(liveClonesFor).toHaveBeenCalledWith("studio-1", ["sha-a"], ACCOUNT);
-    expect(recordClone).toHaveBeenCalledWith("studio-1", "fal", "voice", "sha-a", "v-1", ACCOUNT);
+    expect(recordClone).toHaveBeenCalledWith("studio-1", "reseller", "voice", "sha-a", "v-1", ACCOUNT);
   });
 });
 
@@ -146,8 +146,8 @@ describe("a failure of an account's key ends the run with its own code", () => {
   }
 
   it.each(["invalid", "no_balance", "model_not_found", "rate_limited"])("names the upstream and why the key failed (%s)", async (why) => {
-    const failed = await failedWith(keyFailure("account_key_failed", { reason: why, upstream: "fal" }));
-    expect(readTaskFailure(failed.message)).toMatchObject({ reason: "account_key_failed", model: "Seedream 5", upstream: "fal", keyReason: why });
+    const failed = await failedWith(keyFailure("account_key_failed", { reason: why, upstream: "reseller" }));
+    expect(readTaskFailure(failed.message)).toMatchObject({ reason: "account_key_failed", model: "Seedream 5", upstream: "reseller", keyReason: why });
   });
 
   it("names a key the account replaced or deleted while the run was going", async () => {
@@ -161,7 +161,7 @@ describe("a failure of an account's key ends the run with its own code", () => {
   });
 
   it("keeps an upstream's own task failure in its own words", async () => {
-    const failed = await failedWith(new UpstreamTaskFailed("fal", "nsfw"));
-    expect(failed.message).toBe("fal task failed: nsfw");
+    const failed = await failedWith(new UpstreamTaskFailed("reseller", "nsfw"));
+    expect(failed.message).toBe("reseller task failed: nsfw");
   });
 });

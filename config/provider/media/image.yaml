@@ -21,7 +21,7 @@
 # { values, equivalent } serves those values for the reason given and
 # { all_values } any value for the reason given. `fixed` fields are sent on
 # every call, `voice_map` maps our voices to the upstream's, `output_field` is
-# where a fal or WaveSpeed result puts its files, `api` is which of OpenRouter's
+# where a WaveSpeed result of objects puts its files, `api` is which of OpenRouter's
 # generation APIs serves an OpenRouter binding, `extra_steps` and `reused_by` are the
 # upstream's further calls, and the binding's `rejects` hold only what this
 # upstream enforces beyond the vendor. `mentions` is
@@ -51,7 +51,7 @@ models:
             field: resolution
         # WaveSpeed defaults background to opaque
         # (https://wavespeed.ai/models/openai/gpt-image-2.5-sunburst/text-to-image/llms.txt);
-        # auto is OpenAI's own default, which fal and SandBase run.
+        # auto is OpenAI's own default, which SandBase runs.
         fixed:
           background: auto
         pricing:
@@ -141,7 +141,7 @@ models:
         fixed:
           quality: medium
         # OpenRouter's medium_1k and medium_2k output_image prices (images/models/x-ai/grok-imagine-image-2.0/endpoints),
-        # the tier WaveSpeed's and fal's prices for the model are.
+        # the tier WaveSpeed's price for the model is.
         pricing:
           kind: formula
           base_price: 60000

@@ -57,7 +57,7 @@ describe("buildBody — one binding at a time", () => {
 
 describe("buildBody — reseller binding vocabulary", () => {
   const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
-  const base = { upstream: "fal", weight: 2, model_id: "m", pricing };
+  const base = { upstream: "sandbase", weight: 2, model_id: "m", pricing };
 
   it("writes a dotted field under nested objects and merges fields of one object", () => {
     const binding = {

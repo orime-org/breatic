@@ -2653,8 +2653,8 @@
       },
       "ambience-sfx-bed": {
         "name": "Ambience bed with foley",
-        "description": "A looping place sound with a few foley hits",
-        "prompt": "A seamless ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
+        "description": "A place's steady sound with a few foley hits",
+        "prompt": "An ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
       },
       "voice-line": {
         "name": "Voice-over line",

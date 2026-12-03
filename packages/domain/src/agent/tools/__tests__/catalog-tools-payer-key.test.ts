@@ -37,7 +37,7 @@ vi.mock("@domain/provider/provider-keys.js", async (importOriginal) => {
     payerKeyPlan: vi.fn(async () => ({
       payerUserId: "admin-1",
       upstreams: [],
-      models: Object.fromEntries([...h.mediaOnPayer].map((model) => [model, "fal"])),
+      models: Object.fromEntries([...h.mediaOnPayer].map((model) => [model, "sandbase"])),
     })),
   };
 });

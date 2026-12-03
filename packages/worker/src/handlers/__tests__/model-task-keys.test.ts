@@ -63,14 +63,14 @@ import { runModelTask, type ModelTask } from "@worker/handlers/model-task.js";
 
 const MEDIA_KEY_ID = "11111111-1111-4111-8111-111111111111";
 const LLM_KEY_ID = "22222222-2222-4222-8222-222222222222";
-const MEDIA_KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "fal" ? "acct-fal" : undefined) };
+const MEDIA_KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "sandbase" ? "acct-fal" : undefined) };
 const LLM_KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "openrouter" ? "acct-or" : undefined) };
 
 const TASK = {
   taskId: "task-1",
   modality: "image",
   model: "seedream-5",
-  params: { prompt: "a fox", route: { mode: "upstream", upstream: "fal" } },
+  params: { prompt: "a fox", route: { mode: "upstream", upstream: "sandbase" } },
   projectId: "p1",
   outputCount: 1,
   deadlineAt: Date.now() + 60_000,
@@ -83,7 +83,7 @@ const TASK = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "fal", passedOverCosts: [] });
+  h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "sandbase", passedOverCosts: [] });
   h.resolveOwnerStudioId.mockResolvedValue("studio-1");
   h.rewrittenPrompt.mockResolvedValue({ prompt: "rewritten" });
   h.listSteps.mockResolvedValue([]);
@@ -102,7 +102,7 @@ describe("the keys a model run uses", () => {
     expect(h.keysById).toHaveBeenCalledWith(MEDIA_KEY_ID);
     expect(h.keysById).toHaveBeenCalledWith(LLM_KEY_ID);
     const [run] = h.runMedia.mock.calls[0] as [Record<string, unknown>];
-    expect(run).toMatchObject({ keys: MEDIA_KEYS, cloneOwner: MEDIA_KEY_ID, route: { mode: "upstream", upstream: "fal" } });
+    expect(run).toMatchObject({ keys: MEDIA_KEYS, cloneOwner: MEDIA_KEY_ID, route: { mode: "upstream", upstream: "sandbase" } });
   });
 
   it("runs on our keys, owning its clones as the deployment, when the task holds no key row", async () => {

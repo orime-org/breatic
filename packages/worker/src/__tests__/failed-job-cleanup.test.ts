@@ -590,10 +590,10 @@ describe("a task waiting on its cost whose job died (inner#1743)", () => {
   const RESULT = {
     model: "m",
     outputs: [{ url: "https://cdn/out.png" }],
-    costWait: { credits: 10, attempts: 2, servedBy: "fal", windowEndsAt: 0, delivered: true },
+    costWait: { credits: 10, attempts: 2, servedBy: "sandbase", windowEndsAt: 0, delivered: true },
     pendingCosts: [
-      { lookup: { upstream: "fal", predictionId: "p-1" }, cost: { state: "known", usd: 0.05, source: "billing" } },
-      { lookup: { upstream: "fal", predictionId: "p-2" } },
+      { lookup: { upstream: "sandbase", predictionId: "p-1" }, cost: { state: "known", usd: 0.05, source: "billing" } },
+      { lookup: { upstream: "sandbase", predictionId: "p-2" } },
     ],
   };
   const JOB = jobWith({ projectId: "p1", spaceId: "s1", targetNodeIds: ["n1"], taskType: "image" });
@@ -608,7 +608,7 @@ describe("a task waiting on its cost whose job died (inner#1743)", () => {
 
     await cleanupFailedJobNodes(streamRedis, JOB, "stalled");
 
-    expect(mockMarkBilledAndCharge).toHaveBeenCalledWith("t1", 15, expect.objectContaining({ amount: 15, provider: "fal", releaseHold: "t1" }));
+    expect(mockMarkBilledAndCharge).toHaveBeenCalledWith("t1", 15, expect.objectContaining({ amount: 15, provider: "sandbase", releaseHold: "t1" }));
     expect(mockSettleCharge).toHaveBeenCalledWith("req-1");
     expect(mockUpdateGenerationCredits).toHaveBeenCalledWith("t1", 15);
     // The charge releases the hold; the net does not release it first, and the node is not failed over a delivered result.

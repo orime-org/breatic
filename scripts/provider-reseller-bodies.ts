@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Writes the reviewed request bodies of every fal, SandBase and OpenRouter binding (inner#1775, inner#2160), which
+ * Writes the reviewed request bodies of every SandBase and OpenRouter binding (inner#1775, inner#2160), which
  * `packages/provider/src/media/__tests__/reseller-body-fixture.test.ts` compares the bindings
  * against. Run from the repository root with `pnpm provider:reseller-bodies`; it calls no upstream.
  *
@@ -71,7 +71,7 @@ type Run = Pick<SampleRun, "params" | "prompt">;
 
 const ROOT = resolve(import.meta.dirname, "..");
 const BODIES = resolve(ROOT, "packages/provider/test/fixtures/bodies");
-const RESELLERS = ["fal", "sandbase", "openrouter"] as const;
+const RESELLERS = ["sandbase", "openrouter"] as const;
 /** The extension of a source's sample url, by the kind of file its param accepts. */
 const SAMPLE_EXTENSIONS: Readonly<Record<string, string>> = { image: "png", video: "mp4", audio: "mp3" };
 const SAMPLE_TEXT = "sample text";

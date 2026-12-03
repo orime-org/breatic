@@ -49,9 +49,9 @@ describe("the fee in the catalog's availability", () => {
     initProvider(createProvider({ config: withFee, keyOf: getRawEnvVar, llmMaxRetries: 0, cleanText: (text) => text }));
     resetModelCatalog();
     const upstreams = catalogUpstreams();
-    expect(upstreams.some((u) => u.upstream === "fal")).toBe(true);
+    expect(upstreams.some((u) => u.upstream === "sandbase")).toBe(true);
     for (const u of upstreams) {
-      if (u.upstream === "fal") expect(u.fee, `${u.model} on fal`).toBe(0.1);
+      if (u.upstream === "sandbase") expect(u.fee, `${u.model} on fal`).toBe(0.1);
       else if (u.upstream === "openrouter") expect(u.fee, `${u.model} on openrouter`).toBe(0.055);
       else expect(u, `${u.model} on ${u.upstream}`).not.toHaveProperty("fee");
     }

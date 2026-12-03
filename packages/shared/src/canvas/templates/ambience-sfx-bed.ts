@@ -8,13 +8,13 @@ export const AMBIENCE_SFX_BED: GenerationTemplate = {
   id: "ambience-sfx-bed",
   anchor: "result",
   nodes: [
-    { key: "result", role: "generate", type: "audio", mode: "sfx", model: "sfx-1.6-text-to-audio", params: { loop: true, duration: 30 } },
+    { key: "result", role: "generate", type: "audio", mode: "sfx", model: "sfx-1.6-text-to-audio", params: { duration: 30 } },
   ],
   edges: [],
   inputs: [],
   steps: [],
   agentNote:
-    "a 30-second seamless ambience bed of one place with two or three foley hits in it, made to sit under a silent clip or a scene",
+    "a 30-second ambience bed of one place with two or three foley hits in it, made to sit under a silent clip or a scene",
   goal: "sound",
   triggers: {
     asks: ["ambience", "sound effects", "a background sound bed"],

@@ -66,14 +66,14 @@ const MIDJOURNEY = {
   availability: {
     upstreams: [
       { upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' },
-      { upstream: 'fal', weight: 2, configured: false, envVar: 'FAL_API_KEY' },
+      { upstream: 'sandbase', weight: 2, configured: false, envVar: 'SANDBASE_API_KEY' },
     ],
   },
   pricing_rules: {
     model: 'midjourney',
     upstreams: [
       rule('wavespeed', '{"total_price": base_price * 1.5}'),
-      rule('fal', '{"total_price": base_price}', {
+      rule('sandbase', '{"total_price": base_price}', {
         prompt_field: 'text',
         rejects: [{ when: '$length(text) > 5', reason: 'fal text maxLength 5', limit: { field: 'prompt', measure: 'characters', max: 5 } }],
       }),
@@ -83,8 +83,8 @@ const MIDJOURNEY = {
 
 /** On the payer's fal key: fal is the one configured upstream. */
 const ON_FAL: KeyPlan['models'][string] = {
-  upstream: 'fal',
-  availability: { upstreams: [{ upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_API_KEY' }] },
+  upstream: 'sandbase',
+  availability: { upstreams: [{ upstream: 'sandbase', weight: 2, configured: true, envVar: 'SANDBASE_API_KEY' }] },
 };
 
 /**

@@ -44,7 +44,7 @@ describe("assertServable", () => {
   });
 
   it("refuses a model the deployment has no key for with 503, naming it and every missing variable", () => {
-    servability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["WAVESPEED_API_KEY", "FAL_API_KEY"] });
+    servability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["WAVESPEED_API_KEY", "SANDBASE_API_KEY"] });
     let thrown: unknown;
     try {
       assertServable("kling-v4", "Kling V4");
@@ -53,13 +53,13 @@ describe("assertServable", () => {
     }
     expect(thrown).toMatchObject({ statusCode: 503 });
     expect((thrown as Error).message).toContain("Kling V4");
-    expect((thrown as Error).message).toContain("WAVESPEED_API_KEY, FAL_API_KEY");
+    expect((thrown as Error).message).toContain("WAVESPEED_API_KEY, SANDBASE_API_KEY");
   });
 
   it("refuses a route through an upstream the model is not offered on as a validation error", () => {
-    servability.mockReturnValue({ servable: false, reason: "unbound", upstream: "fal" });
-    expect(() => assertServable("kling-v4", "Kling V4", { mode: "upstream", upstream: "fal" })).toThrow(
-      expect.objectContaining({ statusCode: 422, message: expect.stringContaining("fal") }),
+    servability.mockReturnValue({ servable: false, reason: "unbound", upstream: "sandbase" });
+    expect(() => assertServable("kling-v4", "Kling V4", { mode: "upstream", upstream: "sandbase" })).toThrow(
+      expect.objectContaining({ statusCode: 422, message: expect.stringContaining("sandbase") }),
     );
   });
 });

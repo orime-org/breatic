@@ -86,7 +86,7 @@ function doneAnswer(): MediaAnswer {
   const output: MediaOutput = fake.vendor.output === "link"
     ? { kind: "url", url: VENDOR_URL }
     : { kind: "bytes", bytes: new Uint8Array(randomBytes(64)), contentType: "image/png" };
-  return { state: "done", outputs: [output], costs: [{ state: "known", usd: 2, source: "billing" }], servedBy: "fal", passedOverCosts: [], ...NONE } as unknown as MediaAnswer;
+  return { state: "done", outputs: [output], costs: [{ state: "known", usd: 2, source: "billing" }], servedBy: "sandbase", passedOverCosts: [], ...NONE } as unknown as MediaAnswer;
 }
 
 // provider's media runner: the boundary every paid send crosses. The worker's run (`runModelTask`, `runMedia`, the

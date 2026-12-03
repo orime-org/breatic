@@ -235,21 +235,21 @@ const OUR_COST = { state: "known", usd: 0.5, source: "reported", payer: "deploym
 
 describe("a model generation on an account's key", () => {
   it("hands the run the key row ids the task holds, and no key", async () => {
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "fal", passedOverCosts: [] });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "sandbase", passedOverCosts: [] });
     await runTask(jobOf({}), "lock-token");
 
     expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ keyId: MEDIA_KEY_ID, llmKeyId: LLM_KEY_ID }));
   });
 
   it("charges nothing for what the account's key paid, and records it as usage with 0 credits", async () => {
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "fal", passedOverCosts: [] });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "sandbase", passedOverCosts: [] });
     await runTask(jobOf({}), "lock-token");
 
     expect(h.markCompletedAndBill.mock.calls[0]![2]).toBe(0);
     expect(chargeArg()?.amount ?? 0).toBe(0);
     expect(h.settleCharge).not.toHaveBeenCalled();
     expect(h.createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: "task:task-1", feature: "canvas_generation", keyId: MEDIA_KEY_ID }));
-    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "fal", cost: ACCOUNT_COST }));
+    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "sandbase", cost: ACCOUNT_COST }));
   });
 
   it("charges only what our key paid in the same run", async () => {
@@ -271,11 +271,11 @@ describe("a model generation on an account's key", () => {
       settleForCharge: async () => ({ credits: 0, writeFailures: [] }),
     }));
     const DESCRIPTION = { state: "known", usd: 0.01, source: "reported", payer: "account", upstream: "openrouter" };
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST, DESCRIPTION], servedBy: "fal", passedOverCosts: [] });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST, DESCRIPTION], servedBy: "sandbase", passedOverCosts: [] });
 
     await runTask(jobOf({}), "lock-token");
 
-    expect(rows[MEDIA_KEY_ID]).toEqual([expect.objectContaining({ upstream: "fal", cost: ACCOUNT_COST })]);
+    expect(rows[MEDIA_KEY_ID]).toEqual([expect.objectContaining({ upstream: "sandbase", cost: ACCOUNT_COST })]);
     expect(rows[LLM_KEY_ID]).toEqual([expect.objectContaining({ upstream: "openrouter", cost: DESCRIPTION })]);
   });
 
@@ -301,7 +301,7 @@ describe("a model generation on an account's key", () => {
   });
 
   it.each([
-    ["account_key_failed", { reason: "no_balance", upstream: "fal" }],
+    ["account_key_failed", { reason: "no_balance", upstream: "sandbase" }],
     ["account_key_missing", {}],
   ])("settles a %s at once on a first attempt, with the key's own code, and runs no retry", async (kind, extra) => {
     h.runModelTask.mockRejectedValue(new Error("the run failed", { cause: Object.assign(new Error(kind), { kind, ...extra }) }));

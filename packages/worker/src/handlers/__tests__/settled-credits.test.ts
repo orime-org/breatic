@@ -198,7 +198,7 @@ const LANES: Lane[] = [
     name: "a model generation",
     job: () => jobOf({}),
     costs: (credits) =>
-      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "fal" }),
+      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "reseller" }),
   },
   {
     name: "a reading",
@@ -387,7 +387,7 @@ describe("accepting registered media after the vendor has returned", () => {
       row.result = { ...rest, runDone, outputGrants };
       return true;
     });
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "fal" });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "reseller" });
     h.recordProviderResult.mockImplementation(async (_taskId: string, url: string) => {
       await Promise.resolve();
       row.providerResultUrl = url;

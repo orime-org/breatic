@@ -41,8 +41,8 @@ describe("rate: where an upstream's raw amount becomes a Cost", () => {
   });
 
   it("names the upstream on a missing cost", () => {
-    expect(rate(charge.missing("no usage"), { upstream: "fal", owner: "deployment", fee: 0 }))
-      .toEqual({ state: "missing", reason: "no usage", upstream: "fal" });
+    expect(rate(charge.missing("no usage"), { upstream: "sandbase", owner: "deployment", fee: 0 }))
+      .toEqual({ state: "missing", reason: "no usage", upstream: "sandbase" });
   });
 
   it("produces costs that cross a process boundary as JSON unchanged", () => {

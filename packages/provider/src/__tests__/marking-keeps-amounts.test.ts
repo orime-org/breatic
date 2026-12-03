@@ -18,7 +18,7 @@ const costArb: fc.Arbitrary<Cost> = fc
     state: fc.constantFrom("charged", "pending", "missing"),
     k: fc.integer({ min: 0, max: 60 }),
     source: fc.constantFrom<CostSource>("reported", "billing", "price_table"),
-    upstream: fc.constantFrom("openrouter", "wavespeed", "fal"),
+    upstream: fc.constantFrom("openrouter", "wavespeed", "sandbase"),
     owner: payerArb,
     fee: fc.constantFrom(0, 0.055, 0.5),
   })

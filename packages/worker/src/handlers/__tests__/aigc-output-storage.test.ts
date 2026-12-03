@@ -565,7 +565,7 @@ const grantKeys = (): string[] => [...h.world.grants.keys()];
 const DONE = {
   outputs: [{ kind: "url", url: VENDOR_URL }],
   costs: [{ state: "known", usd: 2, source: "billing" }],
-  servedBy: "fal",
+  servedBy: "reseller",
   passedOverCosts: [],
 };
 
@@ -643,7 +643,7 @@ describe("after the vendor answered done", () => {
     h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
     h.runModelTask.mockResolvedValue({
       ...DONE,
-      costs: [{ state: "known", usd: 2, source: "billing", payer: "account" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-77" } }],
+      costs: [{ state: "known", usd: 2, source: "billing", payer: "account" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-77" } }],
       passedOverCosts: [{ state: "known", usd: 0.25, source: "billing" }],
       notice: "rig_failed",
     });
@@ -652,7 +652,7 @@ describe("after the vendor answered done", () => {
 
     const runDone = h.world.row.result?.runDone as Record<string, unknown> | undefined;
     expect(runDone).toBeDefined();
-    expect(runDone).toMatchObject({ servedBy: "fal", notice: "rig_failed", model: "nano-banana-2" });
+    expect(runDone).toMatchObject({ servedBy: "reseller", notice: "rig_failed", model: "nano-banana-2" });
     const written = JSON.stringify(runDone);
     // The costs, the cost given up, the lookup still pending, the account's key row and each output's link.
     expect(written).toContain("p-77");
@@ -846,11 +846,11 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.row.billedCredits).toBe(0);
     expect(h.world.requests).toEqual([]);
     expect(h.createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: "task:task-1", feature: "canvas_generation", keyId: "55555555-5555-4555-8555-555555555555" }));
-    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "fal" }));
+    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "reseller" }));
   });
 
   it("waits on a cost the vendor has not billed yet once every output is registered, instead of billing", async () => {
-    h.runModelTask.mockResolvedValue({ ...DONE, costs: [{ state: "known", usd: 0.5, source: "reported" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-1" } }] });
+    h.runModelTask.mockResolvedValue({ ...DONE, costs: [{ state: "known", usd: 0.5, source: "reported" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-1" } }] });
     await pickup();
     await messageFor(grantKeys()[0]!);
 
@@ -995,7 +995,7 @@ describe("each pickup after the outputs were handed over", () => {
   it("opens the grants a crash left unopened after the fact was written, then hands the output to storage", async () => {
     // A row the previous release wrote: it wrote the vendor-returned fact first, and its process stopped before it
     // opened the grants (inner#2287 keeps this path for rows written before it).
-    const runDone: RunDone = { outputs: [{ url: VENDOR_URL }], model: "nano-banana-2", servedBy: "fal", credits: 2, pending: [], passedOverCosts: [] };
+    const runDone: RunDone = { outputs: [{ url: VENDOR_URL }], model: "nano-banana-2", servedBy: "reseller", credits: 2, pending: [], passedOverCosts: [] };
     h.world.row.result = { runDone };
 
     const result = await pickup();

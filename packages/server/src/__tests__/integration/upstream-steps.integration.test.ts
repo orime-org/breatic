@@ -101,14 +101,14 @@ describe("studio_upstream_clones", () => {
   it("answers the live clones of the sources asked about, by exact sha256, on every upstream", async () => {
     const { studioId } = await seedStudio();
     expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "vocal", "sha-a", "vocal-1", "deployment")).toBe(true);
-    await upstreamCloneRepo.recordClone(studioId, "fal", "vocal", "sha-a", "vocal-fal", "deployment");
+    await upstreamCloneRepo.recordClone(studioId, "sandbase", "vocal", "sha-a", "vocal-fal", "deployment");
     await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-b", "voice-b", "deployment");
     await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a-longer", "not-a", "deployment");
 
     const live = await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], "deployment");
 
     expect(live.map((c) => [c.upstream, c.kind, c.sourceKey, c.upstreamId]).sort()).toEqual([
-      ["fal", "vocal", "sha-a", "vocal-fal"],
+      ["sandbase", "vocal", "sha-a", "vocal-fal"],
       ["wavespeed", "vocal", "sha-a", "vocal-1"],
     ]);
     expect(await upstreamCloneRepo.liveClonesFor(studioId, [], "deployment")).toEqual([]);
@@ -133,11 +133,11 @@ describe("studio_upstream_clones", () => {
   it("forgets a clone the upstream no longer knows, on that upstream alone, and takes a new one for that source", async () => {
     const { studioId } = await seedStudio();
     await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "gone", "deployment");
-    await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "gone", "deployment");
+    await upstreamCloneRepo.recordClone(studioId, "sandbase", "voice", "sha-a", "gone", "deployment");
 
     await upstreamCloneRepo.retireClone(studioId, "wavespeed", "voice", "gone", "deployment");
 
-    expect((await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], "deployment")).map((c) => c.upstream)).toEqual(["fal"]);
+    expect((await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], "deployment")).map((c) => c.upstream)).toEqual(["sandbase"]);
     expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "fresh", "deployment")).toBe(true);
     const rows = await sql`SELECT upstream_id, deleted_at FROM studio_upstream_clones WHERE studio_id = ${studioId} AND upstream = 'wavespeed'`;
     expect(rows).toHaveLength(2);

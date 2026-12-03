@@ -27,7 +27,6 @@ export default defineConfig({
         "src/pricing/evaluate.ts",
         "src/media/runner.ts",
         "src/media/adapter.ts",
-        "src/media/fal/adapter.ts",
         "src/media/sandbase/adapter.ts",
         "src/media/openrouter/**",
         "src/media/wavespeed/adapter.ts",

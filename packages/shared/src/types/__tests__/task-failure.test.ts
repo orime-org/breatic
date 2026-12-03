@@ -217,18 +217,18 @@ describe("a model run refused here (#1521)", () => {
   });
 
   it("keeps the model's name and the variables a deployment is missing", () => {
-    expect(readTaskFailure(encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "FAL_API_KEY"] }))).toEqual({
+    expect(readTaskFailure(encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "SANDBASE_API_KEY"] }))).toEqual({
       reason: "model_not_configured",
       model: "Voice Model",
-      envVars: ["WAVESPEED_API_KEY", "FAL_API_KEY"],
+      envVars: ["WAVESPEED_API_KEY", "SANDBASE_API_KEY"],
     });
   });
 
   it("keeps the model's name and the upstream that is no longer offered (inner#2312)", () => {
-    expect(readTaskFailure(encodeTaskFailure("upstream_not_offered", { model: "Voice Model", upstream: "fal" }))).toEqual({
+    expect(readTaskFailure(encodeTaskFailure("upstream_not_offered", { model: "Voice Model", upstream: "sandbase" }))).toEqual({
       reason: "upstream_not_offered",
       model: "Voice Model",
-      upstream: "fal",
+      upstream: "sandbase",
     });
   });
 

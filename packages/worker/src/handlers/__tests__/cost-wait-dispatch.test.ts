@@ -110,7 +110,7 @@ import { runTask } from "@worker/handlers/dispatch.js";
 const DEADLINE = 1_800_000_000_000;
 const NOW = 1_700_000_000_000;
 const URL = "https://cdn/out.png";
-const LOOKUP = { upstream: "fal", predictionId: "p-1" };
+const LOOKUP = { upstream: "sandbase", predictionId: "p-1" };
 
 /**
  * A canvas image generation as the queue hands it over.
@@ -154,7 +154,7 @@ function waitingRow(wait: Record<string, unknown> = {}, pendingCosts: unknown[] 
     result: {
       model: "nano-banana-2",
       outputs: [{ url: URL }],
-      costWait: { credits: 12.5, attempts: 0, servedBy: "fal", windowEndsAt: NOW + 7_000, delivered: true, ...wait },
+      costWait: { credits: 12.5, attempts: 0, servedBy: "sandbase", windowEndsAt: NOW + 7_000, delivered: true, ...wait },
       pendingCosts,
     },
   };
@@ -183,7 +183,7 @@ describe("a generation that finishes before its upstream billed it", () => {
     h.runModelTask.mockResolvedValue({
       outputs: [{ kind: "url", url: URL }],
       costs: [{ state: "known", usd: 0.125, source: "reported" }, { state: "pending", lookup: LOOKUP }],
-      servedBy: "fal",
+      servedBy: "sandbase",
     });
   });
 
@@ -194,7 +194,7 @@ describe("a generation that finishes before its upstream billed it", () => {
     const [, result] = h.markCompleted.mock.calls[0]! as [string, Record<string, unknown>];
     expect(result).toMatchObject({
       outputs: [expect.objectContaining({ url: URL })],
-      costWait: { credits: 12.5, attempts: 0, servedBy: "fal", windowEndsAt: NOW + 7_000 },
+      costWait: { credits: 12.5, attempts: 0, servedBy: "sandbase", windowEndsAt: NOW + 7_000 },
       pendingCosts: [{ lookup: LOOKUP }],
     });
     expect(h.settleCharge).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe("a generation that finishes before its upstream billed it", () => {
     h.runModelTask.mockResolvedValue({
       outputs: [{ kind: "url", url: URL }],
       costs: [{ state: "known", usd: 0.00004, source: "reported" }, { state: "pending", lookup: LOOKUP }],
-      servedBy: "fal",
+      servedBy: "sandbase",
     });
 
     await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
@@ -293,7 +293,7 @@ describe("a pickup of a task waiting on its cost", () => {
       actorUserId: "user-1",
       projectId: "proj-1",
       amount: 18,
-      provider: "fal",
+      provider: "sandbase",
       model: "nano-banana-2",
       releaseHold: "task-1",
     }));
@@ -304,7 +304,7 @@ describe("a pickup of a task waiting on its cost", () => {
       { whilePending: false },
     );
     expect((h.upsertGenerationSucceeded.mock.calls[0]![0] as { payload: { credits: number } }).payload.credits).toBe(18);
-    expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ provider: "fal", credits: 18 }), "generation_usage");
+    expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ provider: "sandbase", credits: 18 }), "generation_usage");
     expect(h.moveToDelayed).not.toHaveBeenCalled();
     expect(result).toMatchObject({ pendingCosts: [{ lookup: LOOKUP, cost: { state: "known", usd: 0.055 } }] });
   });
@@ -326,7 +326,7 @@ describe("a pickup of a task waiting on its cost", () => {
 
     expect(h.lookup).toHaveBeenCalledWith(LOOKUP, { lastAttempt: true });
     expect(h.markBilledAndCharge).toHaveBeenCalledWith("task-1", 12.5, expect.objectContaining({ amount: 12.5 }));
-    expect(h.warn).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1", upstream: "fal" }), "cost_unavailable");
+    expect(h.warn).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1", upstream: "sandbase" }), "cost_unavailable");
   });
 
   it("delivers first a result its run never delivered, still marked as billing", async () => {

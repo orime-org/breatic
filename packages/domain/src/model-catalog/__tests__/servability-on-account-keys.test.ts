@@ -17,7 +17,7 @@ import { restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 /** A media model bound on WaveSpeed and fal. */
 const IMAGE = "gpt-image-2.5-sunburst-text-to-image";
 const FLASH = "deepseek/deepseek-v4.1-flash-1017";
-const ON_FAL: Route = { mode: "upstream", upstream: "fal" };
+const ON_FAL: Route = { mode: "upstream", upstream: "sandbase" };
 const DEFAULT: Route = { mode: "default" };
 
 /**
@@ -50,7 +50,7 @@ describe("a media model on an account's key", () => {
   });
 
   it("is not servable on an upstream only the deployment has a key for", () => {
-    useEnvWithKeys(["WAVESPEED_API_KEY", "FAL_API_KEY"]);
+    useEnvWithKeys(["WAVESPEED_API_KEY", "SANDBASE_API_KEY"]);
     expect(on.servability(IMAGE, { mode: "upstream", upstream: "wavespeed" }, accountKeys({ fal: "acct-fal" }))).toMatchObject({ servable: false });
   });
 

@@ -393,17 +393,17 @@ const nodeResult = (i: number): Record<string, unknown> => ({
 const done = (i: number, usd: number): Record<string, unknown> => ({
   outputs: [{ kind: "url", url: vendorUrl(i) }],
   costs: [{ state: "known", usd, source: "billing" }] satisfies Cost[],
-  servedBy: "fal",
+  servedBy: "reseller",
   passedOverCosts: [],
 });
 /** The reason a vendor failure of a cell is stored with. */
-const VENDOR_REASON = "fal task failed: nsfw";
+const VENDOR_REASON = "reseller task failed: nsfw";
 /** A vendor failure of a cell, which cost `usd` upstream. */
 const vendorFailure = (usd = 0): MediaRunFailed =>
-  new MediaRunFailed(new UpstreamTaskFailed("fal", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
+  new MediaRunFailed(new UpstreamTaskFailed("reseller", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
 /** A passing failure of the payer's own key (a 429), which today goes to another attempt. */
 const passingKeyFailure = (): Error =>
-  new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "fal", lasting: false }) });
+  new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "reseller", lasting: false }) });
 
 /** How each cell answers its n-th send (0-based), by cell index. */
 type Script = Record<number, (n: number) => unknown>;
@@ -841,7 +841,7 @@ describe("rebuilding a billed N-result delivery", () => {
 
 describe("N results waiting on a cost the vendor has not billed yet", () => {
   /** Cell 0's run: 1 credit known, the rest pending at fal. */
-  const PENDING_LOOKUP = { upstream: "fal", predictionId: "p-0" };
+  const PENDING_LOOKUP = { upstream: "reseller", predictionId: "p-0" };
   const pendingCell0 = (): Record<string, unknown> => ({
     ...done(0, 1),
     costs: [{ state: "known", usd: 1, source: "billing" }, { state: "pending", lookup: PENDING_LOOKUP }] satisfies Cost[],
@@ -895,7 +895,7 @@ describe("N results waiting on a cost the vendor has not billed yet", () => {
           { index: 0, status: "done", output: storedOutput(0), credits: 1 },
           { index: 1, status: "done", output: storedOutput(1), credits: 2 },
         ],
-        costWait: { credits: 3, attempts: 0, servedBy: "fal", windowEndsAt: NOW + 1_000 },
+        costWait: { credits: 3, attempts: 0, servedBy: "reseller", windowEndsAt: NOW + 1_000 },
         pendingCosts: [{ lookup: PENDING_LOOKUP, cost: { state: "known", usd: 0.5, source: "billing" } }],
       },
     });
@@ -1014,7 +1014,7 @@ describe("each history row carries its own result's credits", () => {
 
   it("after a cost wait, leaves each row with its own cell's billed credits", async () => {
     answerCells({
-      0: () => ({ ...done(0, 1), costs: [{ state: "known", usd: 1, source: "billing" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-0" } }] satisfies Cost[] }),
+      0: () => ({ ...done(0, 1), costs: [{ state: "known", usd: 1, source: "billing" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-0" } }] satisfies Cost[] }),
       1: () => done(1, 2),
     });
     h.costLookup.mockResolvedValue({ state: "known", usd: 0.5, source: "billing" });
@@ -1065,7 +1065,7 @@ describe("the history rows of an N-result run add up to what it was charged (cre
 
   it("splits the billed cents the same way after a cost wait, by each cell's billed share", async () => {
     answerCells({
-      0: () => ({ ...done(0, 0.25), costs: [{ state: "known", usd: 0.25, source: "billing" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-0" } }] satisfies Cost[] }),
+      0: () => ({ ...done(0, 0.25), costs: [{ state: "known", usd: 0.25, source: "billing" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-0" } }] satisfies Cost[] }),
       1: () => done(1, 0.251),
       2: () => done(2, 0.251),
       3: () => done(3, 0.247),
