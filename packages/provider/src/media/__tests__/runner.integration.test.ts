@@ -569,12 +569,15 @@ describe("WaveSpeed answers at the edges of their shapes", () => {
     expect(await r.send(stored(planned.ticket), live()).catch((e: unknown) => e)).toBeInstanceOf(NoAnswer);
   });
 
-  it("refuses a ticket on an upstream the configuration no longer binds the model to", async () => {
+  it("moves a ticket off an upstream the configuration no longer binds the model to, before sending it there (inner#2312)", async () => {
     const planned = expectState(await runner().plan("seedance", video, DEFAULT, options()), "send");
+    expect(planned.ticket.upstream).toBe("ws_a");
     const raw = config();
     raw.media.models.seedance = { upstreams: seedance().filter((b) => b.upstream !== "ws_a") };
     const later = createMediaRunner(createProvider({ config: raw, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
-    await expect(later.send(stored(planned.ticket), live())).rejects.toThrow("seedance is not bound to ws_a");
+    const moved = expectState(await later.send(stored(planned.ticket), live()), "send");
+    expect(moved.ticket.upstream).not.toBe("ws_a");
+    expect(a.seen).toHaveLength(0);
   });
 
   it("throws a submit error of no known kind as it is, moving to no other upstream", async () => {

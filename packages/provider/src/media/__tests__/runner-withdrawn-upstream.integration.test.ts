@@ -230,6 +230,21 @@ describe("a ticket on an upstream still offered that no longer runs its model", 
   });
 });
 
+describe("a ticket of a model the configuration no longer holds", () => {
+  it("fails a step no upstream has accepted, naming the upstream it was on", async () => {
+    kept.answer(() => accepted("p-kept"));
+    const planned = expectState(await runner(true).plan("dropped", run, DEFAULT, options), "send");
+    const { media, ...rest } = config(false);
+    const { dropped: _dropped, ...models } = media.models;
+    const provider = createProvider({ config: { ...rest, media: { models } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    const after = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+
+    const failed = expectState(await after.send(stored(planned.ticket), live()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "kept", kind: "not_offered" }]);
+    expect(kept.seen).toHaveLength(0);
+  });
+});
+
 describe("a pending cost on an upstream the deployment no longer offers", () => {
   it("is missing, naming the upstream, and asks nothing", async () => {
     const provider = createProvider({ config: config(false), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
