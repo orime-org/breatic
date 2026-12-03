@@ -5,113 +5,107 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBody } from "../../media/body.js";
-import { estimateCost, orderByPrice, rejectedInput, type EstimateInput, type RejectedInput } from "../../pricing/estimate.js";
+import { estimateCost, rejectedInput, type EstimateInput, type RejectedInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { droppedValues, type MediaBinding } from "../schema.js";
 import type { SchemaSnapshot } from "../upstream-schema.js";
 import { ROOT, catalog, disjuncts, resolvedParams, shipped } from "./shipped.js";
 
 /**
- * The reseller each catalog model is bound to and its id there: a model on fal or
- * SandBase only when the same model at the same version and mode is there
- * (rechecked against both full model lists on 2026-11-01, inner#1775), on OpenRouter
+ * The reseller each catalog model is bound to and its id there: a model on SandBase
+ * only when the same model at the same version and mode is there (rechecked against
+ * its full model list on 2026-11-01, inner#1775), on OpenRouter
  * when its public lists serve it and its price can be written from what they state
  * (2026-11-27, inner#2160).
  */
-const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string; openrouter?: string }>> = {
-  "mureka-v9.5-generate-song": { fal: "mureka/v9.5/generate/song" },
-  "mureka-v9.5-generate-bgm": { fal: "mureka/v9.5/generate/instrumental" },
-  "lyria-3-pro-music": { fal: "fal-ai/lyria3/pro", openrouter: "google/lyria-3-pro-preview" },
+const RESELLERS: Readonly<Record<string, { sandbase?: string; openrouter?: string }>> = {
+  "mureka-v9.5-generate-song": {},
+  "mureka-v9.5-generate-bgm": {},
+  "lyria-3-pro-music": { openrouter: "google/lyria-3-pro-preview" },
   "minimax-music-cover": {},
   "sonilo-video-to-music": {},
-  "sfx-1.6-text-to-audio": { fal: "mirelo-ai/sfx1.6/text-to-audio" },
+  "sfx-1.6-text-to-audio": {},
   "sonilo-sfx-v1": {},
-  "hunyuan-video-foley": { fal: "fal-ai/hunyuan-video-foley" },
+  "hunyuan-video-foley": {},
   "vocal-remover": {},
-  "veed-clean-audio": { fal: "veed/clean-audio" },
-  "gpt-image-2.5-sunburst-text-to-image": { fal: "openai/gpt-image-2.5/sunburst/text-to-image", sandbase: "openai/gpt-image-2.5-sunburst" },
-  "grok-imagine-image-v2.0-text-to-image": { fal: "xai/grok-imagine-image/v2.0/text-to-image", sandbase: "xai/grok-imagine-image/2.0/text-to-image", openrouter: "x-ai/grok-imagine-image-2.0" },
-  "nano-banana-2": { fal: "fal-ai/nano-banana-2", sandbase: "google/nano-banana-2", openrouter: "google/gemini-3.1-flash-image" },
-  "nano-banana-2-relight": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
-  "nano-banana-2-quick-edit": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
-  "recraft-v4.1-pro-text-to-vector": { fal: "fal-ai/recraft/v4.1/pro/text-to-vector", openrouter: "recraft/recraft-v4.1-pro-vector" },
+  "gpt-image-2.5-sunburst-text-to-image": { sandbase: "openai/gpt-image-2.5-sunburst" },
+  "grok-imagine-image-v2.0-text-to-image": { sandbase: "xai/grok-imagine-image/2.0/text-to-image", openrouter: "x-ai/grok-imagine-image-2.0" },
+  "nano-banana-2": { sandbase: "google/nano-banana-2", openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-2-relight": { sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-2-quick-edit": { sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
+  "recraft-v4.1-pro-text-to-vector": { openrouter: "recraft/recraft-v4.1-pro-vector" },
   "riverflow-2.0-pro-text-to-image": { openrouter: "sourceful/riverflow-v2-pro" },
-  "krea-v2-large-text-to-image": { fal: "krea/v2/large/text-to-image", openrouter: "krea/krea-2-large" },
-  // fal turns MagicPrompt on or off; WaveSpeed and SandBase leave it to Ideogram's AUTO (inner#1859).
+  "krea-v2-large-text-to-image": { openrouter: "krea/krea-2-large" },
   "ideogram-v3-quality": {},
   "seedream-v5.5-text-to-image": { openrouter: "bytedance-seed/seedream-5-5" },
-  "recraft-v4-style-text-to-image": { fal: "recraft/v4/style/text-to-image", openrouter: "recraft/recraft-v4-styles" },
-  "gpt-image-2.5-sunburst-edit": { fal: "openai/gpt-image-2.5/sunburst/edit", sandbase: "openai/gpt-image-2.5-sunburst/edit" },
-  "muse-image-edit": { fal: "meta/muse-image/edit" },
+  "recraft-v4-style-text-to-image": { openrouter: "recraft/recraft-v4-styles" },
+  "gpt-image-2.5-sunburst-edit": { sandbase: "openai/gpt-image-2.5-sunburst/edit" },
+  "muse-image-edit": {},
   "nano-banana-pro-edit-ultra": { openrouter: "google/gemini-3-pro-image" },
   "seedream-v5.5-edit": { openrouter: "bytedance-seed/seedream-5-5" },
-  // fal bills it per output megapixel at the source's size, which an estimate cannot know (inner#1859).
   // SandBase runs it on fal's endpoint, whose steps, guidance and LoRA scale WaveSpeed states no counterpart of (inner#1859).
   "qwen-image-edit-multiple-angles": {},
   "pro-upscaler": {},
-  "bria-remove-background": { fal: "fal-ai/bria/background/remove" },
+  "bria-remove-background": {},
   "bria-genfill": {},
-  "bria-eraser": { fal: "fal-ai/bria/eraser" },
-  // fal offers no output format and its example edit is a PNG, where WaveSpeed returns JPEG (inner#1859).
+  "bria-eraser": {},
   "seedream-v4.5-edit": { sandbase: "bytedance/seedream/4.5/edit", openrouter: "bytedance-seed/seedream-4.5" },
-  "tripo-h3.1-t23d": { fal: "tripo3d/h3.1/text-to-3d", sandbase: "tripo3d/tripo-h3.1/text-to-3d" },
-  "tripo-h3.1-i23d": { fal: "tripo3d/h3.1/image-to-3d", sandbase: "tripo3d/tripo-h3.1/image-to-3d" },
-  "tripo-h3.1-multiview": { fal: "tripo3d/h3.1/multiview-to-3d", sandbase: "tripo3d/tripo-h3.1/multiview-to-3d" },
+  "tripo-h3.1-t23d": { sandbase: "tripo3d/tripo-h3.1/text-to-3d" },
+  "tripo-h3.1-i23d": { sandbase: "tripo3d/tripo-h3.1/image-to-3d" },
+  "tripo-h3.1-multiview": { sandbase: "tripo3d/tripo-h3.1/multiview-to-3d" },
   "realtime-tts-2": {},
-  // fal and SandBase follow once they are enabled (#1521).
+  // SandBase follows once it is enabled (#1521).
   "gemini-3.8-flash-text-to-speech": { openrouter: "google/gemini-3.8-flash-tts" },
-  "minimax-speech-2.8-hd": { fal: "fal-ai/minimax/speech-2.8-hd", sandbase: "minimax/speech/2.8/hd" },
-  "elevenlabs-v3": { fal: "fal-ai/elevenlabs/tts/eleven-v3", sandbase: "elevenlabs/v3", openrouter: "elevenlabs/eleven-v3" },
+  "minimax-speech-2.8-hd": { sandbase: "minimax/speech/2.8/hd" },
+  "elevenlabs-v3": { sandbase: "elevenlabs/v3", openrouter: "elevenlabs/eleven-v3" },
   "qwen3-tts-voice-design": {},
-  "minimax-voice-clone": { fal: "fal-ai/minimax/voice-clone", sandbase: "minimax/voice-clone" },
-  "elevenlabs-voice-changer": { fal: "fal-ai/elevenlabs/voice-changer" },
-  "gemini-omni-1.1-flash-text-to-video": { fal: "google/gemini-omni-flash/v1.1/text-to-video", sandbase: "google/gemini-omni-flash/1.1/text-to-video", openrouter: "google/gemini-omni-1.1-flash" },
+  "minimax-voice-clone": { sandbase: "minimax/voice-clone" },
+  "elevenlabs-voice-changer": {},
+  "gemini-omni-1.1-flash-text-to-video": { sandbase: "google/gemini-omni-flash/1.1/text-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   // SandBase and OpenRouter have no prompt-expansion field and Alibaba rewrites by default (prompt_extend true); WaveSpeed does not (inner#1859, inner#2160).
-  "wan-3.0-text-to-video": { fal: "alibaba/wan-3.0/text-to-video" },
-  "seedance-2.5-text-to-video": { fal: "bytedance/seedance-2.5/us/text-to-video", sandbase: "bytedance/seedance/2.5/text-to-video", openrouter: "bytedance/seedance-2.5" },
-  // fal's minimax/h3 takes 5-15 s, renders 480P/768P natively and expands the prompt: MiniMax-H3-Max, not MiniMax-H3 (inner#1859).
+  "wan-3.0-text-to-video": {},
+  "seedance-2.5-text-to-video": { sandbase: "bytedance/seedance/2.5/text-to-video", openrouter: "bytedance/seedance-2.5" },
   "minimax-h3-text-to-video": { sandbase: "minimax/h3/text-to-video" },
   // WaveSpeed defaults cfg_scale to 0.5; SandBase has no such field and Kling's docs state none (inner#1859).
   // WaveSpeed only: Kling 4.0 is added on WaveSpeed alone (inner#2037).
   "kling-v4.0-text-to-video": {},
-  // Seedance 2.0 Fast on OpenRouter as well, and Seedance 2.5 Flash on fal and OpenRouter (inner#2037).
+  // Seedance 2.0 Fast and Seedance 2.5 Flash on OpenRouter as well (inner#2037).
   "seedance-2.0-fast-text-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
-  "seedance-2.5-flash-text-to-video": { fal: "bytedance/seedance-2.5/flash/text-to-video", openrouter: "bytedance/seedance-2.5-flash" },
-  "gemini-omni-1.1-flash-image-to-video": { fal: "google/gemini-omni-flash/v1.1/image-to-video", sandbase: "google/gemini-omni-flash/1.1/image-to-video", openrouter: "google/gemini-omni-1.1-flash" },
+  "seedance-2.5-flash-text-to-video": { openrouter: "bytedance/seedance-2.5-flash" },
+  "gemini-omni-1.1-flash-image-to-video": { sandbase: "google/gemini-omni-flash/1.1/image-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "minimax-h3-image-to-video": { sandbase: "minimax/h3/image-to-video" },
-  "wan-3.0-image-to-video": { fal: "alibaba/wan-3.0/image-to-video" },
-  "seedance-2.5-image-to-video": { fal: "bytedance/seedance-2.5/us/image-to-video", sandbase: "bytedance/seedance/2.5/image-to-video", openrouter: "bytedance/seedance-2.5" },
+  "wan-3.0-image-to-video": {},
+  "seedance-2.5-image-to-video": { sandbase: "bytedance/seedance/2.5/image-to-video", openrouter: "bytedance/seedance-2.5" },
   "seedance-2.0-fast-image-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
-  "seedance-2.5-flash-image-to-video": { fal: "bytedance/seedance-2.5/flash/image-to-video", openrouter: "bytedance/seedance-2.5-flash" },
+  "seedance-2.5-flash-image-to-video": { openrouter: "bytedance/seedance-2.5-flash" },
   "kling-v4.0-image-to-video": {},
   "wan-2.2-animate-2": {},
-  "dreamactor-v2": { fal: "fal-ai/bytedance/dreamactor/v2", sandbase: "bytedance/dreamactor/2.0" },
+  "dreamactor-v2": { sandbase: "bytedance/dreamactor/2.0" },
   "minimax-h3-reference-to-video": { sandbase: "minimax/h3/reference-to-video" },
-  "gemini-omni-1.1-flash-reference-to-video": { fal: "google/gemini-omni-flash/v1.1/reference-to-video", sandbase: "google/gemini-omni-flash/1.1/reference-to-video", openrouter: "google/gemini-omni-1.1-flash" },
-  "wan-3.0-reference-to-video": { fal: "alibaba/wan-3.0/reference-to-video" },
-  "happyhorse-1.1-reference-to-video": { fal: "alibaba/happy-horse/v1.1/reference-to-video", sandbase: "alibaba/happy-horse/1.1/reference-to-video", openrouter: "alibaba/happyhorse-1.1" },
+  "gemini-omni-1.1-flash-reference-to-video": { sandbase: "google/gemini-omni-flash/1.1/reference-to-video", openrouter: "google/gemini-omni-1.1-flash" },
+  "wan-3.0-reference-to-video": {},
+  "happyhorse-1.1-reference-to-video": { sandbase: "alibaba/happy-horse/1.1/reference-to-video", openrouter: "alibaba/happyhorse-1.1" },
   "kling-v4.0-reference-to-video": {},
-  "flux-3-start-end-to-video": { fal: "blackforestlabs/flux-3/first-last-frame-to-video", openrouter: "black-forest-labs/flux-3-video" },
-  // WaveSpeed returns the source joined to the new segment; fal and SandBase document only the new clip (inner#1859).
+  "flux-3-start-end-to-video": { openrouter: "black-forest-labs/flux-3-video" },
+  // WaveSpeed returns the source joined to the new segment; SandBase documents only the new clip (inner#1859).
   "seedance-2.5-video-extend": {},
   "wan-3.0-video-edit": {},
   "seedance-2.5-flash-motion-control": {},
-  "omnihuman-1.5": { fal: "fal-ai/bytedance/omnihuman/v1.5", sandbase: "bytedance/omnihuman/1.5" },
+  "omnihuman-1.5": { sandbase: "bytedance/omnihuman/1.5" },
   "seedance-2.5-talking-avatar": {},
-  "sync-lipsync-3": { fal: "fal-ai/sync-lipsync/v3", sandbase: "sync/lipsync/3.0/video-to-video" },
+  "sync-lipsync-3": { sandbase: "sync/lipsync/3.0/video-to-video" },
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
   "sam3-video-rle": {},
   "bria-fibo-video-background-remover": {},
   "bria-video-eraser-mask": {},
   "wan-2.1-14b-vace": {},
-  // fal draws its seed from a fixed 42, so the same inputs always give the same video, which WaveSpeed does not.
   "infinitetalk-video-to-video": {},
   "infinitetalk-multi": {},
-  "sync-react-1": { fal: "fal-ai/sync-lipsync/react-1" },
+  "sync-react-1": {},
   "ltx-2.3-lipsync": {},
   // Both resellers default noise_scale to 0.1, and WaveSpeed states no noise level (inner#1859).
   "seedvr2-video": {},
-  "rife-interpolation": { fal: "fal-ai/rife/video" },
+  "rife-interpolation": {},
 };
 
 const config = shipped();
@@ -172,8 +166,7 @@ describe("a run as the application resolves it", () => {
 });
 
 describe("the reseller upstreams", () => {
-  it("declares fal and SandBase", () => {
-    expect(config.upstreams.fal).toEqual({ kind: "fal", display_name: "fal", key_url: "https://fal.ai/dashboard/keys", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_API_KEY", concurrency: 10 });
+  it("declares SandBase", () => {
     expect(config.upstreams.sandbase).toEqual({ kind: "sandbase", display_name: "SandBase", key_url: "https://www.sandbase.ai/console/keys", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY", concurrency: 10, empty_output_wait_ms: 600_000 });
   });
 
@@ -181,22 +174,19 @@ describe("the reseller upstreams", () => {
     expect(Object.keys(RESELLERS).sort()).toEqual(Object.keys(models).sort());
   });
 
-  it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, fal at weight 2, SandBase at 3 and OpenRouter after them all", (model, expected) => {
-    const fal = bindingOf(model, "fal");
+  it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, SandBase at weight 3 and OpenRouter after them all", (model, expected) => {
     const sandbase = bindingOf(model, "sandbase");
     const openrouter = bindingOf(model, "openrouter");
-    expect(fal?.model_id).toBe(expected.fal);
     expect(sandbase?.model_id).toBe(expected.sandbase);
     expect(openrouter?.model_id).toBe(expected.openrouter);
-    if (fal !== undefined) expect(fal.weight).toBe(2);
     if (sandbase !== undefined) expect(sandbase.weight).toBe(3);
     const others = models[model]!.upstreams.filter((b) => b.upstream !== "openrouter").map((b) => b.weight);
-    if (openrouter !== undefined) expect(openrouter.weight).toBe(Math.max(...others) + 1);
+    if (openrouter !== undefined) expect(openrouter.weight).toBeGreaterThan(Math.max(...others));
   });
 });
 
 describe("the reseller bindings that serve only part of a model, or always send a field", () => {
-  it("names Gemini Omni reference videos on WaveSpeed the way its schema says, as on fal and SandBase", () => {
+  it("names Gemini Omni reference videos on WaveSpeed the way its schema says, as on SandBase", () => {
     expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "<IMAGE_REF_{i}>", videos: "<VIDEO_REF_{i}>" });
   });
 
@@ -204,79 +194,34 @@ describe("the reseller bindings that serve only part of a model, or always send 
     expect(bindingOf("happyhorse-1.1-reference-to-video", "sandbase")?.mentions).toEqual({ images: "[Image {n}]" });
   });
 
-  it("states the voice-clone preview model drop by what fal's field is", () => {
-    expect(String((bindingOf("minimax-voice-clone", "fal")?.drops?.model as { all_values?: string } | undefined)?.all_values)).not.toMatch(/no such field/);
-  });
-
-  it.each([["fal", "image_urls"], ["sandbase", "images"]])("sends Tripo H3.1's views on %s in its own list, front, left, back, right", (upstream, field) => {
+  it.each([["sandbase", "images"]])("sends Tripo H3.1's views on %s in its own list, front, left, back, right", (upstream, field) => {
     const views = ["https://a/front.png", "https://a/left.png", "https://a/back.png", "https://a/right.png"];
     expect(buildBody(bindingOf("tripo-h3.1-multiview", upstream)!, { prompt: "", params: { images: views } })[field]).toEqual(views);
-  });
-
-  it("speaks MiniMax Speech 2.8 HD on fal without loudness normalization, as WaveSpeed does", () => {
-    expect(bindingOf("minimax-speech-2.8-hd", "fal")?.fixed).toMatchObject({ "normalization_setting.enabled": false });
   });
 
   it("returns a seedream-v4.5 edit on SandBase as JPEG, as WaveSpeed does", () => {
     expect(bindingOf("seedream-v4.5-edit", "sandbase")?.fixed).toMatchObject({ output_format: "jpeg" });
   });
 
-  it("keeps the source's transparency through a Bria erase on fal, as WaveSpeed does", () => {
-    expect(bindingOf("bria-eraser", "fal")?.fixed).toMatchObject({ preserve_alpha: true });
-  });
-
-  it("returns sfx-1.6 text-to-audio on fal as MP3, as WaveSpeed does", () => {
-    expect(bindingOf("sfx-1.6-text-to-audio", "fal")?.fixed).toMatchObject({ upload_audio_format: "mp3" });
-  });
-
-  it("loops a short video under the audio on fal, as WaveSpeed does", () => {
-    expect(bindingOf("sync-react-1", "fal")?.fixed).toMatchObject({ lipsync_mode: "loop" });
-  });
-
-  it.each(["gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit"])("serves %s on fal only at 1k 1:1, the one preset as large as WaveSpeed's 1k", (model) => {
-    const fal = bindingOf(model, "fal");
-    // WaveSpeed's 1k is 1024x1024 at 1:1 and 1184x880 at 4:3 (measured); fal's presets are 1024x1024 and 1024x768.
-    expect(fal?.params?.aspect_ratio?.supported).toEqual(["1:1"]);
-    expect(fal?.drops?.resolution).toMatchObject({ values: ["1k"], equivalent: expect.stringContaining("1024x1024") });
-    expect(JSON.stringify(fal?.pricing)).not.toMatch(/16:9|9:16/);
-  });
-
-  it("speaks elevenlabs-v3 only in ElevenLabs' premade voices, by ElevenLabs' voice id, on both", () => {
+  it("speaks elevenlabs-v3 on SandBase only in ElevenLabs' premade voices, by ElevenLabs' voice id", () => {
     const premade = premadeVoices();
     expect(premade).toHaveLength(23);
     expect(premade.find((v) => v.name === "Adam")?.id).toBe("pNInz6obpgDQGcFmaJgB");
-    for (const upstream of ["fal", "sandbase"]) {
+    for (const upstream of ["sandbase"]) {
       const binding = bindingOf("elevenlabs-v3", upstream);
       expect(binding?.voice_map?.voice_id).toEqual(Object.fromEntries(premade.map((v) => [v.name, v.id])));
       expect(binding?.drops?.similarity).toHaveProperty("all_values");
     }
   });
 
-  it("changes a voice on fal only into the presets fal names, by name", () => {
-    // fal's voice-changer documents these names and no voice ids.
-    const presets = ["Aria", "Roger", "Sarah", "Laura", "Charlie", "George", "Callum", "River", "Liam", "Charlotte", "Alice", "Matilda", "Will", "Jessica", "Eric", "Chris", "Brian", "Daniel", "Lily", "Bill"];
-    const premade = premadeVoices("elevenlabs-voice-changer").map((v) => v.name);
-    expect(premade).toEqual(expect.arrayContaining(presets));
-    expect(bindingOf("elevenlabs-voice-changer", "fal")?.voice_map?.voice_id).toEqual(Object.fromEntries(presets.map((name) => [name, name])));
-  });
-
-  it("clones a MiniMax voice and speaks it in a second step on both", () => {
-    const speak = { fal: "fal-ai/minimax/speech-2.8-hd", sandbase: "minimax/speech/2.8/hd" };
+  it("clones a MiniMax voice and speaks it in a second step on SandBase", () => {
+    const speak = { sandbase: "minimax/speech/2.8/hd" };
     for (const [upstream, endpoint] of Object.entries(speak)) {
       const binding = bindingOf("minimax-voice-clone", upstream);
       expect(binding?.reused_by).toBe("audio");
       expect(binding?.extra_steps?.map((s) => [s.kind, s.endpoint])).toEqual([["speak", endpoint]]);
       expect(binding?.drops?.model).toHaveProperty("all_values");
     }
-  });
-
-  it("uploads a reference and a melody and clones a vocal for a Mureka song on fal", () => {
-    const steps = bindingOf("mureka-v9.5-generate-song", "fal")?.extra_steps?.map((s) => [s.kind, s.endpoint]);
-    expect(steps).toEqual(expect.arrayContaining([
-      ["upload_reference", "mureka/api/files/upload"],
-      ["upload_melody", "mureka/api/files/upload"],
-      ["vocal", "mureka/api/voice/clone"],
-    ]));
   });
 });
 
@@ -321,7 +266,7 @@ describe("the limits a reseller states beyond its schema", () => {
    */
   const refused = (model: string, upstream: string, input: Partial<EstimateInput>): ReturnType<typeof rejectedInput> => rejectedInput(provider.pricingRules(model), upstream, run(input));
 
-  it.each(["fal", "sandbase"])("counts a HappyHorse prompt on %s as it is sent, each reference written the upstream's way", async (upstream) => {
+  it.each(["sandbase"])("counts a HappyHorse prompt on %s as it is sent, each reference written the upstream's way", async (upstream) => {
     const reference = { images: ["https://a/1.png"] };
     expect(await refused("happyhorse-1.1-reference-to-video", upstream, { prompt: `${"x".repeat(2490)}{{ref:images:1}}`, params: reference })).toBeUndefined();
   });
@@ -339,44 +284,6 @@ describe("the limits a reseller states beyond its schema", () => {
     expect(lyrics).not.toHaveProperty("size");
   });
 
-  it("prices each GPT Image 2.5 edit reference on fal at fal's figure for a large image", async () => {
-    const input = run({ prompt: "make it blue", params: { images: ["https://a/1.png", "https://a/2.png"], aspect_ratio: "1:1", quality: "high" } });
-    const estimate = await estimateCost(provider.pricingRules("gpt-image-2.5-sunburst-edit"), provider.availability("gpt-image-2.5-sunburst-edit"), input, { mode: "upstream", upstream: "fal" });
-    expect(estimate?.usd).toBeCloseTo(0.05268 + 2 * 0.012 + 0.000005 * (12 / 4), 6);
-  });
-
-  describe("GPT Image 2.5 prompt text on fal, at $5.00 per 1M tokens", () => {
-    const params = { aspect_ratio: "1:1", quality: "low", resolution: "1k" };
-    const onFal = async (prompt: string): Promise<{ usd: number; bound: string } | null> =>
-      estimateCost(provider.pricingRules("gpt-image-2.5-sunburst-text-to-image"), provider.availability("gpt-image-2.5-sunburst-text-to-image"), run({ prompt, params }), { mode: "upstream", upstream: "fal" });
-
-    it("counts about four ASCII characters a token", async () => {
-      expect((await onFal("x".repeat(400)))?.usd).toBeCloseTo(0.00588 + 0.000005 * 100, 7);
-    });
-
-    it("counts each other character a token", async () => {
-      expect((await onFal("狐".repeat(1000)))?.usd).toBeCloseTo(0.00588 + 0.000005 * 1000, 7);
-    });
-
-    it("prices a run with no prompt yet as at least the image", async () => {
-      expect(await onFal("")).toEqual({ usd: 0.00588, bound: "at_least", upstream: "fal" });
-    });
-
-    it("ranks WaveSpeed's flat $0.01 ahead of fal once the prompt costs more than the difference", async () => {
-      const order = await orderByPrice(provider.pricingRules("gpt-image-2.5-sunburst-text-to-image"), provider.availability("gpt-image-2.5-sunburst-text-to-image"), run({ prompt: "狐".repeat(1000), params }));
-      const at = (upstream: string): number => order.findIndex((e) => e.upstream === upstream);
-      expect(at("wavespeed")).toBeLessThan(at("fal"));
-    });
-  });
-
-  // fal states Sync Lipsync 3 per minute of video; whether a longer audio or the output decides it is to be measured (inner#1859).
-  it("prices fal Sync Lipsync 3 by the video's length", async () => {
-    const input = run({ params: { video: "https://a/v.mp4", audio: "https://a/a.mp3" }, durations: { video: [60], audio: [10] } });
-    const estimate = await estimateCost(provider.pricingRules("sync-lipsync-3"), provider.availability("sync-lipsync-3"), input, { mode: "upstream", upstream: "fal" });
-    const rule = bindingOf("sync-lipsync-3", "fal")?.pricing as { base_price: number };
-    expect(estimate?.usd).toBeCloseTo(rule.base_price / 1_000_000, 6);
-  });
-
   it.each([[[], 5], [[10], 15], [[4, 6], 15]])("prices SandBase MiniMax H3 reference runs by input and output seconds (reference clips %j)", async (clips, seconds) => {
     const videos = clips.map((_, i) => `https://a/${i}.mp4`);
     const input = run({ params: { duration: 5, resolution: "2k", images: ["https://a/1.png"], ...(videos.length === 0 ? {} : { videos }) }, durations: clips.length === 0 ? {} : { videos: clips } });
@@ -389,14 +296,6 @@ describe("the limits a reseller states beyond its schema", () => {
     const input = run({ params: { video: "https://a/v.mp4", audio: "https://a/a.mp3" }, durations: { video: [video], audio: [audio] } });
     const estimate = await estimateCost(provider.pricingRules("sync-lipsync-3"), provider.availability("sync-lipsync-3"), input, { mode: "upstream", upstream: "sandbase" });
     expect(estimate?.usd).toBeCloseTo(10 * 0.135, 6);
-  });
-
-  it("keeps a GPT Image 2.5 run above 1k off fal, which renders 1024x1024 only", async () => {
-    for (const model of ["gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit"]) {
-      const params = { aspect_ratio: "1:1", quality: "medium", ...(model.endsWith("edit") ? { images: ["https://a/1.png"] } : {}) };
-      expect(await refused(model, "fal", { prompt: "a fox", params: { ...params, resolution: "1k" } })).toBeUndefined();
-      expect(await refused(model, "fal", { prompt: "a fox", params: { ...params, resolution: "4k" } })).toEqual({ param: "resolution", value: "4k" });
-    }
   });
 
   it("limits each param a binding drops at listed values to those values", () => {
@@ -451,56 +350,37 @@ describe("the limits a reseller states beyond its schema", () => {
     ["ltx-2.3-lipsync", "wavespeed", { params: { audio: URL_A, image: URL_A }, durations: { audio: [21] } }, { params: { audio: URL_A, image: URL_A }, durations: { audio: [20] } }, "5-20 seconds"],
     ["ltx-2.3-lipsync", "wavespeed", { params: { audio: URL_A, image: URL_A }, durations: { audio: [4] } }, { params: { audio: URL_A, image: URL_A }, durations: { audio: [5] } }, "5-20 seconds"],
     ["wan-3.0-video-edit", "wavespeed", { prompt: "edit", params: { video: URL_A, duration: 16 }, durations: { video: [5] } }, { prompt: "edit", params: { video: URL_A, duration: 15 }, durations: { video: [5] } }, "2-15"],
-    ["wan-3.0-reference-to-video", "fal", { prompt: "a fox", params: { duration: 1, videos: [URL_A] }, durations: { videos: [5] } }, { prompt: "a fox", params: { duration: 2, videos: [URL_A] }, durations: { videos: [5] } }, "minimum 2"],
     ["gpt-image-2.5-sunburst-text-to-image", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
-    ["grok-imagine-image-v2.0-text-to-image", "fal", { prompt: "x".repeat(8001) }, { prompt: "x".repeat(8000) }, "maxLength 8000"],
     ["grok-imagine-image-v2.0-text-to-image", "sandbase", { prompt: "x".repeat(8001) }, { prompt: "x".repeat(8000) }, "maxLength 8000"],
-    ["nano-banana-2", "fal", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
-    ["nano-banana-2", "fal", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
     ["nano-banana-2", "sandbase", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
     ["nano-banana-2", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
-    ["nano-banana-2-relight", "fal", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
-    ["nano-banana-2-relight", "fal", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
     ["nano-banana-2-relight", "sandbase", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
     ["nano-banana-2-relight", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
-    ["nano-banana-2-quick-edit", "fal", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
-    ["nano-banana-2-quick-edit", "fal", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
     ["nano-banana-2-quick-edit", "sandbase", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
     ["nano-banana-2-quick-edit", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
-    ["krea-v2-large-text-to-image", "fal", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "maxLength 5000"],
     ["gpt-image-2.5-sunburst-edit", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
     ["seedream-v4.5-edit", "sandbase", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
     ["seedream-v4.5-edit", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
-    ["gemini-omni-1.1-flash-text-to-video", "fal", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "maxLength 20000"],
     ["gemini-omni-1.1-flash-text-to-video", "sandbase", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "maxLength 20000"],
-    ["gemini-omni-1.1-flash-image-to-video", "fal", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "maxLength 20000"],
     ["gemini-omni-1.1-flash-image-to-video", "sandbase", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "maxLength 20000"],
-    ["gemini-omni-1.1-flash-reference-to-video", "fal", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "maxLength 20000"],
     ["gemini-omni-1.1-flash-reference-to-video", "sandbase", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "maxLength 20000"],
     ["seedance-2.5-text-to-video", "sandbase", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
     ["seedance-2.5-text-to-video", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
     ["seedance-2.5-image-to-video", "sandbase", { prompt: "x".repeat(50001) }, { prompt: "x".repeat(50000) }, "maxLength 50000"],
     ["seedance-2.5-image-to-video", "sandbase", { prompt: "x".repeat(2) }, { prompt: "x".repeat(3) }, "minLength 3"],
     ["minimax-h3-reference-to-video", "sandbase", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "at least one reference image or video"],
-    ["happyhorse-1.1-reference-to-video", "fal", { prompt: "x".repeat(2501), params: { images: [URL_A] } }, { prompt: "x".repeat(2500), params: { images: [URL_A] } }, "Max 2500"],
     ["happyhorse-1.1-reference-to-video", "sandbase", { prompt: "x".repeat(2501), params: { images: [URL_A] } }, { prompt: "x".repeat(2500), params: { images: [URL_A] } }, "Max 2500"],
     ["wan-3.0-video-edit", "wavespeed", { prompt: "edit", params: { video: URL_A, duration: 1 }, durations: { video: [5] } }, { prompt: "edit", params: { video: URL_A, duration: 2 }, durations: { video: [5] } }, "2-15"],
-    ["mureka-v9.5-generate-song", "fal", { prompt: "a calm song", params: { vocal: URL_A }, durations: { vocal: [30.5] } }, { prompt: "a calm song", params: { vocal: URL_A }, durations: { vocal: [30] } }, "up to 30 seconds"],
-    ["lyria-3-pro-music", "fal", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "maxLength 5000"],
     ["sfx-1.6-text-to-audio", "wavespeed", { prompt: "x".repeat(3) }, { prompt: "x".repeat(4) }, "minLength 4"],
-    ["sfx-1.6-text-to-audio", "fal", { prompt: "x".repeat(3) }, { prompt: "x".repeat(4) }, "minLength 4"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: "x".repeat(8001) }, { prompt: "x".repeat(8000) }, "text maxLength 8000"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: `Ava: ${"x".repeat(8001)}`, params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, { prompt: `Ava: ${"x".repeat(8000)}`, params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, "turns[].text maxLength 8000"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: Array.from({ length: 101 }, (_, i) => `${i % 2 === 0 ? "Ava" : "Leo"}: line ${i}.`).join("\n"), params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, { prompt: Array.from({ length: 100 }, (_, i) => `${i % 2 === 0 ? "Ava" : "Leo"}: line ${i}.`).join("\n"), params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, "maxItems 100"],
     ["minimax-speech-2.8-hd", "sandbase", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "maxLength 5000"],
     ["tripo-h3.1-t23d", "wavespeed", { prompt: "a fox", params: { face_limit: 47 } }, { prompt: "a fox", params: { face_limit: 48 } }, "minimum 48"],
-    ["tripo-h3.1-t23d", "fal", { prompt: "a fox", params: { face_limit: 999 } }, { prompt: "a fox", params: { face_limit: 1000 } }, "minimum 1000"],
     ["tripo-h3.1-t23d", "sandbase", { prompt: "a fox", params: { face_limit: 999 } }, { prompt: "a fox", params: { face_limit: 1000 } }, "minimum 1000"],
     ["tripo-h3.1-i23d", "wavespeed", { params: { image: URL_A, face_limit: 47 } }, { params: { image: URL_A, face_limit: 48 } }, "minimum 48"],
-    ["tripo-h3.1-i23d", "fal", { params: { image: URL_A, face_limit: 999 } }, { params: { image: URL_A, face_limit: 1000 } }, "minimum 1000"],
     ["tripo-h3.1-i23d", "sandbase", { params: { image: URL_A, face_limit: 999 } }, { params: { image: URL_A, face_limit: 1000 } }, "minimum 1000"],
     ["tripo-h3.1-multiview", "wavespeed", { params: { images: [URL_A, URL_A], face_limit: 47 } }, { params: { images: [URL_A, URL_A], face_limit: 48 } }, "minimum 48"],
-    ["tripo-h3.1-multiview", "fal", { params: { images: [URL_A, URL_A], face_limit: 999 } }, { params: { images: [URL_A, URL_A], face_limit: 1000 } }, "minimum 1000"],
     ["tripo-h3.1-multiview", "sandbase", { params: { images: [URL_A, URL_A], face_limit: 999 } }, { params: { images: [URL_A, URL_A], face_limit: 1000 } }, "minimum 1000"],
   ];
 
@@ -555,14 +435,9 @@ describe("the limits a reseller states beyond its schema", () => {
     ["sonilo-video-to-music", { params: { video: URL_A }, durations: { video: [361] } }, { params: { video: URL_A }, durations: { video: [360] } }, "6 minutes"],
     ["sonilo-video-to-music", { prompt: "x".repeat(2001), params: { video: URL_A }, durations: { video: [10] } }, { prompt: "x".repeat(2000), params: { video: URL_A }, durations: { video: [10] } }, "maxLength 2000"],
     ["sfx-1.6-text-to-audio", { prompt: "rain", params: { duration: 0.09 } }, { prompt: "rain", params: { duration: 0.1 } }, "100-60000"],
-    ["sfx-1.6-text-to-audio", { prompt: "rain", params: { duration: 61 } }, { prompt: "rain", params: { duration: 60 } }, "without loop"],
-    ["sfx-1.6-text-to-audio", { prompt: "rain", params: { loop: true, duration: 0.9 } }, { prompt: "rain", params: { loop: true, duration: 1 } }, "1000-600000"],
-    ["sfx-1.6-text-to-audio", { prompt: "rain", params: { loop: true, duration: 601 } }, { prompt: "rain", params: { loop: true, duration: 60 } }, "at most 600000"],
+    ["sfx-1.6-text-to-audio", { prompt: "rain", params: { duration: 61 } }, { prompt: "rain", params: { duration: 60 } }, "100-60000"],
     ["sfx-1.6-text-to-audio", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
     ["sonilo-sfx-v1", { prompt: "x".repeat(2001) }, { prompt: "x".repeat(2000) }, "maxLength 2000"],
-    ["veed-clean-audio", { params: { audio: URL_A }, durations: { audio: [1801] } }, { params: { audio: URL_A }, durations: { audio: [1800] } }, "30 minutes"],
-    ["veed-clean-audio", { params: { audio: URL_A, strength: 1.05 }, durations: { audio: [60] } }, { params: { audio: URL_A, strength: 1 }, durations: { audio: [60] } }, "maximum 1"],
-    ["veed-clean-audio", { params: { audio: URL_A, strength: -0.05 }, durations: { audio: [60] } }, { params: { audio: URL_A, strength: 0 }, durations: { audio: [60] } }, "minimum 0"],
     ["recraft-v4-style-text-to-image", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10,000"],
     ["pro-upscaler", { params: { image: URL_A, creativity: 11 } }, { params: { image: URL_A, creativity: 10 } }, "between -10 and 10"],
     ["pro-upscaler", { params: { image: URL_A, creativity: -11 } }, { params: { image: URL_A, creativity: -10 } }, "between -10 and 10"],
@@ -701,32 +576,18 @@ describe("the limits a reseller states beyond its schema", () => {
   // Each entry: a model on an upstream that cannot take a row's param, or the row's value of it, so it refuses the row's
   // runs before any limit is read, keyed "<model> on <upstream>: <param>", with why.
   const SKIPS: Readonly<Record<string, string>> = {
-    "seedance-2.5-text-to-video on fal: audios": "fal's text-to-video endpoint takes no reference audio",
-    "seedance-2.5-text-to-video on fal: videos": "fal's text-to-video endpoint takes no reference video",
     "seedance-2.5-text-to-video on sandbase: audios": "SandBase's text-to-video endpoint takes no reference audio",
     "seedance-2.5-text-to-video on sandbase: videos": "SandBase's text-to-video endpoint takes no reference video",
-    "sfx-1.6-text-to-audio on wavespeed: loop": "WaveSpeed offers no loop control",
-    "tripo-h3.1-t23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-t23d on sandbase: smart_low_poly": "SandBase has no smart_low_poly field and serves only runs without it",
-    "tripo-h3.1-i23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-i23d on sandbase: smart_low_poly": "SandBase has no smart_low_poly field and serves only runs without it",
-    "tripo-h3.1-multiview on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-multiview on sandbase: smart_low_poly": "SandBase has no smart_low_poly field and serves only runs without it",
-    "tripo-h3.1-t23d on fal: texture_quality": "fal takes only the standard and detailed texture qualities",
     "tripo-h3.1-t23d on sandbase: texture_quality": "SandBase takes only the standard and detailed texture qualities",
-    "tripo-h3.1-t23d on fal: generate_parts": "fal has no generate_parts field and serves only runs without parts",
     "tripo-h3.1-t23d on sandbase: generate_parts": "SandBase has no generate_parts field and serves only runs without parts",
-    "tripo-h3.1-i23d on fal: texture_quality": "fal takes only the standard and detailed texture qualities",
     "tripo-h3.1-i23d on sandbase: texture_quality": "SandBase takes only the standard and detailed texture qualities",
-    "tripo-h3.1-i23d on fal: generate_parts": "fal has no generate_parts field and serves only runs without parts",
     "tripo-h3.1-i23d on sandbase: generate_parts": "SandBase has no generate_parts field and serves only runs without parts",
-    "tripo-h3.1-multiview on fal: texture_quality": "fal takes only the standard and detailed texture qualities",
     "tripo-h3.1-multiview on sandbase: texture_quality": "SandBase takes only the standard and detailed texture qualities",
-    "tripo-h3.1-multiview on fal: generate_parts": "fal has no generate_parts field and serves only runs without parts",
     "tripo-h3.1-multiview on sandbase: generate_parts": "SandBase has no generate_parts field and serves only runs without parts",
     "seedance-2.5-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
-    "seedance-2.5-flash-text-to-video on fal: audios": "fal's text-to-video endpoint takes no reference audio",
-    "seedance-2.5-flash-text-to-video on fal: videos": "fal's text-to-video endpoint takes no reference video",
     "seedance-2.5-flash-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "seedance-2.0-fast-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
@@ -735,7 +596,6 @@ describe("the limits a reseller states beyond its schema", () => {
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the
   // nearest run the vendor takes, keyed "<model> on <upstream>", with that reject's exact reason.
   const STRICTER: Readonly<Record<string, string>> = {
-    "happyhorse-1.1-reference-to-video on fal": "fal prompt: Max 2500 characters",
     "happyhorse-1.1-reference-to-video on sandbase": "SandBase prompt: Max 2500 characters",
     "minimax-speech-2.8-hd on sandbase": "SandBase text maxLength 5000",
   };
@@ -791,11 +651,11 @@ describe("the limits a reseller states beyond its schema", () => {
 
   // ByteDance states 1080p as Seedance 2.5's ceiling, yet WaveSpeed lists 4k and a 4k run returned 3840x2160 (2026-11-09, breatic#1393): 4k is WaveSpeed's alone, not a vendor limit.
   it.each([
-    ["seedance-2.5-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["fal", "sandbase"]],
-    ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["fal", "sandbase"]],
+    ["seedance-2.5-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["sandbase"]],
+    ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["sandbase"]],
     ["seedance-2.5-video-extend", { prompt: "go on", params: { video: URL_A, resolution: "4k" }, durations: { video: [5] } }, []],
-    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["fal", "openrouter"]],
-    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["fal", "openrouter"]],
+    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["openrouter"]],
+    ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["openrouter"]],
   ] as [string, Partial<EstimateInput>, string[]][])("serves a %s run at 4k on WaveSpeed only", async (model, fourK, without) => {
     const rules = provider.pricingRules(model);
     expect(await rejectedInput(rules, "wavespeed", run(withDefaults(model, fourK)))).toBeUndefined();
@@ -897,7 +757,6 @@ describe("the limits a reseller states beyond its schema", () => {
     "wan-3.0-video-edit: (duration ? duration : 6) + get_duration(video) > 30": "the application always sends duration (the catalog default is 5), so the fallback is never read",
     "wan-3.0-video-edit: (duration ? duration : 4) + get_duration(video) > 30": "the application always sends duration (the catalog default is 5), so the fallback is never read",
     "wan-3.0-video-edit: (duration ? duration : 5) + get_duration(video) > 31": "the catalog's duration is at most 15 and the vendor's source video at most 15 s, so no run passes 30",
-    "sfx-1.6-text-to-audio: loop = true and duration > 599": "the catalog caps duration at 60, and fal, the only upstream with loop, takes at most 60, before the vendor's 600",
   };
 
   /**
@@ -987,15 +846,6 @@ describe("the limits a reseller states beyond its schema", () => {
   // Mirelo's /v3/models states max_prompt_chars 5000, and WaveSpeed refused 5001 characters (probed 2026-11-06).
   it("caps a sfx-1.6-text-to-audio prompt at Mirelo's 5000 characters on every upstream", () => {
     expect(catalogModels.get("sfx-1.6-text-to-audio")?.max_input_chars).toBe(5000);
-  });
-
-  // fal: "rounded to whole seconds, then up to full minutes".
-  it.each([[60.4, 1], [60.6, 2], [0.4, 1]])("prices a %s s veed clean audio run on fal at %s minutes", async (seconds, minutes) => {
-    const input = run({ params: { audio: URL_A }, durations: { audio: [seconds] } });
-    const rules = provider.pricingRules("veed-clean-audio");
-    const minute = await estimateCost(rules, provider.availability("veed-clean-audio"), run({ params: { audio: URL_A }, durations: { audio: [60] } }), { mode: "upstream", upstream: "fal" });
-    const estimate = await estimateCost(rules, provider.availability("veed-clean-audio"), input, { mode: "upstream", upstream: "fal" });
-    expect(estimate?.usd).toBeCloseTo((minute?.usd ?? Number.NaN) * minutes, 9);
   });
 
   it("prices a Krea run without style images at WaveSpeed's flat price and keeps the tie on WaveSpeed", async () => {

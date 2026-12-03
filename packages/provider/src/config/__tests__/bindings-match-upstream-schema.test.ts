@@ -257,25 +257,9 @@ function counterpart(path: string, other: SchemaSnapshot): string | undefined {
  * Keyed `upstream endpoint field`; each says why the two defaults give the same result.
  */
 const SAME_EFFECT: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(["fal-ai/minimax/speech-2.8-hd", "speak:fal-ai/minimax/speech-2.8-hd"].flatMap((endpoint) => ["bitrate", "channel", "format", "sample_rate"].map((field) => [
-    `fal ${endpoint} audio_setting.${field}`,
-    "fal's mp3, 32 kHz, mono, 128 kb/s is what WaveSpeed's MiniMax Speech 2.8 HD returns with none of these set (measured)",
-  ]))),
-  "fal krea/v2/large/text-to-image image_style_references": "an empty list of style references and none at all both apply no style reference",
-  ...Object.fromEntries(["moodboards", "styles"].flatMap((field) => [
-    [`fal krea/v2/large/text-to-image ${field}`, `fal's empty list of ${field} and OpenRouter's unsent one both apply none`],
-    [`openrouter krea/krea-2-large provider.options.krea.${field}`, `OpenRouter's unsent ${field} and fal's empty list both apply none`],
-  ])),
-  "fal bytedance/seedance-2.5/us/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
   "openrouter bytedance/seedance-2.5 provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
-  "openrouter bytedance/seedance-2.5 aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
-  "fal bytedance/seedance-2.5/flash/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
   "openrouter bytedance/seedance-2.5-flash provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
-  "openrouter bytedance/seedance-2.5-flash aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
-  "fal alibaba/wan-3.0/image-to-video aspect_ratio": "fal's adaptive and WaveSpeed's none both follow the input image (WaveSpeed: 'If not specified, it is adapted to the input image')",
-  "fal fal-ai/minimax/speech-2.8-hd voice_setting.voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
   "sandbase minimax/speech/2.8/hd voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
-  "fal fal-ai/nano-banana-2/edit aspect_ratio": "fal's auto and WaveSpeed's none both take the input image's ratio (WaveSpeed: 'If not specified, it is determined automatically from the input image')",
 };
 
 const config = shipped();
@@ -466,6 +450,7 @@ const SCREENING: ReadonlySet<string> = new Set(["enable_safety_checker", "safety
 /**
  * The fal endpoint behind each SandBase model SandBase's model list answered as `owned_by: fal.ai` on 2026-11-01 (the
  * list now names the vendors): SandBase passes a run on to it, so every field of it SandBase does not take runs at fal's default.
+ * Their snapshots were written while fal was an upstream of ours and are no longer refreshed (inner#2312).
  */
 const SANDBASE_ON_FAL: Readonly<Record<string, string>> = {
   "alibaba/qwen-image-edit/2511/multiple-angles": "fal-ai/qwen-image-edit-2511-multiple-angles",
@@ -642,17 +627,6 @@ describe("the committed schema snapshots", () => {
     const prices = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices");
     const facts = (readdirSync(prices, { recursive: true }) as string[]).filter((f) => f.endsWith(".json"));
     expect(facts.filter((f) => !reached.has(f))).toEqual([]);
-  });
-});
-
-describe("the stored price facts the formulas were written from", () => {
-  it("hold the billing unit of every fal endpoint a binding prices", () => {
-    const priced = cases.filter(({ binding }) => binding.upstream === "fal").flatMap(({ binding }) => [binding.model_id, ...(binding.extra_steps ?? []).filter((s) => s.pricing !== undefined).map((s) => s.endpoint)]);
-    const missing = priced.filter((endpoint) => {
-      const file = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices/fal", `${endpoint}.json`);
-      return !existsSync(file) || typeof (JSON.parse(readFileSync(file, "utf8")) as { unit?: unknown }).unit !== "string";
-    });
-    expect(missing).toEqual([]);
   });
 });
 

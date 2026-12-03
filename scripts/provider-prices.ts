@@ -14,14 +14,11 @@
  * `packages/provider/test/fixtures/upstream-schemas/<upstream>/<endpoint>.json`,
  * which `bindings-match-upstream-schema.test.ts` checks the bindings against.
  * Each binding's formula is written by hand from a price fact its upstream
- * states: fal's billing `unit` (the quantity `unit_price` is charged per) and
- * SandBase's `price_formula`. The fact is stored under
+ * states: SandBase's `price_formula`. The fact is stored under
  * `packages/provider/test/fixtures/upstream-prices/<upstream>/<endpoint>.json`
  * the first time it is seen; a fact that changed later is a problem and is not
  * overwritten (`priceFactDrift`), so it is reported until the formula is
  * rewritten by hand and the stored fact updated with it.
- * fal: writes each binding's and extra step's `base_price` from fal's
- * `unit_price`, except where the unit changed.
  * WaveSpeed: lists where the live base price differs from the binding's, and
  * where the binding's price for the catalog's default run differs from what
  * WaveSpeed's `/model/price` charges for it (`discounted_price`), without
@@ -67,7 +64,7 @@ import { snapshotOf, type SchemaSnapshot } from "../packages/provider/src/config
 import { buildBody } from "../packages/provider/src/media/body.js";
 import { assess } from "../packages/provider/src/pricing/estimate.js";
 import { createProvider } from "../packages/provider/src/provider.js";
-import { servedDocuments, syncFalBindings } from "./provider-endpoint-docs.mjs";
+import { servedDocuments } from "./provider-endpoint-docs.mjs";
 import { syncedLlmYaml } from "./provider-llm-prices.mjs";
 import { priceFactDrift, statedPrice } from "./provider-price-drift.mjs";
 import { yamlText } from "./provider-yaml.mjs";
@@ -99,8 +96,6 @@ const catalogModels = new Map(catalog().models.map((m) => [m.name, m]));
 const MICRO = 1_000_000;
 
 const WAVESPEED = "https://api.wavespeed.ai/api/v3";
-const FAL_OPENAPI = "https://fal.ai/api/openapi/queue/openapi.json";
-const FAL_PRICING = "https://api.fal.ai/v1/models/pricing";
 const SANDBASE_MODELS = "https://api.sandbase.ai/v1/models";
 const OPENROUTER_API = "https://openrouter.ai/api/v1";
 const OPENROUTER_MODELS = `${OPENROUTER_API}/models`;
@@ -274,43 +269,6 @@ function priceFactKept(upstream: string, endpoint: string, label: string, fact: 
   if (drift.store) writeJson(file, stored);
   if (drift.problem !== undefined) problems.push(drift.problem);
   return drift.problem === undefined;
-}
-
-/**
- * Sync the fal bindings: input and output snapshots, each priced endpoint's billing unit (stored, and a
- * change reported), and each binding's and extra step's base price from its unit price where the unit is unchanged.
- * @param upstream - The upstream's name.
- * @param list - Its bindings.
- */
-async function syncFal(upstream: string, list: typeof bindings): Promise<void> {
-  const key = keyOf(upstream);
-  if (key === undefined) return;
-  let written = 0;
-  problems.push(...await syncFalBindings(list, {
-    json,
-    docUrl: (endpoint) => `${FAL_OPENAPI}?endpoint_id=${endpoint}`,
-    priceUrl: (endpoint) => `${FAL_PRICING}?endpoint_id=${endpoint}`,
-    priceHeaders: { Authorization: `Key ${key}` },
-    onDoc: ({ model }, endpoint, doc) => {
-      const source = `${FAL_OPENAPI}?endpoint_id=${endpoint}`;
-      const input = at(doc, "paths", `/${endpoint}`, "post", "requestBody", "content", "application/json", "schema");
-      const output = at(doc, "paths", `/${endpoint}/requests/{request_id}`, "get", "responses", "200", "content", "application/json", "schema");
-      if (input === undefined) {
-        problems.push(`${model}: fal's OpenAPI for ${endpoint} has no input schema`);
-        return;
-      }
-      writeSnapshot(upstream, endpoint, { ...snapshotOf(input, { root: doc, source }), outputs: snapshotOf(output, { root: doc, source }).fields });
-      written += 1;
-    },
-    onPrice: ({ modality, model, index }, endpoint, path, price) => {
-      process.stdout.write(`${model} ${endpoint} on ${upstream}: ${price.unit_price} USD per ${price.unit}\n`);
-      // A base price in a new unit would be multiplied by the quantity the formula counts in the old one.
-      const source = `${FAL_PRICING}?endpoint_id=${endpoint}`;
-      if (!priceFactKept(upstream, endpoint, `${model} ${endpoint} on ${upstream}: unit`, "unit", { source, unit: price.unit })) return;
-      docs.get(modality)!.setIn(["models", model, "upstreams", index, ...path, "base_price"], Math.round(price.unit_price * MICRO));
-    },
-  }));
-  process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 }
 
 /**
@@ -591,7 +549,7 @@ async function syncOpenRouterPrices(): Promise<void> {
   process.stdout.write(`openrouter: ${synced.priced} of ${synced.asked} token prices written\n${synced.notices.map((n) => `  ${n}\n`).join("")}`);
 }
 
-const SYNC: Readonly<Record<string, (upstream: string, list: typeof bindings) => Promise<void>>> = { wavespeed: syncWaveSpeed, fal: syncFal, sandbase: syncSandBase, openrouter: syncOpenRouterMedia };
+const SYNC: Readonly<Record<string, (upstream: string, list: typeof bindings) => Promise<void>>> = { wavespeed: syncWaveSpeed, sandbase: syncSandBase, openrouter: syncOpenRouterMedia };
 
 for (const upstream of [...new Set(bindings.map((b) => b.binding.upstream))]) {
   const kind = upstreams[upstream]?.kind ?? "";
