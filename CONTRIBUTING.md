@@ -192,7 +192,7 @@ CI runs on every PR. The required checks:
 
 - `dev-proxy-guard` — the vite dev proxy points where it should
 - `auth-bypass-residue` — no trace of the removed dev auth bypass
-- `lint-typecheck-test` — passes when lint, the build and repo checks, typecheck and the unit tests all pass; those run as parallel jobs, web's unit tests in six shards, the other packages' in three and the media container's tests in four
+- `lint-typecheck-test` — passes when lint, the build and repo checks, typecheck and the unit tests all pass; those run as parallel jobs, web's unit tests in six shards, the other packages' in three and the media container's tests in five
 - `integration-tests` — passes when every package declaring `test:integration` passes: `@breatic/server` (in three shards), `@breatic/collab`, `@breatic/domain` and `@breatic/integration-tests` against real PG and Redis, `@breatic/shared` and `@breatic/provider` (with its per-file coverage check) against real sockets on loopback
 - `check-authorship` — no AI author/co-author (see above)
 

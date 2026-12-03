@@ -203,13 +203,13 @@ jobs:
         run: node --test scripts/cla-check.test.mjs
 
   test-media-container:
-    name: Test (media container, in its image, shard ${{ matrix.shard }}/4)
+    name: Test (media container, in its image, shard ${{ matrix.shard }}/5)
     # The media tests run one file at a time on the runner's CPU; the files are
-    # split four ways (each frame-grid seek sample is a file of its own).
+    # split five ways (each frame-grid seek sample is a file of its own).
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
 
     steps:
@@ -237,7 +237,7 @@ jobs:
         run: packages/ingest/scripts/test-container-in-image.sh
         env:
           BUILD: "0"
-          SHARD: ${{ matrix.shard }}/4
+          SHARD: ${{ matrix.shard }}/5
 
   test-web:
     name: Test (web, shard ${{ matrix.shard }}/6)
