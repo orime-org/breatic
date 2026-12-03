@@ -3,11 +3,11 @@
 
 /**
  * The reset a single-process vitest config (`scripts/vitest-file-isolation.mjs`)
- * does after each test file. The
- * module runner keeps a `vi.mock` factory in the metadata of the module it
- * replaces and reads it from there before the current file's mocks, so the
- * reset has to leave no module carrying one; otherwise a later file that
- * mocks the same module its own way gets the earlier file's factory result.
+ * does after each test file. The module runner keeps a `vi.mock` factory in the
+ * metadata of the module it replaces and reads it from there before the current
+ * file's mocks, so the reset has to leave no module carrying one; otherwise a
+ * later file that mocks the same module its own way gets the earlier file's
+ * factory result.
  * The order-dependent failure itself needs two files and is not reproduced
  * here.
  */
