@@ -101,6 +101,7 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   account_key_missing: { reason: "failed", retryable: false },
   upstream_unavailable: { reason: "failed", retryable: true },
   upstream_not_offered: { reason: "failed", retryable: true },
+  tool_not_offered: { reason: "failed", retryable: false },
   // The video tools' causes (inner#2048) come from erase, expand and tracking runs and never from an upload.
   erase_rejected: { reason: "failed", retryable: false },
   erase_mismatch: { reason: "failed", retryable: false },

@@ -1112,6 +1112,7 @@
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的 key 已被替換或刪除，請重新執行。} other {你這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的 Studio Admin 的 key 已被替換或刪除，請重新執行。} other {這次執行用的 Studio Admin 的 {upstream} key 已被替換或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的 key 已被替換或刪除，請重新執行。} other {這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}}}",
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
         "upstream_not_offered": "{model} 這次用的 {upstream} 已不再提供，請重新生成。",
+        "tool_not_offered": "這個工具已不再提供。",
         "erase_rejected": "模型不接受這段區間或選區。換一個區間或選區後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",

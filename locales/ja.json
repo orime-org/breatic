@@ -1112,6 +1112,7 @@
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使った Studio Admin のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った Studio Admin の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
         "upstream_not_offered": "{model} が使っていた {upstream} は提供を終了しました。もう一度実行してください。",
+        "tool_not_offered": "このツールは提供を終了しました。",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",

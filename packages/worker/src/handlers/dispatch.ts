@@ -85,7 +85,7 @@ import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS, type NodeResultCell, type NodeT
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { RESULT_STEP } from "@worker/handlers/result-step.js";
-import { MediaRunFailed, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
   billedCredits,
@@ -2959,7 +2959,7 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
   const { toolId, params, userId, projectId, taskId, deadlineAt, lastAttempt, waiter } = opts;
   const spec = miniToolById(toolId);
   // A tool taken out of the registry (inner#2312) ends a run still queued for it at once: a redelivery finds it gone too.
-  if (!spec) throw new MediaRunFailed(new Error(`mini-tool ${toolId} is no longer offered`), [], toolId);
+  if (!spec) throw new MediaRunFailed(new ToolNotOffered(toolId), [], toolId);
 
   if (isModelTool(spec)) {
     const model = spec.run.model;

@@ -127,6 +127,8 @@ export const TASK_FAILURE_REASONS = [
   "upstream_unavailable",
   /** The upstream the run was on is no longer offered by this deployment (inner#2312); running it again picks another. */
   "upstream_not_offered",
+  /** The mini-tool the run was queued for is no longer offered by this deployment (inner#2312); it cannot be run again. */
+  "tool_not_offered",
   /** The eraser would not take the range or the selection it was given (inner#2048); another range or selection may work. */
   "erase_rejected",
   /** The eraser answered a different number of frames than the range holds (inner#2048); another range may work. */
