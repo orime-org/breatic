@@ -194,7 +194,10 @@ function checkRecord(check: KeyCheck): ProviderKeyCheckRecord {
  * @returns The settings, with no key or sealed text.
  */
 export async function readSettings(userId: string): Promise<ByokSettings> {
-  const [keys, chosen] = await Promise.all([accountProviderKeysRepo.liveKeysFor(userId), accountModelUpstreamsRepo.liveModelUpstreamsFor(userId)]);
+  const [saved, chosen] = await Promise.all([accountProviderKeysRepo.liveKeysFor(userId), accountModelUpstreamsRepo.liveModelUpstreamsFor(userId)]);
+  // A key saved for an upstream this deployment no longer offers stays on its row, unused and unlisted (inner#2312).
+  const offered = offeredUpstreams();
+  const keys = saved.filter((k) => offered.includes(k.upstream));
   const held = new Set(keys.map((k) => k.upstream));
   const choices: Record<string, string[]> = {};
   for (const [model, upstreams] of mediaBindings()) {
@@ -203,7 +206,7 @@ export async function readSettings(userId: string): Promise<ByokSettings> {
   }
   return {
     enabled: ring() !== null,
-    upstreams: offeredUpstreams().map(listingOf),
+    upstreams: offered.map(listingOf),
     keys: keys.map(savedKeyView),
     models: chosen.filter((c) => held.has(c.upstream) && choiceHolds(c.model, c.upstream)).map((c) => ({ model: c.model, upstream: c.upstream })),
     choices,
