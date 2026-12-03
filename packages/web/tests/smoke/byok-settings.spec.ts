@@ -280,7 +280,7 @@ test('an OpenRouter key shows what it has spent, and is offered for a media mode
     json: {
       data: {
         ...real,
-        keys: [{ upstream: 'openrouter', displayHint: '…a1B2', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: 'no_cap', lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: null, lastUsageTotal: '31.6', lastUsageMonth: '6.2' }],
+        keys: [{ upstream: 'openrouter', displayHint: '…a1B2', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: 'no_cap', lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, lastUsageTotal: '31.6', lastUsageMonth: '6.2' }],
         models: [],
         choices: { [model.name]: ['openrouter'] },
       },
