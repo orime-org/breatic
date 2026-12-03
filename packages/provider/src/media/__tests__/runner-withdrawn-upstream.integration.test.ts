@@ -36,7 +36,7 @@ afterEach(async () => {
  * @returns The binding.
  */
 function bound(upstream: string, weight: number, extra: Partial<MediaBinding>): MediaBinding {
-  return { upstream, weight, model_id: "m", pricing, ...extra } as MediaBinding;
+  return { upstream, weight, model_id: "m", pricing, ...extra };
 }
 
 const video: Partial<MediaBinding> = { model_id: "bytedance/seedance", prompt_field: "prompt", params: { duration: { field: "duration" } } };
@@ -126,7 +126,9 @@ describe("a ticket on an upstream the deployment no longer offers", () => {
 
   it("fails a step no upstream has accepted when no next upstream is offered", async () => {
     const planned = expectState(await runner(true).plan("solo", run, DEFAULT, options), "send");
-    expect(notOffered(await runner(false).send(stored(planned.ticket), live()))).toEqual([]);
+    // A ticket stored before tickets carried the reasons earlier upstreams were passed over.
+    const { reasons: _reasons, ...older } = stored(planned.ticket) as unknown as Record<string, unknown>;
+    expect(notOffered(await runner(false).send(older as unknown as MediaTicket, live()))).toEqual([]);
     expect(gone.seen).toHaveLength(0);
     expect(kept.seen).toHaveLength(0);
   });
@@ -166,5 +168,19 @@ describe("a ticket on an upstream the deployment no longer offers", () => {
     const answer = await runner(false).plan("seedance", run, { mode: "upstream", upstream: "gone" }, { ...options, keys: accountKeys({ gone: "user-key" }) });
     expect(notOffered(answer)).toEqual([]);
     expect(gone.seen).toHaveLength(0);
+  });
+});
+
+describe("a pending cost on an upstream the deployment no longer offers", () => {
+  it("is missing, naming the upstream, and asks nothing", async () => {
+    const provider = createProvider({ config: config(false), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    expect(await provider.cost.lookup({ upstream: "gone", predictionId: "p-gone" }, { lastAttempt: false })).toEqual({ state: "missing", reason: "unknown upstream gone" });
+    expect(gone.seen).toHaveLength(0);
+  });
+
+  it("is missing when a lookup on a media upstream names no prediction", async () => {
+    const provider = createProvider({ config: config(false), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    expect(await provider.cost.lookup({ upstream: "kept", generationId: "g-1" }, { lastAttempt: true })).toEqual({ state: "missing", reason: "the lookup names nothing to ask" });
+    expect(kept.seen).toHaveLength(0);
   });
 });

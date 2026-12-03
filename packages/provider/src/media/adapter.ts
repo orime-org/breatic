@@ -39,8 +39,6 @@ export interface Submitted {
   predictionId: string | undefined;
   /** The outputs, when the submit already finished. */
   outputs: unknown[] | undefined;
-  /** Data of the adapter's own that later questions about this prediction need; it survives a JSON round trip in the ticket. */
-  handle?: Record<string, string>;
   /** Why the step fails although the upstream took it (an answer over the read limit, a run failed at once); it is billed under `predictionId`. */
   error?: string;
   /**

@@ -971,7 +971,6 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const taken = ticket.steps.map((s, i) => (i === at.index ? {
         ...s,
         ...(answer.predictionId === undefined ? {} : { predictionId: answer.predictionId }),
-        ...(answer.handle === undefined ? {} : { handle: answer.handle }),
         ...(stated === undefined ? {} : { cost: stated }),
       } : s));
       if (answer.error !== undefined) {
