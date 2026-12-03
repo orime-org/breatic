@@ -98,7 +98,9 @@ async function playback(name: string, cut: number, fields: Record<string, unknow
   const { path, facts } = sample(name);
   const end = facts.grid.frameCount;
   const [a, b] = await produce({ [SOURCE]: path }, [{ recipe: chunkRecipe(name, 0, cut, fields), contentType: "video/mp4" }, { recipe: chunkRecipe(name, cut, end, fields), contentType: "video/mp4" }]);
-  const files = [join(dir, `${name}-${cut}-a.mp4`), join(dir, `${name}-${cut}-b.mp4`)];
+  // Concurrent cases reuse the same sample and cut, sometimes with different encoding options.
+  const playbackDir = await mkdtemp(join(dir, "playback-"));
+  const files = [join(playbackDir, "a.mp4"), join(playbackDir, "b.mp4")];
   await writeFile(files[0]!, a!);
   await writeFile(files[1]!, b!);
   const [stitched] = await produce({ [SOURCE]: path, [CHUNK_A]: files[0]!, [CHUNK_B]: files[1]! }, [{
@@ -106,7 +108,7 @@ async function playback(name: string, cut: number, fields: Record<string, unknow
       inputId: SOURCE, grid: facts.grid, audio: facts.audioEnd !== null, target: videoTarget(name, fields) },
     contentType: "video/mp4",
   }]);
-  const out = join(dir, `${name}-${cut}-playback.mp4`);
+  const out = join(playbackDir, "playback.mp4");
   await writeFile(out, stitched!);
   return out;
 }
