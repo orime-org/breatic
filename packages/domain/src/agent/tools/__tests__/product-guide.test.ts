@@ -669,7 +669,7 @@ describe("what the guide says", () => {
   it("says the template list opens on creative goals, each opening its templates, in the panel's order for each node type", () => {
     const generating = section("Generating");
     const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
-    expect(list).toMatch(/a list under that heading of creative goals; pointing at a goal that holds more than one template opens them/);
+    expect(list).toMatch(/a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, opens them/);
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
     const video = list.slice(list.indexOf("A video node"), list.indexOf("A sound node"));
     // inner#1825: sound nodes have templates of their own, listed like the others.
@@ -688,10 +688,10 @@ describe("what the guide says", () => {
   it("says a goal with one template is that template itself, its line under the goal's name, its styles opened straight away (inner#2274)", () => {
     const generating = section("Generating");
     const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
-    expect(list).toMatch(/a goal holding one template is that template itself: its row shows the template's line under the goal's name, clicking it applies the template/);
-    expect(list).toMatch(/a goal whose one template has styles opens its styles when pointed at/);
+    expect(list).toMatch(/a goal holding one is that template itself, its line under the goal's name: clicking it applies the template/);
+    expect(list).toMatch(/when the template has styles, pointing at it opens them/);
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
-    expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}", which is its one template itself ("${t("canvas.template.film-style-still.description")}")`);
+    expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}" ("${t("canvas.template.film-style-still.description")}")`);
     expect(picture).not.toContain(`"${t("canvas.template.film-style-still.name")}"`);
     const others = list.slice(list.indexOf("A video node"));
     expect(others).not.toContain(`"${t("canvas.template.goal.film-styles")}"`);
@@ -699,7 +699,7 @@ describe("what the guide says", () => {
 
   it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
     const generating = section("Generating");
-    expect(generating).toMatch(/film styles are for text to image only: picking one sets the node to Text to Image and makes the picture from the prompt's words, with no picture of the user's/i);
+    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to Text to Image and draws from the prompt's words alone, with no picture of the user's/i);
   });
 
   it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {

@@ -278,7 +278,7 @@ const ALL_OF = new Intl.ListFormat("en", { type: "conjunction" });
 /**
  * One node type's template menu, read off the registry: each goal the menu
  * lists and the templates it holds, by the names and lines the rows show; a
- * goal holding one template is that template itself, by its line alone.
+ * goal holding one template is that template itself, so it shows only its line.
  * The registry's own copy check holds every one of these ids against every
  * locale, as it does a mini-tool's name.
  * @param type - The generate node type.
@@ -298,7 +298,7 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
      */
     const line = (template: GenerationTemplate): string => quoted(t(`canvas.template.${template.id}.description`));
     const [only] = templates;
-    if (templates.length === 1 && only !== undefined) return `${name}, which is its one template itself (${line(only)})`;
+    if (templates.length === 1 && only !== undefined) return `${name} (${line(only)})`;
     const named = templates.map((template) => `${quoted(t(`canvas.template.${template.id}.name`))} (${line(template)})`);
     return `${name}, holding ${ALL_OF.format(named)}`;
   });
@@ -970,12 +970,12 @@ export function renderProductGuide(): string {
       `panel reads ${quoted(t("canvas.textFullscreen.inProgress"))}; ${quoted(t("canvas.textFullscreen.exit"))} at the ` +
       "window's top right, Esc or clicking outside it closes it.",
     `Left of that is a button with a layout icon whose tip reads ${quoted(t("canvas.template.title"))}. It ` +
-      "opens a list under that heading of creative goals; pointing at a goal that holds more than one template opens them, " +
-      "each a name with a line under it, and the goal shows how many it holds; a goal holding one template is that " +
-      "template itself: its row shows the template's line under the goal's name, clicking it applies the template, and a goal whose " +
-      `one template has styles opens its styles when pointed at. ${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
-      `${templateMenuLine("audio", "A sound node")} Film styles are for text to image only: picking one sets the node to ` +
-      "Text to Image and makes the picture from the prompt's words, with no picture of the user's. A template whose model this " +
+      "opens a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, " +
+      "opens them, each a name with a line under it; a goal holding one is that template itself, its line under the " +
+      "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
+      `${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
+      `${templateMenuLine("audio", "A sound node")} Film styles are text to image only: picking one sets the node to ` +
+      "Text to Image and draws from the prompt's words alone, with no picture of the user's. A template whose model this " +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
       "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
       `buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first) that filters the list, and a set with pictures ` +
