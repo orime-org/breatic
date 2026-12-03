@@ -3,7 +3,8 @@
 
 /**
  * The Document's big list of film styles (inner#2142): pressing a category
- * shows it from its first style (inner#2274).
+ * shows it from its first style, and a card's subject text ends on its third
+ * line with nothing of a fourth showing below (inner#2274).
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -37,4 +38,10 @@ describe('TemplateStylePicker', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
   });
 
+  it('clamps a card\'s subject inside the box that keeps the space below it', () => {
+    open();
+    const clamped = screen.getByTestId('picker-style-impasto-oil').querySelector('.line-clamp-3');
+    expect(clamped).not.toHaveClass('pb-2');
+    expect(clamped?.parentElement).toHaveClass('pb-2');
+  });
 });

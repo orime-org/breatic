@@ -137,7 +137,10 @@ function StyleCard({ styleId, category, added, pending, onPick }: { styleId: str
         {added ? <span className='ml-auto shrink-0 text-xs text-muted-foreground'>{t('spaces.document.styles.picker.added')}</span> : null}
       </span>
       <span className='px-2 text-xs text-muted-foreground'>{category === '' ? null : t(`canvas.template.styleSet.film-styles.category.${category}`)}</span>
-      <span className='line-clamp-3 px-2 pb-2 text-xs text-muted-foreground'>{t(templateStyleKey('film-styles', styleId, 'subject'))}</span>
+      {/* The space below sits outside the clamp: the clamp cuts at its padding edge, so padding of its own would show a fourth line. */}
+      <span className='px-2 pb-2 text-xs text-muted-foreground'>
+        <span className='line-clamp-3'>{t(templateStyleKey('film-styles', styleId, 'subject'))}</span>
+      </span>
     </Button>
   );
 }
