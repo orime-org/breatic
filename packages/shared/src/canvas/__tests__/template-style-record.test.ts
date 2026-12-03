@@ -41,7 +41,7 @@ function template(id: string): (typeof GENERATION_TEMPLATES)[number] {
   return found;
 }
 
-const STILL: Record_ = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'still', words: 'Thick oil paint.' };
+const STILL: Record_ = { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still', words: 'Thick oil paint.' };
 
 describe('the template style record', () => {
   it('lives in the paragraph attribute templateStyle', () => {
@@ -67,6 +67,12 @@ describe('the template style record', () => {
     expect(api.readTemplateStyle({ ...STILL, set: 'impact-accents' })).toBeNull();
     expect(api.readTemplateStyle({ ...STILL, style: 'no-such-style' })).toBeNull();
     expect(api.readTemplateStyle({ ...STILL, part: 'sound' })).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, part: 'shot' })).toBeNull();
+  });
+
+  it('reads a record of a template that was taken out as no record, so its paragraph stays plain text (inner#2274)', () => {
+    expect(api.readTemplateStyle({ ...STILL, template: 'film-style-shot' })).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, template: 'style-sound-bed', part: 'sound' })).toBeNull();
   });
 
   it('is written from an identity with the words written for it', () => {
@@ -96,13 +102,12 @@ describe('templateStyleEdited', () => {
 
 describe('templateStylePart', () => {
   it("gives each styled node its set and the part it takes", () => {
-    expect(api.templateStylePart(template('film-style-shot'), 'result')).toMatchObject({ set: { id: 'film-styles' }, part: 'shot' });
-    expect(api.templateStylePart(template('film-style-shot'), 'still')).toMatchObject({ set: { id: 'film-styles' }, part: 'still' });
+    expect(api.templateStylePart(template('film-style-still'), 'result')).toMatchObject({ set: { id: 'film-styles' }, part: 'still' });
     expect(api.templateStylePart(template('impact-frame-hit'), 'result')).toMatchObject({ set: { id: 'impact-accents' }, part: 'accent' });
   });
 
   it('gives nothing for a node or template that takes no style', () => {
-    expect(api.templateStylePart(template('film-style-shot'), 'subject')).toBeUndefined();
+    expect(api.templateStylePart(template('film-style-still'), 'subject')).toBeUndefined();
     const plain = GENERATION_TEMPLATES.find((one) => one.styles === undefined);
     if (plain === undefined) throw new Error('every template has styles');
     expect(api.templateStylePart(plain, plain.anchor)).toBeUndefined();

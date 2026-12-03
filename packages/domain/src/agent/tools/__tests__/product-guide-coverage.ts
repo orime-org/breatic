@@ -10,7 +10,7 @@
  * screens fails the coverage test until someone decides where it belongs.
  */
 
-import { SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateStyleKey } from "@breatic/shared";
+import { GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateGoalsFor, templateStyleKey } from "@breatic/shared";
 
 /** Why a message is not in the guide. */
 export const REASONS = {
@@ -39,6 +39,7 @@ export const REASONS = {
   NOT_DRAWN: "Carried with a reply's data, but nothing on screen draws it.",
   NO_EMPTY_TEMPLATE_LIST: "The empty template list; picture, video and sound nodes all have templates now, so no generation panel shows it.",
   OLD_REPLIES: "Drawn only on replies stored before the feature that replaced it; nothing new shows it.",
+  ONE_TEMPLATE_GOAL: "The name of a template that is the only one of its goal in every panel; the goal row stands for it, so the name is never drawn.",
   MOTION_NOT_OFFERED: "Shown only by a way to make a Motion Space, which the web does not offer for now (inner#2246).",
 } as const;
 
@@ -57,14 +58,15 @@ interface Excluded {
 }
 
 /**
- * Every style set's words (inner#1817): category headings and style names are the third level of the template
- * menu, and a style's parts are the paragraph picking it writes into the prompt.
+ * Every style set's words (inner#1817): category buttons and style names are the style list a styled template opens
+ * in the template menu (from the goal's row when the goal holds only that template, else from the template's row),
+ * and a style's parts are the paragraph picking it writes into the prompt.
  */
 const STYLE_SET_WORDS: Readonly<Record<string, Described>> = Object.fromEntries(
   TEMPLATE_STYLE_SETS.flatMap((set) => [
     ...(set.categories ?? []).map((category) => [
       `canvas.template.styleSet.${set.id}.category.${category}`,
-      { described: /opens one more list, its styles, under headings/ },
+      { described: /a set with categories has a row of category buttons on top/ },
     ]),
     ...set.styles.flatMap((style) => [
       [templateStyleKey(set.id, style.id, "name"), { described: /opens one more list, its styles/ }],
@@ -75,6 +77,24 @@ const STYLE_SET_WORDS: Readonly<Record<string, Described>> = Object.fromEntries(
     ]),
   ]),
 );
+
+/**
+ * The names of templates no panel lists by name (inner#2274): each is the only template of its goal wherever it
+ * appears, and the goal row stands for it.
+ */
+const UNLISTED_TEMPLATE_NAMES: Readonly<Record<string, Excluded>> = (() => {
+  const listed = new Set(
+    (["image", "video", "audio"] as const).flatMap((type) =>
+      templateGoalsFor(type).flatMap(({ templates }) => (templates.length > 1 ? templates.map((template) => template.id) : [])),
+    ),
+  );
+  return Object.fromEntries(
+    GENERATION_TEMPLATES.filter((template) => !listed.has(template.id)).map((template) => [
+      `canvas.template.${template.id}.name`,
+      { excluded: REASONS.ONE_TEMPLATE_GOAL },
+    ]),
+  );
+})();
 
 /**
  * Each setting card field's name (inner#2142), drawn above its field and in the extract panel's rows; a shot
@@ -124,6 +144,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "desktopDownloads.savedIn": { described: /a finished row names the folder it was saved in/ },
   "desktopDownloads.failedRow": { described: /a failed row says the download failed and to download it again/ },
   ...STYLE_SET_WORDS,
+  ...UNLISTED_TEMPLATE_NAMES,
   ...SETTING_FIELD_NAMES,
   // inner#1968: waiting for a running-task slot, and the spend-limit refusals.
   "canvas.task.waitReason": { described: /starts by itself when an earlier one ends|waits its turn/ },
@@ -779,14 +800,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.template.long-form-acts.node.act-3.prompt": { described: /nodes beside it with no connection/ },
   "canvas.template.long-form-acts.step.more": { described: /after it generates also places a text node listing them/ },
   "canvas.template.long-form-acts.step.join": { described: /after it generates also places a text node listing them/ },
-  "canvas.template.film-style-still.input.subject.name": { described: /an empty node is placed to the left, connected and @'d/ },
-  "canvas.template.film-style-still.input.subject.note": { described: /a note at the top of the prompt says what to put in it/ },
   "canvas.template.film-style-still.prompt": { described: /replaces that mode's prompt with the template's/ },
-  "canvas.template.film-style-shot.input.subject.name": { described: /an empty node is placed to the left, connected and @'d/ },
-  "canvas.template.film-style-shot.input.subject.note": { described: /a note at the top of the prompt says what to put in it/ },
-  "canvas.template.film-style-shot.node.still.name": { described: /for one of the model's slots, such as the first or end frame, the character or the audio the face speaks, is connected but not @'d/ },
-  "canvas.template.film-style-shot.node.still.prompt": { described: /for one of the model's slots, such as the first or end frame, the character or the audio the face speaks, is connected but not @'d/ },
-  "canvas.template.film-style-shot.prompt": { described: /replaces that mode's prompt with the template's/ },
   "canvas.template.era-walkthrough-montage.input.character.name": { described: /an empty node is placed to the left, connected and @'d/ },
   "canvas.template.era-walkthrough-montage.input.character.note": { described: /a note at the top of the prompt says what to put in it/ },
   "canvas.template.era-walkthrough-montage.node.silent.name": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
@@ -798,7 +812,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.template.era-walkthrough-montage.node.today.name": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
   "canvas.template.era-walkthrough-montage.node.today.prompt": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
   "canvas.template.era-walkthrough-montage.prompt": { described: /replaces that mode's prompt with the template's/ },
-  "canvas.template.style-sound-bed.prompt": { described: /replaces that mode's prompt with the template's/ },
   "canvas.template.storyboard-sheet-9.input.character.name": { described: /an empty node is placed to the left, connected and @'d/ },
   "canvas.template.storyboard-sheet-9.input.character.note": { described: /a note at the top of the prompt says what to put in it/ },
   "canvas.template.storyboard-sheet-9.prompt": { described: /replaces that mode's prompt with the template's/ },

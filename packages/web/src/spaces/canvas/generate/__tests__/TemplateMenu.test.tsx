@@ -4,13 +4,15 @@
 /**
  * The template button in a generate panel's corner and the list it opens
  * (inner#977, inner#1345 A6, inner#1807): every panel lists the creative goals
- * of its node type's templates, each opening a submenu of those templates, and
+ * of its node type's templates, each opening a submenu of those templates; a
+ * goal holding one template in the panel is that template itself (inner#2274);
  * a template is available only when every one of its generate nodes runs on a
  * model this deployment serves.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import {
   GENERATION_TEMPLATES,
@@ -30,6 +32,9 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { TemplateMenu } from '@web/spaces/canvas/generate/TemplateMenu';
 
 const TEMPLATE_MODEL = 'nano-banana-pro-edit-ultra';
+
+/** Every model a registered template runs on, so every template is available. */
+const EVERY_MODEL = [...new Set(GENERATION_TEMPLATES.flatMap((template) => template.nodes.flatMap((node) => (node.role === 'generate' ? [node.model] : []))))].map((name) => ({ name }));
 
 /**
  * A two-generation fixture anchored on the given node type: an image
@@ -72,7 +77,7 @@ function open(
   onPick: (id: string) => void = () => {},
 ): void {
   render(
-    <TooltipProvider>
+    <TooltipProvider delayDuration={0}>
       <TemplateMenu nodeType={nodeType} models={models} onPick={(t) => onPick(t.id)} />
     </TooltipProvider>,
   );
@@ -105,16 +110,17 @@ function serveFixture(type: GenerationNodeType): void {
 }
 
 describe('TemplateMenu', () => {
-  it('lists the creative goals of the panel’s node type in order, each with how many templates it holds', () => {
-    open('image');
+  it('lists the creative goals of the panel’s node type in order, each holding more than one with how many templates it holds', () => {
+    open('image', EVERY_MODEL);
     const rows = screen.getAllByTestId(/^generate-template-goal-/);
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(
       templateGoalsFor('image').map(({ goal }) => `generate-template-goal-${goal}`),
     );
     for (const { goal, templates } of templateGoalsFor('image')) {
       const row = screen.getByTestId(`generate-template-goal-${goal}`);
-      expect(row).toHaveTextContent(String(en.canvas.template.goal[goal as keyof typeof en.canvas.template.goal]));
-      expect(row).toHaveTextContent(String(templates.length));
+      const name = String(en.canvas.template.goal[goal as keyof typeof en.canvas.template.goal]);
+      const line = (id: string): string => String((en.canvas.template as Record<string, { description?: string }>)[id]?.description);
+      expect(row.textContent, goal).toBe(templates.length > 1 ? `${name}${String(templates.length)}` : `${name}${line(templates[0]?.id ?? '')}`);
     }
     expect(screen.queryByTestId('generate-template-storyboard-grid-25')).toBeNull();
   });
@@ -202,9 +208,7 @@ describe('TemplateMenu', () => {
       const onPick = vi.fn();
       open(type, [{ name: 'final-model' }, { name: 'first-model' }], onPick);
       expect(templateGoalsFor).toHaveBeenCalledWith(type);
-      openGoal('character');
-      const item = screen.getByTestId('generate-template-fixture-two-step');
-      expect(item).toHaveTextContent('Two step');
+      const item = screen.getByTestId('generate-template-goal-character');
       expect(item).not.toHaveAttribute('data-disabled');
       fireEvent.click(item);
       expect(onPick).toHaveBeenCalledWith('fixture-two-step');
@@ -215,11 +219,63 @@ describe('TemplateMenu', () => {
     serveFixture('image');
     const onPick = vi.fn();
     open('image', [{ name: 'final-model' }], onPick);
-    openGoal('character');
-    const item = screen.getByTestId('generate-template-fixture-two-step');
+    const item = screen.getByTestId('generate-template-goal-character');
     expect(item).toHaveAttribute('data-disabled');
     expect(item).toHaveTextContent('Unavailable');
     fireEvent.click(item);
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('applies the one template of a goal from the goal row itself, with no template row under it (inner#2274)', () => {
+    const onPick = vi.fn();
+    open('image', EVERY_MODEL, onPick);
+    const row = screen.getByTestId('generate-template-goal-drama');
+    expect(row).toHaveTextContent(en.canvas.template.goal.drama);
+    expect(row).toHaveAttribute('role', 'menuitem');
+    expect(row).not.toHaveAttribute('aria-haspopup');
+    fireEvent.click(row);
+    expect(onPick).toHaveBeenCalledWith('scene-plate');
+    expect(screen.queryByTestId('generate-template-scene-plate')).toBeNull();
+  });
+
+  it('shows the one template\'s line under the goal\'s name, with no tooltip', async () => {
+    open('image', EVERY_MODEL);
+    const row = screen.getByTestId('generate-template-goal-drama');
+    expect(row.textContent).toBe(`${en.canvas.template.goal.drama}${en.canvas.template['scene-plate'].description}`);
+    await userEvent.setup().hover(row);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('shows a goal whose one template this deployment lacks as unavailable and picks nothing', () => {
+    const onPick = vi.fn();
+    open('image', [], onPick);
+    const row = screen.getByTestId('generate-template-goal-drama');
+    expect(row).toHaveAttribute('data-disabled');
+    expect(row).toHaveTextContent('Unavailable');
+    fireEvent.click(row);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('opens the film styles goal of an image panel straight on its styles (inner#2274)', () => {
+    open('image', EVERY_MODEL);
+    const row = screen.getByTestId('generate-template-goal-film-styles');
+    expect(row).toHaveAttribute('aria-haspopup', 'menu');
+    expect(row.textContent).toBe(`${en.canvas.template.goal['film-styles']}${en.canvas.template['film-style-still'].description}`);
+    openGoal('film-styles');
+    expect(screen.queryByTestId('generate-template-film-style-still')).toBeNull();
+    expect(screen.getByTestId('generate-template-styles-loading')).toBeInTheDocument();
+  });
+
+  it('lists no film styles goal in a video or an audio panel (inner#2274)', () => {
+    for (const type of ['video', 'audio'] as const) {
+      const { unmount } = render(
+        <TooltipProvider>
+          <TemplateMenu nodeType={type} models={[{ name: TEMPLATE_MODEL }]} onPick={() => {}} />
+        </TooltipProvider>,
+      );
+      fireEvent.keyDown(screen.getByTestId('generate-template-trigger'), { key: 'Enter' });
+      expect(screen.queryByTestId('generate-template-goal-film-styles'), type).toBeNull();
+      unmount();
+    }
   });
 });

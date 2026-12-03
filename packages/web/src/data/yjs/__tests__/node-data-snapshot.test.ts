@@ -147,7 +147,7 @@ describe('node data snapshot', () => {
   it('carries the record of a style paragraph, so a copied node keeps its template style (inner#2196)', () => {
     seedSource('a', 'video');
     const words = 'Grainy film, deep shadows';
-    const identity = { template: 'film-style-shot', set: 'film-styles', style: 'expressionist-woodcut', part: 'shot' };
+    const identity = { template: 'film-style-still', set: 'film-styles', style: 'expressionist-woodcut', part: 'still' };
     const prompts = nodeDataMap(doc(), 'a')?.get('prompts') as Y.Map<Y.XmlFragment>;
     const mode = [...prompts.keys()][0] as string;
     const styled = paragraph({ text: words });

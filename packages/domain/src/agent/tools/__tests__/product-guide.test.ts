@@ -669,7 +669,7 @@ describe("what the guide says", () => {
   it("says the template list opens on creative goals, each opening its templates, in the panel's order for each node type", () => {
     const generating = section("Generating");
     const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
-    expect(list).toMatch(/a list under that heading of creative goals; pointing at a goal opens the templates for it/);
+    expect(list).toMatch(/a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, opens them/);
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
     const video = list.slice(list.indexOf("A video node"), list.indexOf("A sound node"));
     // inner#1825: sound nodes have templates of their own, listed like the others.
@@ -677,12 +677,35 @@ describe("what the guide says", () => {
     for (const [type, text] of [["image", picture], ["video", video], ["audio", sound]] as const) {
       const rows = templateGoalsFor(type).flatMap(({ goal, templates }) => [
         [`canvas.template.goal.${goal}`],
-        ...templates.map((template) => [`canvas.template.${template.id}.name`]),
+        ...templates.map((template) => [`canvas.template.${template.id}.${templates.length === 1 ? 'description' : 'name'}`]),
       ]);
       expectRowsInOrder(text, rows);
     }
     expect(sound).not.toMatch(new RegExp(`^A sound node shows "${t("canvas.template.empty")}"`));
     expect(list).not.toMatch(/video and sound nodes list none/);
+  });
+
+  it("says a goal with one template is that template itself, its line under the goal's name, its styles opened straight away (inner#2274)", () => {
+    const generating = section("Generating");
+    const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
+    expect(list).toMatch(/a goal holding one is that template itself, its line under the goal's name: clicking it applies the template/);
+    expect(list).toMatch(/when the template has styles, pointing at it opens them/);
+    const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
+    expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}" ("${t("canvas.template.film-style-still.description")}")`);
+    expect(picture).not.toContain(`"${t("canvas.template.film-style-still.name")}"`);
+    const others = list.slice(list.indexOf("A video node"));
+    expect(others).not.toContain(`"${t("canvas.template.goal.film-styles")}"`);
+  });
+
+  it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
+    const generating = section("Generating");
+    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to Text to Image and draws from the prompt's words alone, with no picture of the user's/i);
+  });
+
+  it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {
+    const generating = section("Generating");
+    expect(generating).toContain(`"${t("canvas.template.styleRemove.film-styles")}" for a film style and "${t("canvas.template.styleRemove.impact-accents")}" for an impact accent`);
+    expect(generating).not.toMatch(/every node that template set up together/);
   });
 
   it("lists the sound goal under the sound node and, for the foley template, under the video node (inner#1825)", () => {
@@ -693,7 +716,7 @@ describe("what the guide says", () => {
     const sound = list.slice(list.indexOf("A sound node"));
     expect(sound).toContain(`"${t("canvas.template.goal.sound")}"`);
     expect(video).toContain(`"${t("canvas.template.goal.sound")}"`);
-    expect(video).toContain(`"${t("canvas.template.clip-ambience-foley.name")}"`);
+    expect(video).toContain(`"${t("canvas.template.clip-ambience-foley.description")}"`);
   });
 
   it("says a template may place generations upstream to run first, wired and @'d, and nodes it places to take what it needs reuse a picture already connected, even one the node itself does not use", () => {
