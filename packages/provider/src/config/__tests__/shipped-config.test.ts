@@ -148,15 +148,13 @@ describe("the shipped provider configuration", () => {
       expect(leaked).toEqual([]);
     });
 
-    it.each(TRIPO)("%s takes a run asking for a skeleton only on WaveSpeed, the one upstream that rigs", async (model) => {
+    it.each(TRIPO)("%s takes a run asking for a skeleton on WaveSpeed, its one upstream", async (model) => {
       const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
       const rules = provider.pricingRules(model);
       const run = (rig: boolean) => ({ params: { rig_skeleton: rig }, prompt: "a knight", durations: {}, placeholders: [], durationsMissing: [] });
-      for (const upstream of ["sandbase"]) {
-        expect(await assess(rules, upstream, run(true)), upstream).toHaveProperty("rejected");
-        expect(await assess(rules, upstream, run(false)), upstream).toHaveProperty("estimate");
-      }
+      expect(rules.upstreams.map((u) => u.upstream)).toEqual(["wavespeed"]);
       expect(await assess(rules, "wavespeed", run(true))).toHaveProperty("estimate");
+      expect(await assess(rules, "wavespeed", run(false))).toHaveProperty("estimate");
     });
 
     it.each(TRIPO)("%s estimates the rig only when rig_skeleton is on", async (model) => {

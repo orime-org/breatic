@@ -161,30 +161,6 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: google/gemini-omni-flash/1.1/text-to-video
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          resolution:
-            field: resolution
-        drops:
-          shots: "*"
-        fixed:
-          mode: async
-        rejects:
-          - when: $length(prompt) > 20000
-            limit: { field: prompt, measure: characters, max: 20000 }
-            reason: SandBase prompt maxLength 20000
-        pricing:
-          kind: formula
-          base_price: 100000
-          formula: '{"total_price": base_price * duration * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
-          discount_rate: 100
       - upstream: openrouter
         weight: 4
         model_id: google/gemini-omni-1.1-flash
@@ -293,45 +269,6 @@ models:
           base_price: 900000
           formula: '{"total_price": ($scale := (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $count(reference_videos) > 0 ? ($reference_duration := $min([$ceil(get_duration(reference_videos, min=2, max=30, total=30)), 30]); 110000 * $scale * ($max([2, $reference_duration]) + (duration ? duration : $max([4, $reference_duration])))) : base_price * $scale * duration / 5)}'
           discount_rate: 90
-      - upstream: sandbase
-        weight: 3
-        model_id: bytedance/seedance/2.5/text-to-video
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          generate_audio:
-            field: generate_audio
-          resolution:
-            field: resolution
-            supported:
-              - 480p
-              - 720p
-              - 1080p
-        drops:
-          audios: []
-          images: []
-          videos: []
-          style_images: "*"
-          shots: "*"
-        mentions:
-          images: "@image{n}"
-        fixed:
-          mode: async
-        rejects:
-          - when: $length(prompt) > 50000
-            limit: { field: prompt, measure: characters, max: 50000 }
-            reason: SandBase prompt maxLength 50000
-          - when: $length(prompt) < 3
-            limit: { field: prompt, measure: characters, min: 3 }
-            reason: SandBase prompt minLength 3
-        pricing:
-          kind: formula
-          base_price: 360000
-          formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
-          discount_rate: 100
       - upstream: openrouter
         weight: 4
         model_id: bytedance/seedance-2.5
@@ -601,29 +538,6 @@ models:
           base_price: 700000
           formula: '{"total_price": $min([duration, 15]) / 5 * base_price * (resolution = "768p" ? 5 / 7 : 1)}'
           discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: minimax/h3/text-to-video
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          resolution:
-            field: resolution
-            values:
-              768p: 768P
-              2k: 2K
-        drops:
-          shots: "*"
-        fixed:
-          mode: async
-        pricing:
-          kind: formula
-          base_price: 130000
-          formula: '{"total_price": duration * (resolution = "768p" ? 60000 : base_price)}'
-          discount_rate: 100
   kling-v4.0-text-to-video:
     rejects:
       - when: duration < 3 or duration > 30 or duration != $floor(duration)
@@ -676,34 +590,6 @@ models:
           kind: formula
           base_price: 100000
           formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
-          discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: google/gemini-omni-flash/1.1/image-to-video
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          image:
-            field: image
-          end_image:
-            field: end_image
-          resolution:
-            field: resolution
-        drops:
-          shots: "*"
-        fixed:
-          mode: async
-        rejects:
-          - when: $length(prompt) > 20000
-            limit: { field: prompt, measure: characters, max: 20000 }
-            reason: SandBase prompt maxLength 20000
-        pricing:
-          kind: formula
-          base_price: 100000
-          formula: '{"total_price": base_price * duration * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
       - upstream: openrouter
         weight: 4
@@ -775,31 +661,6 @@ models:
           base_price: 700000
           formula: '{"total_price": $min([duration, 15]) / 5 * base_price * (resolution = "768p" ? 5 / 7 : 1)}'
           discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: minimax/h3/image-to-video
-        prompt_field: prompt
-        params:
-          duration:
-            field: duration
-          image:
-            field: image
-          end_image:
-            field: end_image
-          resolution:
-            field: resolution
-            values:
-              768p: 768P
-              2k: 2K
-        drops:
-          shots: "*"
-        fixed:
-          mode: async
-        pricing:
-          kind: formula
-          base_price: 130000
-          formula: '{"total_price": duration * (resolution = "768p" ? 60000 : base_price)}'
-          discount_rate: 100
   wan-3.0-image-to-video:
     rejects:
       - when: $length(prompt) > 20000
@@ -863,41 +724,6 @@ models:
           base_price: 900000
           formula: '{"total_price": 900000 * (resolution = "4k" ? 10 : (resolution = "1080p" ? 5 : (resolution = "720p" ? 2 : 1))) * duration / 5}'
           discount_rate: 90
-      - upstream: sandbase
-        weight: 3
-        model_id: bytedance/seedance/2.5/image-to-video
-        prompt_field: prompt
-        params:
-          duration:
-            field: duration
-          generate_audio:
-            field: generate_audio
-          image:
-            field: image
-          end_image:
-            field: end_image
-          resolution:
-            field: resolution
-            supported:
-              - 480p
-              - 720p
-              - 1080p
-        drops:
-          shots: "*"
-        fixed:
-          mode: async
-        rejects:
-          - when: $length(prompt) > 50000
-            limit: { field: prompt, measure: characters, max: 50000 }
-            reason: SandBase prompt maxLength 50000
-          - when: $length(prompt) < 3
-            limit: { field: prompt, measure: characters, min: 3 }
-            reason: SandBase prompt minLength 3
-        pricing:
-          kind: formula
-          base_price: 360000
-          formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
-          discount_rate: 100
       - upstream: openrouter
         weight: 4
         model_id: bytedance/seedance-2.5
@@ -1228,21 +1054,6 @@ models:
           base_price: 50000
           formula: '{"total_price": $min([$ceil(get_duration(video)), 30]) * base_price}'
           discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: bytedance/dreamactor/2.0
-        params:
-          image:
-            field: image
-          video:
-            field: video
-        fixed:
-          mode: async
-        pricing:
-          kind: formula
-          base_price: 50000
-          formula: '{"total_price": get_duration(video) * base_price}'
-          discount_rate: 100
   minimax-h3-reference-to-video:
     rejects:
       - when: $length(prompt) > 7000
@@ -1296,43 +1107,6 @@ models:
           base_price: 700000
           formula: '{"total_price": base_price * (($min([duration, 15]) + $ceil($min([get_duration(reference_videos, min=2, max=15, total=15), 15]))) / 5 * (resolution = "768p" ? 5 / 7 : 1)) + ($count(reference_images) > 5 ? 50000 * ($count(reference_images) - 5) : 0)}'
           discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: minimax/h3/reference-to-video
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          audios:
-            field: audios
-          images:
-            field: images
-          videos:
-            field: videos
-          resolution:
-            field: resolution
-            values:
-              768p: 768P
-              2k: 2K
-        drops:
-          style_images: "*"
-          shots: "*"
-        mentions:
-          audios: Audio {n}
-          images: Image {n}
-          videos: Video {n}
-        fixed:
-          mode: async
-        rejects:
-          - when: $exists(audios) and $not($exists(images) or $exists(videos))
-            reason: "SandBase audios: Audio requires at least one reference image or video"
-        pricing:
-          kind: formula
-          base_price: 130000
-          formula: '{"total_price": (duration + get_duration(videos)) * (resolution = "768p" ? 60000 : base_price) + ($count(images) > 5 ? 40000 * ($count(images) - 5) : 0)}'
-          discount_rate: 100
   gemini-omni-1.1-flash-reference-to-video:
     rejects:
       - when: get_duration(videos) > get_duration(videos, min=0, max=3, total=1000000)
@@ -1364,38 +1138,6 @@ models:
         mentions:
           images: <IMAGE_REF_{i}>
           videos: <VIDEO_REF_{i}>
-        pricing:
-          kind: formula
-          base_price: 100000
-          formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
-          discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: google/gemini-omni-flash/1.1/reference-to-video
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          images:
-            field: images
-          videos:
-            field: videos
-          resolution:
-            field: resolution
-        drops:
-          style_images: "*"
-          shots: "*"
-        fixed:
-          mode: async
-        mentions:
-          images: <IMAGE_REF_{i}>
-          videos: <VIDEO_REF_{i}>
-        rejects:
-          - when: $length(prompt) > 20000
-            limit: { field: prompt, measure: characters, max: 20000 }
-            reason: SandBase prompt maxLength 20000
         pricing:
           kind: formula
           base_price: 100000
@@ -1531,35 +1273,6 @@ models:
           kind: formula
           base_price: 700000
           formula: '{"total_price": 700000 * (resolution = "1080p" ? 1.35 : 1) * duration / 5}'
-          discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: alibaba/happy-horse/1.1/reference-to-video
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-          images:
-            field: images
-          resolution:
-            field: resolution
-        drops:
-          style_images: "*"
-          shots: "*"
-        fixed:
-          mode: async
-        mentions:
-          images: "[Image {n}]"
-        rejects:
-          - when: $length(prompt) > 2500
-            limit: { field: prompt, measure: characters, max: 2500 }
-            reason: "SandBase prompt: Max 2500 characters"
-        pricing:
-          kind: formula
-          base_price: 140000
-          formula: '{"total_price": base_price * (duration ? duration : 5) * (resolution = "1080p" ? 18 / 14 : 1)}'
           discount_rate: 100
       - upstream: openrouter
         weight: 4
@@ -1784,23 +1497,6 @@ models:
           base_price: 160000
           formula: '{"total_price": $min([$ceil(get_duration(audio)), 600]) * base_price}'
           discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: bytedance/omnihuman/1.5
-        params:
-          audio:
-            field: audio
-          image:
-            field: image
-        fixed:
-          prompt: ""
-          mode: async
-          resolution: 720p
-        pricing:
-          kind: formula
-          base_price: 160000
-          formula: '{"total_price": base_price * get_duration(audio)}'
-          discount_rate: 100
   seedance-2.5-talking-avatar:
     upstreams:
       - upstream: wavespeed
@@ -1833,21 +1529,6 @@ models:
           kind: formula
           base_price: 135000
           formula: '{"total_price": $min([$ceil(get_duration(video)), 300]) * base_price}'
-          discount_rate: 100
-      - upstream: sandbase
-        weight: 3
-        model_id: sync/lipsync/3.0/video-to-video
-        params:
-          audio:
-            field: audio
-          video:
-            field: video
-        fixed:
-          mode: async
-        pricing:
-          kind: formula
-          base_price: 135000
-          formula: '{"total_price": base_price * $min([get_duration(video), get_duration(audio)])}'
           discount_rate: 100
   infinitetalk-video-to-video:
     upstreams:

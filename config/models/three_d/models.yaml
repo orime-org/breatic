@@ -110,7 +110,7 @@ models:
         label: "Face limit"
         default: null
         type: "integer"
-        # WaveSpeed's floor; SandBase takes 1000 up.
+        # WaveSpeed's floor.
         min: 48
         max: 1500000
         fill: "panel"
