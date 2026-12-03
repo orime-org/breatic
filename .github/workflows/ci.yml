@@ -203,13 +203,13 @@ jobs:
         run: node --test scripts/cla-check.test.mjs
 
   test-media-container:
-    name: Test (media container, in its image, shard ${{ matrix.shard }}/6)
+    name: Test (media container, in its image, shard ${{ matrix.shard }}/4)
     # The media tests run one file at a time on the runner's CPU; the files are
-    # split six ways (each frame-grid seek sample is a file of its own).
+    # split four ways (each frame-grid seek sample is a file of its own).
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
 
     steps:
@@ -237,16 +237,17 @@ jobs:
         run: packages/ingest/scripts/test-container-in-image.sh
         env:
           BUILD: "0"
-          SHARD: ${{ matrix.shard }}/6
+          SHARD: ${{ matrix.shard }}/4
 
   test-web:
-    name: Test (web, shard ${{ matrix.shard }}/8)
+    name: Test (web, shard ${{ matrix.shard }}/6)
     # web holds most of the unit tests: 1551 files, each in a fresh fork, about
-    # 51 minutes one after another on a runner. Eight shards run side by side.
+    # 51 minutes one after another on a runner. Six shards run side by side,
+    # each running two files at a time (`maxWorkers: '50%'` of four cores).
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-latest
 
     steps:
@@ -255,7 +256,7 @@ jobs:
       - uses: ./.github/actions/setup-workspace
 
       - name: Test (web)
-        run: pnpm turbo run test --filter=@breatic/web -- --shard=${{ matrix.shard }}/8
+        run: pnpm turbo run test --filter=@breatic/web -- --shard=${{ matrix.shard }}/6
 
   lint-typecheck-test:
     name: Lint + Typecheck + Test
@@ -277,10 +278,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {part: "server 1/4", filter: "--filter=@breatic/server", args: "-- --shard=1/4"}
-          - {part: "server 2/4", filter: "--filter=@breatic/server", args: "-- --shard=2/4"}
-          - {part: "server 3/4", filter: "--filter=@breatic/server", args: "-- --shard=3/4"}
-          - {part: "server 4/4", filter: "--filter=@breatic/server", args: "-- --shard=4/4"}
+          - {part: "server 1/3", filter: "--filter=@breatic/server", args: "-- --shard=1/3"}
+          - {part: "server 2/3", filter: "--filter=@breatic/server", args: "-- --shard=2/3"}
+          - {part: "server 3/3", filter: "--filter=@breatic/server", args: "-- --shard=3/3"}
           - {part: "other packages", filter: "--filter=!@breatic/server", args: ""}
     runs-on: ubuntu-latest
     # Independent job (no `needs`) so it runs in parallel with
@@ -319,7 +319,7 @@ jobs:
       # sets every required env var itself (container URLs
       # etc.), so this job needs no `env:` beyond the Ryuk toggle above.
       #
-      # server's files, one at a time about 21 minutes, are split four ways.
+      # server's files, one at a time about 21 minutes, are split three ways.
       # Every other package declaring the script runs in the fifth part through
       # `--filter=!@breatic/server`, never a list of names: a filter naming
       # packages one by one turns adding the script to a new package into a
