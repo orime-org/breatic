@@ -21,7 +21,7 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 
 const NONE = { clones: [], retiredClones: [], warnings: [] };
 const LATER = Date.now() + 3_600_000;
-const KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "reseller" ? "acct-fal" : undefined) };
+const KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "reseller" ? "acct-reseller" : undefined) };
 const ACCOUNT = "user-admin-1";
 
 const ticket = (version: number, phase: "send" | "running"): MediaTicket => ({ version, phase, steps: [{ kind: "generate", status: phase === "send" ? "pending" : "submitted" }] });

@@ -224,7 +224,7 @@ models:
           stability:
             values:
               - 0.5
-            equivalent: ElevenLabs runs a request that sets no stability at its default 0.5, the value fal's schema states as its default
+            equivalent: ElevenLabs runs a request that sets no stability at its default 0.5
           similarity:
             all_values: OpenRouter has no similarity field and sends none, as WaveSpeed ignores it (probed 2026-11-01), so every value gives the same result there
         voice_map:

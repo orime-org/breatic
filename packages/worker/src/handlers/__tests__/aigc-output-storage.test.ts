@@ -561,7 +561,7 @@ async function messageFor(storageKey: string, outcome: "done" | "refused" = "don
 /** The keys of the grants opened so far, in the order they were opened. */
 const grantKeys = (): string[] => [...h.world.grants.keys()];
 
-/** What the vendor answers by default: one link, a known cost, served by fal. */
+/** What the vendor answers by default: one link, a known cost, served by the reseller. */
 const DONE = {
   outputs: [{ kind: "url", url: VENDOR_URL }],
   costs: [{ state: "known", usd: 2, source: "billing" }],
