@@ -214,7 +214,7 @@ describe('the model a failure sentence names', () => {
     setLocale('zh-CN');
     const t = renderHook(() => useTranslation()).result.current;
     const sentence = failureSentence(encodeTaskFailure('upstream_not_offered', { model: 'Mirelo SFX 1.6', upstream: 'sandbase' }), t);
-    expect(sentence).toContain('Mirelo SFX 1.6');
+    expect(sentence).toContain('Mirelo\u00a0SFX\u00a01.6');
     expect(sentence).not.toContain('Mirelo SFX');
   });
 });
