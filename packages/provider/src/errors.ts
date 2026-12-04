@@ -9,6 +9,8 @@ import type { AccountKeyFailureKind, AccountKeyFailureReason } from "@provider/r
 /** Why one upstream could not serve a call. */
 export type UnavailableReason =
   | { upstream: string; kind: "missing_key"; envVar: string }
+  /** The upstream a stored ticket or a route names no longer runs the model in this deployment. */
+  | { upstream: string; kind: "not_offered" }
   /**
    * The run sets a param to a value this upstream cannot take, is outside one of its own input limits (in its words),
    * or could not be checked or priced there (`evaluationError` then holds the evaluator's message).

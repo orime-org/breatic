@@ -22,7 +22,7 @@ afterEach(async () => {
   await fake.close();
 });
 
-type Kind = "openrouter" | "wavespeed" | "fal" | "sandbase";
+type Kind = "openrouter" | "wavespeed";
 type Answer = "charged" | "notYet" | "refused";
 
 /**
@@ -39,11 +39,6 @@ function costReply(kind: Kind, answer: Answer, usd: number): Reply {
       return { status: 200, body: { data: answer === "charged" ? { total_cost: usd, native_tokens_prompt: 1, native_tokens_completion: 1 } : {} } };
     case "wavespeed":
       return answer === "charged" ? billing([{ type: "deduct", price: usd }]) : { status: 200, body: { code: 200, data: { items: [] } } };
-    case "fal":
-      return { status: 200, body: { billing_events: answer === "charged" ? [{ request_id: "p1", cost_total: usd, quantity: 1 }] : [], has_more: false } };
-    case "sandbase":
-      // A decimal string, as SandBase writes it: a power of two 2 ** -k has exactly k digits after the point.
-      return { status: 200, body: { id: "p1", settled: answer === "charged", currency: "USD", cost: usd.toFixed(-Math.log2(usd)) } };
   }
 }
 
@@ -58,7 +53,7 @@ describe("a pending cost looked up later is rated once (critical path)", () => {
   it("property: whatever the upstream's cost query answers, on whoever's keys, with or without a fee, on the last attempt or not", async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.constantFrom<Kind>("openrouter", "wavespeed", "fal", "sandbase"),
+        fc.constantFrom<Kind>("openrouter", "wavespeed"),
         fc.constantFrom<Answer>("charged", "notYet", "refused"),
         fc.integer({ min: 1, max: 40 }),
         feeArb,
@@ -68,7 +63,7 @@ describe("a pending cost looked up later is rated once (critical path)", () => {
           const usd = 2 ** -k;
           fake.answer(() => costReply(kind, answer, usd));
           const upstreams = withFees({
-            [kind]: { kind, base_url: kind === "sandbase" ? `${fake.url}/v1` : fake.url, key_env: "KEY", ...(kind === "fal" ? { billing_url: fake.url } : {}) },
+            [kind]: { kind, base_url: fake.url, key_env: "KEY" },
           }, { [kind]: fee });
           const provider = createProvider({ config: { upstreams, media: { models: {} } }, keyOf: () => "ours", llmMaxRetries: 0, cleanText: (t) => t });
           const lookup = onAccount ? { ...lookupOf(kind), payer: "account" } : lookupOf(kind);

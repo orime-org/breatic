@@ -81,15 +81,14 @@ function readAt(body: Record<string, unknown>, path: string): unknown {
  * One param's value as the upstream takes it.
  * @param bound - The param's binding.
  * @param value - Our value.
- * @param sendEmpty - Whether "" and [] are sent, only null and absent left out.
  * @returns The value to send, or undefined to send nothing.
  */
-function written(bound: ParamBinding, value: unknown, sendEmpty: boolean): unknown {
+function written(bound: ParamBinding, value: unknown): unknown {
   if (bound.transform === "pronunciation_pairs") {
     const pairs = (Array.isArray(value) ? value : []).map(pronunciationPair).filter((p): p is string => p !== undefined);
     return pairs.length > 0 ? pairs : undefined;
   }
-  if (value === null || value === undefined || (!sendEmpty && !isPresent(value)) || value === bound.absent_value) return undefined;
+  if (!isPresent(value) || value === bound.absent_value) return undefined;
   if (bound.item_fields !== undefined && Array.isArray(value)) return value.map((item: unknown) => itemWritten(item, bound.item_fields!));
   const isChoice = typeof value === "string" || typeof value === "number" || typeof value === "boolean";
   const spelled = converted(isChoice ? (bound.values?.[String(value)] ?? value) : value, bound.as);
@@ -114,8 +113,7 @@ function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
  * (dots writing nested objects), its value spelled and converted the upstream's
  * way, an absent value and an unbound param left out (a null, absent, "" or [] one written as its
  * `unset` when the binding names one), the prompt under
- * `prompt_field` when there is one (empty values and an empty prompt only when
- * the binding sets `send_empty`), or, when the binding has a dialogue rule and the run
+ * `prompt_field` when there is one and the prompt is not empty, or, when the binding has a dialogue rule and the run
  * names its speakers, the prompt as that rule's turns instead; and the binding's fixed
  * fields, written at their dotted paths as params are.
  * @param binding - The model's binding.
@@ -131,14 +129,14 @@ export function buildBody(binding: MediaBinding, input: MediaInput): Record<stri
       continue;
     }
     const voices = binding.voice_map?.[param];
-    const out = written(bound, voices !== undefined && typeof value === "string" ? (voices[value] ?? value) : value, binding.send_empty === true);
+    const out = written(bound, voices !== undefined && typeof value === "string" ? (voices[value] ?? value) : value);
     const before = bound.append === true ? readAt(body, bound.field) : undefined;
     if (out !== undefined) writeAt(body, bound.field, Array.isArray(before) && Array.isArray(out) ? [...before, ...out] : out);
   }
   const turns = binding.dialogue === undefined ? undefined : dialogueTurns(binding.dialogue, input.params, mentionsWritten(binding.mentions, input.prompt));
   if (binding.dialogue !== undefined && turns !== undefined) {
     if (turns.length > 0) writeAt(body, binding.dialogue.field, turns);
-  } else if (binding.prompt_field !== undefined && (input.prompt !== "" || binding.send_empty === true)) {
+  } else if (binding.prompt_field !== undefined && input.prompt !== "") {
     body[binding.prompt_field] = mentionsWritten(binding.mentions, input.prompt);
   }
   for (const [path, value] of Object.entries(binding.fixed ?? {})) writeAt(body, path, value);

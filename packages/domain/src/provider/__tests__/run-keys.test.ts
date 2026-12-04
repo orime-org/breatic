@@ -13,9 +13,9 @@ import { accountKeys, runRoute, taskKeyRows } from "@domain/provider/run-keys.js
 import type { ResolvedKeys } from "@domain/provider/provider-keys.js";
 
 const DEPLOYMENT: KeySet = { owner: "deployment", keyOf: () => "deployment-key" };
-const ACCOUNT: KeySet = { owner: "account", keyOf: (upstream) => (upstream === "fal" ? "payer-key" : undefined) };
+const ACCOUNT: KeySet = { owner: "account", keyOf: (upstream) => (upstream === "openrouter" ? "payer-key" : undefined) };
 const OURS: ResolvedKeys = { keys: DEPLOYMENT, route: { mode: "default" }, keyId: null, payerUserId: null };
-const PAYERS: ResolvedKeys = { keys: ACCOUNT, route: { mode: "upstream", upstream: "fal" }, keyId: "92000000-0000-4000-8000-000000000001", payerUserId: "93000000-0000-4000-8000-000000000001" };
+const PAYERS: ResolvedKeys = { keys: ACCOUNT, route: { mode: "upstream", upstream: "openrouter" }, keyId: "92000000-0000-4000-8000-000000000001", payerUserId: "93000000-0000-4000-8000-000000000001" };
 const WAVESPEED = { mode: "upstream", upstream: "wavespeed" } as const;
 
 describe("the run's keys in domain (execution design §12.4)", () => {
@@ -26,7 +26,7 @@ describe("the run's keys in domain (execution design §12.4)", () => {
 
   it("routes a deployment-paid call as asked and a payer-paid call to the payer's upstream", () => {
     expect(runRoute({ media: OURS, llm: null }, WAVESPEED)).toEqual(WAVESPEED);
-    expect(runRoute({ media: PAYERS, llm: null }, WAVESPEED)).toEqual({ mode: "upstream", upstream: "fal" });
+    expect(runRoute({ media: PAYERS, llm: null }, WAVESPEED)).toEqual({ mode: "upstream", upstream: "openrouter" });
   });
 
   it("records the media key row, null on our keys", () => {

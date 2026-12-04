@@ -116,7 +116,7 @@ describe("the canvas generation feature", () => {
       onMissingCost: () => undefined,
       keyId: KEY_ID,
     });
-    recorder.recordModelCall({ source: "model", model: "seedream-5", upstream: "fal", cost: { state: "known", usd: 0.03, source: "billing", payer: "account" } as never });
+    recorder.recordModelCall({ source: "model", model: "seedream-5", upstream: "wavespeed", cost: { state: "known", usd: 0.03, source: "billing", payer: "account" } as never });
 
     expect((await recorder.settleForCharge()).credits).toBe(0);
     expect(rows[0]).toMatchObject({ feature: "canvas_generation", credits: 0, keyId: KEY_ID });
@@ -141,7 +141,7 @@ describe("a missing cost and the undercharge it reports (inner#1953)", () => {
 
   it("writes the account's missing cost at 0 and reports nothing, since nothing was owed", async () => {
     const { recorder, rows, missing } = reporting(KEY_ID);
-    recorder.recordModelCall({ source: "model", model: "m", upstream: "fal", cost: { state: "missing", reason: "no billing permission", payer: "account" } as never });
+    recorder.recordModelCall({ source: "model", model: "m", upstream: "wavespeed", cost: { state: "missing", reason: "no billing permission", payer: "account" } as never });
     await recorder.settleForCharge();
     expect(rows[0]).toMatchObject({ costSource: "missing", credits: 0, keyId: KEY_ID });
     expect(missing).toEqual([]);

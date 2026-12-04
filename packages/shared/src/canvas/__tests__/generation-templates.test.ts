@@ -1532,7 +1532,7 @@ describe('sound, music and voice templates (inner#1825)', () => {
   const MUREKA_BGM = 'mureka-v9.5-generate-bgm';
   /** Each template's anchor, as the design's section 9 gives it. */
   const ANCHORS: Record<string, Settings> = {
-    'ambience-sfx-bed': { type: 'audio', mode: 'sfx', model: 'sfx-1.6-text-to-audio', params: { loop: true, duration: 30 } },
+    'ambience-sfx-bed': { type: 'audio', mode: 'sfx', model: 'sfx-1.6-text-to-audio', params: { duration: 30 } },
     'voice-line': { type: 'audio', mode: 'tts', model: 'minimax-speech-2.8-hd' },
     'two-voice-dialogue': { type: 'audio', mode: 'tts', model: 'gemini-3.8-flash-text-to-speech' },
     'underscore-bgm': { type: 'audio', mode: 't2m', model: MUREKA_BGM },

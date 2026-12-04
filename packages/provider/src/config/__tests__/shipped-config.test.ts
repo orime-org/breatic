@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OFF_WAVESPEED } from "../../media/wavespeed/__tests__/departures.js";
 import { createProvider } from "../../provider.js";
-import { assess } from "../../pricing/estimate.js";
+import { assess, type UpstreamPricing } from "../../pricing/estimate.js";
 import { assertBindsCatalog, parseProviderConfig } from "../schema.js";
 import { catalog, ROOT, shipped, yaml } from "./shipped.js";
 
@@ -18,6 +18,27 @@ describe("the shipped provider configuration", () => {
   it("loads, and binds every catalog model and param", () => {
     const config = parseProviderConfig(shipped());
     expect(() => assertBindsCatalog(config, catalog())).not.toThrow();
+  });
+
+  it.each(["fal", "sandbase"])("declares no %s upstream and binds no model on one (inner#2312)", (gone) => {
+    const { upstreams, models } = parseProviderConfig(shipped());
+    expect(Object.entries(upstreams).filter(([name, decl]) => name === gone || decl.kind === gone).map(([name]) => name)).toEqual([]);
+    expect(Object.entries(models).filter(([, bindings]) => bindings.some((b) => b.upstream === gone)).map(([name]) => name)).toEqual([]);
+  });
+
+  it("offers only values some bound upstream takes: each value of a param that lists its values passes some binding's limits (inner#2312)", () => {
+    const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    const unserved = catalog().models.flatMap((model) => {
+      const upstreams = provider.pricingRules(model.name).upstreams;
+      if (upstreams.length === 0) return [];
+      return Object.entries(model.params as Record<string, { values?: unknown[] }>).flatMap(([param, spec]) =>
+        (spec.values ?? []).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
+          const limit = u.limits?.[param];
+          const voices = u.voices?.[param];
+          return (limit === undefined || (limit as unknown[]).includes(value)) && (voices === undefined || voices.includes(String(value)));
+        })).map((value) => `${model.name} ${param}=${String(value)}`));
+    });
+    expect(unserved).toEqual([]);
   });
 
   it("puts every catalog model WaveSpeed still serves on WaveSpeed at weight 1", () => {
@@ -127,15 +148,13 @@ describe("the shipped provider configuration", () => {
       expect(leaked).toEqual([]);
     });
 
-    it.each(TRIPO)("%s takes a run asking for a skeleton only on WaveSpeed, the one upstream that rigs", async (model) => {
+    it.each(TRIPO)("%s takes a run asking for a skeleton on WaveSpeed, its one upstream", async (model) => {
       const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
       const rules = provider.pricingRules(model);
       const run = (rig: boolean) => ({ params: { rig_skeleton: rig }, prompt: "a knight", durations: {}, placeholders: [], durationsMissing: [] });
-      for (const upstream of ["fal", "sandbase"]) {
-        expect(await assess(rules, upstream, run(true)), upstream).toHaveProperty("rejected");
-        expect(await assess(rules, upstream, run(false)), upstream).toHaveProperty("estimate");
-      }
+      expect((rules.upstreams as UpstreamPricing[]).map((u) => u.upstream)).toEqual(["wavespeed"]);
       expect(await assess(rules, "wavespeed", run(true))).toHaveProperty("estimate");
+      expect(await assess(rules, "wavespeed", run(false))).toHaveProperty("estimate");
     });
 
     it.each(TRIPO)("%s estimates the rig only when rig_skeleton is on", async (model) => {

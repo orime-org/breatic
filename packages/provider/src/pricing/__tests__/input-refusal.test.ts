@@ -14,9 +14,9 @@ import { inputRefusal, type EstimateInput } from "../estimate.js";
 const pricing = { kind: "formula", base_price: 100, formula: '{"total_price": base_price}', discount_rate: 100 };
 
 /**
- * A provider whose one model is on WaveSpeed (text up to 10 characters) and fal (up to 20), each with a stated limit,
+ * A provider whose one model is on WaveSpeed (text up to 10 characters) and the reseller (up to 20), each with a stated limit,
  * and a vendor limit of 30.
- * @param configured - Which of WaveSpeed and fal have a key.
+ * @param configured - Which of WaveSpeed and the reseller have a key.
  * @returns The provider.
  */
 function bound(configured: readonly [boolean, boolean] = [true, true]): ReturnType<typeof createProvider> {
@@ -24,7 +24,7 @@ function bound(configured: readonly [boolean, boolean] = [true, true]): ReturnTy
     config: {
       upstreams: {
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
-        fal: { kind: "fal", base_url: "https://f.example", billing_url: "https://f.example/v1", key_env: "FAL_API_KEY" },
+        reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
       },
       media: {
         models: {
@@ -36,8 +36,8 @@ function bound(configured: readonly [boolean, boolean] = [true, true]): ReturnTy
                 rejects: [{ when: "$length(text) > 10", reason: "WaveSpeed text maxLength 10", limit: { field: "prompt", measure: "characters", max: 10 } }],
               },
               {
-                upstream: "fal", weight: 2, model_id: "m", output_field: "audio", prompt_field: "prompt", pricing,
-                rejects: [{ when: "$length(prompt) > 20", reason: "fal prompt maxLength 20" }],
+                upstream: "reseller", weight: 2, model_id: "m", api: "video", prompt_field: "prompt", pricing,
+                rejects: [{ when: "$length(prompt) > 20", reason: "reseller prompt maxLength 20" }],
               },
             ],
           },
@@ -91,12 +91,12 @@ describe("inputRefusal", () => {
 
   it("reads only the upstreams with a key, in weight order", async () => {
     expect(await refusal(bound([false, true]), "x".repeat(15))).toBeNull();
-    expect(await refusal(bound([false, true]), "x".repeat(25))).toEqual({ reason: "fal prompt maxLength 20" });
+    expect(await refusal(bound([false, true]), "x".repeat(25))).toEqual({ reason: "reseller prompt maxLength 20" });
   });
 
   it("reads only the upstream a route names", async () => {
     expect(await refusal(bound(), "x".repeat(15), { mode: "upstream", upstream: "wavespeed" })).toMatchObject({ limit: { max: 10 } });
-    expect(await refusal(bound(), "x".repeat(15), { mode: "upstream", upstream: "fal" })).toBeNull();
+    expect(await refusal(bound(), "x".repeat(15), { mode: "upstream", upstream: "reseller" })).toBeNull();
   });
 
   it("reads every configured upstream on the cheapest route", async () => {
@@ -110,8 +110,8 @@ describe("inputRefusal", () => {
 
   it("passes over a configured upstream the model has no pricing on", async () => {
     const p = bound();
-    const rules = { ...p.pricingRules("m"), upstreams: p.pricingRules("m").upstreams.filter((u) => (u as { upstream: string }).upstream === "fal") };
-    expect(await inputRefusal(rules, p.availability("m"), run("x".repeat(25)), { mode: "default" })).toEqual({ reason: "fal prompt maxLength 20" });
+    const rules = { ...p.pricingRules("m"), upstreams: p.pricingRules("m").upstreams.filter((u) => (u as { upstream: string }).upstream === "reseller") };
+    expect(await inputRefusal(rules, p.availability("m"), run("x".repeat(25)), { mode: "default" })).toEqual({ reason: "reseller prompt maxLength 20" });
   });
 
   it("is what the provider answers for a model", async () => {

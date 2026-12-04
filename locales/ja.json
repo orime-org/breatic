@@ -856,7 +856,6 @@
         "speakers": "話者",
         "emotion": "感情",
         "pronunciation_dict": "読み方",
-        "loop": "シームレスループ",
         "quality": "品質",
         "enable_image_search": "画像検索",
         "enable_web_search": "ウェブ検索",
@@ -884,7 +883,6 @@
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
-        "double_output": "2 パターン生成",
         "light_azimuth": "光の方向",
         "light_elevation": "光の高さ",
         "light_color": "光の色",
@@ -1112,6 +1110,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} が Studio Admin のキーを無効として拒否しました。Studio Admin にキーの変更を依頼してください。} no_balance {Studio Admin の {upstream} のキーの残高が不足しています。Studio Admin に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} は Studio Admin のキーでこのモデルを提供していません。Studio Admin に別のアップストリームの選択を依頼してください。} rate_limited {{upstream} が Studio Admin のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {Studio Admin の {upstream} のキーでエラーが発生しました。Studio Admin に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使った Studio Admin のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った Studio Admin の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
+        "upstream_not_offered": "この実行で使ったアップストリームは、ここでは {model} の提供を終了しました。もう一度実行してください。",
+        "tool_not_offered": "このツールは提供を終了しました。",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
@@ -1314,9 +1314,6 @@
         },
         "pitch": {
           "label": "ピッチ変更"
-        },
-        "enhance": {
-          "label": "音声補正"
         }
       },
       "param": {
@@ -2631,8 +2628,8 @@
       },
       "ambience-sfx-bed": {
         "name": "環境音ベッドとフォーリー",
-        "description": "ループする環境音に、いくつかのフォーリー",
-        "prompt": "{✏️ 場所、例：古い街の雨の夜の通り}の、つなぎ目なくループする環境音ベッド。ずっと続く層：{✏️ 続く音、例：石畳に落ちる雨と遠くの車の流れ}。その中に二つか三つのフォーリー：{✏️ 点の音、例：遠くでドアが閉まる音、近くを通る足音}。どの音にも距離があり、フォーリーは時々鳴るだけでリズムには乗らない。音楽なし、人の声なし。"
+        "description": "続く環境音に、いくつかのフォーリー",
+        "prompt": "{✏️ 場所、例：古い街の雨の夜の通り}の環境音ベッド。ずっと続く層：{✏️ 続く音、例：石畳に落ちる雨と遠くの車の流れ}。その中に二つか三つのフォーリー：{✏️ 点の音、例：遠くでドアが閉まる音、近くを通る足音}。どの音にも距離があり、フォーリーは時々鳴るだけでリズムには乗らない。音楽なし、人の声なし。"
       },
       "voice-line": {
         "name": "ナレーション一文",
@@ -5324,8 +5321,6 @@
     "balanceForbidden": "このキーには残高を確認する権限がありません。請求の権限があるキーを使うと表示されます。",
     "balanceNoCap": "このキーには利用上限が設定されていません。",
     "balanceUnsupported": "このアップストリームは残高を確認できません。",
-    "costsUnreadable": "このキーでは実際の費用を取得できません。請求の権限があるキーを使うと表示されます。",
-    "balanceAndCostsUnreadable": "このキーでは残高も実際の費用も取得できません。請求の権限があるキーを使うと表示されます。",
     "refresh": "更新",
     "replace": "置き換え",
     "delete": "削除",

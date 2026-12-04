@@ -1337,8 +1337,6 @@ export const accountProviderKeys = pgTable(
     lastBalanceCurrency: varchar("last_balance_currency", { length: 8 }),
     lastBalanceState: text("last_balance_state").$type<"known" | "unsupported" | "forbidden" | "no_cap">(),
     lastFailure: text("last_failure"),
-    /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
-    lastCostsReadable: boolean("last_costs_readable"),
     /** What the key has spent in USD, in all and this month, where its upstream states it (OpenRouter); null otherwise (0149). */
     lastUsageTotal: numeric("last_usage_total"),
     lastUsageMonth: numeric("last_usage_month"),

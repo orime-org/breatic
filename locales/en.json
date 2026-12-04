@@ -870,7 +870,6 @@
         "speakers": "Speakers",
         "emotion": "Emotion",
         "pronunciation_dict": "Pronunciations",
-        "loop": "Seamless loop",
         "quality": "Quality",
         "enable_image_search": "Image search",
         "enable_web_search": "Web search",
@@ -898,7 +897,6 @@
         "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
-        "double_output": "Two takes",
         "light_azimuth": "Light direction",
         "light_elevation": "Light height",
         "light_color": "Light colour",
@@ -1112,6 +1110,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} turned down your key as invalid. Change it in BYOK settings.} no_balance {Your {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on your key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on your key. Try again later.} other {Your {upstream} key failed. Check it in BYOK settings.}}} admin {{keyReason, select, invalid {{upstream} turned down the Studio Admin's key as invalid. Ask the Studio Admin to change it.} no_balance {The Studio Admin's {upstream} key is out of balance. Ask the Studio Admin to top up at {upstream}.} model_not_found {{upstream} does not offer this model on the Studio Admin's key. Ask the Studio Admin to pick another upstream.} rate_limited {{upstream} is limiting requests on the Studio Admin's key. Try again later.} other {The Studio Admin's {upstream} key failed. Ask the Studio Admin to check it.}}} other {{keyReason, select, invalid {{upstream} turned down the key as invalid. Change it in BYOK settings.} no_balance {The {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on this key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on this key. Try again later.} other {The {upstream} key failed. Check it in BYOK settings.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {Your key for this run was replaced or deleted. Run it again.} other {Your {upstream} key for this run was replaced or deleted. Run it again.}}} admin {{upstream, select, none {The Studio Admin's key for this run was replaced or deleted. Run it again.} other {The Studio Admin's {upstream} key for this run was replaced or deleted. Run it again.}}} other {{upstream, select, none {The key this run used was replaced or deleted. Run it again.} other {The {upstream} key this run used was replaced or deleted. Run it again.}}}}",
         "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
+        "upstream_not_offered": "The upstream this run used no longer offers {model} here. Run it again.",
+        "tool_not_offered": "This tool is no longer available.",
         "erase_rejected": "The model would not take this range or selection. Change the range or the selection and run again.",
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
@@ -1314,9 +1314,6 @@
         },
         "pitch": {
           "label": "Pitch shift"
-        },
-        "enhance": {
-          "label": "Enhance"
         }
       },
       "param": {
@@ -2631,8 +2628,8 @@
       },
       "ambience-sfx-bed": {
         "name": "Ambience bed with foley",
-        "description": "A looping place sound with a few foley hits",
-        "prompt": "A seamless ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
+        "description": "A place's steady sound with a few foley hits",
+        "prompt": "An ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
       },
       "voice-line": {
         "name": "Voice-over line",
@@ -5324,8 +5321,6 @@
     "balanceForbidden": "This key can't read the balance. Use a key with billing access to see it.",
     "balanceNoCap": "This key has no spending limit.",
     "balanceUnsupported": "This upstream does not report a balance.",
-    "costsUnreadable": "This key can't read actual costs. Use a key with billing access to see them.",
-    "balanceAndCostsUnreadable": "This key can't read the balance or actual costs. Use a key with billing access to see them.",
     "refresh": "Refresh",
     "replace": "Replace",
     "delete": "Delete",

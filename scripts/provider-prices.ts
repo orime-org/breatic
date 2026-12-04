@@ -13,21 +13,16 @@
  * writes the input schema snapshot to
  * `packages/provider/test/fixtures/upstream-schemas/<upstream>/<endpoint>.json`,
  * which `bindings-match-upstream-schema.test.ts` checks the bindings against.
- * Each binding's formula is written by hand from a price fact its upstream
- * states: fal's billing `unit` (the quantity `unit_price` is charged per) and
- * SandBase's `price_formula`. The fact is stored under
- * `packages/provider/test/fixtures/upstream-prices/<upstream>/<endpoint>.json`
+ * Each OpenRouter binding's formula is written by hand from the price
+ * OpenRouter states. That price is stored under
+ * `packages/provider/test/fixtures/upstream-prices/openrouter/<endpoint>.json`
  * the first time it is seen; a fact that changed later is a problem and is not
  * overwritten (`priceFactDrift`), so it is reported until the formula is
  * rewritten by hand and the stored fact updated with it.
- * fal: writes each binding's and extra step's `base_price` from fal's
- * `unit_price`, except where the unit changed.
  * WaveSpeed: lists where the live base price differs from the binding's, and
  * where the binding's price for the catalog's default run differs from what
  * WaveSpeed's `/model/price` charges for it (`discounted_price`), without
  * rewriting either.
- * SandBase: each snapshot also records who serves the model (`owned_by` in
- * SandBase's model list).
  * OpenRouter media (inner#2160), read from its public endpoints without a key: each binding's snapshot is the
  * request schema of the binding's API in OpenRouter's OpenAPI document (`openapi.json`), narrowed to what the model
  * states it takes (an image model's `supported_parameters` at its cheapest endpoint in
@@ -60,17 +55,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parse, parseDocument, type Document } from "yaml";
+import { parse } from "yaml";
 import { parseProviderConfig, type ProviderConfigInput } from "../packages/provider/src/config/schema.js";
 import { openRouterLevels } from "../packages/provider/src/llm/upstreams/openrouter.js";
 import { snapshotOf, type SchemaSnapshot } from "../packages/provider/src/config/upstream-schema.js";
 import { buildBody } from "../packages/provider/src/media/body.js";
 import { assess } from "../packages/provider/src/pricing/estimate.js";
 import { createProvider } from "../packages/provider/src/provider.js";
-import { servedDocuments, syncFalBindings } from "./provider-endpoint-docs.mjs";
 import { syncedLlmYaml } from "./provider-llm-prices.mjs";
 import { priceFactDrift, statedPrice } from "./provider-price-drift.mjs";
-import { yamlText } from "./provider-yaml.mjs";
 
 // The test helpers read `__dirname`, which only a CommonJS load of them has.
 const { catalog, resolvedParams } = createRequire(import.meta.url)("../packages/provider/src/config/__tests__/shipped.ts") as typeof import("../packages/provider/src/config/__tests__/shipped.js");
@@ -99,9 +92,6 @@ const catalogModels = new Map(catalog().models.map((m) => [m.name, m]));
 const MICRO = 1_000_000;
 
 const WAVESPEED = "https://api.wavespeed.ai/api/v3";
-const FAL_OPENAPI = "https://fal.ai/api/openapi/queue/openapi.json";
-const FAL_PRICING = "https://api.fal.ai/v1/models/pricing";
-const SANDBASE_MODELS = "https://api.sandbase.ai/v1/models";
 const OPENROUTER_API = "https://openrouter.ai/api/v1";
 const OPENROUTER_MODELS = `${OPENROUTER_API}/models`;
 const OPENROUTER_OPENAPI = "https://openrouter.ai/openapi.json";
@@ -178,12 +168,11 @@ function writeSnapshot(upstream: string, endpoint: string, snapshot: SchemaSnaps
 }
 
 const upstreams = yaml<{ upstreams: Record<string, Upstream> }>("config/provider/upstreams.yaml").upstreams;
-const docs = new Map<string, Document>(MODALITIES.map((m) => [m, parseDocument(readFileSync(resolve(ROOT, `config/provider/media/${m}.yaml`), "utf8"))]));
+const mediaModels = MODALITIES.map((m) => yaml<{ models: Record<string, { upstreams: Binding[] }> }>(`config/provider/media/${m}.yaml`).models);
 
-/** Every binding of a catalog model with where it sits in its file; a retired model's bindings only finish runs opened on it. */
-const bindings = [...docs].flatMap(([modality, doc]) =>
-  Object.entries((doc.toJS() as { models: Record<string, { upstreams: Binding[] }> }).models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) =>
-    list.map((binding, index) => ({ modality, model, index, binding }))));
+/** Every binding of a catalog model; a retired model's bindings only finish runs opened on it. */
+const bindings = mediaModels.flatMap((models) =>
+  Object.entries(models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) => list.map((binding) => ({ model, binding }))));
 
 /**
  * The key of an upstream, or undefined after recording that it is missing.
@@ -234,7 +223,7 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
   process.stdout.write(`${upstream}: ${differences.length} live base prices differ from the binding's\n${differences.map((d) => `  ${d}\n`).join("")}`);
 
   // The binding's price for the catalog's default run against what WaveSpeed charges for it; listed, never rewritten.
-  const media = Object.assign({}, ...[...docs.values()].map((doc) => (doc.toJS() as { models: Record<string, unknown> }).models)) as ProviderConfigInput["media"]["models"];
+  const media = Object.assign({}, ...mediaModels) as ProviderConfigInput["media"]["models"];
   const provider = createProvider({ config: { upstreams: upstreams as ProviderConfigInput["upstreams"], media: { models: media } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
   const charged: string[] = [];
   for (const { model } of list) {
@@ -262,92 +251,15 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
  * time, record a problem when it changed.
  * @param upstream - The upstream's name.
  * @param endpoint - The model id or step endpoint.
- * @param label - The model, endpoint, upstream and fact, for the problem.
- * @param fact - The fact's key in the stored file.
- * @param stored - The file's content when the fact is first stored: its source and the fact.
- * @returns True when the fact is unchanged or new, false when it changed.
+ * @param label - The model, endpoint and upstream, for the problem.
+ * @param stored - The file's content when the price is first stored: its source and the price.
  */
-function priceFactKept(upstream: string, endpoint: string, label: string, fact: string, stored: Record<string, unknown>): boolean {
+function priceFactKept(upstream: string, endpoint: string, label: string, stored: { source: string; price: unknown }): void {
   const file = resolve(PRICES, upstream, `${endpoint}.json`);
-  const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>)[fact] : undefined;
-  const drift = priceFactDrift(before, stored[fact], label);
+  const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { price?: unknown }).price : undefined;
+  const drift = priceFactDrift(before, stored.price, label);
   if (drift.store) writeJson(file, stored);
   if (drift.problem !== undefined) problems.push(drift.problem);
-  return drift.problem === undefined;
-}
-
-/**
- * Sync the fal bindings: input and output snapshots, each priced endpoint's billing unit (stored, and a
- * change reported), and each binding's and extra step's base price from its unit price where the unit is unchanged.
- * @param upstream - The upstream's name.
- * @param list - Its bindings.
- */
-async function syncFal(upstream: string, list: typeof bindings): Promise<void> {
-  const key = keyOf(upstream);
-  if (key === undefined) return;
-  let written = 0;
-  problems.push(...await syncFalBindings(list, {
-    json,
-    docUrl: (endpoint) => `${FAL_OPENAPI}?endpoint_id=${endpoint}`,
-    priceUrl: (endpoint) => `${FAL_PRICING}?endpoint_id=${endpoint}`,
-    priceHeaders: { Authorization: `Key ${key}` },
-    onDoc: ({ model }, endpoint, doc) => {
-      const source = `${FAL_OPENAPI}?endpoint_id=${endpoint}`;
-      const input = at(doc, "paths", `/${endpoint}`, "post", "requestBody", "content", "application/json", "schema");
-      const output = at(doc, "paths", `/${endpoint}/requests/{request_id}`, "get", "responses", "200", "content", "application/json", "schema");
-      if (input === undefined) {
-        problems.push(`${model}: fal's OpenAPI for ${endpoint} has no input schema`);
-        return;
-      }
-      writeSnapshot(upstream, endpoint, { ...snapshotOf(input, { root: doc, source }), outputs: snapshotOf(output, { root: doc, source }).fields });
-      written += 1;
-    },
-    onPrice: ({ modality, model, index }, endpoint, path, price) => {
-      process.stdout.write(`${model} ${endpoint} on ${upstream}: ${price.unit_price} USD per ${price.unit}\n`);
-      // A base price in a new unit would be multiplied by the quantity the formula counts in the old one.
-      const source = `${FAL_PRICING}?endpoint_id=${endpoint}`;
-      if (!priceFactKept(upstream, endpoint, `${model} ${endpoint} on ${upstream}: unit`, "unit", { source, unit: price.unit })) return;
-      docs.get(modality)!.setIn(["models", model, "upstreams", index, ...path, "base_price"], Math.round(price.unit_price * MICRO));
-    },
-  }));
-  process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
-}
-
-/**
- * Sync the SandBase bindings: snapshots with execution modes and owner of the model and its extra steps, and the stored price formulas.
- * @param upstream - The upstream's name.
- * @param list - Its bindings.
- */
-async function syncSandBase(upstream: string, list: typeof bindings): Promise<void> {
-  const key = keyOf(upstream);
-  if (key === undefined) return;
-  // The bare list holds only the language models; each media type is listed under its own `type`.
-  const owners = new Map<string, string | undefined>();
-  for (const type of ["", "?type=image", "?type=video", "?type=audio"]) {
-    for (const m of at(await json(`${SANDBASE_MODELS}${type}`, { headers: { Authorization: `Bearer ${key}` } }), "data") as { id: string; owned_by?: string }[]) owners.set(m.id, m.owned_by);
-  }
-  let written = 0;
-  for (const { model, binding } of list) {
-    const endpoints = [binding.model_id, ...(binding.extra_steps ?? []).map((s) => s.endpoint)];
-    const read = await servedDocuments(model, endpoints, (endpoint) => json(`${SANDBASE_MODELS}/${endpoint}`, { headers: { Authorization: `Bearer ${key}` } }, { absentOn404: true }), "SandBase no longer lists");
-    problems.push(...read.problems);
-    for (const [endpoint, answer] of read.served) {
-      const source = `${SANDBASE_MODELS}/${endpoint}`;
-      const doc = at(answer, "unified_schema");
-      const input = at(doc, "paths", "/v1/run", "post", "requestBody", "content", "application/json", "schema");
-      if (input === undefined) {
-        problems.push(`${model}: SandBase's schema for ${endpoint} has no input schema`);
-        continue;
-      }
-      const modes = [at(answer, "execution_mode"), ...((at(answer, "supported_modes") as unknown[] | null) ?? [])].filter((m): m is string => typeof m === "string");
-      const owner = owners.get(endpoint);
-      writeSnapshot(upstream, endpoint, { ...snapshotOf(input, { root: doc, source }), modes: [...new Set(modes)], ...(owner === undefined ? {} : { owned_by: owner }) });
-      written += 1;
-      const formula = at(answer, "model_card", "price_formula") ?? null;
-      priceFactKept(upstream, endpoint, `${model} ${endpoint} on ${upstream}: price_formula`, "price_formula", { source, price_formula: formula });
-    }
-  }
-  process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 }
 
 /** One of OpenRouter's generation APIs, as a binding names it. */
@@ -560,7 +472,7 @@ async function syncOpenRouterMedia(upstream: string, list: typeof bindings): Pro
     }
     writeSnapshot(upstream, id, { ...snapshot, source });
     written += 1;
-    priceFactKept(upstream, id, `${label}: price`, "price", { source, price: fact });
+    priceFactKept(upstream, id, `${label}: price`, { source, price: fact });
   }
   process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 }
@@ -591,7 +503,7 @@ async function syncOpenRouterPrices(): Promise<void> {
   process.stdout.write(`openrouter: ${synced.priced} of ${synced.asked} token prices written\n${synced.notices.map((n) => `  ${n}\n`).join("")}`);
 }
 
-const SYNC: Readonly<Record<string, (upstream: string, list: typeof bindings) => Promise<void>>> = { wavespeed: syncWaveSpeed, fal: syncFal, sandbase: syncSandBase, openrouter: syncOpenRouterMedia };
+const SYNC: Readonly<Record<string, (upstream: string, list: typeof bindings) => Promise<void>>> = { wavespeed: syncWaveSpeed, openrouter: syncOpenRouterMedia };
 
 for (const upstream of [...new Set(bindings.map((b) => b.binding.upstream))]) {
   const kind = upstreams[upstream]?.kind ?? "";
@@ -601,12 +513,6 @@ for (const upstream of [...new Set(bindings.map((b) => b.binding.upstream))]) {
     continue;
   }
   await sync(upstream, bindings.filter((b) => b.binding.upstream === upstream));
-}
-
-for (const [modality, doc] of docs) {
-  const path = resolve(ROOT, `config/provider/media/${modality}.yaml`);
-  const text = yamlText(doc, { lineWidth: 0 });
-  if (text !== readFileSync(path, "utf8")) writeFileSync(path, text);
 }
 
 await syncOpenRouterPrices();

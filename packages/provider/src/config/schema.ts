@@ -22,18 +22,11 @@ const weighted = z.strictObject({ upstream: z.string(), weight: z.number().int()
  */
 const pricingRule = z.unknown().pipe(pricingRuleSchema).transform((rule): unknown => rule);
 
-/** How long a SandBase run answered completed without outputs is waited for by default, in ms. */
-const EMPTY_OUTPUT_WAIT_MS = 600_000;
-
 const upstreamSchema = z.strictObject({
   kind: z.string().min(1),
   base_url: z.string().min(1),
   key_env: z.string().min(1),
   concurrency: z.number().int().positive().optional(),
-  /** Where the upstream answers billing questions, when that is not `base_url`; a fal upstream needs its platform API here. */
-  billing_url: z.string().min(1).optional(),
-  /** How long a run answered completed without outputs may still be storing them, in ms; SandBase reads it. */
-  empty_output_wait_ms: z.number().int().positive().default(EMPTY_OUTPUT_WAIT_MS),
   /** The name a user knows the upstream by, where they add their own key for it (inner#1953). */
   display_name: z.string().min(1).optional(),
   /** Where the upstream hands out keys (inner#1953). */
@@ -106,8 +99,6 @@ const bindingSchema = z.strictObject({
   weight: z.number().int().min(0),
   model_id: z.string().min(1),
   prompt_field: z.string().optional(),
-  /** Empty values are sent as they are, the prompt under `prompt_field` included; only null and absent ones are left out. */
-  send_empty: z.boolean().optional(),
   params: z.record(z.string(), paramSchema).optional(),
   extra_steps: z.array(extraStepSchema).optional(),
   /** The param a clone made by this binding is reused by; the model's own call is then a clone. */
@@ -132,7 +123,7 @@ const bindingSchema = z.strictObject({
     z.strictObject({ values: z.array(choice).min(1), equivalent: z.string().min(1) }),
     z.strictObject({ all_values: z.string().min(1) }),
   ])).optional(),
-  /** Where a fal result puts its output files, as a dotted path. */
+  /** Where a WaveSpeed result of objects puts its output files, as a dotted path. */
   output_field: z.string().min(1).optional(),
   /**
    * Which of OpenRouter's generation APIs serves the model: `video` is a job asked about until it completes; `image`,
@@ -434,9 +425,6 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
   if (!parsed.success) throw new ProviderConfigError(parsed.error.issues.map((issue) => issueLine(input, issue.path, issue.message)));
   const raw = parsed.data;
   const problems: string[] = [];
-  for (const [name, decl] of Object.entries(raw.upstreams)) {
-    if (decl.kind === "fal" && decl.billing_url === undefined) problems.push(`upstream "${name}": a fal upstream needs billing_url, the platform API its costs are read from`);
-  }
   const models: Record<string, MediaBinding[]> = {};
   const rejects: Record<string, Reject[]> = {};
   for (const [model, { rejects: vendor, upstreams }] of Object.entries(raw.media.models)) {
@@ -462,8 +450,7 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
           else if (step.kind === "speak" && binding.reused_by === undefined) problems.push(`${model}: the binding to "${upstream}" has a speak step with no voice call of its own to follow (it needs reused_by)`);
         }
       }
-      if (kind === "fal" && binding.output_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no output_field, which a fal binding needs`);
-      if (kind !== undefined && kind !== "fal" && kind !== "wavespeed" && binding.output_field !== undefined) problems.push(`${model}: the binding to "${upstream}" has an output_field, which only a fal or WaveSpeed binding reads`);
+      if (kind !== undefined && kind !== "wavespeed" && binding.output_field !== undefined) problems.push(`${model}: the binding to "${upstream}" has an output_field, which only a WaveSpeed binding reads`);
       if (kind === "openrouter" && binding.api === undefined) problems.push(`${model}: the binding to "${upstream}" has no api, which an OpenRouter binding needs`);
       if (kind !== undefined && kind !== "openrouter" && binding.api !== undefined) problems.push(`${model}: the binding to "${upstream}" has an api, which only an OpenRouter binding reads`);
       if (kind === "openrouter" && binding.api === "music" && binding.prompt_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no prompt_field, which an OpenRouter music binding sends as its message`);

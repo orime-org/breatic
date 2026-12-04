@@ -8,21 +8,20 @@ const pricing = { kind: "formula", base_price: 100000, formula: "", discount_rat
 
 const upstreams = {
   wavespeed: { kind: "wavespeed", base_url: "https://api.wavespeed.ai/api/v3", key_env: "WAVESPEED_API_KEY" },
-  fal: { kind: "fal", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_API_KEY" },
-  sandbase: { kind: "sandbase", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY" },
+  // A reseller of a kind that is not WaveSpeed's, standing in for any such upstream.
+  reseller: { kind: "openrouter", base_url: "https://reseller.example/v1", key_env: "RESELLER_API_KEY" },
   openrouter: { kind: "openrouter", base_url: "https://openrouter.ai/api/v1", key_env: "OPENROUTER_API_KEY" },
 };
 
 /**
- * A binding of the test model.
+ * A binding of the test model; one to the reseller carries the api its kind needs.
  * @param upstream - The upstream.
  * @param weight - Its weight.
  * @param extra - Fields to add.
  * @returns The binding.
  */
 function bind(upstream: string, weight: number, extra: Record<string, unknown> = {}): MediaBinding {
-  const output = upstream === "fal" ? { output_field: "video" } : {};
-  return { upstream, weight, model_id: `${upstream}/m`, pricing, ...output, ...extra };
+  return { upstream, weight, model_id: `${upstream}/m`, pricing, ...(upstream === "reseller" ? { api: "video" } : {}), ...extra };
 }
 
 /**
@@ -59,29 +58,24 @@ function catalogProblems(bindings: MediaBinding[], params: CatalogShape["models"
 }
 
 describe("reseller bindings load", () => {
-  it("loads fal and SandBase bindings that use fixed, drops, supported, as, item_fields and dotted fields", () => {
+  it("loads reseller bindings that use fixed, drops, supported, as, item_fields and dotted fields", () => {
     expect(loadProblems([
       bind("wavespeed", 1, { params: { duration: { field: "duration" } } }),
-      bind("fal", 2, {
+      bind("reseller", 2, {
         fixed: { task: "extension" },
         params: {
           duration: { field: "duration", as: "string", supported: [5, 10] },
           voice: { field: "voice_setting.voice_id" },
           shots: { field: "multi_prompt", item_fields: { prompt: { field: "prompt" } } },
         },
-        drops: { seed: { all_values: "fal derives its own seed; results differ only by sampling" }, web: [false] },
+        drops: { seed: { all_values: "the reseller derives its own seed; results differ only by sampling" }, web: [false] },
       }),
-      bind("sandbase", 3, { fixed: { mode: "async" }, params: { duration: { field: "duration" } } }),
+      bind("openrouter", 3, { api: "video", fixed: { "provider.only": ["vendor"] }, params: { duration: { field: "duration" } } }),
     ])).toEqual([]);
   });
 
-  it("refuses a fal binding without output_field, naming model and upstream", () => {
-    const { output_field: _omitted, ...withoutOutput } = bind("fal", 2);
-    expect(loadProblems([withoutOutput as MediaBinding])).toEqual([expect.stringMatching(/m.*fal.*output_field/)]);
-  });
-
-  it("refuses output_field on a binding to an upstream that is not fal", () => {
-    expect(loadProblems([bind("sandbase", 3, { output_field: "video" })])).toEqual([expect.stringMatching(/m.*sandbase.*output_field/)]);
+  it("refuses output_field on a binding to an upstream that is not WaveSpeed", () => {
+    expect(loadProblems([bind("openrouter", 4, { api: "video", output_field: "video" })])).toEqual([expect.stringMatching(/m.*openrouter.*output_field/)]);
   });
 
   it("loads an OpenRouter binding of each api, a music one with the prompt_field its message is written from", () => {
@@ -95,16 +89,16 @@ describe("reseller bindings load", () => {
   });
 
   it("refuses api on a binding to an upstream that is not OpenRouter", () => {
-    expect(loadProblems([bind("sandbase", 3, { api: "image" })])).toEqual([expect.stringMatching(/m.*sandbase.*an api/)]);
+    expect(loadProblems([bind("wavespeed", 1, { api: "image" })])).toEqual([expect.stringMatching(/m.*wavespeed.*an api/)]);
   });
 
   it("refuses a fixed field that a param or the prompt also writes, or that is a prefix of a dotted param field", () => {
-    expect(loadProblems([bind("fal", 2, { fixed: { duration: "5" }, params: { duration: { field: "duration" } } })])).toEqual([
-      expect.stringMatching(/m.*fal.*duration/),
+    expect(loadProblems([bind("reseller", 2, { fixed: { duration: "5" }, params: { duration: { field: "duration" } } })])).toEqual([
+      expect.stringMatching(/m.*reseller.*duration/),
     ]);
-    expect(loadProblems([bind("fal", 2, { fixed: { prompt: "x" }, prompt_field: "prompt" })])).toEqual([expect.stringMatching(/m.*fal.*prompt/)]);
-    expect(loadProblems([bind("fal", 2, { fixed: { voice_setting: { speed: 1 } }, params: { voice: { field: "voice_setting.voice_id" } } })])).toEqual([
-      expect.stringMatching(/m.*fal.*voice_setting/),
+    expect(loadProblems([bind("reseller", 2, { fixed: { prompt: "x" }, prompt_field: "prompt" })])).toEqual([expect.stringMatching(/m.*reseller.*prompt/)]);
+    expect(loadProblems([bind("reseller", 2, { fixed: { voice_setting: { speed: 1 } }, params: { voice: { field: "voice_setting.voice_id" } } })])).toEqual([
+      expect.stringMatching(/m.*reseller.*voice_setting/),
     ]);
   });
 
@@ -114,24 +108,24 @@ describe("reseller bindings load", () => {
 
   it("refuses a pricing formula that reads a dotted field", () => {
     const formula = '{"total_price": base_price * voice_setting.speed}';
-    expect(loadProblems([bind("fal", 2, { params: { speed: { field: "voice_setting.speed" } }, pricing: { ...pricing, formula } })])).toEqual([
-      expect.stringMatching(/m.*fal.*voice_setting\.speed/),
+    expect(loadProblems([bind("reseller", 2, { params: { speed: { field: "voice_setting.speed" } }, pricing: { ...pricing, formula } })])).toEqual([
+      expect.stringMatching(/m.*reseller.*voice_setting\.speed/),
     ]);
   });
 
   it("refuses an unknown as and a drops entry of the wrong shape", () => {
-    expect(loadProblems([bind("fal", 2, { params: { d: { field: "d", as: "boolean" } } })])).toHaveLength(1);
-    expect(loadProblems([bind("fal", 2, { drops: { seed: { all_values: "" } } })])).toHaveLength(1);
+    expect(loadProblems([bind("reseller", 2, { params: { d: { field: "d", as: "boolean" } } })])).toHaveLength(1);
+    expect(loadProblems([bind("reseller", 2, { drops: { seed: { all_values: "" } } })])).toHaveLength(1);
   });
 
   it("refuses a reseller drops wildcard on a param the WaveSpeed binding sends, naming model, upstream and param", () => {
     expect(loadProblems([
       bind("wavespeed", 1, { params: { seed: { field: "seed" } } }),
-      bind("fal", 2, { drops: { seed: "*" } }),
-    ])).toEqual([expect.stringMatching(/m.*fal.*seed/)]);
+      bind("reseller", 2, { drops: { seed: "*" } }),
+    ])).toEqual([expect.stringMatching(/m.*reseller.*seed/)]);
     expect(loadProblems([
       bind("wavespeed", 1, { drops: { seed: "*" } }),
-      bind("fal", 2, { drops: { seed: "*" } }),
+      bind("reseller", 2, { drops: { seed: "*" } }),
     ])).toEqual([]);
   });
 
@@ -139,11 +133,11 @@ describe("reseller bindings load", () => {
     const rig = { kind: "rig", endpoint: "tripo3d/rig", at: "after", for_param: "rig_skeleton", optional: true, pricing };
     expect(loadProblems([
       bind("wavespeed", 1, { drops: { rig_skeleton: "*" }, extra_steps: [rig] }),
-      bind("fal", 2, { drops: { rig_skeleton: "*" } }),
-    ])).toEqual([expect.stringMatching(/m.*fal.*rig_skeleton/)]);
+      bind("reseller", 2, { drops: { rig_skeleton: "*" } }),
+    ])).toEqual([expect.stringMatching(/m.*reseller.*rig_skeleton/)]);
     expect(loadProblems([
       bind("wavespeed", 1, { drops: { rig_skeleton: "*" }, extra_steps: [rig] }),
-      bind("fal", 2, { drops: { rig_skeleton: [false] } }),
+      bind("reseller", 2, { drops: { rig_skeleton: [false] } }),
     ])).toEqual([]);
   });
 });
@@ -163,19 +157,19 @@ describe("reseller bindings against the catalog", () => {
   };
 
   it("passes a binding that puts every catalog param in params or drops and maps voices", () => {
-    expect(catalogProblems([bind("fal", 2, everything)], params)).toEqual([]);
+    expect(catalogProblems([bind("reseller", 2, everything)], params)).toEqual([]);
   });
 
   it("reports a catalog param a binding neither binds nor drops, and one it both binds and drops", () => {
-    const missing = catalogProblems([bind("fal", 2, { ...everything, drops: { web: [false] } })], params);
-    expect(missing).toEqual([expect.stringMatching(/m.*fal.*seed/)]);
-    const both = catalogProblems([bind("fal", 2, { ...everything, drops: { ...everything.drops, duration: [5] } })], params);
+    const missing = catalogProblems([bind("reseller", 2, { ...everything, drops: { web: [false] } })], params);
+    expect(missing).toEqual([expect.stringMatching(/m.*reseller.*seed/)]);
+    const both = catalogProblems([bind("reseller", 2, { ...everything, drops: { ...everything.drops, duration: [5] } })], params);
     // Every problem of the drop is named in one load: both bound and dropped, and a bare list of a real value.
-    expect(both).toEqual([expect.stringMatching(/m.*fal.*both binds and drops.*duration/), expect.stringMatching(/m.*fal.*drops "duration".*equivalent/)]);
+    expect(both).toEqual([expect.stringMatching(/m.*reseller.*both binds and drops.*duration/), expect.stringMatching(/m.*reseller.*drops "duration".*equivalent/)]);
   });
 
   it("reports supported or drops values the param does not offer", () => {
-    const found = catalogProblems([bind("fal", 2, {
+    const found = catalogProblems([bind("reseller", 2, {
       ...everything,
       params: { ...everything.params, duration: { field: "duration", supported: [5, 20] } },
       drops: { web: ["maybe"], seed: { all_values: "sampling only" } },
@@ -187,7 +181,7 @@ describe("reseller bindings against the catalog", () => {
   });
 
   it("reports item_fields on a param that is not a list of items, and a sub-field the catalog item does not have", () => {
-    const found = catalogProblems([bind("fal", 2, {
+    const found = catalogProblems([bind("reseller", 2, {
       ...everything,
       params: {
         ...everything.params,
@@ -203,17 +197,19 @@ describe("reseller bindings against the catalog", () => {
   it("reports a reseller binding of a voices param without a voice_map, and leaves the WaveSpeed binding alone", () => {
     const found = catalogProblems([
       bind("wavespeed", 1, { ...everything, voice_map: undefined }),
-      bind("fal", 2, { ...everything, voice_map: undefined }),
+      bind("reseller", 2, { ...everything, voice_map: undefined }),
     ], params);
-    expect(found).toEqual([expect.stringMatching(/m.*fal.*voice_id/)]);
+    expect(found).toEqual([expect.stringMatching(/m.*reseller.*voice_id/)]);
   });
 });
 
 describe("extra steps against the upstream's adapter", () => {
   it("refuses an extra step kind the upstream's adapter does not speak, naming model, upstream and kind", () => {
     const step = (kind: string, at = "before"): Record<string, unknown> => ({ extra_steps: [{ kind, endpoint: "e", at, for_param: "p" }] });
-    expect(loadProblems([bind("fal", 2, step("rig", "after"))])).toEqual([expect.stringMatching(/m.*fal.*rig/)]);
-    expect(loadProblems([bind("sandbase", 3, step("upload_reference"))])).toEqual([expect.stringMatching(/m.*sandbase.*upload_reference/)]);
-    expect(loadProblems([bind("fal", 2, step("upload_reference")), bind("wavespeed", 1, step("rig", "after")), bind("sandbase", 3, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
+    expect(loadProblems([bind("openrouter", 4, { api: "video", ...step("rig", "after") })])).toEqual([expect.stringMatching(/m.*openrouter.*rig/)]);
+    expect(loadProblems([bind("openrouter", 4, { api: "video", ...step("upload_reference") })])).toEqual([expect.stringMatching(/m.*openrouter.*upload_reference/)]);
+    expect(loadProblems([bind("wavespeed", 1, step("upload_reference"))])).toEqual([]);
+    expect(loadProblems([bind("wavespeed", 1, { reused_by: "p", extra_steps: [{ kind: "speak", endpoint: "e", at: "after" }] })])).toEqual([]);
+    expect(loadProblems([bind("wavespeed", 1, step("rig", "after"))])).toEqual([]);
   });
 });

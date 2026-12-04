@@ -18,7 +18,7 @@ const BINDINGS = [
   "models:",
   "  m:",
   "    upstreams:",
-  "      - upstream: fal",
+  "      - upstream: reseller",
   "        params:",
   "          images:",
   "            field: input.image_urls",
@@ -55,7 +55,7 @@ describe("no-upstream-field-in-catalog", () => {
 
   it("passes a name reviewed as ours that a binding happens to send another param as", () => {
     const context = fakeContext({
-      "config/provider/media/video.yaml": ["models:", "  w:", "    upstreams:", "      - upstream: fal", "        params:", "          generate_audio:", "            field: audio"].join("\n"),
+      "config/provider/media/video.yaml": ["models:", "  w:", "    upstreams:", "      - upstream: reseller", "        params:", "          generate_audio:", "            field: audio"].join("\n"),
       "config/models/video/models.yaml": catalog("audio"),
     });
     expect(noUpstreamFieldInCatalog.run(context)).toEqual([]);

@@ -120,6 +120,11 @@ function failureMessage(reason: Error, displayName: string): string {
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
   if (reason instanceof UpstreamTaskFailed) return redactText(`${reason.upstream} task failed: ${reason.upstreamError}`);
+  if (reason instanceof ToolNotOffered) return encodeTaskFailure("tool_not_offered");
+  // The run ended because its upstream is no longer offered here (inner#2312): running it again picks another. Only the
+  // last reason ended it; a withdrawn upstream the run moved off earlier stays before it in the list.
+  const last = reason instanceof NoUpstreamAvailable ? reason.reasons.at(-1) : undefined;
+  if (last?.kind === "not_offered") return encodeTaskFailure("upstream_not_offered", { model: displayName, upstream: last.upstream });
   if (reason instanceof NoUpstreamAvailable && reason.reasons.length > 0 && reason.reasons.every((r) => r.kind === "missing_key")) {
     const envVars = reason.reasons.map((r) => (r.kind === "missing_key" ? r.envVar : ""));
     return encodeTaskFailure("model_not_configured", { model: displayName, envVars });
@@ -143,6 +148,18 @@ function failureMessage(reason: Error, displayName: string): string {
  */
 export function keyFailureStored(keyFailure: NonNullable<ReturnType<typeof accountKeyFailureIn>>, about: Parameters<typeof encodeTaskFailure>[1] = {}): string {
   return encodeTaskFailure(keyFailure.kind, { ...about, upstream: keyFailure.upstream, keyReason: keyFailure.reason });
+}
+
+/** A mini-tool run queued for a tool the registry no longer holds (inner#2312). */
+export class ToolNotOffered extends Error {
+  /**
+   * Name the tool.
+   * @param toolId - The tool's registry id.
+   */
+  constructor(readonly toolId: string) {
+    super(`mini-tool ${toolId} is no longer offered`);
+    this.name = "ToolNotOffered";
+  }
 }
 
 /** A run provider answered failed: an upstream refused or failed it, or no upstream can take it. */

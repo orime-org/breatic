@@ -23,7 +23,7 @@ vi.mock("@breatic/domain", async () => ({
 
 import { billedCredits, costWaitOf, holdUntil, lookUp, nextLookupAt, openWait, pricedCosts } from "@worker/handlers/cost-wait.js";
 
-const LOOKUP = { upstream: "fal", predictionId: "p-1" };
+const LOOKUP = { upstream: "wavespeed", predictionId: "p-1" };
 const PENDING: Cost = { state: "pending", lookup: LOOKUP };
 const NOW = 1_000_000;
 
@@ -47,22 +47,22 @@ describe("pricedCosts", () => {
 
 describe("the wait", () => {
   it("looks up after the first delay, then after twice the last, ending after the configured lookups", () => {
-    const wait = openWait(12.5, "fal", NOW);
+    const wait = openWait(12.5, "wavespeed", NOW);
 
-    expect(wait).toEqual({ credits: 12.5, attempts: 0, servedBy: "fal", windowEndsAt: NOW + 7_000 });
+    expect(wait).toEqual({ credits: 12.5, attempts: 0, servedBy: "wavespeed", windowEndsAt: NOW + 7_000 });
     expect(nextLookupAt(wait, NOW)).toBe(NOW + 1_000);
     expect(nextLookupAt({ ...wait, attempts: 2 }, NOW)).toBe(NOW + 4_000);
   });
 
   it("holds the credits past the window by the longest interval, and past now when the window is over", () => {
-    const wait = openWait(0, "fal", NOW);
+    const wait = openWait(0, "wavespeed", NOW);
 
     expect(holdUntil(wait, NOW)).toEqual(new Date(NOW + 7_000 + 4_000));
     expect(holdUntil(wait, NOW + 60_000)).toEqual(new Date(NOW + 60_000 + 4_000));
   });
 
   it("reads back what the completion wrote, and nothing from a result that is not waiting", () => {
-    const wait = openWait(1, "fal", NOW);
+    const wait = openWait(1, "wavespeed", NOW);
 
     expect(costWaitOf({ outputs: [], costWait: wait, pendingCosts: [{ lookup: LOOKUP }] })).toEqual({ wait, pending: [{ lookup: LOOKUP }] });
     expect(costWaitOf({ outputs: [] })).toBeNull();
@@ -73,7 +73,7 @@ describe("the wait", () => {
 describe("lookUp", () => {
   it("asks only about the costs not yet answered, and tells the upstream when it is the last time", async () => {
     h.lookup.mockResolvedValue({ state: "known", usd: 0.2, source: "billing" });
-    const answered = { lookup: { upstream: "fal", predictionId: "p-0" }, cost: { state: "known", usd: 0.1, source: "billing" } as Cost };
+    const answered = { lookup: { upstream: "wavespeed", predictionId: "p-0" }, cost: { state: "known", usd: 0.1, source: "billing" } as Cost };
 
     const found = await lookUp([answered, { lookup: LOOKUP }], true);
 
@@ -92,11 +92,11 @@ describe("lookUp", () => {
 
 describe("billedCredits", () => {
   it("adds what the lookups found to what was known, counting one never answered as nothing, saying so", () => {
-    const wait = openWait(10, "fal", NOW);
+    const wait = openWait(10, "wavespeed", NOW);
     const credits = billedCredits("task-1", wait, [
       { lookup: LOOKUP, cost: { state: "known", usd: 0.05, source: "billing" } },
-      { lookup: { upstream: "fal", predictionId: "p-2" }, cost: PENDING },
-      { lookup: { upstream: "fal", predictionId: "p-3" }, cost: { state: "missing", reason: "gone" } },
+      { lookup: { upstream: "wavespeed", predictionId: "p-2" }, cost: PENDING },
+      { lookup: { upstream: "wavespeed", predictionId: "p-3" }, cost: { state: "missing", reason: "gone" } },
     ]);
 
     expect(credits).toBe(15);

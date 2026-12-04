@@ -198,7 +198,7 @@ const LANES: Lane[] = [
     name: "a model generation",
     job: () => jobOf({}),
     costs: (credits) =>
-      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "fal" }),
+      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "reseller" }),
   },
   {
     name: "a reading",
@@ -325,12 +325,12 @@ describe("who a charge names", () => {
     h.runModelTask.mockResolvedValue({
       outputs: [{ kind: "url", url: "https://cdn/out.png" }],
       costs: [{ state: "known", usd: 1, source: "billing" }, { state: "known", usd: 0.5, source: "reported" }, { state: "missing", reason: "no billing" }],
-      servedBy: "sandbase",
+      servedBy: "wavespeed",
     });
 
     await runTask(jobOf({}), "lock-token");
 
-    expect(chargeArg()).toEqual(expect.objectContaining({ provider: "sandbase", amount: 1.5, model: "nano-banana-2" }));
+    expect(chargeArg()).toEqual(expect.objectContaining({ provider: "wavespeed", amount: 1.5, model: "nano-banana-2" }));
     expect(h.warn).toHaveBeenCalledWith({ taskId: "task-1", reason: "no billing" }, "cost_unavailable");
   });
 
@@ -387,7 +387,7 @@ describe("accepting registered media after the vendor has returned", () => {
       row.result = { ...rest, runDone, outputGrants };
       return true;
     });
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "fal" });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "reseller" });
     h.recordProviderResult.mockImplementation(async (_taskId: string, url: string) => {
       await Promise.resolve();
       row.providerResultUrl = url;

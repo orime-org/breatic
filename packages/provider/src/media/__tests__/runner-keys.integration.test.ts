@@ -17,50 +17,46 @@ import { accepted, billing, fakeUpstream, result, type FakeUpstream, type Reply 
 // account's key is told apart from every other failure without moving to another upstream or to the deployment's key.
 
 const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
-const DEPLOYMENT = { WAVESPEED_API_KEY: "dep-ws", FAL_API_KEY: "dep-fal", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" };
+const DEPLOYMENT = { WAVESPEED_API_KEY: "dep-ws", OPENROUTER_API_KEY: "dep-or" };
 let ws: FakeUpstream;
-let fal: FakeUpstream;
-let sb: FakeUpstream;
 let or: FakeUpstream;
 const vocalUrl = "https://cdn.example/vocal.mp3";
 
 beforeEach(async () => {
-  [ws, fal, sb, or] = await Promise.all([fakeUpstream(), fakeUpstream(), fakeUpstream(), fakeUpstream()]);
+  [ws, or] = await Promise.all([fakeUpstream(), fakeUpstream()]);
 });
 
 afterEach(async () => {
-  await Promise.all([ws.close(), fal.close(), sb.close(), or.close()]);
+  await Promise.all([ws.close(), or.close()]);
 });
 
 /**
- * Model `m` on WaveSpeed (1), fal (2) and SandBase (3), and a song model on WaveSpeed whose vocal is cloned first.
+ * Model `m` on WaveSpeed (1) and OpenRouter (2), whose key also runs language models, and a song model on WaveSpeed
+ * whose vocal is cloned first.
  * @param urls - Where each upstream is reached, when not at its fake.
  * @returns The raw configuration.
  */
-function config(urls: Partial<Record<"wavespeed" | "fal" | "sandbase", string>> = {}): ProviderConfigInput {
+function config(urls: Partial<Record<"wavespeed" | "openrouter", string>> = {}): ProviderConfigInput {
   const media = (upstream: string, weight: number): MediaBinding => ({
     upstream,
     weight,
     model_id: "m",
     prompt_field: "prompt",
     params: { duration: { field: "duration" } },
-    ...(upstream === "fal" ? { output_field: "video" } : {}),
+    ...(upstream === "openrouter" ? { api: "video" as const } : {}),
     pricing,
   });
-  const falUrl = urls.fal ?? fal.url;
   return {
     upstreams: {
       wavespeed: { kind: "wavespeed", base_url: urls.wavespeed ?? ws.url, key_env: "WAVESPEED_API_KEY" },
-      fal: { kind: "fal", base_url: falUrl, billing_url: `${falUrl}/v1`, key_env: "FAL_API_KEY" },
-      sandbase: { kind: "sandbase", base_url: urls.sandbase ?? sb.url, key_env: "SANDBASE_API_KEY" },
-      openrouter: { kind: "openrouter", base_url: or.url, key_env: "OPENROUTER_API_KEY" },
+      openrouter: { kind: "openrouter", base_url: urls.openrouter ?? or.url, key_env: "OPENROUTER_API_KEY" },
     },
     llm: {
       routes: [{ prefix: "", upstreams: [{ upstream: "openrouter", weight: 0 }] }],
     },
     media: {
       models: {
-        m: { upstreams: [media("wavespeed", 1), media("fal", 2), media("sandbase", 3)] },
+        m: { upstreams: [media("wavespeed", 1), media("openrouter", 2)] },
         song: {
           upstreams: [
             {
@@ -133,22 +129,22 @@ const wavespeedServes = (): void =>
 describe("an account's key set on a media run", () => {
   it("makes only the upstreams the set has a key for candidates, sends with the account's key and reads no deployment key", async () => {
     const { runner, deploymentKeys } = started();
-    fal.answer(({ method }) => (method === "POST" ? { status: 200, body: { request_id: "f1", status_url: `${fal.url}/m/requests/f1/status`, response_url: `${fal.url}/m/requests/f1` } } : undefined));
-    const keys = accountKeys({ fal: "acct-fal" });
+    or.answer(({ method }) => (method === "POST" ? { status: 202, body: { id: "gen-vid-1", status: "pending" } } : undefined));
+    const keys = accountKeys({ openrouter: "acct-or" });
     const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, planOptions(keys) as never), "send");
     expectState(await runner.send(stored(planned.ticket), { ...live(), keys }), "running");
     // WaveSpeed comes first by weight and has the deployment's key, but the account has none for it.
     expect(ws.seen).toHaveLength(0);
-    expect(auths(fal)).toEqual(["Key acct-fal"]);
+    expect(auths(or)).toEqual(["Bearer acct-or"]);
     expect(deploymentKeys).not.toHaveBeenCalled();
   });
 
   it("fails with account_key_missing when the set has a key for none of the model's upstreams, never using the deployment's", async () => {
     const { runner, deploymentKeys } = started();
-    const outcome = await settled(runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, planOptions(accountKeys({ openrouter: "acct-or" })) as never));
+    const outcome = await settled(runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, planOptions(accountKeys({ deepseek: "acct-ds" })) as never));
     const failure = keyFailureOf("error" in outcome ? outcome.error : outcome.answer);
     expect(failure).toMatchObject({ kind: "account_key_missing" });
-    expect([...ws.seen, ...fal.seen, ...sb.seen]).toHaveLength(0);
+    expect([...ws.seen, ...or.seen]).toHaveLength(0);
     expect(deploymentKeys).not.toHaveBeenCalled();
   });
 
@@ -256,38 +252,22 @@ describe("every cost says who paid it", () => {
   });
 });
 
-describe("a fal key that cannot read billing (inner#1953)", () => {
-  it.each([
-    ["the account's", accountKeys({ fal: "acct-fal" }), "This key", "FAL_API_KEY"],
-    ["the deployment's", undefined, "FAL_API_KEY", "This key"],
-  ] as const)("names %s key in the missing cost's reason", async (_, keys, says, saysNot) => {
-    const { provider } = started();
-    fal.answer(({ path }) => (path === "/v1/models/billing-events" ? { status: 403, body: { detail: "forbidden" } } : undefined));
-    const cost = await provider.cost.lookup({ upstream: "fal", predictionId: "r7", ...(keys === undefined ? {} : { payer: "account" as const }) }, { lastAttempt: false, ...(keys === undefined ? {} : { keys }) });
-    expect(cost.state).toBe("missing");
-    expect((cost as { reason: string }).reason).toContain(says);
-    expect((cost as { reason: string }).reason).not.toContain(saysNot);
-  });
-});
-
 describe("a failure of an account's key (critical path)", () => {
-  type Upstream = "wavespeed" | "fal" | "sandbase";
-  const fakeOf = (u: Upstream): FakeUpstream => ({ wavespeed: ws, fal, sandbase: sb })[u];
-  const keyFor: Record<Upstream, string> = { wavespeed: "acct-ws", fal: "acct-fal", sandbase: "acct-sb" };
-  const authFor: Record<Upstream, string> = { wavespeed: "Bearer acct-ws", fal: "Key acct-fal", sandbase: "Bearer acct-sb" };
+  type Upstream = "wavespeed" | "openrouter";
+  const fakeOf = (u: Upstream): FakeUpstream => ({ wavespeed: ws, openrouter: or })[u];
+  const keyFor: Record<Upstream, string> = { wavespeed: "acct-ws", openrouter: "acct-or" };
+  const authFor: Record<Upstream, string> = { wavespeed: "Bearer acct-ws", openrouter: "Bearer acct-or" };
 
   const lasting: { name: string; upstream: Upstream; reply: Reply; reason: string }[] = [
-    { name: "fal's account lock", upstream: "fal", reply: { status: 403, body: { detail: "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." } }, reason: "no_balance" },
-    { name: "SandBase's plan refusal", upstream: "sandbase", reply: { status: 403, body: { error: "This model is not available to free users." } }, reason: "no_balance" },
-    { name: "SandBase's 402", upstream: "sandbase", reply: { status: 402, body: { error: "insufficient balance" } }, reason: "no_balance" },
+    // openrouter.ai/docs/api-reference/errors: a 403 naming the spent budget's limit_source, and a 402 out of credits.
+    { name: "OpenRouter's spent budget", upstream: "openrouter", reply: { status: 403, body: { error: { code: 403, message: "Key limit exceeded", metadata: { limit_source: "key" } } } }, reason: "no_balance" },
+    { name: "OpenRouter's 402", upstream: "openrouter", reply: { status: 402, body: { error: { code: 402, message: "Insufficient credits" } } }, reason: "no_balance" },
     { name: "WaveSpeed's 401", upstream: "wavespeed", reply: { status: 401, body: { code: 401, message: "Unauthorized" } }, reason: "invalid" },
     // wavespeed.ai/docs/error-codes: 1407 insufficient_credits, in the code/message envelope a refusal before a task carries.
     { name: "WaveSpeed's insufficient credits", upstream: "wavespeed", reply: { status: 400, body: { code: 1407, message: "insufficient credits" } }, reason: "no_balance" },
-    { name: "fal's 401", upstream: "fal", reply: { status: 401, body: { detail: "No user found for Key ID and Secret" } }, reason: "invalid" },
-    { name: "SandBase's 401", upstream: "sandbase", reply: { status: 401, body: { error: "invalid api key" } }, reason: "invalid" },
+    { name: "OpenRouter's 401", upstream: "openrouter", reply: { status: 401, body: { error: { code: 401, message: "No auth credentials found" } } }, reason: "invalid" },
     { name: "WaveSpeed's missing model", upstream: "wavespeed", reply: { status: 400, body: { code: 400, message: "Model not found." } }, reason: "model_not_found" },
-    { name: "fal's missing application", upstream: "fal", reply: { status: 404, body: { detail: 'Application "m" not found' } }, reason: "model_not_found" },
-    { name: "SandBase's missing model", upstream: "sandbase", reply: { status: 404, body: { error: "model not found: m" } }, reason: "model_not_found" },
+    { name: "OpenRouter's missing model", upstream: "openrouter", reply: { status: 404, body: { error: { code: 404, message: "No endpoints found for m" } } }, reason: "model_not_found" },
   ];
 
   it.each(lasting)("fails $name as account_key_failed/$reason on that upstream, trying no other upstream and no deployment key", async ({ upstream, reply, reason }) => {
@@ -298,7 +278,7 @@ describe("a failure of an account's key (critical path)", () => {
     const answer = await runner.send(stored(planned.ticket), { ...live(), keys });
     expect(keyFailureOf(answer)).toMatchObject({ kind: "account_key_failed", reason, upstream });
     expect(auths(fakeOf(upstream))).toEqual([authFor[upstream]]);
-    for (const other of (["wavespeed", "fal", "sandbase"] as const).filter((u) => u !== upstream)) expect(fakeOf(other).seen).toHaveLength(0);
+    for (const other of (["wavespeed", "openrouter"] as const).filter((u) => u !== upstream)) expect(fakeOf(other).seen).toHaveLength(0);
     expect(deploymentKeys).not.toHaveBeenCalled();
   });
 
@@ -334,13 +314,13 @@ describe("a failure of an account's key (critical path)", () => {
 
   it("keeps another 403 (a content refusal) a refused request, not a key failure", async () => {
     const { runner } = started();
-    fal.answer(({ method }) => (method === "POST" ? { status: 403, body: { detail: "Content policy violation" } } : undefined));
-    const keys = accountKeys({ fal: "acct-fal" });
+    or.answer(({ method }) => (method === "POST" ? { status: 403, body: { error: { code: 403, message: "Content policy violation" } } } : undefined));
+    const keys = accountKeys({ openrouter: "acct-or" });
     const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, planOptions(keys) as never), "send");
     const failed = expectState(await runner.send(stored(planned.ticket), { ...live(), keys }), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamRequestRejected);
     expect(keyFailureOf(failed)).toBeUndefined();
-    expect(auths(fal)).toEqual(["Key acct-fal"]);
+    expect(auths(or)).toEqual(["Bearer acct-or"]);
   });
 
   const passing: { name: string; reply: Reply; kind: string; reason?: string }[] = [
@@ -350,16 +330,16 @@ describe("a failure of an account's key (critical path)", () => {
 
   it.each(passing)("retries a $name on the same upstream and key, and on the caller's last try fails it as $kind", async ({ reply, kind, reason }) => {
     const { runner, deploymentKeys } = started();
-    fal.answer(({ method }) => (method === "POST" ? reply : undefined));
-    const keys = accountKeys({ fal: "acct-fal", wavespeed: "acct-ws" });
-    const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "upstream", upstream: "fal" }, planOptions(keys) as never), "send");
+    or.answer(({ method }) => (method === "POST" ? reply : undefined));
+    const keys = accountKeys({ openrouter: "acct-or", wavespeed: "acct-ws" });
+    const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "upstream", upstream: "openrouter" }, planOptions(keys) as never), "send");
     await expect(runner.send(stored(planned.ticket), { ...live(), keys })).rejects.toBeInstanceOf(SendNotAccepted);
     const last = await runner.send(stored(planned.ticket), { ...live(), keys, final: true });
-    expect(keyFailureOf(last)).toMatchObject({ kind, ...(reason === undefined ? {} : { reason }), upstream: "fal" });
-    // Both sends reached fal (its transport may retry a 429 itself), every one on the account's key.
-    expect(auths(fal).length).toBeGreaterThanOrEqual(2);
-    expect(new Set(auths(fal))).toEqual(new Set(["Key acct-fal"]));
-    expect([...ws.seen, ...sb.seen]).toHaveLength(0);
+    expect(keyFailureOf(last)).toMatchObject({ kind, ...(reason === undefined ? {} : { reason }), upstream: "openrouter" });
+    // Both sends reached OpenRouter (its transport may retry a 429 itself), every one on the account's key.
+    expect(auths(or).length).toBeGreaterThanOrEqual(2);
+    expect(new Set(auths(or))).toEqual(new Set(["Bearer acct-or"]));
+    expect(ws.seen).toHaveLength(0);
     expect(deploymentKeys).not.toHaveBeenCalled();
   });
 
@@ -367,24 +347,24 @@ describe("a failure of an account's key (critical path)", () => {
     const closed = await fakeUpstream();
     const url = closed.url;
     await closed.close();
-    const { runner, deploymentKeys } = started(config({ sandbase: url }));
-    const keys = accountKeys({ sandbase: "acct-sb" });
+    const { runner, deploymentKeys } = started(config({ openrouter: url }));
+    const keys = accountKeys({ openrouter: "acct-or" });
     const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, planOptions(keys) as never), "send");
     const outcome = await settled(runner.send(stored(planned.ticket), { ...live(), keys, final: true }));
-    expect(keyFailureOf("error" in outcome ? outcome.error : outcome.answer)).toMatchObject({ kind: "upstream_unavailable", upstream: "sandbase" });
-    expect([...ws.seen, ...fal.seen]).toHaveLength(0);
+    expect(keyFailureOf("error" in outcome ? outcome.error : outcome.answer)).toMatchObject({ kind: "upstream_unavailable", upstream: "openrouter" });
+    expect(ws.seen).toHaveLength(0);
     expect(deploymentKeys).not.toHaveBeenCalled();
   });
 
   it("does not move from one of the account's upstreams to another of them", async () => {
     const { runner } = started();
     ws.answer(({ method }) => (method === "POST" ? { status: 401, body: { code: 401, message: "Unauthorized" } } : undefined));
-    fal.answer(({ method }) => (method === "POST" ? { status: 200, body: { request_id: "f1", status_url: `${fal.url}/s`, response_url: `${fal.url}/r` } } : undefined));
-    const keys = accountKeys({ wavespeed: "acct-ws", fal: "acct-fal" });
+    or.answer(({ method }) => (method === "POST" ? { status: 202, body: { id: "gen-vid-1", status: "pending" } } : undefined));
+    const keys = accountKeys({ wavespeed: "acct-ws", openrouter: "acct-or" });
     const planned = expectState(await runner.plan("m", { prompt: "a fox", params: {} }, { mode: "default" }, planOptions(keys) as never), "send");
     const answer = await runner.send(stored(planned.ticket), { ...live(), keys });
     expect(keyFailureOf(answer)).toMatchObject({ kind: "account_key_failed", reason: "invalid", upstream: "wavespeed" });
-    expect(fal.seen).toHaveLength(0);
+    expect(or.seen).toHaveLength(0);
   });
 });
 

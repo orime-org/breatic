@@ -1093,6 +1093,13 @@
       "when": 1796215525877,
       "tag": "0155_credit_lot_invalidation",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796275898970,
+      "tag": "0156_drop_account_provider_keys_costs_readable",
+      "breakpoints": true
     }
   ]
 }

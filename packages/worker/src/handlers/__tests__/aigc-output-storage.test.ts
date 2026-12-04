@@ -561,11 +561,11 @@ async function messageFor(storageKey: string, outcome: "done" | "refused" = "don
 /** The keys of the grants opened so far, in the order they were opened. */
 const grantKeys = (): string[] => [...h.world.grants.keys()];
 
-/** What the vendor answers by default: one link, a known cost, served by fal. */
+/** What the vendor answers by default: one link, a known cost, served by the reseller. */
 const DONE = {
   outputs: [{ kind: "url", url: VENDOR_URL }],
   costs: [{ state: "known", usd: 2, source: "billing" }],
-  servedBy: "fal",
+  servedBy: "reseller",
   passedOverCosts: [],
 };
 
@@ -643,7 +643,7 @@ describe("after the vendor answered done", () => {
     h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
     h.runModelTask.mockResolvedValue({
       ...DONE,
-      costs: [{ state: "known", usd: 2, source: "billing", payer: "account" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-77" } }],
+      costs: [{ state: "known", usd: 2, source: "billing", payer: "account" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-77" } }],
       passedOverCosts: [{ state: "known", usd: 0.25, source: "billing" }],
       notice: "rig_failed",
     });
@@ -652,7 +652,7 @@ describe("after the vendor answered done", () => {
 
     const runDone = h.world.row.result?.runDone as Record<string, unknown> | undefined;
     expect(runDone).toBeDefined();
-    expect(runDone).toMatchObject({ servedBy: "fal", notice: "rig_failed", model: "nano-banana-2" });
+    expect(runDone).toMatchObject({ servedBy: "reseller", notice: "rig_failed", model: "nano-banana-2" });
     const written = JSON.stringify(runDone);
     // The costs, the cost given up, the lookup still pending, the account's key row and each output's link.
     expect(written).toContain("p-77");
@@ -670,7 +670,7 @@ describe("after the vendor answered done", () => {
 
   it("keeps only a marker for an output answered as inline bytes in the fact, never the bytes", async () => {
     const bytes = new TextEncoder().encode("INLINE-PIXELS-0123456789");
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "wavespeed" });
 
     await pickup();
 
@@ -755,7 +755,7 @@ describe("handing each output to storage", () => {
 
   it("writes inline bytes into the grant through the ingest upload and finishes them in an up_ instance that wakes this job", async () => {
     const bytes = new TextEncoder().encode("inline-png-bytes");
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "wavespeed" });
 
     const result = await pickup();
 
@@ -802,7 +802,7 @@ describe("handing each output to storage", () => {
 
   it("voids the grant and fails the task with no charge when the inline bytes cannot be handed over", async () => {
     ingest.parts = "unavailable";
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
 
     const result = await pickup();
 
@@ -846,11 +846,11 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.row.billedCredits).toBe(0);
     expect(h.world.requests).toEqual([]);
     expect(h.createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: "task:task-1", feature: "canvas_generation", keyId: "55555555-5555-4555-8555-555555555555" }));
-    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "fal" }));
+    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "reseller" }));
   });
 
   it("waits on a cost the vendor has not billed yet once every output is registered, instead of billing", async () => {
-    h.runModelTask.mockResolvedValue({ ...DONE, costs: [{ state: "known", usd: 0.5, source: "reported" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-1" } }] });
+    h.runModelTask.mockResolvedValue({ ...DONE, costs: [{ state: "known", usd: 0.5, source: "reported" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-1" } }] });
     await pickup();
     await messageFor(grantKeys()[0]!);
 
@@ -974,7 +974,7 @@ describe("each pickup after the outputs were handed over", () => {
 
   it("voids an inline output's grant and fails the task when its up_ was never created, the bytes having been lost with the process", async () => {
     ingest.open = "hang";
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
     // The first pickup's process stops while it opens the upload: it never comes back.
     void pickup();
     await vi.waitFor(() => expect(ingest.asked.some((a) => a.path === "/uploads")).toBe(true));
@@ -995,7 +995,7 @@ describe("each pickup after the outputs were handed over", () => {
   it("opens the grants a crash left unopened after the fact was written, then hands the output to storage", async () => {
     // A row the previous release wrote: it wrote the vendor-returned fact first, and its process stopped before it
     // opened the grants (inner#2287 keeps this path for rows written before it).
-    const runDone: RunDone = { outputs: [{ url: VENDOR_URL }], model: "nano-banana-2", servedBy: "fal", credits: 2, pending: [], passedOverCosts: [] };
+    const runDone: RunDone = { outputs: [{ url: VENDOR_URL }], model: "nano-banana-2", servedBy: "reseller", credits: 2, pending: [], passedOverCosts: [] };
     h.world.row.result = { runDone };
 
     const result = await pickup();
@@ -1092,7 +1092,7 @@ describe("settling a handover a pickup left", () => {
   });
 
   it("answers bytesLost for an inline output whose instance is missing, creating nothing", async () => {
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
     await pickup();
     const grants = h.world.row.result?.outputGrants as OutputGrant[];
     ingest.created.clear();

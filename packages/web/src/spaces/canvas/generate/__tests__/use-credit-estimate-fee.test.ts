@@ -24,11 +24,11 @@ const rule = (upstream: string, basePrice: number): Record<string, unknown> => (
   steps: [],
 });
 
-// fal is cheaper before its fee (0.10 against 0.15) and dearer after it (0.16).
+// OpenRouter is cheaper before its fee (0.10 against 0.15) and dearer after it (0.16).
 const AVAILABILITY = {
   upstreams: [
     { upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' },
-    { upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_KEY', fee: 0.6 },
+    { upstream: 'openrouter', weight: 2, configured: true, envVar: 'OPENROUTER_API_KEY', fee: 0.6 },
   ],
 };
 
@@ -44,7 +44,7 @@ const WIRE_ENTRY = {
   takes_prompt: true,
   params: {},
   availability: AVAILABILITY,
-  pricing_rules: { model: 'flux', upstreams: [rule('wavespeed', 150_000), rule('fal', 100_000)] },
+  pricing_rules: { model: 'flux', upstreams: [rule('wavespeed', 150_000), rule('openrouter', 100_000)] },
 };
 
 const catalog = sanitizeModelCatalog({ image: [WIRE_ENTRY], video: [], audio: [], tts: [], three_d: [], total: 1, credit_multiplier: 1 });
@@ -57,7 +57,7 @@ describe('the top-up fee in the panels\' estimate', () => {
 
   it.each<[string, RunRoute, number]>([
     ['the default route, which takes the cheapest after the fee', { mode: 'default' }, 15],
-    ['the route naming the upstream with the fee', { mode: 'upstream', upstream: 'fal' }, 16],
+    ['the route naming the upstream with the fee', { mode: 'upstream', upstream: 'openrouter' }, 16],
   ])('answers on %s what provider answers on the availability the server sent', async (_name, route, credits) => {
     const input = { params: {}, prompt: 'a fox' };
     const server = creditEstimateOf(await estimateCost(parsePricingRules(WIRE_ENTRY.pricing_rules), AVAILABILITY, prepareRunParams(MODEL, input), route), 1);

@@ -186,8 +186,6 @@ interface Step {
   param?: string;
   status: "pending" | "submitted" | "done" | "failed";
   predictionId?: string;
-  /** What the adapter needs to ask about the prediction again. */
-  handle?: Record<string, string>;
   output?: StepOutput;
   /** What the step cost, rated when its answer said so; a step that carries it is never asked about by billing. */
   cost?: Cost;
@@ -397,15 +395,17 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   const adapterFor = (upstream: string): MediaAdapter => adapterOf(config.upstreams[upstream]!.kind);
 
   /**
-   * A model's binding to one upstream.
+   * A model's binding to the upstream its ticket is on.
    * @param ticket - The ticket.
-   * @param upstream - The upstream; the ticket's own when omitted.
    * @returns The binding.
    * @throws {Error} When the model is not bound there.
    */
-  const bindingOf = (ticket: Pick<Ticket, "model" | "upstream">, upstream = ticket.upstream): MediaBinding => {
-    const binding = config.models[ticket.model]?.find((b) => b.upstream === upstream);
-    if (binding === undefined) throw new Error(`${ticket.model} is not bound to ${upstream}`);
+  const bindingOf = (ticket: Pick<Ticket, "model" | "upstream">): MediaBinding => {
+    const binding = config.models[ticket.model]?.find((b) => b.upstream === ticket.upstream);
+    // Every entry reads a ticket through withdrawn(), which moves it off or ends it on an upstream that no longer runs
+    // its model, and route() orders only bound upstreams, so no input reaches this.
+    /* v8 ignore next -- @preserve */
+    if (binding === undefined) throw new Error(`${ticket.model} is not bound to ${ticket.upstream}`);
     return binding;
   };
 
@@ -568,7 +568,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   const outputOf = (ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined): StepOutput => {
     const billedAs = prediction === undefined ? {} : { prediction };
     if (step.kind === "generate") {
-      // A fal answer is read at its output_field by its adapter; a WaveSpeed answer of objects names it in each output.
+      // A WaveSpeed answer of objects names the file at the binding's output_field in each output.
       const field = bindingOf(ticket).output_field;
       const read = field !== undefined && outputs.every((o) => typeof o === "object" && o !== null) ? outputs.map((o) => outputField([o], field)) : outputs;
       return { urls: outputUrls(read), ...billedAs };
@@ -787,21 +787,22 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param planOptions - The task's source keys, live clones and known clip lengths (by our param name).
    * @param keys - The key set the media steps run on.
    * @returns The plan.
-   * @throws {NoUpstreamAvailable} When no upstream of the route is configured and able to take the run.
-   * @throws {UpstreamRequestRejected} When the route names an upstream the model is not bound to.
+   * @throws {NoUpstreamAvailable} When the route names an upstream that does not run the model (not_offered), or no
+   *   upstream of the route is configured and able to take the run.
    * @throws {AccountKeyFailure} When an account's set holds a key for none of the model's upstreams.
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
   const route = async (model: string, input: MediaInput, chosen: Route, planOptions: PlanOptions, keys: KeySet): Promise<RoutePlan> => {
+    if (chosen.mode === "upstream" && !bound(model, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
     const rules = provider.pricingRules(model);
     const { durations } = planOptions;
     // A source sent without a known length is priced as a lower bound, and ranks after every known price.
     const durationsMissing = Object.keys(input.params).filter((p) => isPresent(input.params[p]) && durations[p] === undefined);
     // The live clones leave out each call an upstream holds, as planSteps does.
     const run = { params: input.params, prompt: input.prompt, durations, placeholders: [], durationsMissing, known: { sourceKeys: planOptions.sourceKeys, clones: planOptions.clones } };
-    const bound = candidatesOf(config, model, keys);
-    assertAccountReaches(model, keys, bound);
-    const candidates = await Promise.all(bound.map(async (c): Promise<Candidate> => {
+    const reachable = candidatesOf(config, model, keys);
+    assertAccountReaches(model, keys, reachable);
+    const candidates = await Promise.all(reachable.map(async (c): Promise<Candidate> => {
       const read = await assess(rules, c.upstream, run);
       // The rules come from the same configuration as the candidates, so every candidate has one; undefined is for the type.
       /* v8 ignore next -- @preserve */
@@ -833,7 +834,6 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param chosen - The caller's mode.
    * @param planOptions - The task's key, source keys, clones and known clip lengths.
    * @returns The ticket on the first upstream of the order and its warnings, or the answer.
-   * @throws {UpstreamRequestRejected} When the route names an upstream the model is not bound to.
    * @throws {AccountKeyFailure} When an account's set holds a key for none of the model's upstreams.
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
@@ -880,7 +880,16 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   });
 
   /**
-   * Read the caller's ticket.
+   * Whether the configuration still binds the model on the upstream; a binding's upstream is always declared.
+   * @param model - The model.
+   * @param upstream - The upstream.
+   * @returns Whether it is bound there.
+   */
+  const bound = (model: string, upstream: string): boolean => config.models[model]?.some((b) => b.upstream === upstream) ?? false;
+
+  /**
+   * Read the caller's ticket. Upstreams that stopped running its model after the ticket was planned (inner#2312) are
+   * left out of the ones it may move on to.
    * @param raw - The ticket as stored.
    * @param phase - The phase it must be in.
    * @returns The ticket.
@@ -889,7 +898,22 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   const read = (raw: MediaTicket, phase: Ticket["phase"]): Ticket => {
     const ticket = raw as unknown as Ticket;
     if (ticket.phase !== phase) throw new Error(`The ticket is ${String(ticket.phase)}, not ${phase}`);
-    return ticket;
+    return { ...ticket, next: ticket.next.filter((u) => bound(ticket.model, u)) };
+  };
+
+  /**
+   * The answer for a ticket on an upstream that no longer runs its model, or undefined when it still does: a run no
+   * upstream has accepted moves on to the next upstream that runs the model, and any other run fails with what it cost.
+   * @param ticket - The ticket.
+   * @returns The answer, or undefined.
+   */
+  const withdrawn = (ticket: Ticket): MediaAnswer | undefined => {
+    if (bound(ticket.model, ticket.upstream)) return undefined;
+    const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), { upstream: ticket.upstream, kind: "not_offered" }];
+    const [to, ...rest] = ticket.next;
+    if (ticket.accepted || to === undefined) return failed(ticket, new NoUpstreamAvailable(ticket.model, reasons));
+    const moved = planned({ ...ticket, version: ticket.version + 1, upstream: to, next: rest, reasons });
+    return waiting(moved, { warnings: [{ code: "upstream_switched", detail: { model: ticket.model, from: ticket.upstream, to, failure: "not_offered" } }] });
   };
 
   return {
@@ -900,6 +924,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
     async send(raw, given) {
       const ticket = read(raw, "send");
+      const left = withdrawn(ticket);
+      if (left !== undefined) return left;
       const bounds: SendOptions & Run = { ...given, keys: mediaKeys(ticket, given.keys) };
       const at = current(ticket);
       // A send ticket comes only from waiting(), which answers send only while a step is left to send.
@@ -908,7 +934,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const body = bodyOf(ticket, at.step);
       let answer;
       try {
-        answer = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).submit(reach(ticket.upstream, bounds.keys), at.step.endpoint, body, { ...bounds, maxMediaBytes: options.mediaLimits.maxMediaBytes }, at.step.kind, bindingOf(ticket)));
+        answer = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).submit(reach(ticket.upstream, bounds.keys), at.step.endpoint, body, { ...bounds, maxMediaBytes: options.mediaLimits.maxMediaBytes }, bindingOf(ticket)));
       } catch (error) {
         const failure = classify(error, adapterFor(ticket.upstream));
         // On the caller's last try an optional step is given up, as the worker's step runner did on its last attempt.
@@ -952,7 +978,6 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const taken = ticket.steps.map((s, i) => (i === at.index ? {
         ...s,
         ...(answer.predictionId === undefined ? {} : { predictionId: answer.predictionId }),
-        ...(answer.handle === undefined ? {} : { handle: answer.handle }),
         ...(stated === undefined ? {} : { cost: stated }),
       } : s));
       if (answer.error !== undefined) {
@@ -978,6 +1003,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
     async poll(raw, pollOptions) {
       const ticket = read(raw, "running");
+      const left = withdrawn(ticket);
+      if (left !== undefined) return left;
       const bounds: Run = {
         keys: mediaKeys(ticket, pollOptions.keys),
         ...(pollOptions.finalAsk === true ? {} : { deadlineAt: pollOptions.deadlineAt }),
@@ -989,7 +1016,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (at === undefined) return finish(ticket, bounds, { warnings: [] });
       let asked;
       try {
-        asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream, bounds.keys), at.step.predictionId!, bounds, { binding: bindingOf(ticket), handle: at.step.handle, kind: at.step.kind }));
+        asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream, bounds.keys), at.step.predictionId!, bounds));
       } catch (error) {
         const resendable = error instanceof NoAnswer || error instanceof NotSent || (error instanceof HttpStatus && passingStatus(error.status, "media_submit"));
         if (error instanceof Aborted && pollOptions.finalAsk !== true && cutAtDeadline(pollOptions)) throw new DeadlinePassed(pollOptions.deadlineAt);
@@ -1005,10 +1032,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         if (!resendable) throw error;
         return waiting(ticket, { warnings: [{ code: "poll_request_failed", detail: { upstream: ticket.upstream, predictionId: at.step.predictionId, error: String(error) } }] });
       }
-      if (asked.state === "running") {
-        if (asked.handle === undefined) return waiting(ticket);
-        return waiting(next(ticket, { steps: ticket.steps.map((s, i) => (i === at.index ? { ...s, handle: asked.handle } : s)) }));
-      }
+      if (asked.state === "running") return waiting(ticket);
       if (asked.state === "failed") {
         // A task the upstream failed on the account's side is a failure of the account's key (inner#1953).
         const turned = bounds.keys.owner === "account" && asked.refusal !== undefined ? accountFailureOf({ kind: asked.refusal }, "media_submit") : undefined;
@@ -1032,6 +1056,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
     async recover(raw, bounds) {
       const ticket = read(raw, "send");
+      const left = withdrawn(ticket);
+      if (left !== undefined) return left;
       mediaKeys(ticket, bounds.keys);
       const at = current(ticket);
       return waiting(ticket, { warnings: [{ code: "potential_duplicate_cost", detail: { model: ticket.model, upstream: ticket.upstream, step: at?.step.kind } }] });

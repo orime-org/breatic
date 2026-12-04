@@ -19,7 +19,7 @@ const DONE: MediaAnswer = {
   state: "done",
   outputs: [{ kind: "url", url: "https://vendor.example/out.png" }],
   costs: [],
-  servedBy: "fal",
+  servedBy: "wavespeed",
   passedOverCosts: [],
   clones: [],
   retiredClones: [],

@@ -257,25 +257,8 @@ function counterpart(path: string, other: SchemaSnapshot): string | undefined {
  * Keyed `upstream endpoint field`; each says why the two defaults give the same result.
  */
 const SAME_EFFECT: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(["fal-ai/minimax/speech-2.8-hd", "speak:fal-ai/minimax/speech-2.8-hd"].flatMap((endpoint) => ["bitrate", "channel", "format", "sample_rate"].map((field) => [
-    `fal ${endpoint} audio_setting.${field}`,
-    "fal's mp3, 32 kHz, mono, 128 kb/s is what WaveSpeed's MiniMax Speech 2.8 HD returns with none of these set (measured)",
-  ]))),
-  "fal krea/v2/large/text-to-image image_style_references": "an empty list of style references and none at all both apply no style reference",
-  ...Object.fromEntries(["moodboards", "styles"].flatMap((field) => [
-    [`fal krea/v2/large/text-to-image ${field}`, `fal's empty list of ${field} and OpenRouter's unsent one both apply none`],
-    [`openrouter krea/krea-2-large provider.options.krea.${field}`, `OpenRouter's unsent ${field} and fal's empty list both apply none`],
-  ])),
-  "fal bytedance/seedance-2.5/us/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
   "openrouter bytedance/seedance-2.5 provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
-  "openrouter bytedance/seedance-2.5 aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
-  "fal bytedance/seedance-2.5/flash/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
   "openrouter bytedance/seedance-2.5-flash provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
-  "openrouter bytedance/seedance-2.5-flash aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
-  "fal alibaba/wan-3.0/image-to-video aspect_ratio": "fal's adaptive and WaveSpeed's none both follow the input image (WaveSpeed: 'If not specified, it is adapted to the input image')",
-  "fal fal-ai/minimax/speech-2.8-hd voice_setting.voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
-  "sandbase minimax/speech/2.8/hd voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
-  "fal fal-ai/nano-banana-2/edit aspect_ratio": "fal's auto and WaveSpeed's none both take the input image's ratio (WaveSpeed: 'If not specified, it is determined automatically from the input image')",
 };
 
 const config = shipped();
@@ -463,20 +446,6 @@ async function takenRun(model: string, binding: MediaBinding, snapshot: SchemaSn
 /** Content-screening fields: they decide only whether an upstream refuses a run, and each upstream refuses by its own policy. */
 const SCREENING: ReadonlySet<string> = new Set(["enable_safety_checker", "safety_tolerance"]);
 
-/**
- * The fal endpoint behind each SandBase model SandBase's model list answered as `owned_by: fal.ai` on 2026-11-01 (the
- * list now names the vendors): SandBase passes a run on to it, so every field of it SandBase does not take runs at fal's default.
- */
-const SANDBASE_ON_FAL: Readonly<Record<string, string>> = {
-  "alibaba/qwen-image-edit/2511/multiple-angles": "fal-ai/qwen-image-edit-2511-multiple-angles",
-  "bytedance/dreamactor/2.0": "fal-ai/bytedance/dreamactor/v2",
-  "bytedance/omnihuman/1.5": "fal-ai/bytedance/omnihuman/v1.5",
-  "elevenlabs/v3": "fal-ai/elevenlabs/tts/eleven-v3",
-  "ideogram-ai/ideogram-v3": "fal-ai/ideogram/v3",
-  "meigen/infinitetalk/video-to-video": "fal-ai/infinitalk/video-to-video",
-  "sync/lipsync/3.0/video-to-video": "fal-ai/sync-lipsync/v3",
-};
-
 /** A field a binding leaves at its upstream's default that needs a reviewed entry, and why it was found. */
 interface Unreviewed {
   key: string;
@@ -485,8 +454,8 @@ interface Unreviewed {
 
 /**
  * The fields a reseller binding leaves at a default whose result no counterpart decides: fields WaveSpeed's same
- * endpoint does not have, every left-out field when the model has no WaveSpeed binding, and the fields of the fal
- * endpoint behind a SandBase model that SandBase does not take. Screening fields are decided for every endpoint.
+ * endpoint does not have, and every left-out field when the model has no WaveSpeed binding. Screening fields are
+ * decided for every endpoint.
  * @param model - The model.
  * @param binding - A reseller binding.
  * @returns Each such field, keyed `upstream endpoint field`.
@@ -512,21 +481,6 @@ function needingReview(model: string, binding: MediaBinding): Unreviewed[] {
       if (official !== undefined && counterpart(path, official.snapshot) !== undefined) continue;
       if (wavespeed !== undefined && official === undefined) continue;
       add(here.upstream, here.endpoint, path, here.snapshot.fields[path]);
-    }
-  }
-  const behind = binding.upstream === "sandbase" ? SANDBASE_ON_FAL[binding.model_id] : undefined;
-  const own = snapshotFor(binding.upstream, binding.model_id);
-  const fal = behind === undefined ? undefined : snapshotFor("fal", behind);
-  if (fal !== undefined && own !== undefined) {
-    const officialSnapshot = wavespeed === undefined ? undefined : snapshotFor("wavespeed", wavespeed.model_id);
-    const sent = everWritten(binding).written;
-    for (const [path, leaves] of Object.entries(fal.fields)) {
-      if (path === "" || path.includes(".") || defaultIn(leaves) === undefined || sent.has(path)) continue;
-      // A field SandBase takes with a default of its own runs at that default; one it takes with none runs at fal's.
-      if (own.fields[path] !== undefined && defaultIn(own.fields[path]) !== undefined) continue;
-      const theirs = officialSnapshot === undefined ? undefined : counterpart(path, officialSnapshot);
-      if (theirs !== undefined && JSON.stringify(defaultIn(officialSnapshot!.fields[theirs])) === JSON.stringify(defaultIn(leaves))) continue;
-      add("fal", behind!, path, leaves);
     }
   }
   return out;
@@ -631,28 +585,13 @@ function resellerLacked(model: string, binding: MediaBinding): Unreviewed[] {
 }
 
 describe("the committed schema snapshots", () => {
-  it("are only of endpoints some binding reaches, or the fal endpoint behind a bound SandBase model", () => {
+  it("are only of endpoints some binding reaches", () => {
     const reached = new Set(cases.flatMap(({ binding }) => [binding.model_id, ...(binding.extra_steps ?? []).map((s) => s.endpoint)].map((id) => `${binding.upstream}/${id}.json`)));
-    for (const { binding } of cases) {
-      const behind = binding.upstream === "sandbase" ? SANDBASE_ON_FAL[binding.model_id] : undefined;
-      if (behind !== undefined) reached.add(`fal/${behind}.json`);
-    }
     const files = (readdirSync(SNAPSHOTS, { recursive: true }) as string[]).filter((f) => f.endsWith(".json"));
     expect(files.filter((f) => !reached.has(f))).toEqual([]);
     const prices = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices");
     const facts = (readdirSync(prices, { recursive: true }) as string[]).filter((f) => f.endsWith(".json"));
     expect(facts.filter((f) => !reached.has(f))).toEqual([]);
-  });
-});
-
-describe("the stored price facts the formulas were written from", () => {
-  it("hold the billing unit of every fal endpoint a binding prices", () => {
-    const priced = cases.filter(({ binding }) => binding.upstream === "fal").flatMap(({ binding }) => [binding.model_id, ...(binding.extra_steps ?? []).filter((s) => s.pricing !== undefined).map((s) => s.endpoint)]);
-    const missing = priced.filter((endpoint) => {
-      const file = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices/fal", `${endpoint}.json`);
-      return !existsSync(file) || typeof (JSON.parse(readFileSync(file, "utf8")) as { unit?: unknown }).unit !== "string";
-    });
-    expect(missing).toEqual([]);
   });
 });
 
@@ -664,11 +603,6 @@ describe("the reviewed fields WaveSpeed does not have", () => {
 
   it("names no screening field, which every endpoint leaves alike", () => {
     expect(Object.keys(WAVESPEED_LACKS).filter((key) => SCREENING.has(key.slice(key.lastIndexOf(" ") + 1).split(".").pop()!))).toEqual([]);
-  });
-
-  it("has the schema of the fal endpoint behind every bound SandBase model it maps", () => {
-    const bound = new Set(cases.filter(({ binding }) => binding.upstream === "sandbase").map(({ binding }) => binding.model_id));
-    expect(Object.entries(SANDBASE_ON_FAL).filter(([id, falId]) => bound.has(id) && snapshotFor("fal", falId) === undefined).map(([id]) => id)).toEqual([]);
   });
 
   it("keeps no RESELLER_LACKS row the review does not read", () => {
@@ -695,15 +629,12 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
 
   it("writes its prompt and fixed fields into fields the upstream takes", () => {
     if (binding.prompt_field !== undefined) expect(fieldFits(snapshot, binding.prompt_field, SAMPLE_TEXT), binding.prompt_field).toBe(true);
-    for (const [field, value] of Object.entries(binding.fixed ?? {})) {
-      if (kind === "sandbase" && field === "mode") expect(snapshot.modes ?? [], "mode").toContain(value);
-      else expect(fieldFits(snapshot, field, value), `${field}=${JSON.stringify(value)}`).toBe(true);
-    }
+    for (const [field, value] of Object.entries(binding.fixed ?? {})) expect(fieldFits(snapshot, field, value), `${field}=${JSON.stringify(value)}`).toBe(true);
   });
 
   it("reads its outputs from a field the upstream answers", () => {
     if (binding.output_field === undefined) return;
-    const outputs = snapshot.outputs === undefined ? MEASURED_OUTPUTS[`${binding.upstream} ${binding.model_id}`] : Object.keys(snapshot.outputs);
+    const outputs = MEASURED_OUTPUTS[`${binding.upstream} ${binding.model_id}`];
     expect(outputs ?? [], binding.output_field).toContain(binding.output_field);
   });
 

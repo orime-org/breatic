@@ -8,7 +8,7 @@
  * reading and a tool run read apart at a glance.
  */
 
-import { ArrowUp, Captions, ScanText, Sparkles, type LucideIcon } from 'lucide-react';
+import { ArrowUp, Captions, ScanText, Sparkles, Wrench, type LucideIcon } from 'lucide-react';
 import { UNDERSTAND_MODEL, type NodeTaskEntry } from '@breatic/shared';
 import { miniToolById } from '@breatic/shared/mini-tools';
 
@@ -66,11 +66,12 @@ export function taskRowKind(
         detail: entry.label === UNDERSTAND_MODEL.id ? UNDERSTAND_MODEL.displayName : entry.label,
       };
     case 'mini_tool': {
-      // A tool id written before the registry existed is shown as stored.
+      // A tool the registry does not hold (an id written before it existed, or a tool taken out of it, inner#2312) is
+      // named as the node menu's Tools entry names every tool.
       const tool = miniToolById(entry.label);
       return tool
         ? { icon: MINI_TOOL_ICONS[tool.icon], label: t(tool.labelKey), detail: null }
-        : { icon: Sparkles, label: entry.label, detail: null };
+        : { icon: Wrench, label: t('canvas.nodeMenu.tools'), detail: null };
     }
   }
 }

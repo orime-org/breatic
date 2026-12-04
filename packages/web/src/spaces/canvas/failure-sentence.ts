@@ -93,8 +93,9 @@ export function failureSentence(
     // Which reading failed, off the record itself, so the row and history agree
     // (inner#856). Always a value: ICU throws on a select with none.
     reading: held.reading ?? 'other',
-    // The model a refusal or a missing setup is about, and the variables it needs.
-    model: held.model ?? '',
+    // The model a refusal or a missing setup is about, and the variables it needs. Its spaces are no-break spaces so
+    // a wrapped sentence never splits the name from its version (inner#2312).
+    model: (held.model ?? '').replaceAll(' ', '\u00a0'),
     envVars: (held.envVars ?? []).join(', '),
     // The upstream an account's own key failed on or whose key is gone, by its name on screen, whose key it was, and
     // why (inner#1953). Always a value: ICU throws on a select with none, and the gone-key sentence selects on `none`

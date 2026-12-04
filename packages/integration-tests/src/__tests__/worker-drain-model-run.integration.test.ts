@@ -80,7 +80,7 @@ vi.mock("@breatic/provider/media", async (importOriginal) => ({
       state: "done",
       outputs: [{ kind: "url", url: VENDOR_URL }],
       costs: [{ state: "known", usd: 2, source: "billing" }],
-      servedBy: "fal",
+      servedBy: "wavespeed",
       passedOverCosts: [],
       ...NONE,
     } as unknown as MediaAnswer),

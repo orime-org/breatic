@@ -25,8 +25,6 @@ export interface ProviderKeyCheckRecord {
   balanceCurrency: string | null;
   /** Why it did not connect; null when it did. */
   failure: string | null;
-  /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
-  costsReadable?: boolean | null;
   /** What the key has spent in USD, in all and this month; null where its upstream states none. */
   usage?: { total: number; month: number } | null;
 }
@@ -60,7 +58,6 @@ const entityColumns = {
   lastBalanceCurrency: accountProviderKeys.lastBalanceCurrency,
   lastBalanceState: accountProviderKeys.lastBalanceState,
   lastFailure: accountProviderKeys.lastFailure,
-  lastCostsReadable: accountProviderKeys.lastCostsReadable,
   lastUsageTotal: accountProviderKeys.lastUsageTotal,
   lastUsageMonth: accountProviderKeys.lastUsageMonth,
   createdAt: accountProviderKeys.createdAt,
@@ -111,7 +108,6 @@ function checkColumns(check: ProviderKeyCheckRecord): Partial<typeof accountProv
     lastBalanceAmount: numericOf(check.balanceAmount),
     lastBalanceCurrency: check.balanceCurrency,
     lastFailure: check.failure,
-    lastCostsReadable: check.costsReadable ?? null,
     lastUsageTotal: numericOf(check.usage?.total),
     lastUsageMonth: numericOf(check.usage?.month),
   };

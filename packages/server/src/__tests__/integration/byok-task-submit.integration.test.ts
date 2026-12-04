@@ -78,17 +78,15 @@ function deploy(...envNames: string[]): void {
   }));
 }
 
-/** A media model bound on WaveSpeed, fal and SandBase in `config/provider/media/image.yaml`. */
+/** A media model bound on WaveSpeed alone in `config/provider/media/image.yaml`. */
 const IMAGE = "gpt-image-2.5-sunburst-text-to-image";
 /** A media model with a language-model step inside its run (its prompt is rewritten). */
 const REWRITTEN = "nano-banana-2";
-/** The model `image.remove-bg` runs, bound on WaveSpeed and fal. */
+/** The model `image.remove-bg` runs, bound on WaveSpeed. */
 const REMOVE_BG = "bria-remove-background";
-/** A 3D model bound on WaveSpeed, fal and SandBase; only WaveSpeed takes its default `delight`. */
+/** A 3D model bound on WaveSpeed. */
 const T23D = "tripo-h3.1-t23d";
 
-const FAL_KEY = "fal-account-key-never-stored";
-/** fal does not take Tripo's default `delight`, so the runs that need it go to WaveSpeed. */
 const WAVESPEED_KEY = "ws-account-key-never-stored";
 const OPENROUTER_KEY = "sk-or-v1-account-key-never-stored";
 
@@ -261,17 +259,17 @@ async function holdsFor(taskId: string): Promise<number[]> {
 }
 
 describe("a canvas generation", () => {
-  it("runs a model the payer pointed at fal on the payer's fal key row, holding nothing, with no credits in the Studio", async () => {
+  it("runs a model the payer pointed at WaveSpeed on the payer's WaveSpeed key row, holding nothing, with no credits in the Studio", async () => {
     const fx = await seed(0);
-    const keyId = await pointAt(fx.userId, IMAGE, "fal", FAL_KEY);
+    const keyId = await pointAt(fx.userId, IMAGE, "wavespeed", WAVESPEED_KEY);
 
     const { taskId } = await acceptedTask(await SUBMIT.generate(fx, IMAGE));
 
     expect(await keyColumns(taskId)).toEqual({ key_id: keyId, llm_key_id: null });
     expect(await holdsFor(taskId)).toEqual([]);
     const [task] = await sql<{ params: Record<string, unknown> }[]>`SELECT params FROM tasks WHERE id = ${taskId}`;
-    expect(task!.params.route).toEqual({ mode: "upstream", upstream: "fal" });
-    expect(await taskRowText(taskId)).not.toContain(FAL_KEY);
+    expect(task!.params.route).toEqual({ mode: "upstream", upstream: "wavespeed" });
+    expect(await taskRowText(taskId)).not.toContain(WAVESPEED_KEY);
   });
 
   it("records the payer's OpenRouter key row for the language-model step of a model whose prompt is rewritten, and holds the media on our keys", async () => {
@@ -322,9 +320,9 @@ describe("a canvas generation", () => {
 
   it("runs on our keys, holding the estimate, once the upstream the payer pointed the model at has lost its key", async () => {
     const fx = await seed(100_000);
-    await pointAt(fx.userId, IMAGE, "fal", FAL_KEY);
-    // Only the key row is retired, so the choice still names fal: the key's own state decides.
-    await sql`UPDATE account_provider_keys SET deleted_at = now(), ciphertext = NULL WHERE user_id = ${fx.userId} AND upstream = 'fal'`;
+    await pointAt(fx.userId, IMAGE, "wavespeed", WAVESPEED_KEY);
+    // Only the key row is retired, so the choice still names WaveSpeed: the key's own state decides.
+    await sql`UPDATE account_provider_keys SET deleted_at = now(), ciphertext = NULL WHERE user_id = ${fx.userId} AND upstream = 'wavespeed'`;
 
     const { taskId } = await acceptedTask(await SUBMIT.generate(fx, IMAGE));
 
@@ -333,13 +331,27 @@ describe("a canvas generation", () => {
     const [task] = await sql<{ params: Record<string, unknown> }[]>`SELECT params FROM tasks WHERE id = ${taskId}`;
     expect(task!.params.route).toBeUndefined();
   });
+
+  it.each(["fal", "sandbase"])("runs a model the payer pointed at %s, an upstream this deployment no longer offers, on our keys, holding the estimate (inner#2312)", async (withdrawn) => {
+    const fx = await seed(100_000);
+    const key = `${withdrawn}-account-key-never-stored`;
+    await pointAt(fx.userId, IMAGE, withdrawn, key);
+
+    const { taskId } = await acceptedTask(await SUBMIT.generate(fx, IMAGE));
+
+    expect(await keyColumns(taskId)).toEqual({ key_id: null, llm_key_id: null });
+    expect((await holdsFor(taskId)).length).toBe(1);
+    const [task] = await sql<{ params: Record<string, unknown> }[]>`SELECT params FROM tasks WHERE id = ${taskId}`;
+    expect(task!.params.route).toBeUndefined();
+    expect(await taskRowText(taskId)).not.toContain(key);
+  });
 });
 
 describe("availability at submit", () => {
   it("accepts a model the deployment has no key for when the payer's key can run it", async () => {
     deploy();
     const fx = await seed(0);
-    const keyId = await pointAt(fx.userId, IMAGE, "fal", FAL_KEY);
+    const keyId = await pointAt(fx.userId, IMAGE, "wavespeed", WAVESPEED_KEY);
 
     const { taskId } = await acceptedTask(await SUBMIT.generate(fx, IMAGE));
 
@@ -356,7 +368,7 @@ describe("availability at submit", () => {
   it("refuses a model the payer holds a key for but did not point anywhere, when the deployment has none", async () => {
     deploy();
     const fx = await seed(100_000);
-    await saveKey(fx.userId, "fal", FAL_KEY);
+    await saveKey(fx.userId, "wavespeed", WAVESPEED_KEY);
 
     expect((await SUBMIT.generate(fx, IMAGE)).status).toBe(503);
   });
@@ -416,16 +428,16 @@ describe("a canvas reading", () => {
 });
 
 describe("a model mini-tool", () => {
-  it("runs its model on the fal key row the payer pointed it at, holding nothing, with no credits in the Studio", async () => {
+  it("runs its model on the key row the payer pointed it at, holding nothing, with no credits in the Studio", async () => {
     const fx = await seed(0);
-    const keyId = await pointAt(fx.userId, REMOVE_BG, "fal", FAL_KEY);
+    const keyId = await pointAt(fx.userId, REMOVE_BG, "wavespeed", WAVESPEED_KEY);
 
     const { taskId, status } = await acceptedTask(await SUBMIT.miniTool(fx));
 
     expect(status).toBe("pending");
     expect(await keyColumns(taskId)).toEqual({ key_id: keyId, llm_key_id: null });
     expect(await holdsFor(taskId)).toEqual([]);
-    expect(await taskRowText(taskId)).not.toContain(FAL_KEY);
+    expect(await taskRowText(taskId)).not.toContain(WAVESPEED_KEY);
   });
 
   it("holds the estimate on our keys, and refuses what the credits cannot cover with no task, as before", async () => {
@@ -450,7 +462,7 @@ describe("a model mini-tool", () => {
   it("accepts its model on the payer's key when the deployment has none", async () => {
     deploy();
     const fx = await seed(0);
-    const keyId = await pointAt(fx.userId, REMOVE_BG, "fal", FAL_KEY);
+    const keyId = await pointAt(fx.userId, REMOVE_BG, "wavespeed", WAVESPEED_KEY);
 
     const { taskId, status } = await acceptedTask(await SUBMIT.miniTool(fx));
 
@@ -584,7 +596,7 @@ describe("a Motion web-animation execution", () => {
 
   it("records no key row when the payer has no OpenRouter key", async () => {
     const fx = await seed(10_000, "timeline");
-    await saveKey(fx.userId, "fal", FAL_KEY);
+    await saveKey(fx.userId, "wavespeed", WAVESPEED_KEY);
 
     expect((await acceptedExecution(await acceptExecution(fx))).llmKeyId).toBeNull();
   });

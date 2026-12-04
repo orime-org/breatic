@@ -14,10 +14,10 @@ import type { KeySet, Route } from "@breatic/provider";
 import { estimateModelCredits, llmServability, servability } from "../model-catalog.js";
 import { restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
-/** A media model bound on WaveSpeed and fal. */
-const IMAGE = "gpt-image-2.5-sunburst-text-to-image";
+/** A media model bound on WaveSpeed and OpenRouter. */
+const IMAGE = "grok-imagine-image-v2.0-text-to-image";
 const FLASH = "deepseek/deepseek-v4.1-flash-1017";
-const ON_FAL: Route = { mode: "upstream", upstream: "fal" };
+const ON_OPENROUTER: Route = { mode: "upstream", upstream: "openrouter" };
 const DEFAULT: Route = { mode: "default" };
 
 /**
@@ -45,19 +45,19 @@ afterAll(() => {
 describe("a media model on an account's key", () => {
   it("is servable on the upstream the account chose though the deployment configured none", () => {
     useEnvWithKeys([]);
-    expect(servability(IMAGE, ON_FAL)).toMatchObject({ servable: false });
-    expect(on.servability(IMAGE, ON_FAL, accountKeys({ fal: "acct-fal" }))).toEqual({ servable: true });
+    expect(servability(IMAGE, ON_OPENROUTER)).toMatchObject({ servable: false });
+    expect(on.servability(IMAGE, ON_OPENROUTER, accountKeys({ openrouter: "sk-or-acct" }))).toEqual({ servable: true });
   });
 
   it("is not servable on an upstream only the deployment has a key for", () => {
-    useEnvWithKeys(["WAVESPEED_API_KEY", "FAL_API_KEY"]);
-    expect(on.servability(IMAGE, { mode: "upstream", upstream: "wavespeed" }, accountKeys({ fal: "acct-fal" }))).toMatchObject({ servable: false });
+    useEnvWithKeys(["WAVESPEED_API_KEY", "OPENROUTER_API_KEY"]);
+    expect(on.servability(IMAGE, { mode: "upstream", upstream: "wavespeed" }, accountKeys({ openrouter: "sk-or-acct" }))).toMatchObject({ servable: false });
   });
 
   it("is estimated on the account's upstream when the deployment configured none", async () => {
     useEnvWithKeys([]);
-    expect(await estimateModelCredits(IMAGE, { params: {}, prompt: "a fox" }, ON_FAL)).toBeUndefined();
-    expect(await on.estimateModelCredits(IMAGE, { params: {}, prompt: "a fox" }, ON_FAL, accountKeys({ fal: "acct-fal" }))).toMatchObject({ credits: expect.any(Number) });
+    expect(await estimateModelCredits(IMAGE, { params: {}, prompt: "a fox" }, ON_OPENROUTER)).toBeUndefined();
+    expect(await on.estimateModelCredits(IMAGE, { params: {}, prompt: "a fox" }, ON_OPENROUTER, accountKeys({ openrouter: "sk-or-acct" }))).toMatchObject({ credits: expect.any(Number) });
   });
 });
 

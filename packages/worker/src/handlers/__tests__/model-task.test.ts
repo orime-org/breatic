@@ -106,8 +106,8 @@ describe("runModelTask", () => {
   });
 
   it("runs on the route the estimate used, and on the default one when the task names none", async () => {
-    const pinned = await handed({ ...TASK, params: { ...TASK.params, route: { mode: "upstream", upstream: "fal" } } });
-    expect(pinned.run.route).toEqual({ mode: "upstream", upstream: "fal" });
+    const pinned = await handed({ ...TASK, params: { ...TASK.params, route: { mode: "upstream", upstream: "wavespeed" } } });
+    expect(pinned.run.route).toEqual({ mode: "upstream", upstream: "wavespeed" });
     expect(pinned.input.params).not.toHaveProperty("route");
 
     expect((await handed(TASK)).run.route).toEqual({ mode: "default" });
@@ -198,14 +198,14 @@ describe("Nano Banana 2's rewrite", () => {
 describe("abandonedCosts", () => {
   it("asks provider what a held ticket cost, and answers nothing for a task holding none", async () => {
     vi.resetModules();
-    const abandon = vi.fn(() => ({ costs: [{ state: "pending", lookup: { upstream: "fal" } }] }));
+    const abandon = vi.fn(() => ({ costs: [{ state: "pending", lookup: { upstream: "wavespeed" } }] }));
     h.createMediaRunner.mockReturnValue({ abandon });
     h.getProviderTicket
       .mockResolvedValueOnce({ ticket: { version: 3 }, sendingAt: null })
       .mockResolvedValueOnce({ ticket: null, sendingAt: null });
     const fresh = await import("@worker/handlers/model-task.js");
 
-    expect(await fresh.abandonedCosts("task-1")).toEqual([{ state: "pending", lookup: { upstream: "fal" } }]);
+    expect(await fresh.abandonedCosts("task-1")).toEqual([{ state: "pending", lookup: { upstream: "wavespeed" } }]);
     expect(abandon).toHaveBeenCalledWith({ version: 3 });
     expect(await fresh.abandonedCosts("task-2")).toEqual([]);
   });

@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { ArrowUp, Captions, ScanText, Sparkles } from 'lucide-react';
+import { ArrowUp, Captions, ScanText, Sparkles, Wrench } from 'lucide-react';
 import { UNDERSTAND_MODEL } from '@breatic/shared';
 import { miniToolById } from '@breatic/shared/mini-tools';
 
@@ -91,11 +91,11 @@ describe('taskRowKind', () => {
     });
   });
 
-  it('shows a tool id the registry does not know exactly as it was stored', () => {
-    // Rows written before the registry existed carry ids like `upscale`.
-    expect(taskRowKind({ action: 'mini_tool', label: 'upscale' }, t, displayNameOf)).toEqual({
-      icon: Sparkles,
-      label: 'upscale',
+  it.each(['upscale', 'audio.enhance'])('names a tool the registry does not hold (%s) as the Tools menu does, never by its id (inner#2312)', (id) => {
+    // Rows written before the registry existed carry ids like `upscale`; a tool taken out of it leaves rows like `audio.enhance`.
+    expect(taskRowKind({ action: 'mini_tool', label: id }, t, displayNameOf)).toEqual({
+      icon: Wrench,
+      label: 'canvas.nodeMenu.tools',
       detail: null,
     });
   });

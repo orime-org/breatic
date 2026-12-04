@@ -25,7 +25,7 @@ let userId: string;
 const RUN = crypto.randomUUID().slice(0, 8);
 
 const RECORDED = {
-  model: "fal-ai/flux/schnell",
+  model: "vendor/flux/schnell",
 };
 
 /** The settling-aware form of `markFailed` the design gives the service. */
