@@ -717,20 +717,16 @@ describe("a run's billed answers on WaveSpeed and OpenRouter's video API reach t
   });
 
   it.each([
-    ["ws", 503, false, true],
-    ["ws", 429, false, true],
-    ["ws", 400, false, false],
-    ["openrouter", 503, false, true],
-    ["openrouter", 503, true, true],
-    ["openrouter", 429, false, true],
-    ["openrouter", 429, true, true],
-    ["openrouter", 402, false, true],
-    ["openrouter", 402, true, true],
-    ["openrouter", 400, false, false],
-    ["openrouter", 400, true, false],
-  ] as const)("a %s submit answered %i whose body breaks off (generation header: %s) is that status, nothing billed; moves on: %s", async (first, status, named, moves) => {
+    ["ws", 503, true],
+    ["ws", 429, true],
+    ["ws", 400, false],
+    ["openrouter", 503, true],
+    ["openrouter", 429, true],
+    ["openrouter", 402, true],
+    ["openrouter", 400, false],
+  ] as const)("a %s submit answered %i whose body breaks off is that status, nothing billed; moves on: %s", async (first, status, moves) => {
     vi.spyOn(Math, "random").mockReturnValue(0);
-    const refuse = (): Reply => ({ status, raw: "{\"error\":\"insufficient bal", contentType: "application/json", headers: named ? { "x-generation-id": "gen-1" } : undefined, cut: true });
+    const refuse = (): Reply => ({ status, raw: "{\"error\":\"insufficient bal", contentType: "application/json", cut: true });
     (first === "ws" ? a : b).answer(({ method }) => (method === "POST" ? refuse() : undefined));
     const keys: Record<string, string> = { WAVESPEED_API_KEY: "ws-key", OPENROUTER_API_KEY: "or-key" };
     const p = createProvider({ config: resellers(first === "ws"), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });

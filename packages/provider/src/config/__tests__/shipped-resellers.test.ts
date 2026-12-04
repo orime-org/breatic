@@ -199,7 +199,9 @@ describe("the limits a reseller states beyond its schema", () => {
 
   it.each(["openrouter"])("counts a HappyHorse prompt on %s as it is sent, each reference written the upstream's way", async (upstream) => {
     const reference = { images: ["https://a/1.png"] };
-    expect(await refused("happyhorse-1.1-reference-to-video", upstream, { prompt: `${"x".repeat(2490)}{{ref:images:1}}`, params: reference })).toBeUndefined();
+    // "[Image 1]" is 9 characters: 4991 of them make the vendor's 5000 exactly, where the raw 16-character placeholder would make 5007.
+    expect(await refused("happyhorse-1.1-reference-to-video", upstream, { prompt: `${"x".repeat(4991)}{{ref:images:1}}`, params: reference })).toBeUndefined();
+    expect(await refused("happyhorse-1.1-reference-to-video", upstream, { prompt: `${"x".repeat(4992)}{{ref:images:1}}`, params: reference })).toMatchObject({ limit: { field: "prompt", max: 5000 } });
   });
 
   it("says how long a refused prompt is as the limit counted it, each reference written the upstream's way (inner#2160)", async () => {
@@ -530,8 +532,8 @@ describe("the limits a reseller states beyond its schema", () => {
 
   // ByteDance states 1080p as Seedance 2.5's ceiling, yet WaveSpeed lists 4k and a 4k run returned 3840x2160 (2026-11-09, breatic#1393): 4k is WaveSpeed's alone, not a vendor limit.
   it.each([
-    ["seedance-2.5-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, []],
-    ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, []],
+    ["seedance-2.5-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["openrouter"]],
+    ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["openrouter"]],
     ["seedance-2.5-video-extend", { prompt: "go on", params: { video: URL_A, resolution: "4k" }, durations: { video: [5] } }, []],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { resolution: "4k" } }, ["openrouter"]],
     ["seedance-2.5-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, resolution: "4k" } }, ["openrouter"]],
