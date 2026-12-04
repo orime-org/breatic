@@ -330,6 +330,7 @@ models:
         limit: { field: audios, measure: seconds, max: 30 }
         reason: "Seedance 2.5 Flash reference audios: total length must not exceed 30 seconds"
         source: https://wavespeed.ai/models/bytedance/seedance-2.5-flash/text-to-video
+      # The 1.8 to 30.2 second bound was first recorded from this model's page on a former upstream; it applies on every upstream.
       - when: get_duration(videos, min=1.8, max=1000000, total=1000000) > get_duration(videos)
         reason: "Seedance 2.5 Flash reference videos: Each video must be 1.8 to 30.2 seconds"
         source: https://fal.ai/models/bytedance/seedance-2.5/flash/reference-to-video

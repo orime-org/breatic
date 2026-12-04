@@ -13,9 +13,9 @@
  * writes the input schema snapshot to
  * `packages/provider/test/fixtures/upstream-schemas/<upstream>/<endpoint>.json`,
  * which `bindings-match-upstream-schema.test.ts` checks the bindings against.
- * Each binding's formula is written by hand from a price fact its upstream
- * states: OpenRouter's stated price. The fact is stored under
- * `packages/provider/test/fixtures/upstream-prices/<upstream>/<endpoint>.json`
+ * Each OpenRouter binding's formula is written by hand from the price
+ * OpenRouter states. That price is stored under
+ * `packages/provider/test/fixtures/upstream-prices/openrouter/<endpoint>.json`
  * the first time it is seen; a fact that changed later is a problem and is not
  * overwritten (`priceFactDrift`), so it is reported until the formula is
  * rewritten by hand and the stored fact updated with it.
