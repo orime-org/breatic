@@ -372,6 +372,17 @@ describe("PUT /api/v1/account/byok/keys/:upstream", () => {
 });
 
 describe("POST /api/v1/account/byok/keys/:upstream/check", () => {
+  it.each(["fal", "sandbase"])("refuses to check a key saved for %s, an upstream this deployment no longer offers (inner#2312)", async (withdrawn) => {
+    const { userId, cookie } = await signedIn();
+    await sql`INSERT INTO account_provider_keys (user_id, upstream, ciphertext, display_hint, last_connected) VALUES (${userId}, ${withdrawn}, 'sealed', '...1234', true)`;
+
+    const res = await call(cookie, "POST", `/keys/${withdrawn}/check`);
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: { code: 422, reason: "upstream_not_offered" } });
+    expect(checkKey).not.toHaveBeenCalled();
+  });
+
   it("checks the saved key again and records what it found", async () => {
     const { cookie } = await signedIn();
     const key = freshKey("ws-");

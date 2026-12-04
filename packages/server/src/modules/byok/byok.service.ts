@@ -244,12 +244,13 @@ export async function saveKey(userId: string, upstream: string, raw: string): Pr
  * @param userId - The account.
  * @param upstream - The upstream.
  * @returns The key as now recorded.
- * @throws {AppError} 503 when bring-your-own-key is off here.
+ * @throws {AppError} 503 when bring-your-own-key is off here; 422 for an upstream no key is taken for.
  * @throws {NotFoundError} When the account holds no live key for the upstream.
  * @throws {ProviderKeySealBroken} When the sealed key cannot be opened with this deployment's ring.
  */
 export async function recheckKey(userId: string, upstream: string): Promise<ByokSavedKey> {
   const masterKeys = ringOrRefuse();
+  assertOffered(upstream);
   const sealed = await accountProviderKeysRepo.sealedLiveKeyFor(userId, upstream);
   if (sealed === null) throw new NotFoundError(t("server.error.not_found"));
   const check = await provider().checkKey(upstream, openProviderKey(sealed.ciphertext, masterKeys));
