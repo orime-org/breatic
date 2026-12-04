@@ -251,18 +251,15 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
  * time, record a problem when it changed.
  * @param upstream - The upstream's name.
  * @param endpoint - The model id or step endpoint.
- * @param label - The model, endpoint, upstream and fact, for the problem.
- * @param fact - The fact's key in the stored file.
- * @param stored - The file's content when the fact is first stored: its source and the fact.
- * @returns True when the fact is unchanged or new, false when it changed.
+ * @param label - The model, endpoint and upstream, for the problem.
+ * @param stored - The file's content when the price is first stored: its source and the price.
  */
-function priceFactKept(upstream: string, endpoint: string, label: string, fact: string, stored: Record<string, unknown>): boolean {
+function priceFactKept(upstream: string, endpoint: string, label: string, stored: { source: string; price: unknown }): void {
   const file = resolve(PRICES, upstream, `${endpoint}.json`);
-  const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>)[fact] : undefined;
-  const drift = priceFactDrift(before, stored[fact], label);
+  const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { price?: unknown }).price : undefined;
+  const drift = priceFactDrift(before, stored.price, label);
   if (drift.store) writeJson(file, stored);
   if (drift.problem !== undefined) problems.push(drift.problem);
-  return drift.problem === undefined;
 }
 
 /** One of OpenRouter's generation APIs, as a binding names it. */
@@ -475,7 +472,7 @@ async function syncOpenRouterMedia(upstream: string, list: typeof bindings): Pro
     }
     writeSnapshot(upstream, id, { ...snapshot, source });
     written += 1;
-    priceFactKept(upstream, id, `${label}: price`, "price", { source, price: fact });
+    priceFactKept(upstream, id, `${label}: price`, { source, price: fact });
   }
   process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 }
