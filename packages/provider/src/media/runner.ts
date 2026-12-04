@@ -787,8 +787,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param planOptions - The task's source keys, live clones and known clip lengths (by our param name).
    * @param keys - The key set the media steps run on.
    * @returns The plan.
-   * @throws {NoUpstreamAvailable} When no upstream of the route is configured and able to take the run.
-   * @throws {UpstreamRequestRejected} When the route names an upstream the model is not bound to.
+   * @throws {NoUpstreamAvailable} When the route names an upstream that does not run the model (not_offered), or no
+   *   upstream of the route is configured and able to take the run.
    * @throws {AccountKeyFailure} When an account's set holds a key for none of the model's upstreams.
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
@@ -834,7 +834,6 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param chosen - The caller's mode.
    * @param planOptions - The task's key, source keys, clones and known clip lengths.
    * @returns The ticket on the first upstream of the order and its warnings, or the answer.
-   * @throws {UpstreamRequestRejected} When the route names an upstream the model is not bound to.
    * @throws {AccountKeyFailure} When an account's set holds a key for none of the model's upstreams.
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
@@ -935,7 +934,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const body = bodyOf(ticket, at.step);
       let answer;
       try {
-        answer = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).submit(reach(ticket.upstream, bounds.keys), at.step.endpoint, body, { ...bounds, maxMediaBytes: options.mediaLimits.maxMediaBytes }, at.step.kind, bindingOf(ticket)));
+        answer = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).submit(reach(ticket.upstream, bounds.keys), at.step.endpoint, body, { ...bounds, maxMediaBytes: options.mediaLimits.maxMediaBytes }, bindingOf(ticket)));
       } catch (error) {
         const failure = classify(error, adapterFor(ticket.upstream));
         // On the caller's last try an optional step is given up, as the worker's step runner did on its last attempt.
@@ -1017,7 +1016,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (at === undefined) return finish(ticket, bounds, { warnings: [] });
       let asked;
       try {
-        asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream, bounds.keys), at.step.predictionId!, bounds, { binding: bindingOf(ticket), kind: at.step.kind }));
+        asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream, bounds.keys), at.step.predictionId!, bounds));
       } catch (error) {
         const resendable = error instanceof NoAnswer || error instanceof NotSent || (error instanceof HttpStatus && passingStatus(error.status, "media_submit"));
         if (error instanceof Aborted && pollOptions.finalAsk !== true && cutAtDeadline(pollOptions)) throw new DeadlinePassed(pollOptions.deadlineAt);

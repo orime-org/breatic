@@ -634,7 +634,7 @@ describe.each(cases)("$model on $binding.upstream", ({ model, binding }) => {
 
   it("reads its outputs from a field the upstream answers", () => {
     if (binding.output_field === undefined) return;
-    const outputs = snapshot.outputs === undefined ? MEASURED_OUTPUTS[`${binding.upstream} ${binding.model_id}`] : Object.keys(snapshot.outputs);
+    const outputs = MEASURED_OUTPUTS[`${binding.upstream} ${binding.model_id}`];
     expect(outputs ?? [], binding.output_field).toContain(binding.output_field);
   });
 

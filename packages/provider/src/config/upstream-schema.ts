@@ -45,8 +45,6 @@ export interface SchemaSnapshot {
   required: string[];
   /** Sets of top-level fields of which every request carries one whole set. */
   requiredAnyOf?: string[][];
-  /** The result's fields, for an upstream that publishes its result schema. */
-  outputs?: Record<string, Leaf[]>;
 }
 
 /** A JSON schema node as read. */

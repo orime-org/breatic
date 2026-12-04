@@ -99,8 +99,6 @@ const bindingSchema = z.strictObject({
   weight: z.number().int().min(0),
   model_id: z.string().min(1),
   prompt_field: z.string().optional(),
-  /** Empty values are sent as they are, the prompt under `prompt_field` included; only null and absent ones are left out. */
-  send_empty: z.boolean().optional(),
   params: z.record(z.string(), paramSchema).optional(),
   extra_steps: z.array(extraStepSchema).optional(),
   /** The param a clone made by this binding is reused by; the model's own call is then a clone. */

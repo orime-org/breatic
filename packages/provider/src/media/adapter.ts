@@ -106,24 +106,17 @@ export interface StepCodec {
 /** How a refused submit reads: a lasting answer of this upstream, a failure of the provider behind it, or neither. */
 export type Refusal = "model_not_found" | "insufficient_balance" | "provider_unavailable" | undefined;
 
-/** What a question about a prediction needs besides its id. */
-export interface AskContext {
-  binding: MediaBinding;
-  /** The kind of step asked about: the model's own call reads output files, an extra step its own fields. */
-  kind: StepKind;
-}
-
 /** One media upstream kind. */
 export interface MediaAdapter {
-  /** Submit one step of a kind of a binding; resent only when the HTTP module knows the upstream did not process it. */
-  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, kind: StepKind, binding: MediaBinding): Promise<Submitted>;
+  /** Submit one step of a binding; resent only when the HTTP module knows the upstream did not process it. */
+  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, binding: MediaBinding): Promise<Submitted>;
   /**
    * Whether a step of a kind of a binding is one synchronous call, whose submit does the whole work and answers its
    * outputs: the runner marks its send `sync`, so the caller can make it without holding its own place.
    */
   sync(binding: MediaBinding, kind: StepKind): boolean;
   /** Ask once about a prediction. */
-  ask(reach: Reach, predictionId: string, bounds: RequestBounds, context: AskContext): Promise<Asked>;
+  ask(reach: Reach, predictionId: string, bounds: RequestBounds): Promise<Asked>;
   /**
    * What a prediction was charged, before it is rated (read it through `billedCost`): pending while the upstream answers
    * that it has not billed it yet, missing on the last attempt; a failed query or an answer it cannot read is missing on

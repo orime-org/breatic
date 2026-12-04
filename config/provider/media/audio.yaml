@@ -7,8 +7,7 @@
 # `from`; no upstream takes a run past them. A reject whose condition counts
 # characters or lines states that count as `limit` (our param, `measure`,
 # `max` or `min`, `per` line or item). Each binding names the upstream's
-# model id, the field the prompt goes in (`send_empty` sends it and every param
-# even when empty), and how each of our params is written there: `field` (dots
+# model id, the field the prompt goes in, and how each of our params is written there: `field` (dots
 # write under nested objects), `values` (our value to the upstream's spelling),
 # `as` (a string, a number or a one-item list), `supported` (the only values
 # this upstream takes), `item_fields` (the sub-fields of each item of a list),
