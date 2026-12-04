@@ -90,11 +90,17 @@ function stillWords(style: string): string {
   return t(templateStyleKey('film-styles', style, 'still'));
 }
 
+/** The impact accent a fight template writes, with its words. */
+function accentRecord(): Record<string, string> {
+  return { template: 'impact-frame-hit', set: 'impact-accents', style: 'white-flash', part: 'accent', words: t(templateStyleKey('impact-accents', 'white-flash', 'accent')) };
+}
+
 /**
- * Seeds the panel's image node with a film style in its t2i prompt.
+ * Seeds the panel's image node with a film style, or an impact accent, in its t2i prompt.
  * @param locked - Whether the node is locked.
+ * @param record - The style paragraph's attribute.
  */
-function seedStyledNode(locked = false): void {
+function seedStyledNode(locked = false, record: Record<string, string> = stillRecord('impasto-oil')): void {
   addNode('p', 's', {
     id: 'target',
     type: 'image',
@@ -105,8 +111,8 @@ function seedStyledNode(locked = false): void {
   const words = new Y.XmlElement('paragraph');
   words.insert(0, [new Y.XmlText('Redraw the subject.')]);
   const style = new Y.XmlElement('paragraph');
-  style.insert(0, [new Y.XmlText(stillWords('impasto-oil'))]);
-  style.setAttribute('templateStyle', stillRecord('impasto-oil') as unknown as string);
+  style.insert(0, [new Y.XmlText(record.words ?? '')]);
+  style.setAttribute('templateStyle', record as unknown as string);
   fragment.insert(0, [words, style]);
 }
 
@@ -200,12 +206,22 @@ afterEach(() => {
 });
 
 describe('the style list a thumbnail opens', () => {
+  it('names the remove item after the set, so an impact accent is not called an art style (inner#2274)', async () => {
+    seedStyledNode(false, accentRecord());
+    await openPanel();
+    const list = await openList();
+    const remove = within(list).getAllByRole('menuitem')[0];
+    expect(remove).toHaveTextContent(t('canvas.template.styleRemove.impact-accents'));
+    expect(remove).not.toHaveTextContent(t('canvas.template.styleRemove.film-styles'));
+  });
+
   it('lists the set\'s styles under a remove item, the current style marked', async () => {
     seedStyledNode();
     await openPanel();
     const list = await openList();
     const items = within(list).getAllByRole('menuitem');
-    expect(items[0]).toHaveTextContent(t('canvas.template.styleRemove'));
+    expect(items[0]).toHaveTextContent(t('canvas.template.styleRemove.film-styles'));
+    expect(t('canvas.template.styleRemove.film-styles')).not.toBe('canvas.template.styleRemove.film-styles');
     expect(within(list).getByTestId('generate-template-style-impasto-oil')).toHaveClass('bg-accent-strong');
     expect(within(list).getByTestId('generate-template-style-expressionist-woodcut')).not.toHaveClass('bg-accent-strong');
     expect(within(list).getByTestId('generate-template-style-expressionist-woodcut').querySelector('img')?.getAttribute('src')).toBe(

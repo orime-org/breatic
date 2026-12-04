@@ -74,19 +74,18 @@ function film(style: string, part: string): string {
 }
 
 const SOUND_MODEL = "lyria-3-pro-music";
-const OWN = "A 30-second music bed with no lyrics, mood: bright and playful.";
+const OWN = "A lighthouse on a cliff at dawn, waves breaking below.";
 
 /**
- * What the model sends for one style-sound-bed node, read through the tool's schema.
+ * What the model sends for one film-style-still node, read through the tool's schema.
  * @param prompt - Its prompt.
- * @param rest - Anything else on the node.
  * @returns The parsed input.
  */
-function soundBed(prompt: unknown[], rest: Record<string, unknown> = {}): ReturnType<typeof inputSchema.parse> {
+function styledStill(prompt: unknown[]): ReturnType<typeof inputSchema.parse> {
   return inputSchema.parse({
-    nodes: [{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt, ...rest }],
+    nodes: [{ role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt }],
     edges: [],
-    rationale: "A styled music bed.",
+    rationale: "A styled still.",
   });
 }
 
@@ -102,52 +101,37 @@ function refusalOf(sent: ReturnType<typeof inputSchema.parse>): string {
 
 describe("the tool's schema takes a style segment", () => {
   it("accepts { style, text } in a prompt and keeps both", () => {
-    const sent = { nodes: [{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: OWN }, { style: "impasto-oil", text: "Strings." }] }], edges: [], rationale: "r" };
+    const sent = { nodes: [{ role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt: [{ text: OWN }, { style: "impasto-oil", text: "Thick paint." }] }], edges: [], rationale: "r" };
     const parsed = inputSchema.safeParse(sent);
     expect(parsed.success).toBe(true);
-    expect(parsed.success ? parsed.data.nodes[0]?.prompt : undefined).toEqual([{ text: OWN }, { style: "impasto-oil", text: "Strings." }]);
+    expect(parsed.success ? parsed.data.nodes[0]?.prompt : undefined).toEqual([{ text: OWN }, { style: "impasto-oil", text: "Thick paint." }]);
   });
 
   it("refuses a style segment with a key it does not know", () => {
     // Unchanged behaviour that must stay: every segment item is strict.
-    const sent = { nodes: [{ role: "generate", type: "audio", name: "Bed", prompt: [{ style: "impasto-oil", text: "Strings.", part: "sound" }] }], edges: [], rationale: "r" };
+    const sent = { nodes: [{ role: "generate", type: "image", name: "Still", prompt: [{ style: "impasto-oil", text: "Thick paint.", part: "still" }] }], edges: [], rationale: "r" };
     expect(inputSchema.safeParse(sent).success).toBe(false);
   });
 });
 
 describe("a style segment the agent writes", () => {
   it("is handed out with its full identity, its words after one line break, the node's own words as they were", () => {
-    const words = film("impasto-oil", "sound");
-    const answer = answerFor(soundBed([{ text: OWN }, { style: "impasto-oil", text: words }]));
+    const words = film("impasto-oil", "still");
+    const answer = answerFor(styledStill([{ text: OWN }, { style: "impasto-oil", text: words }]));
     if (!answer.placed) throw new Error(answer.reason);
     expect(answer.nodes[0]?.prompt).toEqual([
       { text: OWN },
-      { style: { template: "style-sound-bed", set: "film-styles", style: "impasto-oil", part: "sound" }, text: `\n${words}` },
+      { style: { template: "film-style-still", set: "film-styles", style: "impasto-oil", part: "still" }, text: `\n${words}` },
     ]);
   });
 
   it("keeps the words the agent wrote in the user's language under the style it names", () => {
-    const answer = answerFor(soundBed([{ text: OWN }, { style: "rubber-hose", text: "一段轻快的三十年代舞曲。" }]));
+    const answer = answerFor(styledStill([{ text: OWN }, { style: "rubber-hose", text: "三十年代橡皮管动画的黑白画面。" }]));
     if (!answer.placed) throw new Error(answer.reason);
     expect(answer.nodes[0]?.prompt?.at(-1)).toEqual({
-      style: { template: "style-sound-bed", set: "film-styles", style: "rubber-hose", part: "sound" },
-      text: "\n一段轻快的三十年代舞曲。",
+      style: { template: "film-style-still", set: "film-styles", style: "rubber-hose", part: "still" },
+      text: "\n三十年代橡皮管动画的黑白画面。",
     });
-  });
-
-  it("is handed out on film-style-shot's still as that template's still part, and on its video as the shot part", () => {
-    const shape = agentShape(template("film-style-shot"));
-    const still = shape.at.get("node:still") ?? -1;
-    const video = shape.at.get("node:result") ?? -1;
-    const nodes = shape.sent.nodes.map((node, index) => {
-      if (index === still) return { ...node, prompt: [...(node.prompt ?? []), { style: "impasto-oil", text: "Thick paint." }] };
-      if (index === video) return { ...node, prompt: [...(node.prompt ?? []), { style: "impasto-oil", text: "A slow push." }] };
-      return node;
-    });
-    const answer = answerFor(inputSchema.parse({ ...shape.sent, nodes }));
-    if (!answer.placed) throw new Error(answer.reason);
-    expect(answer.nodes[still]?.prompt?.at(-1)).toEqual({ style: { template: "film-style-shot", set: "film-styles", style: "impasto-oil", part: "still" }, text: "\nThick paint." });
-    expect(answer.nodes[video]?.prompt?.at(-1)).toEqual({ style: { template: "film-style-shot", set: "film-styles", style: "impasto-oil", part: "shot" }, text: "\nA slow push." });
   });
 });
 
@@ -157,8 +141,8 @@ describe("a style segment the check refuses", () => {
     const speakers = [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }];
     const placed = [
       { role: "generate", type: "video", name: "Clip", template: { id: "impact-frame-hit" }, mode: "t2v", model: "kling-v4.0-text-to-video", params: { duration: 5 }, shots: [{ prompt: [{ text: "A wide shot of a harbour." }], duration: 5 }] },
-      { role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, mode: "tts", model: "gemini-3.8-flash-text-to-speech", params: { speakers }, lines: [{ speaker: 1, prompt: [{ text: "Hi." }] }, { speaker: 2, prompt: [{ text: "Hello." }] }] },
-      { role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: OWN }] },
+      { role: "generate", type: "audio", name: "Voice", mode: "tts", model: "gemini-3.8-flash-text-to-speech", params: { speakers }, lines: [{ speaker: 1, prompt: [{ text: "Hi." }] }, { speaker: 2, prompt: [{ text: "Hello." }] }] },
+      { role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt: [{ text: OWN }] },
       { role: "generate", type: "audio", name: "Loose", mode: "t2m", model: SOUND_MODEL, prompt: [{ text: OWN }] },
       { role: "generate", type: "audio", name: "Bed", template: { id: "ambience-sfx-bed" }, prompt: [{ text: OWN }] },
     ].map((node) => refusalOf(inputSchema.parse({ nodes: [node], edges: [], rationale: "r" })));
@@ -190,47 +174,55 @@ describe("a style segment the check refuses", () => {
   });
 
   it("in the lines of a dialogue, naming the node, the lines and the rule", () => {
-    const sent = soundBed([], {
-      prompt: undefined,
-      mode: "tts",
-      model: "gemini-3.8-flash-text-to-speech",
-      params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] },
-      lines: [
-        { speaker: 1, prompt: [{ text: "Hi." }] },
-        { speaker: 2, prompt: [{ text: "Hello." }, { style: "impasto-oil", text: "Strings." }] },
+    const sent = inputSchema.parse({
+      nodes: [
+        {
+          role: "generate",
+          type: "audio",
+          name: "Voice",
+          mode: "tts",
+          model: "gemini-3.8-flash-text-to-speech",
+          params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] },
+          lines: [
+            { speaker: 1, prompt: [{ text: "Hi." }] },
+            { speaker: 2, prompt: [{ text: "Hello." }, { style: "impasto-oil", text: "Strings." }] },
+          ],
+        },
       ],
+      edges: [],
+      rationale: "r",
     });
     const reason = refusalOf(sent);
-    expect(reason).toContain('"Bed"');
+    expect(reason).toContain('"Voice"');
     expect(reason).toContain("line");
     expect(reason).toContain("style");
     expect(reason).toContain("prompt");
   });
 
   it("written twice, naming the node and that it goes once", () => {
-    const reason = refusalOf(soundBed([{ text: OWN }, { style: "impasto-oil", text: "Strings." }, { style: "rubber-hose", text: "A dance band." }]));
-    expect(reason).toContain('"Bed"');
+    const reason = refusalOf(styledStill([{ text: OWN }, { style: "impasto-oil", text: "Thick paint." }, { style: "rubber-hose", text: "A rubber-hose cartoon." }]));
+    expect(reason).toContain('"Still"');
     expect(reason).toContain("style");
     expect(reason).toMatch(/once|one style/);
   });
 
   it("followed by more words, naming the node and that it goes last", () => {
-    const reason = refusalOf(soundBed([{ text: OWN }, { style: "impasto-oil", text: "Strings." }, { text: " More." }]));
-    expect(reason).toContain('"Bed"');
+    const reason = refusalOf(styledStill([{ text: OWN }, { style: "impasto-oil", text: "Thick paint." }, { text: " More." }]));
+    expect(reason).toContain('"Still"');
     expect(reason).toContain("style");
     expect(reason).toContain("last");
   });
 
   it("holding a line break, naming the node and that it is one paragraph", () => {
-    const reason = refusalOf(soundBed([{ text: OWN }, { style: "impasto-oil", text: "Strings.\nHorns." }]));
-    expect(reason).toContain('"Bed"');
+    const reason = refusalOf(styledStill([{ text: OWN }, { style: "impasto-oil", text: "Thick paint.\nPalette knife." }]));
+    expect(reason).toContain('"Still"');
     expect(reason).toContain("style");
     expect(reason).toMatch(/line break|paragraph/);
   });
 
   it("naming a style the node's set does not hold, naming the style and the set", () => {
-    const reason = refusalOf(soundBed([{ text: OWN }, { style: "white-flash", text: "A flash." }]));
-    expect(reason).toContain('"Bed"');
+    const reason = refusalOf(styledStill([{ text: OWN }, { style: "white-flash", text: "A flash." }]));
+    expect(reason).toContain('"Still"');
     expect(reason).toContain("white-flash");
     expect(reason).toContain("film-styles");
   });
@@ -238,15 +230,15 @@ describe("a style segment the check refuses", () => {
   it("on a template's input node, naming the node, the template and the input, not that it names no template", () => {
     const sent = inputSchema.parse({
       nodes: [
-        { role: "generate", type: "image", name: "Subject", mode: "t2i", model: "nano-banana", template: { id: "film-style-still", input: "subject" }, prompt: [{ text: "A girl." }, { style: "impasto-oil", text: "Oil." }] },
+        { role: "generate", type: "image", name: "Fighter", mode: "t2i", model: "nano-banana", template: { id: "impact-frame-hit", input: "fighter-a" }, prompt: [{ text: "A boxer." }, { style: "white-flash", text: "A flash." }] },
       ],
       edges: [],
       rationale: "r",
     });
     const reason = refusalOf(sent);
-    expect(reason).toContain('"Subject"');
-    expect(reason).toContain('"film-style-still"');
-    expect(reason).toContain('"subject"');
+    expect(reason).toContain('"Fighter"');
+    expect(reason).toContain('"impact-frame-hit"');
+    expect(reason).toContain('"fighter-a"');
     expect(reason).not.toContain("names no template");
   });
 
@@ -277,47 +269,47 @@ describe("a style segment the check refuses", () => {
 
 describe("a style the agent wrote as plain words, the old way", () => {
   it("is handed out with its full identity when its words are one style's part word for word", () => {
-    const words = film("impasto-oil", "sound");
-    const answer = answerFor(soundBed([{ text: OWN }, { text: `\n${words}` }]));
+    const words = film("impasto-oil", "still");
+    const answer = answerFor(styledStill([{ text: OWN }, { text: `\n${words}` }]));
     if (!answer.placed) throw new Error(answer.reason);
     expect(answer.nodes[0]?.prompt).toEqual([
       { text: OWN },
-      { style: { template: "style-sound-bed", set: "film-styles", style: "impasto-oil", part: "sound" }, text: `\n${words}` },
+      { style: { template: "film-style-still", set: "film-styles", style: "impasto-oil", part: "still" }, text: `\n${words}` },
     ]);
   });
 
   it("is handed to the web smoke as the tool answers it, which lands it on the canvas", async () => {
     // The smoke's fake run replays this file, so what it lands is domain's own answer (design 8, round 9 item 2).
-    const answer = answerFor(soundBed([{ text: OWN }, { text: `\n${film("impasto-oil", "sound")}` }]));
+    const answer = answerFor(styledStill([{ text: OWN }, { text: `\n${film("impasto-oil", "still")}` }]));
     if (!answer.placed) throw new Error(answer.reason);
     await expect(`${JSON.stringify(answer, null, 2)}\n`).toMatchFileSnapshot("../../../../../web/tests/fixtures/template-style-proposal-answer.json");
   });
 
   it("is handed out the same in another language than the active one", () => {
     setLocale("ja");
-    const words = film("art-deco-poster", "sound");
+    const words = film("art-deco-poster", "still");
     setLocale("en");
-    const answer = answerFor(soundBed([{ text: OWN }, { text: `\n${words}` }]));
+    const answer = answerFor(styledStill([{ text: OWN }, { text: `\n${words}` }]));
     if (!answer.placed) throw new Error(answer.reason);
-    expect(answer.nodes[0]?.prompt?.at(-1)).toEqual({ style: { template: "style-sound-bed", set: "film-styles", style: "art-deco-poster", part: "sound" }, text: `\n${words}` });
+    expect(answer.nodes[0]?.prompt?.at(-1)).toEqual({ style: { template: "film-style-still", set: "film-styles", style: "art-deco-poster", part: "still" }, text: `\n${words}` });
   });
 
   it("stays plain words when they were edited", () => {
-    const edited = `${film("impasto-oil", "sound")} Faster.`;
-    const answer = answerFor(soundBed([{ text: OWN }, { text: `\n${edited}` }]));
+    const edited = `${film("impasto-oil", "still")} Brighter.`;
+    const answer = answerFor(styledStill([{ text: OWN }, { text: `\n${edited}` }]));
     if (!answer.placed) throw new Error(answer.reason);
     expect(answer.nodes[0]?.prompt).toEqual([{ text: OWN }, { text: `\n${edited}` }]);
   });
 
   it("stays plain words when they are not the last paragraph", () => {
-    const words = film("impasto-oil", "sound");
-    const answer = answerFor(soundBed([{ text: OWN }, { text: `\n${words}` }, { text: "\nKeep it short." }]));
+    const words = film("impasto-oil", "still");
+    const answer = answerFor(styledStill([{ text: OWN }, { text: `\n${words}` }, { text: "\nKeep it short." }]));
     if (!answer.placed) throw new Error(answer.reason);
     expect(answer.nodes[0]?.prompt).toEqual([{ text: OWN }, { text: `\n${words}` }, { text: "\nKeep it short." }]);
   });
 
   it("stays plain words on a node naming no template", () => {
-    const words = film("impasto-oil", "sound");
+    const words = film("impasto-oil", "still");
     const sent = inputSchema.parse({
       nodes: [{ role: "generate", type: "audio", name: "Loose", mode: "t2m", model: SOUND_MODEL, prompt: [{ text: OWN }, { text: `\n${words}` }] }],
       edges: [],
@@ -328,14 +320,14 @@ describe("a style the agent wrote as plain words, the old way", () => {
     expect(answer.nodes[0]?.prompt).toEqual([{ text: OWN }, { text: `\n${words}` }]);
   });
 
-  it("stays plain words when they are another part of the style than the node takes", () => {
-    const shot = film("impasto-oil", "shot");
-    const answer = answerFor(soundBed([{ text: OWN }, { text: `\n${shot}` }]));
+  it("stays plain words when they are another set's style than the node takes", () => {
+    const accent = t(templateStyleKey("impact-accents", "white-flash", "accent"));
+    const answer = answerFor(styledStill([{ text: OWN }, { text: `\n${accent}` }]));
     if (!answer.placed) throw new Error(answer.reason);
-    expect(answer.nodes[0]?.prompt?.at(-1)).toEqual({ text: `\n${shot}` });
+    expect(answer.nodes[0]?.prompt?.at(-1)).toEqual({ text: `\n${accent}` });
   });
 
-  it("is read on film-style-still's anchor as film-style-still, though film-style-shot's still takes the same words", () => {
+  it("is read on film-style-still's anchor as film-style-still", () => {
     const shape = agentShape(template("film-style-still"), { style: "impasto-oil" });
     const at = shape.at.get("node:result") ?? -1;
     const answer = answerFor(shape.sent);

@@ -32,6 +32,7 @@ import {
   t,
   templateGoalsFor,
   type GenerationNodeType,
+  type GenerationTemplate,
   type NodeType,
 } from "@breatic/shared";
 import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
@@ -276,7 +277,8 @@ const ALL_OF = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * One node type's template menu, read off the registry: each goal the menu
- * lists and the templates it holds, by the names and lines the rows show.
+ * lists and the templates it holds, by the names and lines the rows show; a
+ * goal holding one template is that template itself, so it shows only its line.
  * The registry's own copy check holds every one of these ids against every
  * locale, as it does a mini-tool's name.
  * @param type - The generate node type.
@@ -288,10 +290,17 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
   const goals = templateGoalsFor(type);
   if (goals.length === 0) return `${node} shows ${quoted(t("canvas.template.empty"))}.`;
   const rows = goals.map(({ goal, templates }) => {
-    const named = templates.map(
-      (template) => `${quoted(t(`canvas.template.${template.id}.name`))} (${quoted(t(`canvas.template.${template.id}.description`))})`,
-    );
-    return `${quoted(t(`canvas.template.goal.${goal}`))}, holding ${ALL_OF.format(named)}`;
+    const name = quoted(t(`canvas.template.goal.${goal}`));
+    /**
+     * A template's line, as its row or its goal's row shows it.
+     * @param template - The template.
+     * @returns The quoted line.
+     */
+    const line = (template: GenerationTemplate): string => quoted(t(`canvas.template.${template.id}.description`));
+    const [only] = templates;
+    if (templates.length === 1 && only !== undefined) return `${name} (${line(only)})`;
+    const named = templates.map((template) => `${quoted(t(`canvas.template.${template.id}.name`))} (${line(template)})`);
+    return `${name}, holding ${ALL_OF.format(named)}`;
   });
   return `${node} lists ${rows.join("; then ")}.`;
 }
@@ -961,12 +970,16 @@ export function renderProductGuide(): string {
       `panel reads ${quoted(t("canvas.textFullscreen.inProgress"))}; ${quoted(t("canvas.textFullscreen.exit"))} at the ` +
       "window's top right, Esc or clicking outside it closes it.",
     `Left of that is a button with a layout icon whose tip reads ${quoted(t("canvas.template.title"))}. It ` +
-      "opens a list under that heading of creative goals; pointing at a goal opens the templates for it, each a " +
-      `name with a line under it. ${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
-      `${templateMenuLine("audio", "A sound node")} A template whose model this ` +
+      "opens a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, " +
+      "opens them, each a name with a line under it; a goal holding one is that template itself, its line under the " +
+      "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
+      `${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
+      `${templateMenuLine("audio", "A sound node")} Film styles are text to image only: picking one sets the node to ` +
+      "Text to Image and draws from the prompt's words alone, with no picture of the user's. A template whose model this " +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
-      "is not picked itself: pointing at it opens one more list, its styles, under headings with a small picture for each " +
-      `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
+      "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
+      `buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first) that filters the list, and a set with pictures ` +
+      `shows a small picture for each style, four to a row; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
       "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
@@ -974,10 +987,10 @@ export function renderProductGuide(): string {
       "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
       "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
       "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
-      "them as one line. Clicking the picture opens the set's styles under " +
-      `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
-      `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
-      "paragraph out of all of them; one undo brings either back. " +
+      "them as one line. Clicking the picture opens the set's styles under an item that removes it, " +
+      `${quoted(t("canvas.template.styleRemove.film-styles"))} for a film style and ${quoted(t("canvas.template.styleRemove.impact-accents"))} ` +
+      "for an impact accent: picking a style there changes that node's style, keeping the rest of its words, and the " +
+      "removing item takes the style's paragraph out; one undo brings either back. " +
       `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list picks " +

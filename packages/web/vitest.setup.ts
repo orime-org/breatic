@@ -163,6 +163,10 @@ afterEach(() => {
   // them hands back jsdom's own, which reads visible.
   delete (document as { visibilityState?: unknown }).visibilityState;
   delete (document as { hidden?: unknown }).hidden;
+  // jsdom has no `execCommand`; a test that gives the file's one document a
+  // copy command hands it to every later test, where code that copies then
+  // succeeds.
+  delete (document as { execCommand?: unknown }).execCommand;
   // A canvas's render buffer, session and text editors are kept by Space id
   // for as long as the tab is open, so they outlive an unmount the way the
   // online state does: every test renders a fresh canvas, and a later one

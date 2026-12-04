@@ -571,20 +571,20 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     states: ['"Bed" is template "ambience-sfx-bed"\'s "result", which picks no style, and writes a style segment.'],
   }],
   "style-repeated": [{
-    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings." }, { style: "rubber-hose", text: "A band." }] }]),
-    states: ['"Bed" writes 2 style segments. A prompt takes one style, once.'],
+    meets: group([{ role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt: [{ text: "A lighthouse." }, { style: "impasto-oil", text: "Thick paint." }, { style: "rubber-hose", text: "A cartoon." }] }]),
+    states: ['"Still" writes 2 style segments. A prompt takes one style, once.'],
   }],
   "style-not-last": [{
-    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings." }, { text: " More." }] }]),
-    states: ['"Bed" writes words after its style segment. The style segment is the prompt\'s last paragraph.'],
+    meets: group([{ role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt: [{ text: "A lighthouse." }, { style: "impasto-oil", text: "Strings." }, { text: " More." }] }]),
+    states: ['"Still" writes words after its style segment. The style segment is the prompt\'s last paragraph.'],
   }],
   "style-line-break": [{
-    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings.\nHorns." }] }]),
-    states: ['"Bed"\'s style segment holds a line break. A style is one paragraph, with no line break in its words.'],
+    meets: group([{ role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt: [{ text: "A lighthouse." }, { style: "impasto-oil", text: "Strings.\nHorns." }] }]),
+    states: ['"Still"\'s style segment holds a line break. A style is one paragraph, with no line break in its words.'],
   }],
   "style-not-in-set": [{
-    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "white-flash", text: "A flash." }] }]),
-    states: ['"Bed" names style "white-flash", which set "film-styles" of template "style-sound-bed" does not hold.'],
+    meets: group([{ role: "generate", type: "image", name: "Still", template: { id: "film-style-still" }, prompt: [{ text: "A lighthouse." }, { style: "white-flash", text: "A flash." }] }]),
+    states: ['"Still" names style "white-flash", which set "film-styles" of template "film-style-still" does not hold.'],
   }],
   "sources-no-taker": [{
     meets: group([EMPTY_PIC, DRAW]),
