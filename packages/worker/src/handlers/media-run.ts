@@ -122,7 +122,7 @@ function failureMessage(reason: Error, displayName: string): string {
   if (reason instanceof UpstreamTaskFailed) return redactText(`${reason.upstream} task failed: ${reason.upstreamError}`);
   if (reason instanceof ToolNotOffered) return encodeTaskFailure("tool_not_offered");
   // The run ended because its upstream is no longer offered here (inner#2312): running it again picks another. Only the
-  // last reason ended it; a withdrawn upstream the run moved off earlier stays behind it in the list.
+  // last reason ended it; a withdrawn upstream the run moved off earlier stays before it in the list.
   const last = reason instanceof NoUpstreamAvailable ? reason.reasons.at(-1) : undefined;
   if (last?.kind === "not_offered") return encodeTaskFailure("upstream_not_offered", { model: displayName, upstream: last.upstream });
   if (reason instanceof NoUpstreamAvailable && reason.reasons.length > 0 && reason.reasons.every((r) => r.kind === "missing_key")) {
