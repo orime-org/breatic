@@ -112,7 +112,7 @@ export function AgentColumn({ projectId, activeSpace, spaces }: AgentColumnProps
             conversationNamePlaceholder={arrived ? t('chat.agent.untitled') : ''}
             onRenameConversation={renameCurrent}
           />
-          <ChatPanel projectId={projectId} activeSpace={activeSpace} spaces={spaces} />
+          <ChatPanel projectId={projectId} activeSpace={activeSpace} spaces={spaces} roleTemplate={currentProfile?.role.template} />
         </div>
       </div>
       {unreachable ? <ChatUnreachable onReload={reload} reason={why} /> : null}

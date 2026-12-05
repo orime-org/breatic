@@ -13,6 +13,7 @@ import { docName } from '@web/data/yjs/manager';
 import { useTranslation } from '@web/i18n/use-translation';
 import { projectUuidFromRouteParam } from '@web/lib/project-route';
 import { MarkdownMessage } from '@web/pages/project/chat/MarkdownMessage';
+import { ProposedSettingCard } from '@web/pages/project/chat/ProposedSettingCard';
 import { peekDocumentEditor } from '@web/spaces/document/document-editor-cache';
 import { markdownBlocks } from '@web/spaces/document/document-markdown';
 import { commentTextOf, landedAt } from '@web/spaces/document/document-proposal-landing';
@@ -78,7 +79,7 @@ interface ReadBody {
 function useReadBody(proposal: DocumentProposal): ReadBody | null {
   const [read, setRead] = React.useState<ReadBody | null>(null);
   React.useEffect(() => {
-    if (proposal.kind === 'comment') return undefined;
+    if (proposal.kind === 'comment' || proposal.kind === 'card') return undefined;
     let live = true;
     void markdownBlocks(proposal.body).then((blocks) => {
       if (!live) return;
@@ -162,11 +163,13 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
     locate(proposal);
   }, [locate, proposal]);
 
-  const where = t(proposal.kind === 'insert' ? 'chat.documentProposal.whereInsert' : 'chat.documentProposal.where', {
+  // A setting card is added like an insert, after a block or at the end.
+  const adds = proposal.kind === 'insert' || proposal.kind === 'card';
+  const where = t(adds ? 'chat.documentProposal.whereInsert' : 'chat.documentProposal.where', {
     name: proposal.spaceName,
   });
   const place =
-    proposal.kind === 'insert' && proposal.blockId === null ? t('chat.documentProposal.end') : proposal.heading;
+    adds && proposal.blockId === null ? t('chat.documentProposal.end') : proposal.heading;
   // A comment hangs on words; a block with none (an empty code block, an
   // image, a table of empty cells) has nowhere to put it. A rewrite's comment
   // carries the rewrite's words, so one with none offers no comment either.
@@ -175,7 +178,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
       ? hasWords(proposal.original)
       : proposal.kind === 'rewrite' && hasWords(proposal.original) && body?.hasCommentText !== false;
   // Until a rewrite's or an insert's body is read, what it would write is not known.
-  const unread = proposal.kind !== 'comment' && body === null;
+  const unread = proposal.kind !== 'comment' && proposal.kind !== 'card' && body === null;
 
   const status = state === 'applied' && action !== undefined ? t(APPLIED_KEY[pressKind(proposal, action)]) : null;
 
@@ -224,7 +227,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
           {t('chat.documentProposal.lossy')}
         </div>
       ) : null}
-      {proposal.kind === 'insert' && proposal.blockId !== null ? (
+      {adds && proposal.blockId !== null ? (
         <div className='flex flex-col gap-1'>
           <div data-testid='document-proposal-anchor-label' className='text-xs text-muted-foreground'>
             {t('chat.documentProposal.insertAfter')}
@@ -244,6 +247,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
           <MarkdownMessage content={proposal.body} size='xs' />
         </div>
       ) : null}
+      {proposal.card === undefined ? null : <ProposedSettingCard card={proposal.card} />}
       {state === 'applied' ? (
         <div className='flex items-center justify-between gap-2'>
           <div data-testid='document-proposal-status' className='text-xs text-muted-foreground'>
@@ -274,7 +278,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
               disabled={unread || locating || (working && card?.action !== 'write')}
               onClick={onWrite}
             >
-              {t(proposal.kind === 'insert' ? 'chat.documentProposal.insert' : 'chat.documentProposal.apply')}
+              {t(adds ? 'chat.documentProposal.insert' : 'chat.documentProposal.apply')}
             </ProposalAction>
           )}
         </ProposalActions>

@@ -35,6 +35,7 @@ import {
 import type { ProposalLocation } from '@web/spaces/document/document-proposal-location';
 import { pendingFor, useDocumentProposals, type PendingDocumentProposal } from '@web/stores/document-proposals';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
+import type { CardStyle } from '@web/spaces/document/document-setting-model';
 
 /** The execution holding this handle's serial queue. */
 interface PickupOwner {
@@ -49,6 +50,7 @@ interface PickupOwner {
  * @param writeAccess - What the connection said about writing.
  * @param unbuildable - Whether this document's editor cannot be built.
  * @param name - The canonical document connection and cache name.
+ * @param cardStyle - The style a proposed setting card is written with: the Project's default.
  * @returns Where the latest landing is in the body, if any.
  */
 export function useDocumentProposalPickup(
@@ -57,10 +59,14 @@ export function useDocumentProposalPickup(
   writeAccess: WriteAccess,
   unbuildable: boolean,
   name: string,
+  cardStyle?: CardStyle,
 ): ProposalLocation | null {
   const pending = useDocumentProposals((s) => s.pending);
   const [landed, setLanded] = React.useState<ProposalLocation | null>(null);
   const busy = React.useRef<PickupOwner | null>(null);
+  // Read at the press, so a style changed meanwhile is the one written.
+  const style = React.useRef(cardStyle);
+  style.current = cardStyle;
   const context = React.useRef({ handle, name, spaceId, unbuildable });
   context.current = { handle, name, spaceId, unbuildable };
 
@@ -166,7 +172,7 @@ export function useDocumentProposalPickup(
 
           const result = next.action === 'view'
             ? { outcome: landedAt(handle, next.proposal) === null ? 'gone' : 'applied' } as const
-            : await landProposal(handle, next.proposal, next.action, readAdmission).catch(
+            : await landProposal(handle, next.proposal, next.action, readAdmission, style.current).catch(
               () => ({ outcome: 'failed' }) as const,
             );
           if (!canComplete(next)) continue;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type * as React from 'react';
-
+import type { AgentRoleTemplateKey } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { useCurrentUserStore } from '@web/stores';
@@ -26,6 +26,9 @@ const QUICK_ACTIONS: ReadonlyArray<QuickAction> = [
   { id: 'write-prompt', labelKey: 'writePrompt' },
 ];
 
+/** The four suggestions each role template other than General shows (inner#2323). */
+const ROLE_QUICK = ['q1', 'q2', 'q3', 'q4'] as const;
+
 interface ChatEmptyProps {
   onQuickAction?: (label: string) => void;
   /**
@@ -37,6 +40,8 @@ interface ChatEmptyProps {
    * lands.
    */
   frozen?: boolean;
+  /** The template this Agent's role came from; its own line and suggestions show, General's when none. */
+  template?: AgentRoleTemplateKey;
 }
 
 /**
@@ -54,17 +59,23 @@ interface ChatEmptyProps {
  * @param root0 - The component props.
  * @param root0.onQuickAction - Called with a quick-action label when one is picked.
  * @param root0.frozen - The panel is on its way to another conversation.
+ * @param root0.template - The template this Agent's role came from.
  * @returns The empty-conversation greeting, the line saying what the agent can do, and the quick-action buttons.
  */
 export function ChatEmpty({
   onQuickAction,
   frozen = false,
+  template = 'general',
 }: ChatEmptyProps): React.JSX.Element {
   const t = useTranslation();
   const userName = useCurrentUserStore((s) => s.user?.name);
   const greeting = userName
     ? t('chat.empty.greetingWithName', { name: userName })
     : t('chat.empty.greetingDefault');
+  const intro = template === 'general' ? t('chat.empty.capabilities') : t(`chat.empty.role.${template}.intro`);
+  const actions = template === 'general'
+    ? QUICK_ACTIONS.map((qa) => ({ id: qa.id, label: t(`chat.empty.quick.${qa.labelKey}`) }))
+    : ROLE_QUICK.map((key) => ({ id: `${template}-${key}`, label: t(`chat.empty.role.${template}.quick.${key}`) }));
 
   return (
     <div
@@ -74,21 +85,20 @@ export function ChatEmpty({
       <strong className='mb-2 block text-foreground'>{greeting}</strong>
       {/* Japanese breaks between phrases in the language the page declares. */}
       <p className='text-balance leading-relaxed [word-break:auto-phrase]'>
-        {t('chat.empty.capabilities')}
+        {intro}
       </p>
       <div className='mt-4 flex flex-wrap items-center justify-center gap-2'>
-        {QUICK_ACTIONS.map((qa) => {
-          const label = t(`chat.empty.quick.${qa.labelKey}`);
+        {actions.map(({ id, label }) => {
           return (
             <Button
-              key={qa.id}
+              key={id}
               type='button'
               variant={null}
               size={null}
               disabled={frozen}
               onClick={() => onQuickAction?.(label)}
               className='flex min-h-[var(--btn-inline)] items-center whitespace-normal rounded-full border border-border bg-transparent px-3 py-1 text-xs text-foreground transition-colors hover-enabled:bg-accent'
-              data-testid={`chat-empty-qa-${qa.id}`}
+              data-testid={`chat-empty-qa-${id}`}
             >
               {label}
             </Button>

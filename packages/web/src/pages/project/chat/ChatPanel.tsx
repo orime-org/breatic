@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import type { AgentRoleTemplateKey } from '@breatic/shared';
 
 import {
   conversationRuntime,
@@ -49,6 +50,8 @@ interface ChatPanelProps {
   activeSpace: ProjectSpace | undefined;
   /** Every Space in the project, listed to the Agent with each message. */
   spaces: readonly ProjectSpace[];
+  /** The template the current Agent's role came from, which picks the empty page's words (inner#2323). */
+  roleTemplate?: AgentRoleTemplateKey;
 }
 
 /**
@@ -62,6 +65,7 @@ interface ChatPanelProps {
  * @param root0.onQuickAction - Called with a quick-action label from the empty state.
  * @param root0.activeSpace - The Space whose tab is active, if any.
  * @param root0.spaces - Every Space in the project.
+ * @param root0.roleTemplate - The template the current Agent's role came from.
  * @returns The per-user private chat column with message list and composer.
  */
 export function ChatPanel({
@@ -69,6 +73,7 @@ export function ChatPanel({
   onQuickAction,
   activeSpace,
   spaces,
+  roleTemplate,
 }: ChatPanelProps): React.JSX.Element {
   // Read through a ref at the press: the project meta hands over a fresh
   // array each time anything in it changes, someone going online included,
@@ -218,6 +223,7 @@ export function ChatPanel({
           onLoadEarlier={loadEarlier}
           onQuickAction={quickAction}
           navigating={navigating}
+          roleTemplate={roleTemplate}
         />
       </QuestionnaireAnswerContext.Provider>
       <PendingTray

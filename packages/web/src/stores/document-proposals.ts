@@ -74,7 +74,7 @@ export type PressKind = 'comment' | 'rewrite' | 'insert';
  * @returns The kind of change.
  */
 export function pressKind(proposal: DocumentProposal, action: LandingAction): PressKind {
-  return action === 'comment' ? 'comment' : proposal.kind === 'insert' ? 'insert' : 'rewrite';
+  return action === 'comment' ? 'comment' : proposal.kind === 'insert' || proposal.kind === 'card' ? 'insert' : 'rewrite';
 }
 
 /** The error a press whose writing failed is told with, by what was pressed. */

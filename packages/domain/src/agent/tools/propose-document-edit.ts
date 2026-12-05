@@ -314,8 +314,8 @@ function answerCard(input: ProposalInput, open: ReadDocument, proposalId: string
     body: cardSummary(card),
     title: input.title,
     heading: headingAbove(open.blocks, index),
-    original: "",
-    blockType: null,
+    original: target?.text ?? "",
+    blockType: target?.type ?? null,
     lossy: false,
     card,
   };
