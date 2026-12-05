@@ -119,6 +119,17 @@ describe("listVoices", () => {
     }
   });
 
+  // Every voice in the picker can be heard before a run (inner#2082); Auto has no fixed voice to play.
+  it("lets every Seed voice but Auto be heard before a run", async () => {
+    for (const model of ["seed-tts-3.0", "seed-audio-1.5"]) {
+      const voices = (await listVoices(model, {})).voices;
+      for (const voice of voices) {
+        if (voice.id === "auto") expect(voice.previewUrl, model).toBeUndefined();
+        else expect(voice.previewUrl, `${model} ${voice.id}`).toMatch(new RegExp(`/voice-samples/${model.replace(/\./g, "\\.")}/${voice.id}\\.mp3$`));
+      }
+    }
+  });
+
   it("filters that table by the search term", async () => {
     const page = await listVoices("elevenlabs-v3", { query: "ali" });
     expect(page.voices.map((v) => v.name)).toContain("Alice");
