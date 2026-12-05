@@ -425,13 +425,13 @@ function LanguageChoice({ name, label, options, shown, onChange, lockedReason }:
         <PopoverTrigger asChild>
           <Button type='button' variant={null} size={null} data-testid={`generate-param-${name}-menu`}
             aria-disabled={lockedReason === undefined ? undefined : true}
-            className={cn('flex h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-overlay border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+            className={cn('flex h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-overlay border border-border bg-transparent px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               lockedReason !== undefined && 'opacity-50')}>
             <span className='truncate'>{heldLabel}</span>
             <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align='start' avoidCollisions={false} className='w-72 p-0 shadow-md'>
+        <PopoverContent align='start' avoidCollisions={false} className='w-[var(--radix-popover-trigger-width)] p-0 shadow-md'>
           <OptionList options={named} value={held} onPick={pick} searchPlaceholder={t('canvas.generatePanel.audioLanguageSearch')} testIdPrefix={`generate-param-${name}-option`} />
         </PopoverContent>
       </Popover>
