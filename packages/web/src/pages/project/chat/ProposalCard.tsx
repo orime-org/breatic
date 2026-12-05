@@ -148,6 +148,8 @@ export const ProposalCard = React.memo(function ProposalCard({
   const place = React.useCallback((kind: PressKind, canvas: PickedCanvas): Promise<Placed | null> => new Promise((resolve) => {
     const target = canvas === 'new' ? null : canvas.spaceId;
     let placedOn: string | null = target;
+    // A canvas this press asked the page to make and the page could not: the page's own toast says why.
+    let toldByPage = false;
     /**
      * The canvas's answer to this press: the nodes it placed, or why it placed nothing.
      * @param outcome - What became of the group.
@@ -158,8 +160,9 @@ export const ProposalCard = React.memo(function ProposalCard({
         return;
       }
       resolve(null);
-      if (outcome === 'failed') toast.error(t('chat.proposal.failed'));
-      else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
+      if (outcome === 'failed') {
+        if (!toldByPage) toast.error(t('chat.proposal.failed'));
+      } else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
     };
     const placement: ProposalPlacement = { spaceId: target, proposal, kind, settle };
     requestProposalPlacement(placement);
@@ -167,7 +170,9 @@ export const ProposalCard = React.memo(function ProposalCard({
     // overtaken by another, before it opened a canvas leaves the group with nowhere to land.
     const request: SpaceOpenRequest = canvas === 'new' ? { type: 'canvas', fresh: true } : { type: 'canvas', spaceId: canvas.spaceId };
     let opened = false;
+    let making = false;
     const stop = useSpaceOpenRequestStore.subscribe(({ state }) => {
+      if (state.status === 'creating' && state.request === request) making = true;
       if (state.status === 'opened' && state.request === request && !opened) {
         opened = true;
         placedOn = state.spaceId;
@@ -175,7 +180,9 @@ export const ProposalCard = React.memo(function ProposalCard({
       }
       if (inPlay(state, request)) return;
       stop();
-      if (!opened) useCanvasStore.getState().dropProposalPlacement(placement);
+      if (opened) return;
+      toldByPage = making;
+      useCanvasStore.getState().dropProposalPlacement(placement);
     });
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request });
   }), [proposal, requestProposalPlacement, t]);

@@ -495,6 +495,30 @@ describe('Place', () => {
     expect(runStepsFor).not.toHaveBeenCalled();
   });
 
+  it('leaves a refused new canvas to the page\'s own toast, and frees its button', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-new'));
+    // The routing asks the page for a canvas, and the page reports the create failed (it toasts why itself).
+    act(() => {
+      useSpaceOpenRequestStore.getState().dispatch({ type: 'target_missing' });
+      useSpaceOpenRequestStore.getState().dispatch({ type: 'create_failed' });
+    });
+    await waitFor(() => expect(screen.getByTestId('proposal-place').getAttribute('aria-busy')).toBeNull());
+    expect(fail).not.toHaveBeenCalled();
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+  });
+
+  it('says so when the canvas it picked is gone before it opened, as no page toast does', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    act(() => { useSpaceOpenRequestStore.getState().dispatch({ type: 'target_gone' }); });
+    await waitFor(() => expect(fail).toHaveBeenCalledWith(t('chat.proposal.failed')));
+  });
+
   it('says so in a toast when the canvas could not build it', async () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard();
