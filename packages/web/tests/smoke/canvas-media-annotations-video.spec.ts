@@ -63,7 +63,8 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await expect(page.getByTestId('media-annotation-time-chip')).toHaveText(/0:01\.\d\d – 0:03\.\d\d/);
     await page.getByTestId('doc-comment-media-annotation-input').fill('cut this');
     await page.getByTestId('doc-comment-media-annotation-save').click();
-    await expect(track.locator('[data-testid^=media-annotation-mark-]')).toHaveCount(2);
+    const marks = page.getByTestId('video-playback-marks');
+    await expect(marks.locator('[data-testid^=media-annotation-mark-]')).toHaveCount(2);
 
     // I pressed while playing takes the time being played, and the pin then made carries the frame on screen.
     const video = dialog.locator('video').first();
@@ -184,7 +185,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await expect(page.getByTestId('media-annotation-card')).toBeHidden();
     const cut = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'cut this' });
     const cutId = (await cut.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
-    const tab = track.getByTestId(`media-annotation-mark-${cutId}`);
+    const tab = marks.getByTestId(`media-annotation-mark-${cutId}`);
     expect((await tab.locator('span').boundingBox())!.height).toBeGreaterThan(5);
     await expect(tab.locator('span')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await tab.hover();
@@ -192,22 +193,19 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await tab.click();
     await expect(cut).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTestId('media-annotation-card')).toBeVisible();
-    // Selected, the mark keeps the note colour and gains a whole outline, all of it inside the strip, which clips; the
-    // note made at 0:00 keeps its whole mark inside the strip's left edge.
+    // Selected, the mark keeps the note colour and gains a whole outline. Tabs sit above the track, outside its clip, at
+    // their share of the duration as the head is: the note made at 0:00 has its mark centred on the track's inner left edge.
     const mark = tab.locator('span');
     await expect(mark).toHaveCSS('outline-style', 'solid');
-    await expect(mark).toHaveCSS('outline-offset', '0px');
-    // The strip clips inside its 1px border; the 1px outline sits just above the mark.
+    expect(await tab.evaluate((el) => el.closest('[data-testid=video-playback-track]'))).toBeNull();
     const trackBox = (await track.boundingBox())!;
-    expect((await mark.boundingBox())!.y - 1).toBeGreaterThanOrEqual(trackBox.y + 1);
     const logo = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'logo is late' });
     const logoId = (await logo.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
-    const logoTab = track.getByTestId(`media-annotation-mark-${logoId}`);
-    expect((await logoTab.locator('span').boundingBox())!.x).toBeGreaterThanOrEqual(trackBox.x);
-    // Selected at the strip's left end, its outline's left line still lies inside the strip's 1px border.
+    const logoTab = marks.getByTestId(`media-annotation-mark-${logoId}`);
     await logoTab.click();
     await expect(logoTab.locator('span')).toHaveCSS('outline-style', 'solid');
-    expect((await logoTab.locator('span').boundingBox())!.x - 1).toBeGreaterThanOrEqual(trackBox.x + 1);
+    const logoMark = (await logoTab.locator('span').boundingBox())!;
+    expect(Math.abs(logoMark.x + logoMark.width / 2 - (trackBox.x + 1))).toBeLessThanOrEqual(1);
     await write.click();
 
     // An arrow on the range slider moves only the range.

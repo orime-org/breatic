@@ -490,8 +490,9 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   onRangeChange={canWrite ? onDragRange : undefined}
                   onDragRange={canWrite ? onDragRange : undefined}
                   rangeStep={nudgeStep(kind === 'video' ? 'video' : 'audio', fps)}
+                  marks={<TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='tabs' />}
                 >
-                  <TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} />
+                  <TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='shapes' />
                 </PlaybackStrip>
               </div>
             ) : null}
@@ -544,43 +545,35 @@ interface TimeMarksProps {
   duration: number;
   selectedId: string | null;
   onSelect: (threadId: string) => void;
+  /** The shapes drawn on the track, or the tabs drawn in the row above it. */
+  part: 'shapes' | 'tabs';
 }
 
 /**
- * Keeps a press on a note's tab from reaching the strip under it, which would move the playhead.
- * @param event - The press.
- * @throws {never} Never.
+ * Every timed thread on the playback strip, at its share of the duration as the head is: on the track a point as a
+ * line and a range as a band, which only show; above the track a tab over its start that names the note on hover and
+ * picks it (the `WebAnimationSpace.tsx` seek bar puts its tabs above its track too).
+ * @param props - The threads, the strip's length and which part to draw.
+ * @returns The shapes or the tabs.
  */
-function stopPointer(event: React.PointerEvent): void {
-  event.stopPropagation();
-}
-
-/**
- * Every timed thread on the playback strip: a point as a mark, a range as a band.
- * @param props - The threads and the strip's length.
- * @returns The marks.
- */
-const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, selectedId, onSelect }: TimeMarksProps): React.JSX.Element {
+const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, selectedId, onSelect, part }: TimeMarksProps): React.JSX.Element {
   return <>
     {listed.flatMap((item) => {
       const time = item.anchor.time;
       if (time === null || duration <= 0) return [];
-      const share = `${(time.start / duration) * 100}%`;
-      // A 6px mark centred at either end of the strip, with its 1px selected outline, clears the strip's 5px rounded
-      // inner corner, which clips what overflows: 3px half mark, 1px outline, 3px for the curve.
-      const left = `clamp(7px, ${share}, calc(100% - 7px))`;
-      const point = time.start === time.end;
-      const shape = cn(
-        'pointer-events-none absolute inset-y-0 border-comment-outline',
-        point ? 'w-1.5 -translate-x-1/2 border-x bg-comment-mark-active' : 'border-x bg-comment-mark',
-        item.id === selectedId && 'border-active-border bg-comment-mark-active',
-        item.thread.resolved && 'opacity-50',
-      );
+      const left = `${(time.start / duration) * 100}%`;
+      if (part === 'shapes') {
+        const point = time.start === time.end;
+        const shape = cn(
+          'pointer-events-none absolute inset-y-0 border-comment-outline',
+          point ? 'w-1.5 -translate-x-1/2 border-x bg-comment-mark-active' : 'border-x bg-comment-mark',
+          item.id === selectedId && 'border-active-border bg-comment-mark-active',
+          item.thread.resolved && 'opacity-50',
+        );
+        return [<span key={item.id} className={shape} style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }} />];
+      }
       const named = `${labels.get(item.id) ?? ''} ${timeLabel(time) ?? ''}`;
-      // The shape only shows; its note is picked from the tab at the top over its start, and the rest of the strip stays
-      // for moving the playhead and dragging a range. The strip clips what overflows it, so the tooltip renders outside.
       return [
-        <span key={`${item.id}-shape`} className={shape} style={point ? { left } : { left: share, width: `${((time.end - time.start) / duration) * 100}%` }} />,
         <StripNoteTab
           key={item.id}
           testId={`media-annotation-mark-${item.id}`}
@@ -591,7 +584,6 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
           resolved={item.thread.resolved}
           selected={item.id === selectedId}
           portal
-          onPointerDown={stopPointer}
           onPick={() => onSelect(item.id)}
         />,
       ];

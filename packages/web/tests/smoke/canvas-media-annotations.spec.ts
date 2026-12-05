@@ -166,7 +166,7 @@ test('writes a note on a sound over a range dragged along its strip', async () =
   await send('too fast here');
 
   await expect(item('too fast here')).toBeVisible();
-  await expect(track.locator('[data-testid^=media-annotation-mark-]')).toHaveCount(1);
+  await expect(page.getByTestId('video-playback-marks').locator('[data-testid^=media-annotation-mark-]')).toHaveCount(1);
 });
 
 test('hides resolved notes from the picture, keeps the dialog on Escape in a drawn text, and lets the author rewrite', async () => {

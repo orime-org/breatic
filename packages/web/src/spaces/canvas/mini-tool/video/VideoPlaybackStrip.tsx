@@ -40,6 +40,11 @@ export interface PlaybackStripProps {
   /** Marks drawn on the strip above the filmstrip, such as split's cut handles. */
   children?: React.ReactNode;
   /**
+   * Marks the user presses, in a row right above the track and lined up with its inner edges: the track clips, so a
+   * mark at either end of this row is drawn whole. Placed by the same share of the duration as the head.
+   */
+  marks?: React.ReactNode;
+  /**
    * Reports a range dragged out along the track, from the press to where the
    * pointer is, while the drag goes on; a press that does not move seeks.
    */
@@ -193,6 +198,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     }, { signal: listeners.signal });
   };
   return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
+    {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-3'>{props.marks}</div>}
     <div ref={track} data-testid='video-playback-track' className='relative h-12 select-none overflow-hidden rounded-chrome border border-border bg-muted' onPointerDown={seekAt}>
       {background}
       {range === undefined ? null : <>
