@@ -114,12 +114,13 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await expect(pins).toHaveCount(0);
     await page.getByTestId('media-annotation-play').click();
 
-    // The video's own bar is hidden, so the bottom of the picture takes a pin; a note sent while playing is stored
-    // on the frame on screen, where sending stops.
+    // The video's own bar is hidden, so the bottom of the picture takes a pin, and a pin at the top edge is drawn in
+    // full above it; a note sent while playing is stored on the frame on screen, where sending stops.
     const write = page.getByTestId('doc-comment-media-annotation-input');
     await page.getByTestId('media-annotation-tool-pin').click();
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height - 8);
     await expect(page.getByTestId('media-annotation-draft-pin')).toBeVisible();
+    await page.mouse.click(box.x + box.width * 0.5, box.y + 3);
     const placedAt = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
     await write.fill('sent while playing');
     await page.getByTestId('media-annotation-play').click();
@@ -130,13 +131,35 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
     const stoppedAt = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
     const [, m, sec] = /(\d):(\d\d\.\d\d)/.exec((await sent.textContent()) ?? '')!;
-    expect(Math.abs(Number(m) * 60 + Number(sec) - stoppedAt)).toBeLessThan(0.05);
+    expect(Math.abs(Number(m) * 60 + Number(sec) - stoppedAt)).toBeLessThan(0.02);
 
-    // The note just sent is selected; starting another lets go of it.
+    // The note just sent is selected; starting another lets go of it without moving the playhead. Unselected, its
+    // pin shows only on its own frame, which is the one on screen, and the whole pin takes a click.
     await expect(page.getByTestId('media-annotation-card')).toBeVisible();
     await write.click();
     await page.keyboard.type('next');
     await expect(page.getByTestId('media-annotation-card')).toBeHidden();
+    const sentId = (await sent.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
+    const sentPin = page.getByTestId(`media-annotation-pin-${sentId}`);
+    await expect(sentPin).toBeVisible();
+    const head = (await sentPin.boundingBox())!;
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-testid]')?.getAttribute('data-testid'), [head.x + head.width / 2, head.y + 4]))
+      .toBe(`media-annotation-pin-${sentId}`);
+
+    // An empty draft left open does not hold on to a note selected afterwards.
+    await write.fill('');
+    await ranged.click();
+    await expect(page.getByTestId('media-annotation-card')).toBeVisible();
+    await write.click();
+    await page.keyboard.type('x');
+    await expect(page.getByTestId('media-annotation-card')).toBeHidden();
+
+    // The dialog's own transport carries the volume.
+    await page.getByTestId('media-annotation-play').locator('xpath=..').getByTestId('volume-button').click();
+    await page.getByTestId('volume').getByRole('slider').focus();
+    await page.keyboard.press('Home');
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.volume)).toBe(0);
+    await page.keyboard.press('Escape');
 
     // A time taken from the playhead follows it while the draft is written.
     const taken = await chip.textContent();

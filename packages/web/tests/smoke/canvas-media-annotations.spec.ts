@@ -263,6 +263,12 @@ test('plays a sound whose node has no duration, and steps it on while it plays',
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
   expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThanOrEqual(before);
+
+  // The dialog's own transport carries the volume.
+  await page.getByTestId('media-annotation-play').locator('xpath=..').getByTestId('volume-button').click();
+  await page.getByTestId('volume').getByRole('slider').focus();
+  await page.keyboard.press('Home');
+  await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.volume)).toBe(0);
 });
 
 test('fits a tall picture whose node has no stored size, and lays pins over the picture itself', async () => {
@@ -277,4 +283,32 @@ test('fits a tall picture whose node has no stored size, and lays pins over the 
   expect(img.y + img.height).toBeLessThanOrEqual(950);
   expect(Math.abs(overlay.height - img.height)).toBeLessThan(1);
   expect(Math.abs(overlay.width - img.width)).toBeLessThan(1);
+});
+
+test('holds a place for a picture while it loads, and says so when it cannot load', async () => {
+  const origin = new URL(page.url()).origin;
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/media-annotation-slow.png', async (route) => {
+    await held;
+    await route.fulfill({ body: Buffer.from(greyPng(300, 200).split(',')[1]!, 'base64'), contentType: 'image/png' });
+  });
+  await page.route('**/media-annotation-missing.png', (route) => route.fulfill({ status: 404, body: '' }));
+  const slowId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, slowId, 'image', 0, { content: `${origin}/media-annotation-slow.png`, mimeType: 'image/png' });
+  await openAnnotations(slowId);
+  const skeleton = page.getByTestId('media-annotation-skeleton');
+  await expect(skeleton).toBeVisible();
+  expect((await skeleton.boundingBox())!.width).toBeGreaterThan(100);
+  release();
+  await expect(skeleton).toBeHidden();
+  await expect(page.getByTestId('media-annotation-picture')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('media-annotation-dialog')).toBeHidden();
+
+  const missingId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, missingId, 'image', 600, { content: `${origin}/media-annotation-missing.png`, mimeType: 'image/png' });
+  await openAnnotations(missingId);
+  await expect(page.getByTestId('media-annotation-load-failed')).toBeVisible();
+  await expect(page.getByTestId('media-annotation-skeleton')).toBeHidden();
 });
