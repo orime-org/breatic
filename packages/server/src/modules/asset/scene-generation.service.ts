@@ -36,9 +36,9 @@ import { assertStorageAllowance } from "@server/modules/asset/storageQuota.servi
 import { assertServable, assertTakesInput } from "@server/modules/task/model-servable.js";
 import { admitGeneration } from "@breatic/domain";
 import { accountKeys, creditsToHold, runRoute, taskKeyRows, type RunKeys } from "@server/modules/task/run-keys.js";
-import { recordJobId, settleUnqueuedRun } from "@server/modules/task/generation-task.js";
+import { logLines } from "@server/utils/log-lines.js";
 import { publishSpaceTasksQuietly } from "@server/modules/task/publish-counts.js";
-import { tasksQueue } from "@breatic/domain";
+import { failureLines, recordJobId, settleUnqueuedRun, tasksQueue } from "@breatic/domain";
 
 /**
  * A value as a refusal names it.
@@ -265,15 +265,10 @@ export async function startSceneGeneration(
     queued = { rowId, jobId: job.id };
   } catch (err) {
     const opened = rowId;
-    await settleUnqueuedRun(
-      taskId,
-      projectId,
-      "internal",
-      async () => {
-        if (opened !== undefined) await sceneTaskService.settleById(opened, { outcome: "failed", errorMessage: "internal" });
-      },
-      "scene_generation",
-    );
+    const unsettled = await settleUnqueuedRun(taskId, "internal", async () => {
+      if (opened !== undefined) await sceneTaskService.settleById(opened, { outcome: "failed", errorMessage: "internal" });
+    });
+    logLines(failureLines("scene_generation_run_settle_failed", unsettled), { taskId, projectId });
     logger.error({ err, taskId, projectId, spaceId, model: plan.entry.name }, "scene_generation_run_failed");
     // An open row is the answer: it holds the cause and the list shows it.
     if (opened === undefined) throw err;
@@ -281,7 +276,7 @@ export async function startSceneGeneration(
     return { task_id: taskId, row_id: opened, status: "failed" };
   }
 
-  await recordJobId(taskId, queued.jobId, projectId, "scene_generation");
+  logLines(await recordJobId(taskId, queued.jobId, "scene_generation_job_id_not_recorded"), { taskId, jobId: queued.jobId, projectId });
   await publishSpaceTasksQuietly(projectId, spaceId);
   return { task_id: taskId, row_id: queued.rowId, status: "pending" };
 }

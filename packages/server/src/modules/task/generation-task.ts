@@ -22,8 +22,8 @@ import {
   failOpenedRows,
   failureLines,
   openGenerationRows,
-  settleUnqueuedRun as settleUnqueued,
-  taskService,
+  recordJobId,
+  settleUnqueuedRun,
   type OpenedTaskRow,
 } from "@breatic/domain";
 import { reserveForRun } from "@server/modules/credit/credit-precheck.service.js";
@@ -180,7 +180,7 @@ export async function startRowedRun(opts: {
       label: opts.label,
     });
     const job = await opts.enqueue();
-    await recordJobId(taskId, job.id, projectId, opts.logTag);
+    logLines(await recordJobId(taskId, job.id, `${opts.logTag}_job_id_not_recorded`), { taskId, jobId: job.id, projectId });
     return "pending";
   } catch (err) {
     const reason: TaskFailureReason = "internal";
@@ -202,7 +202,7 @@ export async function startRowedRun(opts: {
         logger.error({ err: settleErr, taskId, projectId }, `${opts.logTag}_run_settle_failed`);
       }
     } else {
-      await settleUnqueuedRun(taskId, projectId, reason, () => failOpenedTasks(projectId, spaceId, rows, reason), opts.logTag);
+      logLines(failureLines(`${opts.logTag}_run_settle_failed`, await settleUnqueuedRun(taskId, reason, () => failOpenedTasks(projectId, spaceId, rows, reason))), { taskId, projectId });
     }
     logger.error({ err, taskId, projectId, ...opts.logContext }, `${opts.logTag}_run_failed`);
     // An open row is the answer — it holds the cause and the node shows it.
@@ -248,43 +248,3 @@ export async function holdRun<T>(opts: {
   }, opts.accessVersion ?? 0);
 }
 
-/**
- * End a run that failed before its job was queued: release its hold, fail its
- * task, then settle its own row. Each step runs whatever the others did, so
- * neither account of the run takes the other down: a task left `pending` is
- * one no worker picks up and no sweep ends, and a row left `running` counts a
- * run that is not happening.
- * @param taskId - The run.
- * @param projectId - Owning project, for the log.
- * @param reason - Why the task failed.
- * @param settleRow - Settles the run's own row or rows.
- * @param logTag - Prefix of this lane's log events.
- * @throws {never} Each failure only logs.
- */
-export async function settleUnqueuedRun(
-  taskId: string,
-  projectId: string,
-  reason: TaskFailureReason,
-  settleRow: () => Promise<void>,
-  logTag: string,
-): Promise<void> {
-  logLines(failureLines(`${logTag}_run_settle_failed`, await settleUnqueued(taskId, reason, settleRow)), { taskId, projectId });
-}
-
-/**
- * Keep a queued job's id on its task. Queueing is the point of no return: the
- * job runs whether or not its id is kept, which is for whoever has to find the
- * job in the queue by hand, so a failure here only logs.
- * @param taskId - The run.
- * @param jobId - The queue's id for its job.
- * @param projectId - Owning project, for the log.
- * @param logTag - Prefix of this lane's log events.
- * @throws {never} A failure only logs.
- */
-export async function recordJobId(taskId: string, jobId: string | undefined, projectId: string, logTag: string): Promise<void> {
-  try {
-    await taskService.setJobId(taskId, jobId ?? "");
-  } catch (err) {
-    logger.error({ err, taskId, jobId, projectId }, `${logTag}_job_id_not_recorded`);
-  }
-}

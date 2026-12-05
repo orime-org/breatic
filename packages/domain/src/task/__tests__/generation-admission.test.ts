@@ -294,6 +294,13 @@ describe("admitting a generation request", () => {
       expect(h.queueAdd).not.toHaveBeenCalled();
     });
 
+    it("names a node row that could not be opened, with its node, as the canvas route always did", async () => {
+      const down = new Error("collab down");
+      h.open.mockRejectedValueOnce(down);
+      const admitted = await admit();
+      expect(admitted.failures).toContainEqual({ level: "error", event: "node_task_open_failed", fields: { err: down, nodeId: expect.any(String) } });
+    });
+
     it("releases the hold, fails the task and its row when the job cannot be queued", async () => {
       h.queueAdd.mockRejectedValueOnce(new Error("redis down"));
       const admitted = await admit();
@@ -333,7 +340,7 @@ describe("admitting a generation request", () => {
       const lost = new Error("db down");
       h.setJobId.mockRejectedValueOnce(lost);
       const admitted = await admit();
-      expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [{ level: "error", event: "task_job_id_record_failed", fields: { err: lost } }] });
+      expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [{ level: "error", event: "canvas_task_job_id_not_recorded", fields: { err: lost } }] });
       expect(h.releaseHold).not.toHaveBeenCalled();
     });
   });

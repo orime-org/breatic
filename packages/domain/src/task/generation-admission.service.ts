@@ -62,7 +62,7 @@ import * as taskService from "@domain/task/task.service.js";
 import * as nodeTaskRepo from "@domain/node-task/node-task.repo.js";
 import { failTask, publishPlaces } from "@domain/task/running-slot.service.js";
 import { admitGeneration } from "@domain/task/admit-generation.js";
-import { failOpenedRows, openGenerationRows, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
+import { failOpenedRows, openGenerationRows, RowOpenFailed, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
 import { tasksQueue } from "@domain/task/tasks-queue.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
 import { failureLines, type LogLine } from "@domain/log-line.js";
@@ -72,6 +72,9 @@ const COUNTS_NOT_PUBLISHED = "node_task_counts_publish_failed";
 
 /** The line for a request's run that could not be ended in full (its hold, its task or its rows). */
 const RUN_NOT_SETTLED = "canvas_task_run_settle_failed";
+
+/** The line for a canvas job whose id could not be kept on its task. */
+const JOB_ID_NOT_RECORDED = "canvas_task_job_id_not_recorded";
 
 /** What admitting a run step came to. */
 export type AdmissionOutcome =
@@ -272,13 +275,16 @@ async function enqueue(job: GenerationJob, consent: ConsentSnapshot = currentCon
  * which only helps whoever has to find it by hand, so a failure is only handed back.
  * @param taskId - The run.
  * @param jobId - The queue's id for its job.
- * @param failures - Where a failure goes.
+ * @param event - The event a failure is logged under, named by the lane that queued the job.
+ * @returns The line for a failure, none when the id is kept.
+ * @throws {never} A failure is handed back.
  */
-async function recordJobId(taskId: string, jobId: string | undefined, failures: LogLine[]): Promise<void> {
+export async function recordJobId(taskId: string, jobId: string | undefined, event: string): Promise<LogLine[]> {
   try {
     await taskService.setJobId(taskId, jobId ?? "");
+    return [];
   } catch (err) {
-    failures.push(...failureLines("task_job_id_record_failed", [err]));
+    return failureLines(event, [err]);
   }
 }
 
@@ -331,9 +337,10 @@ export async function admitGenerationRequest(input: {
       taskId: task.id, userId, projectId, spaceId, taskType: request.task_type, model: request.model, params: judged.runParams,
       source: request.source, targetNodeIds: request.target_node_id === undefined ? [] : [request.target_node_id], mode: request.mode,
     });
-    await recordJobId(task.id, jobId, failures);
+    failures.push(...await recordJobId(task.id, jobId, JOB_ID_NOT_RECORDED));
     return { outcome: "admitted", taskId: task.id, failures };
   } catch (err) {
+    if (err instanceof RowOpenFailed) failures.push({ level: "error", event: "node_task_open_failed", fields: { err: err.cause, nodeId: err.nodeId } });
     // The hold, the task row and any node row opened end here together (inner#1968, design 3.10 L5).
     /**
      * Fail the rows this request opened; counts that do not reach the canvas are logged as such.
@@ -461,7 +468,7 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
     // Admitted and committed, but not queued: the step ends as a request that could not be queued ends.
     return refusedAfterError(taskId, err);
   }
-  await recordJobId(taskId, jobId, failures);
+  failures.push(...await recordJobId(taskId, jobId, JOB_ID_NOT_RECORDED));
   failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await publishPlaces(places)));
   return failures.length === 0 ? { outcome: "admitted" } : { outcome: "admitted", failures };
 }

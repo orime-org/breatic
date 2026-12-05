@@ -745,6 +745,14 @@ async function domainWithDoubles(): Promise<Record<string, unknown>> {
       }
       return failures;
     },
+    recordJobId: async (taskId: string, jobId: string | undefined, event: string): Promise<unknown[]> => {
+      try {
+        await mocks.taskService.setJobId(taskId, jobId ?? "");
+        return [];
+      } catch (err) {
+        return [{ level: "error", event, fields: { err } }];
+      }
+    },
     settleUnqueuedRun: async (taskId: string, reason: string, settleRows: () => Promise<void>) => {
       const failures: unknown[] = [];
       for (const settle of [() => mocks.creditHoldService.releaseHold(taskId), () => mocks.taskService.markFailed(taskId, reason), settleRows]) {
