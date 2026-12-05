@@ -37,12 +37,13 @@ import type { getStreamRedis } from "@breatic/core";
 import { logger, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
 import {
   nodeHistoryService,
+  RUN_STEP_JOB,
   runningSlotService,
   sceneTaskService,
   taskService,
   settleTaskForNode,
 } from "@breatic/domain";
-import { canvasSpaceDocName, RUN_STEP_JOB } from "@breatic/shared";
+import { canvasSpaceDocName } from "@breatic/shared";
 import {
   generationMetadata,
   nodeResultsFrom,

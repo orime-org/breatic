@@ -34,7 +34,7 @@ import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActi
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
-import { failureOutcome, keyOwnerOf, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
+import { failureOutcome, keyOwnerOf, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
 import {
@@ -74,7 +74,7 @@ import {
   storedAsOutput,
   type PersistedOutput,
 } from "@worker/handlers/persisted-output.js";
-import { canvasSpaceDocName, NO_CONSENT, RUN_STEP_JOB, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
+import { canvasSpaceDocName, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
 import type { NodeTaskCountsEvent, NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";

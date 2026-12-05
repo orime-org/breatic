@@ -27,7 +27,6 @@ import {
   fromNodeIdsOf,
   isFromNode,
   mapParamValues,
-  RUN_STEP_JOB,
   t,
   type CanvasRunCreateInput,
 } from "@breatic/shared";
@@ -39,7 +38,7 @@ import { publishCountsKeepingFailures } from "@domain/task/generation-rows.js";
 import { admitGenerationRun, refusedAfterError } from "@domain/task/generation-admission.service.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
 import { failureLines, type LogLine } from "@domain/log-line.js";
-import { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
+import { RUN_STEP_JOB, runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
 import type { NodeTaskCounts, UpstreamEnd } from "@domain/node-task/node-task.repo.js";
 
 /** What asking for a run came to. */

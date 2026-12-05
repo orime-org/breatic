@@ -128,7 +128,7 @@ export {
   settleUnqueuedRun,
   type OpenedTaskRow,
 } from "@domain/task/generation-rows.js";
-export { tasksQueue } from "@domain/task/tasks-queue.js";
+export { RUN_STEP_JOB, tasksQueue } from "@domain/task/tasks-queue.js";
 export { creditsToHold, mediaRunKeys } from "@domain/provider/media-run-keys.js";
 export { inputRefusalError, unservableError } from "@domain/model-catalog/run-refusals.js";
 export {
