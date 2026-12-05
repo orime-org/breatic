@@ -850,8 +850,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.template.short-drama-episode.prompt": { described: /replaces that mode's prompt with the template's/ },
   "canvas.template.short-drama-episode.node.script.name": { described: /place a text node to the left holding words already/ },
   "canvas.template.short-drama-episode.node.script.text": { described: /place a text node to the left holding words already/ },
-  "canvas.template.short-drama-episode.node.cast.name": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
-  "canvas.template.short-drama-episode.node.cast.prompt": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
   "canvas.template.short-drama-episode.node.scene-2.name": { described: /right that take the node's result once it has generated/ },
   "canvas.template.short-drama-episode.node.scene-2.prompt": { described: /right that take the node's result once it has generated/ },
   "canvas.template.short-drama-episode.node.scene-3.name": { described: /right that take the node's result once it has generated/ },
