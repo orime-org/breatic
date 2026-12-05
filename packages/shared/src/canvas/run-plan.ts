@@ -13,7 +13,7 @@ import { z } from "zod";
 import { fromNodeIdsOf } from "@shared/canvas/from-node.js";
 import { taskRequestSchema } from "@shared/schemas/api.js";
 
-export { FROM_NODE_KEY, fromNodeIdsOf, isFromNode, type FromNode } from "@shared/canvas/from-node.js";
+export { FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type FromNode } from "@shared/canvas/from-node.js";
 
 /** The `tasks` queue job that releases a run step whose upstream steps have all ended; domain adds it, the worker takes it. */
 export const RUN_STEP_JOB = "run-step";

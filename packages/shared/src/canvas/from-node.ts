@@ -25,17 +25,25 @@ export function isFromNode(value: unknown): value is FromNode {
 }
 
 /**
- * The nodes a step's params take a result from, each once, in the order they first appear: a param's own value or
- * an item of a list param.
+ * A step's params with each value a result may stand in mapped: a param's own value and every item of a list param.
+ * @param params - The step's params.
+ * @param map - What each such value becomes.
+ * @returns The params, mapped.
+ */
+export function mapParamValues(params: Readonly<Record<string, unknown>>, map: (value: unknown) => unknown): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(params).map(([key, value]) => [key, Array.isArray(value) ? value.map(map) : map(value)]));
+}
+
+/**
+ * The nodes a step's params take a result from, each once, in the order they first appear.
  * @param params - The step's params.
  * @returns The node ids.
  */
 export function fromNodeIdsOf(params: Readonly<Record<string, unknown>>): string[] {
   const ids: string[] = [];
-  for (const value of Object.values(params)) {
-    for (const item of Array.isArray(value) ? value : [value]) {
-      if (isFromNode(item) && !ids.includes(item.$fromNode)) ids.push(item.$fromNode);
-    }
-  }
+  mapParamValues(params, (value) => {
+    if (isFromNode(value) && !ids.includes(value.$fromNode)) ids.push(value.$fromNode);
+    return value;
+  });
   return ids;
 }

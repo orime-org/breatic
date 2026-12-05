@@ -22,6 +22,7 @@
 
 import {
   FROM_NODE_KEY,
+  mapParamValues,
   usableUrls,
   type CanvasProposal,
   type CanvasRunCreateInput,
@@ -413,9 +414,7 @@ function swapMarkers(params: Record<string, unknown>, markers: ReadonlyMap<strin
     const id = typeof value === 'string' ? markers.get(value) : undefined;
     return id === undefined ? value : { [FROM_NODE_KEY]: id };
   };
-  const swapped = Object.fromEntries(
-    Object.entries(params).map(([key, value]) => [key, Array.isArray(value) ? value.map(swap) : swap(value)]),
-  );
+  const swapped = mapParamValues(params, swap);
   if (JSON.stringify(swapped).includes(MARKER_PREFIX)) throw new Error('an upstream result landed where no address goes');
   return swapped;
 }

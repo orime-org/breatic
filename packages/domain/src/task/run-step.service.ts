@@ -26,6 +26,7 @@ import {
   canvasSpaceDocName,
   fromNodeIdsOf,
   isFromNode,
+  mapParamValues,
   RUN_STEP_JOB,
   t,
   type CanvasRunCreateInput,
@@ -208,7 +209,7 @@ function fill(params: Record<string, unknown>, results: ReadonlyMap<string, stri
     if (result === undefined) missing = true;
     return result;
   };
-  const filled = Object.fromEntries(Object.entries(params).map(([key, value]) => [key, Array.isArray(value) ? value.map(one) : one(value)]));
+  const filled = mapParamValues(params, one);
   return missing ? null : filled;
 }
 

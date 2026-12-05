@@ -1503,4 +1503,4 @@ export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
 
 export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";
 
-export { canvasRunCreateSchema, RUN_STEP_JOB, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, type CanvasRunCreateInput, type FromNode } from "@shared/canvas/run-plan.js";
+export { canvasRunCreateSchema, RUN_STEP_JOB, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type CanvasRunCreateInput, type FromNode } from "@shared/canvas/run-plan.js";
