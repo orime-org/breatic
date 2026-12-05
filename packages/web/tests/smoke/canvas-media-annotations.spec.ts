@@ -153,7 +153,13 @@ test('pins a note on a picture, keeps it across a reload, and shows it only on t
 test('writes a note on a sound over a range dragged along its strip', async () => {
   const nodeId = randomUUID();
   await seedNode(page, { projectId, spaceId }, nodeId, 'audio', 0, { content: toneWav(), mimeType: 'audio/wav', duration: 2 });
+  // One player sounds at a time: a node playing when its annotations open stops.
+  const node = visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`);
+  const nodeAudio = node.locator('audio');
+  await node.getByTestId('play-toggle').click();
+  await expect.poll(() => nodeAudio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(false);
   await openAnnotations(nodeId);
+  await expect.poll(() => nodeAudio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
 
   const track = page.getByTestId('video-playback-track');
   const box = await track.boundingBox();

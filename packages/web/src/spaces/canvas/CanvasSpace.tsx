@@ -236,6 +236,8 @@ import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
+import { pauseNodePlayback } from '@web/spaces/canvas/media-annotation/pause-node-playback';
+import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
 import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
@@ -2206,7 +2208,13 @@ function CanvasSpaceInner({
   // away with the node.
   const [annotatingId, setAnnotatingId] = React.useState<string | null>(null);
   const annotatingNode = annotatingId === null ? undefined : nodes.find((n) => n.id === annotatingId && isMediaAnnotationNodeType(n.type));
-  const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId]);
+  // Each node's presented video, read when annotations open (the bindings are kept further down).
+  const videoBindings = React.useRef<ReadonlyMap<string, MediaPlayerVideoSnapshot>>(new Map());
+  const openAnnotations = React.useCallback((): void => {
+    const id = nodeMenu.nodeId;
+    pauseNodePlayback(containerRef.current?.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`) ?? null, videoBindings.current.get(id)?.binding);
+    setAnnotatingId(id);
+  }, [nodeMenu.nodeId]);
   const closeAnnotations = React.useCallback((): void => setAnnotatingId(null), []);
   // A node deleted while its annotations are open closes them for good: an undo that brings it back does not reopen them.
   React.useEffect(() => {
@@ -4314,6 +4322,7 @@ function CanvasSpaceInner({
     response: videoResolved.query.data, readFailed: videoResolved.query.isError, retrying: videoRetrying, onRetry: retryVideoSource, previewSource: videoResolved.source,
   }), [videoResolved.query.data, videoResolved.query.isError, videoResolved.source, videoRetrying, retryVideoSource]);
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
+  videoBindings.current = videoRuntime.bindings;
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
   const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
