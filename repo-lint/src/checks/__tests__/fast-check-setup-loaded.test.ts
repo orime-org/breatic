@@ -65,6 +65,41 @@ describe("fast-check-setup-loaded", () => {
     expect(findings.map((finding) => finding.file)).toEqual(["packages/a/vitest.integration.config.ts"]);
   });
 
+  it("reports a config that names the setup only in a comment", () => {
+    const findings = fastCheckSetupLoaded.run(fakeContext({
+      "scripts/vitest-fast-check.mjs": "",
+      "packages/a/package.json": USES,
+      "packages/a/vitest.config.ts": "// setupFiles was \"../../scripts/vitest-fast-check.mjs\"\nexport default defineConfig({ test: { setupFiles: [\"./setup.ts\"] } });\n",
+    }));
+
+    expect(findings.map((finding) => finding.file)).toEqual(["packages/a/vitest.config.ts"]);
+  });
+
+  it("reads a glob inside a string as code, not as the start of a comment", () => {
+    const findings = fastCheckSetupLoaded.run(fakeContext({
+      "scripts/vitest-fast-check.mjs": "",
+      "packages/a/package.json": USES,
+      "packages/a/vitest.config.ts":
+        'export default defineConfig({ test: { exclude: ["src/**/*.integration.test.ts"], setupFiles: ["../../scripts/vitest-fast-check.mjs"] } });\n',
+    }));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("reports a file whose inline projects do not all load the setup", () => {
+    const twoProjects =
+      'const workers = defineConfig({ test: { name: "workers", setupFiles: ["../../scripts/vitest-fast-check.mjs"] } });\n' +
+      'const node = defineConfig({ test: { name: "node", include: ["**/*.node.test.ts"] } });\n' +
+      "export default defineConfig({ test: { projects: [workers, node] } });\n";
+    const findings = fastCheckSetupLoaded.run(fakeContext({
+      "scripts/vitest-fast-check.mjs": "",
+      "packages/a/package.json": USES,
+      "packages/a/vitest.config.ts": twoProjects,
+    }));
+
+    expect(findings.map((finding) => finding.file)).toEqual(["packages/a/vitest.config.ts"]);
+  });
+
   it("leaves packages without fast-check alone", () => {
     const findings = fastCheckSetupLoaded.run(fakeContext({
       "scripts/vitest-fast-check.mjs": "",
