@@ -50,7 +50,7 @@ models:
               field: resolution
             complexity:
               field: complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format
@@ -92,7 +92,7 @@ models:
               field: quality
             complexity:
               field: provider.options.openai.complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format
@@ -138,7 +138,7 @@ models:
               field: resolution
             complexity:
               field: complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format
@@ -180,7 +180,7 @@ models:
               field: quality
             complexity:
               field: provider.options.openai.complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format
@@ -623,7 +623,7 @@ models:
               field: resolution
             complexity:
               field: complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format
@@ -676,7 +676,7 @@ models:
               field: quality
             complexity:
               field: provider.options.openai.complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format
@@ -728,7 +728,7 @@ models:
               field: resolution
             complexity:
               field: complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format
@@ -781,7 +781,7 @@ models:
               field: quality
             complexity:
               field: provider.options.openai.complexity
-            background:
+            background_mode:
               field: background
             output_format:
               field: output_format

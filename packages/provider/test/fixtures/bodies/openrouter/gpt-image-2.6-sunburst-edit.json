@@ -12,7 +12,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -50,7 +50,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -89,7 +89,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -128,7 +128,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -167,7 +167,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -206,7 +206,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -245,7 +245,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -284,7 +284,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -323,7 +323,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -362,7 +362,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -401,7 +401,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -440,7 +440,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -479,7 +479,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -518,7 +518,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -557,7 +557,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -596,7 +596,7 @@
         "quality": "low",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -634,7 +634,7 @@
         "quality": "high",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -672,7 +672,7 @@
         "quality": "xhigh",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -710,7 +710,7 @@
         "quality": "max",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -748,7 +748,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "low",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -786,7 +786,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "medium",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -824,7 +824,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "transparent",
+        "background_mode": "transparent",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -862,7 +862,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "opaque",
+        "background_mode": "opaque",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -900,7 +900,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "jpeg"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -938,7 +938,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "webp"
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
@@ -976,7 +976,7 @@
         "quality": "medium",
         "resolution": "1k",
         "complexity": "high",
-        "background": "auto",
+        "background_mode": "auto",
         "output_format": "gif",
         "frame_count": 9,
         "frame_duration_ms": 200

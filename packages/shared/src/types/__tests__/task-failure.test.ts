@@ -232,6 +232,10 @@ describe("a model run refused here (#1521)", () => {
     });
   });
 
+  it("keeps the track a separation answered without (inner#2082)", () => {
+    expect(readTaskFailure(encodeTaskFailure("track_missing", { track: "sfx" }))).toEqual({ reason: "track_missing", track: "sfx" });
+  });
+
   it("reads a run whose model left the catalog (inner#2082)", () => {
     expect(readTaskFailure(encodeTaskFailure("model_retired"))).toEqual({ reason: "model_retired" });
   });

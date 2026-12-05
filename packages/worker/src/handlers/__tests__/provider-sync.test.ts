@@ -138,7 +138,7 @@ describe("a send the vendor answered done", () => {
 
     await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "answered" });
 
-    expect(h.produced).toHaveBeenCalledWith("task-1", "lyria-3-pro", expect.objectContaining({ costs: [COST], servedBy: "openrouter" }), { keyId: "row-media", llmKeyId: null }, "canvas_generation", 1);
+    expect(h.produced).toHaveBeenCalledWith("task-1", "lyria-3-pro", expect.objectContaining({ costs: [COST], servedBy: "openrouter" }), { keyId: "row-media", llmKeyId: null }, "canvas_generation", 1, undefined);
     expect(h.handOverReturned).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       runEnd: { taskId: "task-1", streamRedis: "stream-redis" },
       taskType: "audio",

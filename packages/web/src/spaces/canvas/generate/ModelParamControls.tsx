@@ -3,11 +3,12 @@
 
 import * as React from 'react';
 
-import { AUTO_LIGHT_SWATCH, LIGHT_COLORS, lightColorOf, type ModelEntry } from '@breatic/shared';
-import { Plus } from 'lucide-react';
+import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, type ModelEntry } from '@breatic/shared';
+import { ChevronDown, Plus } from 'lucide-react';
 
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Textarea } from '@web/components/ui/textarea';
 import { LIGHT_SPHERE } from '@web/spaces/canvas/generate/angle-spheres';
@@ -20,7 +21,10 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { cn } from '@web/lib/utils';
-import { modelControls, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { modelControls, type LanguageOption, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { languageName } from '@web/spaces/canvas/generate/audio-settings';
+import { OptionList } from '@web/spaces/canvas/generate/OptionList';
+import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
@@ -285,6 +289,8 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           onChange={onChange}
         />
       );
+    case 'languages':
+      return <LanguageChoice name={control.name} label={label} options={control.options} shown={shown} onChange={onChange} lockedReason={lockedReason} />;
     case 'swatches':
       return (
         <SwatchRow
@@ -365,6 +371,70 @@ function InlineChoice({ name, label, options, shown, onChange, lockedReason }: I
       <label htmlFor={id} className='text-xs font-medium text-muted-foreground'>{label}</label>
       <ChoiceMenu id={id} value={typeof shown === 'string' || typeof shown === 'number' ? shown : undefined} options={items} onSelect={select}
         triggerTestId={`${prefix}-menu`} triggerClassName={cn(INLINE_CONTROL, 'justify-between rounded-overlay')} onLocked={onLocked} />
+    </div>
+  );
+}
+
+interface LanguageChoiceProps {
+  name: string;
+  label: string;
+  options: readonly LanguageOption[];
+  shown: unknown;
+  onChange: (patch: Record<string, unknown>) => void;
+  lockedReason: string | undefined;
+}
+
+/**
+ * A language among dozens (inner#2082): the held one names itself in the user's language, and a press opens the
+ * searchable list the audio panel's language list uses, each language named the same way.
+ * @param root0 - Props.
+ * @param root0.name - The param name.
+ * @param root0.label - Its name on screen.
+ * @param root0.options - The languages, each with the tag it is named by.
+ * @param root0.shown - The language held.
+ * @param root0.onChange - Called with the picked language.
+ * @param root0.lockedReason - What a press says while a rule holds the choice.
+ * @returns The control.
+ */
+function LanguageChoice({ name, label, options, shown, onChange, lockedReason }: LanguageChoiceProps): React.JSX.Element {
+  const t = useTranslation();
+  const [open, setOpen] = React.useState(false);
+  useFollowCanvasViewport(open);
+  const locale = getLocale();
+  const named = React.useMemo(
+    () => options.map((option) => ({ value: option.value, label: (option.tag === undefined ? undefined : languageName(option.tag, locale)) ?? option.label })),
+    [options, locale],
+  );
+  const held = typeof shown === 'string' || typeof shown === 'number' ? shown : undefined;
+  const heldLabel = named.find((option) => option.value === held)?.label ?? (held === undefined ? '' : String(held));
+  const change = React.useCallback((next: boolean): void => {
+    if (next && lockedReason !== undefined) {
+      toast.warning(lockedReason);
+      return;
+    }
+    setOpen(next);
+  }, [lockedReason]);
+  const pick = React.useCallback((value: string | number): void => {
+    onChange({ [name]: value });
+    setOpen(false);
+  }, [onChange, name]);
+  return (
+    <div>
+      <p className='mb-1.5 text-xs font-medium text-muted-foreground'>{label}</p>
+      <Popover open={open} onOpenChange={change}>
+        <PopoverTrigger asChild>
+          <Button type='button' variant={null} size={null} data-testid={`generate-param-${name}-menu`}
+            aria-disabled={lockedReason === undefined ? undefined : true}
+            className={cn('flex h-8 w-full items-center justify-between gap-1 whitespace-nowrap rounded-overlay border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              lockedReason !== undefined && 'opacity-50')}>
+            <span className='truncate'>{heldLabel}</span>
+            <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align='start' avoidCollisions={false} className='w-72 p-0 shadow-md'>
+          <OptionList options={named} value={held} onPick={pick} searchPlaceholder={t('canvas.generatePanel.audioLanguageSearch')} testIdPrefix={`generate-param-${name}-option`} />
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

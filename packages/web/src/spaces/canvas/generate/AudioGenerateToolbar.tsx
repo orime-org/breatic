@@ -19,6 +19,8 @@ import {
 interface AudioGenerateToolbarProps {
   /** Toggle the "select a reference from the canvas" mode (enter, or exit while active). */
   onReference: () => void;
+  /** Whether the model also takes connected pictures or sounds as references (inner#2082). */
+  takesMediaReferences?: boolean;
   /** Whether the reference pick is running — highlights the button. */
   referenceActive?: boolean;
   /** The source slots the active mode collects, in display order. */
@@ -63,6 +65,7 @@ interface AudioGenerateToolbarProps {
  * video rows are, so the three rows cannot drift in look or in behaviour.
  * @param root0 - Component props.
  * @param root0.onReference - Enter / exit the reference pick.
+ * @param root0.takesMediaReferences - Whether the model takes pictures or sounds as references too.
  * @param root0.referenceActive - Whether the reference pick is running.
  * @param root0.slots - The slots the active mode collects.
  * @param root0.slotUrls - What is picked, by slot.
@@ -74,6 +77,7 @@ interface AudioGenerateToolbarProps {
  */
 export const AudioGenerateToolbar = React.memo(function AudioGenerateToolbar({
   onReference,
+  takesMediaReferences = false,
   referenceActive = false,
   slots,
   slotUrls,
@@ -89,11 +93,10 @@ export const AudioGenerateToolbar = React.memo(function AudioGenerateToolbar({
         testId='generate-audio-tool-reference'
         label={t('canvas.generatePanel.reference')}
         // Its own tip, not the one the image and video rows share: those name
-        // images, and only an audio model declaring a pool param takes a
-        // media row here (inner#2082); every other refuses them
-        // (`insertRefusal`). A text row is the one every audio model can turn
-        // into a mention, which is what the tip says.
-        tip={t('canvas.generatePanel.referenceTipAudio')}
+        // images. Every audio model turns a text row into a mention; only one
+        // declaring a pool param takes a picture or sound row too (inner#2082),
+        // and its tip names them.
+        tip={t(takesMediaReferences ? 'canvas.generatePanel.referenceTipAudioMedia' : 'canvas.generatePanel.referenceTipAudio')}
         Icon={Plus}
         onClick={onReference}
         active={referenceActive}

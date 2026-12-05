@@ -103,7 +103,8 @@ export type MiniToolIcon =
   | "Waves"
   | "Mic"
   | "Music2"
-  | "Sparkles";
+  | "Sparkles"
+  | "Languages";
 
 /**
  * One choice of an enum param. It reads as its `label` when it has one — the
@@ -250,7 +251,8 @@ export interface MiniToolModelParam {
 /** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */
 export interface MiniToolVariantOption {
   readonly value: string;
-  readonly labelKey: string;
+  /** The option's name, the same words in every language, as a model param's value names are. */
+  readonly label: string;
   readonly model: string;
   readonly outputs: readonly MiniToolOutput[];
 }

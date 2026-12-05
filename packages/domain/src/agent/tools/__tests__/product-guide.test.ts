@@ -569,12 +569,13 @@ describe("what the guide says", () => {
     expect(doc).toMatch(/Shift\+Enter there starts a new block below/);
   });
 
-  it("says a sound panel can mention only connected text", () => {
+  // inner#2082: the prompt box takes the pool's kinds, the lyrics box text only.
+  it("says a sound panel mentions connected text, and pictures and sounds on a model that takes them", () => {
     const audio = webSource("spaces/canvas/generate/AudioGeneratePanelContainer.tsx");
     expect(audio).toContain("referenceKinds={NO_REFERENCE_KINDS}");
-    // Every editor the sound panel draws takes no reference kinds.
-    expect(audio).not.toMatch(/referenceKinds=\{(?!NO_REFERENCE_KINDS\})/);
-    expect(section("Inside the generation panel")).toMatch(/Here only a connected text node can be mentioned/);
+    expect(audio).toContain("useReferenceKinds(vm.pool)");
+    expect(section("Inside the generation panel")).toMatch(/on a model that takes reference pictures or sounds \(Seed Audio 1\.5\) a\s+connected picture or sound as well/);
+    expect(section("Inside the generation panel")).toMatch(/The lyrics box mentions text only/);
   });
 
   it("says the X on a connected node's chip deletes the connection", () => {

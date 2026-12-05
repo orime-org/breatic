@@ -225,7 +225,7 @@
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+      "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
       "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、つなげられません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -688,6 +688,7 @@
       "reference": "参照",
       "referenceTip": "Canvas から画像を選んで参照にします",
       "referenceTipAudio": "Canvas から文字を選んで参照にします",
+      "referenceTipAudioMedia": "Canvas から文字・画像・音声を選んで参照にします",
       "emptyImageReference": "まだ生成・アップロードされていません",
       "emptyTextReference": "内容がありません",
       "refuseInsertModeOff": "このモードは参照素材を使いません",
@@ -909,11 +910,12 @@
         "enable_image_autofix": "画像の自動補正",
         "output_format": "形式",
         "complexity": "構図の計画",
-        "background": "背景",
+        "background_mode": "背景",
         "frame_count": "フレーム数",
         "frame_duration_ms": "1 フレームの長さ（ms）",
         "instructions": "話し方の指示",
-        "glossaries": "用語集"
+        "glossaries": "用語集",
+        "split": "分け方"
       },
       "paramField": {
         "speaker": "名前",
@@ -1122,6 +1124,7 @@
         "upstream_not_offered": "この実行で使ったアップストリームは、ここでは {model} の提供を終了しました。もう一度実行してください。",
         "tool_not_offered": "このツールは提供を終了しました。",
         "model_retired": "この実行で使ったモデルは提供を終了しました。",
+        "track_missing": "{track, select, speaker {この音声にはセリフがありません。} sfx {この音声には効果音がありません。} bgm {この音声には音楽がありません。} other {この音声にはこの種類のトラックがありません。}}",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
@@ -1282,11 +1285,14 @@
         },
         "split": {
           "label": "分割"
+        },
+        "translate": {
+          "label": "動画を翻訳"
         }
       },
       "audio": {
         "separate": {
-          "label": "ボーカル分離"
+          "label": "トラック分離"
         },
         "denoise": {
           "label": "ノイズ除去"
@@ -1420,13 +1426,14 @@
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+        "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
         "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "もう1つクリップを追加すると実行できます。",
-        "joinTooMany": "最大 {n} 本まで"
+        "joinTooMany": "最大 {n} 本まで",
+        "outputsNote": "結果は {count} 個の新しいノードに入ります：{names}"
       },
       "adjust": {
         "exposure": "露出",

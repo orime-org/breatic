@@ -9,6 +9,9 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  MINI_TOOLS,
+  isModelTool,
+  miniToolById,
   miniToolRequestMemberSchema,
   modelOf,
   modelRunOf,
@@ -49,8 +52,8 @@ const split: ModelToolSpec = {
     key: "split",
     default: "vocals",
     options: [
-      { value: "vocals", labelKey: "x.vocals", ...TWO },
-      { value: "stems", labelKey: "x.stems", ...THREE },
+      { value: "vocals", label: "Vocals / Backing", ...TWO },
+      { value: "stems", label: "Speech / Effects / Music", ...THREE },
     ],
   },
 };
@@ -98,5 +101,40 @@ describe("a request for a tool with a choice", () => {
 
   it("refuses a choice the tool does not offer", () => {
     expect(schema.safeParse(body("karaoke", 2)).success).toBe(false);
+  });
+});
+
+describe("the registry's tools with a choice", () => {
+  it("states each tool's own model and results as its default option's", () => {
+    for (const tool of MINI_TOOLS.filter(isModelTool)) {
+      if (tool.variant === undefined) continue;
+      const fallback = tool.variant.options.find((option) => option.value === tool.variant!.default);
+      expect(fallback, tool.id).toBeDefined();
+      expect({ model: tool.run.model, outputs: tool.outputs }, tool.id).toEqual({ model: fallback!.model, outputs: fallback!.outputs });
+    }
+  });
+
+  it("splits a track into voice and backing, or into speech, effects and music matched by track", () => {
+    const tool = miniToolById("audio.separate") as ModelToolSpec;
+    expect(modelRunOf(tool, {})).toEqual({
+      model: "vocal-remover",
+      outputs: [{ modality: "audio", namePrefix: "VOCALS" }, { modality: "audio", namePrefix: "INSTRUMENTAL" }],
+    });
+    expect(modelRunOf(tool, { [tool.variant!.key]: "stems" })).toEqual({
+      model: "seed-audio-1.5-stem-separation",
+      outputs: [
+        { modality: "audio", namePrefix: "SPEECH", track: "speaker" },
+        { modality: "audio", namePrefix: "EFFECTS", track: "sfx" },
+        { modality: "audio", namePrefix: "MUSIC", track: "bgm" },
+      ],
+    });
+  });
+
+  it("translates a video into a new video node, its language and glossary set in the panel", () => {
+    const tool = miniToolById("video.translate") as ModelToolSpec;
+    expect(tool.run.model).toBe("seed-audio-1.5-video-dubbing");
+    expect(tool.outputs).toEqual([{ modality: "video", namePrefix: "DUB" }]);
+    expect(tool.params).toEqual([{ key: "language", display: "languages" }, { key: "glossaries" }]);
+    expect(tool.sourceParam).toBe("video");
   });
 });

@@ -163,6 +163,14 @@ describe("recordGenerationForNodes, the settle that carries the result", () => {
     expect(mockRecordSuccess).not.toHaveBeenCalled();
   });
 
+  it("settles a node the run left without an output with the reason the run gave (inner#2082)", async () => {
+    mockSettleTaskForNode.mockResolvedValue(undefined);
+
+    await recordGenerationForNodes({} as never, "project-proj-1/canvas-space-1", CTX, [{ nodeId: "node-1", content: undefined, failure: "track_missing" }], {});
+
+    expect(mockSettleTaskForNode).toHaveBeenCalledWith({}, "project-proj-1/canvas-space-1", expect.objectContaining({ nodeId: "node-1", outcome: "failed", errorMessage: "track_missing" }));
+  });
+
   it("fails the job on a live run so the delivery is made again", async () => {
     mockSettleTaskForNode.mockRejectedValue(new Error("stream is gone"));
 

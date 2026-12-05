@@ -21,6 +21,7 @@ import {
   endOnOutputMismatch,
   handOverCell,
   handOverReturned,
+  miniToolTracksOf,
   pendingRunOf,
   produced,
   runContextOf,
@@ -165,9 +166,10 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     const keyFailure = accountKeyFailureIn(answer.reason);
     return { state: "failed", message: failed.message, costs: answer.costs, ...(keyFailure !== undefined && { keyFailure }) };
   }
-  const produce = produced(taskId, data.model, doneOf(run, answer), { keyId: data.keyId, llmKeyId: data.llmKeyId }, data.feature, data.outputCount);
   const task = data.task as unknown as TaskJobData;
   const runEnd = runContextOf(task, getStreamRedis());
+  const tracks = miniToolTracksOf(runEnd.toolId, runEnd.params);
+  const produce = produced(taskId, data.model, doneOf(run, answer), { keyId: data.keyId, llmKeyId: data.llmKeyId }, data.feature, data.outputCount, tracks);
   const waiter = { queue: "tasks" as const, jobId: data.parentJobId };
   if (step !== undefined) {
     await handOverCell({ runEnd, taskType: task.taskType, deadlineAt: data.deadlineAt, step, fact: produce.fact!, waiter });

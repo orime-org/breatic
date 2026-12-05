@@ -223,6 +223,16 @@ describe('a run whose model left the catalog (inner#2082)', () => {
   });
 });
 
+describe('a separation answered without one of its tracks (inner#2082)', () => {
+  it('names the kind of track the source lacks', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'bgm' }), t)).toBe('这段音频里没有音乐。');
+    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'speaker' }), t)).toBe('这段音频里没有对白。');
+    expect(failureSentence(encodeTaskFailure('track_missing'), t)).toBe('这段音频里没有这类音轨。');
+  });
+});
+
 describe('the model a failure sentence names', () => {
   it('keeps the model name on one line, its spaces unbreakable', () => {
     setLocale('zh-CN');

@@ -1249,9 +1249,10 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.single"))} brings the prompt box back with its words, and the ` +
       "shots are kept for next time; a mode or model that takes no shots hides the Shots row and the shots, and one " +
       "that takes them shows them again.",
-    `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. Here only a ` +
-      "connected text node can be mentioned; a connected sound, video or picture shows as a faded chip; these go in " +
-      "through a slot where the model has one. On a model with voices the settings pill shows a speaker icon and the current voice and " +
+    `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. In the prompt a ` +
+      "connected text node can be mentioned, and on a model that takes reference pictures or sounds (Seed Audio 1.5) a " +
+      "connected picture or sound as well; anything else connected shows as a faded chip and goes in through a slot " +
+      "where the model has one. The lyrics box mentions text only. On a model with voices the settings pill shows a speaker icon and the current voice and " +
       "settings, for example Alex · 1.00x, or " +
       `${quoted(t("canvas.generatePanel.voicePlaceholder"))} until a voice is picked; clicking it opens rows such ` +
       `as ${quoted(t("canvas.generatePanel.audioVoice"))}, which opens the voice list beside it with ` +
@@ -1340,9 +1341,10 @@ export function renderProductGuide(): string {
       "first node then shows as a chip in the second node's generation panel. A pair that is not allowed snaps " +
       "back with a message naming the two kinds. What may connect into each node:",
     ...connectionLines(),
-    "A text node does not generate, so nothing uses what is connected into it; into a sound node only a " +
-      "connected text node can be @'d. A video or picture connected into a sound node shows faded in the strip " +
-      "above the prompt and is never @'d; a model that reads one takes it in its own slot, picked there. A node's connections have a limit; past it a " +
+    "A text node does not generate, so nothing uses what is connected into it; into a sound node a connected text " +
+      "node can be @'d, and a connected picture or sound too on a model that takes them as references. Anything " +
+      "else connected into a sound node shows faded in the strip above the prompt; a model that reads one takes it " +
+      "in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
     `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
@@ -1520,7 +1522,13 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.param.quality"))}. ${quoted(t("canvas.miniTool.image.quickEdit.label"))} has ` +
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
-      `can be left empty. ${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
+      `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
+      "Vocals / Backing makes two new nodes and Speech / Effects / Music three, a line under the choice naming them; " +
+      "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
+      `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
+      "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
+      `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +
+      `${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
       "sounds on a sound node. Opened from the menu of several selected clips (see the Node menus section), it lists " +
       "them as they lie on the canvas, left to right and, in one column, top to bottom; opened from one node's " +
       "tools, it starts with that clip alone. The panel stays under the node it was opened on and shows the clips " +

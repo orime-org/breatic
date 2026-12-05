@@ -63,6 +63,7 @@ const BATCH_ONE = {
     "video.interpolate",
     "video.extend",
     "video.edit",
+    "video.translate",
     "video.motion",
     "video.animate",
   ],

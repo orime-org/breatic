@@ -78,7 +78,7 @@ models:
         default: "high"
         values: ["low", "medium", "high"]
         fill: "panel"
-      background:
+      background_mode:
         description: "Background of the image"
         label: "Background"
         default: "auto"
@@ -145,7 +145,7 @@ models:
         default: "high"
         values: ["low", "medium", "high"]
         fill: "panel"
-      background:
+      background_mode:
         description: "Background of the image"
         label: "Background"
         default: "auto"
@@ -599,7 +599,7 @@ models:
         default: "high"
         values: ["low", "medium", "high"]
         fill: "panel"
-      background:
+      background_mode:
         description: "Background of the image"
         label: "Background"
         default: "auto"
@@ -686,7 +686,7 @@ models:
         default: "high"
         values: ["low", "medium", "high"]
         fill: "panel"
-      background:
+      background_mode:
         description: "Background of the image"
         label: "Background"
         default: "auto"

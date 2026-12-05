@@ -102,3 +102,37 @@ describe("a model mini-tool", () => {
     expect(run.recordAs).toMatchObject({ feature: "mini_tool", model: "bria-remove-background", keyId: "media-row" });
   });
 });
+
+describe("a model mini-tool whose user picked how it runs (inner#2082)", () => {
+  const AUDIO = "https://cdn/in.mp3";
+
+  it("runs on the picked option's model, the pick kept off the model's params", async () => {
+    await runMiniTool({ toolId: "audio.separate", params: { audio: AUDIO, split: "stems" }, ...RUN });
+
+    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({
+      model: "seed-audio-1.5-stem-separation",
+      modality: "audio",
+      params: { audio: AUDIO },
+      outputCount: 3,
+    }));
+  });
+
+  it("puts each track on the node waiting for its type, and names the node whose track never came", async () => {
+    h.runModelTask.mockResolvedValue({
+      outputs: [
+        { kind: "url", url: "https://cdn/music.mp3", label: "bgm" },
+        { kind: "url", url: "https://cdn/speech.mp3", label: "speaker" },
+        { kind: "url", url: "https://cdn/other.mp3", label: "vocals" },
+      ],
+      costs: [],
+      servedBy: "openrouter",
+      passedOverCosts: [],
+    });
+
+    const run = await runMiniTool({ toolId: "audio.separate", params: { audio: AUDIO, split: "stems" }, ...RUN });
+
+    const missing = [{ index: 1, reason: encodeTaskFailure("track_missing", { track: "sfx" }) }];
+    expect(run.result).toEqual({ outputs: [{ url: "https://cdn/speech.mp3" }, { url: "https://cdn/music.mp3" }], model: "seed-audio-1.5-stem-separation", missing });
+    expect(run.fact?.runDone).toMatchObject({ outputs: [{ url: "https://cdn/speech.mp3" }, { url: "https://cdn/music.mp3" }], missing });
+  });
+});

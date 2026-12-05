@@ -206,6 +206,7 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   upstream_not_offered: false,
   tool_not_offered: false,
   model_retired: false,
+  track_missing: false,
   // About an erase, expand or tracking run's range, selection or frames, never the file (inner#2048).
   erase_rejected: false,
   erase_mismatch: false,

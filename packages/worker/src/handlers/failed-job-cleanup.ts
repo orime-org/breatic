@@ -44,6 +44,7 @@ import { canvasSpaceDocName } from "@breatic/shared";
 import {
   generationMetadata,
   cellsOf,
+  missingOf,
   nodeResultsFrom,
   type PersistedOutput,
 } from "@worker/handlers/persisted-output.js";
@@ -303,7 +304,7 @@ export async function cleanupFailedJobNodes(
           toolId: job.data.source === "mini_tool" ? job.data.toolId : undefined,
         }),
       },
-      nodeResultsFrom(nodeIds, outputs, cellsOf(task.result)),
+      nodeResultsFrom(nodeIds, outputs, cellsOf(task.result), missingOf(task.result)),
     );
     // A task billed after waiting on its cost wrote its rows with the part
     // known then (inner#1743); they carry the billed amount from here on.

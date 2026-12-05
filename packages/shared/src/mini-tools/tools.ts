@@ -8,7 +8,7 @@
  * read from here.
  */
 
-import type { MiniToolSlot, MiniToolSpec, EnumParam, RectParam } from "@shared/mini-tools/types.js";
+import type { MiniToolOutput, MiniToolSlot, MiniToolSpec, EnumParam, RectParam } from "@shared/mini-tools/types.js";
 
 /**
  * The i18n key of a tool's own text.
@@ -19,6 +19,29 @@ import type { MiniToolSlot, MiniToolSpec, EnumParam, RectParam } from "@shared/m
 function key(id: string, leaf: string): string {
   return `canvas.miniTool.${id}.${leaf}`;
 }
+
+/** The separate tool's split into the voice and the backing. */
+const VOCALS_SPLIT = {
+  model: "vocal-remover",
+  outputs: [
+    { modality: "audio", namePrefix: "VOCALS" },
+    { modality: "audio", namePrefix: "INSTRUMENTAL" },
+  ],
+} as const satisfies { model: string; outputs: readonly MiniToolOutput[] };
+
+/**
+ * The separate tool's split into speech, sound effects and music (inner#2082), each result matched to the track
+ * type OpenRouter names it by; `speaker` and `bgm` are OpenRouter's documented examples (openrouter.ai/openapi.json,
+ * SpeechAudioTrack).
+ */
+const STEMS_SPLIT = {
+  model: "seed-audio-1.5-stem-separation",
+  outputs: [
+    { modality: "audio", namePrefix: "SPEECH", track: "speaker" },
+    { modality: "audio", namePrefix: "EFFECTS", track: "sfx" },
+    { modality: "audio", namePrefix: "MUSIC", track: "bgm" },
+  ],
+} as const satisfies { model: string; outputs: readonly MiniToolOutput[] };
 
 /**
  * A slot filled from the canvas.
@@ -560,6 +583,19 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     prompt: { placeholderKey: key("video.edit", "prompt") },
   },
   {
+    id: "video.translate",
+    source: "video",
+    run: { kind: "model", model: "seed-audio-1.5-video-dubbing" },
+    labelKey: key("video.translate", "label"),
+    guide: "dubs the speech into another language you pick, keeping each speaker's voice, with a glossary for names and terms",
+    icon: "Languages",
+    params: [{ key: "language", display: "languages" }, { key: "glossaries" }],
+    slots: [],
+    outputs: [{ modality: "video", namePrefix: "DUB" }],
+    sourceParam: "video",
+    sourceMany: false,
+  },
+  {
     id: "video.motion",
     source: "video",
     run: { kind: "model", model: "seedance-2.5-flash-motion-control" },
@@ -771,16 +807,21 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
   {
     id: "audio.separate",
     source: "audio",
-    run: { kind: "model", model: "vocal-remover" },
+    run: { kind: "model", model: VOCALS_SPLIT.model },
     labelKey: key("audio.separate", "label"),
-    guide: "splits a track into the voice and the backing",
+    guide: "splits a track into the voice and the backing, or into speech, sound effects and music",
     icon: "SplitSquareVertical",
     params: [],
     slots: [],
-    outputs: [
-      { modality: "audio", namePrefix: "VOCALS" },
-      { modality: "audio", namePrefix: "INSTRUMENTAL" },
-    ],
+    outputs: VOCALS_SPLIT.outputs,
+    variant: {
+      key: "split",
+      default: "vocals",
+      options: [
+        { value: "vocals", label: "Vocals / Backing", ...VOCALS_SPLIT },
+        { value: "stems", label: "Speech / Effects / Music", ...STEMS_SPLIT },
+      ],
+    },
     sourceParam: "audio",
     sourceMany: false,
   },
