@@ -65,16 +65,29 @@ const ROLE_FRAME =
   "Where it conflicts with the Project Instructions, the Project Instructions win.";
 
 /**
- * The role section: the Agent's own copy of its role exactly as stored. The
- * key of the template it came from never reaches the model, and an emptied
- * copy leaves the section out.
- * @param role - The conversation's role.
- * @returns The section, or undefined when there is no role text.
+ * The line that tells the Agent its own name in the user's Agent column
+ * (inner#2322 design 3), quoted as JSON so any name stays one line.
+ * @param name - The name as stored; null or blank when it has none.
+ * @returns The line.
  * @throws {never} Never.
  */
-function roleSection(role: AgentRole | undefined): string | undefined {
-  if (role === undefined || !role.prompt.trim()) return undefined;
-  return `## Agent Role\n\n${ROLE_FRAME}\n\n<agent_role>\n${role.prompt}\n</agent_role>`;
+function nameLine(name: string | null): string {
+  return name?.trim() ? `Your name in the user's Agent column is ${JSON.stringify(name)}.` : "You have no name yet in the user's Agent column.";
+}
+
+/**
+ * The role section: the Agent's name, then its own copy of its role exactly
+ * as stored. The key of the template it came from never reaches the model;
+ * an emptied copy leaves only the name, and with neither the section is out.
+ * @param role - The conversation's role.
+ * @param name - The Agent's name; undefined when the caller does not say it.
+ * @returns The section, or undefined when there is nothing to say.
+ * @throws {never} Never.
+ */
+function roleSection(role: AgentRole | undefined, name: string | null | undefined): string | undefined {
+  const text = role?.prompt.trim() ? `${ROLE_FRAME}\n\n<agent_role>\n${role.prompt}\n</agent_role>` : undefined;
+  const parts = [name === undefined ? undefined : nameLine(name), text].filter((part): part is string => part !== undefined);
+  return parts.length === 0 ? undefined : `## Agent Role\n\n${parts.join("\n\n")}`;
 }
 
 /**
@@ -83,6 +96,7 @@ function roleSection(role: AgentRole | undefined): string | undefined {
  * @param memoryContext - The turn's memory.
  * @param projectInstructions - The Project's instructions as stored, if any.
  * @param role - The conversation's role, if it has one.
+ * @param agentName - The Agent's name in the user's Agent column, null when it has none.
  * @returns The system instructions for this assembly's memory snapshot.
  * @throws {never} Never.
  */
@@ -91,8 +105,9 @@ export function instructionsForAgentMemory(
   memoryContext?: MemoryContext,
   projectInstructions?: string,
   role?: AgentRole,
+  agentName?: string | null,
 ): Instructions {
-  const roleText = roleSection(role);
+  const roleText = roleSection(role, agentName);
   return {
     base: basePrompt,
     ...(memoryContext === undefined ? {} : { project: memoryEntriesSection(memoryContext) }),
