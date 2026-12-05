@@ -273,7 +273,7 @@ export async function settleUnqueuedRun(
   taskId: string,
   projectId: string,
   reason: TaskFailureReason,
-  settleRow: () => Promise<unknown>,
+  settleRow: () => Promise<void>,
   logTag: string,
 ): Promise<void> {
   logFailures(await settleUnqueued(taskId, reason, settleRow), { taskId, projectId }, `${logTag}_run_settle_failed`);

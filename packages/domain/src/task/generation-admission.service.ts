@@ -326,7 +326,7 @@ export async function admitGenerationRequest(input: {
   try {
     const full = await storageRefusal(projectId);
     if (full !== null) {
-      failures.push(...failureLines(RUN_NOT_SETTLED, await settleUnqueuedRun(taskId, "internal", async () => [])));
+      failures.push(...failureLines(RUN_NOT_SETTLED, await settleUnqueuedRun(taskId, "internal", async () => {})));
       return { outcome: "refused", refusal: full, failures };
     }
     const task = await admitGeneration(
@@ -349,7 +349,14 @@ export async function admitGenerationRequest(input: {
     return { outcome: "admitted", taskId: task.id, failures };
   } catch (err) {
     // The hold, the task row and any node row opened end here together (inner#1968, design 3.10 L5).
-    failures.push(...failureLines(RUN_NOT_SETTLED, await settleUnqueuedRun(taskId, "internal", () => failOpenedRows(projectId, spaceId, rows, "internal"))));
+    /**
+     * Fail the rows this request opened; counts that do not reach the canvas are logged as such.
+     * @throws {Error} When a row cannot be settled.
+     */
+    const settleRows = async (): Promise<void> => {
+      failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await failOpenedRows(projectId, spaceId, rows, "internal")));
+    };
+    failures.push(...failureLines(RUN_NOT_SETTLED, await settleUnqueuedRun(taskId, "internal", settleRows)));
     return { outcome: "failed", error: err, failures };
   }
 }

@@ -318,6 +318,16 @@ describe("admitting a generation request", () => {
       expect(admitted.failures).toContainEqual({ level: "error", event: "canvas_task_run_settle_failed", fields: { err: stuck } });
     });
 
+    it("names counts that did not reach the canvas after a failed admission as node counts, not as the run's settle", async () => {
+      const lost = new Error("stream down");
+      h.queueAdd.mockRejectedValueOnce(new Error("redis down"));
+      // The open publishes the counts once, then the failure's settle publishes them again: only that one is lost.
+      h.emit.mockResolvedValueOnce(undefined).mockRejectedValueOnce(lost);
+      const admitted = await admit();
+      expect(admitted.failures).toContainEqual({ level: "error", event: "node_task_counts_publish_failed", fields: { err: lost } });
+      expect(admitted.failures.filter((line) => line.event === "canvas_task_run_settle_failed")).toEqual([]);
+    });
+
     it("keeps the hold of a queued run whose job id cannot be recorded, and hands the failure back under its own name", async () => {
       const lost = new Error("db down");
       h.setJobId.mockRejectedValueOnce(lost);

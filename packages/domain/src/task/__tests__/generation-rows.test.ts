@@ -120,15 +120,16 @@ describe("ending a run that was not queued", () => {
     expect(h.emit).toHaveBeenCalledWith({}, `project-${PROJECT}/canvas-${SPACE}`, NODE_A, expect.anything(), undefined);
   });
 
-  it("releases the hold, fails the task and settles the rows, each whatever the others did, handing back every failure", async () => {
+  it("releases the hold, fails the task and settles the rows, each whatever the others did, handing back what each threw", async () => {
     const holdLost = new Error("hold");
+    const rowsLost = new Error("rows");
     h.releaseHold.mockRejectedValueOnce(holdLost);
-    const settleRows = vi.fn(async () => ["publish lost"]);
+    const settleRows = vi.fn(async () => { throw rowsLost; });
 
     const failures = await settleUnqueuedRun("job-1", "internal", settleRows);
 
     expect(h.markFailed).toHaveBeenCalledWith("job-1", "internal");
     expect(settleRows).toHaveBeenCalled();
-    expect(failures).toEqual([holdLost, "publish lost"]);
+    expect(failures).toEqual([holdLost, rowsLost]);
   });
 });

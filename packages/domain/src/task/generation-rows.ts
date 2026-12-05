@@ -131,11 +131,11 @@ export async function failOpenedRows(projectId: string, spaceId: string, rows: r
  * no worker picks up, and a row left `running` counts a run that is not happening.
  * @param taskId - The run.
  * @param reason - Why the task failed.
- * @param settleRows - Settles the run's own rows, answering what did not go out.
- * @returns Every failure along the way, for the caller to log.
+ * @param settleRows - Settles the run's own rows; what it could not tell the canvas it reports to its caller itself.
+ * @returns What each step threw, for the caller to log.
  * @throws {never} Each failure is handed back.
  */
-export async function settleUnqueuedRun(taskId: string, reason: TaskFailureReason, settleRows: () => Promise<unknown>): Promise<unknown[]> {
+export async function settleUnqueuedRun(taskId: string, reason: TaskFailureReason, settleRows: () => Promise<void>): Promise<unknown[]> {
   const failures: unknown[] = [];
   for (const settle of [
     // A refused admission held nothing, and releasing it does nothing.
@@ -144,8 +144,7 @@ export async function settleUnqueuedRun(taskId: string, reason: TaskFailureReaso
     settleRows,
   ]) {
     try {
-      const more = await settle();
-      if (Array.isArray(more)) failures.push(...(more as unknown[]));
+      await settle();
     } catch (err) {
       failures.push(err);
     }
