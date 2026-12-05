@@ -698,9 +698,9 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
         <Slider aria-label={t('timeline.seek')} value={seekValue} onValueChange={seekTo} min={0} max={Math.max(0.01, durationSeconds)} step={0.01} disabled={row === undefined} className='w-full' />
         {/* A 24px-wide transparent hit area above the track around the 6x10 mark, placed where the Slider puts its thumb
             for that time: Radix keeps the 12px thumb inside the track, so its centre runs from 6px to the width less 6px. */}
-        {playable(row) && docReady && resultThreads.map(({ thread, anchor }) => <StripNoteTab key={thread.id} testId={`motion-marker-${thread.id}`}
-          label={threadSummary(thread)} tip={threadSummary(thread)} resolved={thread.resolved} onPick={() => openThread(thread.id)}
-          left={`calc(6px + (100% - 12px) * ${anchor.timeSeconds / Math.max(0.01, durationSeconds)})`} />)}
+        {playable(row) && docReady && resultThreads.map(({ thread, anchor }) => { const summary = threadSummary(thread); return <StripNoteTab key={thread.id} testId={`motion-marker-${thread.id}`}
+          label={summary} tip={summary} resolved={thread.resolved} onPick={() => openThread(thread.id)}
+          left={`calc(6px + (100% - 12px) * ${anchor.timeSeconds / Math.max(0.01, durationSeconds)})`} />; })}
       </div>
       {row !== undefined && <>
         <Separator orientation='vertical' className='mx-1 h-5' />

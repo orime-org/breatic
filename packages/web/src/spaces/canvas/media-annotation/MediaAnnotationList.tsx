@@ -17,7 +17,7 @@ import { Button } from '@web/components/ui/button';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useUserProfiles } from '@web/data/use-user-profiles';
 import { useTranslation } from '@web/i18n/use-translation';
-import { commentBodyText } from '@web/lib/comment-body-text';
+import { threadSummary } from '@web/lib/comment-body-text';
 import { revealWithin } from '@web/lib/reveal-within';
 import { cn } from '@web/lib/utils';
 import type { DraftAnchor } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
@@ -56,7 +56,6 @@ interface ItemProps {
 const Item = React.memo(function Item({ item, label, author, active, timed, onOpen }: ItemProps): React.JSX.Element {
   const t = useTranslation();
   const comments = item.thread.comments.filter((comment) => comment.deletedAt === undefined);
-  const first = comments[0];
   const when = timeLabel(item.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : null);
   const details = [
     author,
@@ -80,7 +79,7 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
         {when !== null ? <span className={cn('text-2xs tabular-nums', secondary)}>{when}</span> : null}
         <span className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>
-          {first === undefined ? '' : commentBodyText(first.body)}
+          {threadSummary(item.thread)}
         </span>
         {details !== '' ? <span className={cn('truncate text-2xs', secondary)}>{details}</span> : null}
       </span>

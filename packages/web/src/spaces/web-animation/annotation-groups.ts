@@ -9,7 +9,6 @@
 import type { ThreadData } from '@blocknote/core/comments';
 import { readWebAnimationAnchor, type WebAnimationAnchor } from '@breatic/shared/space-content';
 
-
 /** The part of a BlockNote thread the panel reads. */
 export type AnnotationThread = Pick<ThreadData, 'id' | 'resolved' | 'deletedAt' | 'metadata' | 'comments'>;
 
