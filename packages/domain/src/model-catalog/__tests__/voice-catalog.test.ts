@@ -108,6 +108,17 @@ describe("listVoices", () => {
     });
   });
 
+  // A picker row is told apart by its name alone; the Seed voices carry
+  // ByteDance's official names, and two rows sharing one would look like one voice.
+  it("gives every Seed voice a name of its own", async () => {
+    for (const model of ["seed-tts-3.0", "seed-audio-1.5"]) {
+      const names = (await listVoices(model, {})).voices.map((v) => v.name);
+      expect(names.length, model).toBe(declaredIds(model).length);
+      for (const name of names) expect(name.trim(), model).not.toBe("");
+      expect(new Set(names).size, model).toBe(names.length);
+    }
+  });
+
   it("filters that table by the search term", async () => {
     const page = await listVoices("elevenlabs-v3", { query: "ali" });
     expect(page.voices.map((v) => v.name)).toContain("Alice");
