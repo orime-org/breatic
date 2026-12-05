@@ -143,6 +143,19 @@ describe('canonical owned video in the existing player', () => {
     expect(presented.element.muted).toBe(true);
   });
 
+  // Full screen opens on a node whose presented version is ready: where the node stood reaches the presented element.
+  it('starts a presented version where the opening player stood', () => {
+    const start = { time: 6, playing: true, muted: true, volume: 0.3 };
+    render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} start={start} />);
+    const presented = driver.sessions[0];
+    const seek = vi.spyOn(presented.element, 'currentTime', 'set');
+    act(() => presented.callbacks.ready(presented.element, presented.surface));
+    expect(presented.element.volume).toBe(0.3);
+    expect(presented.element.muted).toBe(true);
+    expect(seek).toHaveBeenCalledWith(6);
+    expect(presented.element.play).toHaveBeenCalled();
+  });
+
   // With nothing selected the original plays for display only (frames-split §7.8 detached × Attach): no renderer is made.
   it('plays the original for display while no version is selected, without a presentation renderer', () => {
     const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={null} />);

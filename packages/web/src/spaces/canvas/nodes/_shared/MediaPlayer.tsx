@@ -248,7 +248,8 @@ export function MediaPlayer({
   consumers.current = { onVideoBinding, onPresentedFrame, onDimensions };
   // The host the erase selection is drawn into over the canonical display (inner#2048).
   const overlayHost = React.useRef<HTMLDivElement>(null);
-  const handoff = React.useRef<{ src: string; time: number; playing: boolean; volume: number; muted: boolean } | null>(null);
+  // Where the opening player stood (full screen over a node) reaches the first presented element the same way.
+  const handoff = React.useRef<({ src: string } & MediaPlayerState) | null>(isVideo && start !== undefined ? { src, ...start } : null);
   const previousElement = React.useRef<HTMLVideoElement | null>(null);
   const adapted = React.useRef<{ original: MediaSurfaceBinding; binding: MediaSurfaceBinding } | null>(null);
   const [notice, setNotice] = React.useState<{ key: string; value: MediaSurfaceSnapshot } | null>(null);
