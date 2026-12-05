@@ -144,12 +144,12 @@ describe("Tasks routes", () => {
     it("answers a gate refusal with its own status and sentence, and logs the lines domain names for it", async () => {
       const refusal = { reason: "missing_source", error: new ValidationError("needs a source"), log: { reason: "missing_source" } };
       mocks.admitGenerationRequest.mockResolvedValue({ outcome: "refused", refusal, failures: [] });
-      mocks.refusalLines.mockResolvedValueOnce([{ level: "warn", event: "execute_gate_rejected", fields: { reason: "missing_source" } }]);
+      mocks.reportRefusal.mockResolvedValueOnce([{ level: "warn", event: "execute_gate_rejected", fields: { reason: "missing_source" } }]);
       const res = await send();
 
       expect(res.status).toBe(422);
       expect(((await res.json()) as { error: { message: string } }).error.message).toBe("needs a source");
-      expect(mocks.refusalLines).toHaveBeenCalledWith(refusal, "generate");
+      expect(mocks.reportRefusal).toHaveBeenCalledWith(refusal, "generate");
       expect(mocks.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ userId: "user-1", projectId: PID, model: "test-model", reason: "missing_source" }), "execute_gate_rejected");
     });
 
@@ -199,11 +199,11 @@ describe("Tasks routes", () => {
     it("hands a storage refusal to domain, which tells the Studio's admin, and answers 507", async () => {
       const refusal = { reason: "storage_full", error: new AppError(507, "full"), full: FULL_STORAGE };
       mocks.admitGenerationRequest.mockResolvedValue({ outcome: "refused", refusal, failures: [] });
-      mocks.refusalLines.mockResolvedValueOnce([{ level: "info", event: "storage_quota_exceeded", fields: { studioId: "studio-1", purpose: "generate" } }]);
+      mocks.reportRefusal.mockResolvedValueOnce([{ level: "info", event: "storage_quota_exceeded", fields: { studioId: "studio-1", purpose: "generate" } }]);
       const res = await send();
 
       expect(res.status).toBe(507);
-      expect(mocks.refusalLines).toHaveBeenCalledWith(refusal, "generate");
+      expect(mocks.reportRefusal).toHaveBeenCalledWith(refusal, "generate");
       expect(mocks.logger.info).toHaveBeenCalledWith(expect.objectContaining({ studioId: "studio-1", purpose: "generate" }), "storage_quota_exceeded");
     });
   });
@@ -228,11 +228,11 @@ describe("Tasks routes", () => {
         refused: [{ taskId: "task-1", refusal }],
         failures: [{ level: "error", event: "run_step_release_failed", fields: { err: lost } }],
       });
-      mocks.refusalLines.mockResolvedValueOnce([{ level: "info", event: "storage_quota_exceeded", fields: { studioId: "studio-1", purpose: "generate" } }]);
+      mocks.reportRefusal.mockResolvedValueOnce([{ level: "info", event: "storage_quota_exceeded", fields: { studioId: "studio-1", purpose: "generate" } }]);
       const res = await createApp().request("/api/v1/canvas/runs", { method: "POST", headers: AUTH, body: JSON.stringify(RUN) });
 
       expect(res.status).toBe(201);
-      expect(mocks.refusalLines).toHaveBeenCalledWith(refusal, "generate");
+      expect(mocks.reportRefusal).toHaveBeenCalledWith(refusal, "generate");
       expect(mocks.logger.info).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1", studioId: "studio-1" }), "storage_quota_exceeded");
       expect(mocks.logger.error).toHaveBeenCalledWith(expect.objectContaining({ projectId: PID, err: lost }), "run_step_release_failed");
     });

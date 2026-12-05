@@ -119,7 +119,7 @@ export {
 export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as runStepService from "@domain/task/run-step.service.js";
 export { admitGenerationRequest, recordJobId } from "@domain/task/generation-admission.service.js";
-export { refusalLines } from "@domain/task/admission-refusal.js";
+export { reportRefusal } from "@domain/task/admission-refusal.js";
 export { admitGeneration } from "@domain/task/admit-generation.js";
 export {
   RowOpenFailed,
@@ -138,7 +138,7 @@ export {
   studioStorageFull,
   type StorageWritePurpose,
 } from "@domain/asset/storage-full.js";
-export { buildStorageQuotaExceededMail, storageFullLines } from "@domain/asset/storage-full-notice.js";
+export { buildStorageQuotaExceededMail, reportStorageFull } from "@domain/asset/storage-full-notice.js";
 export { failureLines, type LogLine } from "@domain/log-line.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";

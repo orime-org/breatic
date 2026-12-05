@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { admitGeneration, admitGenerationRequest, refusalLines, tasksQueue } from "@breatic/domain";
+import { admitGeneration, admitGenerationRequest, reportRefusal, tasksQueue } from "@breatic/domain";
 import { logLines } from "@server/utils/log-lines.js";
 import {
   currentConsent,
@@ -256,7 +256,7 @@ canvas.post(
     logLines(admitted.failures, { userId: user.id, projectId });
     if (admitted.outcome === "refused") {
       const { refusal } = admitted;
-      logLines(await refusalLines(refusal, "generate"), { userId: user.id, projectId, model: body.model });
+      logLines(await reportRefusal(refusal, "generate"), { userId: user.id, projectId, model: body.model });
       throw await explainHoldRefusal(refusal.error);
     }
     if (admitted.outcome === "failed") {
@@ -289,7 +289,7 @@ canvas.post(
     const run = c.req.valid("json");
     const started = await runStepService.startRun({ userId: user.id, accessVersion: c.get("accountIdentity").accessVersion, run });
     for (const { taskId, refusal } of started.refused) {
-      logLines(await refusalLines(refusal, "generate"), { userId: user.id, projectId: run.project_id, taskId });
+      logLines(await reportRefusal(refusal, "generate"), { userId: user.id, projectId: run.project_id, taskId });
     }
     logLines(started.failures, { userId: user.id, projectId: run.project_id });
     return c.json({ data: { steps: started.steps } }, 201);

@@ -8,7 +8,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { refusalLines, runStepService } from "@breatic/domain";
+import { reportRefusal, runStepService } from "@breatic/domain";
 import { logLines } from "@worker/services/log-lines.js";
 
 /** What a run step's release job carries. */
@@ -27,7 +27,7 @@ export async function takeRunStepJob(taskId: string): Promise<{ outcome: string 
   const taken = await runStepService.takeRunStep(taskId);
   logger.info({ taskId, outcome: taken.outcome }, "run_step_taken");
   logLines(taken.failures ?? [], { taskId });
-  if (taken.refusal !== undefined) logLines(await refusalLines(taken.refusal, "generate"), { taskId });
+  if (taken.refusal !== undefined) logLines(await reportRefusal(taken.refusal, "generate"), { taskId });
   return { outcome: taken.outcome };
 }
 

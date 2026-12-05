@@ -113,7 +113,7 @@ export async function tellAdminStorageFull(full: StorageFull): Promise<LogLine[]
  * @param purpose - Upload or generate.
  * @returns The refusal's line, then one for each leg of the notice that failed.
  */
-export async function storageFullLines(full: StorageFull, purpose: StorageWritePurpose): Promise<LogLine[]> {
+export async function reportStorageFull(full: StorageFull, purpose: StorageWritePurpose): Promise<LogLine[]> {
   const { studioId, adminUserId, storageBytes, usedBytes } = full;
   return [
     { level: "info", event: "storage_quota_exceeded", fields: { studioId, adminUserId, storageBytes, usedBytes, purpose } },

@@ -8,7 +8,7 @@
  *
  * It gates the server's own writes: uploads, URL ingest, paste, save-to-storage, 3D generation and Motion executions.
  * A canvas generation and a proposal card's run steps are judged in their admission in domain
- * (`storageFullFor`), which hands the refusal back for its caller to tell the admin through `refusalLines`.
+ * (`storageFullFor`), which hands the refusal back for its caller to tell the admin through `reportRefusal`.
  *
  * ONE PRE-CHECK, BEFORE THE ACTION, AND NEVER AGAIN. Nothing is frozen and
  * nothing is reserved, so storage CAN end up over the ceiling — an accepted
@@ -26,10 +26,10 @@
  * go ahead; zero left means full, and is already refused (user 2026-08-19).
  *
  * IT COMPLETES THE REFUSAL ITSELF for these writes: a caller either continues or is thrown out of, and the admin
- * is told (`storageFullLines`) because the refusal certainly happened.
+ * is told (`reportStorageFull`) because the refusal certainly happened.
  */
 
-import { assetService, storageFullLines, studioStorageFull, storageFullError, type StorageWritePurpose } from "@breatic/domain";
+import { assetService, reportStorageFull, studioStorageFull, storageFullError, type StorageWritePurpose } from "@breatic/domain";
 import { logLines } from "@server/utils/log-lines.js";
 
 export { INSUFFICIENT_STORAGE, type StorageWritePurpose } from "@breatic/domain";
@@ -74,6 +74,6 @@ export async function assertStudioStorageAllowance(
 ): Promise<void> {
   const full = await studioStorageFull(studioId);
   if (full === null) return;
-  logLines(await storageFullLines(full, purpose), {});
+  logLines(await reportStorageFull(full, purpose), {});
   throw storageFullError(purpose);
 }

@@ -8,7 +8,7 @@
 
 import type { TaskFailureDetail, TaskFailureReason } from "@breatic/shared";
 import type { StorageFull, StorageWritePurpose } from "@domain/asset/storage-full.js";
-import { storageFullLines } from "@domain/asset/storage-full-notice.js";
+import { reportStorageFull } from "@domain/asset/storage-full-notice.js";
 import type { LogLine } from "@domain/log-line.js";
 
 /** Why a generation was not admitted, told both ways. */
@@ -39,8 +39,8 @@ export interface AdmissionRefusal {
  * @param purpose - Upload or generate, for a storage refusal's line.
  * @returns The lines, in order.
  */
-export async function refusalLines(refusal: AdmissionRefusal, purpose: StorageWritePurpose): Promise<LogLine[]> {
-  const lines = refusal.full === undefined ? [] : await storageFullLines(refusal.full, purpose);
+export async function reportRefusal(refusal: AdmissionRefusal, purpose: StorageWritePurpose): Promise<LogLine[]> {
+  const lines = refusal.full === undefined ? [] : await reportStorageFull(refusal.full, purpose);
   if (refusal.reason === "internal") lines.push({ level: "error", event: "generation_admission_failed", fields: { err: refusal.cause } });
   else if (refusal.log !== undefined) lines.push({ level: "warn", event: "execute_gate_rejected", fields: refusal.log });
   return lines;

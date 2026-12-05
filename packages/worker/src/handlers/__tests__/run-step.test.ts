@@ -9,11 +9,11 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const calls = vi.hoisted(() => ({ take: vi.fn(), refusalLines: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+const calls = vi.hoisted(() => ({ take: vi.fn(), reportRefusal: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 vi.mock("@breatic/domain", () => ({
   runStepService: { takeRunStep: calls.take },
-  refusalLines: calls.refusalLines,
+  reportRefusal: calls.reportRefusal,
 }));
 vi.mock("@breatic/core", () => ({ logger: { info: calls.info, warn: calls.warn, error: calls.error } }));
 
@@ -23,18 +23,18 @@ const STORAGE_FULL = { reason: "storage_full", error: new Error("full"), full: {
 
 beforeEach(() => {
   for (const fn of Object.values(calls)) fn.mockReset();
-  calls.refusalLines.mockResolvedValue([]);
+  calls.reportRefusal.mockResolvedValue([]);
 });
 
 describe("takeRunStepJob", () => {
   it("hands a refusal to domain and logs each of its lines with the step", async () => {
     calls.take.mockResolvedValue({ outcome: "failed", refusal: STORAGE_FULL });
-    calls.refusalLines.mockResolvedValue([
+    calls.reportRefusal.mockResolvedValue([
       { level: "info", event: "storage_quota_exceeded", fields: { studioId: "s1", purpose: "generate" } },
       { level: "error", event: "storage_notice_window_unavailable", fields: { err: "redis down" } },
     ]);
     expect(await takeRunStepJob("t1")).toEqual({ outcome: "failed" });
-    expect(calls.refusalLines).toHaveBeenCalledWith(STORAGE_FULL, "generate");
+    expect(calls.reportRefusal).toHaveBeenCalledWith(STORAGE_FULL, "generate");
     expect(calls.info).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", studioId: "s1" }), "storage_quota_exceeded");
     expect(calls.error).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", err: "redis down" }), "storage_notice_window_unavailable");
   });
@@ -49,6 +49,6 @@ describe("takeRunStepJob", () => {
   it("asks nothing of domain for a step that was not refused", async () => {
     calls.take.mockResolvedValue({ outcome: "admitted" });
     await takeRunStepJob("t1");
-    expect(calls.refusalLines).not.toHaveBeenCalled();
+    expect(calls.reportRefusal).not.toHaveBeenCalled();
   });
 });

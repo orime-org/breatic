@@ -9,43 +9,43 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const calls = vi.hoisted(() => ({ storageFullLines: vi.fn() }));
+const calls = vi.hoisted(() => ({ reportStorageFull: vi.fn() }));
 
-vi.mock("@domain/asset/storage-full-notice.js", () => ({ storageFullLines: calls.storageFullLines }));
+vi.mock("@domain/asset/storage-full-notice.js", () => ({ reportStorageFull: calls.reportStorageFull }));
 
-import { refusalLines } from "@domain/task/admission-refusal.js";
+import { reportRefusal } from "@domain/task/admission-refusal.js";
 
 const error = new Error("refused");
 const FULL = { studioId: "s1", adminUserId: "u1", enterprise: false, storageBytes: 10, usedBytes: 10 };
 
 beforeEach(() => {
-  calls.storageFullLines.mockReset();
+  calls.reportStorageFull.mockReset();
 });
 
-describe("refusalLines", () => {
+describe("reportRefusal", () => {
   it("logs our own failure as an error carrying its cause", async () => {
     const cause = new Error("queue unreachable");
-    expect(await refusalLines({ reason: "internal", error, cause }, "generate")).toEqual([
+    expect(await reportRefusal({ reason: "internal", error, cause }, "generate")).toEqual([
       { level: "error", event: "generation_admission_failed", fields: { err: cause } },
     ]);
   });
 
   it("logs a gate refusal as a security trace with what the gate recorded", async () => {
     const log = { reason: "missing_source", field: "images" };
-    expect(await refusalLines({ reason: "missing_source", error, log }, "generate")).toEqual([
+    expect(await reportRefusal({ reason: "missing_source", error, log }, "generate")).toEqual([
       { level: "warn", event: "execute_gate_rejected", fields: log },
     ]);
   });
 
   it("tells the admin of full storage and hands back what that logs", async () => {
     const lines = [{ level: "info", event: "storage_quota_exceeded", fields: { studioId: "s1" } }];
-    calls.storageFullLines.mockResolvedValue(lines);
-    expect(await refusalLines({ reason: "storage_full", error, full: FULL }, "generate")).toEqual(lines);
-    expect(calls.storageFullLines).toHaveBeenCalledWith(FULL, "generate");
+    calls.reportStorageFull.mockResolvedValue(lines);
+    expect(await reportRefusal({ reason: "storage_full", error, full: FULL }, "generate")).toEqual(lines);
+    expect(calls.reportStorageFull).toHaveBeenCalledWith(FULL, "generate");
   });
 
   it.each(["spend_cap_reached", "account_inactive"] as const)("logs nothing for %s, the user's own situation", async (reason) => {
-    expect(await refusalLines({ reason, error }, "generate")).toEqual([]);
-    expect(calls.storageFullLines).not.toHaveBeenCalled();
+    expect(await reportRefusal({ reason, error }, "generate")).toEqual([]);
+    expect(calls.reportStorageFull).not.toHaveBeenCalled();
   });
 });
