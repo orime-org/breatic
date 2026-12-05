@@ -1627,7 +1627,7 @@ export const creditLots = pgTable(
       { onDelete: "restrict" },
     ),
     // One of `active` / `depleted` / `refund_pending` / `refunding` /
-    // `refunded` / `invalidated`. CHECK widened in 0154.
+    // `refunded` / `invalidated`. CHECK widened in 0155.
     lifecycle: varchar("lifecycle", { length: 16 }).notNull(),
     refundAttempts: integer("refund_attempts").default(0).notNull(),
     /**
