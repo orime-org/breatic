@@ -3,7 +3,7 @@
 
 /**
  * The terms version an account is created under (#302): the schema applies
- * its default and rejects an empty or over-long value, and the accessor
+ * requires an explicit version and rejects an empty or over-long value, and the accessor
  * returns what `config/legal.yaml` ships.
  */
 
@@ -15,8 +15,8 @@ import { MONOREPO_ROOT } from "@breatic/core";
 import { legalConfigSchema, getLegalConfig } from "@server/config/legal.js";
 
 describe("legal config - schema", () => {
-  it("defaults to the terms published on 2026-10-02", () => {
-    expect(legalConfigSchema.parse({})).toEqual({ terms_version: "2026-10-02" });
+  it("rejects a missing terms version", () => {
+    expect(() => legalConfigSchema.parse({})).toThrow();
   });
 
   it("rejects an empty version and one too long for the column", () => {
