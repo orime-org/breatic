@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { MediaAnnotationAnchor } from '@breatic/shared';
 
-import { seekBeforeBind, useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
+import { routeBeforeBind, useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
 import { frameSeek } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 
 const NTSC = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
@@ -35,13 +35,28 @@ describe('useSeekSelectionOnBind', () => {
   });
 });
 
-describe('seekBeforeBind', () => {
-  it('moves the element when there is one, else hands the place to the player for the element it binds next', () => {
+describe('routeBeforeBind', () => {
+  it('moves and pauses the element when there is one', () => {
+    const element = document.createElement('video');
+    const pause = vi.spyOn(element, 'pause').mockImplementation(() => undefined);
     const plainSeek = vi.fn();
-    seekBeforeBind(document.createElement('video'), plainSeek, null, 4);
+    const player = { read: vi.fn(), apply: vi.fn(), pause: vi.fn() };
+    const route = routeBeforeBind(element, plainSeek, player);
+    route.seek(4);
+    route.pause();
     expect(plainSeek).toHaveBeenCalledWith(4);
-    const player = { read: () => ({ time: 0, playing: false, muted: true, volume: 0.5 }), apply: vi.fn() };
-    seekBeforeBind(null, plainSeek, player, 7);
-    expect(player.apply).toHaveBeenCalledWith({ time: 7, playing: false, muted: true, volume: 0.5 });
+    expect(pause).toHaveBeenCalledOnce();
+    expect(player.apply).not.toHaveBeenCalled();
+    expect(player.pause).not.toHaveBeenCalled();
+  });
+
+  // Nothing to move yet: the player keeps the place and whether it plays for the element it binds next.
+  it('hands the place and the pause to the player while there is no element', () => {
+    const player = { read: () => ({ time: 0, playing: true, muted: true, volume: 0.5 }), apply: vi.fn(), pause: vi.fn() };
+    const route = routeBeforeBind(null, vi.fn(), player);
+    route.seek(7);
+    route.pause();
+    expect(player.apply).toHaveBeenCalledWith({ time: 7, playing: true, muted: true, volume: 0.5 });
+    expect(player.pause).toHaveBeenCalledOnce();
   });
 });

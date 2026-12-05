@@ -31,17 +31,26 @@ export function useSeekSelectionOnBind(bound: boolean, anchor: MediaAnnotationAn
 }
 
 /**
- * Moves the playhead of a dialog whose presented picture is not bound yet: the element there is, or else the player
- * keeps the place for the element it binds next.
+ * How a dialog whose presented picture is not bound yet moves and stops its playhead: through the element there is, or
+ * else through the player, which keeps the place and whether it plays for the element it binds next.
  * @param element - The element playing now, null while none is.
  * @param seek - Moves that element.
  * @param player - The presented player.
  * @param player.read - Where it stands.
  * @param player.apply - Moves it, or the place it hands over.
- * @param seconds - Where to go.
+ * @param player.pause - Pauses it, or the place it hands over.
+ * @returns The seek and the pause.
  * @throws {never} Never.
  */
-export function seekBeforeBind(element: HTMLMediaElement | null, seek: (seconds: number) => void, player: { read: () => MediaPlayerState; apply: (state: MediaPlayerState) => void } | null, seconds: number): void {
-  if (element !== null) seek(seconds);
-  else player?.apply({ ...player.read(), time: seconds });
+export function routeBeforeBind(element: HTMLMediaElement | null, seek: (seconds: number) => void, player: { read: () => MediaPlayerState; apply: (state: MediaPlayerState) => void; pause: () => void } | null): { seek: (seconds: number) => void; pause: () => void } {
+  return {
+    seek: (seconds) => {
+      if (element !== null) seek(seconds);
+      else player?.apply({ ...player.read(), time: seconds });
+    },
+    pause: () => {
+      if (element !== null) element.pause();
+      else player?.pause();
+    },
+  };
 }

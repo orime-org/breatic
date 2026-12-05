@@ -54,7 +54,7 @@ import type { MediaPlayerHandle, MediaPlayerVideoSnapshot } from '@web/spaces/ca
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
 import { ElementVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-player';
-import { seekBeforeBind, useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
+import { routeBeforeBind, useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
 import { gridDuration, gridFrameCovering, gridSeconds, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
@@ -207,8 +207,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         playhead: plain.currentTime,
         liveClock: el === null ? undefined : { element: el, read: () => el.currentTime },
         playing: plain.playing,
-        seek: (seconds) => seekBeforeBind(plainRef.current, plain.seek, player, seconds),
-        pause: () => plainRef.current?.pause(),
+        ...routeBeforeBind(el, plain.seek, player),
         toggle: plain.togglePlay,
       };
     }
