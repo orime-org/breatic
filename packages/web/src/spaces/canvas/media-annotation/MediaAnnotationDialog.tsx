@@ -21,8 +21,8 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
-import { commentBodyText } from '@web/lib/comment-body-text';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
+import { threadSummary } from '@web/lib/comment-body-text';
+import { StripNoteTab } from '@web/components/StripNoteTab';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { leaveWordsToTheBox } from '@web/spaces/canvas/annotation/note-box-keys';
 import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
@@ -547,6 +547,15 @@ interface TimeMarksProps {
 }
 
 /**
+ * Keeps a press on a note's tab from reaching the strip under it, which would move the playhead.
+ * @param event - The press.
+ * @throws {never} Never.
+ */
+function stopPointer(event: React.PointerEvent): void {
+  event.stopPropagation();
+}
+
+/**
  * Every timed thread on the playback strip: a point as a mark, a range as a band.
  * @param props - The threads and the strip's length.
  * @returns The marks.
@@ -565,33 +574,23 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
         item.thread.resolved && 'opacity-50',
       );
       const named = `${labels.get(item.id) ?? ''} ${timeLabel(time) ?? ''}`;
-      const first = item.thread.comments.find((comment) => comment.deletedAt === undefined);
-      // The mark only shows; its note is picked from the tab at the top over its start, which names the note on hover,
-      // and the rest of the strip stays for moving the playhead and dragging a range (`WebAnimationSpace.tsx` seek bar).
+      // The shape only shows; its note is picked from the tab at the top over its start, and the rest of the strip stays
+      // for moving the playhead and dragging a range. The strip clips what overflows it, so the tooltip renders outside.
       return [
         <span key={`${item.id}-shape`} className={shape} style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }} />,
-        <Tooltip key={item.id}>
-          <TooltipTrigger asChild>
-            <Button
-              type='button'
-              variant={null}
-              size={null}
-              data-testid={`media-annotation-mark-${item.id}`}
-              aria-label={named}
-              aria-pressed={item.id === selectedId}
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => onSelect(item.id)}
-              className='absolute top-0 flex h-3 w-6 -translate-x-1/2 justify-center'
-              style={{ left }}
-            >
-              <span className={cn('h-2.5 w-1.5 rounded-sm', item.id === selectedId ? 'bg-active-border' : 'bg-comment-outline', item.thread.resolved && 'opacity-50')} />
-            </Button>
-          </TooltipTrigger>
-          {/* The strip clips what overflows it, so the tooltip renders outside it. */}
-          <TooltipContent portal data-testid={`media-annotation-mark-tip-${item.id}`} className='line-clamp-3 max-w-64'>
-            <span className='tabular-nums'>{named}</span> {first === undefined ? '' : commentBodyText(first.body)}
-          </TooltipContent>
-        </Tooltip>,
+        <StripNoteTab
+          key={item.id}
+          testId={`media-annotation-mark-${item.id}`}
+          tipTestId={`media-annotation-mark-tip-${item.id}`}
+          left={left}
+          label={named}
+          tip={<><span className='tabular-nums'>{named}</span> {threadSummary(item.thread)}</>}
+          resolved={item.thread.resolved}
+          selected={item.id === selectedId}
+          portal
+          onPointerDown={stopPointer}
+          onPick={() => onSelect(item.id)}
+        />,
       ];
     })}
   </>;

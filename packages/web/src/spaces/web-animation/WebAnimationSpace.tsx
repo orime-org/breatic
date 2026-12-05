@@ -16,7 +16,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { Separator } from '@web/components/ui/separator';
 import { Slider } from '@web/components/ui/slider';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { spaceTasksQueryKey } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
 import { refusalSentence, serverMessage } from '@web/data/api/server-message';
@@ -36,7 +35,9 @@ import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
 import { useTimelineLimitsQuery } from '@web/spaces/timeline/use-timeline-limits';
 import { ANNOTATION_DRAFT_IDLE, transitionAnnotationDraft, type AnnotationDraftEvent, type FramePoint } from '@web/spaces/web-animation/annotation-draft';
-import { anchorOf, threadSummary } from '@web/spaces/web-animation/annotation-groups';
+import { anchorOf } from '@web/spaces/web-animation/annotation-groups';
+import { threadSummary } from '@web/lib/comment-body-text';
+import { StripNoteTab } from '@web/components/StripNoteTab';
 import { webAnimationAnnotationStore } from '@web/spaces/web-animation/annotation-thread-store';
 import { CREATION_DRAFT_CLOSED, transitionCreationDraft, type CreationDraftInput } from '@web/spaces/web-animation/creation-draft';
 import { DEFAULT_WEB_ANIMATION_ENGINE, cancelIntent, exportIntent, executionStepKeys, isWebAnimationAspect } from '@web/spaces/web-animation/execution-text';
@@ -697,16 +698,9 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
         <Slider aria-label={t('timeline.seek')} value={seekValue} onValueChange={seekTo} min={0} max={Math.max(0.01, durationSeconds)} step={0.01} disabled={row === undefined} className='w-full' />
         {/* A 24px-wide transparent hit area above the track around the 6x10 mark, placed where the Slider puts its thumb
             for that time: Radix keeps the 12px thumb inside the track, so its centre runs from 6px to the width less 6px. */}
-        {playable(row) && docReady && resultThreads.map(({ thread, anchor }) => <Tooltip key={thread.id}>
-          <TooltipTrigger asChild>
-            <Button type='button' variant={null} size={null} data-testid={`motion-marker-${thread.id}`}
-              aria-label={threadSummary(thread)} onClick={() => openThread(thread.id)} className='absolute top-0 flex h-3 w-6 -translate-x-1/2 justify-center'
-              style={{ left: `calc(6px + (100% - 12px) * ${anchor.timeSeconds / Math.max(0.01, durationSeconds)})` }}>
-              <span className={cn('h-2.5 w-1.5 rounded-sm', thread.resolved ? 'bg-muted-foreground' : 'bg-comment-outline')} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent className='line-clamp-3 max-w-64'>{threadSummary(thread)}</TooltipContent>
-        </Tooltip>)}
+        {playable(row) && docReady && resultThreads.map(({ thread, anchor }) => <StripNoteTab key={thread.id} testId={`motion-marker-${thread.id}`}
+          label={threadSummary(thread)} tip={threadSummary(thread)} resolved={thread.resolved} onPick={() => openThread(thread.id)}
+          left={`calc(6px + (100% - 12px) * ${anchor.timeSeconds / Math.max(0.01, durationSeconds)})`} />)}
       </div>
       {row !== undefined && <>
         <Separator orientation='vertical' className='mx-1 h-5' />

@@ -25,3 +25,15 @@ export function commentBodyText(body: unknown): string {
     .filter((line) => line.length > 0)
     .join('\n');
 }
+
+/**
+ * A thread's summary: the text of its first comment that is not deleted, as its marker, tooltip and list item show it.
+ * @param thread - The thread.
+ * @param thread.comments - Its comments, oldest first.
+ * @returns The text, empty when every comment is deleted.
+ * @throws {never} Never.
+ */
+export function threadSummary(thread: { comments: readonly { deletedAt?: unknown; body: unknown }[] }): string {
+  const first = thread.comments.find((comment) => comment.deletedAt === undefined);
+  return first === undefined ? '' : commentBodyText(first.body);
+}

@@ -1,0 +1,59 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { StripNoteTab } from '@web/components/StripNoteTab';
+import { TooltipProvider } from '@web/components/ui/tooltip';
+
+/**
+ * One tab in a strip, with its tooltip provider.
+ * @param props - What differs per case.
+ * @param props.selected - Whether its note is selected.
+ * @param props.resolved - Whether its note is resolved.
+ * @returns The rendered tab's pick handler.
+ */
+function tab(props: { selected?: boolean; resolved?: boolean } = {}): ReturnType<typeof vi.fn> {
+  const onPick = vi.fn();
+  render(
+    <TooltipProvider delayDuration={0}>
+      <div className='relative'>
+        <StripNoteTab testId='tab' left='40%' label='1 0:02.00' tip='Fix the logo' resolved={props.resolved ?? false} selected={props.selected} onPick={onPick} />
+      </div>
+    </TooltipProvider>,
+  );
+  return onPick;
+}
+
+describe('StripNoteTab', () => {
+  it('draws a 6x10 mark in the comment colour inside a 24px hit area at the top of the strip', () => {
+    tab();
+    const button = screen.getByTestId('tab');
+    expect(button).toHaveClass('top-0', 'w-6', 'h-3');
+    expect(button.style.left).toBe('40%');
+    expect(button.querySelector('span')).toHaveClass('h-2.5', 'w-1.5', 'bg-comment-outline');
+  });
+
+  it('keeps the note colour when selected and adds the active outline, as a selected pin does', () => {
+    tab({ selected: true });
+    const mark = screen.getByTestId('tab').querySelector('span');
+    expect(mark).toHaveClass('bg-comment-outline', 'outline-active-border');
+    expect(screen.getByTestId('tab')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('mutes a resolved note', () => {
+    tab({ resolved: true });
+    expect(screen.getByTestId('tab').querySelector('span')).toHaveClass('bg-muted-foreground');
+  });
+
+  it('names its note on hover and picks it on a press', async () => {
+    const user = userEvent.setup();
+    const onPick = tab();
+    await user.hover(screen.getByTestId('tab'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Fix the logo');
+    await user.click(screen.getByTestId('tab'));
+    expect(onPick).toHaveBeenCalledOnce();
+  });
+});
