@@ -27,10 +27,11 @@ describe('PlaybackStrip marks', () => {
 
 // The track clips at its padding edge, where a 1px line placed at 100% would fall outside.
 describe('PlaybackStrip head', () => {
-  it('keeps its line inside the track at the end, and in place before it', () => {
-    const view = render(<PlaybackStrip background={null} duration={10} presentedTime={10} />);
-    expect(screen.getByTestId('video-playback-head')).toHaveClass('-translate-x-px');
-    view.rerender(<PlaybackStrip background={null} duration={10} presentedTime={9} />);
-    expect(screen.getByTestId('video-playback-head')).not.toHaveClass('-translate-x-px');
+  it('sits in a layer one pixel narrower than the track, so its line is drawn at any time up to the end', () => {
+    render(<PlaybackStrip background={null} duration={60} presentedTime={59.967} />);
+    const head = screen.getByTestId('video-playback-head');
+    expect(head.parentElement).toHaveClass('absolute', 'inset-y-0', 'left-0', 'right-px');
+    expect(screen.getByTestId('video-playback-track')).toContainElement(head.parentElement);
+    expect(head.style.left).toBe(`${(59.967 / 60) * 100}%`);
   });
 });
