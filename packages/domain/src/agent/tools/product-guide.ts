@@ -839,7 +839,8 @@ export function renderProductGuide(): string {
       `the right with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
       "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
       "filmstrip under it and a sound has its waveform; each note with a time shows on that strip as a mark, a " +
-      "range as a band. Pressing a note in the list, on the strip or its numbered pin selects it: the player " +
+      "range as a band, with a small tab at the top edge of the strip over where it starts that names the note on hover. " +
+      "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, where it can be replied to, resolved, " +
       "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Anyone but a viewer writes in the box at the bottom of the list, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
