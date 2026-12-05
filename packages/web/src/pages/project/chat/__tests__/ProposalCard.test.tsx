@@ -722,10 +722,16 @@ describe('the total next to Run', () => {
     expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.totalAtLeast', { credits: formatCredits(4.5, 'en-US') }));
   });
 
-  it('says about when the sum holds a run that may cost less and one that may cost more, as the Agent says it', () => {
+  it('says about when every run is in the sum but one may cost less and another more, as the Agent says it', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 10, bound: 'at_most' } }, { index: 2, estimate: { credits: 4, bound: 'at_least' } }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.total', { credits: formatCredits(14, 'en-US') }));
+  });
+
+  it('names the runs left out of a sum that may also cost less, as the Agent says it', () => {
     const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 10, bound: 'at_most' } }, { index: 2 }] } as CanvasProposal;
     renderCard(priced);
-    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.total', { credits: formatCredits(10, 'en-US') }));
+    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.totalLeftOut', { credits: formatCredits(10, 'en-US'), count: 1 }));
   });
 
   it('is left out when nothing was priced', () => {

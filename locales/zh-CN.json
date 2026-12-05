@@ -512,7 +512,8 @@
       "newCanvas": "新建 Canvas",
       "total": "执行约 {credits} 积分",
       "totalAtLeast": "执行至少 {credits} 积分",
-      "totalAtMost": "执行最多 {credits} 积分"
+      "totalAtMost": "执行最多 {credits} 积分",
+      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价"
     },
     "documentProposal": {
       "where": "Document「{name}」",

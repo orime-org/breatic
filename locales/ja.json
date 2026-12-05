@@ -512,7 +512,8 @@
       "newCanvas": "新しい Canvas",
       "total": "実行で約 {credits} クレジット",
       "totalAtLeast": "実行で {credits} クレジット以上",
-      "totalAtMost": "実行で最大 {credits} クレジット"
+      "totalAtMost": "実行で最大 {credits} クレジット",
+      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定"
     },
     "documentProposal": {
       "where": "Document「{name}」",

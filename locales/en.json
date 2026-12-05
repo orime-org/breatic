@@ -512,7 +512,8 @@
       "newCanvas": "New Canvas",
       "total": "Run: about {credits} credits",
       "totalAtLeast": "Run: at least {credits} credits",
-      "totalAtMost": "Run: up to {credits} credits"
+      "totalAtMost": "Run: up to {credits} credits",
+      "totalLeftOut": "Run: about {credits} credits, {count, plural, one {# run} other {# runs}} unpriced"
     },
     "documentProposal": {
       "where": "Document “{name}”",

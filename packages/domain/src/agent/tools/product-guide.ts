@@ -1622,7 +1622,8 @@ export function renderProductGuide(): string {
       "under that text node's name; and two buttons, " +
       `${quoted(t("chat.proposal.place"))} and ${quoted(t("chat.proposal.run"))}, beside a line such as ` +
       `${quoted(t("chat.proposal.total", { credits: 42 }))}: what the generations Run starts cost together at the settings ` +
-      "the proposal chose, said as at least or up to when the figure can move. The card shows no run time; each " +
+      "the proposal chose, said as at least or up to when the figure can move, and naming how many runs have no " +
+      "price when some are left out of it. The card shows no run time; each " +
       "node's own estimate is in its generation panel.",
     "The list of what is left is headed by node names when the proposal places more than one node; nodes with " +
       "the same list share one heading, joined by ·. Each generating node's list ends with one of these two " +

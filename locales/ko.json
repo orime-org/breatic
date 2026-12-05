@@ -512,7 +512,8 @@
       "newCanvas": "새 Canvas",
       "total": "실행 약 {credits} 크레딧",
       "totalAtLeast": "실행 최소 {credits} 크레딧",
-      "totalAtMost": "실행 최대 {credits} 크레딧"
+      "totalAtMost": "실행 최대 {credits} 크레딧",
+      "totalLeftOut": "실행 약 {credits} 크레딧, 가격 미정 {count}건"
     },
     "documentProposal": {
       "where": "Document「{name}」",

@@ -120,6 +120,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.waitUpstreamEach": { described: /a node waiting for the step before it is counted as waiting/ },
   "chat.proposal.totalAtLeast": { described: /said as at least or up to when the figure can move/ },
   "chat.proposal.totalAtMost": { described: /said as at least or up to when the figure can move/ },
+  "chat.proposal.totalLeftOut": { described: /naming how many runs have no price when some are left out of it/ },
   "canvas.task.cancelFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "credits.spendCap.member": { described: /for the person's own limit the message names its amount and the day it resets/ },
   "credits.spendCap.studio": { described: /for the Studio's total only the day it resets/ },
