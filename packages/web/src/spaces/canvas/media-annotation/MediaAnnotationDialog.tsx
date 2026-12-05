@@ -21,6 +21,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
+import { Skeleton } from '@web/components/ui/skeleton';
 import { leaveWordsToTheBox } from '@web/spaces/canvas/annotation/note-box-keys';
 import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
 import {
@@ -626,6 +627,10 @@ function Stage(props: StageProps): React.JSX.Element {
   const onDimensions = React.useCallback((size: { width: number; height: number }): void => {
     if (facts.content !== undefined && size.width > 0 && size.height > 0) setMeasured({ src: facts.content, ...size });
   }, [facts.content]);
+  // The address that failed to load, so a new picture starts over (`MediaFullscreen.tsx`).
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  const onLoadFailed = React.useCallback((): void => setFailedSrc(facts.content ?? null), [facts.content]);
+  const failed = facts.content !== undefined && failedSrc === facts.content;
   // While playing, the picture follows the presented frame without re-rendering the dialog.
   const shownTime = useShownTime(transport.liveClock, transport.playhead) ?? transport.playhead;
   // Which threads are on the picture changes only at their frames, while the playhead moves every frame: the layers
@@ -662,8 +667,9 @@ function Stage(props: StageProps): React.JSX.Element {
       <div className='flex flex-col items-center gap-2 text-muted-foreground'>
         {/* No `controls`: the dialog draws its own play button and strip. */}
         {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-uploaded asset; no caption track until caption authoring lands. */}
-        <audio ref={props.onAudio} src={facts.content} preload='metadata' />
-        <span className='text-3xl tabular-nums text-foreground'>{timeLabel({ start: shownTime, end: shownTime })}</span>
+        <audio ref={props.onAudio} src={facts.content} preload='metadata' onError={onLoadFailed} />
+        {failed ? <p data-testid='media-annotation-load-failed' className='text-sm'>{t('common.mediaViewer.loadFailed')}</p>
+          : <span className='text-3xl tabular-nums text-foreground'>{timeLabel({ start: shownTime, end: shownTime })}</span>}
       </div>
     );
   }
@@ -671,12 +677,18 @@ function Stage(props: StageProps): React.JSX.Element {
     : measured?.src === facts.content ? measured : undefined;
   const aspect = size === undefined ? undefined : size.width / size.height;
   if (facts.kind === 'image') {
-    // Until its shape is known the picture keeps its own, held to the stage, and takes nothing laid over it.
+    // Until its shape is known the picture keeps its own, held to the stage, and takes nothing laid over it. Loading
+    // and failing look as in `MediaFullscreen.tsx`.
+    const loaded = measured?.src === facts.content;
     return (
-      <div className='relative max-h-full max-w-full' style={aspect === undefined ? undefined : fitted(aspect)}>
-        <img src={facts.content} alt='' draggable={false} className={aspect === undefined ? 'max-h-full max-w-full' : 'h-full w-full object-contain'}
-          onLoad={(event) => onDimensions({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
-        {aspect === undefined ? null : overlay}
+      <div className={cn('relative max-h-full max-w-full', aspect === undefined && !loaded && 'min-h-40 min-w-40')} style={aspect === undefined ? undefined : fitted(aspect)}>
+        {failed ? <p data-testid='media-annotation-load-failed' className='px-4 py-8 text-sm text-muted-foreground'>{t('common.mediaViewer.loadFailed')}</p> : null}
+        <img src={facts.content} alt='' draggable={false}
+          className={failed ? 'hidden' : aspect === undefined ? 'max-h-full max-w-full' : 'h-full w-full object-contain'}
+          onLoad={(event) => onDimensions({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+          onError={onLoadFailed} />
+        {loaded || failed ? null : <Skeleton data-testid='media-annotation-skeleton' className='absolute inset-0 rounded-none' />}
+        {aspect === undefined || failed ? null : overlay}
       </div>
     );
   }
