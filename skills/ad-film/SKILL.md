@@ -16,7 +16,7 @@ Start at the first stage on the route whose result the user has not brought. Whe
 
 ## Stages
 
-1. **The brief and the script.** The product, who it is for, where it plays and how long it runs, written into a short script: the hook, the selling point shown, the call to action, written in the reply for the user to confirm; it goes on the canvas as a written text node with the first nodes that use it. Checkpoint: the user confirms the script.
+1. **The brief and the script.** Built on the facts the user gives about the product (what it does, its specs), the selling point shown standing on one of them: the product, who it is for, where it plays and how long it runs, written into a short script: the hook, the selling point shown, the call to action, written in the reply for the user to confirm; it goes on the canvas as a written text node with the first nodes that use it. Checkpoint: the user confirms the script.
 2. **The storyboard.** Built on the confirmed script: the script broken into a timed shot list with the script-to-storyboard skill, in the parts and length of the film's template. Checkpoint: the user confirms the storyboard.
 3. **The hero picture.** Made from the user's photo with `product-hero-still`. Checkpoint: the user picks the hero picture.
 4. **The film.** Built on the confirmed script, storyboard and hero picture, with the template that fits the ad's shape: `product-ad-15s` for a vertical 15-second ad, `product-commercial-shotlist` for a premium product film, `launch-story-3-beat` for a problem-and-reveal story, `brand-origin-film` for a brand story, `promo-film-assembled` for a 60-second film made to one score.

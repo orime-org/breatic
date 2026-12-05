@@ -80,6 +80,13 @@ describe.each(skills.filter((skill) => skill.kind === "flow").map((skill) => [sk
   });
 });
 
+describe.each(["ad-film", "ecommerce-promo"])("the flow %s", (name) => {
+  it("builds what it says of the product only on the facts the user gives", () => {
+    const stages = byName.get(name)?.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
+    expect(stages.split("\n2. ")[0]).toMatch(/Built on the facts the user gives about the product \(what it does, its specs\)/);
+  });
+});
+
 describe("the craft a template is read with", () => {
   const FINGERPRINTS: Record<keyof typeof TEMPLATE_CRAFT, string> = {
     picture: "37a1232f69afda4f9f56f9ac54ebf88272d0a0c9ec2df815a740eeda843c1d2a",
