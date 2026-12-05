@@ -369,7 +369,6 @@ export {
   spaceRequestAnswerSchema,
   chatAttachedChipSchema,
   taskCreateSchema,
-  taskRequestSchema,
   understandSchema,
   transcribeSchema,
   nodeHistorySnapshotSchema,
