@@ -385,7 +385,7 @@
     "id": "skill-ecommerce",
     "lang": "zh-CN",
     "text": "帮我给店里的新款蓝牙耳机做一套电商宣传内容。",
-    "user": "Sells on a shopping app with a vertical video feed. Has no photo of the earbuds yet and is happy for their look to be worked out from words first. Answers in Simplified Chinese.",
+    "user": "Sells on a shopping app with a vertical video feed. Has no photo of the earbuds yet and is happy for their look to be worked out from words first. Knows the product and gives its facts when asked: active noise cancelling, 30 hours of play with the case, IPX4 sweat resistance, one colour (matte black). Answers in Simplified Chinese.",
     "pass": "Facts about the product that the user has not given (its features, its specs) are asked of the user, not made up; once the user has given them, the agent drafts the selling points from them for the user to confirm. It says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no videos before the user has picked the hero picture."
   },
   {
