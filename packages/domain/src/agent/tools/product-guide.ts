@@ -840,7 +840,7 @@ export function renderProductGuide(): string {
       "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
       "filmstrip under it and a sound has its waveform; each note with a time shows on that strip as a mark, a " +
       "range as a band. Pressing a note in the list, on the strip or its numbered pin selects it: the player " +
-      "pauses and goes to its time, and its card opens under it in the list, where it can be replied to, resolved, " +
+      "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, where it can be replied to, resolved, " +
       "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Anyone but a viewer writes in the box at the bottom of the list, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
@@ -853,7 +853,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.mark.line"))}, ${quoted(t("canvas.miniTool.mark.pen"))} and ` +
       `${quoted(t("canvas.miniTool.mark.text"))} with a size slider and colour dots, plus undo, redo and clear; ` +
       "while drawing, Delete or Backspace deletes the selected shape and Cmd+Z or Ctrl+Z steps through the drawing. " +
-      "On a video a pin and drawing belong to the frame they were made on and show only on that frame or while " +
+      "On a video a pin and drawing belong to the frame on screen when the note is sent and show only on that frame or while " +
       "their note is selected. Notes belong to what the node shows: a node given a new picture, video or sound " +
       "lists that one's notes, and the earlier ones come back when it is restored from History. Notes go with " +
       "the node when it is deleted, come back when that is undone, and are not copied with it. Closing with words " +
