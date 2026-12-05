@@ -248,7 +248,7 @@ export function MediaPlayer({
   consumers.current = { onVideoBinding, onPresentedFrame, onDimensions };
   // The host the erase selection is drawn into over the canonical display (inner#2048).
   const overlayHost = React.useRef<HTMLDivElement>(null);
-  const handoff = React.useRef<{ src: string; time: number; playing: boolean } | null>(null);
+  const handoff = React.useRef<{ src: string; time: number; playing: boolean; volume: number; muted: boolean } | null>(null);
   const previousElement = React.useRef<HTMLVideoElement | null>(null);
   const adapted = React.useRef<{ original: MediaSurfaceBinding; binding: MediaSurfaceBinding } | null>(null);
   const [notice, setNotice] = React.useState<{ key: string; value: MediaSurfaceSnapshot } | null>(null);
@@ -281,10 +281,12 @@ export function MediaPlayer({
         adapted.current = { original, binding: owned };
       }
       binding = adapted.current.binding;
-      // A publish over the original for display keeps where the user was and whether they were playing (§7.9 T).
+      // A publish over the original for display keeps where the user was, whether they were playing and the sound (§7.9 T).
       const carried = handoff.current;
       if (carried !== null && carried.src === src) {
         handoff.current = null;
+        original.element.volume = carried.volume;
+        original.element.muted = carried.muted;
         original.seek(carried.time);
         if (carried.playing) void original.play().catch(() => undefined);
       }
@@ -340,8 +342,8 @@ export function MediaPlayer({
   const rest = React.useCallback((): void => setWake({ key, awake: false }), [key]);
   const displaysOriginal = isVideo && videoSource === null;
   React.useEffect(() => {
-    if (displaysOriginal) handoff.current = { src, time: p.currentTime, playing: p.playing };
-  }, [displaysOriginal, src, p.currentTime, p.playing]);
+    if (displaysOriginal) handoff.current = { src, time: p.currentTime, playing: p.playing, volume: p.volume, muted: p.muted };
+  }, [displaysOriginal, src, p.currentTime, p.playing, p.volume, p.muted]);
   const [originalFailedFor, setOriginalFailedFor] = React.useState<string | null>(null);
   const t = useTranslation();
   const pointer = useSeekPointer(p.seekFraction, videoControls);

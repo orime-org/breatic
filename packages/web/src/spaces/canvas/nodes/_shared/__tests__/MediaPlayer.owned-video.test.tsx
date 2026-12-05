@@ -132,6 +132,17 @@ describe('canonical owned video in the existing player', () => {
     expect(bindings.mock.calls.at(-1)![0].binding.element).toBe(next.element);
   });
 
+  it('carries the sound set on the original over to the presented version that takes over from it', () => {
+    const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={null} />);
+    const original = view.container.querySelector<HTMLVideoElement>(`video[src="${source.canonicalURL}"]`)!;
+    act(() => { original.volume = 0.2; original.muted = true; original.dispatchEvent(new Event('volumechange')); });
+    view.rerender(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} />);
+    const presented = driver.sessions[0];
+    act(() => presented.callbacks.ready(presented.element, presented.surface));
+    expect(presented.element.volume).toBe(0.2);
+    expect(presented.element.muted).toBe(true);
+  });
+
   // With nothing selected the original plays for display only (frames-split §7.8 detached × Attach): no renderer is made.
   it('plays the original for display while no version is selected, without a presentation renderer', () => {
     const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={null} />);
