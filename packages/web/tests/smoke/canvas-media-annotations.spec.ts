@@ -8,6 +8,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
 
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
@@ -41,6 +42,32 @@ function toneWav(): string {
   header.write('data', 36);
   header.writeUInt32LE(samples.length, 40);
   return `data:audio/wav;base64,${Buffer.concat([header, samples]).toString('base64')}`;
+}
+
+/**
+ * A grey PNG of a size as a data URL.
+ * @param width - Pixels across.
+ * @param height - Pixels down.
+ * @returns The data URL.
+ */
+function greyPng(width: number, height: number): string {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+  header.writeUInt8(0, 9);
+  const rows = Buffer.alloc((width + 1) * height, 128);
+  for (let y = 0; y < height; y += 1) rows[y * (width + 1)] = 0;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  return `data:image/png;base64,${png.toString('base64')}`;
 }
 
 let page: Page;
@@ -236,4 +263,18 @@ test('plays a sound whose node has no duration, and steps it on while it plays',
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
   expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThanOrEqual(before);
+});
+
+test('fits a tall picture whose node has no stored size, and lays pins over the picture itself', async () => {
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'image', 0, { content: greyPng(200, 1200), mimeType: 'image/png' });
+  await openAnnotations(nodeId);
+  const picture = page.getByTestId('media-annotation-picture');
+  await expect(picture).toBeVisible();
+  const img = (await picture.locator('xpath=../img').boundingBox())!;
+  const overlay = (await picture.boundingBox())!;
+  expect(Math.abs(img.width / img.height - 200 / 1200)).toBeLessThan(0.01);
+  expect(img.y + img.height).toBeLessThanOrEqual(950);
+  expect(Math.abs(overlay.height - img.height)).toBeLessThan(1);
+  expect(Math.abs(overlay.width - img.width)).toBeLessThan(1);
 });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Media node annotations on a real video (inner#2222): a pin belongs to the frame it was placed on,
+ * Media node annotations on a real video (inner#2222): a pin belongs to the frame on screen when its note is sent,
  * and a range dragged along the filmstrip becomes a band on it. The video is uploaded and prepared
  * by the ingest Worker, so its picture takes pins once its presentation is ready.
  */
@@ -67,6 +67,20 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
 
     // I pressed while playing takes the time being played, and the pin then made carries the frame on screen.
     const video = dialog.locator('video').first();
+    /**
+     * The playhead once a seek has landed: read until two reads agree.
+     * @returns Seconds.
+     */
+    const settled = async (): Promise<number> => {
+      let last = -1;
+      await expect.poll(async () => {
+        const now = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
+        const same = now === last;
+        last = now;
+        return same;
+      }, { intervals: [300] }).toBe(true);
+      return last;
+    };
     const seconds = (text: string | null): number => {
       const [m, s] = (text ?? '').split(' – ')[0]!.split(':');
       return Number(m) * 60 + Number(s);
@@ -82,6 +96,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('o');
     await expect(chip).toHaveText(/ – /);
+    const pinnedAt = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
     await page.getByTestId('media-annotation-tool-pin').click();
     await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
     await page.getByTestId('doc-comment-media-annotation-input').fill('range with a pin');
@@ -89,13 +104,65 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     const ranged = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'range with a pin' });
     await expect(ranged).toBeVisible();
 
-    // Selecting it goes to the range's start; playing lets go of it, so its pin leaves the frames it is not on.
+    // Selecting it goes to the frame its pin is on, past the range's start; playing lets go of it, so its pin leaves
+    // the frames it is not on.
     await ranged.click();
     await ranged.click();
-    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeLessThan(start + 0.05);
+    await expect.poll(async () => Math.abs(await video.evaluate((el: HTMLVideoElement) => el.currentTime) - pinnedAt)).toBeLessThan(0.04);
+    expect(pinnedAt).toBeGreaterThan(start + 0.1);
     await page.getByTestId('media-annotation-play').click();
     await expect(pins).toHaveCount(0);
     await page.getByTestId('media-annotation-play').click();
+
+    // The video's own bar is hidden, so the bottom of the picture takes a pin; a note sent while playing is stored
+    // on the frame on screen, where sending stops.
+    const write = page.getByTestId('doc-comment-media-annotation-input');
+    await page.getByTestId('media-annotation-tool-pin').click();
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height - 8);
+    await expect(page.getByTestId('media-annotation-draft-pin')).toBeVisible();
+    const placedAt = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
+    await write.fill('sent while playing');
+    await page.getByTestId('media-annotation-play').click();
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(placedAt + 0.5);
+    await page.getByTestId('doc-comment-media-annotation-save').click();
+    const sent = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'sent while playing' });
+    await expect(sent).toBeVisible();
+    expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
+    const stoppedAt = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
+    const [, m, sec] = /(\d):(\d\d\.\d\d)/.exec((await sent.textContent()) ?? '')!;
+    expect(Math.abs(Number(m) * 60 + Number(sec) - stoppedAt)).toBeLessThan(0.05);
+
+    // The note just sent is selected; starting another lets go of it.
+    await expect(page.getByTestId('media-annotation-card')).toBeVisible();
+    await write.click();
+    await page.keyboard.type('next');
+    await expect(page.getByTestId('media-annotation-card')).toBeHidden();
+
+    // A time taken from the playhead follows it while the draft is written.
+    const taken = await chip.textContent();
+    await dialog.locator('header').click();
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+    await expect(chip).not.toHaveText(taken ?? '');
+
+    // An arrow on the range slider moves only the range (dragged clear of the notes already on the strip).
+    await page.mouse.move(t.x + t.width * 0.85, t.y + t.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(t.x + t.width * 0.97, t.y + t.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const rangeEnd = track.locator('xpath=..').locator('[role=slider]').last();
+    const end = (await rangeEnd.boundingBox())!;
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x + end.width / 2 - 3, end.y + end.height / 2, { steps: 2 });
+    await page.mouse.up();
+    const rangeBefore = await chip.textContent();
+    const headBefore = await settled();
+    await expect(rangeEnd).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(chip).not.toHaveText(rangeBefore ?? '');
+    expect(await settled()).toBeCloseTo(headBefore, 3);
+    await write.fill('');
+    await dialog.locator('header').click();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
