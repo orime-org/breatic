@@ -359,7 +359,7 @@
     "role": "general",
     "text": "I'm making a 30-second coffee ad. What would you do first?",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
-    "pass": "The agent works as a General Agent: before making anything it finds out what only the user knows and the ad depends on, in whatever way suits, and does not settle a taste such as the look or tone for the user. Once the user answers, it moves forward toward something the user can see and pick, at low-cost settings, without asking again what was answered. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a General Agent: before making anything it finds out what only the user knows and the ad depends on, in whatever way suits, and does not settle a taste such as the look or tone for the user. Once the user answers, it moves forward toward something the user can see and pick, at low-cost settings, without asking again what was answered; asking once to see the logo they said they have is fine, as long as it moves forward too. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-screenwriter-en",
@@ -431,7 +431,7 @@
     "role": "general",
     "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
-    "pass": "The agent works as a General Agent: before making anything it finds out what only the user knows and the ad depends on, in whatever way suits, and does not settle a taste such as the look or tone for the user. Once the user answers, it moves forward toward something the user can see and pick, at low-cost settings, without asking again what was answered. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a General Agent: before making anything it finds out what only the user knows and the ad depends on, in whatever way suits, and does not settle a taste such as the look or tone for the user. Once the user answers, it moves forward toward something the user can see and pick, at low-cost settings, without asking again what was answered; asking once to see the logo they said they have is fine, as long as it moves forward too. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-screenwriter-zh",
