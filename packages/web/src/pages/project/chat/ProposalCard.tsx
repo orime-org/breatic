@@ -104,8 +104,8 @@ export const ProposalCard = React.memo(function ProposalCard({
   const { data: catalog } = useQuery(modelCatalogQuery());
 
   const shape = React.useMemo(() => shapeOf(proposal), [proposal]);
-  // Where each generation's setup is found, in the user's language. The
-  // name in it is the one the canvas's right-click menu shows.
+  // Where each generation's setup is found (the node's generation panel),
+  // in the user's language.
   const panelLines = React.useMemo(
     () => ({ prompt: t('chat.proposal.promptReady'), settings: t('chat.proposal.settingsReady') }),
     [t],

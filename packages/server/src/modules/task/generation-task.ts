@@ -4,8 +4,9 @@
 /**
  * The task rows a generation leaves on the nodes it will write to (#186).
  *
- * A generation and a mini-tool reach this the same way: the caller named the
- * nodes its result lands on, and each of those gets a row of its own carrying
+ * Understanding, transcription and a mini-tool reach this the same way (a
+ * canvas generation opens its rows in domain's `openGenerationRows`): the
+ * caller named the nodes its result lands on, and each of those gets a row of its own carrying
  * the shared job id. That is what lets a node show several tasks at once, and
  * what lets the worker settle exactly the row for the node it just wrote.
  *

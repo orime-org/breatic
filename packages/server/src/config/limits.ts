@@ -11,8 +11,6 @@
  *   - the canvas reference-pool cap.
  *   - the decision window — how long someone has to answer an invitation, a
  *     transfer, or a role-upgrade request.
- *   - the storage-full notice window — how long one account's "out of
- *     storage" notice silences the next.
  *   - how long a vendor's voice list is reused before asking again.
  *   - the largest request body a public API route reads, and how long a
  *     connection keeps reading after a body over a limit is refused.

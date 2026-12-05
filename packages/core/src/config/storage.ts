@@ -4,8 +4,8 @@
 /**
  * Storage YAML configuration loader.
  *
- * Reads `config/storage.yaml`: the browser-side upload knobs and the figures
- * the ingest Worker runs on.
+ * Reads `config/storage.yaml`: the browser-side upload knobs, the figures
+ * the ingest Worker runs on, and the storage-full notice window (`quota`).
  */
 
 import { readFileSync } from "node:fs";
