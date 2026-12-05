@@ -265,7 +265,7 @@ describe("releasing a waiting step", () => {
     const b = await stepOn(chain.nodeB);
     expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({
       outcome: "failed",
-      full: { studioId: chain.a.studioId, adminUserId: chain.a.userId },
+      refusal: { reason: "storage_full", full: { studioId: chain.a.studioId, adminUserId: chain.a.userId } },
     });
     expect(await stepOn(chain.nodeB)).toMatchObject({ status: "failed", row: { status: "failed" } });
   });

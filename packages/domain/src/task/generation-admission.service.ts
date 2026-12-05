@@ -41,8 +41,6 @@ import {
   type ConsentSnapshot,
   type GenerationSource,
   type TaskEntity,
-  type TaskFailureDetail,
-  type TaskFailureReason,
 } from "@breatic/shared";
 import { catalogEntryOf } from "@breatic/shared/mini-tools";
 import {
@@ -59,7 +57,7 @@ import { inputRefusalError, unservableError } from "@domain/model-catalog/run-re
 import { accountKeys, runRoute, taskKeyRows, type RunKeys } from "@domain/provider/run-keys.js";
 import { creditsToHold, mediaRunKeys } from "@domain/provider/media-run-keys.js";
 import { holdRefusalCause, holdRun } from "@domain/credit/run-hold.service.js";
-import { storageFullFor, storageFullError, type StorageFull } from "@domain/asset/storage-full.js";
+import { storageFullFor, storageFullError } from "@domain/asset/storage-full.js";
 import * as taskRepo from "@domain/task/task.repo.js";
 import * as taskService from "@domain/task/task.service.js";
 import * as nodeTaskRepo from "@domain/node-task/node-task.repo.js";
@@ -67,25 +65,7 @@ import { failTask } from "@domain/task/running-slot.service.js";
 import { admitGeneration } from "@domain/task/admit-generation.js";
 import { failOpenedRows, openGenerationRows, publishCountsKeepingFailures, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
 import { tasksQueue } from "@domain/task/tasks-queue.js";
-
-/** Why a generation was not admitted, told both ways. */
-export interface AdmissionRefusal {
-  /** The cause a run step's node shows. */
-  reason: TaskFailureReason;
-  /** What that cause's sentence names. */
-  detail?: TaskFailureDetail;
-  /**
-   * What a request is refused with: an `AppError`, or a {@link HoldRefused} the application explains once the
-   * admission's transaction has ended.
-   */
-  error: Error;
-  /** For a gate refusal, what the `execute_gate_rejected` log line records. */
-  log?: Record<string, unknown>;
-  /** The error behind an `internal` refusal, for the caller's log. */
-  cause?: unknown;
-  /** For a storage refusal, whose storage is full, for the application to tell the Studio's admin. */
-  full?: StorageFull;
-}
+import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
 
 /** What admitting a run step came to. */
 export type AdmissionOutcome =

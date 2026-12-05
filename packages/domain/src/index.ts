@@ -123,10 +123,10 @@ export {
   admitGenerationRequest,
   admitGenerationRun,
   type AdmissionOutcome,
-  type AdmissionRefusal,
   type GenerationRequest,
   type RequestAdmission,
 } from "@domain/task/generation-admission.service.js";
+export { refusalLogLine, type AdmissionRefusal, type RefusalLogLine } from "@domain/task/admission-refusal.js";
 export { admitGeneration } from "@domain/task/admit-generation.js";
 export {
   RowOpenFailed,

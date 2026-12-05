@@ -234,6 +234,23 @@ describe("Tasks routes", () => {
       expect(mocks.logger.info).toHaveBeenCalledWith(expect.objectContaining({ studioId: "studio-1", purpose: "generate" }), "storage_quota_exceeded");
       expect(mocks.tellAdminStorageFull).toHaveBeenCalledWith(FULL_STORAGE);
     });
+
+    it("logs our own failure behind a refused step with its cause, and nothing for a step refused for its credits", async () => {
+      const cause = new Error("queue unreachable");
+      mocks.runStepService.startRun.mockResolvedValue({
+        steps: [{ node_id: NODE, task_id: "task-1" }],
+        refused: [
+          { taskId: "task-1", refusal: { reason: "internal", error: new Error("internal"), cause } },
+          { taskId: "task-2", refusal: { reason: "spend_cap_reached", error: new AppError(402, "cap") } },
+        ],
+        failures: [],
+      });
+      const res = await createApp().request("/api/v1/canvas/runs", { method: "POST", headers: AUTH, body: JSON.stringify(RUN) });
+
+      expect(res.status).toBe(201);
+      expect(mocks.logger.error).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task-1", err: cause }), "generation_admission_failed");
+      expect(mocks.logger.warn).not.toHaveBeenCalledWith(expect.anything(), "execute_gate_rejected");
+    });
   });
 
   describe("POST /canvas/node-history/snapshot", () => {

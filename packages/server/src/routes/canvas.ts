@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { admitGenerationRequest, tasksQueue } from "@breatic/domain";
+import { admitGenerationRequest, refusalLogLine, tasksQueue } from "@breatic/domain";
 import { admitGeneration } from "@breatic/domain";
 import {
   currentConsent,
@@ -258,8 +258,8 @@ canvas.post(
     if (admitted.outcome === "refused") {
       const { refusal } = admitted;
       if (refusal.full !== undefined) await noticeStorageFull(refusal.full, "generate");
-      // A gate refusal means the panel's own gate was bypassed or drifted: worth a trace for security monitoring.
-      if (refusal.log !== undefined) logger.warn({ userId: user.id, projectId, model: body.model, ...refusal.log }, "execute_gate_rejected");
+      const line = refusalLogLine(refusal);
+      if (line !== null) logger[line.level]({ userId: user.id, projectId, model: body.model, ...line.fields }, line.event);
       throw await explainHoldRefusal(refusal.error);
     }
     if (admitted.outcome === "failed") {
@@ -293,8 +293,8 @@ canvas.post(
     const started = await runStepService.startRun({ userId: user.id, accessVersion: c.get("accountIdentity").accessVersion, run });
     for (const { taskId, refusal } of started.refused) {
       if (refusal.full !== undefined) await noticeStorageFull(refusal.full, "generate");
-      if (refusal.reason === "internal") logger.error({ err: refusal.cause, userId: user.id, projectId: run.project_id, taskId }, "run_step_admission_failed");
-      else logger.warn({ userId: user.id, projectId: run.project_id, taskId, reason: refusal.reason }, "execute_gate_rejected");
+      const line = refusalLogLine(refusal);
+      if (line !== null) logger[line.level]({ userId: user.id, projectId: run.project_id, taskId, ...line.fields }, line.event);
     }
     for (const err of started.failures) logger.error({ err, userId: user.id, projectId: run.project_id }, "run_step_publish_failed");
     return c.json({ data: { steps: started.steps } }, 201);

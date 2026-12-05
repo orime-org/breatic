@@ -8,7 +8,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { runStepService, tellAdminStorageFull } from "@breatic/domain";
+import { refusalLogLine, runStepService, tellAdminStorageFull } from "@breatic/domain";
 
 /** What a run step's release job carries. */
 export interface RunStepJob {
@@ -26,11 +26,14 @@ export async function takeRunStepJob(taskId: string): Promise<{ outcome: string 
   const taken = await runStepService.takeRunStep(taskId);
   logger.info({ taskId, outcome: taken.outcome }, "run_step_taken");
   for (const err of taken.failures ?? []) logger.error({ err, taskId }, "run_step_publish_failed");
-  if (taken.full !== undefined) {
-    const { studioId, adminUserId, storageBytes, usedBytes } = taken.full;
+  const full = taken.refusal?.full;
+  if (full !== undefined) {
+    const { studioId, adminUserId, storageBytes, usedBytes } = full;
     logger.info({ taskId, studioId, adminUserId, storageBytes, usedBytes, purpose: "generate" }, "storage_quota_exceeded");
-    for (const { event, err } of await tellAdminStorageFull(taken.full)) logger.error({ err, taskId, adminUserId, studioId }, event);
+    for (const { event, err } of await tellAdminStorageFull(full)) logger.error({ err, taskId, adminUserId, studioId }, event);
   }
+  const line = taken.refusal === undefined ? null : refusalLogLine(taken.refusal);
+  if (line !== null) logger[line.level]({ taskId, ...line.fields }, line.event);
   return { outcome: taken.outcome };
 }
 

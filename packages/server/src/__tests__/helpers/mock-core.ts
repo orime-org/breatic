@@ -765,6 +765,7 @@ export const domainMock = async () => ({
   ...(await domainWithDoubles()),
   admitGenerationRequest: mocks.admitGenerationRequest,
   tellAdminStorageFull: mocks.tellAdminStorageFull,
+  ...(await import("../../../../domain/src/task/admission-refusal.js")),
   runStepService: mocks.runStepService,
   // The real entry schemas and MemoryRefused. Loaded here: that file imports
   // @breatic/core, whose mock factory lives in this file, so a top-level
