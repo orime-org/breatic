@@ -186,6 +186,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     const cutId = (await cut.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
     const tab = track.getByTestId(`media-annotation-mark-${cutId}`);
     expect((await tab.locator('span').boundingBox())!.height).toBeGreaterThan(5);
+    await expect(tab.locator('span')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await tab.hover();
     await expect(page.getByTestId(`media-annotation-mark-tip-${cutId}`)).toContainText('cut this');
     await tab.click();
