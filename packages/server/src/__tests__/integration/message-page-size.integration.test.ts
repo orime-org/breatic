@@ -18,7 +18,7 @@
 import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import postgres from "postgres";
 import { initCore, getAgentConfig } from "@breatic/core";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo } from "@breatic/domain";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 
 try {
@@ -94,8 +94,14 @@ function pageSize(): number {
  */
 async function conversationOf(turns: number): Promise<string> {
   const { userId, projectId } = await seedProject();
-  const conv = await conversationRepo.createConversation(userId, "deepseek/deepseek-v4.1-flash-1017");
-  await conversationRepo.setProjectId(conv.id, projectId);
+  const conv = await conversationRepo.createConversation({
+    userId: userId,
+    projectId: projectId,
+    agentModel: "deepseek/deepseek-v4.1-flash-1017",
+    sortOrder: 0,
+    avatarColor: "red",
+    role: { template: "general", prompt: "" },
+  });
   for (let i = 0; i < turns; i += 1) {
     const turn = await messageRepo.addMessage(conv.id, {
       role: "user",

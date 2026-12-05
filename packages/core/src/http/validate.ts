@@ -20,6 +20,7 @@
 
 import { zValidator } from "@hono/zod-validator";
 import { ValidationError } from "@core/app-errors.js";
+import { holdsOnlyStorableText } from "@core/util/storable-text.js";
 import { REQUEST_SHAPE_PARAMS, t } from "@breatic/shared";
 
 /**
@@ -75,6 +76,22 @@ export class RequestShapeError extends ValidationError {
 }
 
 /**
+ * A request refused because a value it carries holds text the database cannot
+ * store (NUL, a lone surrogate). A refused value like any other, kept apart so
+ * the error handler can report who sent it.
+ */
+export class UnstorableTextError extends ValidationError {
+  /**
+   * Construct a 422 refusal.
+   * @param message - What the caller reads, already translated.
+   */
+  constructor(message: string) {
+    super(message);
+    this.name = "UnstorableTextError";
+  }
+}
+
+/**
  * Validate a request target against a schema, answering in our envelope.
  *
  * A drop-in for `zValidator(target, schema)` — same inference, so
@@ -95,7 +112,8 @@ export class RequestShapeError extends ValidationError {
  * @returns Middleware that parses the target and hands the result to the
  *   route through `c.req.valid(target)`.
  * @throws {Error} at mount time when given more than a target and a schema.
- * @throws {ValidationError} 422 when the value does not satisfy the schema.
+ * @throws {ValidationError} 422 when the value does not satisfy the schema,
+ *   or holds text the database cannot store (NUL, a lone surrogate).
  *   Malformed JSON never reaches here, but only when the request declared
  *   itself JSON: hono attempts the parse on that Content-Type alone, and a
  *   failed attempt throws `HTTPException` from inside the validator, which
@@ -115,13 +133,16 @@ export const validate: typeof zValidator = (
     );
   }
   return zValidator(target, schema, (result) => {
+    // Built here, inside the request, so `t()` reads the locale
+    // `localeMiddleware` pinned for this caller.
     if (!result.success) {
-      // Built here, inside the request, so `t()` reads the locale
-      // `localeMiddleware` pinned for this caller.
       const message = t("server.error.validation");
       throw result.error.issues.some(isStructural)
         ? new RequestShapeError(message)
         : new ValidationError(message);
     }
+    // Postgres refuses NUL in text and jsonb and a lone surrogate in jsonb,
+    // which would fail the write with a 500; a value the caller sent, so a 422.
+    if (!holdsOnlyStorableText(result.data)) throw new UnstorableTextError(t("server.error.validation"));
   });
 };

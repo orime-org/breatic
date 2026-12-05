@@ -15,7 +15,7 @@ import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import crypto from "node:crypto";
 import postgres from "postgres";
 import { initCore } from "@breatic/core";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo } from "@breatic/domain";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 
 try {
@@ -51,8 +51,14 @@ async function seedConversation(): Promise<string> {
     INSERT INTO projects (studio_id, created_by_user_id, name, slug)
     VALUES (${studio!.id}, ${user!.id}, ${tag}, ${`${tag}-p`}) RETURNING id
   `;
-  const conv = await conversationRepo.createConversation(user!.id, "deepseek/deepseek-v4.1-flash-1017");
-  await conversationRepo.setProjectId(conv.id, project!.id);
+  const conv = await conversationRepo.createConversation({
+    userId: user!.id,
+    projectId: project!.id,
+    agentModel: "deepseek/deepseek-v4.1-flash-1017",
+    sortOrder: 0,
+    avatarColor: "red",
+    role: { template: "general", prompt: "" },
+  });
   return conv.id;
 }
 

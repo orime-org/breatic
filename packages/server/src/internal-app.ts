@@ -16,7 +16,7 @@
 
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { closeAfterRefusal, createLogRequest, logger, refuseUnstorableText } from "@breatic/core";
+import { closeAfterRefusal, createLogRequest, logger } from "@breatic/core";
 import { getRequestBodyLingerSeconds } from "@server/config/limits.js";
 import { COMMERCE_PREFIX, internalAuth } from "@server/middleware/internal-auth.js";
 import { internalErrorHandler } from "@server/middleware/internal-errors.js";
@@ -69,7 +69,6 @@ export function createInternalApp(): Hono {
   );
   app.use("*", internalAuth());
   app.use("*", refuseHead);
-  app.use("*", refuseUnstorableText);
   registerInternalRoutes(app);
   return app;
 }

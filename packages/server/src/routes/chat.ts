@@ -9,7 +9,7 @@
  * which replays the run's resumable stream (inner#1717).
  */
 
-import { accountActivityRepo, holdsOnlyStorableText, validate, AppError, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError } from "@breatic/core";
+import { accountActivityRepo, validate, AppError, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError } from "@breatic/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { admitAgentAction, guardAgentOutput } from "@server/agent/account-run-access.js";
@@ -24,12 +24,13 @@ import {
   chatConversationsQuerySchema,
   chatOpenSchema,
   chatCreateConversationSchema,
-  chatRenameConversationSchema,
+  chatUpdateConversationSchema,
+  chatMoveConversationSchema,
   chatSetModelSchema,
   chatEarlierMessagesQuerySchema,
   agentInstructionsQuerySchema,
   agentInstructionsSaveSchema,
-  chatRunningQuerySchema,
+  chatAgentStatusQuerySchema,
   idParamSchema,
   attachmentParamSchema,
   chatProjectBodySchema,
@@ -42,7 +43,6 @@ import type { AuthVariables } from "@server/middleware/auth.js";
 import { conversationService } from "@server/modules";
 import { attachmentService } from "@server/modules";
 import { agentInstructionsService } from "@server/modules";
-import { runningTurnsService } from "@server/modules";
 import { projectService } from "@server/modules";
 import { precheckAgentTurn, precheckCredits } from "@server/modules";
 import { SMALLEST_CREDIT } from "@breatic/domain";
@@ -55,7 +55,7 @@ import { takenMessageOf, userMessageData } from "@server/agent/taken-message.js"
 import { chatQueue, type QueueItem } from "@server/modules/chat-queue/chat-queue.service.js";
 import { toUiMessages } from "@server/modules/conversation/message-part-mapping.js";
 import { attachmentSection, getActiveLocale, messageLength, referenceCount, t } from "@breatic/shared";
-import type { ChatAttachedChip, ChatPendingItem, ChatRunningAnswer, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
+import type { ChatAttachedChip, ChatPendingItem, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
 import { assertLlmServable } from "@server/modules/task/model-servable.js";
 
 /**
@@ -233,12 +233,6 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
   );
 
   assertSayable(body.message, body.attached_chips, body, body.shared_spaces);
-  // A message is stored when its run opens, and a run reads what it takes in
-  // as it goes: text the store refuses would fail every run that tried.
-  if (!holdsOnlyStorableText(body)) {
-    logger.warn({ userId: user.id, conversationId: conversation.id }, "chat_message_unstorable");
-    throw new ValidationError(t("server.error.validation"));
-  }
 
   // An answer to a card resumes the turn that asked: a questionnaire's
   // (inner#1542) or a request to read Spaces (inner#1552). Both are taken,
@@ -398,8 +392,11 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
  * the credit check runs only when a run would open, so a conversation with
  * nothing waiting is never told it is out of credits.
  * @param c - Hono context with the conversation id and `{ project_id }`
+ * While no run holds the conversation and no card waits in it, the page
+ * showing it has seen its newest answer, so the user's read mark moves up to
+ * it; `read_advanced` says when it did (inner#2250).
  * @returns The waiting area, whether a run is running, whether a card waits,
- *   why a run could not open, and when to ask again.
+ *   why a run could not open, whether the read mark moved, and when to ask again.
  */
 chat.post(
   "/conversations/:id/sync",
@@ -421,9 +418,13 @@ chat.post(
         if (!(err instanceof AppError) || err.statusCode !== 402) throw err;
         const pending = pendingOf(await queue.pending(conversation.id));
         // A spend limit is lifted by the Studio's admin, not by adding credits (inner#1968).
+        const read_advanced = await conversationService.markSeen(conversation.id, true);
         if (err instanceof SpendCapReachedError) {
           return c.json({
-            data: { pending, running: false, awaiting: false, blocked: "spend_cap", scope: err.scope, limit: err.limit, resetsAt: err.resetsAt, next_sync_ms },
+            data: {
+              pending, running: false, awaiting: false, blocked: "spend_cap", scope: err.scope, limit: err.limit, resetsAt: err.resetsAt,
+              next_sync_ms, read_advanced,
+            },
           });
         }
         // On the payer's own OpenRouter key the page says the Agent's paid tools are what need credits (inner#1953).
@@ -431,7 +432,9 @@ chat.post(
         if ("failed" in turnKeys) logger.warn({ err: turnKeys.failed, userId: user.id, conversationId: conversation.id }, "chat_turn_keys_unreadable");
         const { keyOwner } = turnKeys;
         const ownKey = keyOwner === undefined ? undefined : keyOwner === user.id ? "self" : "admin";
-        return c.json({ data: { pending, running: false, awaiting: false, blocked: "credits", ...(ownKey === undefined ? {} : { own_key: ownKey }), next_sync_ms } });
+        return c.json({
+          data: { pending, running: false, awaiting: false, blocked: "credits", ...(ownKey === undefined ? {} : { own_key: ownKey }), next_sync_ms, read_advanced },
+        });
       }
       const identity = c.get("accountIdentity");
       const claimed = await admitAgentAction(identity, async () => {
@@ -447,12 +450,14 @@ chat.post(
           runId: claimed.runId,
           entrance: { kind: "head" },
         }).opened;
-        return c.json({ data: { pending: pendingOf(await queue.pending(conversation.id)), running, awaiting: false, next_sync_ms } });
+        const read_advanced = await conversationService.markSeen(conversation.id, !running);
+        return c.json({ data: { pending: pendingOf(await queue.pending(conversation.id)), running, awaiting: false, next_sync_ms, read_advanced } });
       }
     }
     const now = await queue.peek(conversation.id);
+    const read_advanced = await conversationService.markSeen(conversation.id, now.active === null && !now.awaiting);
     return c.json({
-      data: { pending: pendingOf(await queue.pending(conversation.id)), running: now.active !== null, awaiting: now.awaiting, next_sync_ms },
+      data: { pending: pendingOf(await queue.pending(conversation.id)), running: now.active !== null, awaiting: now.awaiting, next_sync_ms, read_advanced },
     });
   },
 );
@@ -535,11 +540,9 @@ chat.delete(
 );
 
 /**
- * `GET /chat/conversations` — list conversations for the current user.
- *
- * Optional `project_id` query scopes the result to one project so the
- * frontend doesn't have to client-side filter a paginated response.
- * @param c - Hono context with pagination + optional `project_id`
+ * `GET /chat/conversations` — list conversations for the current user, in
+ * their own order on the Agent rail (inner#2250), one project at a time.
+ * @param c - Hono context with `project_id` and pagination
  * @returns One page of conversations, and whether the list goes on past it
  */
 chat.get(
@@ -550,16 +553,13 @@ chat.get(
     const {
       limit,
       project_id: projectId,
-      before_updated_at: beforeUpdatedAt,
-      before_id: beforeId,
+      after_sort_order: afterSortOrder,
+      after_id: afterId,
     } = c.req.valid("query");
-    // Both halves or neither. Half a position is not a position -- the order
-    // is over two columns, and a query given only one of them would silently
-    // page through a different order than the one the rows came back in.
+    // Both halves or neither, which the schema already holds to: the order is
+    // over two columns, and half a position is not a position.
     const after =
-      beforeUpdatedAt !== undefined && beforeId !== undefined
-        ? { updatedAt: new Date(beforeUpdatedAt), id: beforeId }
-        : undefined;
+      afterSortOrder !== undefined && afterId !== undefined ? { sortOrder: afterSortOrder, id: afterId } : undefined;
     const page = await conversationService.list(user.id, {
       projectId,
       limit: limit ?? getAgentConfig().conversation_page_size,
@@ -575,8 +575,9 @@ chat.get(
  * The deliberate counterpart to `POST /chat/open`: that one hands back the
  * conversation already there and only creates when there is none, which is
  * exactly what someone pressing "new conversation" is refusing. So this one
- * never looks first.
- * @param c - Hono context with a `project_id` body
+ * never looks first. The new Agent goes on top of the user's order with the
+ * name, emoji and role its dialog chose (inner#2250).
+ * @param c - Hono context with a `project_id` body and the optional profile
  * @returns The conversation that was just created
  * @throws {AppError} `404` if the caller is not a member or the project is
  *   gone, `403` if they are a member but may only read
@@ -589,36 +590,28 @@ chat.post(
   runOnce("conversation"),
   async (c) => {
     const user = c.get("user");
-    const { project_id: projectId } = c.req.valid("json");
-    const conversation = await conversationService.createConversation(
-      user.id,
-      projectId,
-    );
+    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role } = c.req.valid("json");
+    const conversation = await conversationService.createConversation(user.id, projectId, { title, avatarEmoji, role });
     return c.json({ data: conversation });
   },
 );
 
 /**
- * `GET /chat/running` — the caller's conversations in a project with an Agent
- * turn running now, on any tab or device (#1394), and those whose turn is
- * paused at a read of Spaces, which a page opened later answers by itself
- * (inner#2258).
+ * `GET /chat/agent-status` — the status of each of the caller's Agents in a
+ * project, on any tab or device (#1394, inner#2250): a turn running, a card
+ * waiting for the user's answer, or a turn answered since the user last
+ * looked; and, apart, the turns paused at a read of Spaces, which a page
+ * opened later answers by itself (inner#2258).
  *
- * Reads only the caller's own, the same way `GET /chat/conversations` lists
- * only the caller's own conversations.
+ * Reads only the caller's own conversations, the same way
+ * `GET /chat/conversations` lists only the caller's own conversations.
  * @param c - Hono context with `project_id` in the query
- * @returns `{ conversation_ids, awaiting_conversation_ids }`, each once, in no particular order
+ * @returns `{ running_ids, awaiting_ids, unread_ids, awaiting_read_ids }`, each id once, in no particular order
  */
-chat.get("/running", validate("query", chatRunningQuerySchema), async (c) => {
+chat.get("/agent-status", validate("query", chatAgentStatusQuerySchema), async (c) => {
   const user = c.get("user");
   const { project_id: projectId } = c.req.valid("query");
-  const scope = { userId: user.id, projectId };
-  const [ids, awaiting] = await Promise.all([
-    runningTurnsService.runningConversationIds(scope),
-    runningTurnsService.awaitingReadConversationIds(scope),
-  ]);
-  const answer: ChatRunningAnswer = { conversation_ids: ids, awaiting_conversation_ids: awaiting };
-  return c.json({ data: answer });
+  return c.json({ data: await conversationService.agentStatuses(user.id, projectId) });
 });
 
 /**
@@ -685,13 +678,14 @@ chat.put(
 );
 
 /**
- * `PATCH /chat/conversations/:id` — name a conversation.
+ * `PATCH /chat/conversations/:id` — change an Agent's name, emoji or role
+ * (inner#2250).
  *
- * The body carries the project as well as the title. The id in the path came
+ * The body carries the project as well as the change. The id in the path came
  * from the client, so three things have to hold before anything is written,
  * and one of them is which project this conversation lives in.
  * @param c - Hono context with the conversation id in the path and a
- *   `project_id` + `title` body
+ *   `project_id` body with `title`, `avatar_emoji` and `role`, each optional
  * @returns The conversation as it now stands
  * @throws {AppError} `404` if it is missing, deleted, someone else's, or in a
  *   different project — one answer for all four, on purpose
@@ -699,17 +693,33 @@ chat.put(
 chat.patch(
   "/conversations/:id",
   validate("param", idParamSchema),
-  validate("json", chatRenameConversationSchema),
+  validate("json", chatUpdateConversationSchema),
   async (c) => {
     const user = c.get("user");
-    const { project_id: projectId, title } = c.req.valid("json");
-    const conversation = await conversationService.rename(
-      c.req.param("id"),
-      user.id,
-      projectId,
-      title,
-    );
+    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role } = c.req.valid("json");
+    const conversation = await conversationService.update(c.req.param("id"), user.id, projectId, { title, avatarEmoji, role });
     return c.json({ data: conversation });
+  },
+);
+
+/**
+ * `POST /chat/conversations/:id/move` — move an Agent on the rail, in front
+ * of `before_id` or to the bottom for null (inner#2250).
+ * @param c - Hono context with the conversation id in the path and a
+ *   `project_id` + `before_id` body
+ * @returns `200` once the order is saved
+ * @throws {AppError} `404` if either conversation is missing, deleted,
+ *   someone else's, or in a different project
+ */
+chat.post(
+  "/conversations/:id/move",
+  validate("param", idParamSchema),
+  validate("json", chatMoveConversationSchema),
+  async (c) => {
+    const user = c.get("user");
+    const { project_id: projectId, before_id: beforeId } = c.req.valid("json");
+    await conversationService.move(c.req.param("id"), user.id, projectId, beforeId);
+    return c.json({ data: { moved: true } });
   },
 );
 

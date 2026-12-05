@@ -188,7 +188,7 @@ function answersVideoAsk(landed: CanvasProposal[], made: (proposal: CanvasPropos
   return landed.some((proposal) => made(proposal).some((node) => node.type === 'video')) || takesFirst(landed, made);
 }
 
-/** What the newest stored conversation's turns did and said. */
+/** What the turns of the Agent on screen did and said. */
 interface Turn {
   /** Each tool it used, in order. */
   tools: string[];
@@ -205,7 +205,7 @@ interface Turn {
 }
 
 /**
- * What the newest conversation's agent turns did and said, once the reply to
+ * What the turns of the Agent on screen did and said, once the reply to
  * the newest message is stored.
  * @param p - The signed-in page.
  * @returns What the turns did and said.

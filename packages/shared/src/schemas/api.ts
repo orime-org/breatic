@@ -16,6 +16,7 @@ import { creditAmountFormatQuerySchema } from "@shared/credit-amount.js";
 import { z } from "zod";
 import { BASE64URL_32_BYTES } from "@shared/desktop-bridge.js";
 import { routeSchema } from "@shared/schemas/route.js";
+import { agentAvatarEmojiSchema, agentRoleSchema } from "@shared/schemas/agent-profile.js";
 import {
   BILLING_PERIODS,
   SUBSCRIBABLE_MEMBERSHIP_TIERS,
@@ -26,6 +27,7 @@ import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
 import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS } from "@shared/output-count.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
+import { parseAttribution, type Attribution } from "@shared/analytics/attribution.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
 import { THREE_D_GENERATION_MODES } from "@shared/types/model-catalog.js";
 import { SCENE_GENERATION_ORIGINS } from "@shared/types/scene-generation-proposal.js";
@@ -51,11 +53,26 @@ export function normalizeEmail(email: string): string {
 export const emailSchema = z.string().transform(normalizeEmail).pipe(z.email().max(254));
 
 /**
- * Campaign source a browser recorded before sign-up (inner#1442 §4.5). Left
- * unchecked here and read with `parseAttribution`, which drops whatever is
- * malformed: a bad source must never fail the sign-up it rides on.
+ * Campaign source a browser recorded before sign-up (inner#1442 §4.5), read
+ * with `parseAttribution`, which drops whatever is malformed and keeps only
+ * text the store can hold: a bad source must never fail the sign-up it rides on.
  */
-const attributionField = z.unknown().optional();
+const attributionField = z.unknown().optional().transform(parseAttribution);
+
+/**
+ * The same campaign source posted as JSON form text; text that is not JSON
+ * counts as no source.
+ * @param text - The posted form field.
+ * @returns The cleaned source, or null.
+ */
+function attributionFromText(text: string | undefined): Attribution | null {
+  if (text === undefined) return null;
+  try {
+    return parseAttribution(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The longest referral code text any request carries (inner#1868): room for a
@@ -218,13 +235,14 @@ export type LoginInput = z.infer<typeof loginSchema>;
 /**
  * The form the sign-in and sign-up pages post to start a full-page Google
  * sign-in (inner#2157). Every field is form text: `attribution` is the
- * campaign source as JSON, `locale` the page's language.
+ * campaign source as JSON, read like the email sign-up's, `locale` the page's
+ * language.
  */
 export const googleBeginSchema = z.object({
   page: z.enum(["login", "register"]),
   next: z.string().max(2048).optional(),
   locale: z.string().max(35).optional(),
-  attribution: z.string().max(8192).optional(),
+  attribution: z.string().optional().transform(attributionFromText),
   ...signupReferralFields,
 });
 export type GoogleBeginInput = z.infer<typeof googleBeginSchema>;
@@ -1028,14 +1046,11 @@ export const paginationSchema = z.object({
 });
 export type PaginationInput = z.infer<typeof paginationSchema>;
 
-/**
- * `GET /chat/conversations` query — pagination plus an optional
- * `project_id` filter. Without the filter, ChatPanel had to pull a
- * page and client-side `find` for a matching project, which dropped
- * silently when the target conversation sat past the page boundary.
- */
+/** `GET /chat/conversations` query — one project's conversations in the user's own order, a page at a time. */
 export const chatConversationsQuerySchema = z.object({
-  project_id: z.string().uuid().optional(),
+  // The order is the user's own inside one project; across projects it
+  // means nothing.
+  project_id: z.string().uuid(),
   // How many conversations a page holds is a runtime knob that lives in
   // `config/agent.yaml`, and the two routes that list them have to agree on
   // it; a default here would be a second answer to the same question, in a
@@ -1043,13 +1058,15 @@ export const chatConversationsQuerySchema = z.object({
   // configured for".
   limit: z.coerce.number().int().min(1).max(100).optional(),
   // Where the last page stopped, rather than how many rows to skip. The list
-  // is ordered by when each conversation was last used, so it moves under a
-  // user who is paging through it: someone speaks and a row rises, someone
-  // starts one and everything shifts down. Counting rows to skip then lands
-  // in the wrong place -- the same conversation comes back twice, or one is
-  // stepped over and cannot be reached at all. A position does not move.
-  before_updated_at: z.string().datetime({ offset: true }).optional(),
-  before_id: z.string().uuid().optional(),
+  // is in the user's own order, which moves under a user paging through it
+  // when a new Agent goes on top or one is dragged; counting rows to skip
+  // would then show one twice or step over one. A position does not move.
+  // A new Agent goes above the top one, so an order below zero is ordinary.
+  // Bounded to the column's int4 range.
+  after_sort_order: z.coerce.number().int().min(-2147483648).max(2147483647).optional(),
+  after_id: z.string().uuid().optional(),
+}).refine((q) => (q.after_sort_order === undefined) === (q.after_id === undefined), {
+  message: "after_sort_order and after_id come together",
 });
 export type ChatConversationsQueryInput = z.infer<typeof chatConversationsQuerySchema>;
 
@@ -1066,19 +1083,6 @@ export const chatOpenSchema = z.object({
 export type ChatOpenInput = z.infer<typeof chatOpenSchema>;
 
 /**
- * Body for starting a conversation on purpose.
- *
- * Names the project and nothing else — the same shape as opening chat, and for
- * the same reason: everything about the new conversation is the server's to
- * decide. What separates the two is only whether the caller is willing to be
- * given the one already there.
- */
-export const chatCreateConversationSchema = z.object({
-  project_id: z.string().uuid(),
-});
-export type ChatCreateConversationInput = z.infer<typeof chatCreateConversationSchema>;
-
-/**
  * How long a conversation's name may be.
  *
  * One number, because six places enforce it: the two boxes a user can type
@@ -1090,6 +1094,25 @@ export type ChatCreateConversationInput = z.infer<typeof chatCreateConversationS
  * The column is `varchar(200)`; keep them in step.
  */
 export const CONVERSATION_TITLE_MAX_CHARS = 200;
+
+/**
+ * A conversation's name, trimmed, never empty; see {@link CONVERSATION_TITLE_MAX_CHARS}.
+ * @returns The schema.
+ */
+const conversationTitleSchema = (): z.ZodString => z.string().trim().min(1).max(CONVERSATION_TITLE_MAX_CHARS);
+
+/**
+ * Body for starting a conversation on purpose: a new Agent from the "+" on
+ * the icon rail (inner#2250), with the name, emoji and role chosen in its
+ * dialog, each of which may be left out.
+ */
+export const chatCreateConversationSchema = z.object({
+  project_id: z.string().uuid(),
+  title: conversationTitleSchema().optional(),
+  avatar_emoji: agentAvatarEmojiSchema.optional(),
+  role: agentRoleSchema.optional(),
+});
+export type ChatCreateConversationInput = z.infer<typeof chatCreateConversationSchema>;
 
 /**
  * How long a chat message may be, as the browser enforces it.
@@ -1109,22 +1132,29 @@ export const agentInstructionsQuerySchema = z.object({
   project_id: z.string().uuid(),
 });
 
-/** Query for asking which of the caller's conversations in a project have an Agent turn running (#1394). */
-export const chatRunningQuerySchema = z.object({
+/** Query for `GET /chat/agent-status`: which of the caller's Agents in a project are running, waiting on a card or unread (#1394, inner#2250). */
+export const chatAgentStatusQuerySchema = z.object({
   project_id: z.string().uuid(),
 });
 
 /**
- * What `GET /chat/running` answers: the caller's conversations in that
- * project with a turn running, and those whose turn stopped at a read of
- * Spaces the page answers by itself (inner#2258).
+ * What `GET /chat/agent-status` answers: the caller's conversations in that project
+ * by the status their icon shows (inner#2250), and those whose turn is paused
+ * at a read of Spaces, which the page answers by itself (inner#2258). Each id
+ * once per group, in no particular order; one conversation is in at most one
+ * of the first three groups.
  */
-export interface ChatRunningAnswer {
-  /** Each conversation once, in no particular order. */
-  conversation_ids: string[];
-  /** Each conversation once, in no particular order; absent from a server that predates them. */
-  awaiting_conversation_ids?: string[];
-}
+export const chatAgentStatusAnswerSchema = z.object({
+  /** A turn is running. */
+  running_ids: z.array(z.string()),
+  /** A turn waits for the user: on a questionnaire, or at a read of Spaces no page of theirs has answered yet. */
+  awaiting_ids: z.array(z.string()),
+  /** A turn finished after the user last looked at the conversation. */
+  unread_ids: z.array(z.string()),
+  /** A turn is paused at a read of Spaces, for the page to answer (inner#2258). */
+  awaiting_read_ids: z.array(z.string()),
+});
+export type ChatAgentStatusAnswer = z.infer<typeof chatAgentStatusAnswerSchema>;
 
 /** One message waiting in a conversation's queue, as the waiting area draws it (inner#1717). */
 export interface ChatPendingItem {
@@ -1171,6 +1201,8 @@ export interface ChatSyncAnswer {
   resetsAt?: string;
   /** When to ask again, in milliseconds. */
   next_sync_ms: number;
+  /** This sync marked a finished turn as seen, so the rail's statuses are worth reading again (inner#2250). */
+  read_advanced: boolean;
 }
 
 /** What `POST /chat/stop` answers: whether a run was there to stop (inner#1717). */
@@ -1207,23 +1239,35 @@ export interface AgentInstructionsView {
 }
 
 /**
- * Body for naming a conversation.
+ * Body for changing an Agent: its name, its emoji (null restores the default
+ * avatar) or its role (inner#2250).
  *
- * Carries the project as well as the title, because the id in the path came
- * from the client and three things have to hold before anything is written:
- * the conversation exists, it belongs to this user, and it lives in this
- * project. The last of those is the one this field answers; the other two are
- * asked of the signed-in user and the id alone.
+ * Carries the project, because the id in the path came from the client and
+ * three things have to hold before anything is written: the conversation
+ * exists, it belongs to this user, and it lives in this project. The last of
+ * those is the one this field answers.
  *
  * The title is trimmed before it is measured, so a name of nothing but spaces
- * is refused rather than stored — a row showing an empty name reads as a
- * rendering fault, which is worse than the default title it replaced.
+ * is refused rather than stored.
  */
-export const chatRenameConversationSchema = z.object({
+export const chatUpdateConversationSchema = z
+  .object({
+    project_id: z.string().uuid(),
+    title: conversationTitleSchema().optional(),
+    avatar_emoji: agentAvatarEmojiSchema.nullable().optional(),
+    role: agentRoleSchema.optional(),
+  })
+  .refine((b) => b.title !== undefined || b.avatar_emoji !== undefined || b.role !== undefined, {
+    message: "Nothing to change",
+  });
+export type ChatUpdateConversationInput = z.infer<typeof chatUpdateConversationSchema>;
+
+/** Body for moving an Agent on the rail: above `before_id`, or to the bottom when it is null (inner#2250). */
+export const chatMoveConversationSchema = z.object({
   project_id: z.string().uuid(),
-  title: z.string().trim().min(1).max(CONVERSATION_TITLE_MAX_CHARS),
+  before_id: z.string().uuid().nullable(),
 });
-export type ChatRenameConversationInput = z.infer<typeof chatRenameConversationSchema>;
+export type ChatMoveConversationInput = z.infer<typeof chatMoveConversationSchema>;
 
 /** Body for picking the model a conversation is answered by (#1363). */
 export const chatSetModelSchema = z.object({

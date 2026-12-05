@@ -26,7 +26,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       messagesBefore: vi.fn(),
       readConversation: vi.fn(),
       listConversations: vi.fn(),
-      sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, next_sync_ms: 3000 })),
+      sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 })),
       stop: vi.fn(async () => ({ stopped: true })),
     },
   };
@@ -68,7 +68,7 @@ async function aRunIsReadIn(conversationId: string): Promise<void> {
     messages: history,
     hasMore: held?.hasMore ?? false,
   } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
-  vi.mocked(chatApi.sync).mockResolvedValueOnce({ pending: [], running: true, awaiting: false, next_sync_ms: 3000 });
+  vi.mocked(chatApi.sync).mockResolvedValueOnce({ pending: [], running: true, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
   chatLive.show('p-1', conversationId);
   await settle();
   expect(wire.streams().filter((x) => x.conversationId === conversationId)).toHaveLength(1);

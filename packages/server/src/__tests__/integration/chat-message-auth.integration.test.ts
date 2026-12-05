@@ -143,8 +143,8 @@ async function seedOwner(): Promise<Seeded> {
   `;
   const cookie = await loginCookie(userId);
   const [conversation] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, title, project_id)
-    VALUES (${userId}, 'seeded', ${project!.id}) RETURNING id
+    INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt)
+    VALUES (${userId}, 'seeded', ${project!.id}, 'general', '') RETURNING id
   `;
   return {
     userId,
@@ -304,8 +304,8 @@ describe("POST /chat/message — who may say something", () => {
       VALUES (${projectId}, ${viewer}, 'viewer', null)
     `;
     const [conversation] = await sql<{ id: string }[]>`
-      INSERT INTO conversations (user_id, title, project_id)
-      VALUES (${viewer}, 'viewer own', ${projectId}) RETURNING id
+      INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt)
+      VALUES (${viewer}, 'viewer own', ${projectId}, 'general', '') RETURNING id
     `;
 
     const res = await send(

@@ -59,6 +59,28 @@ if (process.env.OPENROUTER_API_KEY === undefined && existsSync(ROOT_ENV)) proces
 // Whatever this run writes down, the key is replaced in it (inner#2244).
 if (process.env.OPENROUTER_API_KEY !== undefined) registerSecret(process.env.OPENROUTER_API_KEY);
 
+/**
+ * The body and headers that create a conversation the way a page in this
+ * row's language does (inner#2250): the interface language as
+ * `Accept-Language`, so the server copies its General template, and the
+ * row's role as the dialog sends it, the template's text in that language.
+ * @param scenario - The row.
+ * @param projectId - The Project.
+ * @returns What `api.post` takes.
+ */
+function conversationRequest(scenario: Scenario, projectId: string): { headers: Record<string, string>; data: Record<string, unknown> } {
+  const role = scenario.role === undefined ? undefined : (() => {
+    const catalog = JSON.parse(readFileSync(join(__dirname, '../../../../locales/agent-roles', `${scenario.lang}.json`), 'utf8')) as {
+      chat: { agent: { roleTemplate: Record<string, string> } };
+    };
+    return { template: scenario.role, prompt: catalog.chat.agent.roleTemplate[scenario.role] };
+  })();
+  return {
+    headers: { 'Idempotency-Key': randomUUID(), 'Accept-Language': scenario.lang },
+    data: { project_id: projectId, ...(role === undefined ? {} : { role }) },
+  };
+}
+
 const ALL_SCENARIOS = JSON.parse(readFileSync(join(__dirname, 'agent-cocreation.scenarios.json'), 'utf8')) as Scenario[];
 const ONLY = (process.env.EVAL_ONLY ?? '').split(',').filter((id) => id !== '');
 /** Ids in EVAL_ONLY that name no scenario; a run with any of them fails before it starts. */
@@ -207,7 +229,7 @@ async function createProject(api: APIRequestContext, data: Record<string, unknow
 async function runOnce(api: APIRequestContext, studioId: string, scenario: Scenario, model: string | undefined): Promise<Run> {
   const suffix = randomUUID().slice(0, 8);
   const spaceType = scenario.space ?? 'canvas';
-  const project = await createProject(api, { studioId, name: `cocreation ${scenario.id} ${suffix}`, slug: `cocreation-${scenario.id}-${suffix}`, spaceType });
+  const project = await createProject(api, { studioId, name: `cocreation ${scenario.id} ${suffix}`, slug: `cocreation-${suffix}`, spaceType });
   try {
     const space = { id: randomUUID(), name: spaceType === 'document' ? 'Chapter one' : 'Space 1', type: spaceType };
     // As the product sends them: each message names the current Space by id
@@ -226,7 +248,7 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
     const extra: Record<string, unknown> = { spaces: [{ id: space.id, name: space.name, kind: space.type }], spaces_total: 1, current_space_id: space.id };
     if (scenario.memory !== undefined) {
       const earlier = await dataOf<{ id: string }>(
-        await api.post('/api/v1/chat/conversations', { headers: { 'Idempotency-Key': randomUUID() }, data: { project_id: project.id } }),
+        await api.post('/api/v1/chat/conversations', conversationRequest(scenario, project.id)),
         'create the memory conversation',
       );
       const said = await send(api, scenario, { project_id: project.id, conversation_id: earlier.id, time_zone: TIME_ZONES[scenario.lang] ?? 'UTC', ...extra, ...(model === undefined ? {} : { model }), message: scenario.memory, attached_chips: [] });
@@ -238,7 +260,7 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
       await dataOf(await api.put('/api/v1/chat/instructions', { data: { project_id: project.id, text: scenario.instructions } }), 'save instructions');
     }
     const conversation = await dataOf<{ id: string }>(
-      await api.post('/api/v1/chat/conversations', { headers: { 'Idempotency-Key': randomUUID() }, data: { project_id: project.id } }),
+      await api.post('/api/v1/chat/conversations', conversationRequest(scenario, project.id)),
       'create conversation',
     );
     const base = { project_id: project.id, conversation_id: conversation.id, time_zone: TIME_ZONES[scenario.lang] ?? 'UTC', ...extra, ...(model === undefined ? {} : { model }) };
