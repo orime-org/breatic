@@ -5,7 +5,6 @@ import * as React from 'react';
 
 import type { MediaAnnotationAnchor } from '@breatic/shared';
 
-import type { MediaPlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
 import type { BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { selectionSeek } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 
@@ -28,29 +27,4 @@ export function useSeekSelectionOnBind(bound: boolean, anchor: MediaAnnotationAn
     const at = selectionSeek(selected, frames);
     if (at !== undefined) seekTo(at);
   }, [bound, seekTo]);
-}
-
-/**
- * How a dialog whose presented picture is not bound yet moves and stops its playhead: through the element there is, or
- * else through the player, which keeps the place and whether it plays for the element it binds next.
- * @param element - The element playing now, null while none is.
- * @param seek - Moves that element.
- * @param player - The presented player.
- * @param player.read - Where it stands.
- * @param player.apply - Moves it, or the place it hands over.
- * @param player.pause - Pauses it, or the place it hands over.
- * @returns The seek and the pause.
- * @throws {never} Never.
- */
-export function routeBeforeBind(element: HTMLMediaElement | null, seek: (seconds: number) => void, player: { read: () => MediaPlayerState; apply: (state: MediaPlayerState) => void; pause: () => void } | null): { seek: (seconds: number) => void; pause: () => void } {
-  return {
-    seek: (seconds) => {
-      if (element !== null) seek(seconds);
-      else player?.apply({ ...player.read(), time: seconds });
-    },
-    pause: () => {
-      if (element !== null) element.pause();
-      else player?.pause();
-    },
-  };
 }

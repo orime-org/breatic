@@ -54,7 +54,7 @@ import type { MediaPlayerHandle, MediaPlayerVideoSnapshot } from '@web/spaces/ca
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
 import { ElementVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-player';
-import { routeBeforeBind, useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
+import { useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
 import { gridDuration, gridFrameCovering, gridSeconds, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
@@ -207,7 +207,9 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         playhead: plain.currentTime,
         liveClock: el === null ? undefined : { element: el, read: () => el.currentTime },
         playing: plain.playing,
-        ...routeBeforeBind(el, plain.seek, player),
+        // A video player moves and stops whatever it holds at the time: its element, or the place it hands over next.
+        seek: player === null ? plain.seek : (seconds) => player.apply({ ...player.read(), time: seconds }),
+        pause: player === null ? () => el?.pause() : player.pause,
         toggle: plain.togglePlay,
       };
     }
