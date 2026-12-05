@@ -273,7 +273,8 @@ export function MediaPlayer({
    * @throws {never} Never.
    */
   const acceptBinding = React.useCallback((value: MediaSurfaceSnapshot): void => {
-    if (wanted.current.key !== key) return;
+    // A notice that an old source let go still reaches consumers, who would otherwise keep driving its dead binding.
+    if (wanted.current.key !== key && value.binding !== null) return;
     if (value.binding !== null && (!wanted.current.active || value.binding.sourceKey !== key)) return;
     let binding: MediaSurfaceBinding | null = null;
     if (value.binding !== null) {
@@ -323,6 +324,7 @@ export function MediaPlayer({
   const binding = snapshot?.binding ?? null;
   const p = useMediaPlayer(ref, duration, start, ownsVideo ? binding : undefined);
   // A presented video is read and moved through its owned element; the native ref is the original's.
+  // A new handle goes out when the original element gives way to the presented one, so a host holding the element hears.
   React.useImperativeHandle(handleRef, () => ({
     // Nothing bound yet: the place still waiting to be handed over for this file is where this player stands, so it is
     // read, paused and moved there, as `acceptBinding` will hand it over.
@@ -353,7 +355,7 @@ export function MediaPlayer({
       // Nothing bound (not yet, or released by the page pool): the place waits for the next element bound for this file.
       else handoff.current = { src, playing: waitingFor(handoff.current, src)?.playing ?? false, time: state.time, muted: state.muted, volume: state.volume };
     },
-  }), [binding, src]);
+  }), [binding, src, ownsVideo]);
   const unavailable = ownsVideo && binding === null;
   // Chromium keeps at most 16 live WebGL contexts per page, so an unused transparent node shows its cover instead of one,
   // and a player whose renderer the page pool releases rests (on its cover, or the loading placeholder) until the user
