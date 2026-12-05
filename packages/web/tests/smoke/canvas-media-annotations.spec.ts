@@ -291,17 +291,26 @@ test('holds a place for a picture while it loads, and says so when it cannot loa
   const origin = new URL(page.url()).origin;
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/media-annotation-slow.png', async (route) => {
+  await page.route('**/media-annotation-slow.png*', async (route) => {
     await held;
     await route.fulfill({ body: Buffer.from(greyPng(300, 200).split(',')[1]!, 'base64'), contentType: 'image/png' });
   });
   await page.route('**/media-annotation-missing.png', (route) => route.fulfill({ status: 404, body: '' }));
+  // Nothing is laid over the placeholder, so no pin lands on a picture not yet seen, with or without a stored size.
   const slowId = randomUUID();
   await seedNode(page, { projectId, spaceId }, slowId, 'image', 0, { content: `${origin}/media-annotation-slow.png`, mimeType: 'image/png' });
-  await openAnnotations(slowId);
+  const sizedId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, sizedId, 'image', 1300, { content: `${origin}/media-annotation-slow.png?sized`, mimeType: 'image/png', mediaWidth: 300, mediaHeight: 200 });
   const skeleton = page.getByTestId('media-annotation-skeleton');
+  await openAnnotations(sizedId);
+  await expect(skeleton).toBeVisible();
+  await expect(page.getByTestId('media-annotation-picture')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('media-annotation-dialog')).toBeHidden();
+  await openAnnotations(slowId);
   await expect(skeleton).toBeVisible();
   expect((await skeleton.boundingBox())!.width).toBeGreaterThan(100);
+  await expect(page.getByTestId('media-annotation-picture')).toBeHidden();
   release();
   await expect(skeleton).toBeHidden();
   await expect(page.getByTestId('media-annotation-picture')).toBeVisible();
@@ -313,4 +322,36 @@ test('holds a place for a picture while it loads, and says so when it cannot loa
   await openAnnotations(missingId);
   await expect(page.getByTestId('media-annotation-load-failed')).toBeVisible();
   await expect(page.getByTestId('media-annotation-skeleton')).toBeHidden();
+});
+
+test('brings a note picked on the picture into the list, and keeps it while the box\'s own buttons are pressed', async () => {
+  await page.setViewportSize({ width: 1680, height: 520 });
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'image', 0, { content: RED, mimeType: 'image/png', mediaWidth: 64, mediaHeight: 40 });
+  await openAnnotations(nodeId);
+  for (let i = 1; i <= 7; i += 1) await send(`note ${String(i)}`);
+  await page.getByTestId('media-annotation-tool-pin').click();
+  await page.getByTestId('media-annotation-picture').click({ position: { x: 10, y: 10 } });
+  await send('note 8');
+  await expect(item('note 8')).toBeVisible();
+
+  // With the list back at its top and another note selected, pressing note 8's pin brings it and its card into view.
+  await page.getByTestId('media-annotation-list').locator('[data-radix-scroll-area-viewport]').evaluate((el) => { el.scrollTop = 0; });
+  await item('note 1').click();
+  await expect(item('note 8')).not.toBeInViewport();
+  const pinId = (await item('note 8').getAttribute('data-testid'))!.replace('media-annotation-item-', '');
+  await page.getByTestId(`media-annotation-pin-${pinId}`).click();
+  await expect(item('note 8')).toBeInViewport();
+  await expect(page.getByTestId('media-annotation-card')).toBeInViewport();
+
+  // Cancel in the write box asks about the words and leaves the selected note as it is.
+  const box = page.getByTestId('doc-comment-media-annotation-input');
+  await box.click();
+  await page.keyboard.type('draft words');
+  await item('note 1').click();
+  await expect(page.getByTestId('media-annotation-card')).toBeVisible();
+  await page.getByTestId('doc-comment-media-annotation-cancel').click();
+  await page.getByRole('button', { name: 'Keep writing' }).click();
+  await expect(page.getByTestId('media-annotation-card')).toBeVisible();
+  await expect(item('note 1')).toHaveAttribute('aria-current', 'true');
 });

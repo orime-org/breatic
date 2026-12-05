@@ -168,11 +168,24 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
     await expect(chip).not.toHaveText(taken ?? '');
 
-    // An arrow on the range slider moves only the range (dragged clear of the notes already on the strip).
-    await page.mouse.move(t.x + t.width * 0.85, t.y + t.height / 2);
+    // Inside the band of the range note 'cut this' the strip still moves the playhead and drags a range; the note is
+    // picked from the tab over its start.
+    await page.mouse.click(t.x + t.width * 0.5, t.y + t.height * 0.75);
+    expect(Math.abs(await settled() - 2)).toBeLessThan(0.1);
+    await expect(page.getByTestId('media-annotation-card')).toBeHidden();
+    const cut = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'cut this' });
+    const cutId = (await cut.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
+    await track.getByTestId(`media-annotation-mark-${cutId}`).click();
+    await expect(cut).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('media-annotation-card')).toBeVisible();
+    await write.click();
+
+    // An arrow on the range slider moves only the range.
+    await page.mouse.move(t.x + t.width * 0.4, t.y + t.height * 0.75);
     await page.mouse.down();
-    await page.mouse.move(t.x + t.width * 0.97, t.y + t.height / 2, { steps: 8 });
+    await page.mouse.move(t.x + t.width * 0.6, t.y + t.height * 0.75, { steps: 8 });
     await page.mouse.up();
+    await expect(chip).toHaveText(/0:01\.\d\d – 0:02\.\d\d/);
     const rangeEnd = track.locator('xpath=..').locator('[role=slider]').last();
     const end = (await rangeEnd.boundingBox())!;
     await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
