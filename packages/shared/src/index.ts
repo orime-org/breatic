@@ -273,6 +273,7 @@ export {
   insertRefusal,
   isReferenceMaterial,
   canvasProposalSchema,
+  proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
   SCENE_TASK_NOTICES,

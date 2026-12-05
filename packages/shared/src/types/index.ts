@@ -141,6 +141,7 @@ export type {
 } from "@shared/types/canvas-proposal.js";
 export {
   canvasProposalSchema,
+  proposalPriceSchema,
   feedsOf,
   layersOf,
   layoutFeedsOf,

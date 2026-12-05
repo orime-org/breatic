@@ -11,7 +11,7 @@
  * model catalog.
  */
 
-import type { CreditEstimate } from "@shared/pricing/prepare.js";
+import { ESTIMATE_BOUNDS } from "@shared/pricing/prepare.js";
 import { z } from "zod";
 
 import { t, tInEveryLocale } from "@shared/i18n/index.js";
@@ -566,13 +566,17 @@ export function layersOf(proposal: CanvasProposal): number[] {
   return depth;
 }
 
+/**
+ * One generate node's estimate in a placed proposal: the node's index in the proposal and, when this deployment has a
+ * price for its model, the estimate; with none the total says at least.
+ */
+export const proposalPriceSchema = z.object({
+  index: z.number().int(),
+  estimate: z.object({ credits: z.number(), bound: z.enum(ESTIMATE_BOUNDS) }).optional(),
+});
+
 /** One generate node's estimate in a placed proposal. */
-export interface ProposalPrice {
-  /** The node's index in the proposal. */
-  index: number;
-  /** Absent when this deployment has no price for its model: the total then says at least. */
-  estimate?: CreditEstimate;
-}
+export type ProposalPrice = z.infer<typeof proposalPriceSchema>;
 
 /** What a refused proposal answers with, so the model can send a better one. */
 export interface ProposalRefused {

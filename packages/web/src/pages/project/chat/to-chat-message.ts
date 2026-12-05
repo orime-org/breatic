@@ -28,13 +28,13 @@ import {
   NEVER_RAN,
   pageLinkKey,
   readQuestionnaire,
+  proposalPriceSchema,
   sceneGenerationProposalSchema,
   spaceRequestInputSchema,
   stripDsml,
   TURNED_AWAY,
 } from '@breatic/shared';
 import type { ChatAttachedChip, DocumentProposal, ProposalPrice, SceneGenerationProposal } from '@breatic/shared';
-import { ESTIMATE_BOUNDS } from '@breatic/shared/pricing';
 import type {
   ChatAsset,
   ChatFailureLine,
@@ -119,10 +119,7 @@ const PROPOSE_DOCUMENT_TOOL = 'propose_document_edit';
 const PROPOSE_SCENE_TOOL = 'propose_scene_generation';
 
 /** The estimates a placed canvas proposal's answer carries (inner#2193); one stored before them carries none. */
-const proposalPricesSchema = z.array(z.object({
-  index: z.number().int(),
-  estimate: z.object({ credits: z.number(), bound: z.enum(ESTIMATE_BOUNDS) }).optional(),
-}));
+const proposalPricesSchema = z.array(proposalPriceSchema);
 
 /**
  * A placed canvas proposal's estimates, read defensively.
