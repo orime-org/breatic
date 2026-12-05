@@ -919,13 +919,15 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
 
   /**
    * The answer for a ticket on an upstream that no longer runs its model, or undefined when it still does: a run no
-   * upstream has accepted moves on to the next upstream that runs the model, and any other run fails with what it cost.
+   * upstream has accepted moves on to the next upstream that runs the model, and any other run fails with what it cost,
+   * as `model_withdrawn` when the model is bound nowhere any more.
    * @param ticket - The ticket.
    * @returns The answer, or undefined.
    */
   const withdrawn = (ticket: Ticket): MediaAnswer | undefined => {
     if (bound(ticket.model, ticket.upstream)) return undefined;
-    const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), { upstream: ticket.upstream, kind: "not_offered" }];
+    const kind = config.models[ticket.model] === undefined ? "model_withdrawn" : "not_offered";
+    const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), { upstream: ticket.upstream, kind }];
     const [to, ...rest] = ticket.next;
     if (ticket.accepted || to === undefined) return failed(ticket, new NoUpstreamAvailable(ticket.model, reasons));
     const moved = planned({ ...ticket, version: ticket.version + 1, upstream: to, next: rest, reasons });

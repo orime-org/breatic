@@ -1117,6 +1117,7 @@
         "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
         "upstream_not_offered": "The upstream this run used no longer offers {model} here. Run it again.",
         "tool_not_offered": "This tool is no longer available.",
+        "model_retired": "The model this run used has been retired.",
         "erase_rejected": "The model would not take this range or selection. Change the range or the selection and run again.",
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",

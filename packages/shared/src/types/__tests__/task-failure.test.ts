@@ -232,6 +232,10 @@ describe("a model run refused here (#1521)", () => {
     });
   });
 
+  it("reads a run whose model left the catalog (inner#2082)", () => {
+    expect(readTaskFailure(encodeTaskFailure("model_retired"))).toEqual({ reason: "model_retired" });
+  });
+
   it("keeps a seconds limit a media run was refused on, fractional bounds included", () => {
     const limits = [
       { field: "videos", measure: "seconds", max: 30 },

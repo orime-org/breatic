@@ -209,6 +209,20 @@ describe('a run whose upstream no longer runs its model here (inner#2312)', () =
   });
 });
 
+describe('a run whose model left the catalog (inner#2082)', () => {
+  it('says the model was retired, without asking for another run', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('model_retired'), t)).toBe('这次运行用的模型已下架。');
+  });
+
+  it.each(['en', 'zh-TW', 'ja', 'ko'] as const)('has its own sentence (%s)', (locale) => {
+    setLocale(locale);
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('model_retired'), t)).not.toMatch(/model_retired|\{|\}/);
+  });
+});
+
 describe('the model a failure sentence names', () => {
   it('keeps the model name on one line, its spaces unbreakable', () => {
     setLocale('zh-CN');

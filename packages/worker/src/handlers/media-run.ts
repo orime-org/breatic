@@ -125,6 +125,9 @@ function failureMessage(reason: Error, displayName: string): string {
   // last reason ended it; a withdrawn upstream the run moved off earlier stays before it in the list.
   const last = reason instanceof NoUpstreamAvailable ? reason.reasons.at(-1) : undefined;
   if (last?.kind === "not_offered") return encodeTaskFailure("upstream_not_offered", { model: displayName, upstream: last.upstream });
+  // The run's model left the catalog (inner#2082). Its display name has already been read off the replacement model, so
+  // the sentence names none.
+  if (last?.kind === "model_withdrawn") return encodeTaskFailure("model_retired");
   if (reason instanceof NoUpstreamAvailable && reason.reasons.length > 0 && reason.reasons.every((r) => r.kind === "missing_key")) {
     const envVars = reason.reasons.map((r) => (r.kind === "missing_key" ? r.envVar : ""));
     return encodeTaskFailure("model_not_configured", { model: displayName, envVars });

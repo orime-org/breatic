@@ -1199,6 +1199,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.failure.input_refused": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.upstream_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.tool_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.model_retired": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.model_not_configured": { excluded: REASONS.UPSTREAM_UNSET },
   "canvas.task.failure.internal": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.media_refused": { excluded: REASONS.SAYS_WHAT_HAPPENED },

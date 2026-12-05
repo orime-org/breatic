@@ -1117,6 +1117,7 @@
         "upstream_unavailable": "连不上 {upstream}，稍后再试。",
         "upstream_not_offered": "这次运行用的上游在这里已不再提供 {model}，请重新运行。",
         "tool_not_offered": "这个工具已不再提供。",
+        "model_retired": "这次运行用的模型已下架。",
         "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",

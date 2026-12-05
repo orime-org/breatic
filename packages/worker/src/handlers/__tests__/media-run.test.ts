@@ -466,6 +466,13 @@ describe("how a run ends", () => {
     });
   });
 
+  it("stores that the run's model left the catalog, naming no model (inner#2082)", async () => {
+    const reason = new NoUpstreamAvailable("old-model", [{ upstream: "reseller", kind: "model_withdrawn" }]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ reason, message: encodeTaskFailure("model_retired") });
+  });
+
   it("names the upstream that ended the run, not a withdrawn one the run moved off (inner#2312)", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "reseller", kind: "not_offered" },
