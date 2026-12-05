@@ -300,7 +300,7 @@ test('holds a place for a picture while it loads, and says so when it cannot loa
   const slowId = randomUUID();
   await seedNode(page, { projectId, spaceId }, slowId, 'image', 0, { content: `${origin}/media-annotation-slow.png`, mimeType: 'image/png' });
   const sizedId = randomUUID();
-  await seedNode(page, { projectId, spaceId }, sizedId, 'image', 1300, { content: `${origin}/media-annotation-slow.png?sized`, mimeType: 'image/png', mediaWidth: 300, mediaHeight: 200 });
+  await seedNode(page, { projectId, spaceId }, sizedId, 'image', 600, { content: `${origin}/media-annotation-slow.png?sized`, mimeType: 'image/png', mediaWidth: 300, mediaHeight: 200 });
   const skeleton = page.getByTestId('media-annotation-skeleton');
   await openAnnotations(sizedId);
   await expect(skeleton).toBeVisible();
@@ -318,7 +318,7 @@ test('holds a place for a picture while it loads, and says so when it cannot loa
   await expect(page.getByTestId('media-annotation-dialog')).toBeHidden();
 
   const missingId = randomUUID();
-  await seedNode(page, { projectId, spaceId }, missingId, 'image', 600, { content: `${origin}/media-annotation-missing.png`, mimeType: 'image/png' });
+  await seedNode(page, { projectId, spaceId }, missingId, 'image', -600, { content: `${origin}/media-annotation-missing.png`, mimeType: 'image/png' });
   await openAnnotations(missingId);
   await expect(page.getByTestId('media-annotation-load-failed')).toBeVisible();
   await expect(page.getByTestId('media-annotation-skeleton')).toBeHidden();
@@ -336,7 +336,7 @@ test('brings a note picked on the picture into the list, and keeps it while the 
   await expect(item('note 8')).toBeVisible();
 
   // With the list back at its top and another note selected, pressing note 8's pin brings it and its card into view.
-  await page.getByTestId('media-annotation-list').locator('[data-radix-scroll-area-viewport]').evaluate((el) => { el.scrollTop = 0; });
+  await page.getByTestId('media-annotation-list').locator('[data-radix-scroll-area-viewport]').first().evaluate((el) => { el.scrollTop = 0; });
   await item('note 1').click();
   await expect(item('note 8')).not.toBeInViewport();
   const pinId = (await item('note 8').getAttribute('data-testid'))!.replace('media-annotation-item-', '');
@@ -354,4 +354,8 @@ test('brings a note picked on the picture into the list, and keeps it while the 
   await page.getByRole('button', { name: 'Keep writing' }).click();
   await expect(page.getByTestId('media-annotation-card')).toBeVisible();
   await expect(item('note 1')).toHaveAttribute('aria-current', 'true');
+  await page.getByTestId('doc-comment-media-annotation-cancel').click();
+  await page.getByTestId('media-annotation-discard').click();
+  await expect(box).toHaveValue('');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
