@@ -11,6 +11,7 @@ import { miniToolDeliveryService, type MiniToolDeliveryContext } from "@breatic/
 import { canvasSpaceDocName } from "@breatic/shared";
 import { recordGenerationForNodes } from "@worker/handlers/dispatch.js";
 import { generationMetadata } from "@worker/handlers/persisted-output.js";
+import { splitChargedCredits } from "@worker/handlers/split-charge.js";
 
 let queue: ReturnType<typeof createQueue> | undefined;
 const retention = { removeOnComplete: true, removeOnFail: true };
@@ -50,6 +51,10 @@ export async function deliverMiniToolOutput(
   const output = record.outputs.find((slot) => slot.outputIndex === outputIndex);
   if (output?.result?.status !== "registered") throw new Error("Delivery requires an original registered output");
   const media = output.result;
+  // Each output is its own history row, so the run's charge is split across its registered outputs (inner#2082).
+  const registered = record.outputs.filter((slot) => slot.result?.status === "registered");
+  const credits = task.billedCredits === null || task.billedCredits === undefined ? undefined
+    : splitChargedCredits(task.billedCredits, registered.map((slot) => ({ index: slot.outputIndex, credits: 0 })))[registered.indexOf(output)];
   let stage = "history";
   const observed: { landed: boolean | null } = { landed: null };
   const ctx = { taskId: task.id, deliveryVersion: delivery?.version, outputIndex, projectId: execution.projectId, spaceId: execution.spaceId };
@@ -57,7 +62,7 @@ export async function deliverMiniToolOutput(
     await recordGenerationForNodes(streamRedis, canvasSpaceDocName(execution.projectId, execution.spaceId), {
       taskId: task.id, projectId: execution.projectId, userId: task.userId, taskType: task.taskType,
       metadata: generationMetadata({
-        reportedModel: undefined, jobModel: execution.model, credits: task.billedCredits ?? undefined,
+        reportedModel: undefined, jobModel: execution.model, credits,
         durationMs: task.durationMs ?? undefined, toolId: execution.tool,
         params: { tool: execution.tool, draft: execution.draft, analysis_refs: execution.analysisRefs, outputs: execution.outputs },
       }),
