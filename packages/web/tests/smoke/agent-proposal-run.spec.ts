@@ -260,6 +260,53 @@ test('keeps a long Run total and both buttons inside the card at the narrowest A
   }
 });
 
+/**
+ * Where the card's row, its buttons and an open canvas menu sit, in page pixels.
+ * @param p - The page.
+ * @param card - The card.
+ * @returns The row's and each button's edges, and the menu's when one is open.
+ */
+async function rowGeometry(p: Page, card: Locator): Promise<{ row: { left: number; right: number }; run: { left: number; right: number; width: number }; place: { left: number; right: number; width: number }; menu: { left: number; right: number } | null }> {
+  const edges = async (l: Locator): Promise<{ left: number; right: number; width: number }> => {
+    const b = await l.boundingBox();
+    if (b === null) throw new Error('not on screen');
+    return { left: Math.round(b.x), right: Math.round(b.x + b.width), width: Math.round(b.width) };
+  };
+  const menu = p.getByTestId('proposal-canvas-new');
+  const menuBox = (await menu.count()) === 0 ? null : await menu.locator('xpath=ancestor::*[@role="dialog"][1]').boundingBox();
+  return {
+    row: await edges(card.getByTestId('proposal-actions')),
+    run: await edges(card.getByTestId('proposal-run')),
+    place: await edges(card.getByTestId('proposal-place')),
+    menu: menuBox === null ? null : { left: Math.round(menuBox.x), right: Math.round(menuBox.x + menuBox.width) },
+  };
+}
+
+test('keeps the two buttons one size at the right of the row, and opens the canvas menu from the row, whichever button', async () => {
+  const short = await proposalCard(page, { ...CHAIN, prices: [{ index: 0, estimate: { credits: 3.3, bound: 'exact' } }, { index: 1, estimate: { credits: 4, bound: 'exact' } }] });
+  const beside = await rowGeometry(page, short);
+  expect(beside.run.width, 'Run and Place are one width').toBe(beside.place.width);
+  expect(Math.abs(beside.place.right - beside.row.right), 'the buttons sit at the right end of the row').toBeLessThanOrEqual(1);
+  for (const kind of ['run', 'place'] as const) {
+    await short.getByTestId(`proposal-${kind}`).click();
+    await expect(page.getByTestId('proposal-canvas-new')).toBeVisible();
+    // The menu grows in from 95%; it is measured once it has settled.
+    await expect.poll(async () => {
+      const at = await rowGeometry(page, short);
+      return at.menu === null ? Infinity : Math.abs(at.menu.right - at.row.right);
+    }, { message: `the menu from ${kind} ends where the row ends` }).toBeLessThanOrEqual(1);
+    const open = await rowGeometry(page, short);
+    expect((open.menu as { left: number }).left, `the menu from ${kind} stays inside the row's left edge`).toBeGreaterThanOrEqual(open.row.left - 1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('proposal-canvas-new')).toHaveCount(0);
+  }
+  // A total long enough to take its own line leaves the buttons as they were.
+  const long = await proposalCard(page, { ...CHAIN, prices: [{ index: 0, estimate: { credits: 1234, bound: 'at_most' } }, { index: 1 }] });
+  const below = await rowGeometry(page, long);
+  expect(below.run.width, 'the buttons keep their width when the total wraps').toBe(beside.run.width);
+  expect(Math.abs(below.place.right - below.row.right)).toBeLessThanOrEqual(1);
+});
+
 test('Run with a first step refused ends it with its reason, and the step after it as not run', async () => {
   const canvas = await createSpace(page, 'canvas', `run-refused-${String(Date.now())}`);
   created.push(canvas);

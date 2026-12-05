@@ -9,7 +9,7 @@ import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, type
 import { sumEstimates } from '@breatic/shared/pricing';
 
 import { Button } from '@web/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { canvasApi } from '@web/data/api';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
@@ -96,6 +96,9 @@ export const ProposalCard = React.memo(function ProposalCard({
   const requestProposalPlacement = useCanvasStore((s) => s.requestProposalPlacement);
   const [busy, setBusy] = React.useState<PressKind | null>(null);
   const [menu, setMenu] = React.useState<PressKind | null>(null);
+  // The row the menus are placed against, held in state so a remounted row moves them with it.
+  const [actions, setActions] = React.useState<HTMLDivElement | null>(null);
+  const actionsRef = React.useMemo(() => ({ current: actions }), [actions]);
   const queryClient = useQueryClient();
   const { data: catalog } = useQuery(modelCatalogQuery());
 
@@ -227,6 +230,8 @@ export const ProposalCard = React.memo(function ProposalCard({
    */
   const withMenu = (kind: PressKind, label: string): React.JSX.Element => (
     <Popover open={menu === kind} onOpenChange={(open) => setMenu(open ? kind : null)}>
+      {/* Placed against the whole row, so the menu lines up with the card whichever button opened it. */}
+      <PopoverAnchor virtualRef={actionsRef} />
       <PopoverTrigger asChild>
         <ProposalAction data-testid={`proposal-${kind}`} loading={waiting === kind} disabled={waiting !== null && waiting !== kind}>{label}</ProposalAction>
       </PopoverTrigger>
@@ -352,7 +357,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       {guides.map((node, i) => (
         <WrittenWords key={`guide-${String(i)}`} node={node} />
       ))}
-      <ProposalActions lead={total === null ? null : <span data-testid='proposal-total' className='whitespace-nowrap text-xs text-muted-foreground'>{total}</span>}>
+      <ProposalActions ref={setActions} lead={total === null ? null : <span data-testid='proposal-total' className='whitespace-nowrap text-xs text-muted-foreground'>{total}</span>}>
         {/* Run follows the total it spends, so the line reads as one sentence. */}
         {withMenu('run', t('chat.proposal.run'))}
         {withMenu('place', t('chat.proposal.place'))}

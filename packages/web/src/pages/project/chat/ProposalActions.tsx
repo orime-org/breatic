@@ -10,30 +10,35 @@ import { cn } from '@web/lib/utils';
  * The row a proposal card's buttons sit in, for the Canvas and the
  * Document card alike (inner#1602). 270px is the card's inner width at the
  * narrowest Agent column, so the row fills the card there and stops growing
- * as the column widens (inner#1372); its buttons share it equally. On the
- * Document card the row wraps whole buttons onto a second line when a
- * language's words do not fit side by side (inner#1646). Text led in before
- * the buttons (the Canvas card's Run total, inner#2193) sits beside them when
- * the row has room and on its own line above them when it does not; the
- * buttons stay together.
+ * as the column widens (inner#1372). Without lead text its buttons share it
+ * equally; on the Document card the row wraps whole buttons onto a second
+ * line when a language's words do not fit side by side (inner#1646). Text led
+ * in before the buttons (the Canvas card's Run total, inner#2193) sits at the
+ * left with the buttons at the right, both as wide as the wider label, and
+ * takes a line of its own above them when the row has no room; the buttons
+ * keep one size however long the text is.
  * @param props - The buttons.
  * @param props.children - One or more {@link ProposalAction}s.
  * @param props.wrap - Whether whole buttons wrap rather than squeeze.
  * @param props.lead - Text before the buttons.
+ * @param ref - The row, which a menu a button opens is placed against.
  * @returns The row.
  * @throws {never} Never.
  */
-export function ProposalActions({ children, wrap = false, lead }: { children: React.ReactNode; wrap?: boolean; lead?: React.ReactNode }): React.JSX.Element {
+export const ProposalActions = React.forwardRef<HTMLDivElement, { children: React.ReactNode; wrap?: boolean; lead?: React.ReactNode }>(function ProposalActions(
+  { children, wrap = false, lead },
+  ref,
+): React.JSX.Element {
   if (lead === undefined || lead === null) {
-    return <div data-testid='proposal-actions' className={cn('flex w-full max-w-[270px] gap-2 self-center', wrap && 'flex-wrap *:min-w-max')}>{children}</div>;
+    return <div ref={ref} data-testid='proposal-actions' className={cn('flex w-full max-w-[270px] gap-2 self-center', wrap && 'flex-wrap *:min-w-max')}>{children}</div>;
   }
   return (
-    <div data-testid='proposal-actions' className='flex w-full max-w-[270px] flex-wrap items-center gap-2 self-center'>
-      {lead}
-      <div className='flex min-w-max flex-1 gap-2'>{children}</div>
+    <div ref={ref} data-testid='proposal-actions' className='flex w-full max-w-[270px] flex-wrap items-center justify-end gap-2 self-center'>
+      <div className='mr-auto'>{lead}</div>
+      <div className='grid grid-cols-2 gap-2'>{children}</div>
     </div>
   );
-}
+});
 
 /**
  * One land button on a proposal card.
