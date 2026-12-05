@@ -23,7 +23,6 @@ export interface StripNoteTabProps {
   portal?: boolean;
   tipTestId?: string;
   onPick: () => void;
-  onPointerDown?: (event: React.PointerEvent) => void;
 }
 
 /**
@@ -43,7 +42,6 @@ export function StripNoteTab(props: StripNoteTabProps): React.JSX.Element {
           data-testid={props.testId}
           aria-label={props.label}
           aria-pressed={props.selected}
-          onPointerDown={props.onPointerDown}
           onClick={props.onPick}
           className='absolute top-0 flex h-3 w-6 -translate-x-1/2 justify-center'
           style={{ left: props.left }}
