@@ -38,7 +38,8 @@ export type MediaAnnotationDraftEvent =
   /** The playhead came to rest on another frame. */
   | { type: 'follow'; time: number | null; frame: number | null }
   | { type: 'type'; media: string; time: number | null; text: string }
-  | { type: 'send' }
+  /** Send what is written, on the frame on screen now. */
+  | { type: 'send'; time: number | null; frame: number | null }
   | { type: 'written' }
   | { type: 'write_failed'; reason: string }
   | { type: 'cancel'; confirmed: boolean }
@@ -168,12 +169,14 @@ export function transitionMediaAnnotationDraft(state: MediaAnnotationDraftState,
           return { state: { ...state, anchor: { ...state.anchor, time: pointAt(event.time) }, timeFromPlayhead: true }, effects: [] };
         case 'type':
           return { state: { ...state, text: event.text }, effects: [] };
-        case 'send':
+        case 'send': {
           if (state.text.trim() === '') return stay;
+          const anchor = onScreen(state.anchor, state.timeFromPlayhead, event.time, event.frame);
           return {
-            state: { ...state, status: 'sending' },
-            effects: [{ type: 'write', anchor: { media: state.media, ...state.anchor }, text: state.text }],
+            state: { ...state, status: 'sending', anchor },
+            effects: [{ type: 'write', anchor: { media: state.media, ...anchor }, text: state.text }],
           };
+        }
         case 'cancel':
           if (state.text.trim() === '' || event.confirmed) return IDLE;
           return { state, effects: [{ type: 'confirm_discard' }] };

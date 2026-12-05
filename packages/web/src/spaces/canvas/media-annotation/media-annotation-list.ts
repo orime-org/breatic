@@ -129,15 +129,15 @@ export function frameSeek(seconds: number, grid: BrowserFrameGrid, step: -1 | 0 
 }
 
 /**
- * Where selecting an annotation puts the playhead (inner#2222 DD §7.2): a range's start, the middle of
- * the frame a point note's pin or drawing is on, a point's time, or nowhere for a whole-media note.
+ * Where selecting an annotation puts the playhead (inner#2222 DD §7.2): the middle of the frame its pin or drawing
+ * is on, so they lie over the picture they were made on; otherwise its time, a range's start; nowhere for a
+ * whole-media note.
  * @param anchor - The annotation's anchor.
  * @param grid - The selected version's grid, null before it is known or on audio.
  * @returns The seconds to seek, or undefined.
  * @throws {never} Never.
  */
 export function selectionSeek(anchor: MediaAnnotationAnchor, grid: BrowserFrameGrid | null): number | undefined {
-  if (anchor.time !== null && anchor.time.end > anchor.time.start) return anchor.time.start;
   if (anchor.frame !== null && grid !== null) return frameSeek(anchor.frame, grid, 0);
   return anchor.time?.start;
 }

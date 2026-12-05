@@ -163,8 +163,13 @@ describe('formatAnnotationTime', () => {
 describe('selectionSeek', () => {
   const at = (anchor: Partial<MediaAnnotationAnchor>): MediaAnnotationAnchor => ({ media: V1, time: null, frame: null, pin: null, marks: [], ...anchor });
 
-  it('goes to the start of a range, whatever frame its pin is on', () => {
-    expect(selectionSeek(at({ time: { start: 2, end: 5 }, frame: 5, pin: { x: 0, y: 0 } }), NTSC)).toBe(2);
+  it('goes to the start of a range with nothing on the picture', () => {
+    expect(selectionSeek(at({ time: { start: 2, end: 5 } }), NTSC)).toBe(2);
+  });
+
+  it('goes to the frame a range note\'s pin or drawing is on, which is where it was made', () => {
+    const frame = 120 * 1001 / 30000;
+    expect(selectionSeek(at({ time: { start: 2, end: 5 }, frame, pin: { x: 0, y: 0 } }), NTSC)).toBeCloseTo(120.5 * 1001 / 30000, 12);
   });
 
   it('goes to the middle of the frame a point note is drawn on', () => {

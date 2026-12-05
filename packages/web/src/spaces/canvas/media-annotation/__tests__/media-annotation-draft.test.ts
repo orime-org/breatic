@@ -37,6 +37,7 @@ const start: MediaAnnotationDraftEvent = { type: 'start', media: MEDIA, time: 3.
 const range: MediaAnnotationDraftEvent = { type: 'set_range', media: MEDIA, start: 12, end: 16.5 };
 const click: MediaAnnotationDraftEvent = { type: 'click_frame', media: MEDIA, time: 3.2, frame: 3.2, point: { x: 0.5, y: 0.25 } };
 const draw: MediaAnnotationDraftEvent = { type: 'draw', media: MEDIA, time: 3.2, frame: 3.2, marks: [RECT] };
+const send: MediaAnnotationDraftEvent = { type: 'send', time: 3.2, frame: null };
 
 /**
  * One step.
@@ -80,7 +81,7 @@ describe('transitionMediaAnnotationDraft: idle', () => {
     { type: 'clear_time' },
     { type: 'restore_time', time: 1 },
     { type: 'follow', time: 1, frame: 1 },
-    { type: 'send' },
+    send,
     { type: 'written' },
     { type: 'write_failed', reason: 'full' },
     { type: 'cancel', confirmed: false },
@@ -148,14 +149,28 @@ describe('transitionMediaAnnotationDraft: writing', () => {
   });
 
   it('sends the anchor with the picture it was written on', () => {
-    expect(step(writing('Too slow'), { type: 'send' })).toEqual({
+    expect(step(writing('Too slow'), send)).toEqual({
       state: SENDING,
       effects: [{ type: 'write', anchor: { media: MEDIA, ...POINT }, text: 'Too slow' }],
     });
   });
 
+  it('sends on the frame on screen when it is sent, which playback may have moved', () => {
+    const held = writing('a', { frame: 3.2, pin: { x: 0, y: 0 } });
+    const { state, effects } = step(held, { type: 'send', time: 8, frame: 7.98 });
+    const anchor = { time: { start: 8, end: 8 }, frame: 7.98, pin: { x: 0, y: 0 }, marks: [] };
+    expect(state).toEqual({ ...held, status: 'sending', anchor });
+    expect(effects).toEqual([{ type: 'write', anchor: { media: MEDIA, ...anchor }, text: 'a' }]);
+  });
+
+  it('keeps a range where it is when sending', () => {
+    const ranged = writing('a', { time: { start: 1, end: 2 }, frame: 1, pin: { x: 0, y: 0 } }, false);
+    expect(step(ranged, { type: 'send', time: 8, frame: 7.98 }).state)
+      .toEqual({ ...ranged, status: 'sending', anchor: { time: { start: 1, end: 2 }, frame: 7.98, pin: { x: 0, y: 0 }, marks: [] } });
+  });
+
   it('does not send blank text', () => {
-    expect(step(writing('  '), { type: 'send' })).toEqual({ state: writing('  '), effects: [] });
+    expect(step(writing('  '), send)).toEqual({ state: writing('  '), effects: [] });
   });
 
   it('closes an empty draft and asks before throwing text away', () => {
@@ -189,7 +204,7 @@ describe('transitionMediaAnnotationDraft: sending', () => {
     expect(step(SENDING, { type: 'drop' })).toEqual({ state: IDLE, effects: [] });
   });
 
-  it.each([start, range, click, draw, { type: 'clear_time' }, { type: 'type', media: MEDIA, time: 1, text: 'x' }, { type: 'send' }, { type: 'cancel', confirmed: true }] as MediaAnnotationDraftEvent[])(
+  it.each([start, range, click, draw, { type: 'clear_time' }, { type: 'type', media: MEDIA, time: 1, text: 'x' }, send, { type: 'cancel', confirmed: true }] as MediaAnnotationDraftEvent[])(
     'waits for the result on $type',
     (event) => {
       expect(step(SENDING, event)).toEqual({ state: SENDING, effects: [] });
