@@ -310,11 +310,11 @@ export function MediaPlayer({
   const p = useMediaPlayer(ref, duration, start, ownsVideo ? binding : undefined);
   // A presented video is read and moved through its owned element; the native ref is the original's.
   React.useImperativeHandle(handleRef, () => ({
+    // Nothing bound yet: the place still waiting to be handed over for this file is where this player stands.
     read: () => {
       const el = binding?.element ?? ref.current;
       if (el) return { time: el.currentTime, playing: !el.paused, muted: el.muted, volume: el.volume };
-      // Nothing is bound yet: the place still waiting to be handed over is where this player stands.
-      const pending = handoff.current;
+      const pending = handoff.current?.src === src ? handoff.current : null;
       return pending ? { time: pending.time, playing: pending.playing, muted: pending.muted, volume: pending.volume } : { time: 0, playing: false, muted: false, volume: 1 };
     },
     pause: () => {
@@ -332,7 +332,7 @@ export function MediaPlayer({
       const el = ref.current;
       if (el) writePlayerState(el, state);
     },
-  }), [binding]);
+  }), [binding, src]);
   const unavailable = ownsVideo && binding === null;
   // Chromium keeps at most 16 live WebGL contexts per page, so an unused transparent node shows its cover instead of one,
   // and a player whose renderer the page pool releases rests (on its cover, or the loading placeholder) until the user

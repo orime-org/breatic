@@ -164,6 +164,14 @@ describe('canonical owned video in the existing player', () => {
     expect(handle.current!.read()).toEqual(start);
   });
 
+  it('reads nothing from a place handed over for another file', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    const view = render(<MediaPlayer ref={handle} modality='video' src={source.canonicalURL} videoSource={source} start={{ time: 6, playing: true, muted: true, volume: 0.3 }} />);
+    const other = alphaSource('https://assets.example.test/other.webm', 'b'.repeat(64), 'c'.repeat(64));
+    view.rerender(<MediaPlayer ref={handle} modality='video' src={other.canonicalURL} videoSource={other} />);
+    expect(handle.current!.read()).toEqual({ time: 0, playing: false, muted: false, volume: 1 });
+  });
+
   // With nothing selected the original plays for display only (frames-split §7.8 detached × Attach): no renderer is made.
   it('plays the original for display while no version is selected, without a presentation renderer', () => {
     const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={null} />);
