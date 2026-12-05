@@ -18,8 +18,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
 
 const GRID = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
-const FRAME = 120 * 1001 / 30000;
-const SRC = 'https://assets.example.test/clip.mp4';
+const { FRAME, SRC } = vi.hoisted(() => ({ FRAME: 120 * 1001 / 30000, SRC: 'https://assets.example.test/clip.mp4' }));
 
 const stub = vi.hoisted(() => ({
   handle: null as unknown as { read: ReturnType<typeof vi.fn>; apply: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; media: () => null },
@@ -30,17 +29,19 @@ vi.mock('@web/data/yjs/manager', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@web/data/yjs/manager')>()),
   getDoc: () => new Y.Doc(),
 }));
-vi.mock('@web/spaces/canvas/media-annotation/media-annotation-store', () => ({ useMediaAnnotationStore: () => ({}) }));
-vi.mock('@web/spaces/document/use-threads', () => ({
-  useThreads: () => [{
-    id: 't1', resolved: false, createdAt: new Date(0), updatedAt: new Date(0), deletedAt: undefined, reactions: [],
-    metadata: { mediaAnchor: { media: SRC, time: { start: 2, end: 2 }, frame: FRAME, pin: { x: 0.5, y: 0.5 }, marks: [] } },
-    comments: [{ id: 'c1', userId: 'u1', createdAt: new Date(0), updatedAt: new Date(0), reactions: [], metadata: {}, body: [{ type: 'paragraph', content: 'logo is late' }] }],
-  }],
-}));
-vi.mock('@web/spaces/canvas/video-presentation/use-resolved-video-presentation', () => ({
-  useResolvedVideoPresentation: () => ({ source: { presentation: { display: GRID } }, failure: null, query: { data: undefined } }),
-}));
+// One store for every render, as the real hook memoizes it.
+const STORE = vi.hoisted(() => ({}));
+vi.mock('@web/spaces/canvas/media-annotation/media-annotation-store', () => ({ useMediaAnnotationStore: () => STORE }));
+// One array for every render, as the real hook keeps while nothing changes.
+const THREADS = vi.hoisted(() => [{
+  id: 't1', resolved: false, createdAt: new Date(0), updatedAt: new Date(0), deletedAt: undefined, reactions: [],
+  metadata: { mediaAnchor: { media: SRC, time: { start: 2, end: 2 }, frame: FRAME, pin: { x: 0.5, y: 0.5 }, marks: [] } },
+  comments: [{ id: 'c1', userId: 'u1', createdAt: new Date(0), updatedAt: new Date(0), reactions: [], metadata: {}, body: [{ type: 'paragraph', content: 'logo is late' }] }],
+}]);
+vi.mock('@web/spaces/document/use-threads', () => ({ useThreads: () => THREADS }));
+// One result for every render, as the query keeps it while nothing changes.
+const PRESENTATION = vi.hoisted(() => ({ source: { presentation: { display: { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 } } }, failure: null, query: { data: undefined } }));
+vi.mock('@web/spaces/canvas/video-presentation/use-resolved-video-presentation', () => ({ useResolvedVideoPresentation: () => PRESENTATION }));
 vi.mock('@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer', async () => {
   const ReactModule = await import('react');
   return {
@@ -70,3 +71,15 @@ describe('MediaAnnotationDialog before its picture is bound', () => {
   });
 });
 
+// DD 7.1 writing: the strip shows the point being written, which I fixes where the playhead was.
+describe('MediaAnnotationDialog writing a point', () => {
+  it('draws the point set with I on the strip', () => {
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), apply: vi.fn(), pause: vi.fn(), media: () => null };
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={node} myRole='editor' viewerId='u1' readOnly={false} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
+    expect(screen.queryByTestId('media-annotation-draft-mark')).toBeNull();
+    fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });
+    const mark = screen.getByTestId('media-annotation-draft-mark');
+    expect(screen.getByTestId('video-playback-track')).toContainElement(mark);
+    expect(mark.style.left).toBe('0%');
+  });
+});

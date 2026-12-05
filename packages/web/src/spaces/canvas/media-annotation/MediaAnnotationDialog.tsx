@@ -324,6 +324,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
 
   // The playback strip's marks: a point, or a range, for every timed thread.
   const draftRange = draft.status !== 'idle' && draft.anchor.time !== null && draft.anchor.time.end > draft.anchor.time.start ? draft.anchor.time : undefined;
+  const draftPoint = draft.status !== 'idle' && draft.anchor.time !== null && draft.anchor.time.end === draft.anchor.time.start ? draft.anchor.time.start : undefined;
   const onDragRange = React.useCallback((range: { start: number; end: number }): void => {
     if (content !== undefined && canWrite) write({ type: 'set_range', media: content, start: range.start, end: range.end });
   }, [content, canWrite, write]);
@@ -495,7 +496,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   rangeStep={nudgeStep(kind === 'video' ? 'video' : 'audio', fps)}
                   marks={<TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='tabs' />}
                 >
-                  <TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='shapes' />
+                  <TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='shapes' pending={draftPoint} />
                 </PlaybackStrip>
               </div>
             ) : null}
@@ -550,6 +551,25 @@ interface TimeMarksProps {
   onSelect: (threadId: string) => void;
   /** The shapes drawn on the track, or the tabs drawn in the row above it. */
   part: 'shapes' | 'tabs';
+  /** The point being written, in seconds; drawn on the track as a selected point (DD §7.1 writing). */
+  pending?: number;
+}
+
+/**
+ * How a note's time looks on the track.
+ * @param point - Whether it is a point.
+ * @param selected - Whether it is selected, or being written.
+ * @param resolved - Whether it is resolved.
+ * @returns Its classes.
+ * @throws {never} Never.
+ */
+function shapeClass(point: boolean, selected: boolean, resolved: boolean): string {
+  return cn(
+    'pointer-events-none absolute inset-y-0 border-comment-outline',
+    point ? 'w-1.5 -translate-x-1/2 border-x bg-comment-mark-active' : 'border-x bg-comment-mark',
+    selected && 'border-active-border bg-comment-mark-active',
+    resolved && 'opacity-50',
+  );
 }
 
 /**
@@ -559,20 +579,18 @@ interface TimeMarksProps {
  * @param props - The threads, the strip's length and which part to draw.
  * @returns The shapes or the tabs.
  */
-const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, selectedId, onSelect, part }: TimeMarksProps): React.JSX.Element {
+const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, selectedId, onSelect, part, pending }: TimeMarksProps): React.JSX.Element {
   return <>
+    {part === 'shapes' && pending !== undefined && duration > 0
+      ? <span data-testid='media-annotation-draft-mark' className={shapeClass(true, true, false)} style={{ left: `${(pending / duration) * 100}%` }} />
+      : null}
     {listed.flatMap((item) => {
       const time = item.anchor.time;
       if (time === null || duration <= 0) return [];
       const left = `${(time.start / duration) * 100}%`;
       if (part === 'shapes') {
         const point = time.start === time.end;
-        const shape = cn(
-          'pointer-events-none absolute inset-y-0 border-comment-outline',
-          point ? 'w-1.5 -translate-x-1/2 border-x bg-comment-mark-active' : 'border-x bg-comment-mark',
-          item.id === selectedId && 'border-active-border bg-comment-mark-active',
-          item.thread.resolved && 'opacity-50',
-        );
+        const shape = shapeClass(point, item.id === selectedId, item.thread.resolved);
         return [<span key={item.id} className={shape} style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }} />];
       }
       const named = `${labels.get(item.id) ?? ''} ${timeLabel(time) ?? ''}`;
