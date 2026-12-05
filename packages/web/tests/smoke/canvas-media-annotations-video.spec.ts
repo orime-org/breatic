@@ -192,6 +192,15 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await tab.click();
     await expect(cut).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTestId('media-annotation-card')).toBeVisible();
+    // Selected, the mark keeps the note colour and gains a whole outline, all of it inside the strip, which clips; the
+    // note made at 0:00 keeps its whole mark inside the strip's left edge.
+    const mark = tab.locator('span');
+    await expect(mark).toHaveCSS('outline-style', 'solid');
+    const trackBox = (await track.boundingBox())!;
+    expect((await mark.boundingBox())!.y - 1).toBeGreaterThanOrEqual(trackBox.y);
+    const logo = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'logo is late' });
+    const logoId = (await logo.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
+    expect((await track.getByTestId(`media-annotation-mark-${logoId}`).locator('span').boundingBox())!.x).toBeGreaterThanOrEqual(trackBox.x);
     await write.click();
 
     // An arrow on the range slider moves only the range.
