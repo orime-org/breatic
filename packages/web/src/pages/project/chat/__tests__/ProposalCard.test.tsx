@@ -208,8 +208,7 @@ describe('what the card says before it is pressed', () => {
   });
 
   it('tells the user where the prompt the agent wrote is found', () => {
-    // The prompt lives in the generation panel, and a user new to the canvas
-    // does not know a right-click opens it (#289).
+    // The prompt shows in the node's generation panel (#289).
     listModels.mockResolvedValue(CATALOG);
     renderCard();
 
