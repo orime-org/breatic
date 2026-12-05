@@ -159,7 +159,8 @@ test('writes a note on a sound over a range dragged along its strip', async () =
   await node.getByTestId('play-toggle').click();
   await expect.poll(() => nodeAudio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(false);
   await openAnnotations(nodeId);
-  await expect.poll(() => nodeAudio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
+  // Stopped by the dialog, not by reaching its end (the tone lasts 2 seconds).
+  await expect.poll(() => nodeAudio.evaluate((el: HTMLAudioElement) => el.paused && !el.ended)).toBe(true);
 
   const track = page.getByTestId('video-playback-track');
   const box = await track.boundingBox();
