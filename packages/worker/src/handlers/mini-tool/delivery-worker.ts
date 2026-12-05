@@ -80,8 +80,6 @@ export async function deliverMiniToolOutput(
   const output = record.outputs.find((slot) => slot.outputIndex === outputIndex);
   if (output?.result?.status !== "registered") throw new Error("Delivery requires an original registered output");
   const media = output.result;
-  const credits = task.billedCredits === null || task.billedCredits === undefined ? undefined
-    : outputSharesOf(record, task.billedCredits).get(outputIndex);
   let stage = "history";
   const observed: { landed: boolean | null } = { landed: null };
   const ctx = { taskId: task.id, deliveryVersion: delivery?.version, outputIndex, projectId: execution.projectId, spaceId: execution.spaceId };
@@ -89,7 +87,7 @@ export async function deliverMiniToolOutput(
     await recordGenerationForNodes(streamRedis, canvasSpaceDocName(execution.projectId, execution.spaceId), {
       taskId: task.id, projectId: execution.projectId, userId: task.userId, taskType: task.taskType,
       metadata: generationMetadata({
-        reportedModel: undefined, jobModel: execution.model, credits,
+        reportedModel: undefined, jobModel: execution.model, credits: undefined,
         durationMs: task.durationMs ?? undefined, toolId: execution.tool,
         params: { tool: execution.tool, draft: execution.draft, analysis_refs: execution.analysisRefs, outputs: execution.outputs },
       }),

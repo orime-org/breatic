@@ -49,13 +49,12 @@ describe("a planned run's history rows", () => {
   it("split what the run was charged across its outputs", async () => {
     const context = contextOf(1, 3);
     for (const index of [0, 1, 2]) await deliverMiniToolOutput(context, index, {} as never);
-    const credits = h.record.mock.calls.map(([, , run]) => (run as { metadata: { credits?: number } }).metadata.credits);
-    expect(credits).toEqual([0.34, 0.33, 0.33]);
+    expect(h.credits.mock.calls).toEqual([["t1", 0.34, undefined, "node-0"], ["t1", 0.33, undefined, "node-1"], ["t1", 0.33, undefined, "node-2"]]);
   });
 
   it("give a run with one output all it was charged", async () => {
     await deliverMiniToolOutput(contextOf(2.5, 1), 0, {} as never);
-    expect((h.record.mock.calls[0]?.[2] as { metadata: { credits?: number } }).metadata.credits).toBe(2.5);
+    expect(h.credits).toHaveBeenCalledExactlyOnceWith("t1", 2.5, undefined, "node-0");
   });
 
   // inner#2082: the run can be charged between the read this delivery started from and the row it inserts; the
