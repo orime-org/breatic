@@ -5,7 +5,7 @@ license: LicenseRef-Breatic-Source-Available-2.0
 metadata:
   kind: flow
   asks: "make an ad for my product; a commercial; a promo video for my brand; a launch video"
-  templates: "storyboard-sheet-9, product-hero-still, product-ad-15s, product-commercial-shotlist, launch-story-3-beat, brand-origin-film, promo-film-assembled, underscore-bgm, voice-line"
+  templates: "product-hero-still, product-ad-15s, product-commercial-shotlist, launch-story-3-beat, brand-origin-film, promo-film-assembled, underscore-bgm, voice-line"
 ---
 
 # Ad film
@@ -17,7 +17,7 @@ Start at the first stage whose result the user has not brought. Stages they say 
 ## Stages
 
 1. **The brief and the script.** The product, who it is for, where it plays and how long it runs, written into a short script: the hook, the selling point shown, the call to action, written in the reply for the user to confirm; it goes on the canvas as a written text node with the first nodes that use it. Checkpoint: the user confirms the script.
-2. **The storyboard.** The script broken into shots with the script-to-storyboard skill, and drawn with `storyboard-sheet-9` when the ad has a person in it. Checkpoint: the user confirms the storyboard.
+2. **The storyboard.** The script broken into a timed shot list with the script-to-storyboard skill, in the parts and length of the film's template. Checkpoint: the user confirms the storyboard.
 3. **The hero picture.** Made from the user's photo with `product-hero-still`. Checkpoint: the user picks the hero picture.
 4. **The film.** Built on the confirmed script, storyboard and hero picture, with the template that fits the ad's shape: `product-ad-15s` for a vertical 15-second ad, `product-commercial-shotlist` for a premium product film, `launch-story-3-beat` for a problem-and-reveal story, `brand-origin-film` for a brand story, `promo-film-assembled` for a 60-second film made to one score.
 5. **Music and voice.** `underscore-bgm` for music under a film that has none of its own, and `voice-line` for a voice-over the film does not already speak.

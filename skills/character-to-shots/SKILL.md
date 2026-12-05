@@ -5,7 +5,7 @@ license: LicenseRef-Breatic-Source-Available-2.0
 metadata:
   kind: flow
   asks: "design this character and give me some shots of them; make a character and put them in a few scenes; turn my character into a short sequence"
-  templates: "character-design-from-text, character-bible, costume-sheet, expression-sheet, storyboard-sheet-9, identity-locked-sequence, character-showcase-orbit, single-view-refs-scene"
+  templates: "character-design-from-text, character-bible, costume-sheet, expression-sheet, identity-locked-sequence, character-showcase-orbit, single-view-refs-scene"
 ---
 
 # Character to shots
@@ -16,8 +16,8 @@ Start at the first stage whose result the user has not brought. Stages they say 
 
 ## Stages
 
-1. **The character sheet.** With only a description, the look is settled first, then the sheet is made with `character-design-from-text`; from a picture of the user's, with `character-bible`. `costume-sheet` and `expression-sheet` are for shots that need the outfit or the face in more detail. Checkpoint: the user confirms the sheet; every later stage is built on it.
-2. **The shots planned.** The five or six shots, written as a shot list with the script-to-storyboard skill, and drawn with `storyboard-sheet-9` when the user wants to see them first. Checkpoint: the user confirms the shot list.
+1. **The character sheet.** With only a description, the look is settled first. From a picture, the user's own or the one they pick while the look is settled, the sheet is made with `character-bible`; from a look settled in words alone, with `character-design-from-text`. `costume-sheet` and `expression-sheet` are for shots that need the outfit or the face in more detail. Checkpoint: the user confirms the sheet; every later stage is built on it.
+2. **The shots planned.** The five or six shots, written as a shot list with the script-to-storyboard skill, in the lengths and shots per video of the next stage's templates. Checkpoint: the user confirms the shot list.
 3. **The shots made.** `identity-locked-sequence` for continuous shots of the character, `character-showcase-orbit` for a turn around them, built on the confirmed sheet; `single-view-refs-scene` when the user skipped the sheet and has one photo of them.
 
 ## Picking up
