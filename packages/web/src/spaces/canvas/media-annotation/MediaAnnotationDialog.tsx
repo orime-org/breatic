@@ -556,7 +556,16 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
       if (time === null || duration <= 0) return [];
       const left = `${(time.start / duration) * 100}%`;
       const point = time.start === time.end;
+      const shape = cn(
+        'pointer-events-none absolute inset-y-0 border-comment-outline',
+        point ? 'w-1.5 -translate-x-1/2 border-x bg-comment-mark-active' : 'border-x bg-comment-mark',
+        item.id === selectedId && 'border-active-border bg-comment-mark-active',
+        item.thread.resolved && 'opacity-50',
+      );
+      // The mark only shows; its note is picked from a small tab at the top over its start, and the rest of the strip
+      // stays for moving the playhead and dragging a range (as the Motion seek bar's markers sit above its track).
       return [
+        <span key={`${item.id}-shape`} className={shape} style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }} />,
         <Button
           key={item.id}
           type='button'
@@ -567,13 +576,8 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
           aria-pressed={item.id === selectedId}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={() => onSelect(item.id)}
-          className={cn(
-            'absolute inset-y-0 border-comment-outline',
-            point ? 'w-1.5 -translate-x-1/2 border-x bg-comment-mark-active' : 'border-x bg-comment-mark',
-            item.id === selectedId && 'border-active-border bg-comment-mark-active',
-            item.thread.resolved && 'opacity-50',
-          )}
-          style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }}
+          className='absolute top-0 h-3 w-6 -translate-x-1/2'
+          style={{ left }}
         />,
       ];
     })}
