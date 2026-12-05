@@ -11,8 +11,11 @@ describe('pauseNodePlayback', () => {
     const audio = document.createElement('audio');
     const video = document.createElement('video');
     node.append(audio, video);
-    const pauseAudio = vi.spyOn(audio, 'pause').mockImplementation(() => undefined);
-    const pauseVideo = vi.spyOn(video, 'pause').mockImplementation(() => undefined);
+    // An own stub: a spy on the element would land on the shared prototype and count other files' calls.
+    const pauseAudio = vi.fn();
+    audio.pause = pauseAudio;
+    const pauseVideo = vi.fn();
+    video.pause = pauseVideo;
     const binding = { pause: vi.fn() };
     pauseNodePlayback(node, binding);
     expect(binding.pause).toHaveBeenCalledOnce();

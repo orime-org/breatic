@@ -38,7 +38,9 @@ describe('useSeekSelectionOnBind', () => {
 describe('routeBeforeBind', () => {
   it('moves and pauses the element when there is one', () => {
     const element = document.createElement('video');
-    const pause = vi.spyOn(element, 'pause').mockImplementation(() => undefined);
+    // An own stub: a spy on the element would land on the shared prototype and count other files' calls.
+    const pause = vi.fn();
+    element.pause = pause;
     const plainSeek = vi.fn();
     const player = { read: vi.fn(), apply: vi.fn(), pause: vi.fn() };
     const route = routeBeforeBind(element, plainSeek, player);
