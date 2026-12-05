@@ -395,6 +395,18 @@ async function refused(taskId: string, refusal: AdmissionRefusal, failures: unkn
 }
 
 /**
+ * End a run step on our own failure, once its admission is this caller's to finish: it fails with `internal` on its
+ * node and holds nothing.
+ * @param taskId - The step.
+ * @param err - What failed.
+ * @returns The refusal, carrying the error for the caller to log.
+ * @throws {Error} When ending the step fails.
+ */
+export function refusedAfterError(taskId: string, err: unknown): Promise<AdmissionOutcome> {
+  return refused(taskId, { reason: "internal", error: err instanceof Error ? err : new Error(String(err)), cause: err }, []);
+}
+
+/**
  * Admit a proposal card's run step whose task row and node row exist: pass the gates, then, in one transaction under
  * the user's lock and the task row's lock, hold its estimate, pass the storage gate, write what it runs with, clear
  * what it waits on and start its node rows' budget from now; then queue its job. A refusal is decided in that same
@@ -456,17 +468,18 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   if (decided !== "admitted") return refused(taskId, decided, []);
   const admitted = judged as Admitted;
   const failures: unknown[] = [];
-  const places = await nodeTaskRepo.listPlacesForTask(taskId);
-  const nodeIds = places.flatMap((place) => (place.nodeId === null ? [] : [place.nodeId]));
+  let places: Awaited<ReturnType<typeof nodeTaskRepo.listPlacesForTask>>;
   let jobId: string | undefined;
   try {
+    places = await nodeTaskRepo.listPlacesForTask(taskId);
+    const nodeIds = places.flatMap((place) => (place.nodeId === null ? [] : [place.nodeId]));
     jobId = await enqueue({
       taskId, userId: task.userId, projectId, spaceId: task.spaceId, taskType: task.taskType, model: task.model ?? undefined,
       params: admitted.runParams, source: task.source, targetNodeIds: nodeIds, mode: task.mode,
     }, consent.success ? consent.data : undefined);
   } catch (err) {
-    // Queueing failed after the hold: the step ends as a request that could not be queued ends.
-    return refused(taskId, { reason: "internal", error: err instanceof Error ? err : new Error(String(err)), cause: err }, failures);
+    // Admitted and committed, but not queued: the step ends as a request that could not be queued ends.
+    return refusedAfterError(taskId, err);
   }
   await recordJobId(taskId, jobId, failures);
   for (const place of places) {

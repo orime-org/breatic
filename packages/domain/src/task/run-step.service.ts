@@ -35,7 +35,7 @@ import * as nodeTaskRepo from "@domain/node-task/node-task.repo.js";
 import * as nodeTaskService from "@domain/node-task/node-task.service.js";
 import { failTask } from "@domain/task/running-slot.service.js";
 import { publishCountsKeepingFailures } from "@domain/task/generation-rows.js";
-import { admitGenerationRun, type AdmissionRefusal } from "@domain/task/generation-admission.service.js";
+import { admitGenerationRun, refusedAfterError, type AdmissionRefusal } from "@domain/task/generation-admission.service.js";
 import { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
 import type { NodeTaskCounts, UpstreamEnd } from "@domain/node-task/node-task.repo.js";
 import type { StorageFull } from "@domain/asset/storage-full.js";
@@ -107,7 +107,8 @@ export async function startRun(input: { userId: string; accessVersion: number; r
   for (const step of run.steps) {
     if (fromNodeIdsOf(step.request.params).length > 0) continue;
     const taskId = taskOf.get(step.node_id) as string;
-    const admitted = await admitGenerationRun({ taskId, released: false });
+    // Only this run admits a step that waits on nothing, so a failure here is this run's to end.
+    const admitted = await admitGenerationRun({ taskId, released: false }).catch((err: unknown) => refusedAfterError(taskId, err));
     failures.push(...(admitted.failures ?? []));
     if (admitted.outcome === "refused") {
       refused.push({ taskId, refusal: admitted.refusal });
