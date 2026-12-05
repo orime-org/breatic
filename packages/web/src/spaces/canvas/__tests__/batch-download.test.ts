@@ -99,6 +99,8 @@ describe('file names', () => {
     expect(extensionForType('image/png')).toBe('.png');
     expect(extensionForType('video/mp4')).toBe('.mp4');
     expect(extensionForType('audio/mpeg')).toBe('.mp3');
+    // A model draws SVG (inner#2082).
+    expect(extensionForType('image/svg+xml')).toBe('.svg');
     expect(extensionForType('application/octet-stream')).toBe('');
     expect(extensionForType(null)).toBe('');
   });

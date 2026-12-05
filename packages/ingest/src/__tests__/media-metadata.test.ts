@@ -297,6 +297,11 @@ describe("whether a stored picture gets a preview", () => {
     expect(hasPreviewableFrame(report([{ ...still, codecName: "apng" }]))).toBe(false);
   });
 
+  // A GIF of ours animates on the canvas, and a preview of its first frame would show it still (inner#2082).
+  it("cuts none for a GIF", () => {
+    expect(hasPreviewableFrame(report([{ ...still, codecName: "gif" }]))).toBe(false);
+  });
+
   it("cuts none when nothing could be read", () => {
     expect(hasPreviewableFrame(report([]))).toBe(false);
   });
