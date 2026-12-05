@@ -18,6 +18,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useUserProfiles } from '@web/data/use-user-profiles';
 import { useTranslation } from '@web/i18n/use-translation';
 import { commentBodyText } from '@web/lib/comment-body-text';
+import { revealWithin } from '@web/lib/reveal-within';
 import { cn } from '@web/lib/utils';
 import type { DraftAnchor } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
 import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
@@ -138,20 +139,28 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
     return next;
   }), []);
   const draftTime = draft === null ? null : timeLabel(draft.anchor.time);
+  // A note selected anywhere (its pin, its mark, a send) is brought into the list with its card (DD §7.2).
+  const viewport = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const scroller = viewport.current;
+    if (selectedId === null || scroller === null) return;
+    const entry = [...scroller.querySelectorAll<HTMLElement>('[data-media-annotation-id]')].find((element) => element.dataset.mediaAnnotationId === selectedId);
+    if (entry !== undefined) revealWithin(scroller, entry);
+  }, [selectedId]);
   return (
     <aside data-testid='media-annotation-list' className='flex min-h-0 w-80 shrink-0 flex-col border-l border-border bg-card'>
       <div className='flex h-9 shrink-0 items-center gap-0.5 border-b border-border px-2'>
         <FilterButton testId='media-annotation-filter-open' on={hideResolved} label={t('canvas.mediaAnnotation.filterOpen')} count={openCount} onPress={() => onHideResolved(true)} />
         <FilterButton testId='media-annotation-filter-all' on={!hideResolved} label={t('canvas.mediaAnnotation.filterAll')} count={listed.length} onPress={() => onHideResolved(false)} />
       </div>
-      <ScrollArea className='min-h-0 flex-1'>
+      <ScrollArea className='min-h-0 flex-1' viewportRef={viewport}>
         {shown.length === 0 ? (
           <p className='p-6 text-center text-xs text-muted-foreground'>
             {t(hideResolved && listed.length > 0 ? 'canvas.mediaAnnotation.noneOpen' : 'canvas.mediaAnnotation.none')}
           </p>
         ) : (
           shown.map((item) => (
-            <React.Fragment key={item.id}>
+            <div key={item.id} data-media-annotation-id={item.id}>
               <Item
                 item={item}
                 label={labels.get(item.id) ?? ''}
@@ -176,7 +185,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                   />
                 </div>
               ) : null}
-            </React.Fragment>
+            </div>
           ))
         )}
       </ScrollArea>
