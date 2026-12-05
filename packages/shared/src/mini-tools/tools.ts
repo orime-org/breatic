@@ -818,7 +818,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
       key: "split",
       default: "vocals",
       options: [
-        { value: "vocals", label: "Vocals / Backing", ...VOCALS_SPLIT },
+        { value: "vocals", label: "Vocals / Instrumental", ...VOCALS_SPLIT },
         { value: "stems", label: "Speech / Effects / Music", ...STEMS_SPLIT },
       ],
     },

@@ -52,7 +52,7 @@ const split: ModelToolSpec = {
     key: "split",
     default: "vocals",
     options: [
-      { value: "vocals", label: "Vocals / Backing", ...TWO },
+      { value: "vocals", label: "Vocals / Instrumental", ...TWO },
       { value: "stems", label: "Speech / Effects / Music", ...THREE },
     ],
   },
