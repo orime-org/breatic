@@ -331,7 +331,9 @@ export const useCanvasStore = create<CanvasState>()(
         s.canUndo = canUndo;
         s.canRedo = canRedo;
       }),
-    reset: () =>
+    reset: () => {
+      // A placement still waiting is answered, as a replaced one is: the press waiting on it ends on its card.
+      const waiting = get().pendingProposalPlacement;
       set((s) => {
         s.selectedNodeIds = [];
         s.hoverNodeId = null;
@@ -346,6 +348,8 @@ export const useCanvasStore = create<CanvasState>()(
         s.canRedo = false;
         // `minimapVisible` / `snapToGrid` / the on-select switches / `zoom` are viewport preferences, not
         // session state — deliberately NOT reset here (see the interface doc).
-      }),
+      });
+      waiting?.settle('failed');
+    },
   })),
 );

@@ -92,3 +92,13 @@ describe('two presses, one after the other', () => {
     expect(useCanvasStore.getState().pendingProposalPlacement?.spaceId).toBeNull();
   });
 });
+
+describe('leaving the Project', () => {
+  it('answers a placement still waiting as failed, so its card is free again', () => {
+    const one = placement('c1');
+    useCanvasStore.getState().requestProposalPlacement(one);
+    useCanvasStore.getState().reset();
+    expect(one.settle).toHaveBeenCalledWith('failed');
+    expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+  });
+});

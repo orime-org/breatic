@@ -609,6 +609,22 @@ describe('Run', () => {
     expect(createRun).toHaveBeenCalledTimes(1);
   });
 
+  it('frees Run when the Project is left before the canvas took the group, so it can be pressed again on return', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBe('true');
+    // Leaving the Project resets its stores before any canvas took the placement.
+    act(() => {
+      useCanvasStore.getState().reset();
+      useSpaceOpenRequestStore.getState().dispatch({ type: 'reset' });
+    });
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').getAttribute('aria-busy')).not.toBe('true'));
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+    expect(createRun).not.toHaveBeenCalled();
+  });
+
   it('frees its buttons when the press is let go with no answer, as when the account changes', async () => {
     listModels.mockResolvedValue(CATALOG);
     runStepsFor.mockReturnValue(STEPS);
