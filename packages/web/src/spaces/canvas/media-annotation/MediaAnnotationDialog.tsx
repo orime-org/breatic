@@ -565,7 +565,9 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
     {listed.flatMap((item) => {
       const time = item.anchor.time;
       if (time === null || duration <= 0) return [];
-      const left = `${(time.start / duration) * 100}%`;
+      const share = `${(time.start / duration) * 100}%`;
+      // A 6px mark centred at either end of the strip stays inside it, which clips what overflows.
+      const left = `clamp(3px, ${share}, calc(100% - 3px))`;
       const point = time.start === time.end;
       const shape = cn(
         'pointer-events-none absolute inset-y-0 border-comment-outline',
@@ -577,7 +579,7 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
       // The shape only shows; its note is picked from the tab at the top over its start, and the rest of the strip stays
       // for moving the playhead and dragging a range. The strip clips what overflows it, so the tooltip renders outside.
       return [
-        <span key={`${item.id}-shape`} className={shape} style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }} />,
+        <span key={`${item.id}-shape`} className={shape} style={point ? { left } : { left: share, width: `${((time.end - time.start) / duration) * 100}%` }} />,
         <StripNoteTab
           key={item.id}
           testId={`media-annotation-mark-${item.id}`}

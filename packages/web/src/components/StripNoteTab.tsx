@@ -32,7 +32,7 @@ export interface StripNoteTabProps {
  * @param props - The note and where it sits.
  * @returns The tab.
  */
-export const StripNoteTab = React.memo(function StripNoteTab(props: StripNoteTabProps): React.JSX.Element {
+export function StripNoteTab(props: StripNoteTabProps): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -51,11 +51,11 @@ export const StripNoteTab = React.memo(function StripNoteTab(props: StripNoteTab
           <span className={cn(
             'h-2.5 w-1.5 rounded-sm',
             props.resolved ? 'bg-muted-foreground' : 'bg-comment-outline',
-            props.selected === true && 'outline outline-1 outline-offset-1 outline-active-border',
+            props.selected === true && 'outline outline-1 outline-offset-0 outline-active-border',
           )} />
         </Button>
       </TooltipTrigger>
       <TooltipContent portal={props.portal} data-testid={props.tipTestId} className='line-clamp-3 max-w-64'>{props.tip}</TooltipContent>
     </Tooltip>
   );
-});
+}

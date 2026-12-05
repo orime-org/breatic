@@ -40,6 +40,8 @@ describe('StripNoteTab', () => {
     tab({ selected: true });
     const mark = screen.getByTestId('tab').querySelector('span');
     expect(mark).toHaveClass('bg-comment-outline', 'outline-active-border');
+    // The tab sits on the strip's top edge, which clips: the outline hugs the mark so its top line stays inside.
+    expect(mark).toHaveClass('outline-offset-0');
     expect(screen.getByTestId('tab')).toHaveAttribute('aria-pressed', 'true');
   });
 
