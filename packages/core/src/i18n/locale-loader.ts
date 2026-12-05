@@ -106,17 +106,20 @@ export function loadLocales(localesDirs?: string | readonly string[]): void {
         const data = JSON.parse(readFileSync(resolve(dir, file), "utf-8")) as Record<string, unknown>;
         catalogs.set(locale, mergeCatalogs(catalogs.get(locale) ?? {}, data));
       }
-      // The template style words (inner#1817) sit in their own catalogs so the
-      // web entry stays small; here they join the same locales.
-      const styles = resolve(dir, "template-styles");
-      if (!existsSync(styles)) continue;
-      for (const file of readdirSync(styles)) {
-        if (!file.endsWith(".json")) continue;
-        const locale = basename(file, ".json");
-        const base = catalogs.get(locale);
-        if (base === undefined) continue;
-        const data = JSON.parse(readFileSync(resolve(styles, file), "utf-8")) as Record<string, unknown>;
-        catalogs.set(locale, mergeCatalogs(base, data));
+      // The template style words (inner#1817) and the Agent role templates
+      // (inner#2250) sit in their own catalogs so the web entry stays small;
+      // here they join the same locales.
+      for (const sub of ["template-styles", "agent-roles"]) {
+        const subDir = resolve(dir, sub);
+        if (!existsSync(subDir)) continue;
+        for (const file of readdirSync(subDir)) {
+          if (!file.endsWith(".json")) continue;
+          const locale = basename(file, ".json");
+          const base = catalogs.get(locale);
+          if (base === undefined) continue;
+          const data = JSON.parse(readFileSync(resolve(subDir, file), "utf-8")) as Record<string, unknown>;
+          catalogs.set(locale, mergeCatalogs(base, data));
+        }
       }
     } catch {
       // locales dir may not exist in test environments

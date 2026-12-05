@@ -16,7 +16,7 @@
  */
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
-import { startNewConversation } from '../helpers/conversation';
+import { startNewConversation, waitForTurnEnd } from '../helpers/conversation';
 
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace, DOCUMENT_EDITOR } from '../helpers/space';
@@ -25,16 +25,14 @@ let page: Page;
 const spaces: string[] = [];
 
 /**
- * Which tools the newest stored conversation used.
+ * Which tools the Agent on screen used.
  * @param p - The signed-in page.
  * @returns Each tool name, in the order the turn used them.
  */
 async function toolsUsed(p: Page): Promise<string[]> {
   return p.evaluate(async () => {
-    const list = await (
-      await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })
-    ).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (
       await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })
     ).json();
@@ -60,7 +58,7 @@ async function ask(p: Page, question: string): Promise<ReturnType<Page['getByTes
   await composer.fill(question);
   await composer.press('Enter');
   await expect(p.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(p.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(p, 200_000);
   return p.getByTestId('message-bubble').last();
 }
 

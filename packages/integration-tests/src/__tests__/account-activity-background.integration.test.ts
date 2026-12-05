@@ -38,7 +38,7 @@ afterAll(async () => { await sql?.end({ timeout: 1 }); });
 describe("delayed internal work does not create user return activity (inner#1893 P21)", () => {
   it("commits automatic memory and its watermark without appending user activity", async () => {
     const project = await seedActivityProject(sql);
-    const [chat] = await sql<{ id: string }[]>`INSERT INTO conversations(user_id,project_id) VALUES(${project.userId},${project.projectId}) RETURNING id`;
+    const [chat] = await sql<{ id: string }[]>`INSERT INTO conversations(user_id,project_id, role_preset, role_prompt) VALUES(${project.userId},${project.projectId}, 'general', '') RETURNING id`;
     expect(await memoryService.commitConsolidation({ userId: project.userId, projectId: project.projectId, conversationId: chat!.id,
       shown: [], watermarkBefore: 0, newWatermark: 2, progress: "summarized conversation",
       operations: [{ op: "add", scope: "project", title: "Summarized Project", content: "automatic fold" }] })).toBe("written");

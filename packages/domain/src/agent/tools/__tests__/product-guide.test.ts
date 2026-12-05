@@ -449,11 +449,9 @@ describe("what the guide says", () => {
       "chrome.tooltip.agentShow",
       "chrome.tooltip.revealActiveTab",
       "chrome.tooltip.newSpace",
-      "chrome.tooltip.openHistory",
-      "chrome.tooltip.newConversation",
       "spaces.tab.closeAria",
       "chat.composer.attach",
-      "chat.conversation.rowActions",
+      "chat.agent.more",
       "viewportToolbar.fitAria",
       "viewportToolbar.zoomResetAria",
     ]) {

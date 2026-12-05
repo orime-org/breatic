@@ -22,12 +22,12 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       streamConfig: vi.fn(),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
-      renameConversation: vi.fn(),
+      updateConversation: vi.fn(),
       deleteConversation: vi.fn(),
       listConversations: vi.fn(),
       readConversation: vi.fn(),
       createConversation: vi.fn(),
-      running: vi.fn(),
+      agentStatus: vi.fn(),
       sync: vi.fn(),
       sendMessage: vi.fn(),
       stop: vi.fn(),
@@ -76,8 +76,6 @@ function renderPanel(activeSpace: ProjectSpace | undefined): ReturnType<typeof r
       <TooltipProvider>
         <ChatPanel
           projectId='p1'
-          historyOpen={false}
-          onHistoryOpenChange={() => undefined}
           activeSpace={activeSpace}
           spaces={SPACES}
         />
@@ -93,9 +91,9 @@ beforeEach(() => {
   useUIStore.setState(useUIStore.getInitialState());
   window.localStorage.clear();
   stubRunWire();
-  vi.mocked(chatApi.sync).mockResolvedValue({ pending: [], running: false, awaiting: false, next_sync_ms: 3000 });
+  vi.mocked(chatApi.sync).mockResolvedValue({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
   vi.mocked(chatApi.sendMessage).mockResolvedValue({ status: 'queued', pending: [], running: false });
-  vi.mocked(chatApi.running).mockResolvedValue({ conversation_ids: [] });
+  vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] });
   const current = { conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false };
   vi.mocked(chatApi.openChat).mockResolvedValue({ conversations: [{ id: 'c1' }], current } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
   // The history read again is what the open answered with.

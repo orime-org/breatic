@@ -27,7 +27,7 @@ import { randomUUID } from "node:crypto";
 import { sql as drizzleSql } from "drizzle-orm";
 import { db, closeDb, initCore, loadLocales, migrateDatabase, projectMembersRepo, type DbTx } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
-import { cascadeDeleteConversations } from "@server/modules/conversation/conversation.repo.js";
+import { cascadeDeleteConversations } from "@server/modules/conversation/conversation-delete.service.js";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
 
 let sql: ReturnType<typeof postgres>;
@@ -224,7 +224,7 @@ describe("multi-row FOR UPDATE — locks are taken in key order", () => {
     await insertUser(userId, `${tag}-u`);
     const [c1, c2, c3] = sortedIds();
     for (const id of [c3, c2, c1]) {
-      await sql`INSERT INTO conversations (id, user_id, title) VALUES (${id}, ${userId}, 'seeded')`;
+      await sql`INSERT INTO conversations (id, user_id, title, role_preset, role_prompt) VALUES (${id}, ${userId}, 'seeded', 'general', '')`;
     }
     const scan = await sql<{ id: string }[]>`
       SELECT id FROM conversations WHERE user_id = ${userId} ORDER BY ctid

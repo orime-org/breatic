@@ -8,18 +8,22 @@
  * Every box unmounts while it holds the focus, so without a hand-back the
  * focus falls to the page and the next key reaches nothing. Each case ends the
  * box from the keyboard and reads `document.activeElement`. The Enter key is
- * the one that matters most for the history row: the box used to hand the
- * keystroke on to the row button, which switched the conversation on screen.
+ * the one that matters most for an Agent's name: the history row's box used
+ * to hand the keystroke on to the row button, which switched the conversation
+ * on screen. The rail renames an Agent in its edit dialog (inner#2250), where
+ * the cases check that the Agent on screen stays and no menu opens, not where
+ * the focus lands.
  */
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
-import { startNewConversation } from '../helpers/conversation';
+import { createAgent, currentAgent, deleteAgent, railItem } from '../helpers/conversation';
 
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 
 let page: Page;
 const spaces: string[] = [];
+const agents: string[] = [];
 
 /**
  * Describes the focused element in a few fields a case can compare.
@@ -56,6 +60,7 @@ test.beforeEach(async ({ browser }) => {
 test.afterEach(async () => {
   await page.keyboard.press('Escape');
   for (const id of spaces.splice(0)) await deleteSpace(page, id);
+  for (const id of agents.splice(0)) await deleteAgent(page, id);
   await page.close();
 });
 
@@ -148,53 +153,44 @@ for (const region of ['top-bar', 'agent-column'] as const) {
 }
 
 /**
- * Opens the history and picks a row that is not the conversation on screen,
- * making one when the project holds only that conversation. A rename that
- * reopened its own row would switch to it, and only a row other than the
- * current one shows that on screen.
- * @returns The row's id and the open button of the conversation on screen.
+ * Makes two Agents and leaves the second on screen, so the first is an Agent
+ * whose avatar a stray key could switch to.
+ * @returns The Agent to edit and the Agent on screen.
  */
-async function openHistoryAtAnotherRow(): Promise<{ rowId: string; currentBefore: string | null }> {
-  const list = page.getByTestId('conversation-history-list');
-  const others = list.locator('[data-testid^="conversation-open-"]:not([aria-current])');
-  await page.getByTestId('open-conversation-history').click();
-  await expect(list.locator('[data-testid^="conversation-open-"]').first()).toBeAttached({ timeout: 15_000 });
-  if ((await others.count()) === 0) {
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('conversation-history-sheet')).toHaveCount(0);
-    await startNewConversation(page);
-    await page.getByTestId('open-conversation-history').click();
-    await expect(others.first()).toBeAttached({ timeout: 15_000 });
-  }
-  const rowId = ((await others.first().getAttribute('data-testid')) ?? '').replace('conversation-open-', '');
-  const currentBefore = await list.locator('[aria-current="true"]').getAttribute('data-testid');
-  return { rowId, currentBefore };
+async function anotherAgent(): Promise<{ editedId: string; shownId: string }> {
+  const editedId = await createAgent(page, { name: `focus-a-${String(Date.now())}` });
+  agents.push(editedId);
+  const shownId = await createAgent(page, { name: `focus-b-${String(Date.now())}` });
+  agents.push(shownId);
+  return { editedId, shownId };
 }
 
 /**
- * Opens a row's rename box the keyboard way: the row's menu button, Enter for
- * the menu, Enter on Rename.
- * @param rowId - The row.
+ * Opens an Agent's edit dialog from the "more" button on its avatar and puts
+ * the caret in the name field, holding a new name.
+ * @param id - The Agent.
+ * @param name - The name to type.
  */
-async function renameRowFromKeyboard(rowId: string): Promise<void> {
-  await page.getByTestId(`conversation-menu-${rowId}`).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId(`conversation-rename-${rowId}`)).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('conversation-rename-input')).toBeFocused();
+async function editAgentName(id: string, name: string): Promise<void> {
+  const item = railItem(page, id);
+  await item.getByTestId('rail-avatar').hover();
+  await item.getByTestId('rail-more').click();
+  await page.getByTestId('rail-menu-edit').click();
+  const field = page.getByTestId('agent-dialog').getByTestId('dialog-name');
+  await field.click();
+  await field.fill(name);
+  await expect(field).toBeFocused();
 }
 
-test('a history row rename gives the row menu the keyboard and keeps the conversation', async () => {
-  const { rowId, currentBefore } = await openHistoryAtAnotherRow();
-  const list = page.getByTestId('conversation-history-list');
+test('an Agent renamed in its edit dialog keeps the Agent on screen, ended by Enter or Escape', async () => {
+  const { editedId, shownId } = await anotherAgent();
 
   for (const key of ['Enter', 'Escape']) {
-    await renameRowFromKeyboard(rowId);
+    await editAgentName(editedId, `renamed-${key}-${String(Date.now())}`);
     await page.keyboard.press(key);
-    await expect(page.getByTestId('conversation-rename-input')).toHaveCount(0);
-    await expect(page.getByTestId(`conversation-menu-${rowId}`)).toBeFocused();
-    await expect(page.getByTestId('conversation-history-sheet')).toBeVisible();
-    expect(await list.locator('[aria-current="true"]').getAttribute('data-testid')).toBe(currentBefore);
+    await expect(page.getByTestId('agent-dialog')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    expect(await currentAgent(page)).toBe(shownId);
   }
 });
 
@@ -249,15 +245,13 @@ test('holding the Enter that ends a rename does not act on where the keyboard we
   await expect(page.getByTestId('top-bar').getByTestId('title-input')).toHaveCount(0);
   await expect(title).toBeFocused();
 
-  // The row menu button opens its menu on Enter.
-  const { rowId } = await openHistoryAtAnotherRow();
-  await renameRowFromKeyboard(rowId);
+  // The rail's "more" button opens its menu on Enter, and an avatar switches.
+  const { editedId, shownId } = await anotherAgent();
+  await editAgentName(editedId, `held-${String(Date.now())}`);
   await holdEnter(3);
-  await expect(page.getByTestId('conversation-rename-input')).toHaveCount(0);
+  await expect(page.getByTestId('agent-dialog')).toHaveCount(0, { timeout: 10_000 });
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(page.getByTestId(`conversation-menu-${rowId}`)).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('conversation-history-sheet')).toHaveCount(0);
+  expect(await currentAgent(page)).toBe(shownId);
 
   // A text node opens its body on Enter.
   const id = await createSpace(page, 'canvas', `rename-held-${String(Date.now())}`);

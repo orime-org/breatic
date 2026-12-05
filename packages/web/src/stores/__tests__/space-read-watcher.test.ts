@@ -9,7 +9,7 @@
  * the Agent column, learns that a turn paused at a `request_space_content`
  * call two ways, each acted on only while the tab is in view: the
  * `chat:awaiting-read` message collab relays to this user on the project's
- * meta document, and `GET /chat/running`, read when the watcher opens, when
+ * meta document, and `GET /chat/agent-status`, read when the watcher opens, when
  * the tab comes back into view or resumes, and when the page comes back from
  * the back/forward cache. Each time it reads the conversation's history,
  * reads the Spaces the waiting call asks for and sends them back as
@@ -25,7 +25,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const { bodyOrTransfer, running } = vi.hoisted(() => ({
   bodyOrTransfer: vi.fn(async (_projectId: string, body: unknown) => body),
-  running: { conversation_ids: [] as string[], awaiting_conversation_ids: [] as string[] },
+  running: { running_ids: [] as string[], awaiting_ids: [] as string[], unread_ids: [] as string[], awaiting_read_ids: [] as string[] },
 }));
 vi.mock('@web/data/upload/transfer-body', () => ({
   bodyOrTransfer: (projectId: string, body: unknown) => bodyOrTransfer(projectId, body),
@@ -35,7 +35,7 @@ vi.mock('@web/data/api/request', async (importOriginal) => {
   return {
     ...actual,
     apiGet: vi.fn(async (url: string, ...rest: unknown[]) => {
-      if (url === '/chat/running') return { ...running };
+      if (url === '/chat/agent-status') return { ...running };
       return (actual.apiGet as (...a: unknown[]) => unknown)(url, ...rest);
     }),
   };
@@ -53,7 +53,7 @@ import { resetSpaceReadWatcherForTests, spaceReadWatcher, type SpacesRead } from
 import { settle, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
 
 const INPUT = { reason: 'To read the cast before answering.', spaces: [{ id: 'c1' }] };
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 const STARTED: ChatSendAnswer = { status: 'start', pending: [], running: true };
 const READ: SharedSpace[] = [
   {
@@ -127,11 +127,11 @@ function answers(): Array<Record<string, unknown>> {
 }
 
 /**
- * How often `GET /chat/running` was read.
+ * How often `GET /chat/agent-status` was read.
  * @returns The count.
  */
 function runningReads(): number {
-  return vi.mocked(apiGet).mock.calls.filter(([url]) => url === '/chat/running').length;
+  return vi.mocked(apiGet).mock.calls.filter(([url]) => url === '/chat/agent-status').length;
 }
 
 /**
@@ -155,8 +155,8 @@ beforeEach(() => {
   wire = stubRunWire();
   bodyOrTransfer.mockClear();
   reader.mockClear();
-  running.conversation_ids = [];
-  running.awaiting_conversation_ids = [];
+  running.running_ids = [];
+  running.awaiting_read_ids = [];
   vi.mocked(apiGet).mockClear();
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
     heartbeatIntervalMs: 600_000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
@@ -355,7 +355,7 @@ describe('an answer the server turns away', () => {
 
   it('is not sent again after the watcher closes and opens again, as when the meta connection comes back', async () => {
     vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
     await openPage();
     await vi.waitFor(() => expect(told).toHaveLength(1));
 
@@ -375,7 +375,7 @@ describe('an answer the server turns away', () => {
           signal.addEventListener('abort', () => reject(new DOMException('closed', 'AbortError')));
         }),
     );
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
     await openPage();
     await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
 
@@ -401,7 +401,7 @@ describe('an answer the server turns away', () => {
 
   it('is not read or sent again when the same pause is asked about after its answer ended', async () => {
     vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
     await openPage();
     await vi.waitFor(() => expect(told).toHaveLength(1));
 
@@ -530,7 +530,7 @@ describe('how far an answer got when it failed', () => {
     await settle(5);
 
     close?.();
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
     await openPage();
     expect(vi.mocked(chatApi.readConversation)).toHaveBeenCalledTimes(1);
     fail();
@@ -573,7 +573,7 @@ describe('how far an answer got when it failed', () => {
           refuse = () => reject(refused(402, { code: 402, message: 'Not enough credits.' }));
         }),
     );
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
     await openPage();
     await vi.waitFor(() => expect(vi.mocked(chatApi.sendMessage)).toHaveBeenCalledTimes(1));
 
@@ -596,7 +596,7 @@ describe('how far an answer got when it failed', () => {
           cut = () => reject(new DOMException('closed', 'AbortError'));
         }),
     );
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
     await openPage();
     await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
 
@@ -639,7 +639,7 @@ describe('one answer of a conversation at a time', () => {
 
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
     pageShown(true);
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
     await settle(10);
@@ -715,8 +715,8 @@ describe('what the page does not answer from', () => {
 
 describe('opening the Project page', () => {
   it('reads once which conversations wait at a read, and answers each of them', async () => {
-    running.awaiting_conversation_ids = ['c-7', 'c-8'];
-    running.conversation_ids = ['c-9'];
+    running.awaiting_read_ids = ['c-7', 'c-8'];
+    running.running_ids = ['c-9'];
 
     await openPage();
 
@@ -735,7 +735,7 @@ describe('the page coming back from the back/forward cache', () => {
   it('from the back/forward cache reads the waiting conversations once more and answers them', async () => {
     await openPage();
     expect(runningReads()).toBe(1);
-    running.awaiting_conversation_ids = ['c-5'];
+    running.awaiting_read_ids = ['c-5'];
 
     pageShown(true);
 
@@ -746,7 +746,7 @@ describe('the page coming back from the back/forward cache', () => {
 
   it('on a plain load reads nothing more', async () => {
     await openPage();
-    running.awaiting_conversation_ids = ['c-5'];
+    running.awaiting_read_ids = ['c-5'];
 
     pageShown(false);
     await settle(10);
@@ -785,7 +785,7 @@ describe('a page in the background', () => {
   it('leaves a paused read announced while hidden, and answers it once the tab is back in view', async () => {
     await openPage();
     tabTurns(true);
-    running.awaiting_conversation_ids = ['c-1'];
+    running.awaiting_read_ids = ['c-1'];
 
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
     await settle(10);
@@ -801,7 +801,7 @@ describe('a page in the background', () => {
 
   it('opened while hidden, as when the meta connection comes back, reads no list until the tab is in view', async () => {
     tabTurns(true, null);
-    running.awaiting_conversation_ids = ['c-2'];
+    running.awaiting_read_ids = ['c-2'];
 
     await openPage();
     expect(runningReads()).toBe(0);
@@ -815,7 +815,7 @@ describe('a page in the background', () => {
   it('reads nothing when a frozen tab resumes still hidden, and reads the list when it resumes in view', async () => {
     await openPage();
     tabTurns(true);
-    running.awaiting_conversation_ids = ['c-3'];
+    running.awaiting_read_ids = ['c-3'];
 
     tabTurns(true, 'resume');
     await settle(10);
@@ -830,7 +830,7 @@ describe('a page in the background', () => {
   it('reads nothing when shown from the back/forward cache while hidden', async () => {
     await openPage();
     tabTurns(true);
-    running.awaiting_conversation_ids = ['c-4'];
+    running.awaiting_read_ids = ['c-4'];
 
     pageShown(true);
     await settle(10);

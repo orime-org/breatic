@@ -22,6 +22,7 @@ vi.mock("@domain/node-task/node-task.service.js", async (importOriginal) => ({
 }));
 vi.mock("@domain/asset/upload-grant.repo.js", () => ({ findGrantByKey, findOwnGrants }));
 vi.mock("@domain/asset/asset.repo.js", () => ({ findById: vi.fn() }));
+vi.mock("@domain/agent/conversation.repo.js", () => ({}));
 vi.mock("@breatic/core", () => ({
   budgetDeadlineFrom: (startedAt: number): number => startedAt + 7_200_000,
 }));

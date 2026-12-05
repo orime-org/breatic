@@ -75,6 +75,8 @@ export interface ChatQueue {
   pending(conversationId: string): Promise<QueueItem[]>;
   /** Whether a run holds the conversation, a card waits, and whether there is work a claim would start a run for. */
   peek(conversationId: string): Promise<{ active: string | null; awaiting: boolean; work: boolean }>;
+  /** Which of these conversations have a card waiting for the user's answer (inner#2250). */
+  awaitingAmong(conversationIds: readonly string[]): Promise<Set<string>>;
 }
 
 /** Appends a list's items to a reply table. Shared head of every script that answers with the queue. */
@@ -444,6 +446,17 @@ export function createChatQueue(redis: Redis): ChatQueue {
         redis.llen(k.taken),
       ]);
       return { active, awaiting: awaiting === 1, work: queued + taken > 0 };
+    },
+    async awaitingAmong(ids) {
+      if (ids.length === 0) return new Set();
+      const pipe = redis.pipeline();
+      for (const c of ids) pipe.exists(chatQueueKeys(c).awaiting);
+      const answers = (await pipe.exec()) ?? [];
+      return new Set(ids.filter((_, i) => {
+        const [err, n] = answers[i] ?? [null, 0];
+        if (err) throw err;
+        return n === 1;
+      }));
     },
   };
 }

@@ -84,8 +84,8 @@ async function seedConversation(
     VALUES (${studio!.id}, ${user!.id}, ${tag}, ${`${tag}-p`}) RETURNING id
   `;
   const [conversation] = await tx<{ id: string }[]>`
-    INSERT INTO conversations (user_id, project_id, title)
-    VALUES (${user!.id}, ${project!.id}, ${tag}) RETURNING id
+    INSERT INTO conversations (user_id, project_id, title, role_preset, role_prompt)
+    VALUES (${user!.id}, ${project!.id}, ${tag}, 'general', '') RETURNING id
   `;
   return { conversationId: conversation!.id, userId: user!.id };
 }

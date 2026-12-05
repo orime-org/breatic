@@ -107,7 +107,7 @@ async function seedOwner(): Promise<Seeded> {
     INSERT INTO project_members (project_id, user_id, role, added_by) VALUES (${project!.id}, ${userId}, 'owner', null)
   `;
   const [conversation] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, title, project_id) VALUES (${userId}, 'seeded', ${project!.id}) RETURNING id
+    INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt) VALUES (${userId}, 'seeded', ${project!.id}, 'general', '') RETURNING id
   `;
   const token = crypto.randomBytes(24).toString("hex");
   await setSession(getRedis(), token, userId);
@@ -249,6 +249,22 @@ describe("F10: caps that already hold stay where they are", () => {
     expect(await over.json()).toEqual(refused());
     const rows = await sql<{ description: string }[]>`SELECT description FROM projects WHERE id = ${a.projectId}`;
     expect(rows[0]!.description).toBe("d".repeat(2000));
+  });
+
+  it("PATCH /projects/:id refuses a description holding a NUL with a 422, and keeps the one it had", async () => {
+    const a = await seedOwner();
+    await sql`UPDATE projects SET description = 'kept' WHERE id = ${a.projectId}`;
+
+    const res = await app.request(`/api/v1/projects/${a.projectId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: a.cookie },
+      body: JSON.stringify({ description: "half\u0000way" }),
+    });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual(refused());
+    const rows = await sql<{ description: string }[]>`SELECT description FROM projects WHERE id = ${a.projectId}`;
+    expect(rows[0]!.description).toBe("kept");
   });
 
   it("an account whose address is 254 characters can still be invited to a project", async () => {

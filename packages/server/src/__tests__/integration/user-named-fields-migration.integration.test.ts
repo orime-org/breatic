@@ -90,7 +90,7 @@ async function seedOwner(tx: postgres.TransactionSql): Promise<Owner> {
     VALUES (${studio!.id}, ${user!.id}, ${tag}, ${`${tag}-p`}) RETURNING id
   `;
   const [conversation] = await tx<{ id: string }[]>`
-    INSERT INTO conversations (user_id, project_id) VALUES (${user!.id}, ${project!.id}) RETURNING id
+    INSERT INTO conversations (user_id, project_id, role_preset, role_prompt) VALUES (${user!.id}, ${project!.id}, 'general', '') RETURNING id
   `;
   return { userId: user!.id, projectId: project!.id, conversationId: conversation!.id };
 }

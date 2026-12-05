@@ -8,18 +8,23 @@
  *
  * Each case records, once per animation frame, what the label shows from the
  * Enter that ends the rename. HTTP renames are held so the wait is long enough
- * to see; the Space rename goes over the collab socket at its own pace.
+ * to see; the Space rename goes over the collab socket at its own pace. An
+ * Agent on the rail is renamed in its edit dialog (inner#2250), which stays
+ * open until the save lands, so that case reads the dialog's field and then
+ * the header's name.
  */
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
+import { createAgent, deleteAgent, railItem } from '../helpers/conversation';
 
 const HOLD_MS = 1500;
 
 let page: Page;
 const spaces: string[] = [];
+const agents: string[] = [];
 
 /**
  * Records, once per frame, the text of a label: the field's value while it is
@@ -78,6 +83,7 @@ test.beforeEach(async ({ browser }) => {
 test.afterEach(async () => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   for (const id of spaces.splice(0)) await deleteSpace(page, id);
+  for (const id of agents.splice(0)) await deleteAgent(page, id);
   await page.close();
 });
 
@@ -154,25 +160,27 @@ for (const region of ['top-bar', 'agent-column'] as const) {
   });
 }
 
-test('a history row shows its new name on every frame while the save is out', async () => {
+test('an Agent renamed from its rail menu shows the new name on every frame while the save is out', async () => {
+  // A named Agent of this case's own, so the old name is one the page could show.
+  const before = `rename-agent-${String(Date.now())}`;
+  const id = await createAgent(page, { name: before });
+  agents.push(id);
+  const title = page.getByTestId('agent-column').getByTestId('title-display');
+  await expect(title).toHaveText(before);
   await holdPatch(/\/chat\/conversations\/[^/]+$/);
-  await page.getByTestId('open-conversation-history').click();
-  const row = page.getByTestId('conversation-history-list').locator('[data-testid^="conversation-open-"]').first();
-  await expect(row).toBeAttached({ timeout: 15_000 });
-  const rowId = ((await row.getAttribute('data-testid')) ?? '').replace('conversation-open-', '');
-  const before = (await row.locator('span.truncate').first().textContent()) ?? '';
-  await page.getByTestId(`conversation-menu-${rowId}`).click();
-  await page.getByTestId(`conversation-rename-${rowId}`).click();
-  await page.getByTestId('conversation-rename-input').fill(`${before}-x`);
-  await record(`[data-testid="conversation-open-${rowId}"] span.truncate`, '[data-testid="conversation-rename-input"]');
+  const item = railItem(page, id);
+  await item.getByTestId('rail-avatar').hover();
+  await item.getByTestId('rail-more').click();
+  await page.getByTestId('rail-menu-edit').click();
+  const field = page.getByTestId('agent-dialog').getByTestId('dialog-name');
+  await expect(field).toHaveValue(before);
+  await field.fill(`${before}-x`);
+  // The dialog stays open, showing the typed name, until the save lands; the
+  // header shows the name after it.
+  await record('[data-testid="agent-column"] [data-testid="title-display"]', '[data-testid="dialog-name"]');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(HOLD_MS + 1500);
   expect(await seen()).not.toContain(before);
-  // Put it back.
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
-  await page.getByTestId(`conversation-menu-${rowId}`).click();
-  await page.getByTestId(`conversation-rename-${rowId}`).click();
-  await page.getByTestId('conversation-rename-input').fill(before);
-  await page.keyboard.press('Enter');
-  await expect(row.locator('span.truncate').first()).toHaveText(before, { timeout: 10_000 });
+  await expect(page.getByTestId('agent-dialog')).toHaveCount(0);
+  await expect(title).toHaveText(`${before}-x`);
 });

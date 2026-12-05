@@ -17,7 +17,7 @@
 import { and, count, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import { agentMemories, conversationMemories } from "@breatic/core";
+import { agentMemories, conversationMemories, memoryHistoryEntries } from "@breatic/core";
 import type { AgentMemoryEntity } from "@breatic/shared";
 
 /** Whose entries a turn sees, and where. */
@@ -336,4 +336,39 @@ export async function softDeleteConversationEntries(
     .update(agentMemories)
     .set({ deletedAt: now })
     .where(and(inArray(agentMemories.conversationId, [...conversationIds]), isNull(agentMemories.deletedAt)));
+}
+
+/**
+ * Delete the progress notes and memory history of conversations that are
+ * being deleted, leaving rows already deleted as they are.
+ * @param tx - The deleting transaction.
+ * @param conversationIds - The conversations (non-empty).
+ * @param now - The deletion time the cascade stamps.
+ * @throws {Error} When the database rejects the write.
+ */
+export async function softDeleteConversationProgress(
+  tx: DbTx,
+  conversationIds: readonly string[],
+  now: Date,
+): Promise<void> {
+  const ids = [...conversationIds];
+  await tx
+    .update(conversationMemories)
+    .set({ deletedAt: now })
+    .where(
+      and(
+        inArray(conversationMemories.conversationId, ids),
+        isNull(conversationMemories.deletedAt),
+      ),
+    );
+
+  await tx
+    .update(memoryHistoryEntries)
+    .set({ deletedAt: now })
+    .where(
+      and(
+        inArray(memoryHistoryEntries.conversationId, ids),
+        isNull(memoryHistoryEntries.deletedAt),
+      ),
+    );
 }

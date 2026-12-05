@@ -192,6 +192,16 @@
         "footer": "멤버십을 업그레이드하면 더 많은 공간을 사용할 수 있습니다.",
         "footer_enterprise": "저장 공간은 계약으로 정해져 있습니다. 변경하려면 문의해 주세요."
       },
+      "credit_arrival": {
+        "subject": "{credits} 크레딧이 추가되었습니다",
+        "lead_trial": "가입 혜택으로 <b>{credits}</b> 크레딧이 추가되었습니다.",
+        "lead_compensation": "보상으로 <b>{credits}</b> 크레딧을 계정에 추가했습니다.",
+        "lead_gift": "선물로 <b>{credits}</b> 크레딧을 계정에 추가했습니다.",
+        "lead_enterprise": "기업 구매로 <b>{credits}</b> 크레딧이 계정에 추가되었습니다.",
+        "repaid": " 그중 <b>{repaid}</b> 크레딧은 미결제 잔액에 충당되었고, <b>{available}</b> 크레딧을 사용할 수 있습니다.",
+        "studio": " 이 크레딧은 Studio <b>{studio}</b>에서 사용할 수 있습니다.",
+        "unassigned": " 이 크레딧은 아직 Studio에 지정되지 않았습니다. 아바타 메뉴 →「크레딧」→「지정」에서 지정한 뒤 사용하세요."
+      },
       "password_reset": {
         "subject": "비밀번호 재설정",
         "lead": "비밀번호 재설정을 요청하셨습니다.",
@@ -349,21 +359,13 @@
       }
     },
     "history": {
-      "title": "세션 목록",
-      "description": "이전 대화로 전환하거나 다시 확인할 수 있습니다.",
-      "empty": "이전 대화가 없습니다",
-      "moreFailed": "이전 대화를 불러오지 못했습니다",
-      "loadingMore": "이전 대화를 불러오는 중",
-      "loading": "대화 목록을 불러오는 중"
+      "moreFailed": "이전 대화를 불러오지 못했습니다"
     },
     "relative": {
       "justNow": "방금 전",
       "minutesAgo": "{count, plural, one {#분 전} other {#분 전}}",
       "hoursAgo": "{count, plural, one {#시간 전} other {#시간 전}}",
-      "yesterday": "어제",
       "daysAgo": "{count, plural, one {#일 전} other {#일 전}}",
-      "weeksAgo": "{count, plural, one {#주 전} other {#주 전}}",
-      "monthsAgo": "{count, plural, one {#개월 전} other {#개월 전}}",
       "isoDate": "{date}"
     },
     "error": {
@@ -459,15 +461,9 @@
     },
     "loadEarlier": "이전 메시지 불러오기",
     "conversation": {
-      "untitled": "제목 없는 대화",
-      "rename": "이름 변경",
-      "delete": "삭제",
-      "renamePlaceholder": "이 대화의 이름 지정",
-      "deleteTitle": "이 대화를 삭제할까요?",
       "deleteBody": "대화에서 나눈 내용도 함께 삭제되며 되돌릴 수 없습니다.",
       "deleteConfirm": "삭제",
       "deleteCancel": "취소",
-      "rowActions": "이 대화 이름 바꾸기 또는 삭제",
       "gone": "이 대화는 더 이상 존재하지 않습니다"
     },
     "load": {
@@ -579,6 +575,62 @@
       "retract": "입력창으로 되돌리기",
       "delete": "삭제",
       "listAria": "Agent가 읽기를 기다리는 메시지"
+    },
+    "agent": {
+      "untitled": "이름 없는 Agent",
+      "new": "새 Agent",
+      "edit": "Agent 편집",
+      "dialog": {
+        "description": "Agent마다 채팅 기록과 기억이 따로 있으며, 나만 볼 수 있습니다.",
+        "name": "이름",
+        "namePlaceholder": "비워 두면 첫 메시지로 이름이 정해집니다",
+        "role": "역할",
+        "create": "만들기",
+        "save": "저장"
+      },
+      "role": {
+        "general": "일반",
+        "screenwriter": "시나리오 작가",
+        "director": "감독",
+        "art_director": "미술",
+        "storyboard_artist": "스토리보드 작가"
+      },
+      "roleDesc": {
+        "general": "무엇이든 돕고, 일반적인 제작 흐름으로 진행합니다",
+        "screenwriter": "스토리, 구성, 인물, 대사, 대본 형식",
+        "director": "전체 스타일, 리듬, 연기, 숏의 의도",
+        "art_director": "비주얼 스타일, 색감, 공간, 의상·소품",
+        "storyboard_artist": "숏 리스트, 숏 사이즈, 앵글, 카메라 무빙, 길이"
+      },
+      "roleEditor": {
+        "title": "역할",
+        "description": "이 Agent의 사본만 바뀌며, 다음 답변부터 적용됩니다.",
+        "content": "역할 내용",
+        "restore": "템플릿으로 되돌리기",
+        "loadFailed": "역할 템플릿을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
+        "open": "역할 편집"
+      },
+      "status": {
+        "running": "작업 중",
+        "awaiting": "답장을 기다리는 중",
+        "unread": "새 결과 있음"
+      },
+      "menu": {
+        "edit": "편집",
+        "avatar": "아바타 변경",
+        "delete": "삭제"
+      },
+      "more": "더보기",
+      "avatar": {
+        "pickEmoji": "이모지 선택",
+        "random": "무작위로 바꾸기",
+        "upload": "이미지 업로드",
+        "change": "변경",
+        "reset": "기본으로 되돌리기",
+        "uploadFailed": "아바타를 바꾸지 못했습니다. 다시 시도해 주세요"
+      },
+      "moveFailed": "순서를 저장하지 못해 원래대로 되돌렸습니다",
+      "deleteTitle": "'{name}'을(를) 삭제할까요?"
     }
   },
   "canvas": {
@@ -5047,9 +5099,7 @@
       "newSpace": "새 Space",
       "revealActiveTab": "현재 Space 표시",
       "agentHide": "Agent 패널 숨기기",
-      "agentShow": "Agent 패널 표시",
-      "openHistory": "대화 기록",
-      "newConversation": "새 대화"
+      "agentShow": "Agent 패널 표시"
     },
     "aria": {
       "backToStudio": "Studio로 돌아가기",

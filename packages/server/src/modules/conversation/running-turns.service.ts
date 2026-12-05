@@ -17,10 +17,9 @@
  */
 
 import { env, getAgentConfig, getRedis } from "@breatic/core";
-import { REQUEST_SPACE_CONTENT } from "@breatic/domain";
+import { conversationRepo, REQUEST_SPACE_CONTENT } from "@breatic/domain";
 import { awaitingCallIdOf, chatQueueKeys } from "@server/modules/chat-queue/chat-queue.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 
 /** One running turn's hold on its conversation's place in the set. */
 export interface RunningLease {
@@ -153,7 +152,7 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
  * A turn paused at a read before the list was kept (the old card, same tool)
  * is on no list, so the conversations not on it are looked at too: one whose
  * turn waits on a `request_space_content` call is put on the list and listed,
- * and found there cheaply from then on. Every read of `GET /chat/running`
+ * and found there cheaply from then on. Every read of `GET /chat/agent-status`
  * looks: a Project page's read when it opens, comes back into view or comes
  * back from the back/forward cache, and the conversation list's poll; the
  * 3-second sync of the conversation on screen does not.

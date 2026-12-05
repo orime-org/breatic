@@ -1100,6 +1100,13 @@
       "when": 1796275898970,
       "tag": "0156_drop_account_provider_keys_costs_readable",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796456989366,
+      "tag": "0157_conversation_agent_profile",
+      "breakpoints": true
     }
   ]
 }

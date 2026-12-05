@@ -170,7 +170,6 @@ export type {
   SpaceUploadTarget,
   FinalizeClaim,
   FinalizeRefusal,
-  PictureLanding,
   UploadLanding,
 } from "@domain/asset/upload-grant.repo.js";
 export * as uploadLandingService from "@domain/asset/upload-landing.service.js";
@@ -416,6 +415,9 @@ export { nextCheckAt, type CompletionWait, type CompletionWaits } from "@domain/
 // (inner#2072 design 4.6a).
 export * as projectRepo from "@domain/project/project.repo.js";
 export * as studioRepo from "@domain/studio/studio.repo.js";
+// The conversations table, written by server and, for an Agent avatar
+// landing, by worker (inner#2250 design 10.1).
+export * as conversationRepo from "@domain/agent/conversation.repo.js";
 export * as lifecycleOutboxRepo from "@domain/project/lifecycle-outbox.repo.js";
 export * as decisionRepo from "@domain/decision/decision.repo.js";
 export type { ArchiveOutcome, RestoreOutcome, StudioProjectRow, StudioProjectPageQuery, StudioProjectRowPage } from "@domain/project/project.repo.js";

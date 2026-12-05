@@ -95,7 +95,7 @@ export async function seedProject(sql: Sql): Promise<Seeded> {
  */
 export async function seedConversation(sql: Sql, userId: string, projectId: string): Promise<string> {
   const [row] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, title, project_id) VALUES (${userId}, 'transfer', ${projectId}) RETURNING id
+    INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt) VALUES (${userId}, 'transfer', ${projectId}, 'general', '') RETURNING id
   `;
   return row!.id;
 }

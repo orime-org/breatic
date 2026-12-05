@@ -192,6 +192,16 @@
         "footer": "Raise your membership to get more room.",
         "footer_enterprise": "Your storage is set by your agreement. Contact us to change it."
       },
+      "credit_arrival": {
+        "subject": "{credits} credits added to your account",
+        "lead_trial": "You received <b>{credits}</b> credits for signing up.",
+        "lead_compensation": "We added <b>{credits}</b> credits to your account as compensation.",
+        "lead_gift": "We added <b>{credits}</b> credits to your account as a gift.",
+        "lead_enterprise": "<b>{credits}</b> credits from your enterprise purchase have been added to your account.",
+        "repaid": " <b>{repaid}</b> of them paid off your outstanding balance, so <b>{available}</b> are available to use.",
+        "studio": " They can be used in the Studio <b>{studio}</b>.",
+        "unassigned": " They are not assigned to a Studio yet. Assign them under avatar menu → Credits → Assign before they can be spent."
+      },
       "password_reset": {
         "subject": "Reset your password",
         "lead": "You requested a password reset.",
@@ -349,21 +359,13 @@
       }
     },
     "history": {
-      "title": "Session list",
-      "description": "Switch to or review previous conversations.",
-      "empty": "No previous conversations",
-      "moreFailed": "Could not load older conversations",
-      "loadingMore": "Loading earlier conversations",
-      "loading": "Loading conversations"
+      "moreFailed": "Could not load older conversations"
     },
     "relative": {
       "justNow": "just now",
       "minutesAgo": "{count, plural, one {# minute ago} other {# minutes ago}}",
       "hoursAgo": "{count, plural, one {# hour ago} other {# hours ago}}",
-      "yesterday": "yesterday",
       "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
-      "weeksAgo": "{count, plural, one {# week ago} other {# weeks ago}}",
-      "monthsAgo": "{count, plural, one {# month ago} other {# months ago}}",
       "isoDate": "{date}"
     },
     "error": {
@@ -459,15 +461,9 @@
     },
     "loadEarlier": "Load earlier messages",
     "conversation": {
-      "untitled": "Untitled conversation",
-      "rename": "Rename",
-      "delete": "Delete",
-      "renamePlaceholder": "Name this conversation",
-      "deleteTitle": "Delete this conversation?",
       "deleteBody": "Everything said in it goes with it. This cannot be undone.",
       "deleteConfirm": "Delete",
       "deleteCancel": "Cancel",
-      "rowActions": "Rename or delete this conversation",
       "gone": "This conversation no longer exists"
     },
     "load": {
@@ -579,6 +575,62 @@
       "retract": "Back to the box",
       "delete": "Delete",
       "listAria": "Messages waiting for the Agent"
+    },
+    "agent": {
+      "untitled": "Untitled Agent",
+      "new": "New Agent",
+      "edit": "Edit Agent",
+      "dialog": {
+        "description": "Each Agent keeps its own chat history and memory, visible only to you.",
+        "name": "Name",
+        "namePlaceholder": "Leave empty to name it from the first message",
+        "role": "Role",
+        "create": "Create",
+        "save": "Save"
+      },
+      "role": {
+        "general": "General",
+        "screenwriter": "Screenwriter",
+        "director": "Director",
+        "art_director": "Art director",
+        "storyboard_artist": "Storyboard artist"
+      },
+      "roleDesc": {
+        "general": "Helps with anything, through the usual production flow",
+        "screenwriter": "Story, structure, characters, dialogue, script format",
+        "director": "Look, pacing, performance, shot intent",
+        "art_director": "Visual style, colour, locations, costume and props",
+        "storyboard_artist": "Shot lists, shot sizes, angles, camera moves, timing"
+      },
+      "roleEditor": {
+        "title": "Role",
+        "description": "Changes only this Agent's own copy, from its next answer.",
+        "content": "Role content",
+        "restore": "Restore template",
+        "loadFailed": "Role templates didn't load. Refresh the page and try again.",
+        "open": "Edit role"
+      },
+      "status": {
+        "running": "Working",
+        "awaiting": "Waiting for your reply",
+        "unread": "New result"
+      },
+      "menu": {
+        "edit": "Edit",
+        "avatar": "Change avatar",
+        "delete": "Delete"
+      },
+      "more": "More",
+      "avatar": {
+        "pickEmoji": "Pick an emoji",
+        "random": "Random",
+        "upload": "Upload picture",
+        "change": "Change",
+        "reset": "Reset to default",
+        "uploadFailed": "The avatar was not updated. Try again."
+      },
+      "moveFailed": "The order was not saved and has been put back.",
+      "deleteTitle": "Delete {name}?"
     }
   },
   "canvas": {
@@ -5047,9 +5099,7 @@
       "newSpace": "New space",
       "revealActiveTab": "Show the current Space",
       "agentHide": "Hide agent panel",
-      "agentShow": "Show agent panel",
-      "openHistory": "Conversation history",
-      "newConversation": "New conversation"
+      "agentShow": "Show agent panel"
     },
     "aria": {
       "backToStudio": "Back to Studio",

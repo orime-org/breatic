@@ -14,14 +14,12 @@ import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
 import { PendingTray } from '@web/pages/project/chat/PendingTray';
 import { usePasteCanvas } from '@web/pages/project/chat/use-paste-canvas';
-import { ConversationHistorySheet } from '@web/pages/project/chat/ConversationHistorySheet';
 import { MessageList } from '@web/pages/project/chat/MessageList';
 import { useAttachFiles } from '@web/pages/project/chat/use-attach-files';
 import { useChatSession } from '@web/pages/project/chat/use-chat-session';
 import { QuestionnaireAnswerContext } from '@web/pages/project/chat/questionnaire-answer';
 import { readSpaceContext } from '@web/pages/project/chat/space-context';
 import type { ReadSpaces } from '@web/pages/project/chat/space-context';
-import { useRunningConversations } from '@web/pages/project/chat/use-running-conversations';
 import { pendingCall, REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
 /**
@@ -37,14 +35,6 @@ const SKELETON_AFTER_MS = 300;
 interface ChatPanelProps {
   /** Project this chat belongs to — the chat is opened against it. */
   projectId: string;
-  /**
-   * Whether the conversation list is showing.
-   *
-   * Held by the column rather than here, because the button that opens it is
-   * in the header -- a sibling of this panel, not a child.
-   */
-  historyOpen: boolean;
-  onHistoryOpenChange: (open: boolean) => void;
   /**
    * Called when the user picks a quick-action chip in the empty state.
    * Wiring loads the label into the composer draft so the user can edit
@@ -69,17 +59,13 @@ interface ChatPanelProps {
  * history and the reply being streamed are never two different lists.
  * @param root0 - The component props.
  * @param root0.projectId - The project this chat belongs to.
- * @param root0.historyOpen - Whether the conversation list is showing.
- * @param root0.onHistoryOpenChange - Called with the next open state for that list.
  * @param root0.onQuickAction - Called with a quick-action label from the empty state.
  * @param root0.activeSpace - The Space whose tab is active, if any.
  * @param root0.spaces - Every Space in the project.
- * @returns The per-user private chat column with message list, composer, and history sheet.
+ * @returns The per-user private chat column with message list and composer.
  */
 export function ChatPanel({
   projectId,
-  historyOpen,
-  onHistoryOpenChange,
   onQuickAction,
   activeSpace,
   spaces,
@@ -108,19 +94,9 @@ export function ChatPanel({
     stopping,
     waiting,
     takeBack,
-    conversations,
-    hasMoreConversations,
-    loadMoreConversations,
-    nextPageFailed,
-    loadingMore,
-    listLoading,
-    reloadList,
     currentId,
     draft,
     setDraft,
-    switchTo,
-    rename,
-    remove,
   } = useChatSession(projectId, readSpaces);
 
   // Two independent gates over one wait, because they answer different
@@ -172,7 +148,6 @@ export function ChatPanel({
     [currentId],
   );
   const attachFiles = useAttachFiles(projectId);
-  const runningConversations = useRunningConversations(projectId, historyOpen);
 
   /**
    * Send what is in the box.
@@ -196,30 +171,6 @@ export function ChatPanel({
     setSentCount((n) => n + 1);
     void send(typed);
   }, [projectId, send]);
-
-  /**
-   * Pick a conversation out of the history sheet and close it.
-   *
-   * Stable for the same reason as {@link submit}.
-   */
-  const pickConversation = React.useCallback(
-    (id: string): void => {
-      switchTo(id);
-      onHistoryOpenChange(false);
-    },
-    [switchTo, onHistoryOpenChange],
-  );
-
-  /**
-   * Fetch the list afresh every time it is opened.
-   *
-   * Where the user had paged to, and what they saw, belong to the last time
-   * they opened it -- and another tab of theirs may have started, renamed or
-   * deleted conversations since.
-   */
-  React.useEffect(() => {
-    if (historyOpen) reloadList();
-  }, [historyOpen, reloadList]);
 
   const pasteCanvas = usePasteCanvas(
     projectId,
@@ -293,21 +244,6 @@ export function ChatPanel({
         onAttachFiles={attachFiles.attach}
         onPasteCanvas={pasteCanvas}
         onRemoveAttachment={removeAttachment}
-      />
-      <ConversationHistorySheet
-        open={historyOpen}
-        onOpenChange={onHistoryOpenChange}
-        conversations={conversations}
-        activeId={currentId}
-        onPick={pickConversation}
-        onRename={rename}
-        onDelete={remove}
-        hasMore={hasMoreConversations}
-        onReachEnd={loadMoreConversations}
-        loadingMore={loadingMore}
-        nextPageFailed={nextPageFailed}
-        listLoading={listLoading}
-        running={runningConversations}
       />
     </div>
   );
