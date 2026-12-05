@@ -23,7 +23,6 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
-import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import postgres from "postgres";
 
@@ -44,13 +43,15 @@ const ADDED = [
 const PALETTE = ["red", "orange", "green", "blue", "violet", "pink", "teal"];
 
 /**
- * The English General role template as the catalog holds it.
+ * The English General role template as this migration shipped it: its own
+ * literal, which every existing conversation keeps as its copy whatever the
+ * catalog says later (inner#2322 adds a sentence to the catalog's).
  * @returns Its text.
  */
 function englishGeneral(): string {
-  const file = new URL("../../../../../locales/agent-roles/en.json", import.meta.url);
-  const catalog = JSON.parse(readFileSync(file, "utf8")) as { chat: { agent: { roleTemplate: { general: string } } } };
-  return catalog.chat.agent.roleTemplate.general;
+  const literal = /\$role\$([\s\S]*?)\$role\$/.exec(statements.join("--> statement-breakpoint"))?.[1];
+  if (literal === undefined) throw new Error("the migration holds no $role$ literal");
+  return literal;
 }
 
 let sql: ReturnType<typeof postgres>;

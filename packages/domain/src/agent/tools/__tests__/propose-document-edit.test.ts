@@ -280,3 +280,98 @@ describe("a proposal names the document it goes to (inner#2258)", () => {
     expect(description).not.toContain("The Space the user has open");
   });
 });
+
+describe("a setting card proposal (inner#2322 design 4.2)", () => {
+  const SCRIPT = "55555555-5555-4555-8555-555555555555";
+  /** A whole character as the extract tool returns one, with a suggestion for the field the script leaves out. */
+  const FORREST = {
+    kind: "character" as const,
+    name: "阿甘",
+    scenes: "1, 3, 7",
+    fields: { age: "30 岁左右", gender: "男", identity: "退伍军人", look: "平头", outfit: "浅色西装", personality: "" },
+    suggestions: [{ field: "personality" as const, value: "单纯、执着", basis: "第 3、7 场" }],
+  };
+  /** A card proposal as the model sends it, without the document it names. */
+  const card = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ kind: "card", card: FORREST, title: "Forrest's card", ...over });
+  /** The answer, with the Spaces this conversation has read. */
+  const cardAnswer = (input: Record<string, unknown>, readSpaceIds: readonly string[] = [DOC.spaceId]): ReturnType<typeof answerDocumentEdit> =>
+    (answerDocumentEdit as (...args: unknown[]) => ReturnType<typeof answerDocumentEdit>)(input, DOC, PROPOSAL_ID, readSpaceIds);
+  /** Why a card proposal was refused. */
+  const cardRefusal = (input: Record<string, unknown>, readSpaceIds?: readonly string[]): string => {
+    const got = cardAnswer(input, readSpaceIds);
+    if (got.placed) throw new Error("expected a refusal");
+    return got.reason;
+  };
+
+  it("is taken by the input schema with a card in the extract item's shape and no body", () => {
+    expect(documentEditInputSchema.safeParse({ ...card(), space_id: DOC.spaceId }).success).toBe(true);
+  });
+
+  it("lands at the end with the whole item, its suggestions, and the document itself as the source when none is named", () => {
+    const got = cardAnswer(card());
+
+    expect(got).toMatchObject({
+      placed: true,
+      kind: "card",
+      blockId: null,
+      card: {
+        kind: "character",
+        item: { name: "阿甘", scenes: "1, 3, 7", fields: FORREST.fields, suggestions: FORREST.suggestions },
+        sourceSpaceId: DOC.spaceId,
+      },
+    });
+    expect(documentProposalSchema.safeParse(got).success).toBe(true);
+  });
+
+  it("goes after the block it names", () => {
+    expect(cardAnswer(card({ block: 2 }))).toMatchObject({ placed: true, kind: "card", blockId: "p1", heading: "Scene 1" });
+  });
+
+  it("names its card in the body, so a card read back as text still says what it was", () => {
+    const got = cardAnswer(card());
+
+    expect(got.placed && got.body).toContain("阿甘");
+  });
+
+  it("records the Space its content came from when that Space was read in this conversation", () => {
+    expect(cardAnswer(card({ source_space_id: SCRIPT }), [DOC.spaceId, SCRIPT])).toMatchObject({ card: { sourceSpaceId: SCRIPT } });
+  });
+
+  it("is refused when the Space its content came from was not read in this conversation, listing the ones that were", () => {
+    const reason = cardRefusal(card({ source_space_id: SCRIPT }), [DOC.spaceId]);
+
+    expect(reason).toContain(SCRIPT);
+    expect(reason).toContain(DOC.spaceId);
+  });
+
+  it.each([
+    ["a field of its kind missing", { ...FORREST, fields: { age: "30" } }],
+    ["a field no character card has", { ...FORREST, fields: { ...FORREST.fields, shotSize: "Close" } }],
+    ["a suggestion for a field the kind does not have", { ...FORREST, suggestions: [{ field: "shotSize", value: "x", basis: "y" }] }],
+  ])("is refused with %s, naming the fields its kind has", (_name, bad) => {
+    expect(cardRefusal(card({ card: bad }))).toMatch(/age.*gender.*identity.*look.*outfit.*personality/);
+  });
+
+  it("is refused with an empty name", () => {
+    expect(cardRefusal(card({ card: { ...FORREST, name: "  " } }))).toMatch(/card has no name/i);
+  });
+
+  it.each(["scene", "prop", "shot"] as const)("takes a %s card with its own kind's fields", (kind) => {
+    const fields = { scene: ["place", "interiorExterior", "time", "lightWeather", "mood", "setDressing"], prop: ["shape", "material", "color", "owner", "storyRole"], shot: ["shotSize", "angle", "movement", "picture", "sound", "duration", "notes"] }[kind];
+    const item = { kind, name: "x", scenes: "", fields: Object.fromEntries(fields.map((f) => [f, "v"])), suggestions: [] };
+
+    expect(cardAnswer(card({ card: item }))).toMatchObject({ placed: true, card: { kind } });
+  });
+
+  it("is refused without a card, and a card is refused on another kind of proposal", () => {
+    expect(cardRefusal({ kind: "card", title: "t" })).toMatch(/card/i);
+    expect(cardRefusal({ kind: "insert", body: "x", title: "t", card: FORREST })).toMatch(/card/i);
+  });
+
+  it("is described to the model with the four kinds and that the user applies it", () => {
+    const description = makeProposeDocumentEdit().description ?? "";
+
+    expect(description).toMatch(/setting card/i);
+    for (const kind of ["character", "scene", "prop", "shot"]) expect(description).toContain(kind);
+  });
+});

@@ -472,3 +472,44 @@ describe('a landed card whose document changes', () => {
     expect((screen.getByRole('button', { name: 'Add comment' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('a setting card proposal (inner#2322 design 4.2)', () => {
+  const CARD = {
+    ...BASE,
+    kind: 'card',
+    blockId: null,
+    quote: undefined,
+    original: '',
+    blockType: null,
+    body: 'Character card: Forrest',
+    title: 'Forrest\'s card',
+    card: {
+      kind: 'character',
+      item: {
+        name: 'Forrest',
+        scenes: '1, 3, 7',
+        fields: { age: 'about 30', gender: 'male', identity: 'veteran', look: 'crew cut', outfit: 'light suit', personality: '' },
+        suggestions: [{ field: 'personality', value: 'simple, steadfast', basis: 'scenes 3 and 7' }],
+      },
+      sourceSpaceId: '55555555-5555-4555-8555-555555555555',
+    },
+  } as unknown as DocumentProposal;
+
+  it('draws the card it would insert: kind, name, scenes, filled fields and the suggestion for the empty one', () => {
+    draw(CARD);
+
+    const preview = screen.getByTestId('doc-proposal-setting-card');
+    expect(preview).toHaveTextContent('Character');
+    expect(preview).toHaveTextContent('Forrest');
+    expect(preview).toHaveTextContent('1, 3, 7');
+    expect(preview).toHaveTextContent('crew cut');
+    expect(preview).toHaveTextContent('simple, steadfast');
+  });
+
+  it('offers to write it into the document, and no comment', () => {
+    draw(CARD);
+
+    expect(screen.getByRole('button', { name: 'Insert' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add comment' })).toBeNull();
+  });
+});

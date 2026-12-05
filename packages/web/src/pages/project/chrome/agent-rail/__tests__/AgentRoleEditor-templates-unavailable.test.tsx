@@ -133,7 +133,7 @@ describe('while the templates load', () => {
     render(<TooltipProvider><AgentDialog projectId={PROJECT} color='teal' onClose={vi.fn()} /></TooltipProvider>);
 
     const radios = within(screen.getByTestId('agent-dialog')).getAllByRole('radio');
-    expect(radios).toHaveLength(5);
+    expect(radios).toHaveLength(6);
     for (const radio of radios) expect(radio).toBeDisabled();
   });
 });

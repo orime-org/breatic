@@ -513,7 +513,7 @@ describe('the role tag in the header (inner#2250)', () => {
 
     expect(within(editor).getByTestId('role-director')).toHaveAttribute('aria-checked', 'true');
     expect(within(editor).getByTestId('role-prompt')).toHaveValue('Direct it like a silent film.');
-    expect(within(editor).getAllByRole('radio')).toHaveLength(5);
+    expect(within(editor).getAllByRole('radio')).toHaveLength(6);
   });
 
   it('saves the edited copy of this Agent and closes', async () => {
