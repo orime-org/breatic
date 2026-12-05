@@ -689,6 +689,7 @@
       "referenceTip": "Canvas から画像を選んで参照にします",
       "referenceTipAudio": "Canvas から文字を選んで参照にします",
       "referenceTipAudioMedia": "Canvas から文字・画像・音声を選んで参照にします",
+      "referenceTipAudioSound": "Canvas から文字・音声を選んで参照にします",
       "emptyImageReference": "まだ生成・アップロードされていません",
       "emptyTextReference": "内容がありません",
       "refuseInsertModeOff": "このモードは参照素材を使いません",

@@ -139,6 +139,8 @@ interface AudioEstimateSource {
   pool: ReferencePool;
   /** What the prompt mentions, by kind. */
   referenceUrls: ReferenceUrls;
+  /** How long the mentioned tracks and clips run, under their pool params (`mentionDurations`). */
+  mentionDurations: Readonly<Record<string, readonly number[]>>;
 }
 
 /**
@@ -164,7 +166,7 @@ export function audioEstimateInput(
       ...poolParams(vm.pool, vm.referenceUrls),
     },
     prompt,
-    durations: slotSourceDurations(AUDIO_SLOTS, slots, vm.slotDurations),
+    durations: { ...slotSourceDurations(AUDIO_SLOTS, slots, vm.slotDurations), ...vm.mentionDurations },
     ...(vm.outputCount !== undefined && { outputCount: vm.outputCount }),
   };
 }

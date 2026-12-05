@@ -429,6 +429,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.referenceTip": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.generatePanel.referenceTipAudio": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.generatePanel.referenceTipAudioMedia": { excluded: REASONS.SAYS_WHAT_TO_PICK },
+  "canvas.generatePanel.referenceTipAudioSound": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.generatePanel.refuseExecuteTooLong": { described: /Each model also caps how long its text may be; past that, pressing it says the limit/ },
   "canvas.generatePanel.refuseInsertTypeUnused": { described: /a faded chip shows a message saying why instead/ },
   "canvas.generatePanel.removeCharacterImage": { excluded: REASONS.SCREEN_READER, look: /The X on a filled slot empties it/ },

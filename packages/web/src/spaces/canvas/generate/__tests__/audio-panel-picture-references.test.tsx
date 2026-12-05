@@ -32,6 +32,18 @@ vi.mock('@web/components/ui/tooltip', () => ({
 vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: vi.fn(() => ({ provider: null, synced: false, status: 'connecting' as const, authFailedReason: null })),
 }));
+// Records each run the panel asks a price for, while the real hook still answers.
+const pricedRuns = vi.hoisted(() => [] as unknown[]);
+vi.mock('@web/spaces/canvas/generate/use-credit-estimate', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@web/spaces/canvas/generate/use-credit-estimate')>();
+  return {
+    ...real,
+    useRunCheck: (...args: Parameters<typeof real.useRunCheck>): ReturnType<typeof real.useRunCheck> => {
+      pricedRuns.push(args[1]);
+      return real.useRunCheck(...args);
+    },
+  };
+});
 
 import { canvasApi, modelsApi } from '@web/data/api';
 import { addEdge, addNode, ensureTextBody, getPromptFragment } from '@web/data/yjs/canvas-space';
@@ -84,7 +96,7 @@ type BoardNodes = Parameters<typeof AudioGeneratePanelContainer>[0]['nodes'];
  * @param type - Its type.
  * @param data - Its data.
  */
-function seedWired(id: string, type: 'video' | 'image' | 'text', data: Record<string, unknown>): void {
+function seedWired(id: string, type: 'video' | 'image' | 'text' | 'audio', data: Record<string, unknown>): void {
   addNode('p', 's', {
     id,
     type,
@@ -97,8 +109,9 @@ function seedWired(id: string, type: 'video' | 'image' | 'text', data: Record<st
 /**
  * Mounts the audio panel on `target`, with a video, a picture and a text node wired into it.
  * @param model - The sound model the node is set to.
+ * @param withSound - Whether a 5-second sound is wired in as well.
  */
-async function openPanel(model: ModelEntry = SFX): Promise<void> {
+async function openPanel(model: ModelEntry = SFX, withSound = false): Promise<void> {
   vi.spyOn(modelsApi, 'list').mockResolvedValue(catalogOf(model));
   addNode('p', 's', {
     id: 'target',
@@ -109,6 +122,7 @@ async function openPanel(model: ModelEntry = SFX): Promise<void> {
   seedWired('vid', 'video', { name: 'Clip', content: 'https://cdn/clip.mp4', coverUrl: 'https://cdn/clip.jpg' });
   seedWired('img', 'image', { name: 'Mood', content: 'https://cdn/mood.png' });
   seedWired('txt', 'text', { name: 'Lines' });
+  if (withSound) seedWired('snd', 'audio', { name: 'Sample', content: 'https://cdn/sample.mp3', duration: 5 });
   const body = ensureTextBody('p', 's', 'txt');
   const paragraph = new Y.XmlElement('paragraph');
   paragraph.insert(0, [new Y.XmlText('rain on a tin roof')]);
@@ -119,6 +133,7 @@ async function openPanel(model: ModelEntry = SFX): Promise<void> {
     { id: 'vid', type: 'video', data: { handling: false, name: 'Clip', content: 'https://cdn/clip.mp4', coverUrl: 'https://cdn/clip.jpg' } },
     { id: 'img', type: 'image', data: { handling: false, name: 'Mood', content: 'https://cdn/mood.png' } },
     { id: 'txt', type: 'text', data: { handling: false, name: 'Lines' } },
+    ...(withSound ? [{ id: 'snd', type: 'audio', data: { handling: false, name: 'Sample', content: 'https://cdn/sample.mp3', duration: 5 } }] : []),
   ] as BoardNodes;
   const canvas: CanvasContextValue = { projectId: 'p', spaceId: 's', readOnly: false, myRole: 'editor', caretProvider: null };
   render(
@@ -130,7 +145,7 @@ async function openPanel(model: ModelEntry = SFX): Promise<void> {
             spaceId='s'
             getLastWriteWasLocal={() => true}
             placeTemplate={() => ({ nodeIds: [], rects: [] })}
-            edges={['vid', 'img', 'txt'].map((id) => ({ id: `e-${id}`, source: id, target: 'target' }))}
+            edges={['vid', 'img', 'txt', ...(withSound ? ['snd'] : [])].map((id) => ({ id: `e-${id}`, source: id, target: 'target' }))}
             nodes={board}
           />
         </CanvasContext.Provider>
@@ -145,6 +160,7 @@ async function openPanel(model: ModelEntry = SFX): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pricedRuns.length = 0;
   _resetForTests();
   canvasSessions.of('s').setState({ panelHostId: null, panelKind: null, pickSession: null });
 });
@@ -201,5 +217,17 @@ describe('a model that takes pictures through the reference pool (inner#2082)', 
     expect(params.prompt).toContain('{{ref:images:1}}');
     // Nothing was mentioned as a sound: the model's empty default rides, as on the image panel.
     expect(params.audios).toBeNull();
+  });
+
+  it('prices the run with how long the mentioned sound runs', async () => {
+    // A price by the second reads each sent track's length; without it the
+    // estimate picks an upstream the run never goes to and no per-clip limit shows.
+    await openPanel(POOLED, true);
+    fireEvent.click(screen.getByTestId('generate-ref-insert-e-snd'));
+    await waitFor(() => {
+      const last = pricedRuns.at(-1) as { params: Record<string, unknown>; durations?: Record<string, number[]> };
+      expect(last.params.audios).toEqual(['https://cdn/sample.mp3']);
+      expect(last.durations?.audios).toEqual([5]);
+    });
   });
 });

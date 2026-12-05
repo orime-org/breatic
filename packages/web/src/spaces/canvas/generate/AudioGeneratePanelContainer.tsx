@@ -46,6 +46,7 @@ import {
 import { slotForPurpose, slotRefusalKey } from '@web/spaces/canvas/generate/slots';
 import { useEndPickWhenSlotGone } from '@web/spaces/canvas/generate/use-end-pick-when-slot-gone';
 import {
+  mentionDurations,
   mentionedReferenceUrls,
   missingReferenceKind,
   NO_REFERENCE_KINDS,
@@ -517,7 +518,13 @@ function AudioGeneratePanelBody({
     () => mentionedReferenceUrls({ references, atMentioned: new Set(atMentioned), nodes }),
     [references, atMentioned, nodes],
   );
-  const estimateInput = audioEstimateInput({ ...vm, params, referenceUrls: mentionedUrls }, slots, vm.promptRequired ? extractPromptText(promptText) : '', lyrics ? lyricsText : undefined);
+  // And how long those run, as the video panel prices them: a price by the
+  // second reads each sent track, and picks its upstream by that price.
+  const mentionedDurations = React.useMemo(
+    () => mentionDurations(vm.pool, { references, atMentioned: new Set(atMentioned), nodes }),
+    [vm.pool, references, atMentioned, nodes],
+  );
+  const estimateInput = audioEstimateInput({ ...vm, params, referenceUrls: mentionedUrls, mentionDurations: mentionedDurations }, slots, vm.promptRequired ? extractPromptText(promptText) : '', lyrics ? lyricsText : undefined);
   const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   const onExecute = React.useCallback((): void => {
     // Every execute-critical value is read synchronously here, never from a

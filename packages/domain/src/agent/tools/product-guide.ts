@@ -1250,8 +1250,9 @@ export function renderProductGuide(): string {
       "shots are kept for next time; a mode or model that takes no shots hides the Shots row and the shots, and one " +
       "that takes them shows them again.",
     `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. In the prompt a ` +
-      "connected text node can be mentioned, and on a model that takes reference pictures or sounds (Seed Audio 1.5) a " +
-      "connected picture or sound as well; anything else connected shows as a faded chip and goes in through a slot " +
+      "connected text node can be mentioned, and on a model that takes reference pictures or sounds a connected one " +
+      "of the kinds it takes as well: Seed Audio 1.5 in Text to Speech takes connected pictures and sounds, and Seed " +
+      "Audio 1.5 Video to Audio takes connected sounds only; anything else connected shows as a faded chip and goes in through a slot " +
       "where the model has one. The lyrics box mentions text only. On a model with voices the settings pill shows a speaker icon and the current voice and " +
       "settings, for example Alex · 1.00x, or " +
       `${quoted(t("canvas.generatePanel.voicePlaceholder"))} until a voice is picked; clicking it opens rows such ` +

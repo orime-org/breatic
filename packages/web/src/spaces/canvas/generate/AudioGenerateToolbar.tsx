@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { ReferenceKind } from '@breatic/shared';
 import { Plus } from 'lucide-react';
 import * as React from 'react';
 
@@ -19,8 +20,8 @@ import {
 interface AudioGenerateToolbarProps {
   /** Toggle the "select a reference from the canvas" mode (enter, or exit while active). */
   onReference: () => void;
-  /** Whether the model also takes connected pictures or sounds as references (inner#2082). */
-  takesMediaReferences?: boolean;
+  /** The kinds of connected media the model's pool takes as references (inner#2082); none by default. */
+  referenceKinds?: readonly ReferenceKind[];
   /** Whether the reference pick is running — highlights the button. */
   referenceActive?: boolean;
   /** The source slots the active mode collects, in display order. */
@@ -40,6 +41,21 @@ interface AudioGenerateToolbarProps {
   onPickSlot: (slot: AudioSlot) => void;
   /** Clear a slot (its ✕ badge). */
   onClearSlot: (slot: AudioSlot) => void;
+}
+
+/** Shared empty pool, so the default prop keeps one identity across renders. */
+const NO_KINDS: readonly ReferenceKind[] = [];
+
+/**
+ * The Reference tip for what the model's pool takes: text alone, text or
+ * sounds (Seed Audio 1.5 Video to Audio), or text, pictures or sounds.
+ * @param kinds - The kinds of media the pool takes.
+ * @returns The catalog key of the tip.
+ */
+function referenceTipKey(kinds: readonly ReferenceKind[]): string {
+  if (kinds.length === 0) return 'canvas.generatePanel.referenceTipAudio';
+  if (kinds.every((kind) => kind === 'audio')) return 'canvas.generatePanel.referenceTipAudioSound';
+  return 'canvas.generatePanel.referenceTipAudioMedia';
 }
 
 /**
@@ -65,7 +81,7 @@ interface AudioGenerateToolbarProps {
  * video rows are, so the three rows cannot drift in look or in behaviour.
  * @param root0 - Component props.
  * @param root0.onReference - Enter / exit the reference pick.
- * @param root0.takesMediaReferences - Whether the model takes pictures or sounds as references too.
+ * @param root0.referenceKinds - The kinds of media the model's pool takes.
  * @param root0.referenceActive - Whether the reference pick is running.
  * @param root0.slots - The slots the active mode collects.
  * @param root0.slotUrls - What is picked, by slot.
@@ -77,7 +93,7 @@ interface AudioGenerateToolbarProps {
  */
 export const AudioGenerateToolbar = React.memo(function AudioGenerateToolbar({
   onReference,
-  takesMediaReferences = false,
+  referenceKinds = NO_KINDS,
   referenceActive = false,
   slots,
   slotUrls,
@@ -95,8 +111,8 @@ export const AudioGenerateToolbar = React.memo(function AudioGenerateToolbar({
         // Its own tip, not the one the image and video rows share: those name
         // images. Every audio model turns a text row into a mention; only one
         // declaring a pool param takes a picture or sound row too (inner#2082),
-        // and its tip names them.
-        tip={t(takesMediaReferences ? 'canvas.generatePanel.referenceTipAudioMedia' : 'canvas.generatePanel.referenceTipAudio')}
+        // and its tip names what that pool takes.
+        tip={t(referenceTipKey(referenceKinds))}
         Icon={Plus}
         onClick={onReference}
         active={referenceActive}

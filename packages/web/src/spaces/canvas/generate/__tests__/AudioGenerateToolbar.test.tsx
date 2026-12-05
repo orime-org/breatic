@@ -92,12 +92,13 @@ describe('AudioGenerateToolbar — Reference, then the mode\'s slots', () => {
     expect(onClearSlot).toHaveBeenCalledWith('refAudio');
   });
 
-  // inner#2082: a model whose pool takes pictures or sounds says so on the Reference tip.
+  // inner#2082: the Reference tip names exactly the kinds the model's pool takes.
   it.each([
-    [false, 'Pick text from the canvas as reference'],
-    [true, 'Pick text, pictures or sounds from the canvas as references'],
-  ])('tips Reference by what the model takes (media: %s)', async (takesMediaReferences, tip) => {
-    setup({ takesMediaReferences });
+    [[], 'Pick text from the canvas as reference'],
+    [['image', 'audio'], 'Pick text, pictures or sounds from the canvas as references'],
+    [['audio'], 'Pick text or sounds from the canvas as references'],
+  ] as const)('tips Reference by what the model takes (pool: %j)', async (referenceKinds, tip) => {
+    setup({ referenceKinds });
     fireEvent.pointerMove(screen.getByTestId('generate-audio-tool-reference'), { pointerType: 'mouse' });
     expect((await screen.findAllByText(tip)).length).toBeGreaterThan(0);
   });

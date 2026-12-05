@@ -689,6 +689,7 @@
       "referenceTip": "从 Canvas 选图作为参考",
       "referenceTipAudio": "从 Canvas 选文字作为参考",
       "referenceTipAudioMedia": "从 Canvas 选文字、图片或音频作为参考",
+      "referenceTipAudioSound": "从 Canvas 选文字或音频作为参考",
       "emptyImageReference": "尚未生成或上传",
       "emptyTextReference": "暂无内容",
       "refuseInsertModeOff": "这一档不使用参考素材",

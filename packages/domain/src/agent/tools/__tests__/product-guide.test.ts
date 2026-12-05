@@ -574,7 +574,9 @@ describe("what the guide says", () => {
     const audio = webSource("spaces/canvas/generate/AudioGeneratePanelContainer.tsx");
     expect(audio).toContain("referenceKinds={NO_REFERENCE_KINDS}");
     expect(audio).toContain("useReferenceKinds(vm.pool)");
-    expect(section("Inside the generation panel")).toMatch(/on a model that takes reference pictures or sounds \(Seed Audio 1\.5\) a\s+connected picture or sound as well/);
+    expect(section("Inside the generation panel")).toMatch(/on a model that takes reference pictures or sounds a\s+connected one of the kinds it takes as well/);
+    // Per mode (inner#2082): the Video to Audio pool takes sounds only.
+    expect(section("Inside the generation panel")).toMatch(/Seed Audio 1\.5 in Text to Speech takes connected pictures and sounds, and Seed Audio 1\.5 Video to Audio takes connected sounds only/);
     expect(section("Inside the generation panel")).toMatch(/The lyrics box mentions text only/);
   });
 

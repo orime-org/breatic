@@ -43,7 +43,7 @@ const BASE = {
 };
 
 /** A model that takes nothing through the `@` pool. */
-const NO_POOL = { pool: {}, referenceUrls: NO_REFERENCE_URLS };
+const NO_POOL = { pool: {}, referenceUrls: NO_REFERENCE_URLS, mentionDurations: {} };
 
 describe('buildAudioTaskPayload — the task type comes from the model', () => {
   it('sends tts for a model out of the tts bucket', () => {
@@ -396,10 +396,12 @@ describe('the reference pool reaches the vendor and the price (inner#2082)', () 
         slotDurations: {},
         pool: { image: { param: 'images', cap: undefined }, audio: { param: 'audios', cap: undefined } },
         referenceUrls: { image: ['https://cdn/pic.png'], video: [], audio: ['https://cdn/rain.mp3'] },
+        mentionDurations: { audios: [5] },
       },
       [],
       'rain',
     );
     expect(input.params).toMatchObject({ images: ['https://cdn/pic.png'], audios: ['https://cdn/rain.mp3'] });
+    expect(input.durations).toEqual({ audios: [5] });
   });
 });

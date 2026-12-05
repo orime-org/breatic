@@ -382,7 +382,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
       <div className='flex items-start justify-between'>
         <AudioGenerateToolbar
           onReference={onAddReference}
-          takesMediaReferences={referenceKinds.length > 0}
+          referenceKinds={referenceKinds}
           referenceActive={referencePicking}
           slots={slots}
           slotUrls={slotUrls}

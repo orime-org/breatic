@@ -689,6 +689,7 @@
       "referenceTip": "Canvas에서 이미지를 참조로 선택",
       "referenceTipAudio": "Canvas에서 텍스트를 참조로 선택",
       "referenceTipAudioMedia": "Canvas에서 텍스트, 이미지 또는 오디오를 참조로 선택",
+      "referenceTipAudioSound": "Canvas에서 텍스트 또는 오디오를 참조로 선택",
       "emptyImageReference": "아직 생성 또는 업로드되지 않음",
       "emptyTextReference": "내용 없음",
       "refuseInsertModeOff": "이 모드는 참조 소재를 사용하지 않습니다",
