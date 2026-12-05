@@ -86,3 +86,26 @@ describe('MediaAnnotationDialog writing a point', () => {
     expect(mark.style.left).toBe('0%');
   });
 });
+
+// DD 7.1 drop: a lock freezes every change to the node (node-gate.ts), so the dialog turns read-only and the draft goes
+// without a question.
+describe('MediaAnnotationDialog on a node that gets locked', () => {
+  it('drops the point being written without asking and stops taking new ones', () => {
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+    /**
+     * The dialog over the node, locked or not.
+     * @param locked - Whether the node is locked.
+     * @returns The element.
+     */
+    const dialog = (locked: boolean): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={{ ...node, data: { ...node.data, locked } } as CanvasNodeView} myRole='editor' viewerId='u1' readOnly={false} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>;
+    const view = render(dialog(false));
+    fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });
+    expect(screen.getByTestId('media-annotation-draft-mark')).toBeTruthy();
+    view.rerender(dialog(true));
+    expect(screen.queryByTestId('media-annotation-draft-mark')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });
+    expect(screen.queryByTestId('media-annotation-draft-mark')).toBeNull();
+  });
+});

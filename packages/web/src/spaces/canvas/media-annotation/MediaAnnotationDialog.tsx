@@ -12,6 +12,7 @@ import { Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
 import type { MediaAnnotationNodeType, ProjectRole } from '@breatic/shared';
 
+import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
@@ -153,7 +154,9 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const doc = React.useMemo(() => getDoc(docName.canvasSpace(projectId, spaceId)), [projectId, spaceId]);
   const readWho = React.useCallback(() => ({ role: myRole, viewerId }), [myRole, viewerId]);
   const store = useMediaAnnotationStore(doc, node.id, readWho);
-  const canWrite = !readOnly && store !== null && content !== undefined;
+  // A locked node takes no change, its annotations included (node-gate.ts); the dialog reads only (DD 7.1 drop).
+  const locked = evaluateNodeGate({ locked: node.data.locked === true }) !== null;
+  const canWrite = !readOnly && !locked && store !== null && content !== undefined;
   const threads = useThreads(store);
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
   const labels = React.useMemo(() => new Map(listed.map((item, index) => [item.id, String(index + 1)])), [listed]);
