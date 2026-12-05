@@ -1620,7 +1620,7 @@ export function renderProductGuide(): string {
       "node's name; when every generating node uses the same model and you gave a model note, a line with " +
       "that model's name and the note; the list of what is left for the user; a template's steps in full " +
       "under that text node's name; and a line such as " +
-      `${quoted(t("chat.proposal.total", { credits: 42 }))} followed by two buttons, ${quoted(t("chat.proposal.run"))} ` +
+      `${quoted(t("chat.proposal.total", { credits: 42 }))}, marked with the credits star, followed by two buttons, ${quoted(t("chat.proposal.run"))} ` +
       `then ${quoted(t("chat.proposal.place"))}. The line is what the generations Run starts cost together at the settings ` +
       "the proposal chose, said as at least or up to when the figure can move, and naming how many runs have no " +
       "price when some are left out of it. The card shows no run time; each " +

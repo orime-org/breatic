@@ -20,6 +20,7 @@ import { runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
 import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
 
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
+import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
@@ -357,7 +358,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       {guides.map((node, i) => (
         <WrittenWords key={`guide-${String(i)}`} node={node} />
       ))}
-      <ProposalActions ref={setActions} lead={total === null ? null : <span data-testid='proposal-total' className='whitespace-nowrap text-xs text-muted-foreground'>{total}</span>}>
+      <ProposalActions ref={setActions} lead={total === null ? null : <CreditLine text={total} testId='proposal-total' />}>
         {/* Run follows the total it spends, so the line reads as one sentence. */}
         {withMenu('run', t('chat.proposal.run'))}
         {withMenu('place', t('chat.proposal.place'))}

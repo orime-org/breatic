@@ -744,6 +744,12 @@ describe('the total next to Run', () => {
     expect(run.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('marks the total with the credits star every other cost beside a run button carries', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').querySelector('svg.lucide-star')).not.toBeNull();
+  });
+
   it('is left out when nothing was priced', () => {
     renderCard();
     expect(screen.queryByTestId('proposal-total')).toBeNull();

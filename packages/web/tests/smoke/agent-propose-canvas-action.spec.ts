@@ -136,12 +136,12 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
     promptReady.some((line) => cardText.includes(line)),
     `the card says where the prompt is found. Read: "${cardText}"`,
   ).toBe(true);
-  // The card says what Run costs in words beside its buttons (inner#2193);
-  // run time and the panel's credit icons belong to the generation panel.
-  await expect(card.getByTestId('proposal-total')).toBeVisible();
+  // The card says what Run costs beside its buttons with the credits star every run button's cost carries
+  // (inner#2193); run time belongs to the generation panel.
+  await expect(card.getByTestId('proposal-total').locator('svg.lucide-star')).toBeVisible();
   expect(
-    await card.locator('svg.lucide-star, svg.lucide-clock').count(),
-    `the card shows no credit icon and no run time. Read: "${cardText}"`,
+    await card.locator('svg.lucide-clock').count(),
+    `the card shows no run time. Read: "${cardText}"`,
   ).toBe(0);
 
   const before = await visibleSpace(page).locator('.react-flow__node').count();
