@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Plus } from 'lucide-react';
 import * as React from 'react';
 
-import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, newId, promptPlainText, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
+import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
 import { sumEstimates } from '@breatic/shared/pricing';
 
 import { Button } from '@web/components/ui/button';
@@ -15,14 +15,14 @@ import { canvasApi } from '@web/data/api';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
-import { firstVoiceKey, firstVoiceQuery } from '@web/spaces/canvas/generate/first-voice-query';
+import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
 import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
 
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
-import { runOnce } from '@web/stores/task-actions-in-flight';
+import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { cn } from '@web/lib/utils';
 import {
   guidesOf,
@@ -44,6 +44,13 @@ interface ProposalCardProps {
 
 /** Which button a press came from. */
 type PressKind = 'place' | 'run';
+
+/** Where a press's group landed. */
+interface Placed {
+  spaceId: string;
+  /** The placed nodes, in proposal order. */
+  nodeIds: readonly string[];
+}
 
 /** A canvas picked from the menu: one of the Project's, or a fresh one. */
 type PickedCanvas = { spaceId: string } | 'new';
@@ -123,50 +130,12 @@ export const ProposalCard = React.memo(function ProposalCard({
     return t('chat.proposal.total', { credits });
   }, [proposal.prices, t]);
 
-  /**
-   * Hand every generation of a placed group to the server, once per press: the run's own key is sent again, and
-   * nothing more, while its answer is unknown.
-   * @param spaceId - The canvas it was placed on.
-   * @param nodeIds - The placed nodes, in proposal order.
-   */
-  const run = React.useCallback((spaceId: string, nodeIds: readonly string[]): void => {
-    // Freed however the press ends, also when it is let go with no answer (an account change, an unknown result).
-    void runOnce(`proposal-run:${toolCallId}:${newId()}`, {
-      scope: 'generate',
-      // The catalog the card drew with may still be loading; the panels read the same query.
-      prepare: async () => {
-        const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
-        const unknownVoices = new Set<string>();
-        /**
-         * The voice an audio node with none picked runs, as its panel reads it.
-         * @param model - The node's model.
-         * @returns The first listed voice, when cached.
-         */
-        const firstVoiceOf = (model: string): { id: string } | null | undefined => {
-          const first = queryClient.getQueryData<{ id: string } | null>(firstVoiceKey(model));
-          if (first === undefined) unknownVoices.add(model);
-          return first;
-        };
-        /**
-         * Every step of the run, from the cache as it is now.
-         * @returns The steps.
-         */
-        const steps = (): ReturnType<typeof runStepsFor> => runStepsFor({ projectId, spaceId, proposal, nodeIds, catalog: models, firstVoiceOf });
-        let built = steps();
-        // No panel opens on Run to read a model's voices, so read them here; a list that cannot be read leaves that
-        // voice out, as it does in the panel.
-        if (unknownVoices.size > 0) {
-          await Promise.allSettled([...unknownVoices].map((model) => queryClient.fetchQuery(firstVoiceQuery(queryClient, model))));
-          built = steps();
-        }
-        return { project_id: projectId, space_id: spaceId, steps: built };
-      },
-      send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
-      onFailure: async (err) => {
-        toast.error(await executeFailureMessage(err, t));
-      },
-    }).finally(() => setBusy(null));
-  }, [toolCallId, projectId, proposal, catalog, queryClient, t]);
+  // Run waits in runOnce under one intent per card, so a press still on its way keeps the button waiting after the
+  // card is drawn again (the Agent column folded and opened, the conversation switched back) and a second press joins
+  // it. Place sends nothing: a later press of it takes over the placement still waiting (the canvas store's mailbox).
+  const runIntent = `proposal-run:${toolCallId}`;
+  const running = useRunning(runIntent) !== undefined;
+  const waiting: PressKind | null = running ? 'run' : busy;
 
   // The canvas answers each press on the reply it carries, once the group is
   // placed or could not be. A failure is told in a toast as it is answered
@@ -174,25 +143,19 @@ export const ProposalCard = React.memo(function ProposalCard({
   // free to press again. A Space without room for it is told the same way, as
   // a warning (inner#1790), except while a refused document is rebuilt, which
   // said its own sentence once.
-  const pick = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
-    // A picked menu stays clickable while it fades out; only a pick from the open menu is a press, so a double click
-    // on a row is one.
-    if (menu !== kind) return;
-    setMenu(null);
-    setBusy(kind);
+  const place = React.useCallback((kind: PressKind, canvas: PickedCanvas): Promise<Placed | null> => new Promise((resolve) => {
     const target = canvas === 'new' ? null : canvas.spaceId;
     let placedOn: string | null = target;
     /**
-     * The canvas's answer to this press: run what it placed, or say why it placed nothing.
+     * The canvas's answer to this press: the nodes it placed, or why it placed nothing.
      * @param outcome - What became of the group.
      */
     const settle = (outcome: ProposalOutcome): void => {
       if (typeof outcome === 'object' && 'placed' in outcome) {
-        if (kind === 'run' && placedOn !== null) run(placedOn, outcome.placed);
-        else setBusy(null);
+        resolve(placedOn === null ? null : { spaceId: placedOn, nodeIds: outcome.placed });
         return;
       }
-      setBusy(null);
+      resolve(null);
       if (outcome === 'failed') toast.error(t('chat.proposal.failed'));
       else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
     };
@@ -213,7 +176,38 @@ export const ProposalCard = React.memo(function ProposalCard({
       if (!opened) useCanvasStore.getState().dropProposalPlacement(placement);
     });
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request });
-  }, [menu, proposal, requestProposalPlacement, run, t]);
+  }), [proposal, requestProposalPlacement, t]);
+
+  const pick = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
+    // A picked menu stays clickable while it fades out; only a pick from the open menu is a press, so a double click
+    // on a row is one.
+    if (menu !== kind) return;
+    setMenu(null);
+    if (kind === 'place') {
+      setBusy('place');
+      void place('place', canvas).finally(() => setBusy(null));
+      return;
+    }
+    // The whole press is one run: the group is placed, then every generation on it is handed to the server, and its
+    // key is sent again, and nothing more, while the answer is unknown.
+    void runOnce(runIntent, {
+      scope: 'generate',
+      prepare: async () => {
+        const placed = await place('run', canvas);
+        if (placed === null) return null;
+        // The catalog the card drew with may still be loading; the panels read the same query.
+        const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
+        // No panel opens on Run to read a model's voices, so they are read here.
+        const steps = await withFirstVoices(queryClient, (firstVoiceOf) =>
+          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf }));
+        return { project_id: projectId, space_id: placed.spaceId, steps };
+      },
+      send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
+      onFailure: async (err) => {
+        toast.error(await executeFailureMessage(err, t));
+      },
+    });
+  }, [menu, place, runIntent, catalog, queryClient, projectId, proposal, t]);
 
   /**
    * The canvas menu one button opens.
@@ -224,7 +218,7 @@ export const ProposalCard = React.memo(function ProposalCard({
   const withMenu = (kind: PressKind, label: string): React.JSX.Element => (
     <Popover open={menu === kind} onOpenChange={(open) => setMenu(open ? kind : null)}>
       <PopoverTrigger asChild>
-        <ProposalAction data-testid={`proposal-${kind}`} loading={busy === kind} disabled={busy !== null && busy !== kind}>{label}</ProposalAction>
+        <ProposalAction data-testid={`proposal-${kind}`} loading={waiting === kind} disabled={waiting !== null && waiting !== kind}>{label}</ProposalAction>
       </PopoverTrigger>
       <PopoverContent side='top' align='end' className='w-max min-w-48 max-w-72 p-1'>
         <p className='px-2 py-1.5 text-xs font-medium text-muted-foreground'>{t('chat.proposal.pickCanvas')}</p>

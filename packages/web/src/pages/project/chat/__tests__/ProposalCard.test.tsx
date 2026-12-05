@@ -590,6 +590,25 @@ describe('Run', () => {
     expect(createRun).toHaveBeenCalledTimes(1);
   });
 
+  it('still shows the run on its way after the card is drawn again, so a second press sends nothing', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    let finish: ((value: unknown) => void) | undefined;
+    createRun.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    // The Agent column collapses and opens again: the card is a new component.
+    cleanup();
+    renderCard();
+    expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBe('true');
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    expect(screen.queryByTestId('proposal-canvas-c1')).toBeNull();
+    act(() => finish?.({ steps: [] }));
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false));
+    expect(createRun).toHaveBeenCalledTimes(1);
+  });
+
   it('frees its buttons when the press is let go with no answer, as when the account changes', async () => {
     listModels.mockResolvedValue(CATALOG);
     runStepsFor.mockReturnValue(STEPS);
