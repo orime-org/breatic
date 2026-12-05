@@ -89,9 +89,10 @@ export const AudioGenerateToolbar = React.memo(function AudioGenerateToolbar({
         testId='generate-audio-tool-reference'
         label={t('canvas.generatePanel.reference')}
         // Its own tip, not the one the image and video rows share: those name
-        // images, and no audio model declares a reference pool, so the rail
-        // refuses every media row here (`insertRefusal`). A text row is the
-        // one this pick can turn into a mention, which is what the tip says.
+        // images, and only an audio model declaring a pool param takes a
+        // media row here (inner#2082); every other refuses them
+        // (`insertRefusal`). A text row is the one every audio model can turn
+        // into a mention, which is what the tip says.
         tip={t('canvas.generatePanel.referenceTipAudio')}
         Icon={Plus}
         onClick={onReference}

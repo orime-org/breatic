@@ -4,13 +4,11 @@
 /**
  * A video and a picture wired into an audio node (inner#1825 §5): once the
  * canvas lets those edges be drawn, the audio panel's reference rail lists
- * them under the usability rules every panel follows. No audio model takes a
- * video or a picture into its reference pool (they reach a model through the
+ * them under the usability rules every panel follows. A model with no pool
+ * param takes neither into its reference pool (they reach it through the
  * slots), so both rows are dimmed and refuse to be inserted, and the `@` list
- * offers neither, while a wired text node stays offered.
- *
- * Characterisation: the audio panel already passes no reference kinds, and
- * this pins that the new edges change nothing about it.
+ * offers neither, while a wired text node stays offered. A model declaring a
+ * picture pool param (inner#2082) takes the picture through `@` and sends it.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -35,7 +33,7 @@ vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: vi.fn(() => ({ provider: null, synced: false, status: 'connecting' as const, authFailedReason: null })),
 }));
 
-import { modelsApi } from '@web/data/api';
+import { canvasApi, modelsApi } from '@web/data/api';
 import { addEdge, addNode, ensureTextBody, getPromptFragment } from '@web/data/yjs/canvas-space';
 import { _resetForTests } from '@web/data/yjs/manager';
 import type { AudioNodeView } from '@web/data/yjs/node-view';
@@ -59,7 +57,24 @@ const SFX = {
   providers: [],
 } as unknown as ModelEntry;
 
-const CATALOG = { image: [], video: [], audio: [SFX], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as unknown as ModelCatalog;
+/** A sound-effects model that takes connected pictures and sounds through the `@` pool (inner#2082). */
+const POOLED = {
+  ...SFX,
+  name: 'pooled-sound',
+  params: {
+    images: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'image', optional: true, mention: 'Picture {n}' },
+    audios: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'audio', optional: true, mention: 'Audio {n}' },
+  },
+} as unknown as ModelEntry;
+
+/**
+ * A catalog offering one sound model.
+ * @param model - The model.
+ * @returns The catalog.
+ */
+function catalogOf(model: ModelEntry): ModelCatalog {
+  return { image: [], video: [], audio: [model], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as unknown as ModelCatalog;
+}
 
 type BoardNodes = Parameters<typeof AudioGeneratePanelContainer>[0]['nodes'];
 
@@ -79,14 +94,17 @@ function seedWired(id: string, type: 'video' | 'image' | 'text', data: Record<st
   addEdge('p', 's', { id: `e-${id}`, source: id, target: 'target' });
 }
 
-/** Mounts the audio panel on `target`, with a video, a picture and a text node wired into it. */
-async function openPanel(): Promise<void> {
-  vi.spyOn(modelsApi, 'list').mockResolvedValue(CATALOG);
+/**
+ * Mounts the audio panel on `target`, with a video, a picture and a text node wired into it.
+ * @param model - The sound model the node is set to.
+ */
+async function openPanel(model: ModelEntry = SFX): Promise<void> {
+  vi.spyOn(modelsApi, 'list').mockResolvedValue(catalogOf(model));
   addNode('p', 's', {
     id: 'target',
     type: 'audio',
     position: { x: 0, y: 0 },
-    data: { name: 'Sound', createdAt: 1000, createdBy: 'u1', locked: false, state: 'idle', attachments: [], mode: 'sfx', model: 'sfx-model' },
+    data: { name: 'Sound', createdAt: 1000, createdBy: 'u1', locked: false, state: 'idle', attachments: [], mode: 'sfx', model: model.name },
   } as Parameters<typeof addNode>[2]);
   seedWired('vid', 'video', { name: 'Clip', content: 'https://cdn/clip.mp4', coverUrl: 'https://cdn/clip.jpg' });
   seedWired('img', 'image', { name: 'Mood', content: 'https://cdn/mood.png' });
@@ -97,7 +115,7 @@ async function openPanel(): Promise<void> {
   body?.insert(0, [paragraph]);
 
   const board: BoardNodes = [
-    { id: 'target', type: 'audio', data: { handling: false, mode: 'sfx', model: 'sfx-model' } as AudioNodeView },
+    { id: 'target', type: 'audio', data: { handling: false, mode: 'sfx', model: model.name } as AudioNodeView },
     { id: 'vid', type: 'video', data: { handling: false, name: 'Clip', content: 'https://cdn/clip.mp4', coverUrl: 'https://cdn/clip.jpg' } },
     { id: 'img', type: 'image', data: { handling: false, name: 'Mood', content: 'https://cdn/mood.png' } },
     { id: 'txt', type: 'text', data: { handling: false, name: 'Lines' } },
@@ -159,5 +177,29 @@ describe('a video and a picture wired into an audio node (inner#1825 §5)', () =
     const offered = [...document.querySelectorAll('[data-testid^="reference-mention-option-"]')].map((el) => el.getAttribute('data-testid') ?? '');
     expect(offered.some((id) => id.includes('txt'))).toBe(true);
     expect(offered.filter((id) => id.includes('vid') || id.includes('img'))).toEqual([]);
+  });
+});
+
+describe('a model that takes pictures through the reference pool (inner#2082)', () => {
+  it('offers the wired picture and inserts it, while the clip it does not take stays dimmed', async () => {
+    await openPanel(POOLED);
+    expect(screen.getByTestId('generate-ref-insert-e-img')).not.toHaveClass('opacity-50');
+    expect(screen.getByTestId('generate-ref-insert-e-vid')).toHaveClass('opacity-50');
+    fireEvent.click(screen.getByTestId('generate-ref-insert-e-img'));
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(getPromptFragment('p', 's', 'target', 'sfx')?.toString() ?? '').toContain('sourceNodeId="img"');
+  });
+
+  it('sends the mentioned picture under its pool param, named in the prompt', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+    await openPanel(POOLED);
+    fireEvent.click(screen.getByTestId('generate-ref-insert-e-img'));
+    fireEvent.click(screen.getByTestId('generate-audio-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const params = create.mock.calls[0]?.[0]?.params as Record<string, unknown>;
+    expect(params.images).toEqual(['https://cdn/mood.png']);
+    expect(params.prompt).toContain('{{ref:images:1}}');
+    // Nothing was mentioned as a sound: the model's empty default rides, as on the image panel.
+    expect(params.audios).toBeNull();
   });
 });

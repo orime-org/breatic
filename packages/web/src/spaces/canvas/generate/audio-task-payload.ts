@@ -16,12 +16,13 @@
  * by the selected model IS the answer, with no second table to keep in step.
  */
 
-import type { ModelEntry, TaskCreateInput } from '@breatic/shared';
+import type { ModelEntry, ReferencePool, TaskCreateInput } from '@breatic/shared';
 import type { EstimateInput } from '@breatic/shared/pricing';
 
 import { AUDIO_SLOTS } from '@web/spaces/canvas/generate/audio-slots';
 import type { AudioSlot, AudioSlotUrls } from '@web/spaces/canvas/generate/audio-slots';
 import { buildOverwriteTaskPayload, type OverwriteTaskInput } from '@web/spaces/canvas/generate/overwrite-task-payload';
+import { poolParams, type ReferenceUrls } from '@web/spaces/canvas/generate/reference-urls';
 import { slotSourceDurations } from '@web/spaces/canvas/generate/slots';
 import { wireParams } from '@web/spaces/canvas/generate/stand-in';
 
@@ -86,6 +87,12 @@ export interface AudioTaskInput {
    * left out of the request entirely rather than sent empty.
    */
   lyricsText?: string;
+  /**
+   * The mentioned references under the params the model reads them from, as
+   * `poolParams` builds them (inner#2082) — empty when none are mentioned or
+   * the model takes none.
+   */
+  poolParams: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -114,6 +121,7 @@ export function buildAudioTaskPayload(input: AudioTaskInput): TaskCreateInput {
       // After the params spread on purpose: what the user picked in the slot
       // wins over a same-named key the catalog carries.
       ...sourceParams(input.slots ?? [], input.slotUrls ?? {}),
+      ...input.poolParams,
     },
   });
 }
@@ -127,6 +135,10 @@ interface AudioEstimateSource {
   outputCount?: number;
   slotUrls: AudioSlotUrls;
   slotDurations: Partial<Record<AudioSlot, number>>;
+  /** The active model's pool in this mode (inner#2082). */
+  pool: ReferencePool;
+  /** What the prompt mentions, by kind. */
+  referenceUrls: ReferenceUrls;
 }
 
 /**
@@ -149,6 +161,7 @@ export function audioEstimateInput(
       ...(vm.modelEntry ? wireParams(vm.modelEntry, vm.params) : vm.params),
       ...(lyricsText !== undefined ? { lyrics: lyricsText } : {}),
       ...sourceParams(slots, vm.slotUrls),
+      ...poolParams(vm.pool, vm.referenceUrls),
     },
     prompt,
     durations: slotSourceDurations(AUDIO_SLOTS, slots, vm.slotDurations),
