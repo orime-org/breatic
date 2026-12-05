@@ -698,6 +698,12 @@ describe('the total next to Run', () => {
     expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.totalAtLeast', { credits: formatCredits(4.5, 'en-US') }));
   });
 
+  it('says about when the sum holds a run that may cost less and one that may cost more, as the Agent says it', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 10, bound: 'at_most' } }, { index: 2 }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.total', { credits: formatCredits(10, 'en-US') }));
+  });
+
   it('is left out when nothing was priced', () => {
     renderCard();
     expect(screen.queryByTestId('proposal-total')).toBeNull();

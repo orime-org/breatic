@@ -125,8 +125,10 @@ export const ProposalCard = React.memo(function ProposalCard({
     const sum = sumEstimates((proposal.prices ?? []).map((price) => price.estimate));
     if (sum === undefined) return null;
     const credits = formatCredits(sum.credits, getLocale());
-    if (sum.floor) return t('chat.proposal.totalAtLeast', { credits });
-    if (sum.ceiling) return t('chat.proposal.totalAtMost', { credits });
+    // A sum holding a run that may cost more and one that may cost less bounds nothing either way, as the Agent's
+    // total line says too.
+    if (sum.floor && !sum.ceiling) return t('chat.proposal.totalAtLeast', { credits });
+    if (sum.ceiling && !sum.floor) return t('chat.proposal.totalAtMost', { credits });
     return t('chat.proposal.total', { credits });
   }, [proposal.prices, t]);
 

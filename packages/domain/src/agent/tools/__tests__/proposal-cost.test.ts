@@ -510,6 +510,27 @@ describe("the estimates a placed answer carries for the card", () => {
     expect(answer.placed && answer.prices?.map((one) => one.index)).toEqual([1]);
   });
 
+  it("keeps a run on the payer's own key whose description takes credits, with no estimate, so a total says at least", async () => {
+    describes.mockReset();
+    describes.mockImplementation((model) => model === "nano-banana-2");
+    try {
+      const keysFor = async (purpose: KeyPurpose): Promise<{ keyId: string | null; route: { mode: "default" } | { mode: "upstream"; upstream: string } }> =>
+        purpose.kind === "media" && purpose.model === "nano-banana-2"
+          ? { keyId: "key-row-1", route: { mode: "upstream", upstream: "wavespeed" } }
+          : { keyId: null, route: { mode: "default" } };
+      const answer = await checkedAnswerFor(inputSchema.parse(TAKES), undefined, undefined, keysFor);
+      expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, priced: one.estimate !== undefined }))).toEqual([
+        { index: 0, priced: false },
+        { index: 1, priced: true },
+      ]);
+      // The Agent's total says what the card's says.
+      expect(await renderProposalForModel(answer)).toMatch(/Total: at least .* credits, plus 1 generation not in this sum\./);
+    } finally {
+      describes.mockReset();
+      describes.mockReturnValue(false);
+    }
+  });
+
   it("reads the model's lines from the estimates the answer carries", async () => {
     const answer = placed();
     if (!answer.placed) throw new Error("refused");

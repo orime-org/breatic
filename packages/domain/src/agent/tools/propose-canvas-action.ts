@@ -392,19 +392,24 @@ export async function checkedAnswerFor(
 }
 
 /**
- * What running each generate node of a placed proposal costs at the params it was sent with, by its index; a run
- * on the payer's own key is left out, and a run the catalog does not price comes with no estimate, so a total says at
- * least.
+ * What running each generate node of a placed proposal costs at the params it was sent with, by its index. A run on
+ * the payer's own key is left out, unless describing its inputs takes credits; that run, and a run the catalog does
+ * not price, comes with no estimate, so a total says at least.
  * @param answer - The placed proposal.
  * @returns The estimates.
  */
 async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>): Promise<ProposalPrice[]> {
   const onPayerKey = new Set(answer.onPayerKey ?? []);
-  const priced = await Promise.all(
-    answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined && !onPayerKey.has(node.model) ? [{ node, index, model: node.model }] : []))
-      .map(async ({ node, index, model }) => ({ index, estimate: await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node) }) })),
+  const describedOnCredits = new Set(answer.describedOnCredits ?? []);
+  return Promise.all(
+    answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []))
+      .filter(({ index, model }) => !onPayerKey.has(model) || describedOnCredits.has(index))
+      .map(async ({ node, index, model }): Promise<ProposalPrice> => {
+        if (onPayerKey.has(model)) return { index };
+        const estimate = await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node) });
+        return estimate === undefined ? { index } : { index, estimate };
+      }),
   );
-  return priced.map(({ index, estimate }) => (estimate === undefined ? { index } : { index, estimate }));
 }
 
 /** The keys and route one model of a proposal runs on; a null key row is ours. */
@@ -589,13 +594,13 @@ export async function renderProposalForModel(answer: ProposalAnswer): Promise<st
   const generations = answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []));
   // The figures the card shows, when the answer carries them; an answer built without them is priced here the same way.
   const carried = answer.prices ?? (await pricesOf(answer));
-  const priced = generations.filter(({ model }) => !onPayerKey.has(model)).map(({ index }) => ({ index, price: carried.find((one) => one.index === index)?.estimate }));
   const lines = generations.map(({ node, index, model }) => {
     if (onPayerKey.has(model)) return `- "${node.name}": ${payerKeyWords(describedOnCredits.has(index))}`;
-    const price = priced.find((one) => one.index === index)?.price;
+    const price = carried.find((one) => one.index === index)?.estimate;
     return `- "${node.name}": ${price === undefined ? "no price on this deployment" : renderPrice(price, "at its params")}`;
   });
-  return ["The proposal is on screen as a card. The user decides whether to place it.", ...(lines.length === 0 ? [] : ["Running its generations costs:", ...lines]), ...totalLine(priced.map(({ price }) => price))].join("\n");
+  // The total the card shows: a run whose cost is not in it, priced nowhere or describing on credits, makes it at least.
+  return ["The proposal is on screen as a card. The user decides whether to place it.", ...(lines.length === 0 ? [] : ["Running its generations costs:", ...lines]), ...totalLine(carried.map((one) => one.estimate))].join("\n");
 }
 
 /**
