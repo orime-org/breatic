@@ -7,11 +7,10 @@
  *
  * On CI a failing property stops at its first counterexample and reports it with its seed and path; shrinking a slow
  * property can take longer than the test's timeout, and the run then reports only the timeout. Locally it still
- * shrinks; replay a CI failure with the reported `seed` and `path`. Where `process` does not exist (the ingest Worker
- * runtime) it behaves as on CI.
+ * shrinks; replay a CI failure with the reported `seed` and `path`. In workerd (ingest's workers project) `CI` comes from
+ * the test bindings in packages/ingest/vitest.config.ts.
  */
 
 import fc from "fast-check";
 
-const onCi = typeof process === "undefined" || process.env.CI === "true";
-fc.configureGlobal({ ...fc.readConfigureGlobal(), endOnFailure: onCi });
+fc.configureGlobal({ ...fc.readConfigureGlobal(), endOnFailure: process.env.CI === "true" });
