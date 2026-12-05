@@ -157,8 +157,9 @@ audio:
     separate:
       label: Audio Separation
       description: >
-        Separate vocals from instrumental in any audio track. Outputs
-        isolated vocal or instrumental stem.
+        Split an audio track into its parts: the vocals and the
+        instrumental, or speech, sound effects and music, each into its
+        own output.
 
 tts:
   modes:
