@@ -568,7 +568,8 @@ export function layersOf(proposal: CanvasProposal): number[] {
 
 /**
  * One generate node's estimate in a placed proposal: the node's index in the proposal and, when this deployment has a
- * price for its model, the estimate; with none the total says at least.
+ * price for its model, the estimate. An entry with none is a run the catalog does not price or one on the payer's own
+ * key whose input description takes credits; either way the total says at least.
  */
 export const proposalPriceSchema = z.object({
   index: z.number().int(),
@@ -597,7 +598,9 @@ export type ProposalAnswer =
       describedOnCredits?: number[];
       /**
        * What running each generate node costs at the params it was sent with, by its index (inner#2193): the card
-       * shows their sum next to Run, and the model reads the same figures. A run on the payer's own key is left out.
+       * shows their sum next to Run, and the model reads the same figures. A run on the payer's own key is left out,
+       * unless describing its inputs takes credits: that run, like one the catalog does not price, carries no estimate,
+       * so the total says at least.
        */
       prices?: ProposalPrice[];
     })
