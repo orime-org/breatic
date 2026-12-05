@@ -350,10 +350,8 @@ export function MediaPlayer({
       }
       const el = ref.current;
       if (el) writePlayerState(el, state);
-      else {
-        const pending = waitingFor(handoff.current, src);
-        if (pending) handoff.current = { ...pending, time: state.time, muted: state.muted, volume: state.volume };
-      }
+      // Nothing bound (not yet, or released by the page pool): the place waits for the next element bound for this file.
+      else handoff.current = { src, playing: waitingFor(handoff.current, src)?.playing ?? false, time: state.time, muted: state.muted, volume: state.volume };
     },
   }), [binding, src]);
   const unavailable = ownsVideo && binding === null;
