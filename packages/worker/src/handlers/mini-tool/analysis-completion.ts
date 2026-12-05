@@ -28,10 +28,11 @@ export async function finishMiniToolAnalysisAndNotify(
     const error = record.error;
     const message = typeof error?.message === "string" ? error.message : typeof error?.code === "string" ? error.code : "analysis_failed";
     const outcome = record.status === "completed" ? "done" : error?.code === "expired" ? "expired" : "failed";
-    await settleTaskForNode(streamRedis, canvasSpaceDocName(context.projectId, context.spaceId), {
+    const settled = await settleTaskForNode(streamRedis, canvasSpaceDocName(context.projectId, context.spaceId), {
       taskId: context.taskId, nodeId: context.hostNodeId, outcome,
       ...(outcome !== "done" ? { errorMessage: message } : {}),
     });
+    for (const err of settled?.releaseFailures ?? []) logger.error({ err, ctx }, "run_step_release_failed");
   } catch (err) {
     logger.error({ err, ctx }, "mini_tool_analysis_completion_failed");
     throw err;

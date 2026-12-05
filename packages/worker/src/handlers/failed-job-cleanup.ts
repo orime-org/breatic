@@ -367,12 +367,13 @@ export async function cleanupFailedJobNodes(
   for (const nodeId of targetNodeIds) {
     try {
       // The row this run opened on that node (#186, design §3.6).
-      await settleTaskForNode(streamRedis, docName, {
+      const settled = await settleTaskForNode(streamRedis, docName, {
         taskId: job.data.taskId,
         nodeId,
         outcome: "failed",
         errorMessage: failureOf(),
       });
+      for (const err of settled?.releaseFailures ?? []) logger.error({ err, taskId: job.data.taskId, nodeId }, "run_step_release_failed");
       emitted++;
     } catch (err) {
       // Continue with the remaining nodes: a node this misses keeps its row

@@ -38,8 +38,9 @@ import { releaseDependentsOf } from "@domain/task/run-step.service.js";
  * @param opts.errorMessage - What the list shows for a failure.
  * @param opts.result - The content fields, on the transition into `done`.
  * @param opts.resultOrigin - Immutable planned media identity, preserved on a landed replay.
- * @returns The original node verdict after publication, or null when this run opened no row.
- * @throws {Error} When persistence, recounting, stream publication or releasing a waiting run step fails.
+ * @returns The original node verdict after publication, and what releasing the steps waiting on this run could not do,
+ *   for the caller to log; null when this run opened no row.
+ * @throws {Error} When persistence, recounting or stream publication fails.
  */
 export async function settleTaskForNode(
   streamRedis: ReturnType<typeof getStreamRedis>,
@@ -53,7 +54,7 @@ export async function settleTaskForNode(
     result?: NodeTaskResult;
     resultOrigin?: NodeTaskCountsEvent["resultOrigin"];
   },
-): Promise<{ landed: boolean } | null> {
+): Promise<{ landed: boolean; releaseFailures: unknown[] } | null> {
   const row = await repo.findByTaskAndNode(opts.taskId, opts.nodeId);
   if (row === null) return null;
 
@@ -80,7 +81,13 @@ export async function settleTaskForNode(
     origin[0],
   );
   // The worker's fast path for a proposal card's run (inner#2193): the steps waiting on this task are released once
-  // every step they wait on has ended. Ends the worker does not settle here are released by the run-step sweep.
-  await releaseDependentsOf(opts.taskId);
-  return { landed: settled.landed };
+  // every step they wait on has ended. A release that fails, and every end the worker does not settle here, is left to
+  // the run-step sweep, so it never fails the settle.
+  const releaseFailures: unknown[] = [];
+  try {
+    await releaseDependentsOf(opts.taskId);
+  } catch (err) {
+    releaseFailures.push(err);
+  }
+  return { landed: settled.landed, releaseFailures };
 }

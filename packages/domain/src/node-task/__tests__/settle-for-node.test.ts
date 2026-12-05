@@ -187,6 +187,14 @@ describe("settling one node's row of a generation", () => {
     expect(settle.mock.invocationCallOrder[0]).toBeLessThan(releaseDependentsOf.mock.invocationCallOrder[0] as number);
   });
 
+  it("still answers the settle when releasing the waiting steps fails; the sweep releases them instead", async () => {
+    const lost = new Error("queue unreachable");
+    releaseDependentsOf.mockRejectedValueOnce(lost);
+
+    await expect(settleTaskForNode(REDIS, DOC, { taskId: "job-1", nodeId: NODE, outcome: "done", nodeHistoryId: "h-1" }))
+      .resolves.toMatchObject({ landed: expect.any(Boolean), releaseFailures: [lost] });
+  });
+
   it("releases nothing for a node this run opened no row on", async () => {
     findByTaskAndNode.mockResolvedValue(null);
 

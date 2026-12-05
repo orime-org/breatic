@@ -375,12 +375,13 @@ async function settleFailedBestEffort(
 ): Promise<void> {
   for (const nodeId of nodeIds) {
     try {
-      await settleTaskForNode(streamRedis, docName, {
+      const settled = await settleTaskForNode(streamRedis, docName, {
         taskId,
         nodeId,
         outcome,
         errorMessage,
       });
+      for (const err of settled?.releaseFailures ?? []) logger.error({ err, nodeId, taskId }, "run_step_release_failed");
     } catch (err) {
       logger.warn({ err, nodeId, taskId }, "node_task settle (failure) failed");
     }
@@ -1837,7 +1838,8 @@ export async function recordGenerationForNodes(
           };
     try {
       const verdict = await settleTaskForNode(streamRedis, docName, ending);
-      opts.onNodeSettled?.(verdict ?? null);
+      for (const err of verdict?.releaseFailures ?? []) logger.error({ err, taskId: ctx.taskId, nodeId: o.nodeId }, "run_step_release_failed");
+      opts.onNodeSettled?.(verdict === null ? null : { landed: verdict.landed });
     } catch (err) {
       // This call is the only way the result reaches the node, so on a live
       // run it fails the job: BullMQ redelivers, and `settle` reports the

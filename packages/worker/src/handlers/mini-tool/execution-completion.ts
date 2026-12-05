@@ -31,10 +31,11 @@ export async function finishMiniToolExecutionAndNotify(taskId: string, completio
     for (const output of record.outputs) {
       if (output.result?.status !== "failed") continue;
       const error = output.result.error;
-      await settleTaskForNode(streamRedis, docName, {
+      const settled = await settleTaskForNode(streamRedis, docName, {
         taskId, nodeId: output.nodeId, outcome: error.code === "expired" ? "expired" : "failed",
         errorMessage: typeof error.message === "string" ? error.message : typeof error.code === "string" ? error.code : "mini_tool_failed",
       });
+      for (const err of settled?.releaseFailures ?? []) logger.error({ err, taskId, nodeId: output.nodeId }, "run_step_release_failed");
     }
   } catch (err) {
     logger.error({ err, ctx: { taskId, projectId: execution.projectId, spaceId: execution.spaceId, phase: "execution-notify" } }, "mini_tool_execution_delivery_failed");
