@@ -1,5 +1,5 @@
 diff --git a/dist/yjs.cjs b/dist/yjs.cjs
-index a29f8ef1834d884d6650fde67c5541643f8a9d55..638a43746116dfe5d01b296693821af040fa5188 100644
+index a29f8ef1834d884d6650fde67c5541643f8a9d55..c3f16b1672ba66b9ecda0b63ac701280ba3c18c7 100644
 --- a/dist/yjs.cjs
 +++ b/dist/yjs.cjs
 @@ -9693,6 +9693,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
@@ -17,38 +17,8 @@ index a29f8ef1834d884d6650fde67c5541643f8a9d55..638a43746116dfe5d01b296693821af0
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9710,6 +9718,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
-       // trace redone until parent matches
-       while (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item !== parentItem) {
-         leftTrace = leftTrace.redone === null ? null : getItemCleanStart(transaction, leftTrace.redone);
-+        // PATCH (inner#2321, yjs/yjs#809): a collected copy is no anchor; keep looking further out.
-+        if (leftTrace !== null && !(leftTrace instanceof Item)) leftTrace = null;
-       }
-       if (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item === parentItem) {
-         left = leftTrace;
-@@ -9725,6 +9735,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
-       // trace redone until parent matches
-       while (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item !== parentItem) {
-         rightTrace = rightTrace.redone === null ? null : getItemCleanStart(transaction, rightTrace.redone);
-+        // PATCH (inner#2321, yjs/yjs#809): a collected copy is no anchor; keep looking further out.
-+        if (rightTrace !== null && !(rightTrace instanceof Item)) rightTrace = null;
-       }
-       if (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item === parentItem) {
-         right = rightTrace;
-@@ -9742,6 +9754,11 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
-         left = left.right;
-         // follow redone
-         while (left.redone) left = getItemCleanStart(transaction, left.redone);
-+        // PATCH (inner#2321, yjs/yjs#809): a newer value of this key was deleted by a peer and collected; like the
-+        // conflict below, this item cannot be restored.
-+        if (!(left instanceof Item)) {
-+          return null
-+        }
-       }
-       if (left && left.right !== null) {
-         // It is not possible to redo this item because it conflicts with a
 diff --git a/dist/yjs.mjs b/dist/yjs.mjs
-index bd77560daff905e0c1785080a1b2ca4c52425e2b..e624061e53fe6dfe3b85e20d595eb588cfff4d38 100644
+index bd77560daff905e0c1785080a1b2ca4c52425e2b..09e24b16607f79a65a10343798ba7a8a2893292a 100644
 --- a/dist/yjs.mjs
 +++ b/dist/yjs.mjs
 @@ -9656,6 +9656,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
@@ -66,38 +36,8 @@ index bd77560daff905e0c1785080a1b2ca4c52425e2b..e624061e53fe6dfe3b85e20d595eb588
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
-@@ -9673,6 +9681,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
-       // trace redone until parent matches
-       while (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item !== parentItem) {
-         leftTrace = leftTrace.redone === null ? null : getItemCleanStart(transaction, leftTrace.redone);
-+        // PATCH (inner#2321, yjs/yjs#809): a collected copy is no anchor; keep looking further out.
-+        if (leftTrace !== null && !(leftTrace instanceof Item)) leftTrace = null;
-       }
-       if (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item === parentItem) {
-         left = leftTrace;
-@@ -9688,6 +9698,8 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
-       // trace redone until parent matches
-       while (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item !== parentItem) {
-         rightTrace = rightTrace.redone === null ? null : getItemCleanStart(transaction, rightTrace.redone);
-+        // PATCH (inner#2321, yjs/yjs#809): a collected copy is no anchor; keep looking further out.
-+        if (rightTrace !== null && !(rightTrace instanceof Item)) rightTrace = null;
-       }
-       if (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item === parentItem) {
-         right = rightTrace;
-@@ -9705,6 +9717,11 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
-         left = left.right;
-         // follow redone
-         while (left.redone) left = getItemCleanStart(transaction, left.redone);
-+        // PATCH (inner#2321, yjs/yjs#809): a newer value of this key was deleted by a peer and collected; like the
-+        // conflict below, this item cannot be restored.
-+        if (!(left instanceof Item)) {
-+          return null
-+        }
-       }
-       if (left && left.right !== null) {
-         // It is not possible to redo this item because it conflicts with a
 diff --git a/src/structs/Item.js b/src/structs/Item.js
-index fca5827090ca1b0fd6fdff1b74d260308e6c9196..8e374af398d8bb29bfdb6d936958fcedf00e07cc 100644
+index fca5827090ca1b0fd6fdff1b74d260308e6c9196..9d96bb378d7fbbe97ea81bdff8ea504666f1c51a 100644
 --- a/src/structs/Item.js
 +++ b/src/structs/Item.js
 @@ -165,6 +165,14 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
@@ -115,33 +55,3 @@ index fca5827090ca1b0fd6fdff1b74d260308e6c9196..8e374af398d8bb29bfdb6d936958fced
      }
    }
    const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type
-@@ -182,6 +190,8 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
-       // trace redone until parent matches
-       while (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item !== parentItem) {
-         leftTrace = leftTrace.redone === null ? null : getItemCleanStart(transaction, leftTrace.redone)
-+        // PATCH (inner#2321, yjs/yjs#809): a collected copy is no anchor; keep looking further out.
-+        if (leftTrace !== null && !(leftTrace instanceof Item)) leftTrace = null
-       }
-       if (leftTrace !== null && /** @type {AbstractType<any>} */ (leftTrace.parent)._item === parentItem) {
-         left = leftTrace
-@@ -197,6 +207,8 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
-       // trace redone until parent matches
-       while (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item !== parentItem) {
-         rightTrace = rightTrace.redone === null ? null : getItemCleanStart(transaction, rightTrace.redone)
-+        // PATCH (inner#2321, yjs/yjs#809): a collected copy is no anchor; keep looking further out.
-+        if (rightTrace !== null && !(rightTrace instanceof Item)) rightTrace = null
-       }
-       if (rightTrace !== null && /** @type {AbstractType<any>} */ (rightTrace.parent)._item === parentItem) {
-         right = rightTrace
-@@ -214,6 +226,11 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
-         left = left.right
-         // follow redone
-         while (left.redone) left = getItemCleanStart(transaction, left.redone)
-+        // PATCH (inner#2321, yjs/yjs#809): a newer value of this key was deleted by a peer and collected; like the
-+        // conflict below, this item cannot be restored.
-+        if (!(left instanceof Item)) {
-+          return null
-+        }
-       }
-       if (left && left.right !== null) {
-         // It is not possible to redo this item because it conflicts with a

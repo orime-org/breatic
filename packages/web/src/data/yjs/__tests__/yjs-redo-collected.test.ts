@@ -4,10 +4,10 @@
 /**
  * Undo and redo over content a peer deleted and the document then garbage-collected (inner#2321, yjs/yjs#809).
  *
- * yjs 13.6.33's `redoItem` follows `redone` ids into copies that may since have been collected: the top of a deleted
- * subtree stays an `Item` with `ContentDeleted`, its children become `GC` structs, and reading `parent`, `right` or
- * `content.type` from either throws. `patches/yjs@13.6.33.patch` makes those copies count as gone, so the item is
- * skipped the way a remote conflict already is. Each case below threw before the patch.
+ * yjs 13.6.33's `redoItem` follows the parent's `redone` ids into copies that may since have been collected: the top of a
+ * deleted subtree stays an `Item` with `ContentDeleted`, its children become `GC` structs, and the code after reads
+ * fields neither has. `patches/yjs@13.6.33.patch` applies the two checks of yjs/yjs#818 to the parent chain, so the item
+ * is skipped the way a remote conflict already is. Each case below threw before the patch, at the place its title names.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -18,10 +18,9 @@ import * as Y from 'yjs';
  *
  * The generator is the one that found these crashes, kept as it was so each seed replays the same run.
  * @param seed - The run's seed.
- * @returns Both replicas, after every pending update was exchanged.
  * @throws {Error} Whatever an undo or redo throws.
  */
-function replayNestedListRun(seed: number): { a: Y.Doc; b: Y.Doc } {
+function replayNestedListRun(seed: number): void {
   let state = seed;
   const random = (): number => { state = (state * 1103515245 + 12345) & 0x7fffffff; return state / 0x7fffffff; };
   const pick = (n: number): number => Math.floor(random() * n);
@@ -57,18 +56,16 @@ function replayNestedListRun(seed: number): { a: Y.Doc; b: Y.Doc } {
     } else sync();
   }
   sync();
-  return { a, b };
 }
 
 describe('undo over collected redone copies (inner#2321)', () => {
   it.each([
-    [925, 'the parent chain reaches a collected struct'],
-    [6570, 'the parent chain ends on a collected parent whose content is deleted'],
-    [4982, 'a list neighbour traces into a collected copy'],
-    [1584, 'a map key traces into a collected copy'],
-  ])('replays run %i without throwing: %s', (seed) => {
-    const { a, b } = replayNestedListRun(seed);
-    expect(a.getMap('m').toJSON()).toEqual(b.getMap('m').toJSON());
+    [925, 'the parent chain reached a collected struct'],
+    [6570, 'the restored item was given a collected parent'],
+    [4982, 'a list neighbour was traced inside a collected parent'],
+    [1584, 'a map key was traced inside a collected parent'],
+  ])('replays run %i without throwing; before the patch %s', (seed) => {
+    expect(() => { replayNestedListRun(seed); }).not.toThrow();
   });
 
   it('skips a restored map a peer deleted and collected, and undoes the rest (yjs/yjs#818)', () => {

@@ -40,8 +40,8 @@ const action = fc.record({
 });
 type Action = typeof action extends fc.Arbitrary<infer T> ? T : never;
 
-// A run whose undo on replica 2 followed a clip key's redone copy into one a peer deleted and the document collected,
-// throwing inside yjs before patches/yjs@13.6.33.patch (inner#2321); found by this property, kept as its first example.
+// A run whose undo on replica 2 restores a field of a clip a peer deleted and the document collected; yjs threw on it
+// before patches/yjs@13.6.33.patch (inner#2321). Found by this property, kept as its first example.
 const COLLECTED_REDO_STEPS: Action[] = [
   {replica: 2, kind: 'move', pick: 480692517, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
   {replica: 2, kind: 'delete', pick: 466891225, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
