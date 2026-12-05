@@ -4,7 +4,7 @@
 /**
  * Submitting a 3D generation from a 3D Space (inner#1691 design 4.2).
  *
- * Steps 1 to 5 follow the server's `holdRun`: editor access, this
+ * Steps 1 to 5 follow `admitSceneGeneration`: editor access, this
  * submission's checks ({@link checkSubmission}), and its estimate
  * ({@link estimateOf}) held under the new task's id. Then
  * the task, its Space-level row and the job, in that order, following

@@ -20,7 +20,7 @@ export * as assetUploadService from "@server/modules/asset/assetUpload.service.j
 export * as pasteAssetsService from "@server/modules/asset/pasteAssets.service.js";
 export * as sceneTasksService from "@server/modules/asset/scene-tasks.service.js";
 export * as sceneGenerationService from "@server/modules/asset/scene-generation.service.js";
-export { holdRun } from "@server/modules/task/generation-task.js";
+export { admitSceneGeneration } from "@server/modules/task/generation-task.js";
 export * as transferReferenceService from "@server/modules/asset/transfer-reference.service.js";
 export * as authService from "@server/modules/auth/auth.service.js";
 export * as googleLoginService from "@server/modules/auth/google-login.service.js";

@@ -30,7 +30,7 @@ vi.mock("@server/modules", async (importOriginal) => {
   return serverModulesMock(importOriginal);
 });
 
-// A generation's admission asks the project service itself (`holdRun`).
+// A generation's admission asks the project service itself (`admitSceneGeneration` for a 3D generation).
 vi.mock("@server/modules/project/project.service.js", async (importOriginal) => {
   const { mocks: shared } = await import("../helpers/mock-core.js");
   return {

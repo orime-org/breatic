@@ -230,7 +230,7 @@ export async function startRowedRun(opts: {
  * @returns The new task id, and what the checks returned.
  * @throws {AppError} 403 or 404 without editor access, the checks' refusal, 402 when the studio cannot cover the estimate.
  */
-export async function holdRun<T>(opts: {
+export async function admitSceneGeneration<T>(opts: {
   projectId: string;
   userId: string;
   /** The original authenticated epoch, never re-read from current account state. */
