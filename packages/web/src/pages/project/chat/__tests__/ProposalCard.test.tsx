@@ -230,9 +230,9 @@ describe('what the card says before it is pressed', () => {
     ).toBeTruthy();
   });
 
-  it('shows neither a price nor a run time', async () => {
-    // The catalog says this model runs for 12 seconds; the card leaves that,
-    // and the credits, to the generation panel.
+  it('shows no run time', async () => {
+    // The catalog says this model runs for 12 seconds; the card leaves that to
+    // the generation panel.
     listModels.mockResolvedValue(CATALOG);
     const client = renderCard();
 
