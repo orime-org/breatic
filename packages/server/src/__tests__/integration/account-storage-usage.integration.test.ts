@@ -37,7 +37,7 @@ import crypto from "node:crypto";
 import postgres from "postgres";
 import { initCore, loadLocales } from "@breatic/core";
 import { assetRepo, studioRepo } from "@breatic/domain";
-import { accountStorageUsage } from "@server/modules/asset/assetUsage.service.js";
+import { accountStorageUsage } from "@breatic/domain";
 
 try {
   initCore(process.env);

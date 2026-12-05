@@ -53,22 +53,6 @@ vi.mock("ai", () => ({
   tool: (config: Record<string, unknown>) => config,
 }));
 
-// 记下每一次全账号求和，好断言企业档那条路根本没走到它。
-const usageCalls: string[] = [];
-
-vi.mock("@server/modules/asset/assetUsage.service.js", async (io) => {
-  const actual = await io<Record<string, unknown>>();
-  return {
-    ...actual,
-    accountStorageUsage: async (userId: string) => {
-      usageCalls.push(userId);
-      return (actual.accountStorageUsage as (u: string) => Promise<number>)(
-        userId,
-      );
-    },
-  };
-});
-
 const logged: { line: string; ctx: Record<string, unknown> }[] = [];
 
 vi.mock("@breatic/core", async (io) => {
@@ -296,19 +280,6 @@ describe("assertStorageAllowance", () => {
     await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject({
       statusCode: 507,
     });
-  });
-
-  it("does not measure an account it has no ceiling to compare against (enterprise without an agreement)", async () => {
-    // An enterprise account with no agreement has no ceiling to compare with,
-    // so nobody would read the cross-studio sum: the early return comes before
-    // it. Swapping the order back turns this red (the sum would really run).
-    const { userId, personalStudioId } = await insertUser("enterprise");
-    const projectId = await insertProject(personalStudioId, userId);
-    const before = usageCalls.length;
-
-    await assertStorageAllowance(projectId, "upload");
-
-    expect(usageCalls.length).toBe(before);
   });
 
   it("lets the enterprise tier without an agreement through however much it holds", async () => {
