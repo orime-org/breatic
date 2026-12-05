@@ -153,7 +153,7 @@ describe('canonical owned video in the existing player', () => {
     expect(presented.element.volume).toBe(0.3);
     expect(presented.element.muted).toBe(true);
     expect(seek).toHaveBeenCalledWith(6);
-    expect(presented.element.play).toHaveBeenCalled();
+    expect(vi.mocked(presented.element.play).mock.contexts).toContain(presented.element);
   });
 
   // Full screen closed before its presented version is ready hands the node back the place it was given.
@@ -186,7 +186,8 @@ describe('canonical owned video in the existing player', () => {
     expect(seek).toHaveBeenCalledWith(9);
     expect(presented.element.volume).toBe(0.5);
     expect(presented.element.muted).toBe(true);
-    expect(presented.element.play).not.toHaveBeenCalled();
+    // `play` is spied on the prototype, so only calls on this element count.
+    expect(vi.mocked(presented.element.play).mock.contexts).not.toContain(presented.element);
   });
 
   // With nothing selected the original plays for display only (frames-split §7.8 detached × Attach): no renderer is made.
