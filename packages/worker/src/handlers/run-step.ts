@@ -8,7 +8,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { runStepService } from "@breatic/domain";
+import { runStepService, tellAdminStorageFull } from "@breatic/domain";
 
 /** What a run step's release job carries. */
 export interface RunStepJob {
@@ -16,7 +16,8 @@ export interface RunStepJob {
 }
 
 /**
- * Take a released step: admit it, end it, or find it taken already.
+ * Take a released step: admit it, end it, or find it taken already; a step its Studio's full storage refused tells that
+ * Studio's admin, as a refusal on the server's request paths does.
  * @param taskId - The step's task.
  * @returns What it came to.
  * @throws {Error} When reading or ending it fails; the job is tried again.
@@ -25,6 +26,11 @@ export async function takeRunStepJob(taskId: string): Promise<{ outcome: string 
   const taken = await runStepService.takeRunStep(taskId);
   logger.info({ taskId, outcome: taken.outcome }, "run_step_taken");
   for (const err of taken.failures ?? []) logger.error({ err, taskId }, "run_step_publish_failed");
+  if (taken.full !== undefined) {
+    const { studioId, adminUserId, storageBytes, usedBytes } = taken.full;
+    logger.info({ taskId, studioId, adminUserId, storageBytes, usedBytes, purpose: "generate" }, "storage_quota_exceeded");
+    for (const { event, err } of await tellAdminStorageFull(taken.full)) logger.error({ err, taskId, adminUserId, studioId }, event);
+  }
   return { outcome: taken.outcome };
 }
 

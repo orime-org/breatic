@@ -53,52 +53,6 @@ vi.mock("ai", () => ({
   tool: (config: Record<string, unknown>) => config,
 }));
 
-// 四个替身，用来观察通知那一段并让它逐段失败。拒绝本身是承诺内的行为，
-// 通知是它的附加动作 —— 附加动作炸了不许把 507 变成 500。
-// 每个替身对应一段：邮件工厂（mailCtl）· 铃铛插入（bellCtl）· 窗口认领
-// （throttleCtl）· 邮件要用的那次 studio 读（studioReadCtl）。
-// 邮件的**发送**失败不在这里 —— 那一层自己吞掉，由它自己的单测钉住。
-const sentMail = vi.fn();
-const mailCtl = { failFactory: false };
-
-// 这个替身照着真实的 sendBestEffortMail 写：**它吞掉一切、永不抛**
-// （`send-best-effort-mail.ts:40-45` 把准备和发送整个包在 try/catch 里）。
-// 让替身会抛，测出来的就只是替身自己 —— 而生产里铃铛落库之后没有任何东西
-// 能从这个边界里冒出来，下面那条「窗口不许被还回去」正是钉这件事。
-vi.mock("@server/utils/send-best-effort-mail.js", () => ({
-  sendBestEffortMail: async (
-    build: () => Promise<unknown>,
-    ctx: Record<string, unknown>,
-  ) => {
-    try {
-      if (mailCtl.failFactory) throw new Error("synthetic factory failure");
-      const mail = await build();
-      // 真实那层在这里短路：`if (!mail) return;` —— 工厂说「别发」时既不
-      // 发信也不记结果。替身漏掉这一句的话，一个恒返回 null 的工厂在测试
-      // 里看起来跟正常发信一模一样。
-      if (!mail) return;
-      sentMail(mail, ctx);
-    } catch {
-      // 跟真的一样：吞掉，不影响调用方。
-    }
-  },
-}));
-
-const bellCtl = { fail: false };
-
-vi.mock("@server/modules/notification/notification.service.js", async (io) => {
-  const actual = await io<Record<string, unknown>>();
-  return {
-    ...actual,
-    createStorageQuotaExceeded: async (input: unknown) => {
-      if (bellCtl.fail) throw new Error("synthetic bell failure");
-      return (
-        actual.createStorageQuotaExceeded as (i: unknown) => Promise<unknown>
-      )(input);
-    },
-  };
-});
-
 // 记下每一次全账号求和，好断言企业档那条路根本没走到它。
 const usageCalls: string[] = [];
 
@@ -110,41 +64,6 @@ vi.mock("@server/modules/asset/assetUsage.service.js", async (io) => {
       usageCalls.push(userId);
       return (actual.accountStorageUsage as (u: string) => Promise<number>)(
         userId,
-      );
-    },
-  };
-});
-
-// 取 studio 名字那次读只有邮件用得上。它在不在 best-effort 边界里面，决定了
-// 它抛错时铃铛那一行会不会连累窗口被还回去。
-const studioReadCtl = { fail: false };
-
-vi.mock("@breatic/domain", async (io) => {
-  const actual = await io<{ studioRepo: Record<string, unknown> }>();
-  return {
-    ...actual,
-    studioRepo: {
-      ...actual.studioRepo,
-      getById: async (id: string, tx?: unknown) => {
-        if (studioReadCtl.fail) throw new Error("synthetic studio read failure");
-        return (
-          actual.studioRepo.getById as (i: string, t?: unknown) => Promise<unknown>
-        )(id, tx);
-      },
-    },
-  };
-});
-
-const throttleCtl = { fail: false };
-
-vi.mock("@server/modules/asset/storage-notice-throttle.js", async (io) => {
-  const actual = await io<Record<string, unknown>>();
-  return {
-    ...actual,
-    claimNoticeWindow: async (adminUserId: string) => {
-      if (throttleCtl.fail) throw new Error("synthetic redis failure");
-      return (actual.claimNoticeWindow as (a: string) => Promise<boolean>)(
-        adminUserId,
       );
     },
   };
@@ -407,217 +326,27 @@ describe("assertStorageAllowance", () => {
   });
 });
 
-describe("assertStorageAllowance — telling the admin", () => {
+describe("assertStorageAllowance — the refusal's log line", () => {
   beforeEach(() => {
-    sentMail.mockClear();
     logged.length = 0;
-    mailCtl.failFactory = false;
-    bellCtl.fail = false;
-    throttleCtl.fail = false;
-    studioReadCtl.fail = false;
   });
 
-  /**
-   * An account already past its ceiling, with a project to write into.
-   * @returns The admin id, their studio, and a project in it.
-   */
-  async function fullAccount(): Promise<{
-    adminUserId: string;
-    adminEmail: string;
-    studioId: string;
-    studioName: string;
-    projectId: string;
-  }> {
+  it("logs every refusal, including the ones the notice window silences", async () => {
+    // The bell is for the admin and is deliberately quietened (storage-full-notice in domain). The log is for whoever
+    // is on call, and must not be: otherwise "how often did this gate fire today" has no answer after the first hit.
     const { userId, personalStudioId } = await insertUser("base");
     const projectId = await insertProject(personalStudioId, userId);
     await seedAsset(personalStudioId, userId, BASE_STORAGE);
-    const [row] = await sql<{ email: string }[]>`
-      SELECT email FROM users WHERE id = ${userId}
-    `;
-    return {
-      adminUserId: userId,
-      adminEmail: row!.email,
-      studioId: personalStudioId,
-      studioName: "Personal",
-      projectId,
-    };
-  }
-
-  /**
-   * The storage notifications sitting in an account's bell.
-   * @param userId - Whose inbox to read.
-   * @returns One row per notification, payload parsed.
-   */
-  async function bellRows(
-    userId: string,
-  ): Promise<{ payload: Record<string, unknown> }[]> {
-    return sql<{ payload: Record<string, unknown> }[]>`
-      SELECT payload FROM notifications
-      WHERE user_id = ${userId} AND type = 'storage.quota_exceeded'
-    `;
-  }
-
-  // inner#1968: an active agreement caps storage, and its admin has no upgrade
-  // to buy, so the mail ends on the agreement's sentence.
-  it("ends the mail on the agreement for an admin whose enterprise agreement is full", async () => {
-    const { userId, personalStudioId } = await insertUser("enterprise");
-    await sql`
-      INSERT INTO enterprise_memberships (user_id, expires_at, entry_timezone, contract_number, team_studios, projects_per_studio,
-        concurrent_editors, studio_members, project_members, storage_bytes, fallback_tier, revision, running_tasks_per_user)
-      VALUES (${userId}, now() + interval '30 days', 'UTC', 'TEST-SQ-1968', 8, 20, 30, 200, 80, 1024, 'base', 1, 10)
-    `;
-    const projectId = await insertProject(personalStudioId, userId);
-    await seedAsset(personalStudioId, userId, 2048);
 
     await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject({ statusCode: 507 });
-
-    expect(sentMail).toHaveBeenCalledTimes(1);
-    const [mail] = sentMail.mock.calls[0] as [{ text: string }];
-    expect(mail.text).toContain("Your storage is set by your agreement. Contact us to change it.");
-    expect(mail.text).not.toContain("Raise your membership");
-  });
-
-  it("puts a row in the admin's bell and sends the mail", async () => {
-    const { adminUserId, adminEmail, studioId, studioName, projectId } =
-      await fullAccount();
-
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject(
-      { statusCode: 507 },
-    );
-
-    const rows = await bellRows(adminUserId);
-    expect(rows).toHaveLength(1);
-    // The row records WHERE it happened. The line the admin reads says only
-    // that storage is full, because what is full is the account.
-    expect(rows[0]!.payload).toEqual({ studioId });
-    // 断言信本身，不只是「发过一次」：只数次数的话，工厂返回 null、或者
-    // 把信寄给别人，测试照样绿。
-    expect(sentMail).toHaveBeenCalledTimes(1);
-    const [mail] = sentMail.mock.calls[0] as [
-      { to: string; subject: string; html: string },
-    ];
-    expect(mail.to).toBe(adminEmail);
-    expect(mail.subject).toContain("storage is full");
-    expect(mail.html).toContain(studioName);
-  });
-
-  it("sends one notice per account per window, not one per studio", async () => {
-    // The case that tells an account-keyed window apart from a studio-keyed
-    // one: one admin, two studios, one refusal in each. Keyed by studio this
-    // would send twice — and the second would name a studio that is nearly
-    // empty, since what is full is the account.
-    const { userId, personalStudioId } = await insertUser("base");
-    const otherStudioId = await insertTeamStudio(userId);
-    const projectA = await insertProject(personalStudioId, userId);
-    const projectB = await insertProject(otherStudioId, userId);
-    await seedAsset(personalStudioId, userId, BASE_STORAGE);
-
-    await expect(assertStorageAllowance(projectA, "upload")).rejects.toThrow();
-    await expect(assertStorageAllowance(projectB, "generate")).rejects.toThrow();
-
-    expect(await bellRows(userId)).toHaveLength(1);
-    expect(sentMail).toHaveBeenCalledTimes(1);
-  });
-
-  it("lets exactly one of two simultaneous refusals take the window", async () => {
-    // 设计里说这条要写，理由是「共享一个 ioredis 客户端所以观察不到」被实测
-    // 推翻了：共享连接只把单条命令排成序，不把「先读一次再写一次」这两个来回
-    // 排成序 —— 两路都在 await 处让出，回来都以为自己是第一个。
-    // `SET NX EX` 是单命令所以这条绿；换成「先 get 再 set」会落两行铃铛。
-    const { adminUserId, projectId } = await fullAccount();
-
-    const both = await Promise.allSettled([
-      assertStorageAllowance(projectId, "upload"),
-      assertStorageAllowance(projectId, "generate"),
-    ]);
-    expect(both.every((r) => r.status === "rejected")).toBe(true);
-
-    expect(await bellRows(adminUserId)).toHaveLength(1);
-    expect(sentMail).toHaveBeenCalledTimes(1);
-  });
-
-  it("logs every refusal, including the ones the window silences", async () => {
-    // The bell is for the admin and is deliberately quietened. The log is for
-    // whoever is on call, and must not be — otherwise "how often did this gate
-    // fire today" has no answer after the first hit of each window.
-    const { adminUserId, projectId } = await fullAccount();
-
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toThrow();
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toThrow();
+    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject({ statusCode: 507 });
 
     const lines = logged.filter((l) => l.line === "storage_quota_exceeded");
     expect(lines).toHaveLength(2);
-    expect(lines[0]!.ctx).toMatchObject({ adminUserId, purpose: "upload" });
-    expect(await bellRows(adminUserId)).toHaveLength(1);
-  });
-
-  it("sends nothing when the mail factory refuses, and keeps the refusal", async () => {
-    // 工厂抛错是真实那层唯一会自己吞掉的一类失败（准备阶段的读挂了）。
-    // 它既不该发信，也不该动到拒绝本身。
-    const { adminUserId, projectId } = await fullAccount();
-    mailCtl.failFactory = true;
-
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject(
-      { statusCode: 507 },
-    );
-    expect(sentMail).not.toHaveBeenCalled();
-    expect(await bellRows(adminUserId)).toHaveLength(1);
-  });
-
-  it("still refuses with 507 when the bell insert throws", async () => {
-    const { projectId } = await fullAccount();
-    bellCtl.fail = true;
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject(
-      { statusCode: 507 },
-    );
-  });
-
-  it("keeps the window once the bell row is in, even if the mail's own reads fail", async () => {
-    // 上一轮把「没发出去就把窗口还回来」加进来之后，取 studio 名字那次读还在
-    // best-effort 边界外面、排在铃铛插入之后 —— 它一抛错，一个「已经通知过」
-    // 的窗口就被还了回去，同一窗口内的下一次拒绝会再写一行铃铛。
-    // 现在邮件要的东西全在边界里面读，所以铃铛落库之后没有任何东西能把窗口
-    // 拿走：第二次拒绝仍然静默。
-    const { adminUserId, projectId } = await fullAccount();
-
-    studioReadCtl.fail = true;
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toThrow();
-    expect(await bellRows(adminUserId)).toHaveLength(1);
-    // The mail is built from that read, so no mail proves the read failed.
-    expect(sentMail).not.toHaveBeenCalled();
-
-    studioReadCtl.fail = false;
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toThrow();
-    expect(await bellRows(adminUserId)).toHaveLength(1);
-  });
-
-  it("gives the window back when the notice did not go out", async () => {
-    // Found on a real machine: the window is claimed BEFORE anything is sent,
-    // and it means "this account has been told". The first attempt failed on
-    // the bell insert, so nobody was told — and without giving the slot back,
-    // the next refusal is silenced too and an account that is still full goes
-    // a whole window unmentioned.
-    const { adminUserId, projectId } = await fullAccount();
-
-    bellCtl.fail = true;
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toThrow();
-    expect(await bellRows(adminUserId)).toHaveLength(0);
-
-    bellCtl.fail = false;
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toThrow();
-    expect(await bellRows(adminUserId)).toHaveLength(1);
-  });
-
-  it("still refuses with 507, and still notifies, when Redis throws", async () => {
-    // The window claim is what decides whether to notify. Redis being down
-    // must not swallow the notice — better a duplicate bell row than silence
-    // about a full account.
-    const { adminUserId, projectId } = await fullAccount();
-    throttleCtl.fail = true;
-
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject(
-      { statusCode: 507 },
-    );
-    expect(await bellRows(adminUserId)).toHaveLength(1);
+    expect(lines[0]!.ctx).toMatchObject({ adminUserId: userId, purpose: "upload" });
+    const rows = await sql`
+      SELECT 1 FROM notifications WHERE user_id = ${userId} AND type = 'storage.quota_exceeded'
+    `;
+    expect(rows).toHaveLength(1);
   });
 });

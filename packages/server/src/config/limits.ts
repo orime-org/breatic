@@ -45,7 +45,6 @@ export const limitsConfigSchema = z.object({
   account_management_page_size: z.number().int().positive().default(25),
   account_management_scan_batch: z.number().int().positive().default(100),
   decision_window_days: z.number().int().positive().default(7),
-  storage_notice_window_seconds: z.number().int().positive().default(86400),
   request_body_max_bytes: z.number().int().positive().default(1048576),
   // At most Node's own requestTimeout default; a timer cannot hold more than 2^31-1 ms.
   request_body_linger_seconds: z.number().int().positive().max(300).default(30),
@@ -216,17 +215,6 @@ export function getDecisionWindowMs(): number {
  */
 export function getDecisionWindowSeconds(): number {
   return getDecisionWindowDays() * SECONDS_PER_DAY;
-}
-
-/**
- * How long one account's "storage is full" notice silences the next, in
- * seconds (#89). Keyed by the admin's ACCOUNT because the ceiling is an
- * account-wide sum: a team account administering four studios would otherwise
- * get four notices for one event.
- * @returns The notice window in seconds.
- */
-export function getStorageNoticeWindowSeconds(): number {
-  return loadConfig().storage_notice_window_seconds;
 }
 
 /**

@@ -35,16 +35,8 @@
  * only guess.
  */
 
-import { assetService, studioRepo, studioStorageFull, storageFullError, type StorageFull, type StorageWritePurpose } from "@breatic/domain";
+import { assetService, studioStorageFull, storageFullError, tellAdminStorageFull, type StorageFull, type StorageWritePurpose } from "@breatic/domain";
 import { logger } from "@breatic/core";
-import {
-  claimNoticeWindow,
-  releaseNoticeWindow,
-} from "@server/modules/asset/storage-notice-throttle.js";
-import * as notificationService from "@server/modules/notification/notification.service.js";
-import { getUserById } from "@server/modules/auth/user.repo.js";
-import { buildStorageQuotaExceededMail } from "@server/utils/notification-mail.js";
-import { sendBestEffortMail } from "@server/utils/send-best-effort-mail.js";
 
 export { INSUFFICIENT_STORAGE, type StorageWritePurpose } from "@breatic/domain";
 
@@ -93,95 +85,14 @@ export async function assertStudioStorageAllowance(
 }
 
 /**
- * Record a refusal for a full account and tell its admin; never throws. A run admitted in domain calls it when the
- * storage gate refuses there.
+ * Record a refusal for a full account and tell its admin; never throws. Every refusal is logged, unlike the notice,
+ * which the domain sends once per window: the log line is for whoever is on call, and silencing it would leave "how
+ * often did this gate fire today, and for whom" with no answer after the first hit.
  * @param full - Whose storage is full, as the gate judged it.
  * @param purpose - Upload or generate.
  */
 export async function noticeStorageFull(full: StorageFull, purpose: StorageWritePurpose): Promise<void> {
-  const { studioId, adminUserId, storageBytes, usedBytes, enterprise } = full;
-  // Logged on EVERY refusal, unlike the notice below. The bell is for the
-  // admin and is deliberately quietened to one per window; this line is for
-  // whoever is on call, and silencing it would leave "how often did this
-  // gate fire today, and for whom" with no answer after the first hit.
-  logger.info(
-    { studioId, adminUserId, storageBytes, usedBytes, purpose },
-    "storage_quota_exceeded",
-  );
-  await tellTheAdmin(adminUserId, studioId, enterprise);
-}
-
-/**
- * Put a storage-full notice in the admin's bell and mail box. Never throws.
- *
- * The refusal is the promise; the notice is what makes it actionable, since
- * whoever was refused can neither raise the membership nor delete assets. So
- * nothing in here may turn a 507 into a 500 — every leg has its own way of
- * failing (Redis unreachable, the insert rejected, the mail backend down) and
- * all three end the same way: log it, and let the refusal stand.
- *
- * A lost Redis claim sends the notice rather than skipping it. A duplicate
- * bell row is a nuisance; silence about a full account is the thing the notice
- * exists to prevent. It does NOT then give a window back on the way out — this
- * request never took one, and deleting the key would throw away a window some
- * other request legitimately holds.
- * @param adminUserId - The account that is out of storage.
- * @param studioId - Where this particular refusal happened.
- * @param enterprise - Whether the account's effective tier is enterprise.
- */
-async function tellTheAdmin(
-  adminUserId: string,
-  studioId: string,
-  enterprise: boolean,
-): Promise<void> {
-  // Two different states, and only one of them may be given back later:
-  // `held` means this request is the one holding the window.
-  let held = false;
-  try {
-    try {
-      held = await claimNoticeWindow(adminUserId);
-      if (!held) return;
-    } catch (err) {
-      logger.error({ err, adminUserId }, "storage_notice_window_unavailable");
-    }
-
-    await notificationService.createStorageQuotaExceeded({
-      userId: adminUserId,
-      payload: { studioId },
-    });
-    // Everything the mail needs is read INSIDE the best-effort boundary, the
-    // same way the transfer and invite paths do it. Reading it out here would
-    // put a database call between the bell insert and the catch below, and
-    // that catch gives the window back on the grounds that nobody was told —
-    // which stops being true the moment the insert succeeds.
-    await sendBestEffortMail(async () => {
-      const [admin, studio] = await Promise.all([
-        getUserById(adminUserId),
-        studioRepo.getById(studioId),
-      ]);
-      if (!admin || !studio) return null;
-      return buildStorageQuotaExceededMail({
-        locale: admin.locale,
-        recipientEmail: admin.email,
-        studioName: studio.name,
-        enterprise,
-      });
-    }, { userId: adminUserId, subject: "storage_quota_exceeded" });
-  } catch (err) {
-    logger.error({ err, adminUserId, studioId }, "storage_notice_failed");
-    // The window means "this account has been told". Nothing told them, so
-    // give it back — otherwise the next refusal is silenced too and an account
-    // that is still full goes a whole window unmentioned. Only if this request
-    // is the one holding it: when the claim itself failed, the key here (if
-    // any) belongs to somebody else.
-    if (!held) return;
-    try {
-      await releaseNoticeWindow(adminUserId);
-    } catch (releaseErr) {
-      logger.error(
-        { err: releaseErr, adminUserId },
-        "storage_notice_window_release_failed",
-      );
-    }
-  }
+  const { studioId, adminUserId, storageBytes, usedBytes } = full;
+  logger.info({ studioId, adminUserId, storageBytes, usedBytes, purpose }, "storage_quota_exceeded");
+  for (const { event, err } of await tellAdminStorageFull(full)) logger.error({ err, adminUserId, studioId }, event);
 }

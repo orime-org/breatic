@@ -26,7 +26,7 @@ import crypto from "node:crypto";
 import postgres from "postgres";
 import type { Hono } from "hono";
 import { initCore, loadLocales } from "@breatic/core";
-import { nodeHistoryService, nodeTaskService, runStepService, tasksQueue } from "@breatic/domain";
+import { assetRepo, nodeHistoryService, nodeTaskService, runStepService, tasksQueue } from "@breatic/domain";
 import { PAYMENTS_ON, request, seedAccount, type Account } from "./paid-account-fixtures.js";
 
 let sql: ReturnType<typeof postgres>;
@@ -245,6 +245,29 @@ describe("releasing a waiting step", () => {
     const job = await tasksQueue().getJob(task!.arq_job_id);
     expect(job?.data.analyticsConsent).toEqual({ analytics: true, ads: false });
     expect((await stepOn(chain.nodeB)).params).not.toHaveProperty("analyticsConsent");
+  });
+
+  it("ends a step released once storage is full with storage_full, and says whose storage it is for the admin's notice", async () => {
+    const chain = await freshChain();
+    await runChain(chain);
+    await finishWithResult(chain, chain.nodeA);
+    await assetRepo.registerWithDedup({
+      studioId: chain.a.studioId,
+      producedByUserId: chain.a.userId,
+      contentHash: crypto.randomBytes(32).toString("hex"),
+      storageKey: `image/2026-12-05/${crypto.randomUUID()}.png`,
+      fileUrl: `https://cdn.example.test/${crypto.randomUUID()}.png`,
+      sizeBytes: 1e15,
+      mimeType: "image/png",
+      kind: "image",
+      source: "upload",
+    });
+    const b = await stepOn(chain.nodeB);
+    expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({
+      outcome: "failed",
+      full: { studioId: chain.a.studioId, adminUserId: chain.a.userId },
+    });
+    expect(await stepOn(chain.nodeB)).toMatchObject({ status: "failed", row: { status: "failed" } });
   });
 
   it("admits a step taken twice once", async () => {

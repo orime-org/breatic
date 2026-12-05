@@ -148,6 +148,7 @@ export {
   type StorageFull,
   type StorageWritePurpose,
 } from "@domain/asset/storage-full.js";
+export { buildStorageQuotaExceededMail, tellAdminStorageFull, type StorageNoticeFailure } from "@domain/asset/storage-full-notice.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";
 

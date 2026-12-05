@@ -38,6 +38,7 @@ import { publishCountsKeepingFailures } from "@domain/task/generation-rows.js";
 import { admitGenerationRun, type AdmissionRefusal } from "@domain/task/generation-admission.service.js";
 import { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
 import type { NodeTaskCounts, UpstreamEnd } from "@domain/node-task/node-task.repo.js";
+import type { StorageFull } from "@domain/asset/storage-full.js";
 
 /** What asking for a run came to. */
 export interface StartedRun {
@@ -210,8 +211,11 @@ function fill(params: Record<string, unknown>, results: ReadonlyMap<string, stri
   return missing ? null : filled;
 }
 
-/** What taking a released step came to; `failures` holds what did not go out, for the caller to log. */
-export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failures?: unknown[] };
+/**
+ * What taking a released step came to; `failures` holds what did not go out, for the caller to log, and `full` whose
+ * storage refused it, for the caller to tell that Studio's admin.
+ */
+export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failures?: unknown[]; full?: StorageFull };
 
 /**
  * Take a released step: nothing when it was admitted or ended already, or still has an upstream step running;
@@ -235,7 +239,9 @@ export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
   }
   const admitted = await admitGenerationRun({ taskId, params: filled, released: true });
   const outcome = admitted.outcome === "admitted" ? "admitted" : admitted.outcome === "refused" ? "failed" : "nothing";
-  return taken(taskId, outcome, admitted.failures ?? []);
+  const result = await taken(taskId, outcome, admitted.failures ?? []);
+  const full = admitted.outcome === "refused" ? admitted.refusal.full : undefined;
+  return full === undefined ? result : { ...result, full };
 }
 
 /**

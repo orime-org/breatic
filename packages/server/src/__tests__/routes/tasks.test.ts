@@ -206,6 +206,7 @@ describe("Tasks routes", () => {
 
       expect(res.status).toBe(507);
       expect(mocks.logger.info).toHaveBeenCalledWith(expect.objectContaining({ studioId: "studio-1", purpose: "generate" }), "storage_quota_exceeded");
+      expect(mocks.tellAdminStorageFull).toHaveBeenCalledWith(FULL_STORAGE);
     });
   });
 
@@ -231,6 +232,7 @@ describe("Tasks routes", () => {
 
       expect(res.status).toBe(201);
       expect(mocks.logger.info).toHaveBeenCalledWith(expect.objectContaining({ studioId: "studio-1", purpose: "generate" }), "storage_quota_exceeded");
+      expect(mocks.tellAdminStorageFull).toHaveBeenCalledWith(FULL_STORAGE);
     });
   });
 
