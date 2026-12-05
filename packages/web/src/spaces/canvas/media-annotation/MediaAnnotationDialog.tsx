@@ -676,8 +676,8 @@ function Stage(props: StageProps): React.JSX.Element {
     : measured?.src === facts.content ? measured : undefined;
   const aspect = size === undefined ? undefined : size.width / size.height;
   if (facts.kind === 'image') {
-    // Until its shape is known the picture keeps its own, held to the stage, and takes nothing laid over it. Loading
-    // and failing look as in `MediaFullscreen.tsx`.
+    // Until it has loaded the picture takes nothing laid over it, and until its shape is known it keeps its own, held to
+    // the stage. Loading and failing look as in `MediaFullscreen.tsx`.
     const loaded = measured?.src === facts.content;
     return (
       <div className={cn('relative max-h-full max-w-full', aspect === undefined && !loaded && 'min-h-40 min-w-40')} style={aspect === undefined ? undefined : fitted(aspect)}>
@@ -687,7 +687,7 @@ function Stage(props: StageProps): React.JSX.Element {
           onLoad={(event) => onDimensions({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
           onError={onLoadFailed} />
         {loaded || failed ? null : <Skeleton data-testid='media-annotation-skeleton' className='absolute inset-0 rounded-none' />}
-        {aspect === undefined || failed ? null : overlay}
+        {loaded ? overlay : null}
       </div>
     );
   }
