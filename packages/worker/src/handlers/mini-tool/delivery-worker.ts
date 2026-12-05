@@ -7,11 +7,11 @@ import {
   MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB,
   miniToolDeliveryWakeSchema, miniToolDeliveryDiscoverySchema, type MiniToolDeliveryWake,
 } from "@breatic/core";
-import { miniToolDeliveryService, type MiniToolDeliveryContext } from "@breatic/domain";
+import { miniToolDeliveryService, nodeHistoryService, type MiniToolDeliveryContext } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
 import { recordGenerationForNodes } from "@worker/handlers/dispatch.js";
 import { generationMetadata } from "@worker/handlers/persisted-output.js";
-import { splitChargedCredits } from "@worker/handlers/split-charge.js";
+import { evenShares } from "@worker/handlers/split-charge.js";
 
 let queue: ReturnType<typeof createQueue> | undefined;
 const retention = { removeOnComplete: true, removeOnFail: true };
@@ -37,6 +37,35 @@ export async function enqueueMiniToolDelivery(wake: MiniToolDeliveryWake): Promi
 }
 
 /**
+ * Split a planned run's charge across its registered outputs, each of which is its own history row (inner#2082).
+ * @param record - The run's public record.
+ * @param charged - What the run was charged.
+ * @returns Each registered output's credits, by output index.
+ */
+function outputSharesOf(record: MiniToolDeliveryContext["record"], charged: number): Map<number, number> {
+  const registered = record.outputs.filter((slot) => slot.result?.status === "registered");
+  const shares = evenShares(charged, registered.length);
+  return new Map(registered.map((slot, i) => [slot.outputIndex, shares[i] ?? 0]));
+}
+
+/**
+ * Write a planned run's charge onto the history rows of its registered outputs once it is charged: its outputs are
+ * delivered when the run ends, before the charge is known, and an output delivered later carries its share itself.
+ * @param taskId - The original run.
+ * @param charged - What it was charged.
+ * @returns Nothing once every share is written.
+ * @throws {Error} When the delivery context or a history row cannot be read or written.
+ */
+export async function writePlannedHistoryCredits(taskId: string, charged: number): Promise<void> {
+  const { record } = await miniToolDeliveryService.readMiniToolDelivery(taskId);
+  const shares = outputSharesOf(record, charged);
+  for (const slot of record.outputs) {
+    const share = shares.get(slot.outputIndex);
+    if (share !== undefined) await nodeHistoryService.updateGenerationCredits(taskId, share, undefined, slot.nodeId);
+  }
+}
+
+/**
  * Publish one canonical output and acknowledge its current SQL delivery version.
  * @param context - Original frozen inputs, public manifest and internal delivery state.
  * @param outputIndex - The original registered output slot.
@@ -51,10 +80,8 @@ export async function deliverMiniToolOutput(
   const output = record.outputs.find((slot) => slot.outputIndex === outputIndex);
   if (output?.result?.status !== "registered") throw new Error("Delivery requires an original registered output");
   const media = output.result;
-  // Each output is its own history row, so the run's charge is split across its registered outputs (inner#2082).
-  const registered = record.outputs.filter((slot) => slot.result?.status === "registered");
   const credits = task.billedCredits === null || task.billedCredits === undefined ? undefined
-    : splitChargedCredits(task.billedCredits, registered.map((slot) => ({ index: slot.outputIndex, credits: 0 })))[registered.indexOf(output)];
+    : outputSharesOf(record, task.billedCredits).get(outputIndex);
   let stage = "history";
   const observed: { landed: boolean | null } = { landed: null };
   const ctx = { taskId: task.id, deliveryVersion: delivery?.version, outputIndex, projectId: execution.projectId, spaceId: execution.spaceId };

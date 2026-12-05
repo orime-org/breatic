@@ -7,8 +7,9 @@ import {
   MINI_TOOL_SETTLEMENT_QUEUE, MINI_TOOL_SETTLEMENT_JOB, MINI_TOOL_SETTLEMENT_DISCOVERY_JOB,
   miniToolSettlementWakeSchema, miniToolSettlementDiscoverySchema,
 } from "@breatic/core";
-import { listDueMiniToolSettlements, runMiniToolSettlement, waitingMiniToolSettlement, type DueMiniToolSettlement, type WokenMiniToolSettlement } from "@breatic/domain";
+import { listDueMiniToolSettlements, runMiniToolSettlement, taskService, waitingMiniToolSettlement, type DueMiniToolSettlement, type WokenMiniToolSettlement } from "@breatic/domain";
 import { untilDeadline } from "@breatic/shared";
+import { writePlannedHistoryCredits } from "@worker/handlers/mini-tool/delivery-worker.js";
 import { lookupMiniToolConsumption } from "@worker/handlers/mini-tool/lookup-consumption.js";
 
 const RETENTION = { removeOnComplete: true, removeOnFail: true };
@@ -49,6 +50,24 @@ export async function queueMiniToolSettlement(taskId: string): Promise<void> {
 }
 
 /**
+ * Write a planned run's charge onto its outputs' history rows; an analysis has none. A failed write is logged and the
+ * settled job still succeeds, since running it again would not charge, nor write, a second time.
+ * @param taskId - The run just charged.
+ * @param credits - What it was charged.
+ * @returns Nothing once the rows are written or the failure is logged.
+ * @throws {never} Failures are logged.
+ */
+async function writeChargedHistoryCredits(taskId: string, credits: number): Promise<void> {
+  try {
+    const task = await taskService.getByIdInternal(taskId);
+    if (task === null || task.taskType === "mini_tool_analysis") return;
+    await writePlannedHistoryCredits(taskId, credits);
+  } catch (err) {
+    logger.error({ err, ctx: { taskId, credits } }, "mini_tool_history_credits_failed");
+  }
+}
+
+/**
  * Register expense recovery, install its durable discovery schedule and scan on startup.
  * @returns The worker drained by the application's existing graceful shutdown.
  * @throws {Error} When registration or scheduling prevents durable recovery.
@@ -82,6 +101,7 @@ export async function startMiniToolSettlementWorker(): Promise<Worker<unknown>> 
       if (result.charge?.state === "settled" && "chargeFailure" in result.charge) {
         logger.error({ err: result.charge.chargeFailure, ctx: wake }, "mini_tool_settlement_charge_pending");
       }
+      if (result.charge?.state === "settled" && result.charge.first) await writeChargedHistoryCredits(wake.taskId, result.charge.credits);
       if (result.nextWake !== null) await enqueue(result.nextWake);
     } catch (err) {
       logger.error({ err, ctx: { jobId: job.id, name: job.name, data: job.data } }, "mini_tool_settlement_job_failed");

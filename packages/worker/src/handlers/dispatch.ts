@@ -110,7 +110,7 @@ import {
   liveKeys,
 } from "@worker/handlers/cost-wait.js";
 import { understandQuestion } from "@worker/handlers/understand-question.js";
-import { splitChargedCredits } from "@worker/handlers/split-charge.js";
+import { evenShares, splitChargedCredits } from "@worker/handlers/split-charge.js";
 import {
   isTranscription,
   transcribeQuestion,
@@ -2254,7 +2254,7 @@ export async function writeBilledHistoryCredits(
   if (cells === undefined && nodeIds.length > 1) {
     const stored = typeof result === "object" && result !== null ? toUnifiedOutputs(result as Record<string, unknown>).outputs : [];
     const delivered = nodeResultsFrom(nodeIds, stored, undefined, missingOf(result)).filter((node) => typeof node.content === "string");
-    const shares = nodeSharesOf(credits, delivered.length);
+    const shares = evenShares(credits, delivered.length);
     for (const [i, { nodeId }] of delivered.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, undefined, nodeId);
     return;
   }
@@ -2265,17 +2265,6 @@ export async function writeBilledHistoryCredits(
   const done = cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, credits: cellBilledCredits(cell, pending) }] : []));
   const shares = splitChargedCredits(credits, done);
   for (const [i, cell] of done.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, cell.index);
-}
-
-/**
- * Split what a mini-tool run writing several nodes was charged evenly across the nodes that got a result, so their
- * history rows add up to it (`splitChargedCredits`, which gives the leftover cents to the earlier nodes).
- * @param charged - What the run was charged.
- * @param delivered - How many nodes got a result.
- * @returns Each delivered node's credits, in node order.
- */
-function nodeSharesOf(charged: number, delivered: number): number[] {
-  return splitChargedCredits(charged, Array.from({ length: delivered }, (_, index) => ({ index, credits: 0 })));
 }
 
 // ─── Activity feed emission ─────────────────────────────────────────
@@ -2468,7 +2457,7 @@ export async function recordGenerationForNodes(
   // rows add up to it rather than each carrying the whole charge.
   const charged = ctx.metadata.credits;
   const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
-  const nodeShares = outputs.length > 1 && charged !== undefined ? nodeSharesOf(charged, delivered.length) : [];
+  const nodeShares = outputs.length > 1 && charged !== undefined ? evenShares(charged, delivered.length) : [];
   const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
   for (const o of outputs) {
     const content = typeof o.content === "string" ? o.content : null;
