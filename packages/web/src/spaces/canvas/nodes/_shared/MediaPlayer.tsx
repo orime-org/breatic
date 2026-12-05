@@ -312,9 +312,10 @@ export function MediaPlayer({
   React.useImperativeHandle(handleRef, () => ({
     read: () => {
       const el = binding?.element ?? ref.current;
-      return el
-        ? { time: el.currentTime, playing: !el.paused, muted: el.muted, volume: el.volume }
-        : { time: 0, playing: false, muted: false, volume: 1 };
+      if (el) return { time: el.currentTime, playing: !el.paused, muted: el.muted, volume: el.volume };
+      // Nothing is bound yet: the place still waiting to be handed over is where this player stands.
+      const pending = handoff.current;
+      return pending ? { time: pending.time, playing: pending.playing, muted: pending.muted, volume: pending.volume } : { time: 0, playing: false, muted: false, volume: 1 };
     },
     pause: () => {
       if (binding) binding.pause();

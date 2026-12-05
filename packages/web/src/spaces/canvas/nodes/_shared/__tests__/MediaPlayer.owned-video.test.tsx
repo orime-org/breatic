@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MediaPlayer } from '../MediaPlayer';
+import { MediaPlayer, type MediaPlayerHandle } from '../MediaPlayer';
 import { VideoNode } from '../../VideoNode';
 import { CanvasContext } from '../../../canvas-context';
 import { CanvasActionsContext } from '../../../canvas-actions';
@@ -154,6 +154,14 @@ describe('canonical owned video in the existing player', () => {
     expect(presented.element.muted).toBe(true);
     expect(seek).toHaveBeenCalledWith(6);
     expect(presented.element.play).toHaveBeenCalled();
+  });
+
+  // Full screen closed before its presented version is ready hands the node back the place it was given.
+  it('reads the place it was opened at while nothing is bound yet', () => {
+    const start = { time: 6, playing: false, muted: true, volume: 0.3 };
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={source.canonicalURL} videoSource={source} start={start} />);
+    expect(handle.current!.read()).toEqual(start);
   });
 
   // With nothing selected the original plays for display only (frames-split §7.8 detached × Attach): no renderer is made.
