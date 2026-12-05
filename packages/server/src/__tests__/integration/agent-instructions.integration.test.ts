@@ -425,6 +425,18 @@ describe("PUT /chat/instructions — the length limit", () => {
     expect(rows[0]!.content).toBe("kept");
   });
 
+  it("refuses a text holding a NUL, which the database cannot store, and writes nothing", async () => {
+    const s = await seedProject();
+    await viewOf(await putInstructions(s.projectId, "kept", s.owner.cookie));
+
+    const res = await putInstructions(s.projectId, "Shoot it\u0000 handheld.", s.owner.cookie);
+    expect(res.status).toBe(422);
+
+    const rows = await rowsOf(s.projectId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.content).toBe("kept");
+  });
+
   it("refuses a project_id that is not a uuid", async () => {
     const s = await seedProject();
     expect((await getInstructions("not-a-uuid", s.owner.cookie)).status).toBe(422);

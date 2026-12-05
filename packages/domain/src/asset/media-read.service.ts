@@ -4,9 +4,9 @@
 /**
  * Which uploads read their media numbers after they are finished (#299).
  *
- * A project cover or a studio avatar has nothing on screen that waits on its
- * resolution, and reading one at finish meant waiting on a media container's
- * cold start. So those two are finished without a read; their up_ instance
+ * A project cover, a studio avatar or an Agent avatar (inner#2250) has
+ * nothing on screen that waits on its resolution, and reading one at finish
+ * meant waiting on a media container's cold start. So those are finished without a read; their up_ instance
  * reads the stored object after its first message and writes a second one
  * carrying the numbers, which registration fills onto the row (inner#2072). Every
  * other upload still reads at finish.
@@ -23,13 +23,14 @@ import { detectAssetKind } from "@domain/asset/asset.service.js";
 const READ_LATER: ReadonlySet<StudioAssetEntity["source"]> = new Set([
   "project_cover",
   "studio_avatar",
+  "conversation_avatar",
 ]);
 
 /**
  * Whether an upload's media numbers are read while it is being finished.
  * @param source - What the grant says the upload is, or null when it says
  *   nothing (a canvas upload).
- * @returns False for a project cover or a studio avatar, true for the rest.
+ * @returns False for a project cover or a studio or Agent avatar, true for the rest.
  */
 export function readsMediaAtFinish(
   source: StudioAssetEntity["source"] | null,

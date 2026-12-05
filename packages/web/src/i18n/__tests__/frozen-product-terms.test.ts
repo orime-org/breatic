@@ -75,6 +75,25 @@ const FROZEN_TERMS: ReadonlyArray<readonly [string, string]> = [
  * decisions and its role hints and per-kind request lines lost their reader.
  */
 const REMOVED_DEAD_KEYS: readonly string[] = [
+  // The conversation history sheet and the header's history and new buttons,
+  // replaced by the Agent icon rail (inner#2250), with the relative times only
+  // the sheet's rows showed.
+  'chat.history.title',
+  'chat.history.description',
+  'chat.history.empty',
+  'chat.history.loading',
+  'chat.history.loadingMore',
+  'chat.conversation.untitled',
+  'chat.conversation.rename',
+  'chat.conversation.delete',
+  'chat.conversation.renamePlaceholder',
+  'chat.conversation.deleteTitle',
+  'chat.conversation.rowActions',
+  'chrome.tooltip.openHistory',
+  'chrome.tooltip.newConversation',
+  'chat.relative.yesterday',
+  'chat.relative.weeksAgo',
+  'chat.relative.monthsAgo',
   // Finishing an upload answers 202 and its ending reaches the page through
   // the upload status query, which names the reason (inner#1367).
   'server.error.upload_empty',

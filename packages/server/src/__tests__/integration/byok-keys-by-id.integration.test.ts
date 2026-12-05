@@ -186,7 +186,7 @@ describe("keysById", () => {
 describe("a paused Agent segment's key row", () => {
   it("is read back for the resume beside the upstream that served it", async () => {
     const userId = await seedUser();
-    const [conversation] = await sql<{ id: string }[]>`INSERT INTO conversations (user_id) VALUES (${userId}) RETURNING id`;
+    const [conversation] = await sql<{ id: string }[]>`INSERT INTO conversations (user_id, role_preset, role_prompt) VALUES (${userId}, 'general', '') RETURNING id`;
     const messageRepo = await import("@server/modules/conversation/conversation-message.repo.js");
     const toolCallId = `call-${crypto.randomUUID()}`;
     await messageRepo.addMessage(

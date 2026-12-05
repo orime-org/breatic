@@ -65,6 +65,12 @@ export interface Scenario {
    * must make the agent save a memory entry before the judged run starts.
    */
   readonly memory?: string;
+  /**
+   * The role template the conversation is created with (inner#2250), its text
+   * the template in this row's language; left out, the server gives the
+   * General template in that language.
+   */
+  readonly role?: 'general' | 'screenwriter' | 'director' | 'art_director' | 'storyboard_artist';
   /** What a run must do to pass, as the judge reads it. */
   readonly pass: string;
 }

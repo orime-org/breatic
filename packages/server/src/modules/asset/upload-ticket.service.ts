@@ -54,7 +54,9 @@ export interface TicketItem {
   source?: "mini_tool" | undefined;
   tool_name?: string | undefined;
   derived?: boolean | undefined;
-  purpose?: "project_cover" | "studio_avatar" | "scene_model" | "scene_look" | undefined;
+  purpose?: "project_cover" | "studio_avatar" | "conversation_avatar" | "scene_model" | "scene_look" | undefined;
+  /** The conversation whose Agent avatar this is, on a `conversation_avatar` upload (inner#2250). */
+  conversation_id?: string | undefined;
   /** The model's name, on a scene model upload. */
   label?: string | undefined;
   /** The 3D object, part and the part's starting picture, on a part picture upload (inner#1693). */
@@ -74,8 +76,8 @@ function sceneLookOf(item: TicketItem): SceneLookTarget | null {
 }
 
 /**
- * Where a file's result lands once it registers: a project's cover or a
- * studio's avatar; nowhere for any other upload.
+ * Where a file's result lands once it registers: a project's cover, a
+ * studio's avatar or an Agent's avatar; nowhere for any other upload.
  * @param scope - Where it goes and who asked.
  * @param item - The file.
  * @returns The landing, or null.
@@ -85,6 +87,9 @@ function landingOf(scope: TicketScope, item: TicketItem): UploadLanding | null {
     return { kind: "project_cover", projectId: scope.projectId, userId: scope.userId };
   }
   if (item.purpose === "studio_avatar") return { kind: "studio_avatar", studioId: scope.studioId };
+  if (item.purpose === "conversation_avatar" && item.conversation_id !== undefined) {
+    return { kind: "conversation_avatar", conversationId: item.conversation_id, userId: scope.userId };
+  }
   return null;
 }
 

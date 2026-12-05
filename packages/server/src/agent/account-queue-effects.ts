@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { db, getAccountAccessConfig, lockActorAccess, readAccountAccess } from "@breatic/core";
-import { listAccountConversationIds } from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo } from "@breatic/domain";
 import { chatQueue } from "@server/modules/chat-queue/chat-queue.service.js";
 
 /**
@@ -19,7 +19,7 @@ export async function discardAccountAgentQueuesBefore(userId: string, cutoffVers
       await lockActorAccess(userId, tx);
       const access = await readAccountAccess(userId, tx);
       if (access.accessVersion !== null && access.accessVersion < cutoffVersion) throw new Error("Account cutoff has not committed");
-      const ids = await listAccountConversationIds(userId, { afterId, limit, tx });
+      const ids = await conversationRepo.listAccountConversationIds(userId, { afterId, limit, tx });
       for (const id of ids) await chatQueue().discardBefore(id, userId, cutoffVersion);
       return ids;
     });

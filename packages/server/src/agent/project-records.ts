@@ -22,11 +22,10 @@ import {
   NotFoundError,
   type ActivityCursor,
 } from "@breatic/core";
-import { MAX_TURN_INDEX, nodeHistoryService, nodeTaskService, RecordsRefused, type ProjectRecords } from "@breatic/domain";
+import { conversationRepo, MAX_TURN_INDEX, nodeHistoryService, nodeTaskService, RecordsRefused, type ProjectRecords } from "@breatic/domain";
 import type { ChatSpace, ConversationEntity } from "@breatic/shared";
 import { projectService, studioService } from "@server/modules";
 import { countProjectActivities, listProjectActivities } from "@server/modules/activity/projectActivity.service.js";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 
 /**

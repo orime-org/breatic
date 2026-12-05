@@ -43,24 +43,14 @@ export interface SceneLookTarget {
 
 /**
  * Where an upload's result lands once it registers (inner#2072 design 4.6a):
- * a cover or an avatar is pointed at by its project or studio, written in the
- * registering transaction. Every other upload lands nowhere beyond its row.
+ * a cover or an avatar is pointed at by its project, studio or conversation
+ * (an Agent's avatar, inner#2250), written in the registering transaction.
+ * Every other upload lands nowhere beyond its row.
  */
 export type UploadLanding =
   | { kind: "project_cover"; projectId: string; userId: string }
-  | { kind: "studio_avatar"; studioId: string };
-
-/** A landing on a project's cover or a studio's avatar. */
-export type PictureLanding = Extract<UploadLanding, { kind: "project_cover" | "studio_avatar" }>;
-
-/**
- * Whether a landing points a project or a studio at a picture.
- * @param landing - The grant's landing.
- * @returns True for a cover or an avatar.
- */
-export function isPictureLanding(landing: UploadLanding | null | undefined): landing is PictureLanding {
-  return landing?.kind === "project_cover" || landing?.kind === "studio_avatar";
-}
+  | { kind: "studio_avatar"; studioId: string }
+  | { kind: "conversation_avatar"; conversationId: string; userId: string };
 
 /**
  * A row of the upload-grant ledger.

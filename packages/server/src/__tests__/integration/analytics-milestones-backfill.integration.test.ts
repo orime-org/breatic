@@ -77,7 +77,7 @@ describe("the 0097 milestones backfill", () => {
           INSERT INTO projects (studio_id, created_by_user_id, name, slug)
           VALUES (${studio!.id}, ${owner}, 'P', ${`p-${crypto.randomUUID().slice(0, 8)}`}) RETURNING id`;
         const [conversation] = await tx<{ id: string }[]>`
-          INSERT INTO conversations (user_id, project_id) VALUES (${owner}, ${project!.id}) RETURNING id`;
+          INSERT INTO conversations (user_id, project_id, role_preset, role_prompt) VALUES (${owner}, ${project!.id}, 'general', '') RETURNING id`;
         const reply = (userId: string, parts: unknown, turn: number) => tx`
           INSERT INTO conversation_messages (conversation_id, user_id, role, turn_index, seq, parts)
           VALUES (${conversation!.id}, ${userId}, 'assistant', ${turn}, 1, ${tx.json(parts as postgres.JSONValue)})`;

@@ -22,6 +22,7 @@ import { z } from "zod";
 import { getAgentConfig, getMiniToolsConfig, getSceneConfig } from "@breatic/core";
 import {
   AGENT_INSTRUCTIONS_MAX_CHARS,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
   CHAT_MESSAGE_MAX_CHARS,
   MAX_SPACES_PER_PROJECT,
   SCENE_LOOK_MAX_PARTS,
@@ -484,17 +485,62 @@ export function renderProductGuide(): string {
     "## The chat panel",
     "This chat panel sits to the left of whichever space is open. The first button at the far left of the tab " +
       "bar, a panel icon, hides or shows it; dragging the line between it and the space makes it wider or " +
-      "narrower. At its top, left to right: two speech bubbles, which open " +
-      `${quoted(t("chat.history.title"))}, the earlier conversations, most recently used first; the ` +
-      `conversation's name, ${quoted(t("chat.conversation.untitled"))} until it has one, which double-clicking ` +
-      "renames; a scroll icon (hovering it shows " +
-      `${quoted(t("chat.instructions.open"))}), which opens the Project instructions; and a plus sign, which ` +
-      "starts a new conversation. In the list, click a conversation to switch to " +
-      "it; hovering one shows three dots with " +
-      `${quoted(t("chat.conversation.rename"))} and ${quoted(t("chat.conversation.delete"))}, which asks first. ` +
-      "Each conversation in the list has a small dot before its name; while the Agent is still answering in a " +
-      "conversation, on this page or in another tab or on another device of the same user, its dot turns into a small " +
-      "spinning circle, which turns back into the dot when the answer ends.",
+      "narrower. Each conversation is an Agent of its own, with its own name, avatar, role and chat history, and " +
+      "only the user who made it sees it; what the user's Agents remember about the Project is shared by all of " +
+      "that user's Agents in it. A narrow column of round avatars runs down the panel's " +
+      "left edge, one per Agent, in the order the user arranges. At its top a plus sign (hovering it shows " +
+      `${quoted(t("chat.agent.new"))}) opens the dialog of that name: a name, which can stay empty until the ` +
+      "first message names the Agent; an avatar with a small pencil at its bottom right, which dims on hover and " +
+      `shows ${quoted(t("chat.agent.avatar.change"))}, and opens the avatar choices when clicked; and a role, ` +
+      "picked from five templates, " +
+      `${quoted(t("chat.agent.role.general"))}, ${quoted(t("chat.agent.role.screenwriter"))}, ` +
+      `${quoted(t("chat.agent.role.director"))}, ${quoted(t("chat.agent.role.art_director"))} and ` +
+      `${quoted(t("chat.agent.role.storyboard_artist"))}, each card with a line on what that role is good at. ` +
+      "Below the cards a box always shows the role's text: the picked template's full text in the interface " +
+      "language, which the new Agent keeps as its own copy and which can be changed, added to or emptied before " +
+      "creating. Someone who wants a role in their own words picks " +
+      `${quoted(t("chat.agent.role.general"))} and rewrites the text. Picking another template shows its text, and ` +
+      `what was typed under each template stays while the dialog is open. Above the box, beside ${quoted(t("chat.agent.roleEditor.content"))}, ` +
+      `${quoted(t("chat.agent.roleEditor.restore"))} puts the picked template's text back; it is greyed while the box ` +
+      `already holds it. Under the box a counter shows how many of the ${AGENT_ROLE_PROMPT_MAX_CHARS.toLocaleString("en")} ` +
+      "characters are used. " +
+      `${quoted(t("chat.agent.dialog.create"))} puts the new Agent at the top and switches to it. Click an avatar ` +
+      "to switch to that Agent; a bar beside it and a ring around it mark the one on screen. Hovering an avatar " +
+      `shows its name (${quoted(t("chat.agent.untitled"))} while it has none), what it is doing and its role. ` +
+      "A small mark at the bottom right of an avatar says what that Agent is doing, whether on this page or in " +
+      "another tab or on another device: a spinning green circle while it works " +
+      `(${quoted(t("chat.agent.status.running"))} on hover), an orange dot while it waits for the user to ` +
+      `answer a questionnaire or a Space request (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
+      `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
+      "goes once the user opens that Agent. At the top of the chat, left to right: the Agent's small avatar; its " +
+      "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
+      `from (hovering it shows ${quoted(t("chat.agent.roleEditor.open"))}); and a scroll icon (hovering it shows ` +
+      `${quoted(t("chat.instructions.open"))}), which opens the Project instructions.`,
+    `Clicking the role tag opens ${quoted(t("chat.agent.roleEditor.title"))}: the five templates in a row, the one ` +
+      "the role came from picked, and below them this Agent's own copy of the role, which can be changed freely, " +
+      `with the same ${quoted(t("chat.agent.roleEditor.restore"))} and counter as the new-Agent dialog. ` +
+      `${quoted(t("chat.agent.dialog.save"))} keeps the text for this Agent alone, from its next answer on; the ` +
+      `templates and other Agents stay as they are, and ${quoted(t("common.cancel"))} leaves it unchanged. An ` +
+      "emptied text leaves the Agent with no role of its own. A copy made in another interface language stays " +
+      `in that language, and ${quoted(t("chat.agent.roleEditor.restore"))} then replaces it with the template in ` +
+      "the current one. When the role cannot be saved, a short message says so and the dialog stays open with " +
+      "the text as it was typed.",
+    "Drag an avatar up or down to change the order, which is kept the same on every device; when the order " +
+      "cannot be saved it goes back, and a short message at the top of the screen says " +
+      `${quoted(t("chat.agent.moveFailed"))}`,
+    "Right-click an avatar, or click the three dots that show at its corner on hover, for " +
+      `${quoted(t("chat.agent.menu.edit"))}, ${quoted(t("chat.agent.menu.avatar"))} and ` +
+      `${quoted(t("chat.agent.menu.delete"))}. ${quoted(t("chat.agent.menu.edit"))} opens the same dialog as the plus sign, ` +
+      `titled ${quoted(t("chat.agent.edit"))}, filled with this Agent's name, avatar and role and saved with ` +
+      `${quoted(t("chat.agent.dialog.save"))}. Changing the avatar, here ` +
+      `or in the dialog, offers ${quoted(t("chat.agent.avatar.pickEmoji"))} over a grid of emoji, ` +
+      `${quoted(t("chat.agent.avatar.random"))}, ${quoted(t("chat.agent.avatar.reset"))} and ` +
+      `${quoted(t("chat.agent.avatar.upload"))}, which opens ${quoted(t("studio.container.settings.avatarCropTitle"))}: ` +
+      "drag the square to choose the part to keep, then " +
+      `${quoted(t("studio.container.settings.avatarCropConfirm"))} or ${quoted(t("studio.container.dialog.cancel"))}, ` +
+      "and a spinner covers the avatar until the picture is in place. A default avatar shows the name's first " +
+      "character, or a robot icon while the Agent has no name, on a colour of its own. When a picture cannot be " +
+      `uploaded the avatar stays as it was and a short message says ${quoted(t("chat.agent.avatar.uploadFailed"))}`,
     "The Project instructions are one plain text per Project that the Agent receives with every message in " +
       "every conversation of that Project, from every member: standing requirements such as the language to " +
       "reply in, a style to keep or how prompts are written. The Owner and every Editor can change them. The " +
@@ -657,12 +703,11 @@ export function renderProductGuide(): string {
       `${quoted(t("promoter.heading"))} opens a dialog with ${quoted(t("promoter.apply"))} and, once approved, ` +
       `the promoter's own code and link; while applications are closed it only says ${quoted(t("promoter.closed"))} ` +
       `to an account that has not applied. The sign-up form also has an optional ${quoted(t("auth.referral.label"))} field.`,
-    `In ${quoted(t("chat.history.title"))}, ${quoted(t("chat.conversation.rename"))} turns the name into a box ` +
-      `(${quoted(t("chat.conversation.renamePlaceholder"))} when empty); ` +
-      `${quoted(t("chat.conversation.delete"))} asks ${quoted(t("chat.conversation.deleteTitle"))} with ` +
+    `${quoted(t("chat.agent.menu.delete"))} asks whether to delete the Agent, by its name, with ` +
       `${quoted(t("chat.conversation.deleteBody"))} and ${quoted(t("chat.conversation.deleteCancel"))} or ` +
-      `${quoted(t("chat.conversation.deleteConfirm"))}. With none it shows ${quoted(t("chat.history.empty"))}; ` +
-      `if older ones cannot be loaded, a short message says ${quoted(t("chat.history.moreFailed"))}`,
+      `${quoted(t("chat.conversation.deleteConfirm"))}; deleting the Agent on screen moves to the one below it, or ` +
+      "the one above when it was the last, and deleting the only one starts a fresh Agent. More avatars load as " +
+      `the column is scrolled to its end; if they cannot be loaded, a short message says ${quoted(t("chat.history.moreFailed"))}`,
     "",
     "## Making nodes",
     "- Right-click an empty spot on the canvas (inside a group's box you get the group's menu instead) and pick " +

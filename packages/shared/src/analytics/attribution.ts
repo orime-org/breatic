@@ -93,14 +93,27 @@ function parseTouch(raw: unknown): AttributionTouch | null {
   if (!isRecord(raw) || typeof raw.at !== "string" || Number.isNaN(Date.parse(raw.at))) return null;
   const out: Record<string, string> = {};
   for (const key of CAMPAIGN_FIELDS) {
-    const value = raw[key];
-    if (typeof value === "string" && value !== "") out[key] = value.slice(0, MAX_LENGTH);
+    const value = typeof raw[key] === "string" ? kept(raw[key]) : "";
+    if (value !== "") out[key] = value;
   }
-  const referrer = typeof raw.referrer === "string" ? originAndPath(raw.referrer) : "";
-  if (referrer !== "") out.referrer = referrer.slice(0, MAX_LENGTH);
-  const landing = typeof raw.landing_page === "string" && raw.landing_page !== "" ? pathOf(raw.landing_page) : "";
-  if (landing !== "") out.landing_page = landing.slice(0, MAX_LENGTH);
-  return { ...out, at: raw.at.slice(0, MAX_LENGTH) };
+  const referrer = typeof raw.referrer === "string" ? kept(originAndPath(raw.referrer)) : "";
+  if (referrer !== "") out.referrer = referrer;
+  const landing = typeof raw.landing_page === "string" && raw.landing_page !== "" ? kept(pathOf(raw.landing_page)) : "";
+  if (landing !== "") out.landing_page = landing;
+  return { ...out, at: kept(raw.at) };
+}
+
+/**
+ * A value as it is stored: NUL removed and a lone surrogate replaced, which
+ * the jsonb column refuses, then cut to `MAX_LENGTH` without splitting a
+ * character in two.
+ * @param value - A value from the browser.
+ * @returns The value to keep.
+ */
+function kept(value: string): string {
+  const clean = value.replaceAll("\u0000", "").replace(/\p{Cs}/gu, "\ufffd");
+  const last = clean.charCodeAt(MAX_LENGTH - 1);
+  return clean.slice(0, last >= 0xd800 && last <= 0xdbff ? MAX_LENGTH - 1 : MAX_LENGTH);
 }
 
 /**

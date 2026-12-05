@@ -41,22 +41,17 @@ const render = (ui: React.ReactElement, options?: RenderOptions) =>
   rtlRender(ui, { wrapper: Providers, ...options });
 
 function setup(overrides: Partial<Parameters<typeof AgentColHeader>[0]> = {}) {
-  const onToggleHistory = vi.fn();
-  const onNewConversation = vi.fn();
   const onRenameConversation = vi.fn();
   render(
     <AgentColHeader
       projectId='p-1'
       conversationName='Onboarding'
-      conversationNamePlaceholder='Untitled conversation'
-      onToggleHistory={onToggleHistory}
-      onNewConversation={onNewConversation}
-      creating={false}
+      conversationNamePlaceholder='Untitled Agent'
       onRenameConversation={onRenameConversation}
       {...overrides}
     />,
   );
-  return { onToggleHistory, onNewConversation, onRenameConversation };
+  return { onRenameConversation };
 }
 
 describe('AgentColHeader', () => {
@@ -95,20 +90,6 @@ describe('AgentColHeader', () => {
     expect(unexpectedTextIn(header, ['Onboarding'])).toEqual([]);
   });
 
-  it('clicking history asks for it to be shown or hidden', async () => {
-    const user = userEvent.setup();
-    const { onToggleHistory } = setup();
-    await user.click(screen.getByLabelText('Conversation history'));
-    expect(onToggleHistory).toHaveBeenCalledTimes(1);
-  });
-
-  it('clicking + new conversation invokes the handler', async () => {
-    const user = userEvent.setup();
-    const { onNewConversation } = setup();
-    await user.click(screen.getByTestId('new-conversation'));
-    expect(onNewConversation).toHaveBeenCalledTimes(1);
-  });
-
   it('renames the conversation when the title is double-clicked + Enter pressed', async () => {
     const user = userEvent.setup();
     const { onRenameConversation } = setup({ conversationName: 'Old name' });
@@ -143,19 +124,14 @@ describe('AgentColHeader', () => {
       expect(header.className).toContain('text-muted-foreground');
     });
 
-    // The two icon buttons say their own colour, so the header's says
-    // nothing about them.
+    // The icon button says its own colour, so the header's says nothing
+    // about it.
     it.each(['agent', 'space'] as const)(
-      'leaves the two icon buttons alone while the active region is %s',
+      'leaves the Project instructions button alone while the active region is %s',
       (region) => {
         useUIStore.getState().setActiveRegion(region);
         setup();
-        for (const button of [
-          screen.getByLabelText('Conversation history'),
-          screen.getByTestId('new-conversation'),
-        ]) {
-          expect(button.className).toContain('text-muted-foreground');
-        }
+        expect(screen.getByTestId('agent-instructions-open').className).toContain('text-muted-foreground');
       },
     );
   });

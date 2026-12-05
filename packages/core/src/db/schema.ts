@@ -527,12 +527,35 @@ export const conversations = pgTable(
     // The Agent model this conversation is answered by (0114, #1363). Null
     // for a conversation from before the picker until its next message.
     agentModel: varchar("agent_model", { length: 100 }),
+    // The conversation as an Agent on the icon rail (0157, inner#2250). The
+    // CHECKs on the role and the colour live in the migration, as elsewhere.
+    avatarEmoji: varchar("avatar_emoji", { length: 16 }),
+    // An uploaded picture, which wins over the emoji.
+    avatarAssetId: uuid("avatar_asset_id").references(() => studioAssets.id, { onDelete: "restrict" }),
+    // The storage key of an upload on its way; its registration lands only
+    // while this still matches, as `studios.avatar_pending_key` does.
+    avatarPendingKey: text("avatar_pending_key"),
+    // The role template this Agent's role was copied from (one of five; a
+    // label only), and the role text it holds, which the user may rewrite or
+    // empty. No defaults: every insert names both.
+    rolePreset: varchar("role_preset", { length: 32 }).notNull(),
+    rolePrompt: text("role_prompt").notNull(),
+    // The default avatar's palette hue, picked at creation to differ from the
+    // Agent below it and kept, like a picture.
+    avatarColor: varchar("avatar_color", { length: 16 }).default("red").notNull(),
+    // The user's own order within a project, smallest on top.
+    sortOrder: integer("sort_order").default(0).notNull(),
+    // The newest turn the user has seen; a newer answered turn is a new result.
+    readTurnIndex: integer("read_turn_index").default(0).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("conversations_user_id_idx").on(table.userId),
     index("conversations_project_id_idx").on(table.projectId),
+    index("conversations_user_project_sort_idx")
+      .on(table.userId, table.projectId, table.sortOrder)
+      .where(sql`${table.deletedAt} IS NULL`),
   ],
 );
 
@@ -1604,7 +1627,7 @@ export const creditLots = pgTable(
       { onDelete: "restrict" },
     ),
     // One of `active` / `depleted` / `refund_pending` / `refunding` /
-    // `refunded` / `invalidated`. CHECK widened in 0154.
+    // `refunded` / `invalidated`. CHECK widened in 0155.
     lifecycle: varchar("lifecycle", { length: 16 }).notNull(),
     refundAttempts: integer("refund_attempts").default(0).notNull(),
     /**
@@ -3071,8 +3094,8 @@ export const studioAssets = pgTable(
      * 'ai' (worker-generated) | 'upload' (user upload) | 'cover' (#1826 §4.5:
      * a video's first-class cover asset — a normal row that counts toward
      * storage, kind judged from the cover itself) | 'project_cover' /
-     * 'studio_avatar' (a picture uploaded to be a project's cover or a
-     * studio's avatar) | 'agent' (a link the chat agent saved for the user,
+     * 'studio_avatar' / 'conversation_avatar' (a picture uploaded to be a
+     * project's cover, a studio's avatar or an Agent's avatar, inner#2250) | 'agent' (a link the chat agent saved for the user,
      * inner#1315; usually a picture, but the row keeps whatever uploadable
      * type the link held). A dedup hit keeps the first uploader's value, so this
      * does not say what a row is used as. varchar, no schema change.
@@ -3291,8 +3314,8 @@ export const uploadGrants = pgTable(
     /**
      * What the asset this grant produces is, in the ledger's own values (see
      * `studio_assets.source`). Null means an ordinary upload; a browser-issued
-     * grant carries `project_cover` or `studio_avatar` when it was asked for
-     * one of those pictures.
+     * grant carries `project_cover`, `studio_avatar` or `conversation_avatar`
+     * when it was asked for one of those pictures.
      *
      * Deliberately not named `source`: that column above is a different
      * vocabulary (it holds `mini_tool`, read by node_history and the activity
