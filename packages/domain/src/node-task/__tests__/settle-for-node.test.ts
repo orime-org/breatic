@@ -17,7 +17,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const findByTaskAndNode = vi.fn();
 const settle = vi.fn();
 const emit = vi.fn();
-const releaseDependentsOf = vi.fn();
+const releaseAfterEnd = vi.fn();
 
 vi.mock("@domain/node-task/node-task.repo.js", () => ({
   findByTaskAndNode,
@@ -32,7 +32,7 @@ vi.mock("@domain/canvas-node/node-state-events.js", () => ({
 }));
 
 vi.mock("@domain/task/run-step.service.js", () => ({
-  releaseDependentsOf,
+  releaseAfterEnd,
 }));
 
 const { settleTaskForNode } = await import(
@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   findByTaskAndNode.mockResolvedValue({ id: "row-1", projectId: PROJECT, nodeId: NODE });
   settle.mockResolvedValue({ applied: true, landed: true, counts: COUNTS });
-  releaseDependentsOf.mockResolvedValue(0);
+  releaseAfterEnd.mockResolvedValue([]);
 });
 
 describe("settling one node's row of a generation", () => {
@@ -183,13 +183,13 @@ describe("settling one node's row of a generation", () => {
   it("releases the run steps waiting on the job once its row is settled (inner#2193)", async () => {
     await settleTaskForNode(REDIS, DOC, { taskId: "job-1", nodeId: NODE, outcome: "failed", errorMessage: "no_result" });
 
-    expect(releaseDependentsOf).toHaveBeenCalledWith("job-1");
-    expect(settle.mock.invocationCallOrder[0]).toBeLessThan(releaseDependentsOf.mock.invocationCallOrder[0] as number);
+    expect(releaseAfterEnd).toHaveBeenCalledWith("job-1");
+    expect(settle.mock.invocationCallOrder[0]).toBeLessThan(releaseAfterEnd.mock.invocationCallOrder[0] as number);
   });
 
-  it("still answers the settle when releasing the waiting steps fails; the sweep releases them instead", async () => {
-    const lost = new Error("queue unreachable");
-    releaseDependentsOf.mockRejectedValueOnce(lost);
+  it("hands back what releasing the waiting steps could not do, named; the sweep releases them instead", async () => {
+    const lost = { level: "error", event: "run_step_release_failed", fields: { err: new Error("queue unreachable") } };
+    releaseAfterEnd.mockResolvedValueOnce([lost]);
 
     await expect(settleTaskForNode(REDIS, DOC, { taskId: "job-1", nodeId: NODE, outcome: "done", nodeHistoryId: "h-1" }))
       .resolves.toMatchObject({ landed: expect.any(Boolean), releaseFailures: [lost] });
@@ -200,6 +200,6 @@ describe("settling one node's row of a generation", () => {
 
     await settleTaskForNode(REDIS, DOC, { taskId: "job-1", nodeId: NODE, outcome: "done" });
 
-    expect(releaseDependentsOf).not.toHaveBeenCalled();
+    expect(releaseAfterEnd).not.toHaveBeenCalled();
   });
 });

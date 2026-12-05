@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { logLines } from "@worker/services/log-lines.js";
 import { logger, type getStreamRedis } from "@breatic/core";
 import { miniToolAnalysisService, settleTaskForNode } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
@@ -32,7 +33,7 @@ export async function finishMiniToolAnalysisAndNotify(
       taskId: context.taskId, nodeId: context.hostNodeId, outcome,
       ...(outcome !== "done" ? { errorMessage: message } : {}),
     });
-    for (const err of settled?.releaseFailures ?? []) logger.error({ err, ctx }, "run_step_release_failed");
+    logLines(settled?.releaseFailures ?? [], { taskId: context.taskId, nodeId: context.hostNodeId });
   } catch (err) {
     logger.error({ err, ctx }, "mini_tool_analysis_completion_failed");
     throw err;

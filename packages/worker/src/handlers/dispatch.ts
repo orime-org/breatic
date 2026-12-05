@@ -16,6 +16,7 @@
  */
 
 
+import { logLines } from "@worker/services/log-lines.js";
 import { DelayedError, WaitingChildrenError, type Job } from "bullmq";
 import { ContainerJobFailed, runContainerJob } from "@worker/handlers/container/run-container-job.js";
 import { runMiniToolAnalysisTask } from "@worker/handlers/mini-tool/run-analysis-task.js";
@@ -381,7 +382,7 @@ async function settleFailedBestEffort(
         outcome,
         errorMessage,
       });
-      for (const err of settled?.releaseFailures ?? []) logger.error({ err, nodeId, taskId }, "run_step_release_failed");
+      logLines(settled?.releaseFailures ?? [], { taskId, nodeId });
     } catch (err) {
       logger.warn({ err, nodeId, taskId }, "node_task settle (failure) failed");
     }
@@ -1838,7 +1839,7 @@ export async function recordGenerationForNodes(
           };
     try {
       const verdict = await settleTaskForNode(streamRedis, docName, ending);
-      for (const err of verdict?.releaseFailures ?? []) logger.error({ err, taskId: ctx.taskId, nodeId: o.nodeId }, "run_step_release_failed");
+      logLines(verdict?.releaseFailures ?? [], { taskId: ctx.taskId, nodeId: o.nodeId });
       opts.onNodeSettled?.(verdict === null ? null : { landed: verdict.landed });
     } catch (err) {
       // This call is the only way the result reaches the node, so on a live

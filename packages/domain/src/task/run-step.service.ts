@@ -154,7 +154,7 @@ async function release(taskId: string): Promise<void> {
  * @returns What did not go out, for the caller to log; the sweep releases those steps instead.
  * @throws {never} Never.
  */
-async function releaseAfterEnd(taskId: string): Promise<LogLine[]> {
+export async function releaseAfterEnd(taskId: string): Promise<LogLine[]> {
   try {
     await releaseDependentsOf(taskId);
     return [];

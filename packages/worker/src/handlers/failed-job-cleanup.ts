@@ -31,6 +31,7 @@
  * outcome (the row marked failed, its counts republished) applied by the collab
  * task-listener; re-applying it to an already-idle node is harmless.
  */
+import { logLines } from "@worker/services/log-lines.js";
 import type { TaskFailureReason } from "@breatic/shared";
 import type { getStreamRedis } from "@breatic/core";
 import { logger, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
@@ -373,7 +374,7 @@ export async function cleanupFailedJobNodes(
         outcome: "failed",
         errorMessage: failureOf(),
       });
-      for (const err of settled?.releaseFailures ?? []) logger.error({ err, taskId: job.data.taskId, nodeId }, "run_step_release_failed");
+      logLines(settled?.releaseFailures ?? [], { taskId: job.data.taskId, nodeId });
       emitted++;
     } catch (err) {
       // Continue with the remaining nodes: a node this misses keeps its row
