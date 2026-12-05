@@ -84,6 +84,14 @@ describe('canonical owned video in the existing player', () => {
     expect(screen.getByTestId('video-tool-overlay-host')).toHaveAttribute('data-controls', 'hidden');
   });
 
+  // A host that does not clip (the annotation dialog) must not show the bar slid out below the picture.
+  it('hides the slid-out control bar itself', () => {
+    const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} />);
+    expect(screen.getByTestId('controls')).not.toHaveClass('invisible');
+    view.rerender(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} controlsHidden />);
+    expect(screen.getByTestId('controls')).toHaveClass('invisible', 'translate-y-full');
+  });
+
   it('forwards the actual paused first-frame clock synchronously and invalidates it before seek or replacement', () => {
     const frames = vi.fn(); const bindings = vi.fn();
     const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} onVideoBinding={bindings} onPresentedFrame={frames} />);

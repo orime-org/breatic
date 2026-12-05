@@ -421,7 +421,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         aria-describedby={undefined}
         onKeyDown={onKeyDown}
         onEscapeKeyDown={(event) => {
-          // Esc in a drawn text, or in a box holding words, closes only that (`MotionFrameCard.tsx` leaveWordsToTheBox).
+          // Esc in a drawn text, or in a box holding words, closes only that.
           if (escapeMark(drawing.getState())) event.preventDefault();
           else leaveWordsToTheBox(event);
         }}
@@ -678,10 +678,10 @@ function Stage(props: StageProps): React.JSX.Element {
       </div>
     );
   }
-  // The dialog draws its own play button and strip, so the player's bar stays hidden (as `VideoNode.tsx` hides it
-  // under a crop box); the wrapper clips the bar slid out below the picture.
+  // The dialog draws its own play button, strip and volume, so the player's bar stays hidden (as `VideoNode.tsx` hides
+  // it under a crop box).
   return (
-    <div className='w-full max-w-5xl overflow-hidden' style={aspect === undefined ? undefined : fitted(aspect)}>
+    <div className='w-full max-w-5xl' style={aspect === undefined ? undefined : fitted(aspect)}>
       <PresentedMediaPlayer
         ref={props.onPlayer}
         projectId={props.projectId}
