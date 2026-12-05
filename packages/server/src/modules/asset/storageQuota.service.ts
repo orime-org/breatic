@@ -35,8 +35,8 @@
  * only guess.
  */
 
-import { assetService, studioStorageFull, storageFullError, tellAdminStorageFull, type StorageFull, type StorageWritePurpose } from "@breatic/domain";
-import { logger } from "@breatic/core";
+import { assetService, storageFullLines, studioStorageFull, storageFullError, type StorageWritePurpose } from "@breatic/domain";
+import { logLines } from "@server/utils/log-lines.js";
 
 export { INSUFFICIENT_STORAGE, type StorageWritePurpose } from "@breatic/domain";
 
@@ -80,19 +80,6 @@ export async function assertStudioStorageAllowance(
 ): Promise<void> {
   const full = await studioStorageFull(studioId);
   if (full === null) return;
-  await noticeStorageFull(full, purpose);
+  logLines(await storageFullLines(full, purpose), {});
   throw storageFullError(purpose);
-}
-
-/**
- * Record a refusal for a full account and tell its admin; never throws. Every refusal is logged, unlike the notice,
- * which the domain sends once per window: the log line is for whoever is on call, and silencing it would leave "how
- * often did this gate fire today, and for whom" with no answer after the first hit.
- * @param full - Whose storage is full, as the gate judged it.
- * @param purpose - Upload or generate.
- */
-export async function noticeStorageFull(full: StorageFull, purpose: StorageWritePurpose): Promise<void> {
-  const { studioId, adminUserId, storageBytes, usedBytes } = full;
-  logger.info({ studioId, adminUserId, storageBytes, usedBytes, purpose }, "storage_quota_exceeded");
-  for (const { event, err } of await tellAdminStorageFull(full)) logger.error({ err, adminUserId, studioId }, event);
 }

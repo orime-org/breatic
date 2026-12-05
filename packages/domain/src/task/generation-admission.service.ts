@@ -66,24 +66,28 @@ import { admitGeneration } from "@domain/task/admit-generation.js";
 import { failOpenedRows, openGenerationRows, publishCountsKeepingFailures, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
 import { tasksQueue } from "@domain/task/tasks-queue.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
+import { failureLines, type LogLine } from "@domain/log-line.js";
+
+/** The line for node counts that did not reach the canvas. */
+const COUNTS_NOT_PUBLISHED = "node_task_counts_publish_failed";
 
 /** What admitting a run step came to. */
 export type AdmissionOutcome =
   /** Its credits are held and its job is queued. */
-  | { outcome: "admitted"; failures?: unknown[] }
+  | { outcome: "admitted"; failures?: LogLine[] }
   /** It ended on its node with the refusal's cause. */
-  | { outcome: "refused"; refusal: AdmissionRefusal; failures?: unknown[] }
+  | { outcome: "refused"; refusal: AdmissionRefusal; failures?: LogLine[] }
   /** It was admitted or ended before, or is not a step this admission takes. */
-  | { outcome: "nothing"; failures?: unknown[] };
+  | { outcome: "nothing"; failures?: LogLine[] };
 
 /** What admitting a request came to; `failures` holds what did not go out, for the caller to log. */
 export type RequestAdmission =
   /** Its task row and node rows are written and its job is queued. */
-  | { outcome: "admitted"; taskId: string; failures: unknown[] }
+  | { outcome: "admitted"; taskId: string; failures: LogLine[] }
   /** It was refused before anything was left behind. */
-  | { outcome: "refused"; refusal: AdmissionRefusal; failures: unknown[] }
+  | { outcome: "refused"; refusal: AdmissionRefusal; failures: LogLine[] }
   /** Something on our side broke after its hold; what it left is settled. */
-  | { outcome: "failed"; error: unknown; failures: unknown[] };
+  | { outcome: "failed"; error: unknown; failures: LogLine[] };
 
 /** A generation request, as `POST /canvas/tasks` takes it. */
 export interface GenerationRequest {
@@ -281,11 +285,11 @@ async function enqueue(job: GenerationJob, consent: ConsentSnapshot = currentCon
  * @param jobId - The queue's id for its job.
  * @param failures - Where a failure goes.
  */
-async function recordJobId(taskId: string, jobId: string | undefined, failures: unknown[]): Promise<void> {
+async function recordJobId(taskId: string, jobId: string | undefined, failures: LogLine[]): Promise<void> {
   try {
     await taskService.setJobId(taskId, jobId ?? "");
   } catch (err) {
-    failures.push(err);
+    failures.push(...failureLines("task_job_id_record_failed", [err]));
   }
 }
 
@@ -309,7 +313,7 @@ export async function admitGenerationRequest(input: {
   const { userId, request } = input;
   const projectId = request.project_id;
   const spaceId = request.space_id;
-  const failures: unknown[] = [];
+  const failures: LogLine[] = [];
   const judged = await judge({ userId, projectId, model: request.model, params: request.params, asked: request.route });
   if (isRefusal(judged)) return { outcome: "refused", refusal: judged, failures };
   const taskId = randomUUID();
@@ -319,7 +323,7 @@ export async function admitGenerationRequest(input: {
   try {
     const full = await storageRefusal(projectId);
     if (full !== null) {
-      failures.push(...(await settleUnqueuedRun(taskId, "internal", async () => [])));
+      failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await settleUnqueuedRun(taskId, "internal", async () => [])));
       return { outcome: "refused", refusal: full, failures };
     }
     const task = await admitGeneration(
@@ -333,7 +337,7 @@ export async function admitGenerationRequest(input: {
       taskId: task.id, action: "generate", label: request.model ?? request.task_type,
     });
     rows = opened.rows;
-    failures.push(...opened.publishFailures);
+    failures.push(...failureLines(COUNTS_NOT_PUBLISHED, opened.publishFailures));
     const jobId = await enqueue({
       taskId: task.id, userId, projectId, spaceId, taskType: request.task_type, model: request.model, params: judged.runParams,
       source: request.source, targetNodeIds: request.target_node_id === undefined ? [] : [request.target_node_id], mode: request.mode,
@@ -342,7 +346,7 @@ export async function admitGenerationRequest(input: {
     return { outcome: "admitted", taskId: task.id, failures };
   } catch (err) {
     // The hold, the task row and any node row opened end here together (inner#1968, design 3.10 L5).
-    failures.push(...(await settleUnqueuedRun(taskId, "internal", () => failOpenedRows(projectId, spaceId, rows, "internal"))));
+    failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await settleUnqueuedRun(taskId, "internal", () => failOpenedRows(projectId, spaceId, rows, "internal"))));
     return { outcome: "failed", error: err, failures };
   }
 }
@@ -367,10 +371,10 @@ function admissible(task: TaskEntity, waitsOn: readonly string[], released: bool
  * @returns The refusal.
  * @throws {Error} When settling fails.
  */
-async function refused(taskId: string, refusal: AdmissionRefusal, failures: unknown[]): Promise<AdmissionOutcome> {
+async function refused(taskId: string, refusal: AdmissionRefusal, failures: LogLine[]): Promise<AdmissionOutcome> {
   // The task is failed already; this releases anything held and ends its node rows with the cause it stores.
   const ended = await failTask(taskId, encodeTaskFailure(refusal.reason, refusal.detail));
-  const all = [...failures, ...ended.publishFailures];
+  const all = [...failures, ...failureLines(COUNTS_NOT_PUBLISHED, ended.publishFailures)];
   return all.length === 0 ? { outcome: "refused", refusal } : { outcome: "refused", refusal, failures: all };
 }
 
@@ -447,7 +451,7 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   if (decided === "nothing") return { outcome: "nothing" };
   if (decided !== "admitted") return refused(taskId, decided, []);
   const admitted = judged as Admitted;
-  const failures: unknown[] = [];
+  const failures: LogLine[] = [];
   let places: Awaited<ReturnType<typeof nodeTaskRepo.listPlacesForTask>>;
   let jobId: string | undefined;
   try {
@@ -462,14 +466,16 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
     return refusedAfterError(taskId, err);
   }
   await recordJobId(taskId, jobId, failures);
+  const unpublished: unknown[] = [];
   for (const place of places) {
     if (place.nodeId === null) continue;
     try {
       const counts = await nodeTaskRepo.countsFor(place.projectId, place.nodeId);
-      await publishCountsKeepingFailures(canvasSpaceDocName(place.projectId, place.spaceId), place.nodeId, counts, failures);
+      await publishCountsKeepingFailures(canvasSpaceDocName(place.projectId, place.spaceId), place.nodeId, counts, unpublished);
     } catch (err) {
-      failures.push(err);
+      unpublished.push(err);
     }
   }
+  failures.push(...failureLines(COUNTS_NOT_PUBLISHED, unpublished));
   return failures.length === 0 ? { outcome: "admitted" } : { outcome: "admitted", failures };
 }

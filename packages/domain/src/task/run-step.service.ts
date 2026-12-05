@@ -38,6 +38,7 @@ import { failTask } from "@domain/task/running-slot.service.js";
 import { publishCountsKeepingFailures } from "@domain/task/generation-rows.js";
 import { admitGenerationRun, refusedAfterError } from "@domain/task/generation-admission.service.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
+import { failureLines, type LogLine } from "@domain/log-line.js";
 import { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
 import type { NodeTaskCounts, UpstreamEnd } from "@domain/node-task/node-task.repo.js";
 
@@ -47,8 +48,8 @@ export interface StartedRun {
   steps: Array<{ node_id: string; task_id: string }>;
   /** The steps with no upstream that were refused, each ended on its node, for the caller to log. */
   refused: Array<{ taskId: string; refusal: AdmissionRefusal }>;
-  /** What did not go out (node counts, job ids), for the caller to log. */
-  failures: unknown[];
+  /** A line for each thing that did not go out (node counts, job ids, releases), for the caller to log. */
+  failures: LogLine[];
 }
 
 /**
@@ -102,8 +103,9 @@ export async function startRun(input: { userId: string; accessVersion: number; r
     }
     return rows;
   }, input.accessVersion);
-  const failures: unknown[] = [];
-  for (const row of opened) await publishCountsKeepingFailures(canvasSpaceDocName(run.project_id, run.space_id), row.nodeId, row.counts, failures);
+  const unpublished: unknown[] = [];
+  for (const row of opened) await publishCountsKeepingFailures(canvasSpaceDocName(run.project_id, run.space_id), row.nodeId, row.counts, unpublished);
+  const failures = failureLines("node_task_counts_publish_failed", unpublished);
   const refused: StartedRun["refused"] = [];
   for (const step of run.steps) {
     if (fromNodeIdsOf(step.request.params).length > 0) continue;
@@ -152,12 +154,12 @@ async function release(taskId: string): Promise<void> {
  * @returns What did not go out, for the caller to log; the sweep releases those steps instead.
  * @throws {never} Never.
  */
-async function releaseAfterEnd(taskId: string): Promise<unknown[]> {
+async function releaseAfterEnd(taskId: string): Promise<LogLine[]> {
   try {
     await releaseDependentsOf(taskId);
     return [];
   } catch (error) {
-    return [error];
+    return failureLines("run_step_release_failed", [error]);
   }
 }
 
@@ -217,7 +219,7 @@ function fill(params: Record<string, unknown>, results: ReadonlyMap<string, stri
  * What taking a released step came to; `failures` holds what did not go out, for the caller to log, and `refusal` why
  * its admission refused it, for the caller to log and, for full storage, to tell that Studio's admin.
  */
-export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failures?: unknown[]; refusal?: AdmissionRefusal };
+export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failures?: LogLine[]; refusal?: AdmissionRefusal };
 
 /**
  * Take a released step: nothing when it was admitted or ended already, or still has an upstream step running;
@@ -237,7 +239,7 @@ export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
   if (filled === null) {
     // An upstream step that ended without a result decides it, and keeps deciding it: no row moves back to running.
     const ended = await failTask(taskId, "upstream_failed");
-    return taken(taskId, ended.failed ? "failed" : "nothing", ended.publishFailures);
+    return taken(taskId, ended.failed ? "failed" : "nothing", failureLines("node_task_counts_publish_failed", ended.publishFailures));
   }
   const admitted = await admitGenerationRun({ taskId, params: filled, released: true });
   const outcome = admitted.outcome === "admitted" ? "admitted" : admitted.outcome === "refused" ? "failed" : "nothing";
@@ -253,7 +255,7 @@ export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
  * @returns The outcome, with every failure.
  * @throws {never} Never.
  */
-async function taken(taskId: string, outcome: TakenRunStep["outcome"], failures: unknown[]): Promise<TakenRunStep> {
+async function taken(taskId: string, outcome: TakenRunStep["outcome"], failures: LogLine[]): Promise<TakenRunStep> {
   const all = outcome === "failed" ? [...failures, ...await releaseAfterEnd(taskId)] : failures;
   return all.length === 0 ? { outcome } : { outcome, failures: all };
 }

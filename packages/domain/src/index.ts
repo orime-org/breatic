@@ -126,7 +126,7 @@ export {
   type GenerationRequest,
   type RequestAdmission,
 } from "@domain/task/generation-admission.service.js";
-export { refusalLogLine, type AdmissionRefusal, type RefusalLogLine } from "@domain/task/admission-refusal.js";
+export { refusalLines, type AdmissionRefusal } from "@domain/task/admission-refusal.js";
 export { admitGeneration } from "@domain/task/admit-generation.js";
 export {
   RowOpenFailed,
@@ -148,7 +148,8 @@ export {
   type StorageFull,
   type StorageWritePurpose,
 } from "@domain/asset/storage-full.js";
-export { buildStorageQuotaExceededMail, tellAdminStorageFull, type StorageNoticeFailure } from "@domain/asset/storage-full-notice.js";
+export { buildStorageQuotaExceededMail, storageFullLines, tellAdminStorageFull } from "@domain/asset/storage-full-notice.js";
+export { failureLines, type LogLine } from "@domain/log-line.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";
 

@@ -310,11 +310,11 @@ describe("admitting a generation request", () => {
       expect(h.open).not.toHaveBeenCalled();
     });
 
-    it("keeps the hold of a queued run whose job id cannot be recorded, and hands the failure back", async () => {
+    it("keeps the hold of a queued run whose job id cannot be recorded, and hands the failure back under its own name", async () => {
       const lost = new Error("db down");
       h.setJobId.mockRejectedValueOnce(lost);
       const admitted = await admit();
-      expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [lost] });
+      expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [{ level: "error", event: "task_job_id_record_failed", fields: { err: lost } }] });
       expect(h.releaseHold).not.toHaveBeenCalled();
     });
   });

@@ -10,7 +10,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { admitGenerationRequest, refusalLogLine, tasksQueue } from "@breatic/domain";
+import { admitGenerationRequest, refusalLines, tasksQueue } from "@breatic/domain";
+import { logLines } from "@server/utils/log-lines.js";
 import { admitGeneration } from "@breatic/domain";
 import {
   currentConsent,
@@ -60,7 +61,6 @@ import { publishCountsQuietly } from "@server/modules/task/publish-counts.js";
 import { resolveKeys } from "@breatic/domain";
 import {
   explainHoldRefusal,
-  noticeStorageFull,
   pasteAssetsService,
   projectService,
 } from "@server/modules";
@@ -254,12 +254,10 @@ canvas.post(
       accessVersion: c.get("accountIdentity").accessVersion,
       request: body,
     });
-    for (const err of admitted.failures) logger.error({ err, userId: user.id, projectId }, "canvas_task_run_settle_failed");
+    logLines(admitted.failures, { userId: user.id, projectId });
     if (admitted.outcome === "refused") {
       const { refusal } = admitted;
-      if (refusal.full !== undefined) await noticeStorageFull(refusal.full, "generate");
-      const line = refusalLogLine(refusal);
-      if (line !== null) logger[line.level]({ userId: user.id, projectId, model: body.model, ...line.fields }, line.event);
+      logLines(await refusalLines(refusal, "generate"), { userId: user.id, projectId, model: body.model });
       throw await explainHoldRefusal(refusal.error);
     }
     if (admitted.outcome === "failed") {
@@ -292,11 +290,9 @@ canvas.post(
     const run = c.req.valid("json");
     const started = await runStepService.startRun({ userId: user.id, accessVersion: c.get("accountIdentity").accessVersion, run });
     for (const { taskId, refusal } of started.refused) {
-      if (refusal.full !== undefined) await noticeStorageFull(refusal.full, "generate");
-      const line = refusalLogLine(refusal);
-      if (line !== null) logger[line.level]({ userId: user.id, projectId: run.project_id, taskId, ...line.fields }, line.event);
+      logLines(await refusalLines(refusal, "generate"), { userId: user.id, projectId: run.project_id, taskId });
     }
-    for (const err of started.failures) logger.error({ err, userId: user.id, projectId: run.project_id }, "run_step_publish_failed");
+    logLines(started.failures, { userId: user.id, projectId: run.project_id });
     return c.json({ data: { steps: started.steps } }, 201);
   },
 );

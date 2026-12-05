@@ -190,7 +190,7 @@ export const mocks = {
    * pinned by its own suite in domain; a route suite drives what it answers.
    */
   admitGenerationRequest: vi.fn(),
-  tellAdminStorageFull: vi.fn(async () => []),
+  refusalLines: vi.fn(async (): Promise<unknown[]> => []),
   /** A proposal card's run steps (inner#2193); pinned against Postgres by the canvas-run suite. */
   runStepService: { startRun: vi.fn(), releaseDependentsOf: vi.fn(), takeRunStep: vi.fn(), sweepRunSteps: vi.fn() },
   taskService: {
@@ -764,8 +764,7 @@ async function domainWithDoubles(): Promise<Record<string, unknown>> {
 export const domainMock = async () => ({
   ...(await domainWithDoubles()),
   admitGenerationRequest: mocks.admitGenerationRequest,
-  tellAdminStorageFull: mocks.tellAdminStorageFull,
-  ...(await import("../../../../domain/src/task/admission-refusal.js")),
+  refusalLines: mocks.refusalLines,
   runStepService: mocks.runStepService,
   // The real entry schemas and MemoryRefused. Loaded here: that file imports
   // @breatic/core, whose mock factory lives in this file, so a top-level

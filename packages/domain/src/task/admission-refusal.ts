@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Why a generation was not admitted, and the line an application logs for it: shared by the server's two generation
+ * Why a generation was not admitted, and the lines an application logs for it: shared by the server's two generation
  * routes and the worker, which admits a proposal card's later run steps (inner#2193).
  */
 
 import type { TaskFailureDetail, TaskFailureReason } from "@breatic/shared";
-import type { StorageFull } from "@domain/asset/storage-full.js";
+import type { StorageFull, StorageWritePurpose } from "@domain/asset/storage-full.js";
+import { storageFullLines } from "@domain/asset/storage-full-notice.js";
+import type { LogLine } from "@domain/log-line.js";
 
 /** Why a generation was not admitted, told both ways. */
 export interface AdmissionRefusal {
@@ -28,19 +30,18 @@ export interface AdmissionRefusal {
   full?: StorageFull;
 }
 
-/** The line an application logs for a refusal. */
-export type RefusalLogLine =
-  | { level: "error"; event: "generation_admission_failed"; fields: { err: unknown } }
-  | { level: "warn"; event: "execute_gate_rejected"; fields: Record<string, unknown> };
-
 /**
- * What an application logs for a refusal: our own failure as an error with its cause; a gate refusal as a warning,
- * since it means the panel's own gate was bypassed or drifted, worth a trace for security monitoring. Any other
- * refusal (no credits, full storage, a spend limit, an inactive account) is the user's situation and needs no line.
+ * What an application logs for a refusal, after telling the Studio's admin when storage is full: our own failure as
+ * an error with its cause; a gate refusal as a warning, since it means the panel's own gate was bypassed or drifted,
+ * worth a trace for security monitoring. Any other refusal (no credits, a spend limit, an inactive account) is the
+ * user's situation and has no line of its own.
  * @param refusal - The refusal.
- * @returns The line, or null.
+ * @param purpose - Upload or generate, for a storage refusal's line.
+ * @returns The lines, in order.
  */
-export function refusalLogLine(refusal: AdmissionRefusal): RefusalLogLine | null {
-  if (refusal.reason === "internal") return { level: "error", event: "generation_admission_failed", fields: { err: refusal.cause } };
-  return refusal.log === undefined ? null : { level: "warn", event: "execute_gate_rejected", fields: refusal.log };
+export async function refusalLines(refusal: AdmissionRefusal, purpose: StorageWritePurpose): Promise<LogLine[]> {
+  const lines = refusal.full === undefined ? [] : await storageFullLines(refusal.full, purpose);
+  if (refusal.reason === "internal") lines.push({ level: "error", event: "generation_admission_failed", fields: { err: refusal.cause } });
+  else if (refusal.log !== undefined) lines.push({ level: "warn", event: "execute_gate_rejected", fields: refusal.log });
+  return lines;
 }

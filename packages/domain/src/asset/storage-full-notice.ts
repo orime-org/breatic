@@ -22,13 +22,8 @@ import { adminMailFacts } from "@domain/auth/studioMembers.repo.js";
 import { enqueueMail } from "@domain/mail/mail-queue.js";
 import { renderMail, type RenderedMail } from "@domain/mail/mail-shell.js";
 import { create as createNotification } from "@domain/notification/notification.repo.js";
-import type { StorageFull } from "@domain/asset/storage-full.js";
-
-/** A leg of the notice that failed, named by the log line the application writes for it. */
-export interface StorageNoticeFailure {
-  event: "storage_notice_window_unavailable" | "storage_notice_failed" | "storage_notice_window_release_failed" | "mail_enqueue_failed";
-  err: unknown;
-}
+import type { StorageFull, StorageWritePurpose } from "@domain/asset/storage-full.js";
+import type { LogLine } from "@domain/log-line.js";
 
 /**
  * The key holding one account's notice window: environment, service, entity, id.
@@ -62,31 +57,39 @@ export function buildStorageQuotaExceededMail(input: { locale: string; recipient
 /**
  * Put a storage-full notice in the admin's bell and mail box, once per window; never throws.
  * @param full - Whose storage is full, as the gate judged it.
- * @returns The legs that failed, for the caller to log.
+ * @returns A line for each leg that failed, for the caller to log.
  */
-export async function tellAdminStorageFull(full: StorageFull): Promise<StorageNoticeFailure[]> {
+export async function tellAdminStorageFull(full: StorageFull): Promise<LogLine[]> {
   const { adminUserId, studioId, enterprise } = full;
-  const failures: StorageNoticeFailure[] = [];
+  const lines: LogLine[] = [];
+  /**
+   * Record a leg that failed.
+   * @param event - Which leg.
+   * @param err - Its error.
+   */
+  const failed = (event: string, err: unknown): void => {
+    lines.push({ level: "error", event, fields: { err, adminUserId, studioId } });
+  };
   let held = false;
   try {
     held = (await getRedis().set(noticeKey(adminUserId), 1, "EX", getStorageConfig().quota.notice_window_seconds, "NX")) === "OK";
-    if (!held) return failures;
+    if (!held) return lines;
   } catch (err) {
-    failures.push({ event: "storage_notice_window_unavailable", err });
+    failed("storage_notice_window_unavailable", err);
   }
   try {
     await createNotification({ userId: adminUserId, type: "storage.quota_exceeded", payload: { studioId } });
   } catch (err) {
-    failures.push({ event: "storage_notice_failed", err });
+    failed("storage_notice_failed", err);
     // Nobody was told, so the window goes back; only when this call holds it.
     if (held) {
       try {
         await getRedis().del(noticeKey(adminUserId));
       } catch (releaseErr) {
-        failures.push({ event: "storage_notice_window_release_failed", err: releaseErr });
+        failed("storage_notice_window_release_failed", releaseErr);
       }
     }
-    return failures;
+    return lines;
   }
   // The bell row is in, so the account has been told and keeps its window whatever happens to the mail.
   try {
@@ -96,7 +99,24 @@ export async function tellAdminStorageFull(full: StorageFull): Promise<StorageNo
       await enqueueMail({ mail, ctx: { userId: adminUserId, subject: "storage_quota_exceeded" } });
     }
   } catch (err) {
-    failures.push({ event: "mail_enqueue_failed", err });
+    failed("mail_enqueue_failed", err);
   }
-  return failures;
+  return lines;
+}
+
+/**
+ * A refusal for full storage: tell the admin, and the lines to log for it. Every refusal has its
+ * `storage_quota_exceeded` line, unlike the notice, which goes out once per window: the line is for whoever is on
+ * call, and silencing it would leave "how often did this gate fire today, and for whom" with no answer after the
+ * first hit.
+ * @param full - Whose storage is full, as the gate judged it.
+ * @param purpose - Upload or generate.
+ * @returns The refusal's line, then one for each leg of the notice that failed.
+ */
+export async function storageFullLines(full: StorageFull, purpose: StorageWritePurpose): Promise<LogLine[]> {
+  const { studioId, adminUserId, storageBytes, usedBytes } = full;
+  return [
+    { level: "info", event: "storage_quota_exceeded", fields: { studioId, adminUserId, storageBytes, usedBytes, purpose } },
+    ...(await tellAdminStorageFull(full)),
+  ];
 }

@@ -58,7 +58,7 @@ vi.mock("@breatic/core", async (original) => {
 
 import crypto from "node:crypto";
 import { createPgClient, initCore, loadLocales } from "@breatic/core";
-import { tellAdminStorageFull } from "@domain/asset/storage-full-notice.js";
+import { storageFullLines, tellAdminStorageFull } from "@domain/asset/storage-full-notice.js";
 import type { StorageFull } from "@domain/asset/storage-full.js";
 
 let pg: ReturnType<typeof createPgClient>;
@@ -177,5 +177,15 @@ describe("tellAdminStorageFull", () => {
     expect((await tellAdminStorageFull(full)).map((failure) => failure.event)).toEqual(["storage_notice_window_unavailable"]);
     expect(await bell(full.adminUserId)).toHaveLength(1);
     expect(ctl.sent).toHaveLength(1);
+  });
+
+  it("logs every refusal for full storage, also the ones the window silences", async () => {
+    const { full } = await fullAdmin();
+    const first = await storageFullLines(full, "upload");
+    const second = await storageFullLines(full, "upload");
+    for (const lines of [first, second]) {
+      expect(lines[0]).toEqual({ level: "info", event: "storage_quota_exceeded", fields: { studioId: full.studioId, adminUserId: full.adminUserId, storageBytes: 1, usedBytes: 1, purpose: "upload" } });
+    }
+    expect(await bell(full.adminUserId)).toHaveLength(1);
   });
 });
