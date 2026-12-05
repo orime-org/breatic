@@ -40,6 +40,32 @@ const action = fc.record({
 });
 type Action = typeof action extends fc.Arbitrary<infer T> ? T : never;
 
+// A run whose undo on replica 2 followed a clip key's redone copy into one a peer deleted and the document collected,
+// throwing inside yjs before patches/yjs@13.6.33.patch (inner#2321); found by this property, kept as its first example.
+const COLLECTED_REDO_STEPS: Action[] = [
+  {replica: 2, kind: 'move', pick: 480692517, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 2, kind: 'delete', pick: 466891225, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 2, kind: 'undo', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 2, kind: 'move', pick: 165222771, sourcePick: 0, frame: 0, length: 1, onMain: true, magnet: false, syncAfter: true, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 20, onMain: true, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 2, kind: 'undo', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 2, kind: 'move', pick: 52465216, sourcePick: 0, frame: 1, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: true, join: false, syncWith: 2},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 2, kind: 'undo', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+  {replica: 0, kind: 'add', pick: 0, sourcePick: 0, frame: 0, length: 1, onMain: false, magnet: false, syncAfter: false, join: false, syncWith: 0},
+];
+
 afterEach(() => {
   _resetForTests();
 });
@@ -275,6 +301,6 @@ describe('Timeline sources across three collaborating writable sessions (inner#1
         for (const name of names) evictTimelineEditSession(name);
         for (const doc of docs) doc.destroy();
       }
-    }), { numRuns: 200 });
+    }), { numRuns: 200, examples: [[COLLECTED_REDO_STEPS]] });
   }, 60_000);
 });
