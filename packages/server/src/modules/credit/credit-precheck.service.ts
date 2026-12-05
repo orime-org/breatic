@@ -20,13 +20,9 @@
  * and /mini-tools/* share ONE admission that can never drift.
  */
 
-import { AppError, type DbTx } from "@breatic/core";
+import { AppError, HoldRefused, SpendCapReachedError, type DbTx, type HoldRefusalFigures } from "@breatic/core";
 import { creditHoldService, creditLotService, runHoldService, SMALLEST_CREDIT } from "@breatic/domain";
-import { HoldRefused, SpendCapReachedError, type HoldRefusalFigures } from "@breatic/core";
 import { parseCreditDecimal, serializeCreditMicro, formatCredits, getActiveLocale, t } from "@breatic/shared";
-
-/** The figures a refusal is explained with: the studio and its position. */
-type RefusalFigures = HoldRefusalFigures;
 
 /**
  * Build the refusal for a run the studio cannot cover.
@@ -60,7 +56,7 @@ type RefusalFigures = HoldRefusalFigures;
  * @returns Never.
  * @throws {AppError} 402, for every cause.
  */
-async function refuse(userId: string, required: number, figures: RefusalFigures): Promise<never> {
+async function refuse(userId: string, required: number, figures: HoldRefusalFigures): Promise<never> {
   const { studioId, spendable, held, available } = figures;
   const locale = getActiveLocale();
   /**

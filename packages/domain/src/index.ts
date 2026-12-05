@@ -119,7 +119,7 @@ export {
 export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as runStepService from "@domain/task/run-step.service.js";
 export { admitGenerationRequest } from "@domain/task/generation-admission.service.js";
-export { refusalLines, type AdmissionRefusal } from "@domain/task/admission-refusal.js";
+export { refusalLines } from "@domain/task/admission-refusal.js";
 export { admitGeneration } from "@domain/task/admit-generation.js";
 export {
   RowOpenFailed,

@@ -10,9 +10,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { admitGenerationRequest, refusalLines, tasksQueue } from "@breatic/domain";
+import { admitGeneration, admitGenerationRequest, refusalLines, tasksQueue } from "@breatic/domain";
 import { logLines } from "@server/utils/log-lines.js";
-import { admitGeneration } from "@breatic/domain";
 import {
   currentConsent,
   validate,
