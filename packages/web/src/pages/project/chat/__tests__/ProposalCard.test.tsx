@@ -37,6 +37,11 @@ vi.mock('@web/data/api', () => ({
   canvasApi: { createRun: (...args: unknown[]) => createRun(...args) },
 }));
 
+const listVoices = vi.fn();
+vi.mock('@web/data/api/voices', () => ({
+  voicesApi: { list: (...args: unknown[]) => listVoices(...args) },
+}));
+
 const runStepsFor = vi.fn();
 vi.mock('@web/spaces/canvas/generate/node-task-request', () => ({
   runStepsFor: (...args: unknown[]) => runStepsFor(...args),
@@ -157,6 +162,7 @@ afterEach(() => {
   listModels.mockReset();
   createRun.mockReset();
   runStepsFor.mockReset();
+  listVoices.mockReset();
   warn.mockReset();
   fail.mockReset();
 });
@@ -536,6 +542,21 @@ describe('Run', () => {
     await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
     expect(runStepsFor).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', spaceId: 'c1', proposal: PAIR, nodeIds: ['n1', 'n2'], catalog: expect.anything() }));
     expect(createRun).toHaveBeenCalledWith({ project_id: 'p1', space_id: 'c1', steps: STEPS }, expect.any(String));
+  });
+
+  it('runs a voice-over node with no voice picked in the first listed voice, as its panel would', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    listVoices.mockResolvedValue({ voices: [{ id: 'Alex', name: 'Alex' }] });
+    // The real builder asks for the voice an audio node with none picked runs.
+    runStepsFor.mockImplementation((input: { firstVoiceOf: (model: string) => { id: string } | null | undefined }) => [
+      { step: 1, node_id: 'n2', request: { task_type: 'audio', params: { voice_id: input.firstVoiceOf('tts-model')?.id } } },
+    ]);
+    createRun.mockResolvedValue({ steps: [] });
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(createRun).toHaveBeenCalledWith(expect.objectContaining({ steps: [expect.objectContaining({ request: { task_type: 'audio', params: { voice_id: 'Alex' } } })] }), expect.any(String));
+    expect(listVoices).toHaveBeenCalledWith('tts-model', { query: '' });
   });
 
   it('can be run again once a run is over, on another canvas, as a new run', async () => {

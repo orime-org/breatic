@@ -15,7 +15,7 @@ import { canvasApi } from '@web/data/api';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
-import { firstVoiceKey } from '@web/spaces/canvas/generate/first-voice-query';
+import { firstVoiceKey, firstVoiceQuery } from '@web/spaces/canvas/generate/first-voice-query';
 import { runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
 import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
 
@@ -136,13 +136,30 @@ export const ProposalCard = React.memo(function ProposalCard({
       // The catalog the card drew with may still be loading; the panels read the same query.
       prepare: async () => {
         const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
+        const unknownVoices = new Set<string>();
         /**
          * The voice an audio node with none picked runs, as its panel reads it.
          * @param model - The node's model.
          * @returns The first listed voice, when cached.
          */
-        const firstVoiceOf = (model: string): { id: string } | null | undefined => queryClient.getQueryData<{ id: string } | null>(firstVoiceKey(model));
-        return { project_id: projectId, space_id: spaceId, steps: runStepsFor({ projectId, spaceId, proposal, nodeIds, catalog: models, firstVoiceOf }) };
+        const firstVoiceOf = (model: string): { id: string } | null | undefined => {
+          const first = queryClient.getQueryData<{ id: string } | null>(firstVoiceKey(model));
+          if (first === undefined) unknownVoices.add(model);
+          return first;
+        };
+        /**
+         * Every step of the run, from the cache as it is now.
+         * @returns The steps.
+         */
+        const steps = (): ReturnType<typeof runStepsFor> => runStepsFor({ projectId, spaceId, proposal, nodeIds, catalog: models, firstVoiceOf });
+        let built = steps();
+        // No panel opens on Run to read a model's voices, so read them here; a list that cannot be read leaves that
+        // voice out, as it does in the panel.
+        if (unknownVoices.size > 0) {
+          await Promise.allSettled([...unknownVoices].map((model) => queryClient.fetchQuery(firstVoiceQuery(queryClient, model))));
+          built = steps();
+        }
+        return { project_id: projectId, space_id: spaceId, steps: built };
       },
       send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
       onFailure: async (err) => {
