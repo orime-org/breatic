@@ -12,7 +12,7 @@ import { extractPromptText } from "@shared/agent/extract-prompt.js";
 import { defaultDynamicsValue } from "@shared/audio-dynamics.js";
 import { defaultEqValue } from "@shared/audio-eq.js";
 import { MINI_TOOLS } from "@shared/mini-tools/tools.js";
-import type { MiniToolParam, MiniToolSpec, ModelToolSpec, SizeTier } from "@shared/mini-tools/types.js";
+import type { MiniToolOutput, MiniToolParam, MiniToolSpec, ModelToolSpec, SizeTier } from "@shared/mini-tools/types.js";
 import type { EstimateInput } from "@shared/pricing/prepare.js";
 import type { ModelCatalog, ModelEntry, ParamDescriptor } from "@shared/types/model-catalog.js";
 import { paramValueAllowed } from "@shared/types/param-values.js";
@@ -104,12 +104,36 @@ export function isModelTool(spec: MiniToolSpec): spec is ModelToolSpec {
 }
 
 /**
- * The catalog model a model tool is pinned to.
+ * The model a model tool's run is pinned to and the results it makes, for the way the run's params chose: the
+ * tool's own on a tool that offers no choice, and the default option's when the params choose none.
  * @param spec - The tool.
+ * @param params - The run's params.
+ * @returns The model and the results.
+ */
+export function modelRunOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>>): { model: string; outputs: readonly MiniToolOutput[] } {
+  const variant = spec.variant;
+  if (variant === undefined) return { model: spec.run.model, outputs: spec.outputs };
+  const chosen = variant.options.find((option) => option.value === params[variant.key]);
+  return chosen === undefined ? { model: spec.run.model, outputs: spec.outputs } : { model: chosen.model, outputs: chosen.outputs };
+}
+
+/**
+ * The param a tool's chosen way to run is sent under.
+ * @param spec - The tool.
+ * @returns The key, or undefined for a tool that offers no choice.
+ */
+export function variantKeyOf(spec: MiniToolSpec): string | undefined {
+  return isModelTool(spec) ? spec.variant?.key : undefined;
+}
+
+/**
+ * The catalog model a model tool's run is pinned to.
+ * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
  * @returns The model name, or undefined for a browser or container tool.
  */
-export function modelOf(spec: MiniToolSpec): string | undefined {
-  return isModelTool(spec) ? spec.run.model : undefined;
+export function modelOf(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): string | undefined {
+  return isModelTool(spec) ? modelRunOf(spec, params).model : undefined;
 }
 
 /**
@@ -119,7 +143,9 @@ export function modelOf(spec: MiniToolSpec): string | undefined {
  * @returns The keys, empty for a browser or container tool.
  */
 export function toolParamKeys(spec: MiniToolSpec): readonly string[] {
-  return isModelTool(spec) ? spec.params.map((param) => param.key) : [];
+  if (!isModelTool(spec)) return [];
+  const keys = spec.params.map((param) => param.key);
+  return spec.variant === undefined ? keys : [...keys, spec.variant.key];
 }
 
 /**
@@ -288,8 +314,10 @@ export function miniToolPrompt(spec: MiniToolSpec, typed: string): string {
 export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnapshot): EstimateInput {
   const drawing = snapshot.drawing;
   const sourceUrl = drawing !== undefined && "image" in drawing ? drawing.image : snapshot.source.url;
+  // The way a tool was chosen to run picks its model; it is no param of that model (inner#2082).
+  const { [variantKeyOf(spec) ?? "\u0000"]: _variant, ...modelParams } = snapshot.params;
   const params: Record<string, unknown> = {
-    ...snapshot.params,
+    ...modelParams,
     [spec.sourceParam]: spec.sourceMany ? [sourceUrl] : sourceUrl,
   };
   const durations: Record<string, readonly number[]> = {};

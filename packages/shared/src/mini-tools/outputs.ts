@@ -9,6 +9,7 @@
  * that only needs the kind or the name prefix reads `outputTemplateOf`.
  */
 
+import { isModelTool, modelRunOf } from "@shared/mini-tools/derive.js";
 import type { MiniToolOutput, MiniToolParam, MiniToolSpec } from "@shared/mini-tools/types.js";
 
 /**
@@ -51,6 +52,7 @@ export function pickedCellsOf(spec: MiniToolSpec, params: Readonly<Record<string
  */
 export function outputsOf(spec: MiniToolSpec, params: Readonly<Record<string, unknown>>): readonly MiniToolOutput[] {
   if (spec.run.kind === "planned") throw new Error(`A complete execution plan is required to count ${spec.id} results`);
+  if (isModelTool(spec)) return modelRunOf(spec, params).outputs;
   if (spec.outputs !== undefined) return spec.outputs;
   const count = spec.outputCount;
   const n =
@@ -68,6 +70,7 @@ export function outputsOf(spec: MiniToolSpec, params: Readonly<Record<string, un
  * @throws {Error} When a planned tool has no fixed draft-derived maximum.
  */
 export function mostOutputsOf(spec: MiniToolSpec): number {
+  if (isModelTool(spec)) return Math.max(spec.outputs.length, ...(spec.variant?.options ?? []).map((option) => option.outputs.length));
   const params: Record<string, unknown> = {};
   for (const param of spec.params) {
     if (!("kind" in param)) continue;
