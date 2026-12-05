@@ -48,8 +48,8 @@ export interface MediaRun {
   displayName: string;
   /** The task's deadline, in epoch milliseconds. */
   deadlineAt: number;
-  /** How many outputs the task writes: 1 for a canvas generation, the tool's outputs for a mini-tool. */
-  outputCount: number;
+  /** How many outputs the task writes: 1 for a canvas generation; absent for a mini-tool, which gets every output back. */
+  outputCount?: number;
   /** Whether this pickup is the queue's last try, so provider gives an optional step up on any failure. */
   lastAttempt: boolean;
   /** The account's keys the media steps run on (inner#1953); absent on our keys. */
@@ -328,7 +328,8 @@ export async function sendSyncStep(run: SyncRun, deps: SyncDeps, ticket: MediaTi
 }
 
 /**
- * What a finished run hands back: its outputs up to those the task writes, and what it cost.
+ * What a finished run hands back: its outputs up to those the task writes (every one when it names no count), and
+ * what it cost.
  * @param run - The run.
  * @param answer - provider's done answer.
  * @returns The finished run.

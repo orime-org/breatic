@@ -82,7 +82,7 @@ import {
   type StoredCell,
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, encodeTaskFailure, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
-import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf } from "@breatic/shared/mini-tools";
+import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf, type MiniToolOutput } from "@breatic/shared/mini-tools";
 import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
@@ -164,19 +164,50 @@ export interface RunDone {
   missing?: MissingOutput[];
 }
 
+/** The kind of medium a URL's file extension names, for an output the upstream gave no type. */
+const MODALITY_OF_EXTENSION: Readonly<Record<string, string>> = {
+  ".mp4": "video", ".mov": "video", ".m4v": "video",
+  ".mp3": "audio", ".wav": "audio", ".m4a": "audio", ".aac": "audio", ".flac": "audio", ".ogg": "audio",
+  ".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image",
+};
+
 /**
- * The outputs of a run laid out in the order of the nodes waiting for them, when the tool matches its results by the
- * track the upstream names each output (inner#2082): each node takes the output of its track, and a node whose track
- * the answer lacks is left without one, failing as `track_missing`. Outputs of tracks no node waits for are dropped.
- * @param outputs - What provider answered.
- * @param tracks - The track each node waits for, in node order; undefined for a tool that matches by position.
+ * The kind of medium an output is: the family of the type it was answered as, or what its URL's extension names.
+ * @param output - The output.
+ * @returns `video`, `audio`, `image` or another type's family; undefined when neither says.
+ */
+function modalityOf(output: MediaOutput): string | undefined {
+  if (output.contentType !== undefined) return output.contentType.split("/")[0];
+  if (output.kind !== "url") return undefined;
+  const path = output.url.split(/[?#]/)[0]!;
+  return MODALITY_OF_EXTENSION[path.slice(path.lastIndexOf(".")).toLowerCase()];
+}
+
+/**
+ * The outputs of a run laid out in the order of the nodes waiting for them. A run that is no mini-tool's keeps its
+ * outputs in order. A mini-tool's run whose results are matched by the track the upstream names each output
+ * (inner#2082) gives each node the output of its track; a node whose track the answer lacks is left without one,
+ * failing as `track_missing`, and outputs of tracks no node waits for are dropped. Any other mini-tool's run takes the
+ * outputs of the medium its results are, when the upstream answered others beside them (a dubbed video's subtitles
+ * and audio, inner#2082), and all of them when none says it is.
+ * @param outputs - What provider answered, every one of them.
+ * @param outputCount - How many outputs the task writes.
+ * @param tool - The mini-tool's results, in node order; undefined for a run that is no mini-tool's.
  * @returns The outputs in node order and the nodes left without one.
  */
-function byTrack(outputs: readonly MediaOutput[], tracks: readonly (string | undefined)[] | undefined): { outputs: MediaOutput[]; missing: MissingOutput[] } {
-  if (tracks === undefined) return { outputs: [...outputs], missing: [] };
+function laidOut(
+  outputs: readonly MediaOutput[],
+  outputCount: number,
+  tool: readonly MiniToolOutput[] | undefined,
+): { outputs: MediaOutput[]; missing: MissingOutput[] } {
+  if (tool === undefined) return { outputs: outputs.slice(0, outputCount), missing: [] };
+  if (tool.every((result) => result.track === undefined)) {
+    const typed = outputs.filter((output) => modalityOf(output) === tool[0]?.modality);
+    return { outputs: (typed.length > 0 ? typed : outputs).slice(0, outputCount), missing: [] };
+  }
   const missing: MissingOutput[] = [];
   const matched: MediaOutput[] = [];
-  tracks.forEach((track, index) => {
+  tool.forEach(({ track }, index) => {
     const found = outputs.find((output) => output.label === track);
     if (found === undefined) missing.push({ index, reason: encodeTaskFailure("track_missing", { track }) });
     else matched.push(found);
@@ -185,16 +216,15 @@ function byTrack(outputs: readonly MediaOutput[], tracks: readonly (string | und
 }
 
 /**
- * The track each result of a mini-tool's run waits for, when its results are matched by track (inner#2082).
+ * The results a mini-tool's model run writes, in node order, for the way its params chose (inner#2082).
  * @param toolId - The mini-tool, when the run is one.
  * @param params - The run's params, which pick among a tool's ways to run.
- * @returns The tracks in node order, or undefined for a run matched by position.
+ * @returns The results, or undefined for a run that is no model tool's.
  */
-export function miniToolTracksOf(toolId: string | undefined, params: Readonly<Record<string, unknown>>): (string | undefined)[] | undefined {
+export function miniToolOutputsOf(toolId: string | undefined, params: Readonly<Record<string, unknown>>): readonly MiniToolOutput[] | undefined {
   const spec = toolId === undefined ? undefined : miniToolById(toolId);
   if (spec === undefined || !isModelTool(spec)) return undefined;
-  const tracks = modelRunOf(spec, params).outputs.map((output) => output.track);
-  return tracks.some((track) => track !== undefined) ? tracks : undefined;
+  return modelRunOf(spec, params).outputs;
 }
 
 /**
@@ -204,14 +234,14 @@ export function miniToolTracksOf(toolId: string | undefined, params: Readonly<Re
  * a run wholly on our keys is logged as before.
  * @param taskId - The task, for the log.
  * @param model - The model it ran on.
- * @param done - What provider answered.
+ * @param answered - What provider answered.
  * @param rows - The account key rows its account-paid costs are recorded under: the media's and the language-model
  *   step's, each null on our keys.
  * @param rows.keyId - The media's row.
  * @param rows.llmKeyId - The language-model step's row.
  * @param feature - What its usage rows say spent the account's key: a canvas generation or a mini-tool.
  * @param outputCount - How many outputs the task writes; the rest are not stored.
- * @param tracks - The track each node waits for, when the run's outputs are matched by track (inner#2082).
+ * @param tool - A mini-tool's results, in node order, which pick the outputs each node takes (inner#2082).
  * @returns The run's outputs, costs and fact.
  */
 export function produced(
@@ -221,10 +251,10 @@ export function produced(
   rows: { keyId: string | null; llmKeyId: string | null },
   feature: ModelTask["feature"],
   outputCount: number,
-  tracks?: readonly (string | undefined)[],
+  tool?: readonly MiniToolOutput[],
 ): RunProduce {
   const { keyId, llmKeyId } = rows;
-  const laid = byTrack(answered.outputs, tracks);
+  const laid = laidOut(answered.outputs, outputCount, tool);
   const done: MediaRunDone = { ...answered, outputs: laid.outputs };
   const missing = laid.missing.length === 0 ? {} : { missing: laid.missing };
   const outputs: PersistedOutput[] = done.outputs.map((output) =>
@@ -3025,7 +3055,7 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
       model,
       params: modelParams,
       projectId,
-      outputCount: outputs.length,
+      // No count: every output comes back, for the tool's results to pick theirs (inner#2082).
       deadlineAt,
       lastAttempt,
       actorUserId: userId,
@@ -3034,7 +3064,7 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
       ...(opts.llmKeyId != null && { llmKeyId: opts.llmKeyId }),
       ...(opts.sync !== undefined && { sync: opts.sync }),
     });
-    return produced(taskId, model, done, { keyId: opts.keyId ?? null, llmKeyId: opts.llmKeyId ?? null }, "mini_tool", outputs.length, miniToolTracksOf(toolId, params));
+    return produced(taskId, model, done, { keyId: opts.keyId ?? null, llmKeyId: opts.llmKeyId ?? null }, "mini_tool", outputs.length, outputs);
   }
 
   if (spec.run.kind === "container") {

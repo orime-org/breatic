@@ -54,7 +54,7 @@ describe("a mini-tool the registry no longer holds", () => {
 });
 
 describe("a model mini-tool", () => {
-  it("runs on the pinned model, under the tool's modality, writing the tool's outputs", async () => {
+  it("runs on the pinned model, under the tool's modality, every output handed back for the tool to pick from", async () => {
     const params = { prompt: "keep going", model: "some-other-model", video: "https://cdn/x.mp4" };
 
     await runMiniTool({ toolId: "video.extend", params, ...RUN });
@@ -65,7 +65,6 @@ describe("a model mini-tool", () => {
       model: "seedance-2.5-video-extend",
       params,
       projectId: "p1",
-      outputCount: 1,
       deadlineAt: RUN.deadlineAt,
       lastAttempt: true,
       actorUserId: RUN.userId,
@@ -106,15 +105,37 @@ describe("a model mini-tool", () => {
 describe("a model mini-tool whose user picked how it runs (inner#2082)", () => {
   const AUDIO = "https://cdn/in.mp3";
 
-  it("runs on the picked option's model, the pick kept off the model's params", async () => {
+  it("runs on the picked option's model, the pick kept off the model's params, every output handed back for the match", async () => {
     await runMiniTool({ toolId: "audio.separate", params: { audio: AUDIO, split: "stems" }, ...RUN });
 
     expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({
       model: "seed-audio-1.5-stem-separation",
       modality: "audio",
       params: { audio: AUDIO },
-      outputCount: 3,
     }));
+    // A count would cut the answer by position before its tracks are matched to the nodes.
+    expect(h.runModelTask.mock.calls[0]![0]).not.toHaveProperty("outputCount");
+  });
+
+  it("finds a node's track past the first outputs, dropping tracks no node waits for", async () => {
+    h.runModelTask.mockResolvedValue({
+      outputs: [
+        { kind: "url", url: "https://cdn/speaker-1.mp3", label: "speaker" },
+        { kind: "url", url: "https://cdn/speaker-2.mp3", label: "speaker" },
+        { kind: "url", url: "https://cdn/sfx.mp3", label: "sfx" },
+        { kind: "url", url: "https://cdn/vocals.mp3", label: "vocals" },
+        { kind: "url", url: "https://cdn/bgm.mp3", label: "bgm" },
+      ],
+      costs: [],
+      servedBy: "openrouter",
+      passedOverCosts: [],
+    });
+
+    const run = await runMiniTool({ toolId: "audio.separate", params: { audio: AUDIO, split: "stems" }, ...RUN });
+
+    const laid = [{ url: "https://cdn/speaker-1.mp3" }, { url: "https://cdn/sfx.mp3" }, { url: "https://cdn/bgm.mp3" }];
+    expect(run.result).toEqual({ outputs: laid, model: "seed-audio-1.5-stem-separation" });
+    expect(run.fact?.runDone.outputs).toEqual(laid);
   });
 
   it("puts each track on the node waiting for its type, and names the node whose track never came", async () => {
@@ -134,5 +155,55 @@ describe("a model mini-tool whose user picked how it runs (inner#2082)", () => {
     const missing = [{ index: 1, reason: encodeTaskFailure("track_missing", { track: "sfx" }) }];
     expect(run.result).toEqual({ outputs: [{ url: "https://cdn/speech.mp3" }, { url: "https://cdn/music.mp3" }], model: "seed-audio-1.5-stem-separation", missing });
     expect(run.fact?.runDone).toMatchObject({ outputs: [{ url: "https://cdn/speech.mp3" }, { url: "https://cdn/music.mp3" }], missing });
+  });
+});
+
+describe("a model mini-tool whose upstream answers more than the result it writes (inner#2082)", () => {
+  it("stores the dubbed video, not the subtitles or the audio answered beside it", async () => {
+    h.runModelTask.mockResolvedValue({
+      outputs: [
+        { kind: "url", url: "https://cdn/dub.srt" },
+        { kind: "url", url: "https://cdn/dub.mp3" },
+        { kind: "url", url: "https://cdn/dub.mp4?sig=1" },
+      ],
+      costs: [],
+      servedBy: "wavespeed",
+      passedOverCosts: [],
+    });
+
+    const run = await runMiniTool({ toolId: "video.translate", params: { video: "https://cdn/in.mp4", language: "en" }, ...RUN });
+
+    expect(h.runModelTask.mock.calls[0]![0]).not.toHaveProperty("outputCount");
+    expect(run.result).toMatchObject({ outputs: [{ url: "https://cdn/dub.mp4?sig=1" }] });
+    expect(run.fact?.runDone.outputs).toEqual([{ url: "https://cdn/dub.mp4?sig=1" }]);
+  });
+
+  it("picks by the type bytes were answered as", async () => {
+    h.runModelTask.mockResolvedValue({
+      outputs: [
+        { kind: "bytes", bytes: new Uint8Array([1]), contentType: "application/x-subrip" },
+        { kind: "bytes", bytes: new Uint8Array([2]), contentType: "video/mp4" },
+      ],
+      costs: [],
+      servedBy: "wavespeed",
+      passedOverCosts: [],
+    });
+
+    const run = await runMiniTool({ toolId: "video.translate", params: { video: "https://cdn/in.mp4" }, ...RUN });
+
+    expect(run.fact?.runDone.outputs).toEqual([{ inline: true, contentType: "video/mp4" }]);
+  });
+
+  it("keeps the first output of a tool whose upstream names no type, as before", async () => {
+    h.runModelTask.mockResolvedValue({
+      outputs: [{ kind: "url", url: "https://cdn/a" }, { kind: "url", url: "https://cdn/b" }],
+      costs: [],
+      servedBy: "wavespeed",
+      passedOverCosts: [],
+    });
+
+    const run = await runMiniTool({ toolId: "image.remove-bg", params: {}, ...RUN });
+
+    expect(run.result).toMatchObject({ outputs: [{ url: "https://cdn/a" }] });
   });
 });
