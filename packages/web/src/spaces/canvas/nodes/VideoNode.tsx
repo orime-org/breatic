@@ -21,6 +21,7 @@ import { NodeMediaInset } from '@web/spaces/canvas/nodes/_shared/NodeMediaInset'
 import { NodePlaceholder } from '@web/spaces/canvas/nodes/_shared/NodePlaceholder';
 import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { useMediaFullscreen } from '@web/spaces/canvas/nodes/_shared/use-media-fullscreen';
+import { usePauseWhenAnnotated } from '@web/spaces/canvas/nodes/_shared/use-pause-when-annotated';
 import { useZoomedPastPreview } from '@web/spaces/canvas/nodes/_shared/preview-zoom';
 import { useNodeResolution } from '@web/spaces/canvas/nodes/_shared/use-node-resolution';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
@@ -154,6 +155,7 @@ export const VideoNode = React.memo(function VideoNode({
   const demanded = useCanvasSession((s) => videoSurfaceDemanded(s, nodeId ?? ''));
   const player = React.useRef<MediaPlayerHandle>(null);
   const fullscreen = useMediaFullscreen({ name: data.name ?? '', currentSrc: data.content, player });
+  usePauseWhenAnnotated(player);
   const size =
     typeof data.width === 'number' && typeof data.height === 'number'
       ? { width: data.width, height: data.height }

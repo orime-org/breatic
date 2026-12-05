@@ -7,7 +7,8 @@ import type { AudioNodeView } from '@web/data/yjs/node-view';
 import { ContentNodeFrame } from '@web/spaces/canvas/nodes/_shared/ContentNodeFrame';
 import { NodeContent } from '@web/spaces/canvas/nodes/_shared/NodeContent';
 import { NodePlaceholder } from '@web/spaces/canvas/nodes/_shared/NodePlaceholder';
-import { MediaPlayer } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { usePauseWhenAnnotated } from '@web/spaces/canvas/nodes/_shared/use-pause-when-annotated';
 
 interface AudioNodeProps {
   data: AudioNodeView;
@@ -37,6 +38,8 @@ export const AudioNode = React.memo(function AudioNode({
   onRename,
 }: AudioNodeProps): React.JSX.Element {
   const hasContent = Boolean(data.content);
+  const player = React.useRef<MediaPlayerHandle>(null);
+  usePauseWhenAnnotated(player);
   return (
     <ContentNodeFrame
       modality='audio'
@@ -54,6 +57,7 @@ export const AudioNode = React.memo(function AudioNode({
         content={
           <div className='p-3'>
             <MediaPlayer
+              ref={player}
               modality='audio'
               src={data.content ?? ''}
               duration={data.duration}

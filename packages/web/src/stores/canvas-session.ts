@@ -385,6 +385,10 @@ export interface CanvasSessionState {
   loneSelectedId: string | null;
   /** Set {@link CanvasSessionState.loneSelectedId}. */
   setLoneSelectedId: (nodeId: string | null) => void;
+  /** The media node whose annotations this user has open, or null (inner#2222); the node pauses its own player. */
+  mediaAnnotationNodeId: string | null;
+  /** Set {@link CanvasSessionState.mediaAnnotationNodeId}. */
+  setMediaAnnotationNode: (nodeId: string | null) => void;
   /** Open a text node full screen. */
   openTextFullscreen: (nodeId: string) => void;
   /** Close a text node's full screen, if it is still the one open. */
@@ -544,6 +548,11 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       setLoneSelectedId: (nodeId) =>
         set((s) => {
           s.loneSelectedId = nodeId;
+        }),
+      mediaAnnotationNodeId: null,
+      setMediaAnnotationNode: (nodeId) =>
+        set((s) => {
+          s.mediaAnnotationNodeId = nodeId;
         }),
       taskPanelStatus: null,
       pickSession: null,

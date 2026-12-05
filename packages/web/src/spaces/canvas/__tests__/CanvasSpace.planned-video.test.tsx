@@ -61,7 +61,7 @@ function presentation(grid: VideoPlanGrid | null, sourceURL = URL, status: Video
   const facts: BindingModule.CanvasVideoBindings = {
     bindings: new Map([[SOURCE, { binding, status, error: null, sourceBinding: SOURCE_BINDING }]]),
     presentations: new Map([[SOURCE, { status, grid, presentedTime: null, sourceURL, sourceEpoch: 1, seekEpoch: 0, ...(presentationRef === null || presentationRef === undefined ? {} : { presentationRef }) }]]),
-    onVideoBinding: vi.fn(), onVideoFrame: vi.fn(), presentedFrameOf: () => null, bindingOf: () => null,
+    onVideoBinding: vi.fn(), onVideoFrame: vi.fn(), presentedFrameOf: () => null,
   };
   vi.mocked(useCanvasVideoBindings).mockReturnValue(facts);
   return facts;
@@ -151,7 +151,7 @@ describe('actual Canvas planned split callback wire', () => {
   });
 
   it.each(['loading', 'failed', 'absent'] as const)('G03 retains the source-not-ready gate when presentation is %s', (status) => {
-    if (status === 'absent') vi.mocked(useCanvasVideoBindings).mockReturnValue({ bindings: new Map(), presentations: new Map(), onVideoBinding: vi.fn(), onVideoFrame: vi.fn(), presentedFrameOf: () => null, bindingOf: () => null });
+    if (status === 'absent') vi.mocked(useCanvasVideoBindings).mockReturnValue({ bindings: new Map(), presentations: new Map(), onVideoBinding: vi.fn(), onVideoFrame: vi.fn(), presentedFrameOf: () => null });
     else presentation(null, URL, status);
     mount();
     expect(screen.getByTestId('mini-tool-run')).toBeDisabled();
@@ -179,19 +179,16 @@ describe('actual Canvas planned split callback wire', () => {
   });
 });
 
-// Annotations open over a playing node: its presented video stops, wherever its element lives (a transparent one
-// keeps it outside the node).
+// Annotate names the node in the canvas session; the node pauses its own player from there (inner#2222 design 4.1).
 describe('Annotate on a video node', () => {
-  it('pauses the node\'s own presented video', () => {
-    const pause = vi.fn();
-    const facts = presentation(GRID);
-    vi.mocked(useCanvasVideoBindings).mockReturnValue({ ...facts, bindingOf: (id) => (id === SOURCE ? { ...facts.bindings.get(SOURCE)!.binding!, pause } : null) });
+  it('names the node whose annotations are open', () => {
+    vi.mocked(useCanvasVideoBindings).mockReturnValue(presentation(GRID));
     act(() => canvasSessions.of(SPACE).getState().closeActivePanel());
     mount();
     const node = document.querySelector(`.react-flow__node[data-id="${SOURCE}"]`);
     if (node === null) throw new Error('Video node was not rendered');
     fireEvent.contextMenu(node);
     fireEvent.click(screen.getByTestId('node-menu-annotate'));
-    expect(pause).toHaveBeenCalledOnce();
+    expect(canvasSessions.of(SPACE).getState().mediaAnnotationNodeId).toBe(SOURCE);
   });
 });
