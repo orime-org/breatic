@@ -12,7 +12,7 @@ import { isPresent } from "../../../pricing/estimate.js";
 export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0"]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -64,10 +64,10 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "seedance-2.5-flash-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.5-flash-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
   // GPT Image 2.6, added after the freeze (inner#2082); its bodies are checked in `gpt-image-2.6.test.ts`.
-  "gpt-image-2.6-sunburst-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode", "output_format", "frame_count", "frame_duration_ms"],
-  "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode", "output_format", "frame_count", "frame_duration_ms"],
-  "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode", "output_format", "frame_count", "frame_duration_ms"],
-  "gpt-image-2.6-flare-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode", "output_format", "frame_count", "frame_duration_ms"],
+  "gpt-image-2.6-sunburst-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
   // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082); their bodies are checked in `kling-v4.0-flash.test.ts`
   // and `magi-2.test.ts`.
   "kling-v4.0-flash-text-to-video": ["aspect_ratio", "duration"],
@@ -121,8 +121,6 @@ const TEN_PERCENT_OFF = 0.9;
 export const REPRICED: Readonly<Record<string, (run: Run) => number>> = {
   // https://wavespeed.ai/models/x-ai/grok-imagine-image-v2.0/text-to-image: medium quality, "1k ... $0.06", "2k ... $0.08".
   "grok-imagine-image-v2.0-text-to-image": (r) => (r.params.resolution === "1k" ? 0.06 : 0.08),
-  // https://wavespeed.ai/models/recraft-ai/recraft-v4.1-pro/text-to-vector: "Each generated vector image costs $0.36".
-  "recraft-v4.1-pro-text-to-vector": () => 0.36,
   // https://wavespeed.ai/models/mirelo-ai/sfx-1.6/text-to-audio: "$0.02 per generated second per sample".
   "sfx-1.6-text-to-audio": (r) => 0.02 * Number(r.params.duration) * Number(r.params.num_samples),
   // https://wavespeed.ai/models/google/nano-banana-2/edit: 0.5k $0.045, 1k $0.07, 2k $0.105, 4k $0.14, at 10% off.

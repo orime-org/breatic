@@ -908,11 +908,8 @@
         "texture_alignment": "텍스처 정렬",
         "orientation": "방향",
         "enable_image_autofix": "이미지 자동 보정",
-        "output_format": "형식",
         "complexity": "구도 계획",
         "background_mode": "배경",
-        "frame_count": "프레임 수",
-        "frame_duration_ms": "프레임 길이(ms)",
         "instructions": "말투 지시",
         "glossaries": "용어집",
         "split": "분리 방식"

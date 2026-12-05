@@ -49,8 +49,8 @@ models:
     mode: "t2i"
     takes_prompt: true
     tier: "recommended"
-    description: "Top fidelity, GIF and SVG, 4K"
-    guide: "The default when the image simply has to be as good as it gets: the most detailed renderer available, writing short titles and labels exactly in English and Chinese; it also draws an animated GIF or an SVG vector."
+    description: "Top fidelity, 4K, 5 quality tiers"
+    guide: "The default when the image simply has to be as good as it gets: the most detailed renderer available, writing short titles and labels exactly in English and Chinese."
     generation_time: 120
     icon: "openai"
     params:
@@ -84,31 +84,6 @@ models:
         default: "auto"
         values: ["auto", "transparent", "opaque"]
         fill: "panel"
-      output_format:
-        description: "Output file format"
-        label: "Format"
-        default: "png"
-        values: ["png", "jpeg", "webp", "gif", "svg"]
-        value_labels: {png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG"}
-        fill: "panel"
-      frame_count:
-        description: "Number of animation frames"
-        label: "Frames"
-        default: 9
-        min: 2
-        max: 16
-        step: 1
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
-      frame_duration_ms:
-        description: "Milliseconds each frame shows"
-        label: "Frame time"
-        default: 200
-        min: 20
-        max: 2000
-        step: 10
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
 
   - name: "gpt-image-2.6-flare-text-to-image"
     display_name: "GPT Image 2.6 Flare"
@@ -116,8 +91,8 @@ models:
     mode: "t2i"
     takes_prompt: true
     tier: "optional"
-    description: "Fast drafts of a prompt, GIF and SVG"
-    guide: "The quick draft of the same engine: try a prompt here first, then run the one that works on Sunburst; it also draws an animated GIF or an SVG vector."
+    description: "Fast drafts of a prompt, 4K"
+    guide: "The quick draft of the same engine: try a prompt here first, then run the one that works on Sunburst."
     generation_time: 120
     icon: "openai"
     params:
@@ -151,31 +126,6 @@ models:
         default: "auto"
         values: ["auto", "transparent", "opaque"]
         fill: "panel"
-      output_format:
-        description: "Output file format"
-        label: "Format"
-        default: "png"
-        values: ["png", "jpeg", "webp", "gif", "svg"]
-        value_labels: {png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG"}
-        fill: "panel"
-      frame_count:
-        description: "Number of animation frames"
-        label: "Frames"
-        default: 9
-        min: 2
-        max: 16
-        step: 1
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
-      frame_duration_ms:
-        description: "Milliseconds each frame shows"
-        label: "Frame time"
-        default: 200
-        min: 20
-        max: 2000
-        step: 10
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
 
   - name: "grok-imagine-image-v2.0-text-to-image"
     display_name: "Grok Imagine Image 2.0"
@@ -381,22 +331,6 @@ models:
         value_labels: {"0.5k": "0.5K", "1k": "1K", "2k": "2K", "4k": "4K"}
         fill: "tool"
 
-  - name: "recraft-v4.1-pro-text-to-vector"
-    display_name: "Recraft V4.1 Pro Vector"
-    mode: "t2i"
-    takes_prompt: true
-    tier: "optional"
-    description: "True editable SVG, crisp at any size"
-    guide: "The one that hands back an editable vector file instead of pixels — logos, icons and marks that stay crisp at any size and can be recoloured afterwards."
-    generation_time: 120
-    icon: "recraft"
-    params:
-      aspect_ratio:
-        description: "Output aspect ratio"
-        default: "1:1"
-        values: ["1:1", "16:9", "9:16", "4:3", "3:4"]
-        fill: "panel"
-
   - name: "riverflow-2.0-pro-text-to-image"
     display_name: "Riverflow 2.0 Pro"
     mode: "t2i"
@@ -549,8 +483,8 @@ models:
     mode: "i2i"
     takes_prompt: true
     tier: "recommended"
-    description: "13 refs + 3 style, 4K, GIF out"
-    guide: "The highest-fidelity instruction editor; takes 13 references plus 3 style images in one run, writes short lines of text exactly in English and Chinese and can return an animated GIF."
+    description: "13 refs + 3 style, 4K, tier to max"
+    guide: "The highest-fidelity instruction editor; takes 13 references plus 3 style images in one run and writes short lines of text exactly in English and Chinese."
     generation_time: 120
     icon: "openai"
     params:
@@ -604,31 +538,6 @@ models:
         default: "auto"
         values: ["auto", "transparent", "opaque"]
         fill: "panel"
-      output_format:
-        description: "Output file format"
-        label: "Format"
-        default: "png"
-        values: ["png", "jpeg", "webp", "gif"]
-        value_labels: {png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF"}
-        fill: "panel"
-      frame_count:
-        description: "Number of animation frames"
-        label: "Frames"
-        default: 9
-        min: 2
-        max: 16
-        step: 1
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
-      frame_duration_ms:
-        description: "Milliseconds each frame shows"
-        label: "Frame time"
-        default: 200
-        min: 20
-        max: 2000
-        step: 10
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
 
   - name: "gpt-image-2.6-flare-edit"
     display_name: "GPT Image 2.6 Flare"
@@ -691,31 +600,6 @@ models:
         default: "auto"
         values: ["auto", "transparent", "opaque"]
         fill: "panel"
-      output_format:
-        description: "Output file format"
-        label: "Format"
-        default: "png"
-        values: ["png", "jpeg", "webp", "gif"]
-        value_labels: {png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF"}
-        fill: "panel"
-      frame_count:
-        description: "Number of animation frames"
-        label: "Frames"
-        default: 9
-        min: 2
-        max: 16
-        step: 1
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
-      frame_duration_ms:
-        description: "Milliseconds each frame shows"
-        label: "Frame time"
-        default: 200
-        min: 20
-        max: 2000
-        step: 10
-        fill: "panel"
-        when: { equals: { output_format: "gif" } }
 
   - name: "muse-image-edit"
     display_name: "Muse Image"

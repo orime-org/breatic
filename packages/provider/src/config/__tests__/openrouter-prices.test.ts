@@ -114,7 +114,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "nano-banana-2": nanoBanana2,
   "nano-banana-2-relight": nanoBanana2,
   "nano-banana-2-quick-edit": nanoBanana2,
-  "recraft-v4.1-pro-text-to-vector": [{ input: {}, usd: line("output_image") }],
   "riverflow-2.0-pro-text-to-image": [
     { input: { resolution: "1k" }, usd: line("output_image") },
     { input: { resolution: "2k" }, usd: line("output_image", "2k") },

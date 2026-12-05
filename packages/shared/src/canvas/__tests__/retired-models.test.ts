@@ -37,6 +37,7 @@ describe('the retired model table', () => {
     ['kling-v3.0-4k-text-to-video', 'kling-v4.0-text-to-video'],
     ['kling-video-o3-4k-image-to-video', 'kling-v4.0-image-to-video'],
     ['kling-v3-pro-motion', 'seedance-2.5-flash-motion-control'],
+    ['recraft-v4.1-pro-text-to-vector', 'recraft-v4-style-text-to-image'],
   ])('reads %s as %s', (retired, replacement) => {
     expect(currentModelName(retired)).toBe(replacement);
   });

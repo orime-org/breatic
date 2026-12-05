@@ -260,6 +260,12 @@ const SAME_EFFECT: Readonly<Record<string, string>> = {
   "openrouter bytedance/seedance-2.5 provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
   "openrouter bytedance/seedance-2.5-flash provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
   "openrouter bytedance-seed/seed-audio-1-5 speed": "Seed Audio 1.5's video to audio sets no speed on either upstream; OpenRouter's speed is a multiplier left at normal speed when unset, WaveSpeed's default 1",
+  "openrouter openai/gpt-image-2.6-sunburst output_format": "OpenAI's image API answers a PNG when no output_format is given (developers.openai.com/api/reference/resources/images/methods/generate.md), WaveSpeed's default png",
+  "openrouter openai/gpt-image-2.6-sunburst frame_count": "A frame count applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
+  "openrouter openai/gpt-image-2.6-sunburst frame_duration_ms": "A frame duration applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
+  "openrouter openai/gpt-image-2.6-flare output_format": "OpenAI's image API answers a PNG when no output_format is given (developers.openai.com/api/reference/resources/images/methods/generate.md), WaveSpeed's default png",
+  "openrouter openai/gpt-image-2.6-flare frame_count": "A frame count applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
+  "openrouter openai/gpt-image-2.6-flare frame_duration_ms": "A frame duration applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
 };
 
 const config = shipped();
