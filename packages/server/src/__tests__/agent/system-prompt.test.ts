@@ -433,6 +433,10 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
     expect(text()).not.toContain("never settle by takes that differ in it");
   });
 
+  it("counts the facts of the user's product as what only the user knows, never filled in from what such products usually have", () => {
+    expect(onlyTheUserKnows()).toContain("their brand, the facts of their product (what it does, its specs; never filled in from what such products usually have),");
+  });
+
   it("assumes a small point outside what only the user knows, and never counts who a character is as one", () => {
     // Inside that bullet the small-point sentence read as one more thing only
     // the user knows, and a character's age or gender was assumed as small.
