@@ -90,6 +90,8 @@ describe('canonical owned video in the existing player', () => {
     expect(screen.getByTestId('controls')).not.toHaveClass('invisible');
     view.rerender(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} controlsHidden />);
     expect(screen.getByTestId('controls')).toHaveClass('invisible', 'translate-y-full');
+    // `translate-y-full` sets the CSS `translate` property, so the slide animates only when `translate` is transitioned.
+    expect(screen.getByTestId('controls').className).toMatch(/transition-\[[^\]]*\btranslate\b[^\]]*\]/);
   });
 
   it('forwards the actual paused first-frame clock synchronously and invalidates it before seek or replacement', () => {

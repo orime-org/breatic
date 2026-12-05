@@ -430,7 +430,7 @@ export function MediaPlayer({
       onBlurCapture={(event) => {
         if (!pointer.migrating.current && !event.currentTarget.contains(event.relatedTarget)) videoControls?.onFocusChange?.(false, event.relatedTarget);
       }}
-      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : `nodrag absolute z-10 inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-white transition-[transform,visibility] ${controlsHidden ? 'invisible translate-y-full' : ''}`}
+      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : `nodrag absolute z-10 inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-white transition-[translate,visibility] ${controlsHidden ? 'invisible translate-y-full' : ''}`}
     >
       {playButton}
       <span
