@@ -81,7 +81,8 @@ vi.mock("@domain/node-task/node-task.service.js", () => ({ open: h.open, settle:
 vi.mock("@domain/canvas-node/node-state-events.js", () => ({ emitNodeTaskCounts: h.emit }));
 
 import { HoldRefused, SpendCapReachedError } from "@breatic/core";
-import { admitGenerationRequest, type GenerationRequest } from "@domain/task/generation-admission.service.js";
+import type { TaskCreateInput } from "@breatic/shared";
+import { admitGenerationRequest } from "@domain/task/generation-admission.service.js";
 
 const PID = "11111111-1111-4111-8111-111111111111";
 const SID = "22222222-2222-4222-9222-222222222222";
@@ -95,7 +96,7 @@ const SHORT = { ok: false, studioId: "s1", spendable: "0.000000", held: "0.00000
  * @param over - The fields the case sets.
  * @returns The request.
  */
-function request(over: Partial<GenerationRequest> = {}): GenerationRequest {
+function request(over: Partial<TaskCreateInput> = {}): TaskCreateInput {
   return {
     project_id: PID, space_id: SID, task_type: "image", mode: "overwrite", target_node_id: NODE,
     params: { prompt: "<p>a slow pan</p>", duration: 10 }, model: "test-model", source: "task", ...over,
@@ -107,7 +108,7 @@ function request(over: Partial<GenerationRequest> = {}): GenerationRequest {
  * @param over - The fields the case sets.
  * @returns What it came to.
  */
-function admit(over: Partial<GenerationRequest> = {}): ReturnType<typeof admitGenerationRequest> {
+function admit(over: Partial<TaskCreateInput> = {}): ReturnType<typeof admitGenerationRequest> {
   return admitGenerationRequest({ userId: "user-1", accessVersion: 3, request: request(over) });
 }
 

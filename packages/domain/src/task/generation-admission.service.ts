@@ -38,7 +38,7 @@ import {
   extractPromptText,
   t,
   type ConsentSnapshot,
-  type GenerationSource,
+  type TaskCreateInput,
   type TaskEntity,
 } from "@breatic/shared";
 import { catalogEntryOf } from "@breatic/shared/mini-tools";
@@ -90,19 +90,6 @@ export type RequestAdmission =
   | { outcome: "refused"; refusal: AdmissionRefusal; failures: LogLine[] }
   /** Something on our side broke after its hold; what it left is settled. */
   | { outcome: "failed"; error: unknown; failures: LogLine[] };
-
-/** A generation request, as `POST /canvas/tasks` takes it. */
-export interface GenerationRequest {
-  project_id: string;
-  space_id: string;
-  task_type: string;
-  mode: "append" | "overwrite";
-  params: Record<string, unknown>;
-  model?: string;
-  source: GenerationSource;
-  target_node_id?: string;
-  route?: Route;
-}
 
 /** The run as the gates judge it. */
 interface Judged {
@@ -310,7 +297,7 @@ async function recordJobId(taskId: string, jobId: string | undefined, failures: 
 export async function admitGenerationRequest(input: {
   userId: string;
   accessVersion: number;
-  request: GenerationRequest;
+  request: TaskCreateInput;
 }): Promise<RequestAdmission> {
   const { userId, request } = input;
   const projectId = request.project_id;
