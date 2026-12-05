@@ -17,11 +17,11 @@ Start at the first stage on the route whose result the user has not brought. Whe
 ## Stages
 
 1. **The character sheet.** With only a description, the look is settled first. From a picture, the user's own or the one they pick while the look is settled, the sheet is made with `character-bible`; from a look settled in words alone, with `character-design-from-text`. `costume-sheet` and `expression-sheet` are for shots that need the outfit or the face in more detail. Checkpoint: the user confirms the sheet; every later stage is built on it.
-2. **The shots planned.** Built on the confirmed sheet, or on the user's one photo when they skip the sheet: the five or six shots, written as a shot list with the script-to-storyboard skill, in the lengths and shots per video of the next stage's templates. Checkpoint: the user confirms the shot list.
-3. **The shots made.** Built on the confirmed shot list and sheet: `identity-locked-sequence` for continuous shots of the character, `character-showcase-orbit` for a turn around them; `single-view-refs-scene` when the user skipped the sheet, built on the shot list and their one photo.
+2. **The shots planned.** Built on the confirmed sheet, or on the user's one photo when they skip the sheet: the shots the user wants, five or six for a sequence, written as a shot list with the script-to-storyboard skill, in the lengths and shots per video of the next stage's templates. Checkpoint: the user confirms the shot list.
+3. **The shots made.** `identity-locked-sequence` for continuous shots of the character, built on the confirmed shot list and sheet; `character-showcase-orbit` for a turn around them, built on the sheet alone; `single-view-refs-scene` when the user skipped the sheet, built on the shot list and their one photo.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: a confirmed sheet, a shot list or shots already there mean that stage is done. Continue from the first stage on the route laid out earlier with no result, and build on what is there; a stage the user confirmed is not made again.
+Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: a confirmed sheet, a shot list or shots already there show how far each stage has come. Continue from the first piece on the route laid out earlier still missing, and build on what is there; a stage the user confirmed is not made again.
 
 Prompts are written with the writing-prompts skill; its character reference keeps the character the same in every shot.

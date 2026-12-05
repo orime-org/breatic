@@ -43,7 +43,9 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
       "on it has its template picked for what the user has and wants and read with get_generation_template. An earlier stage then plans to what the later templates take (their " +
       "inputs, their parts and lengths) and does not make what they draw themselves, and what they need from the user is " +
       "known from the start. A stage made with a template is proposed from it (propose_canvas_action's template), and " +
-      "what the user confirmed goes in as its input or into its pool. A skill's stages are a recommendation: the " +
+      "what the user confirmed goes in as its input or into its pool. A stage is done when every piece planned for it " +
+      "(each scene, video, shot or picture) has a result, and the work goes on from the first piece on the route still " +
+      "missing. A skill's stages are a recommendation: the " +
       "working rules and the Project Instructions come first, and what the user has and asks for decides where to start. " +
       `Skills: ${skills.map(indexLine).join(" | ")}`,
     metadata: { runningLine: "chat.tool.readingSkill" },

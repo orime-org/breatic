@@ -18,11 +18,11 @@ Start at the first stage on the route whose result the user has not brought. Whe
 
 1. **The selling points.** The product, the platform it sells on and its two or three selling points, written in the reply for the user to confirm and placed as a written text node with the first nodes that use them. Checkpoint: the user confirms the selling points.
 2. **The hero picture.** Made from the user's photo with `product-hero-still`. Checkpoint: the user picks the hero picture.
-3. **The videos.** Built on the confirmed selling points and the picked hero picture, with the user's own photos where a video needs more of the product; the ones that fit the platform: `product-ad-15s` for a vertical ad, `product-turntable-360` for a turn around the product, `variant-carousel-ad` for its colours or styles, `ugc-creator-review` for a creator talking about it, `unboxing-ad` for an unboxing, `livestream-pitch` for a live selling clip.
+3. **The videos.** The ones that fit the platform. `product-ad-15s` for a vertical ad, `ugc-creator-review` for a creator talking about it, `unboxing-ad` for an unboxing and `livestream-pitch` for a live selling clip are built on the confirmed selling points and the picked hero picture, with the user's own photos where a video needs more of the product; `product-turntable-360` for a turn around the product and `variant-carousel-ad` for its colours or styles are built on the user's own photos of its sides or of each colour.
 4. **The detail pictures.** Built on the confirmed selling points and the picked hero picture: the pictures for the product page, each showing one selling point (a feature up close, the product in use, its size, what comes in the box), made as pictures from the hero picture and the user's photos so the product stays the same in each. Checkpoint: the user confirms which pictures the page gets and what each shows.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: selling points, a hero picture, videos or detail pictures already there mean that stage is done. Continue from the first stage on the route laid out earlier with no result; a stage the user confirmed is not made again.
+Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: selling points, a hero picture, videos or detail pictures already there show how far each stage has come. Continue from the first piece on the route laid out earlier still missing; a stage the user confirmed is not made again.
 
 Prompts are written with the writing-prompts skill.
