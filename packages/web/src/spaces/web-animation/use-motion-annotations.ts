@@ -15,7 +15,7 @@ import type { ThreadData } from '@blocknote/core/comments';
 import type { WebAnimationAnchor } from '@breatic/shared/space-content';
 
 import { anchorOf } from '@web/spaces/web-animation/annotation-groups';
-import { revealWithin } from '@web/spaces/web-animation/motion-parts';
+import { revealWithin } from '@web/lib/reveal-within';
 
 /** Which threads the annotation panel lists. */
 export type AnnotationFilter = 'open' | 'all';
