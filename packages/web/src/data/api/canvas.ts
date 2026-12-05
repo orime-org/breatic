@@ -218,7 +218,8 @@ export const canvasApi = {
    * @param body - The `POST /canvas/runs` request body.
    * @param key - The press's `Idempotency-Key`; a re-send with it runs nothing new.
    * @returns Each step's task.
-   * @throws {import('@web/data/api/types').ApiException} On 402 / 409 / 503 etc.
+   * @throws {import('@web/data/api/types').ApiException} On 404 / 403 without edit access to the Project, 409 while the
+   *   same press is still in flight, 429 from the rate limit; a step refused for credits ends on its node, not as a 402.
    */
   createRun(body: CanvasRunCreateInput, key: string): Promise<{ steps: { node_id: string; task_id: string }[] }> {
     return apiPost<{ steps: { node_id: string; task_id: string }[] }>('/canvas/runs', body, runOnceRequest(key));
