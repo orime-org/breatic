@@ -54,6 +54,7 @@ import type { MediaPlayerHandle, MediaPlayerVideoSnapshot } from '@web/spaces/ca
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
 import { ElementVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-player';
+import { seekBeforeBind, useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
 import { gridDuration, gridFrameCovering, gridSeconds, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
@@ -206,7 +207,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         playhead: plain.currentTime,
         liveClock: el === null ? undefined : { element: el, read: () => el.currentTime },
         playing: plain.playing,
-        seek: plain.seek,
+        seek: (seconds) => seekBeforeBind(plainRef.current, plain.seek, player, seconds),
         pause: () => plainRef.current?.pause(),
         toggle: plain.togglePlay,
       };
@@ -222,7 +223,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         else binding.pause();
       },
     };
-  }, [binding, plainRef, plain.currentTime, plain.playing, plain.seek, plain.togglePlay, videoTime, videoPlaying]);
+  }, [binding, plainRef, plain.currentTime, plain.playing, plain.seek, plain.togglePlay, player, videoTime, videoPlaying]);
   // The video's playhead follows the frame it shows while paused, which is what a pin is placed on.
   const onPresentedFrame = React.useCallback((frame: { mediaTime: number }): void => {
     if (binding === null || binding.element.paused) setVideoTime(frame.mediaTime);
@@ -309,6 +310,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     const at = selectionSeek(item.anchor, grid);
     if (at !== undefined) seekTo(at);
   }, [selectedId, listed, timed, grid, seekTo]);
+  useSeekSelectionOnBind(binding !== null, listed.find((entry) => entry.id === selectedId)?.anchor ?? null, grid, seekTo);
   // Playing or moving the playhead lets go of the selection (DD §7.2).
   const togglePlay = React.useCallback((): void => {
     setPickedId(null);
