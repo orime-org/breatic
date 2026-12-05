@@ -322,6 +322,28 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "mirelo-ai/sfx-1.6/text-to-audio": [{ input: { duration: 30, num_samples: 1 }, usd: 0.6 }],
   "mureka-ai/mureka-v9.5/generate-bgm": [{ input: {}, usd: 0.225 }],
   "mureka-ai/mureka-v9.5/generate-song": [{ input: {}, usd: 0.225 }],
+  "openai/gpt-image-2.6-sunburst/edit": [
+    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.065 },
+    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.165 },
+    { input: { quality: "max", resolution: "4k", images: urls(1), output_format: "gif" }, usd: 0.865 },
+  ],
+  "openai/gpt-image-2.6-sunburst/text-to-image": [
+    { input: { quality: "medium", resolution: "1k", output_format: "png" }, usd: 0.05 },
+    { input: { quality: "max", resolution: "4k", output_format: "png" }, usd: 0.85 },
+    { input: { quality: "low", resolution: "2k", output_format: "gif" }, usd: 0.06 },
+    { input: { quality: "medium", resolution: "1k", output_format: "svg" }, usd: 0.07 },
+  ],
+  "openai/gpt-image-2.6-flare/edit": [
+    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.065 },
+    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.165 },
+    { input: { quality: "max", resolution: "4k", images: urls(1), output_format: "gif" }, usd: 0.865 },
+  ],
+  "openai/gpt-image-2.6-flare/text-to-image": [
+    { input: { quality: "medium", resolution: "1k", output_format: "png" }, usd: 0.05 },
+    { input: { quality: "max", resolution: "4k", output_format: "png" }, usd: 0.85 },
+    { input: { quality: "low", resolution: "2k", output_format: "gif" }, usd: 0.06 },
+    { input: { quality: "medium", resolution: "1k", output_format: "svg" }, usd: 0.07 },
+  ],
   "openai/gpt-image-2.5-sunburst/edit": [
     { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.039 },
     { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.195 },

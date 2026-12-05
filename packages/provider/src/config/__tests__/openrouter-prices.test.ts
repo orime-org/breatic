@@ -58,6 +58,16 @@ const line = (billable: string, variant?: string) => (fact: PriceFact): number =
  * @returns Its price.
  */
 const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_skus![sku]);
+
+/**
+ * A GPT Image 2.6 run on OpenRouter: OpenAI's own price for the image (as WaveSpeed lists it before its discount, since
+ * OpenAI states its tokens per image only in a calculator), held to OpenRouter's output-image token price against
+ * OpenAI's $30 a million, so a change of OpenRouter's rate fails here.
+ * @param usd - OpenAI's price of the run at $30 a million output tokens.
+ * @returns The run's price under OpenRouter's stated rate.
+ */
+const gptImage = (usd: number) => (fact: PriceFact): number => (usd * line("output_image")(fact)) / 0.00003;
+
 const urls = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${i}`);
 
 const nanoBanana2: readonly PriceCase[] = Object.entries(FLASH_IMAGE_TOKENS).map(([resolution, tokens]) => ({ input: { resolution }, usd: (f) => tokens * line("output_image")(f) }));
@@ -132,6 +142,22 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "1080p", duration: 20 }, usd: (f) => (20 * sku("cents_per_second_output_1080p")(f)) / 100 },
   ],
   "elevenlabs-v3": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
+  "gpt-image-2.6-sunburst-text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: gptImage(0.05) },
+    { input: { quality: "max", resolution: "1k" }, usd: gptImage(0.25) },
+  ],
+  "gpt-image-2.6-sunburst-edit": [
+    { input: { quality: "medium", resolution: "1k", input_references: ["a"] }, usd: gptImage(0.065) },
+    { input: { quality: "high", resolution: "1k", input_references: ["a", "b", "c"] }, usd: gptImage(0.105) },
+  ],
+  "gpt-image-2.6-flare-text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: gptImage(0.05) },
+    { input: { quality: "max", resolution: "1k" }, usd: gptImage(0.25) },
+  ],
+  "gpt-image-2.6-flare-edit": [
+    { input: { quality: "medium", resolution: "1k", input_references: ["a"] }, usd: gptImage(0.065) },
+    { input: { quality: "high", resolution: "1k", input_references: ["a", "b", "c"] }, usd: gptImage(0.105) },
+  ],
   "seedream-v5.5-text-to-image": seedream(0),
   "seedream-v5.5-edit": seedream(2),
   "seedance-2.5-text-to-video": [

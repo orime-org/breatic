@@ -18,6 +18,8 @@ import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 /** What each upstream takes in its image list, from its WaveSpeed contract. */
 const UPSTREAM_TOTAL: Readonly<Record<string, number>> = {
   "gpt-image-2.5-sunburst-edit": 16,
+  "gpt-image-2.6-sunburst-edit": 16,
+  "gpt-image-2.6-flare-edit": 16,
   "nano-banana-pro-edit-ultra": 14,
   "muse-image-edit": 10,
   "seedream-v5.5-edit": 10,

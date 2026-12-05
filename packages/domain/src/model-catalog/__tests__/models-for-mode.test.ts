@@ -236,15 +236,18 @@ describe("facts the catalog carries that change what to propose", () => {
 
   it("says when the panel draws no control for a parameter", () => {
     // `output_format` is pinned on several image models and no panel offers
-    // it: the run takes the default, and a user told to set it has nothing
-    // to set.
+    // it there: the run takes the default, and a user told to set it has
+    // nothing to set. GPT Image 2.6 offers it (GIF output), so it stays
+    // unmarked on those.
     const answer = modelsForMode("image", "i2i");
     if (!answer.available) throw new Error("i2i has models");
-    const formats = answer.models
-      .flatMap((model) => Object.entries(model.params))
-      .filter(([name]) => name === "output_format");
-    expect(formats.length, "some i2i model declares output_format").toBeGreaterThan(0);
-    for (const [, spec] of formats) expect(spec.noControl).toBe(true);
+    const formats = answer.models.flatMap((model) =>
+      Object.entries(model.params).filter(([name]) => name === "output_format").map(([, spec]) => ({ model: model.name, spec })),
+    );
+    const pinned = formats.filter(({ model }) => !model.startsWith("gpt-image-2.6-"));
+    expect(pinned.length, "some i2i model pins output_format").toBeGreaterThan(0);
+    for (const { spec } of pinned) expect(spec.noControl).toBe(true);
+    for (const { spec } of formats.filter(({ model }) => model.startsWith("gpt-image-2.6-"))) expect(spec.noControl).not.toBe(true);
   });
 
   it("leaves a parameter the panel does draw unmarked", () => {

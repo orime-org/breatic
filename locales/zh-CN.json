@@ -906,7 +906,12 @@
         "texture_seed": "贴图种子",
         "texture_alignment": "贴图对齐",
         "orientation": "朝向",
-        "enable_image_autofix": "图片自动修正"
+        "enable_image_autofix": "图片自动修正",
+        "output_format": "格式",
+        "complexity": "构图规划",
+        "background": "背景",
+        "frame_count": "帧数",
+        "frame_duration_ms": "每帧时长（毫秒）"
       },
       "paramField": {
         "speaker": "名字",

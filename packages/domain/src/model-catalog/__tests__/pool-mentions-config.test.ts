@@ -41,6 +41,8 @@ const MENTIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ["video", "seedance-2.5-flash-text-to-video", "videos", "@video{n}"],
   ["video", "seedance-2.5-flash-text-to-video", "audios", "@audio{n}"],
   ["image", "gpt-image-2.5-sunburst-edit", "images", "image {n}"],
+  ["image", "gpt-image-2.6-sunburst-edit", "images", "image {n}"],
+  ["image", "gpt-image-2.6-flare-edit", "images", "image {n}"],
   ["image", "muse-image-edit", "images", "image {n}"],
   ["image", "nano-banana-pro-edit-ultra", "images", "image {n}"],
   ["image", "qwen-image-edit-multiple-angles", "images", "image {n}"],
