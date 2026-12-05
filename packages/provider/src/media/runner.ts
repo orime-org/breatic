@@ -31,9 +31,13 @@ export interface MediaTicket {
 export type StepKind = "generate" | "upload_reference" | "upload_melody" | "vocal" | "voice" | "speak" | "rig";
 
 /** One output of a finished run. */
-export type MediaOutput =
+export type MediaOutput = (
   | { kind: "url"; url: string; contentType?: string }
-  | { kind: "bytes"; bytes: Uint8Array; contentType: string };
+  | { kind: "bytes"; bytes: Uint8Array; contentType: string }
+) & {
+  /** What the output is, when the upstream named it (an OpenRouter separated track's type, such as `speaker`). */
+  label?: string;
+};
 
 /** One cached clone, as the caller stores it. */
 export interface MediaClone extends HeldClone {
@@ -241,6 +245,16 @@ function mediaOutputOf(url: string): MediaOutput {
     // Each %XX is one byte, read as Latin-1 so no byte is turned into UTF-8; a stray "%" stays as it is.
     : Buffer.from(data.replace(/%([0-9a-fA-F]{2})/g, (_escape, hex: string) => String.fromCharCode(Number.parseInt(hex, 16))), "latin1"));
   return { kind: "bytes", bytes, contentType: type === "" ? "text/plain" : type };
+}
+
+/**
+ * An output with the label its upstream named, when it named one.
+ * @param output - The output.
+ * @param label - Its label, if any.
+ * @returns The output.
+ */
+function labelled(output: MediaOutput, label: string | undefined): MediaOutput {
+  return label === undefined ? output : { ...output, label };
 }
 
 /**
@@ -464,15 +478,17 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param ticket - The ticket.
    * @returns Ids by param, the voice, the output urls and the cached ids used.
    */
-  const carried = (ticket: Ticket): { ids: Record<string, string>; voiceId?: string; urls?: string[]; cached: { kind: string; id: string }[] } => {
+  const carried = (ticket: Ticket): { ids: Record<string, string>; voiceId?: string; urls?: string[]; labels?: string[]; cached: { kind: string; id: string }[] } => {
     const out: ReturnType<typeof carried> = { ids: {}, cached: [] };
     for (const step of ticket.steps) {
       const o = step.output;
       if (step.status !== "done" || o === undefined) continue;
       if (typeof o.param === "string" && typeof o.id === "string") out.ids[o.param] = o.id;
       if (typeof o.voiceId === "string") out.voiceId = o.voiceId;
-      if (Array.isArray(o.urls)) out.urls = o.urls;
-      else if (typeof o.url === "string") out.urls = [o.url];
+      if (Array.isArray(o.urls) || typeof o.url === "string") {
+        out.urls = Array.isArray(o.urls) ? o.urls : [o.url!];
+        out.labels = Array.isArray(o.labels) ? o.labels : undefined;
+      }
       if (o.cached === true) out.cached.push({ kind: step.kind, id: (o.id ?? o.voiceId)! });
     }
     return out;
@@ -565,13 +581,13 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @returns The output.
    * @throws {Error} When the outputs lack what the step makes.
    */
-  const outputOf = (ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined): StepOutput => {
+  const outputOf = (ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined, labels?: string[]): StepOutput => {
     const billedAs = prediction === undefined ? {} : { prediction };
     if (step.kind === "generate") {
       // A WaveSpeed answer of objects names the file at the binding's output_field in each output.
       const field = bindingOf(ticket).output_field;
       const read = field !== undefined && outputs.every((o) => typeof o === "object" && o !== null) ? outputs.map((o) => outputField([o], field)) : outputs;
-      return { urls: outputUrls(read), ...billedAs };
+      return { urls: outputUrls(read), ...(labels === undefined ? {} : { labels }), ...billedAs };
     }
     return { ...codecOf(ticket, step.kind).output(outputs, contextOf(ticket, step)), ...billedAs };
   };
@@ -707,7 +723,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     // the worker charges a run by its delivered steps.
     for (const step of passedOver) await bill(step, passedOverCosts);
     return {
-      state: "done", outputs: done.urls.map(mediaOutputOf), costs, passedOverCosts, servedBy: ticket.upstream,
+      state: "done", outputs: done.urls.map((url, i) => labelled(mediaOutputOf(url), done.labels?.[i])), costs, passedOverCosts, servedBy: ticket.upstream,
       ...(notice === undefined ? {} : { notice }), ...common({ ...extra, warnings }),
     };
   };
@@ -991,7 +1007,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
           : { ...ticket, accepted: true, steps: taken };
         let output: StepOutput;
         try {
-          output = outputOf(ticket, at.step, answer.outputs, answer.predictionId);
+          output = outputOf(ticket, at.step, answer.outputs, answer.predictionId, answer.labels);
         } catch (error) {
           return endStep(accepted, at.index, bounds, error as Error);
         }

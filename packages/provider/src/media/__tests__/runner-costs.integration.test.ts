@@ -1162,7 +1162,7 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
   });
 });
 
-describe("a run's billed answers on OpenRouter's synchronous image API reach the caller once, however it ends (critical path)", () => {
+describe("a run's billed answers on OpenRouter's synchronous image and speech APIs reach the caller once, however it ends (critical path)", () => {
   /** What OpenRouter (on fake a) answers a call: each billed answer names a generation `gen-n` or, read off, none. */
   const OR_CALLS = ["statedCost", "unstatedCost", "noOutput", "unreadableNamed", "unreadableAnonymous", "cutNamed", "overLimitNamed", "overLimitAnonymous", "balance", "keySpent", "noModel", "busy", "moderation"] as const;
   /** What its `GET /generation` answers. */
@@ -1191,6 +1191,13 @@ describe("a run's billed answers on OpenRouter's synchronous image API reach the
               { upstream: "ws", weight: 2, model_id: "ws/image", prompt_field: "prompt", pricing: { ...pricing, base_price: 1_000_000 } },
             ],
           },
+          // Speech asked for separate tracks answers a list of tracks and states no cost (inner#2082).
+          tracks: {
+            upstreams: [
+              { upstream: "openrouter", weight: 1, model_id: "bytedance-seed/seed-audio-1-5", api: "speech", prompt_field: "input", fixed: { separate_tracks: true }, pricing: { ...pricing, base_price: 100_000 } },
+              { upstream: "ws", weight: 2, model_id: "ws/audio", prompt_field: "prompt", pricing: { ...pricing, base_price: 1_000_000 } },
+            ],
+          },
         },
       },
     };
@@ -1209,6 +1216,7 @@ describe("a run's billed answers on OpenRouter's synchronous image API reach the
 
   it("property: whatever the call, its generation lookups and the next upstream answer", async () => {
     const scripts = fc.record({
+      api: fc.constantFrom("image", "tracks"),
       calls: fc.array(fc.constantFrom(...OR_CALLS), { maxLength: 5 }),
       generations: fc.array(fc.constantFrom(...OR_GENERATIONS), { maxLength: 3 }),
       wsSubmits: fc.array(fc.constantFrom(...WS_SUBMITS), { maxLength: 4 }),
@@ -1240,11 +1248,16 @@ describe("a run's billed answers on OpenRouter's synchronous image API reach the
             if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
             return { status: 200, body: { data: { id, total_cost: next === "settled" ? usdOf(id) : null } } };
           }
-          if (method !== "POST" || path !== "/api/v1/images") return undefined;
+          if (method !== "POST" || path !== (s.api === "image" ? "/api/v1/images" : "/api/v1/audio/speech")) return undefined;
           const next = s.calls[at.calls++] ?? "statedCost";
-          const url = { url: "https://storage.example/i.png", media_type: "image/png" };
           if (next === "statedCost" || next === "unstatedCost" || next === "noOutput") {
             const id = bill("gen-");
+            if (s.api === "tracks") {
+              // A speech answer states no cost, so a stated and an unstated one are the same tracks.
+              const track = { type: "speaker", url: "https://storage.example/s.mp3", media_type: "audio/mpeg" };
+              return { status: 200, headers: { "x-generation-id": id }, body: { tracks: next === "noOutput" ? [] : [track] } };
+            }
+            const url = { url: "https://storage.example/i.png", media_type: "image/png" };
             const usage = next === "unstatedCost" ? {} : { usage: { cost: usdOf(id) } };
             return { status: 200, headers: { "x-generation-id": id }, body: { created: 1, data: [next === "noOutput" ? {} : url], ...usage } };
           }
@@ -1280,7 +1293,7 @@ describe("a run's billed answers on OpenRouter's synchronous image API reach the
         const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
         const held = s.onAccount ? { keys: accountKeys({ openrouter: "acct-or" }) } : {};
         const reached: Cost[] = [];
-        let answer: MediaAnswer = await r.plan("image", image, DEFAULT, { ...options, ...held });
+        let answer: MediaAnswer = await r.plan(s.api, image, DEFAULT, { ...options, ...held });
         let givenUp = false;
         for (let turn = 0; turn < 12 && (answer.state === "send" || answer.state === "running"); turn++) {
           const ticket = stored((answer as { ticket: MediaTicket }).ticket);
