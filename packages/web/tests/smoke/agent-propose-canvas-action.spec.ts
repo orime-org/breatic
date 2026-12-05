@@ -157,7 +157,7 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   await page.mouse.move(edgeX + 400, midY, { steps: 8 });
   await page.mouse.up();
   const geometry = await card.evaluate((el) => {
-    const button = (el.querySelector('[data-testid="proposal-place"]') as HTMLElement).parentElement as HTMLElement;
+    const button = el.querySelector('[data-testid="proposal-actions"]') as HTMLElement;
     const style = getComputedStyle(el);
     const box = el.getBoundingClientRect();
     const inner = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
@@ -177,7 +177,7 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   // Back at the narrowest column the cap is the card's own width, so the
   // button row fills it.
   const narrow = await card.evaluate((el) => {
-    const button = (el.querySelector('[data-testid="proposal-place"]') as HTMLElement).parentElement as HTMLElement;
+    const button = el.querySelector('[data-testid="proposal-actions"]') as HTMLElement;
     const style = getComputedStyle(el);
     const inner = el.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
       - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);

@@ -351,8 +351,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       {guides.map((node, i) => (
         <WrittenWords key={`guide-${String(i)}`} node={node} />
       ))}
-      <ProposalActions>
-        {total !== null ? <span data-testid='proposal-total' className='self-center whitespace-nowrap text-xs text-muted-foreground'>{total}</span> : null}
+      <ProposalActions lead={total === null ? null : <span data-testid='proposal-total' className='whitespace-nowrap text-xs text-muted-foreground'>{total}</span>}>
         {withMenu('place', t('chat.proposal.place'))}
         {withMenu('run', t('chat.proposal.run'))}
       </ProposalActions>

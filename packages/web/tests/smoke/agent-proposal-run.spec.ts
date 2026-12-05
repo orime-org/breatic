@@ -239,6 +239,27 @@ test('counts a double click on a canvas row as one press, for Place and for Run'
   expect(posts).toHaveLength(1);
 });
 
+test('keeps a long Run total and both buttons inside the card at the narrowest Agent column', async () => {
+  // A total that may cost more and runs to four digits is the longest the card writes (inner#2193).
+  const card = await proposalCard(page, { ...CHAIN, prices: [{ index: 0, estimate: { credits: 1234, bound: 'at_least' } }, { index: 1 }] });
+  await expect(card.getByTestId('proposal-total')).toBeVisible();
+  expect(await page.getByTestId('agent-column').boundingBox().then((b) => b?.width)).toBeCloseTo(320, 0);
+  const inside = await card.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    const left = box.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+    const right = box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+    return ['proposal-total', 'proposal-place', 'proposal-run'].map((id) => {
+      const b = (el.querySelector(`[data-testid="${id}"]`) as HTMLElement).getBoundingClientRect();
+      return { id, left: Math.round(b.left - left), right: Math.round(right - b.right) };
+    });
+  });
+  for (const one of inside) {
+    expect(one.left, `${one.id} starts inside the card`).toBeGreaterThanOrEqual(0);
+    expect(one.right, `${one.id} ends inside the card`).toBeGreaterThanOrEqual(0);
+  }
+});
+
 test('Run with a first step refused ends it with its reason, and the step after it as not run', async () => {
   const canvas = await createSpace(page, 'canvas', `run-refused-${String(Date.now())}`);
   created.push(canvas);
