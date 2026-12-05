@@ -37,7 +37,7 @@ describe('the retired model table', () => {
     ['kling-v3.0-4k-text-to-video', 'kling-v4.0-text-to-video'],
     ['kling-video-o3-4k-image-to-video', 'kling-v4.0-image-to-video'],
     ['kling-v3-pro-motion', 'seedance-2.5-flash-motion-control'],
-    ['recraft-v4.1-pro-text-to-vector', 'recraft-v4-style-text-to-image'],
+    ['recraft-v4.1-pro-text-to-vector', 'gpt-image-2.6-sunburst-text-to-image'],
   ])('reads %s as %s', (retired, replacement) => {
     expect(currentModelName(retired)).toBe(replacement);
   });
@@ -51,6 +51,17 @@ describe('the retired model table', () => {
       expect(catalog.has(replacement), replacement).toBe(true);
       expect(catalog.has(retired), retired).toBe(false);
     }
+  });
+
+  // inner#2082: an old vector node held a prompt and one of five ratios and nothing else, so its replacement must
+  // draw from a prompt alone and offer all five.
+  it('reads an old vector node as a model that draws from its prompt alone in any of its five ratios', () => {
+    const file = resolve(import.meta.dirname, '../../../../../config/models/image/models.yaml');
+    const models = (parse(readFileSync(file, 'utf-8')) as { models: Array<{ name: string; params?: Record<string, { values?: unknown[]; fill?: string; default?: unknown }> }> }).models;
+    const replacement = models.find((model) => model.name === currentModelName('recraft-v4.1-pro-text-to-vector'));
+    expect(replacement?.params?.aspect_ratio?.values).toEqual(expect.arrayContaining(['1:1', '16:9', '9:16', '4:3', '3:4']));
+    const canvasInputs = Object.entries(replacement?.params ?? {}).filter(([, spec]) => spec.fill === 'canvas').map(([key]) => key);
+    expect(canvasInputs).toEqual([]);
   });
 
   it('never names a retired model as a replacement', () => {

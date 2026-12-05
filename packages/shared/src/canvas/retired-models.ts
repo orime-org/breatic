@@ -17,7 +17,7 @@ export const RETIRED_MODELS: Readonly<Record<string, string>> = {
   "kling-v3.0-4k-text-to-video": "kling-v4.0-text-to-video",
   "kling-video-o3-4k-image-to-video": "kling-v4.0-image-to-video",
   "kling-v3-pro-motion": "seedance-2.5-flash-motion-control",
-  "recraft-v4.1-pro-text-to-vector": "recraft-v4-style-text-to-image",
+  "recraft-v4.1-pro-text-to-vector": "gpt-image-2.6-sunburst-text-to-image",
 };
 
 /** The fields of a canvas node's data that name a model. */
