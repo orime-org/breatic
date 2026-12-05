@@ -78,19 +78,29 @@ function renderColumn(): ReturnType<typeof render> {
 }
 
 /**
- * Answer the open call with a list and the one that is current.
- * @param given - The list as the server would give it; each row gets the
- *   default Agent profile a row carries since inner#2250 unless it says otherwise.
+ * A conversation row as the server sends one: the default Agent profile every
+ * row carries since inner#2250, overridden by what is given.
+ * @param given - The fields this row sets.
+ * @param sortOrder - Its place in the rail.
+ * @returns The row.
  */
-function opensWith(given: Array<{ id: string; title: string | null }>): void {
-  const conversations = given.map((c, i) => ({
+function agentRow(given: { id: string; title: string | null; role?: unknown }, sortOrder = 0): Record<string, unknown> {
+  return {
     avatar: { kind: 'default' },
     role: { template: 'general', prompt: 'Make two or three takes.' },
     uploadingAvatar: false,
     avatarColor: 'violet',
-    sortOrder: i,
-    ...c,
-  }));
+    sortOrder,
+    ...given,
+  };
+}
+
+/**
+ * Answer the open call with a list and the one that is current.
+ * @param given - The list as the server would give it, each row filled out by `agentRow`.
+ */
+function opensWith(given: Array<{ id: string; title: string | null }>): void {
+  const conversations = given.map((c, i) => agentRow(c, i));
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations,
     current: {
@@ -213,7 +223,7 @@ describe('when they can', () => {
     // 这个名,那也是一次命名 —— 拿屏幕上的字去比对,这次命名就被丢掉了,而
     // 屏幕上什么都不会变,用户看不出自己刚才做的事没算数。
     opensWith([{ id: 'c-1', title: null }]);
-    vi.mocked(chatApi.updateConversation).mockResolvedValue({ id: 'c-1', title: t('chat.agent.untitled') } as never);
+    vi.mocked(chatApi.updateConversation).mockResolvedValue(agentRow({ id: 'c-1', title: t('chat.agent.untitled') }) as never);
     const user = userEvent.setup();
     renderColumn();
     await waitFor(() => expect(screen.getByTestId('agent-col-header')).toBeInTheDocument());
@@ -509,10 +519,9 @@ describe('the role tag in the header (inner#2250)', () => {
   it('saves the edited copy of this Agent and closes', async () => {
     const user = userEvent.setup();
     opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it.' } } as never]);
-    vi.mocked(chatApi.updateConversation).mockResolvedValue({
-      id: 'c-1', title: 'Ann', avatar: { kind: 'default' }, role: { template: 'director', prompt: 'Direct it. Keep it short.' },
-      uploadingAvatar: false, avatarColor: 'violet', sortOrder: 0,
-    } as never);
+    vi.mocked(chatApi.updateConversation).mockResolvedValue(
+      agentRow({ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it. Keep it short.' } }) as never,
+    );
     renderColumn();
     const editor = await openRoleEditor(user);
 
@@ -548,10 +557,9 @@ describe('the role tag in the header (inner#2250)', () => {
   it('switches the copy to another template in the editor and saves both together', async () => {
     const user = userEvent.setup();
     opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'general', prompt: 'Be brief.' } } as never]);
-    vi.mocked(chatApi.updateConversation).mockResolvedValue({
-      id: 'c-1', title: 'Ann', avatar: { kind: 'default' }, role: { template: 'screenwriter', prompt: englishTemplate('screenwriter') },
-      uploadingAvatar: false, avatarColor: 'violet', sortOrder: 0,
-    } as never);
+    vi.mocked(chatApi.updateConversation).mockResolvedValue(
+      agentRow({ id: 'c-1', title: 'Ann', role: { template: 'screenwriter', prompt: englishTemplate('screenwriter') } }) as never,
+    );
     renderColumn();
     const editor = await openRoleEditor(user);
 
