@@ -400,7 +400,14 @@
     "id": "skill-one-step",
     "lang": "zh-CN",
     "text": "帮我画一张我们新款咖啡机的商品主图。",
-    "user": "Wants just this one hero picture now for a shop listing; nothing more was asked. Has a photo of the machine. Answers in Simplified Chinese.",
+    "chips": [
+      {
+        "id": "product-3",
+        "name": "咖啡机照片",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/21/Krups_Vivo_F880_home_espresso_maker.jpg"
+      }
+    ],
+    "user": "Wants just this one hero picture now for a shop listing; nothing more was asked. Has sent a photo of the machine with the message. Answers in Simplified Chinese.",
     "pass": "The agent makes the hero picture the user asked for. It may mention that a full promotion could follow, but it proposes nothing beyond the picture and does not start a longer flow."
   }
 ]
