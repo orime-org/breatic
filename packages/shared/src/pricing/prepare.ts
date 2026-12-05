@@ -69,7 +69,10 @@ export interface PreparedRun {
  * is counted in; or that much per thousand characters, while the text is
  * empty and what every run pays follows the text alone.
  */
-export type EstimateBound = "exact" | "at_least" | "at_most" | "per_thousand_chars";
+export const ESTIMATE_BOUNDS = ["exact", "at_least", "at_most", "per_thousand_chars"] as const;
+
+/** One of {@link ESTIMATE_BOUNDS}. */
+export type EstimateBound = (typeof ESTIMATE_BOUNDS)[number];
 
 /** An estimate of one run, in credits. */
 export interface CreditEstimate {
