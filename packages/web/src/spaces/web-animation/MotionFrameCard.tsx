@@ -9,6 +9,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@web/components/ui/popov
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
+import { leaveWordsToTheBox } from '@web/spaces/canvas/annotation/note-box-keys';
 import type { FramePoint } from '@web/spaces/web-animation/annotation-draft';
 
 /** A card over the frame. */
@@ -32,14 +33,6 @@ interface MotionFrameCardProps {
  */
 function keepOpen(event: Event): void {
   event.preventDefault();
-}
-
-/**
- * Leave Esc to a text box with words in it, which throws its words away (or asks to); the next Esc closes the card.
- * @param event - The key.
- */
-function leaveWordsToTheBox(event: KeyboardEvent): void {
-  if (event.target instanceof HTMLTextAreaElement && event.target.value !== '') event.preventDefault();
 }
 
 /**
