@@ -26,7 +26,7 @@ export interface RunStepJob {
 export async function takeRunStepJob(taskId: string): Promise<{ outcome: string }> {
   const taken = await runStepService.takeRunStep(taskId);
   logger.info({ taskId, outcome: taken.outcome }, "run_step_taken");
-  logLines(taken.failures ?? [], { taskId });
+  logLines(taken.failures, { taskId });
   if (taken.refusal !== undefined) logLines(await reportRefusal(taken.refusal, "generate"), { taskId });
   return { outcome: taken.outcome };
 }

@@ -111,7 +111,7 @@ export async function startRun(input: { userId: string; accessVersion: number; r
     const taskId = taskOf.get(step.node_id) as string;
     // Only this run admits a step that waits on nothing, so a failure here is this run's to end.
     const admitted = await admitGenerationRun({ taskId, released: false }).catch((err: unknown) => refusedAfterError(taskId, err));
-    failures.push(...(admitted.failures ?? []));
+    failures.push(...admitted.failures);
     if (admitted.outcome === "refused") {
       refused.push({ taskId, refusal: admitted.refusal });
       failures.push(...await releaseAfterEnd(taskId));
@@ -218,7 +218,7 @@ function fill(params: Record<string, unknown>, results: ReadonlyMap<string, stri
  * What taking a released step came to; `failures` holds what did not go out, for the caller to log, and `refusal` why
  * its admission refused it, for the caller to log and, for full storage, to tell that Studio's admin.
  */
-export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failures?: LogLine[]; refusal?: AdmissionRefusal };
+export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failures: LogLine[]; refusal?: AdmissionRefusal };
 
 /**
  * Take a released step: nothing when it was admitted or ended already, or still has an upstream step running;
@@ -230,9 +230,9 @@ export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failure
  */
 export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
   const step = await taskRepo.readRunStep(taskId);
-  if (step === null || step.task.status !== "pending" || step.waitsOn.length === 0) return { outcome: "nothing" };
+  if (step === null || step.task.status !== "pending" || step.waitsOn.length === 0) return { outcome: "nothing", failures: [] };
   const ends = await nodeTaskRepo.upstreamEnds(step.waitsOn);
-  if (!allEnded(step.waitsOn, ends)) return { outcome: "nothing" };
+  if (!allEnded(step.waitsOn, ends)) return { outcome: "nothing", failures: [] };
   const results = new Map(ends.flatMap((end) => (end.status === "done" && end.content !== null && end.nodeId !== null ? [[end.nodeId, end.content] as const] : [])));
   const filled = ends.every((end) => end.status === "done") ? fill(step.task.params, results) : null;
   if (filled === null) {
@@ -242,7 +242,7 @@ export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
   }
   const admitted = await admitGenerationRun({ taskId, params: filled, released: true });
   const outcome = admitted.outcome === "admitted" ? "admitted" : admitted.outcome === "refused" ? "failed" : "nothing";
-  const result = await taken(taskId, outcome, admitted.failures ?? []);
+  const result = await taken(taskId, outcome, admitted.failures);
   return admitted.outcome === "refused" ? { ...result, refusal: admitted.refusal } : result;
 }
 
@@ -256,5 +256,5 @@ export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
  */
 async function taken(taskId: string, outcome: TakenRunStep["outcome"], failures: LogLine[]): Promise<TakenRunStep> {
   const all = outcome === "failed" ? [...failures, ...await releaseAfterEnd(taskId)] : failures;
-  return all.length === 0 ? { outcome } : { outcome, failures: all };
+  return { outcome, failures: all };
 }

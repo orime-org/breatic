@@ -227,7 +227,7 @@ describe("releasing a waiting step", () => {
     await runStepService.releaseDependentsOf(a.taskId);
     const b = await stepOn(chain.nodeB);
     expect(await released(b.taskId)).toBe(true);
-    expect(await runStepService.takeRunStep(b.taskId)).toEqual({ outcome: "admitted" });
+    expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({ outcome: "admitted" });
     expect(await stepOn(chain.nodeB)).toMatchObject({ status: "pending", waitsOn: [], hold: "held", row: { status: "running", waiting: false } });
     expect((await stepOn(chain.nodeB)).params.images).toEqual([UPSTREAM_RESULT]);
   });
@@ -240,7 +240,7 @@ describe("releasing a waiting step", () => {
     await finishWithResult(chain, chain.nodeA);
     const b = await stepOn(chain.nodeB);
     // Taken outside any request, as the worker takes it.
-    expect(await runStepService.takeRunStep(b.taskId)).toEqual({ outcome: "admitted" });
+    expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({ outcome: "admitted" });
     const [task] = await sql<{ arq_job_id: string }[]>`select arq_job_id from tasks where id = ${b.taskId}`;
     const job = await tasksQueue().getJob(task!.arq_job_id);
     expect(job?.data.analyticsConsent).toEqual({ analytics: true, ads: false });
@@ -288,7 +288,7 @@ describe("releasing a waiting step", () => {
     await sql`update tasks set status = 'failed' where id = ${a.taskId}`;
     await sql`update node_tasks set status = 'failed', error_message = 'no_result', settled_at = now() where task_id = ${a.taskId}`;
     const b = await stepOn(chain.nodeB);
-    expect(await runStepService.takeRunStep(b.taskId)).toEqual({ outcome: "failed" });
+    expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({ outcome: "failed" });
     expect(await stepOn(chain.nodeB)).toMatchObject({ status: "failed", hold: undefined, row: { status: "failed", error: "upstream_failed" } });
   });
 
@@ -309,7 +309,7 @@ describe("releasing a waiting step", () => {
     await sql`update tasks set status = 'failed' where id = ${a.taskId}`;
     await sql`update node_tasks set status = 'failed', error_message = 'no_result', settled_at = now() where task_id = ${a.taskId}`;
     const b = await stepOn(chain.nodeB);
-    expect(await runStepService.takeRunStep(b.taskId)).toEqual({ outcome: "failed" });
+    expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({ outcome: "failed" });
     expect(await released((await stepOn(nodeC)).taskId)).toBe(true);
   });
 

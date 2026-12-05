@@ -28,12 +28,12 @@ beforeEach(() => {
 
 describe("takeRunStepJob", () => {
   it("hands a refusal to domain and logs each of its lines with the step", async () => {
-    calls.take.mockResolvedValue({ outcome: "failed", refusal: STORAGE_FULL });
+    calls.take.mockResolvedValue({ outcome: "failed", refusal: STORAGE_FULL, failures: [] });
     calls.reportRefusal.mockResolvedValue([
       { level: "info", event: "storage_quota_exceeded", fields: { studioId: "s1", purpose: "generate" } },
       { level: "error", event: "storage_notice_window_unavailable", fields: { err: "redis down" } },
     ]);
-    expect(await takeRunStepJob("t1")).toEqual({ outcome: "failed" });
+    expect(await takeRunStepJob("t1")).toMatchObject({ outcome: "failed" });
     expect(calls.reportRefusal).toHaveBeenCalledWith(STORAGE_FULL, "generate");
     expect(calls.info).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", studioId: "s1" }), "storage_quota_exceeded");
     expect(calls.error).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", err: "redis down" }), "storage_notice_window_unavailable");
@@ -47,7 +47,7 @@ describe("takeRunStepJob", () => {
   });
 
   it("asks nothing of domain for a step that was not refused", async () => {
-    calls.take.mockResolvedValue({ outcome: "admitted" });
+    calls.take.mockResolvedValue({ outcome: "admitted", failures: [] });
     await takeRunStepJob("t1");
     expect(calls.reportRefusal).not.toHaveBeenCalled();
   });

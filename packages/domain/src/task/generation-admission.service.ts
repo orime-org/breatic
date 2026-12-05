@@ -79,11 +79,11 @@ const JOB_ID_NOT_RECORDED = "canvas_task_job_id_not_recorded";
 /** What admitting a run step came to. */
 export type AdmissionOutcome =
   /** Its credits are held and its job is queued. */
-  | { outcome: "admitted"; failures?: LogLine[] }
+  | { outcome: "admitted"; failures: LogLine[] }
   /** It ended on its node with the refusal's cause. */
-  | { outcome: "refused"; refusal: AdmissionRefusal; failures?: LogLine[] }
+  | { outcome: "refused"; refusal: AdmissionRefusal; failures: LogLine[] }
   /** It was admitted or ended before, or is not a step this admission takes. */
-  | { outcome: "nothing"; failures?: LogLine[] };
+  | { outcome: "nothing"; failures: LogLine[] };
 
 /** What admitting a request came to; `failures` holds what did not go out, for the caller to log. */
 export type RequestAdmission =
@@ -378,7 +378,7 @@ async function refused(taskId: string, refusal: AdmissionRefusal, failures: LogL
   // The task is failed already; this releases anything held and ends its node rows with the cause it stores.
   const ended = await failTask(taskId, encodeTaskFailure(refusal.reason, refusal.detail));
   const all = [...failures, ...failureLines(COUNTS_NOT_PUBLISHED, ended.publishFailures)];
-  return all.length === 0 ? { outcome: "refused", refusal } : { outcome: "refused", refusal, failures: all };
+  return { outcome: "refused", refusal, failures: all };
 }
 
 /**
@@ -409,7 +409,7 @@ export function refusedAfterError(taskId: string, err: unknown): Promise<Admissi
 export async function admitGenerationRun(input: { taskId: string; params?: Record<string, unknown>; released: boolean }): Promise<AdmissionOutcome> {
   const { taskId, released } = input;
   const step = await taskRepo.readRunStep(taskId);
-  if (step === null || !admissible(step.task, step.waitsOn, released)) return { outcome: "nothing" };
+  if (step === null || !admissible(step.task, step.waitsOn, released)) return { outcome: "nothing", failures: [] };
   const task = step.task;
   const projectId = task.projectId as string;
   // The route and the press's consent ride in the params until admission settles them (`startRun`).
@@ -451,7 +451,7 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
     await nodeTaskRepo.startWaiting(taskId, tx);
     return "admitted";
   });
-  if (decided === "nothing") return { outcome: "nothing" };
+  if (decided === "nothing") return { outcome: "nothing", failures: [] };
   if (decided !== "admitted") return refused(taskId, decided, []);
   const admitted = judged as Admitted;
   const failures: LogLine[] = [];
@@ -470,5 +470,5 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   }
   failures.push(...await recordJobId(taskId, jobId, JOB_ID_NOT_RECORDED));
   failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await publishPlaces(places)));
-  return failures.length === 0 ? { outcome: "admitted" } : { outcome: "admitted", failures };
+  return { outcome: "admitted", failures };
 }
