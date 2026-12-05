@@ -20,26 +20,18 @@ import { logger, withActorAdmission } from "@breatic/core";
 import {
   RowOpenFailed,
   failOpenedRows,
+  failureLines,
   openGenerationRows,
   settleUnqueuedRun as settleUnqueued,
   taskService,
   type OpenedTaskRow,
 } from "@breatic/domain";
 import { reserveForRun } from "@server/modules/credit/credit-precheck.service.js";
+import { logLines } from "@server/utils/log-lines.js";
 import { assertAccess } from "@server/modules/project/project.service.js";
 import type { NodeTaskAction, TaskFailureReason } from "@breatic/shared";
 
 export type { OpenedTaskRow } from "@breatic/domain";
-
-/**
- * Log what did not go out while a run's rows were opened or settled.
- * @param failures - What did not go out.
- * @param ctx - Who and where.
- * @param event - The log event.
- */
-function logFailures(failures: readonly unknown[], ctx: Record<string, unknown>, event: string): void {
-  for (const err of failures) logger.error({ err, ...ctx }, event);
-}
 
 /**
  * Open one running row per target node and publish each node's counts.
@@ -71,7 +63,7 @@ export async function openGenerationTasks(opts: {
 }): Promise<OpenedTaskRow[]> {
   try {
     const opened = await openGenerationRows(opts);
-    logFailures(opened.publishFailures, { taskId: opts.taskId, projectId: opts.projectId }, "node_task_counts_publish_failed");
+    logLines(failureLines("node_task_counts_publish_failed", opened.publishFailures), { taskId: opts.taskId, projectId: opts.projectId });
     return opened.rows;
   } catch (err) {
     if (err instanceof RowOpenFailed) logger.error({ err: err.cause, nodeId: err.nodeId, taskId: opts.taskId, projectId: opts.projectId }, "node_task_open_failed");
@@ -98,7 +90,7 @@ export async function failOpenedTasks(
   rows: readonly OpenedTaskRow[],
   reason: TaskFailureReason,
 ): Promise<void> {
-  logFailures(await failOpenedRows(projectId, spaceId, rows, reason), { projectId, spaceId }, "node_task_counts_publish_failed");
+  logLines(failureLines("node_task_counts_publish_failed", await failOpenedRows(projectId, spaceId, rows, reason)), { projectId, spaceId });
 }
 
 /**
@@ -221,8 +213,8 @@ export async function startRowedRun(opts: {
 }
 
 /**
- * Admit a generation up to its hold, the first steps a Canvas generation and a
- * 3D Space generation share (inner#1691 design 4.2 steps 1 to 5): the caller
+ * Admit a 3D Space generation up to its hold (inner#1691 design 4.2 steps 1 to
+ * 5; a canvas generation is admitted by domain's `admitGenerationRequest`): the caller
  * may edit the project, the submission passes the caller's checks, and the
  * estimate is held under the id its task row will carry, before that row
  * exists, so a refusal leaves nothing behind. From here until the job is
@@ -276,7 +268,7 @@ export async function settleUnqueuedRun(
   settleRow: () => Promise<void>,
   logTag: string,
 ): Promise<void> {
-  logFailures(await settleUnqueued(taskId, reason, settleRow), { taskId, projectId }, `${logTag}_run_settle_failed`);
+  logLines(failureLines(`${logTag}_run_settle_failed`, await settleUnqueued(taskId, reason, settleRow)), { taskId, projectId });
 }
 
 /**

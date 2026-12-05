@@ -699,13 +699,12 @@ async function domainWithDoubles(): Promise<Record<string, unknown>> {
     },
     ...(await import("../../../../domain/src/provider/media-run-keys.js")),
     ...(await import("../../../../domain/src/model-catalog/run-refusals.js")),
+    ...(await import("../../../../domain/src/log-line.js")),
     RowOpenFailed,
-    publishCountsKeepingFailures: publish,
     tasksQueue: () => {
       mockCreateQueue("tasks");
       return { add: mockQueueAdd };
     },
-    runStepJobId: (taskId: string) => `run-step-${taskId}`,
     admitGeneration: async (...args: unknown[]) => {
       const [userId, projectId, spaceId, taskType, mode, params, model, source, id, keys, accessVersion = 0] = args as [string, string | undefined, ...unknown[]];
       const { withActorAdmission, accountActivityRepo } = await core();
@@ -746,12 +745,11 @@ async function domainWithDoubles(): Promise<Record<string, unknown>> {
       }
       return failures;
     },
-    settleUnqueuedRun: async (taskId: string, reason: string, settleRows: () => Promise<unknown>) => {
+    settleUnqueuedRun: async (taskId: string, reason: string, settleRows: () => Promise<void>) => {
       const failures: unknown[] = [];
       for (const settle of [() => mocks.creditHoldService.releaseHold(taskId), () => mocks.taskService.markFailed(taskId, reason), settleRows]) {
         try {
-          const more = await settle();
-          if (Array.isArray(more)) failures.push(...(more as unknown[]));
+          await settle();
         } catch (err) {
           failures.push(err);
         }

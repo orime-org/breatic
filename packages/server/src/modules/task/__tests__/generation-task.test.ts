@@ -15,7 +15,9 @@ const reserveForRun = vi.fn(async (_projectId: string, _userId: string, _taskId:
 const loggerError = vi.fn();
 const openGenerationRows = vi.fn();
 
-vi.mock("@breatic/domain", () => {
+vi.mock("@breatic/domain", async () => {
+  // The real lines, so a failure is logged under the event the wrapper names.
+  const { failureLines } = await import("../../../../../domain/src/log-line.js");
   /** Domain's refusal of a row that could not be opened, as the wrapper tells it apart. */
   class RowOpenFailed extends Error {
     /**
@@ -27,7 +29,7 @@ vi.mock("@breatic/domain", () => {
       super("row");
     }
   }
-  return { RowOpenFailed, openGenerationRows, creditHoldService: { releaseHold } };
+  return { RowOpenFailed, failureLines, openGenerationRows, creditHoldService: { releaseHold } };
 });
 
 vi.mock("@server/modules/credit/credit-precheck.service.js", () => ({ reserveForRun }));
