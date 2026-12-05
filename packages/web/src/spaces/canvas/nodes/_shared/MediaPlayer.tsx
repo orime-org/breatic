@@ -156,6 +156,20 @@ function FrameCaptureMenu(props: { className: string; onPickFrame: (mode: FrameM
  */
 const BUTTON_SIZE = 'h-[var(--btn-inline)] w-[var(--btn-inline)]';
 
+/** Where a player stood when another took over its file, waiting to be handed to the next element bound for it. */
+type Handoff = { src: string } & MediaPlayerState;
+
+/**
+ * The place waiting to be handed over for this file, if any: one left for another file is never this player's.
+ * @param handoff - The place waiting, if any.
+ * @param src - The file the player now shows.
+ * @returns The place, or null.
+ * @throws {never} Never.
+ */
+function waitingFor(handoff: Handoff | null, src: string): Handoff | null {
+  return handoff?.src === src ? handoff : null;
+}
+
 /** Where the off-screen load of an original cover stands. */
 type CoverOutcome = 'loading' | 'loaded' | 'failed';
 
@@ -249,7 +263,7 @@ export function MediaPlayer({
   // The host the erase selection is drawn into over the canonical display (inner#2048).
   const overlayHost = React.useRef<HTMLDivElement>(null);
   // Where the opening player stood (full screen over a node) reaches the first presented element the same way.
-  const handoff = React.useRef<({ src: string } & MediaPlayerState) | null>(isVideo && start !== undefined ? { src, ...start } : null);
+  const handoff = React.useRef<Handoff | null>(isVideo && start !== undefined ? { src, ...start } : null);
   const previousElement = React.useRef<HTMLVideoElement | null>(null);
   const adapted = React.useRef<{ original: MediaSurfaceBinding; binding: MediaSurfaceBinding } | null>(null);
   const [notice, setNotice] = React.useState<{ key: string; value: MediaSurfaceSnapshot } | null>(null);
@@ -283,8 +297,8 @@ export function MediaPlayer({
       }
       binding = adapted.current.binding;
       // A publish over the original for display keeps where the user was, whether they were playing and the sound (§7.9 T).
-      const carried = handoff.current;
-      if (carried !== null && carried.src === src) {
+      const carried = waitingFor(handoff.current, src);
+      if (carried !== null) {
         handoff.current = null;
         original.element.volume = carried.volume;
         original.element.muted = carried.muted;
@@ -315,13 +329,16 @@ export function MediaPlayer({
     read: () => {
       const el = binding?.element ?? ref.current;
       if (el) return { time: el.currentTime, playing: !el.paused, muted: el.muted, volume: el.volume };
-      const pending = handoff.current?.src === src ? handoff.current : null;
+      const pending = waitingFor(handoff.current, src);
       return pending ? { time: pending.time, playing: pending.playing, muted: pending.muted, volume: pending.volume } : { time: 0, playing: false, muted: false, volume: 1 };
     },
     pause: () => {
       if (binding) binding.pause();
       else if (ref.current) ref.current.pause();
-      else if (handoff.current?.src === src) handoff.current = { ...handoff.current, playing: false };
+      else {
+        const pending = waitingFor(handoff.current, src);
+        if (pending) handoff.current = { ...pending, playing: false };
+      }
     },
     media: () => binding?.element ?? ref.current,
     apply: (state) => {
@@ -333,7 +350,10 @@ export function MediaPlayer({
       }
       const el = ref.current;
       if (el) writePlayerState(el, state);
-      else if (handoff.current?.src === src) handoff.current = { ...handoff.current, time: state.time, muted: state.muted, volume: state.volume };
+      else {
+        const pending = waitingFor(handoff.current, src);
+        if (pending) handoff.current = { ...pending, time: state.time, muted: state.muted, volume: state.volume };
+      }
     },
   }), [binding, src]);
   const unavailable = ownsVideo && binding === null;
