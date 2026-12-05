@@ -28,10 +28,11 @@ export function agentAvatarColorAbove(below: AgentAvatarColor | undefined): Agen
 
 /**
  * The role templates an Agent's role is copied from, in the order the dialog
- * shows them (inner#2250 design 5.4); their text, per interface language,
+ * shows them (inner#2250 design 5.4; `character`, the actor, inner#2322);
+ * their text, per interface language,
  * lives in `locales/agent-roles/<code>.json`.
  */
-export const AGENT_ROLE_TEMPLATE_KEYS = ["general", "screenwriter", "director", "art_director", "storyboard_artist"] as const;
+export const AGENT_ROLE_TEMPLATE_KEYS = ["general", "screenwriter", "director", "art_director", "storyboard_artist", "character"] as const;
 export type AgentRoleTemplateKey = (typeof AGENT_ROLE_TEMPLATE_KEYS)[number];
 
 /** How long an Agent's role text may be, by `.length`. */
