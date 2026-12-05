@@ -34,7 +34,6 @@ import type { Route } from "@breatic/provider";
 import {
   ConsentSnapshotSchema,
   ROLE_RANK,
-  canvasSpaceDocName,
   encodeTaskFailure,
   extractPromptText,
   t,
@@ -61,9 +60,9 @@ import { storageFullFor, storageFullError } from "@domain/asset/storage-full.js"
 import * as taskRepo from "@domain/task/task.repo.js";
 import * as taskService from "@domain/task/task.service.js";
 import * as nodeTaskRepo from "@domain/node-task/node-task.repo.js";
-import { failTask } from "@domain/task/running-slot.service.js";
+import { failTask, publishPlaces } from "@domain/task/running-slot.service.js";
 import { admitGeneration } from "@domain/task/admit-generation.js";
-import { failOpenedRows, openGenerationRows, publishCountsKeepingFailures, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
+import { failOpenedRows, openGenerationRows, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
 import { tasksQueue } from "@domain/task/tasks-queue.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
 import { failureLines, type LogLine } from "@domain/log-line.js";
@@ -476,16 +475,6 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
     return refusedAfterError(taskId, err);
   }
   await recordJobId(taskId, jobId, failures);
-  const unpublished: unknown[] = [];
-  for (const place of places) {
-    if (place.nodeId === null) continue;
-    try {
-      const counts = await nodeTaskRepo.countsFor(place.projectId, place.nodeId);
-      await publishCountsKeepingFailures(canvasSpaceDocName(place.projectId, place.spaceId), place.nodeId, counts, unpublished);
-    } catch (err) {
-      unpublished.push(err);
-    }
-  }
-  failures.push(...failureLines(COUNTS_NOT_PUBLISHED, unpublished));
+  failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await publishPlaces(places)));
   return failures.length === 0 ? { outcome: "admitted" } : { outcome: "admitted", failures };
 }
