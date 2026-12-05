@@ -117,6 +117,13 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     // The video's own bar is hidden, so the bottom of the picture takes a pin, and a pin at the top edge is drawn in
     // full above it; a note sent while playing is stored on the frame on screen, where sending stops.
     const write = page.getByTestId('doc-comment-media-annotation-input');
+    // Pressing into the box starts a note at once: playback stops and the time it takes shows, before any key.
+    await expect(chip).toBeHidden();
+    await page.getByTestId('media-annotation-play').click();
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(false);
+    await write.click();
+    await expect(chip).toBeVisible();
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
     await page.getByTestId('media-annotation-tool-pin').click();
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height - 8);
     await expect(page.getByTestId('media-annotation-draft-pin')).toBeVisible();
@@ -175,7 +182,11 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await expect(page.getByTestId('media-annotation-card')).toBeHidden();
     const cut = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'cut this' });
     const cutId = (await cut.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
-    await track.getByTestId(`media-annotation-mark-${cutId}`).click();
+    const tab = track.getByTestId(`media-annotation-mark-${cutId}`);
+    expect((await tab.locator('span').boundingBox())!.height).toBeGreaterThan(5);
+    await tab.hover();
+    await expect(page.getByTestId(`media-annotation-mark-tip-${cutId}`)).toContainText('cut this');
+    await tab.click();
     await expect(cut).toHaveAttribute('aria-current', 'true');
     await expect(page.getByTestId('media-annotation-card')).toBeVisible();
     await write.click();

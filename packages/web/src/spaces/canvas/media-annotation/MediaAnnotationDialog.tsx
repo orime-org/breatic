@@ -588,7 +588,7 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
             </Button>
           </TooltipTrigger>
           {/* The strip clips what overflows it, so the tooltip renders outside it. */}
-          <TooltipContent portal className='line-clamp-3 max-w-64'>
+          <TooltipContent portal data-testid={`media-annotation-mark-tip-${item.id}`} className='line-clamp-3 max-w-64'>
             <span className='tabular-nums'>{named}</span> {first === undefined ? '' : commentBodyText(first.body)}
           </TooltipContent>
         </Tooltip>,
