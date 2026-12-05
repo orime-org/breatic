@@ -214,6 +214,31 @@ test('makes a new canvas named Canvas and places on it', async () => {
   await expect.poll(async () => (await nodesOf(page, made)).filter((n) => n.type === 'image').length, { timeout: 20_000 }).toBe(2);
 });
 
+test('counts a double click on a canvas row as one press, for Place and for Run', async () => {
+  const placed = await createSpace(page, 'canvas', `run-double-place-${String(Date.now())}`);
+  created.push(placed);
+  const pair = await proposalCard(page, PAIR);
+  await pair.getByTestId('proposal-place').click();
+  await page.getByTestId(`proposal-canvas-${placed}`).dblclick();
+  // Freed only once every press it took has landed, so what is on the canvas then is all of it.
+  await expect(pair.getByTestId('proposal-place')).toBeEnabled({ timeout: 30_000 });
+  expect((await nodesOf(page, placed)).filter((n) => n.type === 'image')).toHaveLength(2);
+
+  const ran = await createSpace(page, 'canvas', `run-double-run-${String(Date.now())}`);
+  created.push(ran);
+  const posts: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/canvas/runs') posts.push(r.url());
+  });
+  // Its first step is refused before any model runs, so nothing is spent.
+  const chain = await proposalCard(page, REFUSED_CHAIN);
+  await chain.getByTestId('proposal-run').click();
+  await page.getByTestId(`proposal-canvas-${ran}`).dblclick();
+  await expect(chain.getByTestId('proposal-run')).toBeEnabled({ timeout: 30_000 });
+  expect((await nodesOf(page, ran)).filter((n) => n.type === 'image')).toHaveLength(2);
+  expect(posts).toHaveLength(1);
+});
+
 test('Run with a first step refused ends it with its reason, and the step after it as not run', async () => {
   const canvas = await createSpace(page, 'canvas', `run-refused-${String(Date.now())}`);
   created.push(canvas);

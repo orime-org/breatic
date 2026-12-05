@@ -158,6 +158,9 @@ export const ProposalCard = React.memo(function ProposalCard({
   // a warning (inner#1790), except while a refused document is rebuilt, which
   // said its own sentence once.
   const pick = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
+    // A picked menu stays clickable while it fades out; only a pick from the open menu is a press, so a double click
+    // on a row is one.
+    if (menu !== kind) return;
     setMenu(null);
     setBusy(kind);
     const target = canvas === 'new' ? null : canvas.spaceId;
@@ -193,7 +196,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       if (!opened) useCanvasStore.getState().dropProposalPlacement(placement);
     });
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request });
-  }, [proposal, requestProposalPlacement, run, t]);
+  }, [menu, proposal, requestProposalPlacement, run, t]);
 
   /**
    * The canvas menu one button opens.
