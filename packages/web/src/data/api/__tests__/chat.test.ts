@@ -15,13 +15,14 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const apiPost = vi.fn(async () => ({ conversations: [], current: null }));
+const apiPost = vi.fn(async (_url: string, _body?: unknown, _config?: unknown) => ({ conversations: [], current: null }));
+const apiPatch = vi.fn(async (_url: string, _body?: unknown) => ({}));
 const apiGet = vi.fn(async (_url: string, _config?: { params?: object; signal?: AbortSignal }) => ({
   conversations: [],
   hasMore: false,
 }));
 
-vi.mock('@web/data/api/request', () => ({ apiGet, apiPost }));
+vi.mock('@web/data/api/request', () => ({ apiGet, apiPost, apiPatch, runOnceRequest: (key: string) => ({ key }) }));
 
 const { chatApi } = await import('@web/data/api/chat');
 
@@ -72,13 +73,15 @@ describe('asking for a page of the conversation list', () => {
   });
 
   it('names both halves of the cursor the way the server reads them', async () => {
-    await chatApi.listConversations('p-1', { updatedAt: '2026-08-18T00:00:00Z', id: 'c-9' });
+    // The list is in the user's own order since inner#2250; a new Agent goes
+    // above the top one, so the order can be below zero.
+    await chatApi.listConversations('p-1', { sortOrder: -3, id: 'c-9' });
 
     expect(apiGet).toHaveBeenCalledWith('/chat/conversations', {
       params: {
         project_id: 'p-1',
-        before_updated_at: '2026-08-18T00:00:00Z',
-        before_id: 'c-9',
+        after_sort_order: -3,
+        after_id: 'c-9',
       },
       signal: undefined,
     });
@@ -105,23 +108,55 @@ describe('asking for a page of the conversation list', () => {
   });
 });
 
-describe('asking which conversations are running (#1394)', () => {
+describe('asking what each Agent is doing (#1394, inner#2250)', () => {
   beforeEach(() => {
     apiGet.mockClear();
   });
 
-  it('names the project the way the server reads it and hands back both lists', async () => {
-    // `apiGet` hands back the envelope's `data`, so the lists sit one level in.
-    apiGet.mockImplementationOnce(
-      async () => ({ conversation_ids: ['c-1', 'c-2'], awaiting_conversation_ids: ['c-3'] }) as unknown as { conversations: never[]; hasMore: boolean },
-    );
+  it('names the project the way the server reads it and hands back the three groups', async () => {
+    const groups = { running_ids: ['c-1'], awaiting_ids: ['c-2'], unread_ids: ['c-3'], awaiting_read_ids: [] };
+    apiGet.mockImplementationOnce(async () => groups as unknown as { conversations: never[]; hasMore: boolean });
 
-    const answer = await chatApi.running('p-1');
+    const answer = await chatApi.agentStatus('p-1');
 
     expect(apiGet).toHaveBeenCalledWith(
-      '/chat/running',
+      '/chat/agent-status',
       expect.objectContaining({ params: { project_id: 'p-1' } }),
     );
-    expect(answer).toEqual({ conversation_ids: ['c-1', 'c-2'], awaiting_conversation_ids: ['c-3'] });
+    expect(answer).toEqual(groups);
+  });
+});
+
+describe('creating, changing and moving an Agent (inner#2250)', () => {
+  beforeEach(() => {
+    apiPost.mockClear();
+    apiPatch.mockClear();
+  });
+
+  it('sends only the fields chosen for a new Agent, under the names the server reads', async () => {
+    await chatApi.createConversation('p-1', 'key-1', { title: 'Lan', avatarEmoji: '🎬', role: { template: 'director', prompt: 'Lead with intent.' } });
+    await chatApi.createConversation('p-1', 'key-2');
+
+    expect(apiPost.mock.calls[0]![1]).toEqual({
+      project_id: 'p-1',
+      title: 'Lan',
+      avatar_emoji: '🎬',
+      role: { template: 'director', prompt: 'Lead with intent.' },
+    });
+    expect(apiPost.mock.calls[1]![1]).toEqual({ project_id: 'p-1' });
+  });
+
+  it('sends a null emoji to put the default avatar back, and nothing it was not given', async () => {
+    await chatApi.updateConversation('c-1', 'p-1', { avatarEmoji: null });
+
+    expect(apiPatch).toHaveBeenCalledWith('/chat/conversations/c-1', { project_id: 'p-1', avatar_emoji: null });
+  });
+
+  it('moves an Agent above another, or to the bottom with a null neighbour', async () => {
+    await chatApi.moveConversation('c-1', 'p-1', 'c-2');
+    await chatApi.moveConversation('c-1', 'p-1', null);
+
+    expect(apiPost).toHaveBeenNthCalledWith(1, '/chat/conversations/c-1/move', { project_id: 'p-1', before_id: 'c-2' });
+    expect(apiPost).toHaveBeenNthCalledWith(2, '/chat/conversations/c-1/move', { project_id: 'p-1', before_id: null });
   });
 });

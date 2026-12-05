@@ -351,6 +351,24 @@ if (stylesInEntry.length > 0) {
   problems.push(`the entry closure holds template style chunks: ${stylesInEntry.join(', ')}`);
 }
 
+// The Agent role templates (inner#2250) are the same: one `import()` chunk per
+// locale, named `agent-roles-<code>`, fetched only when a role dialog opens.
+const roleChunks = readdirSync(path.join(LOCALES, 'agent-roles'))
+  .filter((f) => f.endsWith('.json'))
+  .map((f) => {
+    const code = f.slice(0, -'.json'.length);
+    const hits = files.filter((c) => c.startsWith(`agent-roles-${code}-`) && c.endsWith('.js'));
+    if (hits.length !== 1) {
+      problems.push(`agent roles ${code}: ${hits.length} chunks named agent-roles-${code} (${hits.join(', ') || 'none'})`);
+    }
+    return hits[0];
+  })
+  .filter((chunk) => chunk !== undefined);
+const rolesInEntry = roleChunks.filter((chunk) => entryDownloads.has(chunk));
+if (rolesInEntry.length > 0) {
+  problems.push(`the entry closure holds Agent role template chunks: ${rolesInEntry.join(', ')}`);
+}
+
 // English is the fallback every `t()` reaches for, so it has to be in what the
 // entry imports statically; following no dynamic edge is what tells an English
 // catalog moved behind `import()` apart from one still in the entry.

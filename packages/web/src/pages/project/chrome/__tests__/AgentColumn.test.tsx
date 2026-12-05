@@ -13,7 +13,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type * as ChatApiModule from '@web/data/api/chat';
+
+const toastSpy = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() }));
+vi.mock('@web/lib/toast', () => ({ toast: toastSpy }));
 
 vi.mock('@web/data/api/chat', async (importOriginal) => {
   const actual = await importOriginal<typeof ChatApiModule>();
@@ -25,13 +30,13 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       // Every conversation here opens empty, and reads back the same.
       readConversation: vi.fn(async (id: string) => ({ conversation: { id }, messages: [], hasMore: false })),
       createConversation: vi.fn(),
-      renameConversation: vi.fn(),
+      updateConversation: vi.fn(),
       deleteConversation: vi.fn(),
-      // The open conversation list asks which conversations are running (#1394).
-      running: vi.fn(async () => ({ conversation_ids: [] })),
+      // The Agent rail asks what each Agent is doing (#1394, inner#2250).
+      agentStatus: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] })),
       streamConfig: vi.fn(async () => ({ runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       // The conversation on screen asks where it stands (inner#1717); nothing holds it here.
-      sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, next_sync_ms: 3000 })),
+      sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 })),
       sendMessage: vi.fn(),
       stop: vi.fn(),
       removeQueued: vi.fn(),
@@ -40,6 +45,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
   };
 });
 
+import { t } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { chatApi } from '@web/data/api/chat';
 import { AgentColumn } from '@web/pages/project/chrome/AgentColumn';
@@ -72,10 +78,29 @@ function renderColumn(): ReturnType<typeof render> {
 }
 
 /**
- * Answer the open call with a list and the one that is current.
- * @param conversations - The list as the server would give it.
+ * A conversation row as the server sends one: the default Agent profile every
+ * row carries since inner#2250, overridden by what is given.
+ * @param given - The fields this row sets.
+ * @param sortOrder - Its place in the rail.
+ * @returns The row.
  */
-function opensWith(conversations: Array<{ id: string; title: string | null }>): void {
+function agentRow(given: { id: string; title: string | null; role?: unknown }, sortOrder = 0): Record<string, unknown> {
+  return {
+    avatar: { kind: 'default' },
+    role: { template: 'general', prompt: 'Make two or three takes.' },
+    uploadingAvatar: false,
+    avatarColor: 'violet',
+    sortOrder,
+    ...given,
+  };
+}
+
+/**
+ * Answer the open call with a list and the one that is current.
+ * @param given - The list as the server would give it, each row filled out by `agentRow`.
+ */
+function opensWith(given: Array<{ id: string; title: string | null }>): void {
+  const conversations = given.map((c, i) => agentRow(c, i));
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations,
     current: {
@@ -189,9 +214,7 @@ describe('when they can', () => {
     renderColumn();
 
     await waitFor(() =>
-      expect(screen.getByTestId('agent-col-header')).toHaveTextContent(
-        'Untitled conversation',
-      ),
+      expect(screen.getByTestId('agent-col-header')).toHaveTextContent(t('chat.agent.untitled')),
     );
   });
 
@@ -200,26 +223,22 @@ describe('when they can', () => {
     // 这个名,那也是一次命名 —— 拿屏幕上的字去比对,这次命名就被丢掉了,而
     // 屏幕上什么都不会变,用户看不出自己刚才做的事没算数。
     opensWith([{ id: 'c-1', title: null }]);
-    vi.mocked(chatApi.renameConversation).mockResolvedValue(undefined as never);
+    vi.mocked(chatApi.updateConversation).mockResolvedValue(agentRow({ id: 'c-1', title: t('chat.agent.untitled') }) as never);
     const user = userEvent.setup();
     renderColumn();
     await waitFor(() => expect(screen.getByTestId('agent-col-header')).toBeInTheDocument());
 
     await user.dblClick(within(screen.getByTestId('agent-col-header')).getByTestId('title-display'));
-    await user.type(await screen.findByTestId('title-input'), 'Untitled conversation');
+    await user.type(await screen.findByTestId('title-input'), t('chat.agent.untitled'));
     await user.keyboard('{Enter}');
 
     await waitFor(() =>
-      expect(chatApi.renameConversation).toHaveBeenCalledWith(
-        'c-1',
-        PROJECT,
-        'Untitled conversation',
-      ),
+      expect(chatApi.updateConversation).toHaveBeenCalledWith('c-1', PROJECT, { title: t('chat.agent.untitled') }),
     );
   });
 
   it('does not say how many conversations there are', async () => {
-    // 分页之后手上这份数组的长度不是总数,而这个数本来就不必显示。
+    // After paging, the rows held are not the total, and the total is not shown anyway.
     opensWith([
       { id: 'c-1', title: 'one' },
       { id: 'c-2', title: 'two' },
@@ -228,62 +247,13 @@ describe('when they can', () => {
     renderColumn();
 
     const header = await screen.findByTestId('agent-col-header');
-    // 判据是「顶栏只该显示会话名」。判某个 testid 在不在,换个名字就绕过去了;
-    // 判有没有一段纯数字,会把一条叫 2026 的会话误报,还漏掉 `(7)` 这种带括号
-    // 的写法。说清允许出现哪些字符串,两种漏法都没有了。
-    expect(unexpectedTextIn(header, ['one'])).toEqual([]);
-  });
-});
-
-describe('a history sheet left open when the list goes unreadable', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    _resetForTests();
-  });
-
-  it('is closed rather than left floating above the scrim', async () => {
-    // 抽屉 portal 到 body,而蒙版的 inert 只沿它自己那棵树生效 —— 一个已经
-    // 打开的抽屉会浮在蒙版之上照常可用,而这一列正声称完全不可操作。
-    let failOpen: (() => void) | undefined;
-    vi.mocked(chatApi.openChat).mockImplementation(
-      () => new Promise((_r, reject) => (failOpen = () => reject(new Error('offline')))),
-    );
-    renderColumn();
-
-    await userEvent.click(await screen.findByTestId('open-conversation-history'));
-    expect(screen.getByTestId('conversation-history-sheet')).toBeInTheDocument();
-
-    failOpen?.();
-    await screen.findByTestId('chat-unreachable');
-
-    await waitFor(() =>
-      expect(screen.queryByTestId('conversation-history-sheet')).toBeNull(),
-    );
-  });
-
-  it('puts the column out of reach behind the scrim, and Escape brings it back', async () => {
-    // E2:抽屉是模态的,遮罩挡住后面、后面点不到 —— 包括打开它的那个按钮。
-    // 所以「再按一次关掉」这条路在模态下不存在,用户的出路是遮罩、Escape 和
-    // 抽屉自己的关闭键。这条钉的是两半:按钮真的够不着,以及够不着之后仍有出路。
-    renderColumn();
-
-    await userEvent.click(await screen.findByTestId('open-conversation-history'));
-    expect(screen.getByTestId('conversation-history-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('sheet-overlay')).toBeInTheDocument();
-
-    await expect(
-      userEvent.click(screen.getByTestId('open-conversation-history')),
-    ).rejects.toThrow(/pointer-events: none/);
-
-    await userEvent.keyboard('{Escape}');
-
-    await waitFor(() =>
-      expect(screen.queryByTestId('conversation-history-sheet')).toBeNull(),
-    );
-    // 模态把焦点关在抽屉里，所以关掉之后必须交还 —— 否则键盘用户按完 Escape
-    // 要从头 Tab 回这个按钮。Radix 只把焦点交给它自己的 Trigger，而这个抽屉
-    // 是从状态开的、没有 Trigger。
-    expect(document.activeElement).toBe(screen.getByTestId('open-conversation-history'));
+    await waitFor(() => expect(header).toHaveTextContent('one'));
+    // Listing the strings the header may hold catches any count: a testid check
+    // is dodged by a rename, and a digits check flags a conversation named 2026
+    // while missing `(7)`. The allowed strings are the first letter drawn on the
+    // default avatar (upper-cased), the name, and the role tag every Agent shows
+    // (inner#2250).
+    expect(unexpectedTextIn(header, ['O', 'one', t('chat.agent.role.general')])).toEqual([]);
   });
 });
 
@@ -302,7 +272,7 @@ describe('the header while the conversation is still on its way', () => {
 
     await waitFor(() => expect(screen.getByTestId('agent-col-header')).toBeInTheDocument());
 
-    expect(screen.getByTestId('agent-col-header')).not.toHaveTextContent('Untitled conversation');
+    expect(screen.getByTestId('agent-col-header')).not.toHaveTextContent(t('chat.agent.untitled'));
   });
 });
 
@@ -332,21 +302,31 @@ describe('the header when the list no longer holds the conversation on screen', 
   });
 });
 
-describe('the new conversation button', () => {
+describe('the create button of the new-Agent dialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     _resetForTests();
   });
 
+  /**
+   * Open the new-Agent dialog from the rail's "+".
+   * @param user - The user-event session.
+   * @returns Its create button.
+   */
+  async function openCreate(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+    await user.click(await screen.findByTestId('rail-new'));
+    return screen.findByTestId('dialog-submit');
+  }
+
   for (const outcome of ['succeeds', 'fails'] as const) {
-    it(`reads busy while the conversation is being made, and settles after it ${outcome}`, async () => {
+    it(`reads busy while the Agent is being made, and settles after it ${outcome}`, async () => {
       opensWith([{ id: 'c-1', title: 'Storyboard notes' }]);
       let settle!: () => void;
       vi.mocked(chatApi.createConversation).mockReturnValue(
         new Promise((resolve, reject) => {
           settle =
             outcome === 'succeeds'
-              ? () => resolve({ id: 'c-2', title: null } as never)
+              ? () => resolve({ id: 'c-2', title: null, avatar: { kind: 'default' }, role: { template: 'general', prompt: '' }, uploadingAvatar: false, avatarColor: 'teal', sortOrder: -1, agentModel: { id: 'm-1', name: 'Model' } } as never)
               : () => reject(new Error('offline'));
         }),
       );
@@ -355,7 +335,7 @@ describe('the new conversation button', () => {
       await waitFor(() =>
         expect(screen.getByTestId('agent-col-header')).toHaveTextContent('Storyboard notes'),
       );
-      const button = screen.getByTestId('new-conversation');
+      const button = await openCreate(user);
       await user.click(button);
 
       await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
@@ -363,7 +343,8 @@ describe('the new conversation button', () => {
       await act(async () => {
         settle();
       });
-      await waitFor(() => expect(button).not.toHaveAttribute('aria-busy'));
+      if (outcome === 'succeeds') await waitFor(() => expect(screen.queryByTestId('agent-dialog')).toBeNull());
+      else await waitFor(() => expect(button).not.toHaveAttribute('aria-busy'));
     });
   }
 
@@ -375,7 +356,7 @@ describe('the new conversation button', () => {
     let settle!: () => void;
     vi.mocked(chatApi.createConversation).mockReturnValue(
       new Promise((resolve) => {
-        settle = () => resolve({ id: 'c-2', title: null } as never);
+        settle = () => resolve({ id: 'c-2', title: null, avatar: { kind: 'default' }, role: { template: 'general', prompt: '' }, uploadingAvatar: false, avatarColor: 'teal', sortOrder: -1, agentModel: { id: 'm-1', name: 'Model' } } as never);
       }),
     );
     const user = userEvent.setup();
@@ -383,16 +364,213 @@ describe('the new conversation button', () => {
     await waitFor(() =>
       expect(screen.getByTestId('agent-col-header')).toHaveTextContent('Storyboard notes'),
     );
-    await user.click(screen.getByTestId('new-conversation'));
+    await user.click(await openCreate(user));
     first.unmount();
 
     renderColumn();
-    const button = await screen.findByTestId('new-conversation');
+    const button = await openCreate(user);
     await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
     await user.click(button);
     expect(chatApi.createConversation).toHaveBeenCalledTimes(1);
     await act(async () => {
       settle();
+    });
+  });
+});
+
+describe('the Agent icon rail in the column (inner#2250)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetForTests();
+  });
+
+  /**
+   * A list row as `GET /chat/conversations` answers it after inner#2250 (design 7).
+   * @param id - The conversation.
+   * @param over - Fields that differ.
+   * @returns The row.
+   */
+  function agentRow(id: string, over: Record<string, unknown> = {}): Record<string, unknown> & { id: string; title: string | null } {
+    return {
+      id,
+      title: `Agent ${id}`,
+      avatar: { kind: 'default' },
+      role: { template: 'general', prompt: 'Make two or three takes.' },
+      uploadingAvatar: false,
+      avatarColor: 'violet',
+      sortOrder: 0,
+      ...over,
+    } as Record<string, unknown> & { id: string; title: string | null };
+  }
+
+  it('sits inside the column, so collapsing the column or hiding it from a Viewer takes the rail with it', async () => {
+    opensWith([agentRow('c-1')]);
+    renderColumn();
+
+    const rail = await screen.findByTestId('agent-rail');
+    expect(screen.getByTestId('agent-column')).toContainElement(rail);
+    // Beside the header and the chat, not inside the header.
+    expect(within(screen.getByTestId('agent-col-header')).queryByTestId('agent-rail')).toBeNull();
+  });
+
+  it('takes the history and new-conversation buttons out of the header', async () => {
+    opensWith([agentRow('c-1')]);
+    renderColumn();
+    await screen.findByTestId('agent-rail');
+
+    expect(screen.queryByTestId('open-conversation-history')).toBeNull();
+    expect(screen.queryByTestId('new-conversation')).toBeNull();
+    expect(screen.queryByTestId('conversation-history-sheet')).toBeNull();
+  });
+
+  it('shows the current Agent\'s avatar and its role in the header', async () => {
+    opensWith([agentRow('c-1', { role: { template: 'director', prompt: 'Lead with intent.' }, avatar: { kind: 'emoji', emoji: '🎬' } })]);
+    renderColumn();
+
+    const header = await screen.findByTestId('agent-col-header');
+    await waitFor(() => {
+      expect(within(header).getByTestId('agent-avatar')).toHaveAttribute('data-kind', 'emoji');
+    });
+    expect(within(header).getByTestId('role-tag')).toHaveTextContent(t('chat.agent.role.director'));
+  });
+
+  it('shows General as the role tag of a General Agent, since every Agent comes from a template (inner#2250)', async () => {
+    opensWith([agentRow('c-1')]);
+    renderColumn();
+    const header = await screen.findByTestId('agent-col-header');
+
+    await waitFor(() => {
+      expect(within(header).getByTestId('role-tag')).toHaveTextContent(t('chat.agent.role.general'));
+    });
+  });
+
+  it('names the template a rewritten or emptied copy came from', async () => {
+    opensWith([agentRow('c-1', { role: { template: 'art_director', prompt: '' } })]);
+    renderColumn();
+    const header = await screen.findByTestId('agent-col-header');
+
+    await waitFor(() => {
+      expect(within(header).getByTestId('role-tag')).toHaveTextContent(t('chat.agent.role.art_director'));
+    });
+  });
+
+  it('calls an unnamed Agent by the untitled-Agent name in the header', async () => {
+    opensWith([agentRow('c-1', { title: null })]);
+    renderColumn();
+
+    const header = await screen.findByTestId('agent-col-header');
+    await waitFor(() => {
+      expect(header).toHaveTextContent(t('chat.agent.untitled'));
+    });
+  });
+
+  it('is covered by the scrim with the rest of the column when the Agents cannot be read', async () => {
+    vi.mocked(chatApi.openChat).mockRejectedValue(new Error('offline'));
+    renderColumn();
+    await screen.findByTestId('chat-unreachable');
+
+    const rail = screen.getByTestId('agent-rail');
+    expect(rail.closest('[inert]')).not.toBeNull();
+  });
+});
+
+describe('the role tag in the header (inner#2250)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetForTests();
+  });
+
+  /**
+   * One role template as the English catalog holds it.
+   * @param key - The template.
+   * @returns Its text.
+   */
+  function englishTemplate(key: string): string {
+    const file = resolve(import.meta.dirname, '../../../../../../../locales/agent-roles/en.json');
+    const catalog = JSON.parse(readFileSync(file, 'utf-8')) as { chat: { agent: { roleTemplate: Record<string, string> } } };
+    return catalog.chat.agent.roleTemplate[key]!;
+  }
+
+  /**
+   * Open the role editor from the header's tag.
+   * @param user - The user-event session.
+   * @returns The editor.
+   */
+  async function openRoleEditor(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+    const header = await screen.findByTestId('agent-col-header');
+    const tag = await within(header).findByTestId('role-tag');
+    expect(tag.tagName).toBe('BUTTON');
+    await user.click(tag);
+    return screen.findByTestId('agent-role-dialog');
+  }
+
+  it('opens the role editor on the Agent\'s own copy, with its template picked', async () => {
+    const user = userEvent.setup();
+    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it like a silent film.' } } as never]);
+    renderColumn();
+
+    const editor = await openRoleEditor(user);
+
+    expect(within(editor).getByTestId('role-director')).toHaveAttribute('aria-checked', 'true');
+    expect(within(editor).getByTestId('role-prompt')).toHaveValue('Direct it like a silent film.');
+    expect(within(editor).getAllByRole('radio')).toHaveLength(5);
+  });
+
+  it('saves the edited copy of this Agent and closes', async () => {
+    const user = userEvent.setup();
+    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it.' } } as never]);
+    vi.mocked(chatApi.updateConversation).mockResolvedValue(
+      agentRow({ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it. Keep it short.' } }) as never,
+    );
+    renderColumn();
+    const editor = await openRoleEditor(user);
+
+    await user.type(within(editor).getByTestId('role-prompt'), ' Keep it short.');
+    await user.click(within(editor).getByTestId('role-save'));
+
+    await waitFor(() => {
+      expect(chatApi.updateConversation).toHaveBeenCalledWith('c-1', PROJECT, { role: { template: 'director', prompt: 'Direct it. Keep it short.' } });
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('agent-role-dialog')).toBeNull();
+    });
+  });
+
+  it('keeps the editor open with the draft, and says so in a toast, when the save fails', async () => {
+    const user = userEvent.setup();
+    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'general', prompt: 'Be brief.' } } as never]);
+    vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('offline'));
+    renderColumn();
+    const editor = await openRoleEditor(user);
+
+    await user.clear(within(editor).getByTestId('role-prompt'));
+    await user.type(within(editor).getByTestId('role-prompt'), 'Be very brief.');
+    await user.click(within(editor).getByTestId('role-save'));
+
+    await waitFor(() => {
+      expect(toastSpy.error).toHaveBeenCalled();
+    });
+    expect(screen.getByTestId('agent-role-dialog')).toBeInTheDocument();
+    expect(within(screen.getByTestId('agent-role-dialog')).getByTestId('role-prompt')).toHaveValue('Be very brief.');
+  });
+
+  it('switches the copy to another template in the editor and saves both together', async () => {
+    const user = userEvent.setup();
+    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'general', prompt: 'Be brief.' } } as never]);
+    vi.mocked(chatApi.updateConversation).mockResolvedValue(
+      agentRow({ id: 'c-1', title: 'Ann', role: { template: 'screenwriter', prompt: englishTemplate('screenwriter') } }) as never,
+    );
+    renderColumn();
+    const editor = await openRoleEditor(user);
+
+    await user.click(within(editor).getByTestId('role-screenwriter'));
+    await waitFor(() => {
+      expect(within(editor).getByTestId('role-prompt')).toHaveValue(englishTemplate('screenwriter'));
+    });
+    await user.click(within(editor).getByTestId('role-save'));
+
+    await waitFor(() => {
+      expect(chatApi.updateConversation).toHaveBeenCalledWith('c-1', PROJECT, { role: { template: 'screenwriter', prompt: englishTemplate('screenwriter') } });
     });
   });
 });

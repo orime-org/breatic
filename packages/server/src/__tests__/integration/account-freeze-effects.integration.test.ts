@@ -30,7 +30,7 @@ async function fixture(): Promise<{ userId: string; studioId: string; projectId:
   await sql`INSERT INTO studio_members(studio_id,user_id,role) VALUES(${studioId},${userId},'admin')`;
   await sql`INSERT INTO projects(id,name,slug,studio_id,created_by_user_id) VALUES(${projectId},'Freeze effects',${`ef-${projectId}`},${studioId},${userId})`;
   await sql`INSERT INTO project_members(project_id,user_id,role) VALUES(${projectId},${userId},'owner')`;
-  await sql`INSERT INTO conversations(id,user_id,project_id) VALUES(${conversationId},${userId},${projectId})`;
+  await sql`INSERT INTO conversations(id,user_id,project_id,role_preset,role_prompt) VALUES(${conversationId},${userId},${projectId},'general','')`;
   return { userId, studioId, projectId, conversationId, spaceId: randomUUID() };
 }
 /** An already accepted work row, independent of current request admission. */

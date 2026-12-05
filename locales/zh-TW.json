@@ -192,6 +192,16 @@
         "footer": "升級會員可以取得更多空間。",
         "footer_enterprise": "你的儲存額度由協議約定，聯絡我們調整。"
       },
+      "credit_arrival": {
+        "subject": "{credits} 點數已到帳",
+        "lead_trial": "註冊贈送的 <b>{credits}</b> 點數已到帳。",
+        "lead_compensation": "我們給你的帳號補償了 <b>{credits}</b> 點數。",
+        "lead_gift": "我們給你的帳號贈送了 <b>{credits}</b> 點數。",
+        "lead_enterprise": "企業購買的 <b>{credits}</b> 點數已到帳。",
+        "repaid": "其中 <b>{repaid}</b> 點數已抵扣欠款，可用 <b>{available}</b> 點數。",
+        "studio": "這些點數可以在 Studio <b>{studio}</b> 裡使用。",
+        "unassigned": "這些點數還沒有指定給 Studio。請在頭像選單 →「點數」→「指定」裡指定後再使用。"
+      },
       "password_reset": {
         "subject": "重設密碼",
         "lead": "你申請了重設密碼。",
@@ -349,21 +359,13 @@
       }
     },
     "history": {
-      "title": "Session 列表",
-      "description": "切換或回顧之前的對話。",
-      "empty": "尚無歷史對話",
-      "moreFailed": "沒能載入更早的對話",
-      "loadingMore": "正在載入更早的對話",
-      "loading": "正在載入對話列表"
+      "moreFailed": "沒能載入更早的對話"
     },
     "relative": {
       "justNow": "剛剛",
       "minutesAgo": "{count, plural, other {# 分鐘前}}",
       "hoursAgo": "{count, plural, other {# 小時前}}",
-      "yesterday": "昨天",
       "daysAgo": "{count, plural, other {# 天前}}",
-      "weeksAgo": "{count, plural, other {# 週前}}",
-      "monthsAgo": "{count, plural, other {# 月前}}",
       "isoDate": "{date}"
     },
     "error": {
@@ -461,15 +463,9 @@
     },
     "loadEarlier": "載入更早的訊息",
     "conversation": {
-      "untitled": "未命名對話",
-      "rename": "重新命名",
-      "delete": "刪除",
-      "renamePlaceholder": "為這個對話命名",
-      "deleteTitle": "刪除這個對話？",
       "deleteBody": "對話裡說過的內容會一起刪除，無法復原。",
       "deleteConfirm": "刪除",
       "deleteCancel": "取消",
-      "rowActions": "重新命名或刪除這條對話",
       "gone": "這條對話已經不存在了"
     },
     "load": {
@@ -581,6 +577,62 @@
       "retract": "撤回到輸入框",
       "delete": "刪除",
       "listAria": "等待 Agent 讀取的訊息"
+    },
+    "agent": {
+      "untitled": "未命名 Agent",
+      "new": "新增 Agent",
+      "edit": "編輯 Agent",
+      "dialog": {
+        "description": "每個 Agent 有自己的聊天紀錄和記憶，只有你自己看得到。",
+        "name": "名字",
+        "namePlaceholder": "可以先留空，傳送第一則訊息後自動命名",
+        "role": "角色",
+        "create": "建立",
+        "save": "儲存"
+      },
+      "role": {
+        "general": "通用",
+        "screenwriter": "編劇",
+        "director": "導演",
+        "art_director": "美術",
+        "storyboard_artist": "分鏡師"
+      },
+      "roleDesc": {
+        "general": "什麼都能幫，照常規出片流程推進",
+        "screenwriter": "故事、結構、人物、對白、劇本格式",
+        "director": "整體風格、節奏、表演、鏡頭意圖",
+        "art_director": "視覺風格、色彩、場景、服化道",
+        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長"
+      },
+      "roleEditor": {
+        "title": "角色",
+        "description": "只改這個 Agent 自己的一份，從下一輪回答起生效。",
+        "content": "角色內容",
+        "restore": "恢復範本",
+        "loadFailed": "角色範本沒有載入，請重新整理頁面後再試。",
+        "open": "編輯角色"
+      },
+      "status": {
+        "running": "執行任務中",
+        "awaiting": "等你回覆",
+        "unread": "有新結果"
+      },
+      "menu": {
+        "edit": "編輯",
+        "avatar": "更換頭像",
+        "delete": "刪除"
+      },
+      "more": "更多",
+      "avatar": {
+        "pickEmoji": "選一個表情",
+        "random": "隨機換一個",
+        "upload": "上傳圖片",
+        "change": "更換",
+        "reset": "恢復預設",
+        "uploadFailed": "頭像沒有更新，請重試"
+      },
+      "moveFailed": "順序沒有儲存，已恢復原來的順序",
+      "deleteTitle": "刪除「{name}」？"
     }
   },
   "canvas": {
@@ -5030,9 +5082,7 @@
       "newSpace": "新增 Space",
       "revealActiveTab": "顯示目前 Space",
       "agentHide": "收合 Agent 面板",
-      "agentShow": "展開 Agent 面板",
-      "openHistory": "對話歷史",
-      "newConversation": "新增對話"
+      "agentShow": "展開 Agent 面板"
     },
     "aria": {
       "backToStudio": "返回 Studio",

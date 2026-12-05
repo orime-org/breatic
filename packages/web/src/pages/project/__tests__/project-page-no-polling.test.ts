@@ -22,7 +22,7 @@ const ENTRY = path.join(WEB, 'pages', 'project', 'ProjectPage.tsx');
 /** The only modules of the Project page allowed a timed read, relative to `src`. */
 const ALLOWED = [
   'data/deployment/use-app-update.ts',
-  'pages/project/chat/use-running-conversations.ts',
+  'pages/project/chat/use-agent-marks.ts',
   'stores/chat-live.ts',
 ];
 

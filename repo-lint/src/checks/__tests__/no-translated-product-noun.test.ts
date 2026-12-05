@@ -28,6 +28,18 @@ describe("no-translated-product-noun", () => {
     ]);
   });
 
+  it("checks the role template catalogs, except for the ordinary word for a piece of work", () => {
+    // inner#2250: a role template says 已有的作品 for work the user already has, which is not the product's Work.
+    const context = fakeContext({
+      "locales/agent-roles/zh-CN.json": JSON.stringify({ chat: { agent: { roleTemplate: { general: "先看已有的作品，再在画布上排好。" } } } }),
+      "locales/agent-roles/ja.json": JSON.stringify({ chat: { agent: { roleTemplate: { general: "既存の作品を見る。" } } } }),
+    });
+    const findings = noTranslatedProductNoun.run(context);
+    expect(findings.map((one) => [one.file, one.message.split(" ")[0], one.message.includes('"Canvas"')])).toEqual([
+      ["locales/agent-roles/zh-CN.json", "chat.agent.roleTemplate.general", true],
+    ]);
+  });
+
   it("passes a catalog that keeps the noun in English", () => {
     expect(
       noTranslatedProductNoun.run(catalog({ title: "新建 Project" })),

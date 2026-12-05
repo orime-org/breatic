@@ -713,7 +713,7 @@ export class MainAgent {
       //
       // A resumed segment is the exception: the turn it resumes is its
       // history, the paused reply with the answer appended to it included.
-      const { memoryContext, history, watermark, projectInstructions } = await buildTurnContext(
+      const { memoryContext, history, watermark, projectInstructions, role } = await buildTurnContext(
         userId,
         conversationId,
         projectId,
@@ -744,7 +744,7 @@ export class MainAgent {
       // domain/agent/agent-config.ts for why nothing else may assemble them.
       const firstAssembly = fixedAgentConfig === undefined;
       fixedAgentConfig ??= await buildAgentConfig({
-        basePrompt: buildSystemPrompt(), memoryContext, projectInstructions,
+        basePrompt: buildSystemPrompt(), memoryContext, projectInstructions, role,
         ...(requestedModel === undefined ? {} : { modelId: requestedModel }),
         ...(signal === undefined ? {} : { signal }),
         toolContext: {
@@ -770,7 +770,7 @@ export class MainAgent {
       });
       const agentConfig: ResolvedAgentConfig = firstAssembly ? fixedAgentConfig : {
         ...fixedAgentConfig,
-        instructions: instructionsForAgentMemory(fixedAgentConfig.instructions.base, memoryContext, projectInstructions),
+        instructions: instructionsForAgentMemory(fixedAgentConfig.instructions.base, memoryContext, projectInstructions, role),
       };
       // What a document proposal is checked against: each document as the
       // conversation last read it. Read from the history the turn first

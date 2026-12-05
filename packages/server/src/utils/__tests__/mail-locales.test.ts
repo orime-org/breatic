@@ -36,6 +36,7 @@ import {
   buildProjectJoinRequestMail,
   buildMembershipEndedMail,
   buildStorageQuotaExceededMail,
+  buildCreditArrivalMail,
 } from "@server/utils/notification-mail.js";
 import { escapeHtml, type RenderedMail } from "@breatic/domain";
 import { buildSignupCodeMail, buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
@@ -91,7 +92,7 @@ function leafKeys(node: Record<string, unknown>, prefix = ""): string[] {
 }
 
 /**
- * Builds all ten mails in one language, with hostile names everywhere a name goes.
+ * Builds every mail in one language, with hostile names everywhere a name goes.
  * @param locale - The recipient's language.
  * @returns Each mail by kind.
  */
@@ -127,6 +128,14 @@ async function allMails(locale: string): Promise<Record<string, RenderedMail>> {
     storageFull: buildStorageQuotaExceededMail({
       locale, recipientEmail: "to@example.test", studioName: NAME, enterprise: false,
     }),
+    creditArrival: buildCreditArrivalMail({
+      locale, recipientEmail: "to@example.test", source: "compensation", credits: "100.000000",
+      repaidCredits: "20.000000", availableCredits: "80.000000", studioName: NAME,
+    }),
+    creditArrivalUnassigned: buildCreditArrivalMail({
+      locale, recipientEmail: "to@example.test", source: "enterprise", credits: "100.000000",
+      repaidCredits: "0.000000", availableCredits: "100.000000", studioName: null,
+    }),
     passwordReset: buildPasswordResetMail({
       locale, to: "to@example.test", url: LINK, expiresInSeconds: 3600,
     }),
@@ -138,7 +147,7 @@ async function allMails(locale: string): Promise<Record<string, RenderedMail>> {
   return Object.fromEntries(Object.keys(mails).map((kind, i) => [kind, built[i]!]));
 }
 
-const KINDS = [...WITH_ACTION, "membershipEnded", "storageFull", "signupCode"];
+const KINDS = [...WITH_ACTION, "membershipEnded", "storageFull", "creditArrival", "creditArrivalUnassigned", "signupCode"];
 
 describe("mail catalogs", () => {
   const english = leafKeys(mailCatalog("en"));
@@ -325,6 +334,16 @@ describe("sentences are joined the way each language writes them", () => {
 
   it.each(["en", "ko"])("%s puts one space between the sentences", async (locale) => {
     expect(await joined(locale)).toMatch(/\. \S/);
+  });
+
+  it.each(LOCALES)("%s joins the credit-arrival sentences the same way", async (locale) => {
+    const mail = await buildCreditArrivalMail({
+      locale, recipientEmail: "to@example.test", source: "compensation", credits: "100.000000",
+      repaidCredits: "20.000000", availableCredits: "80.000000", studioName: "Hold",
+    });
+    const body = mail.text.split("\n\n")[1]!;
+    if (locale === "en" || locale === "ko") expect(body).not.toMatch(/\.\S/);
+    else expect(body).not.toMatch(/。\s/);
   });
 });
 

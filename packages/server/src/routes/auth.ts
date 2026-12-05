@@ -237,7 +237,7 @@ auth.post("/register", rateLimitFor("register"), validate("json", registerSchema
   let registered: Awaited<ReturnType<typeof authService.register>>;
   try {
     registered = await authService.register(
-      email, password, parseAttribution(attribution), signupReferral(body), c.req.header("origin"),
+      email, password, attribution ?? null, signupReferral(body), c.req.header("origin"),
     );
   } catch (err) {
     if (err instanceof authService.SignupReferralRefused) return refuseSignupReferral(c);
@@ -308,7 +308,7 @@ auth.post(
     const { user, referral } = await signupCodeService.verifySignupCode(
       readSignupTicketCookie(c),
       code,
-      parseAttribution(attribution),
+      attribution ?? null,
       c.req.header("origin"),
     );
     clearSignupTicketCookie(c);
@@ -442,19 +442,13 @@ auth.post(
     }
     const origin = c.req.header("origin")!;
     const locale = (SUPPORTED as ReadonlyArray<string>).includes(form.locale ?? "") ? form.locale! : getActiveLocale();
-    let attribution: unknown;
-    try {
-      attribution = form.attribution === undefined ? undefined : JSON.parse(form.attribution);
-    } catch {
-      attribution = undefined;
-    }
     const begun = await googleLoginService.beginGoogleLogin({
       origin,
       page: form.page,
       next: form.next,
       locale,
       consent: currentConsent(),
-      attribution,
+      attribution: form.attribution,
       referral: signupReferral(form),
     });
     setCookie(c, googleBindCookieName(), begun.bind, {

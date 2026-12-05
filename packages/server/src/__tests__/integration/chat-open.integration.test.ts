@@ -276,8 +276,8 @@ describe("POST /chat/open — what comes back", () => {
     // one, newest-by-speech says the other. Only the second is what the user
     // means by "where I was".
     const [quiet] = await sql<{ id: string }[]>`
-      INSERT INTO conversations (user_id, title, project_id)
-      VALUES (${userId}, 'never used', ${projectId}) RETURNING id
+      INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt)
+      VALUES (${userId}, 'never used', ${projectId}, 'general', '') RETURNING id
     `;
 
     await sendAndRead(app, cookie, {

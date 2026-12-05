@@ -14,7 +14,7 @@ import { charge, rate, type ChargeTerms, type Cost, type Payer, type PendingCost
 import { AccountKeyFailure, BilledAnswerLost, NoUpstreamAvailable, UnderstandInterrupted, UpstreamRequestRejected } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, boundSignal, fetchJson, isSuccess, parsed, send } from "@provider/http/request.js";
-import type { CapabilityPolicy, CallWants, FinishedCall, LlmApi, PreparedCall, SystemParts } from "@provider/llm/api.js";
+import { SYSTEM_PART_ORDER, type CapabilityPolicy, type CallWants, type FinishedCall, type LlmApi, type PreparedCall, type SystemParts } from "@provider/llm/api.js";
 import { priceAt, tokenUsd } from "@provider/llm/prices.js";
 import { classifyLlm, costRefOf, InBandError, pauseBeforeRetry, statusFailure, SwitchingModel } from "@provider/llm/switching.js";
 import { AnswerUnread, assertSucceeded, MediaReadFailed, StepRefused, UnreadableAnswer, type UnderstandSession } from "@provider/llm/understand/adapter.js";
@@ -552,16 +552,19 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             const mark = cacheMark(vendor, modelId, wants.cache);
             if (Object.keys(mark).length > 0) marks[vendor.sdkName] = mark;
           }
+          const present = SYSTEM_PART_ORDER.flatMap((part) => {
+            const content = parts[part];
+            return content === undefined ? [] : [{ part, content }];
+          });
           if (Object.keys(marks).length === 0) {
-            return [{ role: "system", content: [parts.base, parts.project, parts.conversation, parts.projectInstructions].filter((p) => p !== undefined).join("\n\n") }];
+            return [{ role: "system", content: present.map(({ content }) => content).join("\n\n") }];
           }
           const providerOptions = marks as Record<string, Record<string, JSONValue>>;
-          return [
-            { role: "system", content: parts.base, providerOptions },
-            ...(parts.project === undefined ? [] : [{ role: "system" as const, content: parts.project, providerOptions }]),
-            ...(parts.conversation === undefined ? [] : [{ role: "system" as const, content: parts.conversation }]),
-            ...(parts.projectInstructions === undefined ? [] : [{ role: "system" as const, content: parts.projectInstructions }]),
-          ];
+          return present.map(({ part, content }) => ({
+            role: "system" as const,
+            content,
+            ...((part === "base" || part === "project") && { providerOptions }),
+          }));
         },
         pendingCosts: () => [...pending.values()].map((cost) => paid(cost) as PendingCost),
       };

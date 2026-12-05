@@ -45,11 +45,15 @@ export interface UploadTicket {
  * Where an upload lands and what it is for: a project, which may be uploading
  * its cover (filed as the asset's source) or a 3D scene model (filed as an
  * ordinary upload with no node), or a studio, which uploads nothing but its
- * avatar (filed as the asset's source).
+ * avatar (filed as the asset's source). An Agent's avatar names its
+ * conversation; the ticket carries no project, so it never joins the
+ * Project's media (inner#2250), and the project is held here only for the
+ * page's own bookkeeping.
  */
 export type UploadTargetParams =
-  | { projectId: string; studioId?: never; purpose?: 'project_cover' | 'scene_model' | 'scene_look' }
-  | { studioId: string; projectId?: never; purpose: 'studio_avatar' };
+  | { projectId: string; studioId?: never; conversationId?: never; purpose?: 'project_cover' | 'scene_model' | 'scene_look' }
+  | { studioId: string; projectId?: never; conversationId?: never; purpose: 'studio_avatar' }
+  | { projectId: string; conversationId: string; studioId?: never; purpose: 'conversation_avatar' };
 
 /** The Space types whose documents hold upload placeholders collab writes the ending into (inner#1709). */
 export type SpaceUploadTarget = 'document' | 'timeline';
