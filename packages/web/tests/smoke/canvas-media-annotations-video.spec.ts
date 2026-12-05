@@ -138,7 +138,9 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
     const stoppedAt = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
     const [, m, sec] = /(\d):(\d\d\.\d\d)/.exec((await sent.textContent()) ?? '')!;
-    expect(Math.abs(Number(m) * 60 + Number(sec) - stoppedAt)).toBeLessThan(0.02);
+    // The note keeps the start of the frame on screen and the element rests inside that frame, so they differ by less
+    // than a frame (25 fps); that it is the very frame is checked by its pin below.
+    expect(Math.abs(Number(m) * 60 + Number(sec) - stoppedAt)).toBeLessThan(0.04);
 
     // The note just sent is selected; starting another lets go of it without moving the playhead. Unselected, its
     // pin shows only on its own frame, which is the one on screen, and the whole pin takes a click.
