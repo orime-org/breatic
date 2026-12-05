@@ -102,6 +102,8 @@ export interface CanvasVideoBindings {
   onVideoFrame: (nodeId: string, canonicalURL: string, frame: PresentedMediaFrame) => void;
   /** The frame a node's player last drew of this URL, current for its source, resource and seek; null when there is none. */
   presentedFrameOf: (nodeId: string, canonicalURL: string) => PresentedMediaFrame | null;
+  /** A node's presented video as its player bound it, null when it has none. */
+  bindingOf: (nodeId: string) => MediaSurfaceBinding | null;
 }
 
 /**
@@ -158,6 +160,13 @@ export function useCanvasVideoBindings(hostId: string | null, canonicalURL: stri
     const record = records.current.get(nodeId);
     return record?.url === url && record.snapshot.binding ? currentFrameOf(record.snapshot.binding) : null;
   }, []);
+  /**
+   * Reads, at the moment of asking, a node's presented video as its player bound it.
+   * @param nodeId - The node.
+   * @returns Its binding, or null.
+   * @throws {never} Never.
+   */
+  const bindingOf = React.useCallback((nodeId: string): MediaSurfaceBinding | null => records.current.get(nodeId)?.snapshot.binding ?? null, []);
   /**
    * Consumes the actual draw clock synchronously and publishes only availability/epoch edges.
    * @param nodeId - The node that drew this frame.
@@ -220,6 +229,6 @@ export function useCanvasVideoBindings(hostId: string | null, canonicalURL: stri
       presentations.set(hostId, { status: 'loading', sourceURL: canonicalURL, sourceEpoch: 0, seekEpoch: 0, presentedTime: null, grid: null, getPresentedFrame: () => null,
         panelState, failure: facts.response?.presentation === null ? facts.response.preparation?.failure ?? null : null, readFailed: readFailedOf(facts), retrying: facts.retrying, onRetry: facts.onRetry, previewSource: facts.previewSource });
     }
-    return { bindings, presentations, onVideoBinding, onVideoFrame, presentedFrameOf };
-  }, [hostId, canonicalURL, snapshot, binding, facts, onVideoBinding, onVideoFrame, presentedFrameOf, revision]);
+    return { bindings, presentations, onVideoBinding, onVideoFrame, presentedFrameOf, bindingOf };
+  }, [hostId, canonicalURL, snapshot, binding, facts, onVideoBinding, onVideoFrame, presentedFrameOf, bindingOf, revision]);
 }

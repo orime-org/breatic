@@ -61,3 +61,16 @@ describe('the frame a node player last drew', () => {
     expect(result.current.presentedFrameOf('node-2', URL_A)).toBeNull();
   });
 });
+
+// Opening a node's annotations pauses its presented video, whose element a transparent renderer keeps outside the node.
+describe('the presented video of a node', () => {
+  it('is found for a node that hosts no panel, and gone once it detaches', () => {
+    const { result } = renderHook(() => useCanvasVideoBindings(null, null));
+    const snapshot = attached(drawn());
+    result.current.onVideoBinding('node-2', URL_A, snapshot);
+    expect(result.current.bindingOf('node-2')).toBe(snapshot.binding);
+    expect(result.current.bindingOf('node-3')).toBeNull();
+    result.current.onVideoBinding('node-2', URL_A, { status: 'detached', error: null, binding: null });
+    expect(result.current.bindingOf('node-2')).toBeNull();
+  });
+});
