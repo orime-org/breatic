@@ -128,6 +128,16 @@ export const storageConfigSchema = z
       read_lock_retry_ms: z.number().int().positive().default(100),
     })
     .prefault({}),
+
+  quota: z
+    .object({
+      /**
+       * How long one account's "storage is full" notice silences the next, in seconds (#89). Keyed by the admin's
+       * account: the ceiling is an account-wide sum.
+       */
+      notice_window_seconds: z.number().int().positive().default(86400),
+    })
+    .prefault({}),
   });
 
 /** Validated storage configuration type. */

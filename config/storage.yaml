@@ -90,3 +90,13 @@ transfer:
   # largest route_max_bytes from storage; past it the second gets 429.
   read_lock_wait_seconds: 10
   read_lock_retry_ms: 100
+
+# The storage-full notice (#89).
+quota:
+  # How long one account's "storage is full" notice silences the next one, in
+  # seconds. Keyed by the ADMIN's ACCOUNT, not by studio: the ceiling is an
+  # account-wide sum, so a team account with four studios would otherwise get
+  # four notices for one event, three of them naming a studio that holds hardly
+  # anything. Only the bell row and the email are silenced; every refusal is
+  # still logged.
+  notice_window_seconds: 86400

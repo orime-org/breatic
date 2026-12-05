@@ -9,7 +9,7 @@
  * membership nor delete assets. So nothing here throws: every leg that fails (Redis, the bell insert, the mail) is
  * returned for the caller to log, and the refusal stands.
  *
- * One notice per admin ACCOUNT per window (`storage_notice_window_seconds` in `config/limits.yaml`): the ceiling is
+ * One notice per admin ACCOUNT per window (`quota.notice_window_seconds` in `config/storage.yaml`): the ceiling is
  * a sum over every Studio that account administers, so a notice per Studio would name Studios holding hardly
  * anything. The window is `SET key 1 NX EX <window>`, one command, so any number of concurrent refusals claim it
  * once. It means "this account has been told", so a claim whose bell row never landed is given back; a lost Redis
@@ -17,8 +17,7 @@
  * the notice exists to prevent.
  */
 
-import { env, getRedis } from "@breatic/core";
-import { storageNoticeWindowSeconds } from "@domain/config/storage-notice.js";
+import { env, getRedis, getStorageConfig } from "@breatic/core";
 import { adminMailFacts } from "@domain/auth/studioMembers.repo.js";
 import { enqueueMail } from "@domain/mail/mail-queue.js";
 import { renderMail, type RenderedMail } from "@domain/mail/mail-shell.js";
@@ -70,7 +69,7 @@ export async function tellAdminStorageFull(full: StorageFull): Promise<StorageNo
   const failures: StorageNoticeFailure[] = [];
   let held = false;
   try {
-    held = (await getRedis().set(noticeKey(adminUserId), 1, "EX", storageNoticeWindowSeconds(), "NX")) === "OK";
+    held = (await getRedis().set(noticeKey(adminUserId), 1, "EX", getStorageConfig().quota.notice_window_seconds, "NX")) === "OK";
     if (!held) return failures;
   } catch (err) {
     failures.push({ event: "storage_notice_window_unavailable", err });
