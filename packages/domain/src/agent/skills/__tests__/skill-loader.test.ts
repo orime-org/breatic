@@ -71,6 +71,12 @@ describe.each(skills.filter((skill) => skill.kind === "flow").map((skill) => [sk
     expect(skill.body).toMatch(/^## Stages$/m);
     expect(skill.body).toMatch(/^## Picking up$/m);
   });
+
+  it("starts and picks up along the route get_skill lays out, not down its list", () => {
+    const section = (title: string): string => skill.body.split(`## ${title}\n`)[1]?.split("\n## ")[0] ?? "";
+    expect(section("Where to start")).toMatch(/\bon the route\b/);
+    expect(section("Picking up")).toMatch(/\bon the route\b/);
+  });
 });
 
 describe("the craft a template is read with", () => {

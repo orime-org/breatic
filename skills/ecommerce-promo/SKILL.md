@@ -12,16 +12,17 @@ metadata:
 
 ## Where to start
 
-Start at the first stage whose result the user has not brought. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
+Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together.
 
 ## Stages
 
-1. **The selling points and the hero picture.** The product, the platform it sells on and its two or three selling points, written in the reply for the user to confirm and placed as a written text node with the first nodes that use them; the hero picture made from the user's photo with `product-hero-still`. Checkpoint: the user confirms the selling points and picks the hero picture.
-2. **The videos.** The ones that fit the platform, built on the picked hero picture and the user's own photos where a video needs more of the product: `product-ad-15s` for a vertical ad, `product-turntable-360` for a turn around the product, `variant-carousel-ad` for its colours or styles, `ugc-creator-review` for a creator talking about it, `unboxing-ad` for an unboxing, `livestream-pitch` for a live selling clip.
-3. **The detail pictures.** The pictures for the product page, each showing one selling point (a feature up close, the product in use, its size, what comes in the box), made as pictures from the picked hero picture and the user's photos so the product stays the same in each. Checkpoint: the user confirms which pictures the page gets and what each shows.
+1. **The selling points.** The product, the platform it sells on and its two or three selling points, written in the reply for the user to confirm and placed as a written text node with the first nodes that use them. Checkpoint: the user confirms the selling points.
+2. **The hero picture.** Made from the user's photo with `product-hero-still`. Checkpoint: the user picks the hero picture.
+3. **The videos.** Built on the confirmed selling points and the picked hero picture, with the user's own photos where a video needs more of the product; the ones that fit the platform: `product-ad-15s` for a vertical ad, `product-turntable-360` for a turn around the product, `variant-carousel-ad` for its colours or styles, `ugc-creator-review` for a creator talking about it, `unboxing-ad` for an unboxing, `livestream-pitch` for a live selling clip.
+4. **The detail pictures.** Built on the confirmed selling points and the picked hero picture: the pictures for the product page, each showing one selling point (a feature up close, the product in use, its size, what comes in the box), made as pictures from the hero picture and the user's photos so the product stays the same in each. Checkpoint: the user confirms which pictures the page gets and what each shows.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: selling points, a hero picture, videos or detail pictures already there mean that stage is done. Continue from the first stage with no result; a stage the user confirmed is not made again.
+Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: selling points, a hero picture, videos or detail pictures already there mean that stage is done. Continue from the first stage on the route laid out earlier with no result; a stage the user confirmed is not made again.
 
 Prompts are written with the writing-prompts skill.

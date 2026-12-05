@@ -12,18 +12,18 @@ metadata:
 
 ## Where to start
 
-Start at the first stage whose result the user has not brought. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
+Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together.
 
 ## Stages
 
 1. **The premise.** Who the characters are, what they want, the hook in the first seconds and the reversal that ends the episode, written in the reply for the user to confirm. Checkpoint: the user confirms the premise and the reversal.
-2. **The script.** Each episode as scenes of about 15 seconds, every line written as it is said, in the reply. Checkpoint: the user confirms the script.
-3. **The cast and the set.** Each character with no picture has their look settled first, and the picture the user picks is that character's picture; a character from the user's own picture keeps it. The places are drawn with `scene-plate`. Checkpoint: the user confirms the cast and the set.
-4. **The scenes.** Built on the confirmed script, cast and set, in the episode's vertical 9:16; the confirmed script goes on the canvas as written text nodes with the scenes that use it. `short-drama-episode` for a whole episode of three scenes, `short-drama-reversal` for the hook scene, `emotional-dialogue-timeline` for one line said close up.
-5. **Dialogue on its own.** `two-voice-dialogue` when the lines are wanted as sound alone, to place under scenes.
+2. **The script.** Built on the confirmed premise: each episode as scenes of about 15 seconds, every line written as it is said, in the reply. Checkpoint: the user confirms the script.
+3. **The cast and the set.** Built on the confirmed script: each character in it with no picture has their look settled first, and the picture the user picks is that character's picture; a character from the user's own picture keeps it. The places in it are drawn with `scene-plate`. Checkpoint: the user confirms the cast and the set.
+4. **The scenes.** Built on the confirmed script, cast and set, in the episode's vertical 9:16; the confirmed script goes on the canvas as written text nodes with the scenes that use it. `short-drama-episode` for a whole episode of three scenes, `short-drama-reversal` for the hook scene, `emotional-dialogue-timeline` for one line said close up. A later episode is made with `short-drama-episode` too, with the first episode's cast sheet wired in where the template draws its cast.
+5. **Dialogue on its own.** Built on the confirmed script: `two-voice-dialogue` when the lines are wanted as sound alone, to place under scenes.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: a premise, a script, the cast and set or scenes already there mean that stage is done. Continue from the first stage with no result; a stage the user confirmed is not made again.
+Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: a premise, a script, the cast and set or scenes already there mean that stage is done. Continue from the first stage on the route laid out earlier with no result; a stage the user confirmed is not made again.
 
 Scenes are planned with the script-to-storyboard skill and their prompts written with the writing-prompts skill.

@@ -12,17 +12,17 @@ metadata:
 
 ## Where to start
 
-Start at the first stage whose result the user has not brought. Stages they say they do not want are left out; when they want stages together, those with nothing left for them to pick are proposed together.
+Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together.
 
 ## Stages
 
 1. **The outline.** The story in a few lines, then split into scenes, each with its place, time and what changes in it, written in the reply for the user to confirm. Checkpoint: the user confirms the scenes.
-2. **The look, the characters and the places.** The look is settled first, in one look across the film. A character from a picture, the user's own or the one they pick while their look is settled, is kept with `character-bible`; one settled in words alone is drawn with `character-design-from-text`; the places are drawn with `scene-plate`. Checkpoint: the user confirms the look, the characters and the places.
-3. **The scenes.** Each scene's shots planned with the script-to-storyboard skill, built on the confirmed characters and places; the confirmed scenes go on the canvas as written text nodes with the shots that use them. `storyboard-to-video` for a scene told from a storyboard, `cinematic-15s-arc` for one scene with its own rise, `trailer-beat-3-shot` for a trailer beat. Checkpoint, for `storyboard-to-video`: the user confirms the storyboard before the video is made.
-4. **The score.** `section-mapped-score` for music in sections that follow the film's parts, when the shots carry no music of their own.
+2. **The look, the characters and the places.** Built on the confirmed scenes: the look is settled first, in one look across the film. A character from a picture, the user's own or the one they pick while their look is settled, is kept with `character-bible`; one settled in words alone is drawn with `character-design-from-text`; the places are drawn with `scene-plate`. Checkpoint: the user confirms the look, the characters and the places.
+3. **The scenes.** Built on the confirmed scenes, characters and places: each scene's shots planned with the script-to-storyboard skill; the confirmed scenes go on the canvas as written text nodes with the shots that use them. `storyboard-to-video` for a scene told from a storyboard, `cinematic-15s-arc` for one scene with its own rise, `trailer-beat-3-shot` for a trailer beat. Checkpoint, for `storyboard-to-video`: the user confirms the storyboard before the video is made.
+4. **The score.** Built on the scenes made: `section-mapped-score` for music in sections that follow the film's parts, when the shots carry no music of their own.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: an outline, the characters and places, or scenes already there mean that stage is done. Continue from the first stage with no result; a stage the user confirmed is not made again.
+Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: an outline, the characters and places, or scenes already there mean that stage is done. Continue from the first stage on the route laid out earlier with no result; a stage the user confirmed is not made again.
 
 Prompts are written with the writing-prompts skill.
