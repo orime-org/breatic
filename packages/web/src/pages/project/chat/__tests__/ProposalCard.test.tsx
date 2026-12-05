@@ -214,7 +214,7 @@ describe('what the card says before it is pressed', () => {
     renderCard();
 
     expect(
-      screen.getByText('Prompt ready. Right-click the node and choose Generate to open the generation panel and see it.'),
+      screen.getByText('Prompt ready. It shows in the node\'s generation panel.'),
     ).toBeTruthy();
   });
 
@@ -226,7 +226,7 @@ describe('what the card says before it is pressed', () => {
     });
 
     expect(
-      screen.getByText('Settings ready. Right-click the node and choose Generate to open the generation panel and see them.'),
+      screen.getByText('Settings ready. They show in the node\'s generation panel.'),
     ).toBeTruthy();
   });
 

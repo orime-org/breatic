@@ -503,8 +503,8 @@
     "proposal": {
       "failed": "Could not create these nodes.",
       "expired": "This proposal has expired. Ask the Agent for a new one.",
-      "promptReady": "Prompt ready. Right-click the node and choose Generate to open the generation panel and see it.",
-      "settingsReady": "Settings ready. Right-click the node and choose Generate to open the generation panel and see them.",
+      "promptReady": "Prompt ready. It shows in the node's generation panel.",
+      "settingsReady": "Settings ready. They show in the node's generation panel.",
       "place": "Place",
       "run": "Run",
       "pickCanvas": "Put it on which Canvas",

@@ -503,8 +503,8 @@
     "proposal": {
       "failed": "沒建成，可以再試一次。",
       "expired": "這張提議已過期，請讓 Agent 重新提議。",
-      "promptReady": "提示詞已寫好，右鍵節點選「生成」，在開啟的生成面板裡查看",
-      "settingsReady": "設定已配好，右鍵節點選「生成」，在開啟的生成面板裡查看",
+      "promptReady": "提示詞已寫好，可在節點的生成面板裡查看",
+      "settingsReady": "設定已配好，可在節點的生成面板裡查看",
       "place": "放置",
       "run": "執行",
       "pickCanvas": "放到哪個 Canvas",
