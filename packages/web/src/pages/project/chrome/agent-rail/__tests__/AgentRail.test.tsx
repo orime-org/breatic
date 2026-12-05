@@ -801,6 +801,7 @@ describe('creating an Agent', () => {
 
   it('creates an actor from the sixth card with the actor template in the interface language (inner#2322)', async () => {
     const user = userEvent.setup();
+    setLocale('zh-CN');
     opensWith(FIVE, 'c-1');
     await openRail();
     await user.click(screen.getByTestId('rail-new'));
