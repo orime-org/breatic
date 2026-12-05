@@ -21,7 +21,7 @@ import type * as Y from 'yjs';
 import { nodeDataMap, readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { itemForPick } from '@web/spaces/canvas/attach-nodes';
 import type { NodeReaders } from '@web/spaces/canvas/attach-nodes';
-import { firstVoiceKey, firstVoiceQuery } from '@web/spaces/canvas/generate/first-voice-query';
+import { firstVoiceKey, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { attachToChat } from '@web/stores/attach-to-chat';
 
@@ -33,7 +33,6 @@ import { attachToChat } from '@web/stores/attach-to-chat';
  * @param queryClient - Holds each model's first voice.
  * @param catalog - The model catalog, for what each node would run.
  * @param doc - The canvas document holding the nodes.
- * @param onUnknownVoice - Told each model whose first voice is not cached.
  * @returns The readers.
  * @throws {never} Never.
  */
@@ -41,16 +40,11 @@ export function pickReaders(
   queryClient: QueryClient,
   catalog: ModelCatalog,
   doc: Y.Doc,
-  onUnknownVoice: (model: string) => void = () => undefined,
 ): NodeReaders {
   return {
     dataOf: (id) => nodeDataMap(doc, id),
     catalog,
-    firstVoiceOf: (model) => {
-      const first = queryClient.getQueryData<Voice | null>(firstVoiceKey(model));
-      if (first === undefined) onUnknownVoice(model);
-      return first;
-    },
+    firstVoiceOf: (model) => queryClient.getQueryData<Voice | null>(firstVoiceKey(model)),
   };
 }
 
@@ -69,22 +63,8 @@ export async function pickForAgent(
   doc: Y.Doc,
   ids: readonly string[],
 ): Promise<ReturnType<typeof itemForPick>> {
-  const unknownVoices = new Set<string>();
-  /**
-   * The pick as the document and the cache hold it now.
-   * @returns The item, or null for nothing to hand over.
-   */
-  const pick = (): ReturnType<typeof itemForPick> =>
-    itemForPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ids, pickReaders(queryClient, catalog, doc, (model) => {
-      unknownVoices.add(model);
-    }));
-  const item = pick();
-  if (unknownVoices.size === 0) return item;
-  // A list that cannot be read leaves that voice out, as it does in the panel.
-  await Promise.allSettled(
-    [...unknownVoices].map((model) => queryClient.fetchQuery(firstVoiceQuery(queryClient, model))),
-  );
-  return pick();
+  return withFirstVoices(queryClient, (firstVoiceOf) =>
+    itemForPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ids, { ...pickReaders(queryClient, catalog, doc), firstVoiceOf }));
 }
 
 /**
