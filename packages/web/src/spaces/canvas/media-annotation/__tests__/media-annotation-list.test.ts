@@ -177,6 +177,12 @@ describe('selectionSeek', () => {
     expect(selectionSeek(at({ time: { start: frame, end: frame }, frame, pin: { x: 0, y: 0 } }), NTSC)).toBeCloseTo(5.5 * 1001 / 30000, 12);
   });
 
+  it('goes to the stored frame of a pin or drawing while the grid is not known yet, whole-media notes included', () => {
+    const frame = 120 * 1001 / 30000;
+    expect(selectionSeek(at({ time: { start: 2, end: 5 }, frame, pin: { x: 0, y: 0 } }), null)).toBe(frame);
+    expect(selectionSeek(at({ frame, pin: { x: 0, y: 0 } }), null)).toBe(frame);
+  });
+
   it('goes to a point with nothing on the picture, and nowhere for a whole-media note', () => {
     expect(selectionSeek(at({ time: { start: 3, end: 3 } }), null)).toBe(3);
     expect(selectionSeek(at({}), NTSC)).toBeUndefined();
