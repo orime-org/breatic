@@ -50,20 +50,20 @@ export async function queueMiniToolSettlement(taskId: string): Promise<void> {
 }
 
 /**
- * Write a planned run's charge onto its outputs' history rows; an analysis has none. A failed write is logged and the
- * settled job still succeeds, since running it again would not charge, nor write, a second time.
- * @param taskId - The run just charged.
- * @param credits - What it was charged.
- * @returns Nothing once the rows are written or the failure is logged.
+ * Write a planned run's charge onto its outputs' history rows once it is charged; an analysis has none. Every run of
+ * the job that is not still waiting writes them, a rerun after the charge committed included, since the write sets the
+ * same shares each time. A failed write is logged and the job still succeeds.
+ * @param taskId - The run.
+ * @returns Nothing once the rows are written, the run is found uncharged, or the failure is logged.
  * @throws {never} Failures are logged.
  */
-async function writeChargedHistoryCredits(taskId: string, credits: number): Promise<void> {
+async function writeChargedHistoryCredits(taskId: string): Promise<void> {
   try {
     const task = await taskService.getByIdInternal(taskId);
-    if (task === null || task.taskType === "mini_tool_analysis") return;
-    await writePlannedHistoryCredits(taskId, credits);
+    if (task === null || task.taskType === "mini_tool_analysis" || task.billedCredits === null) return;
+    await writePlannedHistoryCredits(taskId, task.billedCredits);
   } catch (err) {
-    logger.error({ err, ctx: { taskId, credits } }, "mini_tool_history_credits_failed");
+    logger.error({ err, ctx: { taskId } }, "mini_tool_history_credits_failed");
   }
 }
 
@@ -101,7 +101,7 @@ export async function startMiniToolSettlementWorker(): Promise<Worker<unknown>> 
       if (result.charge?.state === "settled" && "chargeFailure" in result.charge) {
         logger.error({ err: result.charge.chargeFailure, ctx: wake }, "mini_tool_settlement_charge_pending");
       }
-      if (result.charge?.state === "settled" && result.charge.first) await writeChargedHistoryCredits(wake.taskId, result.charge.credits);
+      if (result.charge?.state !== "pending") await writeChargedHistoryCredits(wake.taskId);
       if (result.nextWake !== null) await enqueue(result.nextWake);
     } catch (err) {
       logger.error({ err, ctx: { jobId: job.id, name: job.name, data: job.data } }, "mini_tool_settlement_job_failed");

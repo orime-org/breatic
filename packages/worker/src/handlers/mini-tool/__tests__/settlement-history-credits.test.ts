@@ -47,7 +47,7 @@ function contextOf(nodes: number): unknown {
 beforeEach(async () => {
   vi.clearAllMocks();
   wire.read.mockResolvedValue(contextOf(3));
-  wire.task.mockResolvedValue({ id: taskId, taskType: "mini_tool" });
+  wire.task.mockResolvedValue({ id: taskId, taskType: "mini_tool", billedCredits: 1 });
   wire.credits.mockResolvedValue(undefined);
   await startMiniToolSettlementWorker();
 });
@@ -60,14 +60,30 @@ describe("a planned run's history rows once it is charged", () => {
     expect(wire.credits.mock.calls).toEqual([[taskId, 0.34, undefined, "node-0"], [taskId, 0.33, undefined, "node-1"], [taskId, 0.33, undefined, "node-2"]]);
   });
 
-  it("are left alone by a settlement that charged nothing new", async () => {
-    wire.run.mockResolvedValue({ charge: { state: "settled", credits: 1, first: false }, nextWake: null });
+  // inner#2082: a deploy's drain can put the job back after the charge committed and before the rows were written;
+  // the rerun finds the run already charged, claims nothing, and still owes the rows their shares.
+  it("get their shares from a rerun that finds the run already charged", async () => {
+    wire.run.mockResolvedValue({ charge: null, nextWake: null });
     await wire.processor!(wake);
+    expect(wire.credits.mock.calls).toEqual([[taskId, 0.34, undefined, "node-0"], [taskId, 0.33, undefined, "node-1"], [taskId, 0.33, undefined, "node-2"]]);
+  });
+
+  it("are left alone while the run is not charged yet", async () => {
+    wire.task.mockResolvedValue({ id: taskId, taskType: "mini_tool", billedCredits: null });
+    wire.run.mockResolvedValue({ charge: null, nextWake: null });
+    await wire.processor!(wake);
+    expect(wire.read).not.toHaveBeenCalled();
     expect(wire.credits).not.toHaveBeenCalled();
   });
 
+  it("are not looked for while the charge still waits on its costs", async () => {
+    wire.run.mockResolvedValue({ charge: { state: "pending" }, nextWake: null });
+    await wire.processor!(wake);
+    expect(wire.task).not.toHaveBeenCalled();
+  });
+
   it("are not looked for on an analysis, which writes none", async () => {
-    wire.task.mockResolvedValue({ id: taskId, taskType: "mini_tool_analysis" });
+    wire.task.mockResolvedValue({ id: taskId, taskType: "mini_tool_analysis", billedCredits: 1 });
     wire.run.mockResolvedValue({ charge: { state: "settled", credits: 1, first: true }, nextWake: null });
     await wire.processor!(wake);
     expect(wire.read).not.toHaveBeenCalled();
