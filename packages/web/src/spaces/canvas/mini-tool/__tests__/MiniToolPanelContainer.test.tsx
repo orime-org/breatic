@@ -446,14 +446,14 @@ describe('MiniToolPanelContainer', () => {
   });
 });
 
-// inner#1305 §7.3: the enhance model's ceilings are said on the press, in the
+// inner#1305 §7.3: a pinned model's ceilings are said on the press, in the
 // user's terms, and nothing runs.
-describe('an enhance source past the model\'s ceilings', () => {
-  const ENHANCE = {
-    name: 'veed-clean-audio',
-    display_name: 'Clean Audio',
+describe('an audio source past the model\'s ceilings', () => {
+  const SEPARATE = {
+    name: 'vocal-remover',
+    display_name: 'Vocal Remover',
     modality: 'audio',
-    mode: ['enhance'],
+    mode: ['separate'],
     description: '',
     guide: '',
     tier: 'internal',
@@ -461,7 +461,6 @@ describe('an enhance source past the model\'s ceilings', () => {
     takes_prompt: false,
     params: {
       audio: { description: '', default: null, accepts: 'audio', fill: 'tool', max_total_duration: 1800, max_bytes: 536_870_912 },
-      strength: { description: '', default: 0.85, min: 0, max: 1, step: 0.05, fill: 'tool' },
     },
     availability: { upstreams: [] },
   } as unknown as ModelEntry;
@@ -481,10 +480,10 @@ describe('an enhance source past the model\'s ceilings', () => {
   beforeEach(() => {
     client.setQueryData(modelCatalogQuery().queryKey, {
       ...CATALOG,
-      audio: [ENHANCE],
+      audio: [SEPARATE],
     } as unknown as ModelCatalog);
     canvasSessions.of('').getState().closeActivePanel();
-    canvasSessions.of('').getState().openMiniTool('src', 'audio.enhance', { sourceContent: 'a.m4a', params: {} });
+    canvasSessions.of('').getState().openMiniTool('src', 'audio.separate', { sourceContent: 'a.m4a', params: {} });
   });
 
   it('says how long a source the tool takes', () => {
@@ -506,12 +505,12 @@ describe('an enhance source past the model\'s ceilings', () => {
 
 // #1521: why no upstream here takes the run as set up is said on the press, and nothing runs.
 describe('a mini-tool run no upstream here takes', () => {
-  /** The enhance model served here, its vendor refusing a strength above one half. */
+  /** The vocal remover served here, its vendor refusing audio over half a minute. */
   const CAPPED = {
-    name: 'veed-clean-audio',
-    display_name: 'Clean Audio',
+    name: 'vocal-remover',
+    display_name: 'Vocal Remover',
     modality: 'audio',
-    mode: ['enhance'],
+    mode: ['separate'],
     description: '',
     guide: '',
     tier: 'internal',
@@ -519,12 +518,11 @@ describe('a mini-tool run no upstream here takes', () => {
     takes_prompt: false,
     params: {
       audio: { description: '', default: null, accepts: 'audio', fill: 'tool' },
-      strength: { description: '', default: 0.85, min: 0, max: 1, step: 0.05, fill: 'tool' },
     },
     availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' }] },
     pricing_rules: {
-      model: 'veed-clean-audio',
-      rejects: [{ when: 'strength > 0.5', reason: 'Clean Audio strength at most 0.5' }],
+      model: 'vocal-remover',
+      rejects: [{ when: 'get_duration(audio) > 30', reason: 'Vocal Remover audio up to 30 seconds' }],
       upstreams: [{
         upstream: 'wavespeed',
         fields: {},
@@ -550,7 +548,7 @@ describe('a mini-tool run no upstream here takes', () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(capped);
     client.setQueryData(modelCatalogQuery().queryKey, capped);
     canvasSessions.of('').getState().closeActivePanel();
-    canvasSessions.of('').getState().openMiniTool('src', 'audio.enhance', { sourceContent: 'a.m4a', params: { strength: 0.9 } });
+    canvasSessions.of('').getState().openMiniTool('src', 'audio.separate', { sourceContent: 'a.m4a', params: {} });
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -566,7 +564,7 @@ describe('a mini-tool run no upstream here takes', () => {
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
-      'Clean Audio can’t take this run as set up. Change the settings or pick another model.',
+      'Vocal Remover can’t take this run as set up. Change the settings or pick another model.',
     );
   });
 });

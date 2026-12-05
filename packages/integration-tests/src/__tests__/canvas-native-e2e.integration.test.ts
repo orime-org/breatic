@@ -131,7 +131,7 @@ async function syntheticRun(): Promise<Record<string, unknown>> {
 // The vendor's answer to a model run: one output link, nothing billed.
 const modelCtrl = { url: "https://vendor.example/result.png" };
 vi.mock("@worker/handlers/model-task.js", () => ({
-  runModelTask: async () => ({ outputs: [{ kind: "url", url: modelCtrl.url }], costs: [], servedBy: "fal", passedOverCosts: [] }),
+  runModelTask: async () => ({ outputs: [{ kind: "url", url: modelCtrl.url }], costs: [], servedBy: "wavespeed", passedOverCosts: [] }),
   abandonedCosts: async () => [],
 }));
 

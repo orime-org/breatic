@@ -30,13 +30,27 @@ vi.mock("@breatic/domain", () => ({
 }));
 vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 
+import { encodeTaskFailure } from "@breatic/shared";
 import { runMiniTool } from "@worker/handlers/dispatch.js";
+import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { settlesNow } from "@worker/handlers/understand-failure.js";
 
 const RUN = { userId: "u1", projectId: "p1", taskId: "task-1", deadlineAt: 1_800_000_000_000, lastAttempt: true };
 
 beforeEach(() => {
   h.runModelTask.mockReset();
   h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.mp4" }], costs: [], servedBy: "wavespeed", passedOverCosts: [] });
+});
+
+describe("a mini-tool the registry no longer holds", () => {
+  it("ends its queued run at once as a failed run, sending nothing, with a cause each viewer reads in their language (inner#2312)", async () => {
+    const outcome = runMiniTool({ toolId: "audio.withdrawn", params: {}, ...RUN });
+    await expect(outcome).rejects.toBeInstanceOf(MediaRunFailed);
+    await expect(outcome).rejects.toMatchObject({ message: encodeTaskFailure("tool_not_offered") });
+    const thrown = await outcome.catch((error: unknown) => error);
+    expect(settlesNow(thrown, false)).toBe(true);
+    expect(h.runModelTask).not.toHaveBeenCalled();
+  });
 });
 
 describe("a model mini-tool", () => {

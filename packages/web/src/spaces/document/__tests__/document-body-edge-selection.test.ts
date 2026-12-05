@@ -328,7 +328,7 @@ describe('Shift+Up and Shift+Down at the ends of the body', () => {
     const above = [...view.dom.querySelectorAll('.bn-inline-content')].find((el) => el.textContent === 'Above')!.firstChild!;
     const dom = document.getSelection()!;
     const modify = vi.fn(() => dom.collapse(above, 3));
-    // The page has one selection object: a stub left on it would answer every later file's `modify`.
+    // The page has one selection object: a stub left on it would answer every later test's `modify`.
     Object.assign(dom, { modify });
     try {
       expect(press(view, 'ArrowUp')).toBe(true);

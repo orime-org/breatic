@@ -50,7 +50,7 @@ ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName;
 const ContextMenuSubContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent> & MenuSurfaceProps
->(({ className, rowsClassName, children, ...props }, ref) => (
+>(({ className, rowsClassName, viewportRef, children, ...props }, ref) => (
   <ContextMenuPrimitive.SubContent
     ref={ref}
     className={cn(
@@ -59,7 +59,7 @@ const ContextMenuSubContent = React.forwardRef<
     )}
     {...props}
   >
-    <MenuRows rowsClassName={rowsClassName}>{children}</MenuRows>
+    <MenuRows rowsClassName={rowsClassName} viewportRef={viewportRef}>{children}</MenuRows>
   </ContextMenuPrimitive.SubContent>
 ));
 ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName;
@@ -67,7 +67,7 @@ ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName;
 const ContextMenuContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content> & MenuSurfaceProps
->(({ className, rowsClassName, children, ...props }, ref) => (
+>(({ className, rowsClassName, viewportRef, children, ...props }, ref) => (
   <ContextMenuPrimitive.Portal>
     <ContextMenuPrimitive.Content
       ref={ref}
@@ -77,7 +77,7 @@ const ContextMenuContent = React.forwardRef<
       )}
       {...props}
     >
-      <MenuRows rowsClassName={rowsClassName}>{children}</MenuRows>
+      <MenuRows rowsClassName={rowsClassName} viewportRef={viewportRef}>{children}</MenuRows>
     </ContextMenuPrimitive.Content>
   </ContextMenuPrimitive.Portal>
 ));

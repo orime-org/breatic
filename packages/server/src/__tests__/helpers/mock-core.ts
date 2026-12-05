@@ -643,7 +643,6 @@ export const domainMock = async () => ({
   // The real key helpers a run's admission reads (moved to domain, inner#2048 §12.4); they import types only.
   ...(await import("../../../../domain/src/provider/run-keys.js")),
   runCallsLlm: () => false,
-  runDescribesInput: () => false,
   // The same shape as the real one: every tool in the set gets the recorder.
   usageContextFor: (tools: Record<string, unknown>, usage: unknown) =>
     Object.fromEntries(Object.keys(tools).map((name) => [name, { usage }])),

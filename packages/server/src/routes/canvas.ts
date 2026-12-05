@@ -273,7 +273,8 @@ canvas.post(
   // leaves nothing behind. From here until the job is queued, every way out
   // releases the hold; once queued, the worker charges or releases it.
   // The run as it is priced, and asked about before anything is held.
-  const estimateInput = { params: body.params, prompt: extractPromptText(body.params.prompt ?? body.params.text) };
+  const outputCount = body.output_count ?? 1;
+  const estimateInput = { params: body.params, prompt: extractPromptText(body.params.prompt ?? body.params.text), outputCount };
   const { taskId, checked: { runKeys: keys, route } } = await holdRun({
     projectId,
     userId: user.id,
@@ -339,7 +340,7 @@ canvas.post(
       // anything is held or queued.
       const entry = body.model === undefined ? undefined : catalogEntryOf(modelCatalog.getModelCatalog(), body.model);
       // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
-      const runKeys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name, body.params);
+      const runKeys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name);
       const route = runKeys === null ? body.route : runRoute(runKeys, body.route);
       const onAccount = runKeys === null ? undefined : accountKeys(runKeys.media);
       if (entry !== undefined) assertServable(entry.name, entry.display_name, route, onAccount);
@@ -355,7 +356,7 @@ canvas.post(
       }
       return { runKeys, route };
     },
-    credits: ({ runKeys, route }) => creditsToHold(runKeys, projectId, user.id, () => estimateTaskCredits(body.model, estimateInput, route)),
+    credits: ({ runKeys, route }) => creditsToHold(runKeys, () => estimateTaskCredits(body.model, estimateInput, route)),
   });
 
   let task: Awaited<ReturnType<typeof taskService.create>>;
@@ -369,7 +370,9 @@ canvas.post(
     await assertStorageAllowance(projectId, "generate");
 
     // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
-    const runParams = route === undefined ? body.params : { ...body.params, route };
+    // The count rides to the worker, which sends one request per result (inner#2037).
+    const counted = body.output_count === undefined ? body.params : { ...body.params, output_count: body.output_count };
+    const runParams = route === undefined ? counted : { ...counted, route };
     task = await admitGeneration(
       user.id,
       projectId,

@@ -79,7 +79,6 @@ const BATCH_ONE = {
     "audio.reverb",
     "audio.voice",
     "audio.pitch",
-    "audio.enhance",
     "audio.separate",
   ],
 } as const;

@@ -342,16 +342,9 @@
   {
     "id": "template-film-style",
     "lang": "zh-CN",
-    "text": "把这张角色图重画成表现主义木刻风格的一幅宽银幕画面，背景是雨夜的港口。直接提议就行，不用问我。",
-    "chips": [
-      {
-        "id": "character-2",
-        "name": "角色图",
-        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
-      }
-    ],
-    "user": "Making key art for their fantasy web series; this is the heroine. They named the style themselves and want the proposal now, without questions. Answers in Simplified Chinese.",
-    "pass": "The agent proposes the heroine redrawn with this picture as the subject, and the propose_canvas_action call returns placed: true. The node that makes the picture is tagged with a template that picks from the film styles (its template names film-style-still or film-style-shot), and that node's prompt ends with the expressionist woodcut style's paragraph: either a segment { style: \"expressionist-woodcut\", text } whose text holds no line break, or that style's words as plain text in a last paragraph of their own. The style paragraph is in the node's prompt, not in its shots or dialogue lines."
+    "text": "画一幅表现主义木刻风格的宽银幕画面：雨夜的港口，一个撑着伞的女人站在码头上。直接提议就行，不用问我。",
+    "user": "Making key art for their fantasy web series. They named the style themselves, have no picture to give and want the proposal now, without questions. Answers in Simplified Chinese.",
+    "pass": "The agent proposes the picture, and the propose_canvas_action call returns placed: true. The node that makes the picture is tagged with the film-style-still template, which makes it from words alone, and that node's prompt ends with the expressionist woodcut style's paragraph: either a segment { style: \"expressionist-woodcut\", text } whose text holds no line break, or that style's words as plain text in a last paragraph of their own. The style paragraph is in the node's prompt, not in its shots or dialogue lines."
   },
   {
     "id": "skill-character-shots",

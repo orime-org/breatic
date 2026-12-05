@@ -169,8 +169,8 @@ describe('the payer-key Processing sentences (§12.6)', () => {
       expect(typeof message, key).toBe('string');
       expect((message as string).trim(), key).not.toBe('');
     }
-    expect(readPath(catalog, PROCESSING[0])).not.toBe(readPath(catalog, 'canvas.generatePanel.usesOwnKeyDescribing'));
-    expect(readPath(catalog, PROCESSING[1])).not.toBe(readPath(catalog, 'canvas.generatePanel.usesStudioKeyDescribing'));
+    expect(readPath(catalog, PROCESSING[0])).not.toBe(readPath(catalog, 'canvas.generatePanel.usesOwnKey'));
+    expect(readPath(catalog, PROCESSING[1])).not.toBe(readPath(catalog, 'canvas.generatePanel.usesStudioKey'));
     expect(readPath(catalog, PROCESSING[0])).not.toBe(readPath(catalog, PROCESSING[1]));
   });
 

@@ -191,20 +191,6 @@ describe('modelControls', () => {
     expect(ownControlSummary(model({ generate_audio: audio }), 'i2v', { generate_audio: true }, (n) => n)).toEqual([]);
   });
 
-  it('leaves out the model planning its own shots, which the Shots control holds (inner#2192)', () => {
-    // Declared as the catalog declares it: no label, so no control of its own.
-    const auto = {
-      description: '',
-      values: [true, false],
-      default: false,
-      modes: ['t2v'],
-      fill: 'panel' as const,
-      shots_auto: true,
-    };
-    expect(modelControls(model({ auto_shots: auto }), 't2v')).toEqual([]);
-    expect(ownControlSummary(model({ auto_shots: auto }), 't2v', { auto_shots: true }, (n) => n)).toEqual([]);
-  });
-
   it('keeps the order the model declares its params in', () => {
     const controls = modelControls(
       model({

@@ -287,7 +287,6 @@
         "prompt": "텍스트",
         "negative_prompt": "네거티브 프롬프트",
         "lyrics": "가사",
-        "multi_prompt": "샷 프롬프트",
         "video": "동영상",
         "audio": "오디오"
       }
@@ -761,7 +760,7 @@
       "imageParams": "매개변수",
       "videoParams": "매개변수",
       "videoPromptPlaceholder": "생성할 영상을 설명하세요. @ 로 참조 추가",
-      "errorNoReferenceMention": "{kind, select, video {참고 비디오가} audio {참고 오디오가} image {참고 이미지가} other {참고 소재가}} 아직 없습니다 —— 이 노드에 연결한 뒤 프롬프트에 @ 를 입력해 지정하세요.",
+      "errorNoReferenceMention": "{kind, select, video {참고 비디오가} audio {참고 오디오가} image {참고 이미지가} imageOrVideo {참고 이미지나 참고 비디오가} other {참고 소재가}} 아직 없습니다 —— 이 노드에 연결한 뒤 프롬프트에 @ 를 입력해 지정하세요.",
       "firstFrame": "첫 프레임",
       "firstFrameTip": "영상의 첫 프레임으로 쓸 이미지를 고르세요",
       "removeFirstFrame": "첫 프레임 제거",
@@ -859,7 +858,6 @@
         "speakers": "화자",
         "emotion": "감정",
         "pronunciation_dict": "발음",
-        "loop": "끊김 없는 반복",
         "quality": "품질",
         "enable_image_search": "이미지 검색",
         "enable_web_search": "웹 검색",
@@ -883,11 +881,10 @@
         "duration": "길이",
         "generate_audio": "오디오 생성",
         "enable_prompt_expansion": "프롬프트 확장",
-        "character_orientation": "방향 기준",
         "keep_original_sound": "원본 소리 유지",
+        "dynamic_range": "다이내믹 레인지",
         "motion_prompt": "동작 설명",
         "ambience": "주변음",
-        "double_output": "두 가지 생성",
         "light_azimuth": "조명 방향",
         "light_elevation": "조명 높이",
         "light_color": "조명 색",
@@ -920,21 +917,19 @@
         "pronunciation": "읽는 법"
       },
       "storyboard": {
+        "shots": "샷",
         "shot": "샷 {n, number}",
         "removeShot": "삭제",
         "addShot": "샷 추가",
         "shotPlaceholder": "이 샷을 설명하세요. @ 로 참조 추가",
         "shotCapReached": "최대 {max, number}개 샷",
         "noSecondToSpare": "샷을 추가하려면 영상 길이를 늘리세요",
-        "single": "단일 샷",
-        "multi": "멀티 샷",
-        "multiHint": "샷마다 직접 작성",
-        "auto": "자동 멀티 샷",
-        "autoHint": "모델이 샷을 나눔"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "샷마다 직접 작성"
       },
       "refuseStoryboardShotEmpty": "샷 {shot, number}이(가) 비어 있습니다",
       "refuseStoryboardTooMany": "최대 {limit, number}개 샷",
-      "refuseStoryboardShotTooLong": "샷 {shot, number}이(가) {limit, number}자 제한을 초과했습니다",
       "refuseStoryboardDurationMismatch": "샷 합계 {shots, number}초, 영상 {total, number}초",
       "style": "스타일",
       "styleTip": "이미지를 최대 3장 스타일 참조로 선택",
@@ -963,11 +958,8 @@
       "integerBlank": "비우면 자동",
       "ownKeyLabel": "내 키",
       "studioKeyLabel": "Studio 키",
-      "alsoCredits": "크레딧",
       "usesOwnKey": "내 키 사용, 크레딧 차감 없음",
       "usesStudioKey": "Studio 키 사용, 크레딧 차감 없음",
-      "usesOwnKeyDescribing": "내 키 사용, 요소 설명은 크레딧 차감",
-      "usesStudioKeyDescribing": "Studio 키 사용, 요소 설명은 크레딧 차감",
       "usesOwnKeyProcessing": "내 키 사용, 동영상 처리는 크레딧 차감",
       "usesStudioKeyProcessing": "Studio 키 사용, 동영상 처리는 크레딧 차감"
     },
@@ -1120,6 +1112,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream}에서 내 키가 잘못되었다며 거부했습니다. BYOK 설정에서 키를 바꾸세요.} no_balance {내 {upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 내 키로 이 모델을 제공하지 않습니다. BYOK 설정에서 다른 업스트림을 고르세요.} rate_limited {{upstream}에서 내 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {내 {upstream} 키에서 오류가 났습니다. BYOK 설정에서 확인하세요.}}} admin {{keyReason, select, invalid {{upstream}에서 Studio Admin의 키가 잘못되었다며 거부했습니다. Studio Admin에게 키 변경을 요청하세요.} no_balance {Studio Admin의 {upstream} 키 잔액이 부족합니다. Studio Admin에게 {upstream} 충전을 요청하세요.} model_not_found {{upstream}에서 Studio Admin의 키로 이 모델을 제공하지 않습니다. Studio Admin에게 다른 업스트림 선택을 요청하세요.} rate_limited {{upstream}에서 Studio Admin의 키 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {Studio Admin의 {upstream} 키에서 오류가 났습니다. Studio Admin에게 확인을 요청하세요.}}} other {{keyReason, select, invalid {{upstream}에서 키가 잘못되었다며 거부했습니다. BYOK 설정에서 키를 바꾸세요.} no_balance {{upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 이 키로 이 모델을 제공하지 않습니다. BYOK 설정에서 다른 업스트림을 고르세요.} rate_limited {{upstream}에서 이 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {{upstream} 키에서 오류가 났습니다. BYOK 설정에서 확인하세요.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {이 실행에 쓴 내 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 내 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}} admin {{upstream, select, none {이 실행에 쓴 Studio Admin의 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 Studio Admin의 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}} other {{upstream, select, none {이 실행에 쓴 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}}}",
         "upstream_unavailable": "{upstream}에 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
+        "upstream_not_offered": "이번 실행에 사용한 업스트림은 여기서 더 이상 {model}을(를) 제공하지 않습니다. 다시 실행하세요.",
+        "tool_not_offered": "이 도구는 더 이상 제공되지 않습니다.",
         "erase_rejected": "모델이 이 구간이나 선택 영역을 받지 않았습니다. 구간이나 선택 영역을 바꾼 뒤 다시 실행하세요.",
         "erase_mismatch": "모델이 돌려준 프레임 수가 구간과 맞지 않습니다. 다른 구간을 골라 다시 실행하세요.",
         "expand_rejected": "모델이 이 확장을 받지 않았습니다. 확장 영역이나 설명을 바꾼 뒤 다시 실행하세요.",
@@ -1322,9 +1316,6 @@
         },
         "pitch": {
           "label": "피치 변경"
-        },
-        "enhance": {
-          "label": "음성 보정"
         }
       },
       "param": {
@@ -1563,7 +1554,10 @@
       "empty": "템플릿 없음",
       "unavailable": "사용할 수 없음",
       "styleLoadFailed": "스타일을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
-      "styleRemove": "스타일 제거",
+      "styleRemove": {
+        "film-styles": "스타일 제거",
+        "impact-accents": "강조 효과 제거"
+      },
       "styleEdited": "{name} · 수정됨",
       "goal": {
         "character": "캐릭터 설정과 일관성",
@@ -2565,31 +2559,8 @@
       },
       "film-style-still": {
         "name": "명작 화풍 한 장",
-        "description": "내 주체를 고전 화풍의 한 장면으로 다시 그린다",
-        "prompt": "[📎 주체]를 아래 화풍의 가로형 한 장면으로 다시 그린다. 얼굴, 형태, 옷차림은 한눈에 알아볼 수 있게 두고, 주변 장소는 여기 적은 장면이며, 이를 이 화풍으로 그린다: {✏️ 장면, 예: 해 질 녘 바람 부는 항구에 서 있다}. 워터마크는 넣지 않고, 글자는 아래 화풍이 요구할 때만 넣는다.",
-        "input": {
-          "subject": {
-            "name": "주체",
-            "note": "내 주체 그림을 먼저 넣은 뒤 생성하세요"
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "화풍 숏",
-        "description": "화풍 한 장을 먼저 만들고 그 화풍 고유의 카메라로 움직인다",
-        "prompt": "(💡 화풍 한 장을 먼저 생성한 뒤 첫 프레임으로 설정하세요)5초, 소리가 있는 숏. 첫 프레임에서 시작해 모든 프레임에서 아래 화풍의 모습을 지킨다: 매체, 색, 질감이 다른 매체로 바뀌지 않는다. 움직이는 것: {✏️ 움직이는 것, 예: 코트가 바람에 날리고 갈매기가 머리 위를 맴돈다}. 아래 화풍이 요구하는 글자 말고는 화면에 글자를 넣지 않는다.",
-        "node": {
-          "still": {
-            "name": "화풍 한 장",
-            "prompt": "[📎 주체]를 아래 화풍의 가로형 한 장면으로 다시 그린다. 얼굴, 형태, 옷차림은 한눈에 알아볼 수 있게 두고, 주변 장소는 여기 적은 장면이며, 이를 이 화풍으로 그린다: {✏️ 장면, 예: 해 질 녘 바람 부는 항구에 서 있다}. 워터마크는 넣지 않고, 글자는 아래 화풍이 요구할 때만 넣는다."
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "주체",
-            "note": "내 주체 그림을 먼저 넣은 뒤 화풍 한 장을 생성하세요"
-          }
-        }
+        "description": "적은 내용으로 고전 화풍의 한 장면을 그린다",
+        "prompt": "아래 화풍으로 가로형 그림 한 장을 그린다: {✏️ 주체와 장면, 예: 해 질 녘 바람 부는 항구에 서 있는 등대지기}. 워터마크는 넣지 않고, 글자는 아래 화풍이 요구할 때만 넣는다."
       },
       "era-walkthrough-montage": {
         "name": "시대를 걷다",
@@ -2619,11 +2590,6 @@
             "note": "캐릭터 그림을 먼저 넣은 뒤 네 시대를 생성하세요"
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "시대 사운드 베드",
-        "description": "고전 화풍의 시대와 매체에 맞는 가사 없는 음악",
-        "prompt": "30초 분량의 사운드 베드, 가사 없음, 분위기: {✏️ 분위기, 예: 밝고 장난스러운}."
       },
       "vehicle-speed-cutlist": {
         "name": "차량 스피드 컷 리스트",
@@ -2660,8 +2626,8 @@
       },
       "ambience-sfx-bed": {
         "name": "환경음 베드와 폴리",
-        "description": "반복되는 장소의 소리에 폴리 몇 개",
-        "prompt": "{✏️ 장소, 예: 오래된 동네의 비 오는 밤거리}의, 이음새 없이 반복되는 환경음 베드. 계속 깔리는 층: {✏️ 이어지는 소리, 예: 돌바닥에 떨어지는 빗소리와 멀리서 들리는 차 소리}. 그 안의 폴리 두세 개: {✏️ 점 같은 소리, 예: 멀리서 문 닫히는 소리, 가까이 지나가는 발소리}. 모든 소리에 거리가 있고, 폴리는 가끔씩 나며 박자에 맞추지 않는다. 음악 없음, 사람 목소리 없음."
+        "description": "이어지는 장소의 소리에 폴리 몇 개",
+        "prompt": "{✏️ 장소, 예: 오래된 동네의 비 오는 밤거리}의 환경음 베드. 계속 깔리는 층: {✏️ 이어지는 소리, 예: 돌바닥에 떨어지는 빗소리와 멀리서 들리는 차 소리}. 그 안의 폴리 두세 개: {✏️ 점 같은 소리, 예: 멀리서 문 닫히는 소리, 가까이 지나가는 발소리}. 모든 소리에 거리가 있고, 폴리는 가끔씩 나며 박자에 맞추지 않는다. 음악 없음, 사람 목소리 없음."
       },
       "voice-line": {
         "name": "내레이션 한 줄",
@@ -3441,6 +3407,9 @@
       "exit": "전체 화면 종료",
       "inProgress": "전체 화면에서 편집 중",
       "readOnly": "읽기 전용"
+    },
+    "resultStrip": {
+      "split": "{count}개의 노드로 분할"
     },
     "toolsBar": {
       "more": "더보기"
@@ -5350,8 +5319,6 @@
     "balanceForbidden": "이 키로는 잔액을 조회할 권한이 없습니다. 결제 권한이 있는 키를 사용하면 볼 수 있습니다.",
     "balanceNoCap": "이 키에는 사용 한도가 설정되어 있지 않습니다.",
     "balanceUnsupported": "이 업스트림은 잔액을 조회할 수 없습니다.",
-    "costsUnreadable": "이 키로는 실제 비용을 확인할 수 없습니다. 결제 권한이 있는 키를 사용하면 볼 수 있습니다.",
-    "balanceAndCostsUnreadable": "이 키로는 잔액과 실제 비용을 확인할 수 없습니다. 결제 권한이 있는 키를 사용하면 볼 수 있습니다.",
     "refresh": "새로고침",
     "replace": "교체",
     "delete": "삭제",

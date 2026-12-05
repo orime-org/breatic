@@ -42,7 +42,7 @@ describe("referencePool", () => {
   });
 
   it("follows the model's own name for its image pool", () => {
-    // Kling O3 builds its elements out of the pool's pictures.
+    // A model may name the list its pool pictures travel under as it likes.
     expect(referencePool(model({ elements: pool("image", { max_items: 3 }) }), "i2v")).toEqual({
       image: { param: "elements", cap: 3 },
     });

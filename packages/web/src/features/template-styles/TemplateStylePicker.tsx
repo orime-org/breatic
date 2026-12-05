@@ -17,6 +17,7 @@ import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Skeleton } from '@web/components/ui/skeleton';
+import { StyleCategoryButtons, stylesInCategory } from '@web/features/template-styles/StyleCategoryButtons';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 
@@ -47,7 +48,12 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
   const { open, onOpenChange, words, added, pending, onPick, onWriteOwn } = props;
   const t = useTranslation();
   const [category, setCategory] = React.useState<string | null>(null);
-  const shown = category === null ? FILM.styles : FILM.styles.filter((style) => style.category === category);
+  const scroller = React.useRef<HTMLDivElement>(null);
+  const pickCategory = React.useCallback((next: string | null): void => {
+    setCategory(next);
+    scroller.current?.scrollTo({ top: 0 });
+  }, []);
+  const shown = stylesInCategory(FILM, category);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex h-[min(720px,85vh)] w-[920px] max-w-[calc(100vw-2rem)] flex-col p-0' data-testid='template-style-picker'>
@@ -57,20 +63,15 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
             <span className='text-xs font-normal text-muted-foreground'>{t('spaces.document.styles.picker.count', { count: FILM.styles.length })}</span>
           </DialogTitle>
         </DialogHeader>
-        <div className='flex flex-wrap gap-1 px-4'>
-          {[null, ...(FILM.categories ?? [])].map((id) => (
-            <Button
-              key={id ?? 'all'}
-              variant={category === id ? 'default' : 'outline'}
-              size='sm'
-              onClick={() => setCategory(id)}
-              data-testid={`picker-category-${id ?? 'all'}`}
-            >
-              {id === null ? t('spaces.document.styles.picker.all') : words === 'ready' ? t(`canvas.template.styleSet.film-styles.category.${id}`) : id}
-            </Button>
-          ))}
-        </div>
-        <ScrollArea className='min-h-0 flex-1'>
+        <StyleCategoryButtons
+          set={FILM}
+          value={category}
+          onChange={pickCategory}
+          testIdPrefix='picker-category'
+          namesReady={words === 'ready'}
+          className='flex-wrap px-4'
+        />
+        <ScrollArea className='min-h-0 flex-1' viewportRef={scroller}>
           <DialogBody className='grid grid-cols-3 gap-3'>
             {words === 'failed' ? (
               <p className='col-span-3 py-8 text-center text-sm text-muted-foreground'>{t('spaces.document.styles.failed')}</p>
@@ -136,7 +137,10 @@ function StyleCard({ styleId, category, added, pending, onPick }: { styleId: str
         {added ? <span className='ml-auto shrink-0 text-xs text-muted-foreground'>{t('spaces.document.styles.picker.added')}</span> : null}
       </span>
       <span className='px-2 text-xs text-muted-foreground'>{category === '' ? null : t(`canvas.template.styleSet.film-styles.category.${category}`)}</span>
-      <span className='line-clamp-3 px-2 pb-2 text-xs text-muted-foreground'>{t(templateStyleKey('film-styles', styleId, 'subject'))}</span>
+      {/* The space below sits outside the clamp: the clamp cuts at its padding edge, so padding of its own would show a fourth line. */}
+      <span className='px-2 pb-2 text-xs text-muted-foreground'>
+        <span className='line-clamp-3'>{t(templateStyleKey('film-styles', styleId, 'subject'))}</span>
+      </span>
     </Button>
   );
 }

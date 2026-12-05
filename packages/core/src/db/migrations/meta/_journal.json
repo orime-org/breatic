@@ -1079,6 +1079,27 @@
       "when": 1796111063794,
       "tag": "0153_drop_text_tool_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796125052517,
+      "tag": "0154_node_history_result_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796215525877,
+      "tag": "0155_credit_lot_invalidation",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796275898970,
+      "tag": "0156_drop_account_provider_keys_costs_readable",
+      "breakpoints": true
     }
   ]
 }

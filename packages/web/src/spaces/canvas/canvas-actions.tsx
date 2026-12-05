@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import type { Modality } from '@web/data/yjs/node-view';
 import type { PresentedMediaFrame } from '@web/spaces/canvas/video-presentation/types';
+import type { BuiltGroup } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import type { FrameMode, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 
 /**
@@ -74,6 +75,11 @@ export interface CanvasActions {
    * write at all, and that decision then stands for the whole gesture.
    */
   beginGroupResize: (groupId: string) => void;
+  /**
+   * Select and frame the group a split of a node's results built (inner#2037), the way a mini-tool's results are
+   * shown; absent outside a canvas.
+   */
+  showSplitGroup?: (sourceId: string, group: BuiltGroup) => void;
 }
 
 /**

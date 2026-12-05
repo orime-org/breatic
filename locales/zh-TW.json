@@ -287,7 +287,6 @@
         "prompt": "文字",
         "negative_prompt": "反向提示詞",
         "lyrics": "歌詞",
-        "multi_prompt": "分鏡提示詞",
         "video": "影片",
         "audio": "音訊"
       }
@@ -761,7 +760,7 @@
       "imageParams": "參數",
       "videoParams": "參數",
       "videoPromptPlaceholder": "描述你想生成的影片，@ 引用參考",
-      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} other {參考素材}} —— 先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
+      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} imageOrVideo {一張參考圖或一段參考影片} other {參考素材}} —— 先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
       "firstFrame": "首幀",
       "firstFrameTip": "挑一張圖作為影片的第一幀",
       "removeFirstFrame": "移除首幀",
@@ -859,7 +858,6 @@
         "speakers": "說話人",
         "emotion": "情緒",
         "pronunciation_dict": "讀音",
-        "loop": "無縫循環",
         "quality": "品質",
         "enable_image_search": "圖片搜尋",
         "enable_web_search": "網路搜尋",
@@ -883,11 +881,10 @@
         "duration": "時長",
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
-        "character_orientation": "朝向依據",
         "keep_original_sound": "保留原聲",
+        "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
-        "double_output": "生成兩版",
         "light_azimuth": "光源方向",
         "light_elevation": "光源高度",
         "light_color": "光的顏色",
@@ -920,21 +917,19 @@
         "pronunciation": "讀作"
       },
       "storyboard": {
+        "shots": "鏡頭",
         "shot": "鏡頭 {n, number}",
         "removeShot": "刪除",
         "addShot": "新增鏡頭",
         "shotPlaceholder": "描述這個鏡頭，@ 引用參考",
         "shotCapReached": "最多 {max, number} 個鏡頭",
         "noSecondToSpare": "加長總時長才能再加鏡頭",
-        "single": "單鏡頭",
-        "multi": "多鏡頭",
-        "multiHint": "逐個鏡頭自己寫",
-        "auto": "自動多鏡頭",
-        "autoHint": "由模型自行拆分鏡頭"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "逐個鏡頭自己寫"
       },
       "refuseStoryboardShotEmpty": "鏡頭 {shot, number} 沒有內容",
       "refuseStoryboardTooMany": "最多 {limit, number} 個鏡頭",
-      "refuseStoryboardShotTooLong": "鏡頭 {shot, number} 超過 {limit, number} 字上限",
       "refuseStoryboardDurationMismatch": "鏡頭時長合計 {shots, number} 秒，影片時長 {total, number} 秒",
       "style": "風格",
       "styleTip": "從 Canvas 選最多 3 張圖作為風格參考",
@@ -963,11 +958,8 @@
       "integerBlank": "留空為自動",
       "ownKeyLabel": "你的 key",
       "studioKeyLabel": "Studio 的 key",
-      "alsoCredits": "點數",
       "usesOwnKey": "用你的 key，不扣點數",
       "usesStudioKey": "用 Studio 的 key，不扣點數",
-      "usesOwnKeyDescribing": "用你的 key；描述元素用點數",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用點數",
       "usesOwnKeyProcessing": "用你的 key；處理影片用點數",
       "usesStudioKeyProcessing": "用 Studio 的 key；處理影片用點數"
     },
@@ -1120,6 +1112,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的 key：key 無效。到 BYOK 設定換 key。} no_balance {你的 {upstream} key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用你的 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制你這把 key 的請求，稍後再試。} other {你的 {upstream} key 出錯了。到 BYOK 設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了 Studio Admin 的 key：key 無效。請 Studio Admin 換 key。} no_balance {Studio Admin 的 {upstream} key 餘額不足。請 Studio Admin 去 {upstream} 儲值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了這個模型。請 Studio Admin 換一家上游。} rate_limited {{upstream} 在限制 Studio Admin 這把 key 的請求，稍後再試。} other {Studio Admin 的 {upstream} key 出錯了。請 Studio Admin 檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把 key：key 無效。到 BYOK 設定換 key。} no_balance {{upstream} 的 key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用這把 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制這把 key 的請求，稍後再試。} other {{upstream} 的 key 出錯了。到 BYOK 設定檢查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的 key 已被替換或刪除，請重新執行。} other {你這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的 Studio Admin 的 key 已被替換或刪除，請重新執行。} other {這次執行用的 Studio Admin 的 {upstream} key 已被替換或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的 key 已被替換或刪除，請重新執行。} other {這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}}}",
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
+        "upstream_not_offered": "這次執行用的上游在這裡已不再提供 {model}，請重新執行。",
+        "tool_not_offered": "這個工具已不再提供。",
         "erase_rejected": "模型不接受這段區間或選區。換一個區間或選區後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",
@@ -1322,9 +1316,6 @@
         },
         "pitch": {
           "label": "變調"
-        },
-        "enhance": {
-          "label": "增強"
         }
       },
       "param": {
@@ -1563,7 +1554,10 @@
       "empty": "暫無範本",
       "unavailable": "目前無法使用",
       "styleLoadFailed": "風格沒有載入，請重新整理頁面後再試。",
-      "styleRemove": "移除畫風",
+      "styleRemove": {
+        "film-styles": "移除畫風",
+        "impact-accents": "移除視覺重音"
+      },
       "styleEdited": "{name} · 已修改",
       "goal": {
         "character": "角色設定與一致性",
@@ -2565,31 +2559,8 @@
       },
       "film-style-still": {
         "name": "名作畫風定幀",
-        "description": "把你的主體畫成一種經典畫風裡的一幕",
-        "prompt": "把 [📎 主體] 重畫成下面這種畫風裡的一幕橫幅畫面。它的臉、外形和衣著一眼就能認出來；周圍的場景就是這裡寫的，用這種畫風畫出來：{✏️ 場景，例如黃昏時站在起風的港口}。不加水印；只有下面的畫風本身要求時才出現文字。",
-        "input": {
-          "subject": {
-            "name": "主體",
-            "note": "先放入一張你的主體圖，再生成"
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "畫風鏡頭",
-        "description": "先出畫風定幀，再按這種畫風自己的運鏡動起來",
-        "prompt": "(💡 先生成畫風定幀，再把它設為首幀)一段 5 秒、有聲音的鏡頭，從首幀開始，每一幀都保持下面這種畫風的樣子：媒材、顏色和肌理不變成別的媒材。動的東西：{✏️ 動的東西，例如外套被風掀起、海鷗在頭頂盤旋}。除了下面的畫風本身要求的文字，畫面裡不出現文字。",
-        "node": {
-          "still": {
-            "name": "畫風定幀",
-            "prompt": "把 [📎 主體] 重畫成下面這種畫風裡的一幕橫幅畫面。它的臉、外形和衣著一眼就能認出來；周圍的場景就是這裡寫的，用這種畫風畫出來：{✏️ 場景，例如黃昏時站在起風的港口}。不加水印；只有下面的畫風本身要求時才出現文字。"
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "主體",
-            "note": "先放入一張你的主體圖，再生成畫風定幀"
-          }
-        }
+        "description": "按你寫的內容畫一幕經典畫風的畫面",
+        "prompt": "用下面這種畫風畫一幅橫幅畫面：{✏️ 主體和場景，例如黃昏時站在起風港口的守燈人}。不加水印；只有下面的畫風本身要求時才出現文字。"
       },
       "era-walkthrough-montage": {
         "name": "穿越年代",
@@ -2619,11 +2590,6 @@
             "note": "先放入一張你的角色圖，再生成四個年代"
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "年代聲床",
-        "description": "按一種經典畫風的年代和媒材配沒有歌詞的音樂",
-        "prompt": "一段 30 秒的聲床音樂，沒有歌詞，情緒：{✏️ 情緒，例如明快俏皮}。"
       },
       "vehicle-speed-cutlist": {
         "name": "車輛高速快切",
@@ -2660,8 +2626,8 @@
       },
       "ambience-sfx-bed": {
         "name": "環境聲床加擬音",
-        "description": "循環的環境聲，加幾個擬音點",
-        "prompt": "一段可以無縫循環的環境聲床，地點是{✏️ 地點，例如老城區下雨的夜晚街道}。持續的那一層：{✏️ 持續的聲音，例如雨打在石板路上、遠處的車流}。裡面有兩三個擬音點：{✏️ 點狀的聲音，例如遠處一扇門關上、近處有人走過}。每個聲音都有遠近，擬音點隔一陣出現一次，不踩節拍。沒有音樂，沒有人聲。"
+        "description": "持續的環境聲，加幾個擬音點",
+        "prompt": "一段環境聲床，地點是{✏️ 地點，例如老城區下雨的夜晚街道}。持續的那一層：{✏️ 持續的聲音，例如雨打在石板路上、遠處的車流}。裡面有兩三個擬音點：{✏️ 點狀的聲音，例如遠處一扇門關上、近處有人走過}。每個聲音都有遠近，擬音點隔一陣出現一次，不踩節拍。沒有音樂，沒有人聲。"
       },
       "voice-line": {
         "name": "配音台詞",
@@ -3441,6 +3407,9 @@
       "exit": "結束全螢幕",
       "inProgress": "正在全螢幕編輯",
       "readOnly": "唯讀"
+    },
+    "resultStrip": {
+      "split": "拆成 {count} 個獨立節點"
     },
     "toolsBar": {
       "more": "更多"
@@ -5350,8 +5319,6 @@
     "balanceForbidden": "這把 key 沒有查詢餘額的權限，換一把有帳單權限的 key 就能看到。",
     "balanceNoCap": "這把 key 沒設額度上限。",
     "balanceUnsupported": "這家查不到餘額。",
-    "costsUnreadable": "這把 key 記不到實際花費，換一把有帳單權限的 key 就能看到。",
-    "balanceAndCostsUnreadable": "這把 key 查不到餘額和實際花費，換一把有帳單權限的 key 就能看到。",
     "refresh": "重新整理",
     "replace": "替換",
     "delete": "刪除",

@@ -10,7 +10,6 @@
 
 import { accountProviderKeysRepo, getConfig, openProviderKey, projectsRepo, providerKeyRingOf, type ProviderKeyRing } from "@breatic/core";
 import { AccountKeyFailure, type KeySet, type Route } from "@breatic/provider";
-import { describesInput } from "@breatic/provider/pricing";
 import { provider } from "@domain/provider/instance.js";
 import { providerKeyById, studioKeyPlan, studioProviderKey, type KeyPurpose, type StudioKeyPlan } from "@domain/provider/account-keys.service.js";
 import { PROMPT_REWRITTEN_MODELS } from "@domain/provider/prompt-rewritten-models.js";
@@ -115,23 +114,11 @@ export async function keyOwnerOf(keyId: string | null): Promise<string | undefin
 }
 
 /**
- * Whether a step on one of a media run's bindings describes an input first (Kling O3's elements): a language-model call
- * the run is charged for when it runs on our keys.
- * @param model - The catalog model.
- * @param params - The run's params, in our names.
- * @returns True when the run has a description step.
- */
-export function runDescribesInput(model: string, params: Readonly<Record<string, unknown>>): boolean {
-  return describesInput(provider().pricingRules(model), params);
-}
-
-/**
  * Whether a media run makes a language-model call of its own (inner#1953): its prompt is rewritten, which is never
- * charged, or it describes an input first. That call runs on the payer's language-model keys.
+ * charged. That call runs on the payer's language-model keys.
  * @param model - The catalog model.
- * @param params - The run's params, in our names.
  * @returns True when the run has a language-model step.
  */
-export function runCallsLlm(model: string, params: Readonly<Record<string, unknown>>): boolean {
-  return PROMPT_REWRITTEN_MODELS.has(model) || runDescribesInput(model, params);
+export function runCallsLlm(model: string): boolean {
+  return PROMPT_REWRITTEN_MODELS.has(model);
 }

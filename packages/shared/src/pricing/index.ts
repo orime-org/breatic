@@ -3,6 +3,7 @@
 
 export {
   creditEstimateOf,
+  estimateForResults,
   prepareRunParams,
   type CreditEstimate,
   type EstimateBound,

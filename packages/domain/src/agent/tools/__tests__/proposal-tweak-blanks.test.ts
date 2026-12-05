@@ -47,7 +47,7 @@ const SHOT_BLANK: Partial<Sent["nodes"][number]> = {
   type: "video",
   name: "Clip",
   mode: "t2v",
-  model: "kling-v3.0-4k-text-to-video",
+  model: "kling-v4.0-text-to-video",
   params: { duration: 5 },
   prompt: undefined,
   shots: [

@@ -33,18 +33,9 @@ describe('ownKeyCredit for processing (execution design §12.6)', () => {
     });
   });
 
-  it('has its own sentence in the catalog, apart from the describing one', () => {
+  it('has its own sentence in the catalog, apart from the plain one', () => {
     const own = ownKeyCredit('self', t, 'processing', '1').detail;
     expect(own).not.toBe('canvas.generatePanel.usesOwnKeyProcessing');
-    expect(own).not.toBe(t('canvas.generatePanel.usesOwnKeyDescribing'));
     expect(own).not.toBe(t('canvas.generatePanel.usesOwnKey'));
-  });
-
-  it('keeps the generation panel\'s describing sentence', () => {
-    expect(ownKeyCredit('self', t, 'describing')).toEqual({
-      text: t('canvas.generatePanel.ownKeyLabel'),
-      detail: t('canvas.generatePanel.usesOwnKeyDescribing'),
-      also: t('canvas.generatePanel.alsoCredits'),
-    });
   });
 });

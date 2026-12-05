@@ -19,7 +19,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -28,11 +27,26 @@ import {
 } from '@web/components/ui/dropdown-menu';
 import { cn } from '@web/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
+import { StyleCategoryButtons, stylesInCategory } from '@web/features/template-styles/StyleCategoryButtons';
 import { useTranslation } from '@web/i18n/use-translation';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { templateServed } from '@web/spaces/canvas/generate/template-writes';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/generate/use-template-style-words';
+
+/**
+ * The size of a style list with thumbnails, wherever it opens: wide enough for
+ * its category buttons on one row in every language and four styles to a row,
+ * and no taller than a comfortable list beside the row that opened it, its
+ * styles scrolling inside (inner#2274).
+ */
+export const THUMBNAIL_STYLE_LIST = 'w-[46rem] max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))]';
+
+/**
+ * How far a style list keeps from the screen's edges, in px: the template menu's list is moved and capped to keep it;
+ * the list a style thumbnail opens follows the canvas, so it only caps its height by it.
+ */
+export const STYLE_LIST_MARGIN = 16;
 
 interface TemplateMenuProps {
   /** The panel's node type: it lists only that type's templates. */
@@ -48,22 +62,39 @@ interface TemplateStyleChoicesProps {
   set: TemplateStyleSet;
   state: StyleWordsState;
   onPick: (template: GenerationTemplate, style?: string) => void;
-  /** The style in effect, marked in the list (inner#2196). */
+  /** The style in effect, marked in the list (inner#2196) and scrolled into the middle of it as it opens. */
   current?: string;
+  /** The element that scrolls the list: a category pick takes it back to the top. */
+  scroller: React.RefObject<HTMLDivElement | null>;
 }
 
 /**
- * A styled template's third level (inner#1817): a loading row until the style
- * words arrive, a refresh hint if they fail, then the set's styles, under
- * category headings when it has categories and as a two-column thumbnail
- * grid when it has thumbnails.
+ * Scrolls a list so one of its rows sits in its middle. Measured as drawn, then divided by how far the list's opening
+ * animation has scaled it, so the scroll is in the list's own pixels.
+ * @param scroller - The element that scrolls the list.
+ * @param row - The row.
+ */
+function centreIn(scroller: HTMLElement, row: HTMLElement): void {
+  const box = scroller.getBoundingClientRect();
+  const scale = scroller.offsetHeight > 0 ? box.height / scroller.offsetHeight : 1;
+  const at = row.getBoundingClientRect();
+  const top = (at.top - box.top) / scale + scroller.scrollTop;
+  scroller.scrollTo({ top: top - (box.height - at.height) / scale / 2 });
+}
+
+/**
+ * A styled template's list of styles (inner#1817): a loading row until the
+ * style words arrive, a refresh hint if they fail, then the set's styles. A
+ * set with categories puts a row of category buttons on top that filters it,
+ * All first; a set with thumbnails lays them out four to a row (inner#2274).
  * @param root0 - Component props.
  * @param root0.template - The styled template.
  * @param root0.set - Its style set.
  * @param root0.state - Where the style words stand.
  * @param root0.onPick - Applies the template with the picked style.
  * @param root0.current - The style in effect, marked.
- * @returns The level's rows.
+ * @param root0.scroller - The element that scrolls the list.
+ * @returns The list.
  */
 export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
   template,
@@ -71,56 +102,77 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
   state,
   onPick,
   current,
+  scroller,
 }: TemplateStyleChoicesProps): React.JSX.Element {
   const t = useTranslation();
+  const [category, setCategory] = React.useState<string | null>(null);
+  const currentRow = React.useRef<HTMLDivElement>(null);
+  // After commit, not in the layout pass: the scroller is an ancestor, and React attaches an ancestor's ref after
+  // its children's layout effects run. The menu caps its height only once it has measured its room, so the style is
+  // centred the first time the scroller can scroll, and never again: a later resize leaves the user's scroll alone.
+  React.useEffect(() => {
+    const box = scroller.current;
+    const row = currentRow.current;
+    if (state !== 'ready' || box === null || row === null) return undefined;
+    const watch = new ResizeObserver(() => place());
+    /** Centres the style once the scroller can scroll. */
+    function place(): void {
+      if (box === null || row === null || box.scrollHeight <= box.clientHeight) return;
+      watch.disconnect();
+      centreIn(box, row);
+    }
+    watch.observe(box);
+    place();
+    return () => watch.disconnect();
+  }, [state, scroller]);
+  const pickCategory = React.useCallback(
+    (next: string | null): void => {
+      setCategory(next);
+      scroller.current?.scrollTo({ top: 0 });
+    },
+    [scroller],
+  );
   if (state === 'loading') {
     return <p data-testid='generate-template-styles-loading' className='px-2 py-1.5 text-sm text-muted-foreground'>{t('common.loading')}</p>;
   }
   if (state === 'failed') {
     return <p data-testid='generate-template-styles-failed' className='px-2 py-1.5 text-sm text-muted-foreground'>{t('canvas.template.styleLoadFailed')}</p>;
   }
-  const groups = set.categories === undefined
-    ? [{ category: undefined, styles: set.styles }]
-    : set.categories.map((category) => ({ category, styles: set.styles.filter((style) => style.category === category) }));
+  const shown = stylesInCategory(set, category);
   return (
     <>
-      {groups.map(({ category, styles }, index) => (
-        <React.Fragment key={category ?? ''}>
-          {index > 0 && <DropdownMenuSeparator />}
-          <div>
-            {category !== undefined && (
-              <DropdownMenuLabel
-                data-testid={`generate-template-style-category-${category}`}
-                className={cn('sticky top-0 z-10 bg-popover', set.thumbnails && 'px-1.5')}
-              >
-                {t(`canvas.template.styleSet.${set.id}.category.${category}`)}
-              </DropdownMenuLabel>
+      <StyleCategoryButtons
+        set={set}
+        value={category}
+        onChange={pickCategory}
+        testIdPrefix='generate-template-style-category'
+        // Out to the list's edges, so the line under it spans the list and it stays where it rests once scrolled; at
+        // the top of the list it also takes the rows' top padding. Its buttons line up with the thumbnails' left edge.
+        className='sticky top-0 z-10 -mx-1 border-b border-border bg-popover px-2.5 pb-2.5 pt-2 first:-mt-1'
+      />
+      <div className={set.thumbnails ? 'grid grid-cols-4 gap-1' : undefined}>
+        {shown.map((style) => (
+          <DropdownMenuItem
+            key={style.id}
+            ref={style.id === current ? currentRow : undefined}
+            data-testid={`generate-template-style-${style.id}`}
+            onSelect={() => onPick(template, style.id)}
+            className={cn(set.thumbnails && 'flex-col items-start gap-1 p-1.5', style.id === current && 'bg-accent-strong focus:bg-accent-strong')}
+          >
+            {set.thumbnails && (
+              <img
+                src={`/template-styles/${set.id}/${style.id}.webp`}
+                alt=''
+                loading='lazy'
+                className='aspect-[4/3] w-full rounded-content-xs bg-muted object-cover'
+              />
             )}
-            <div className={set.thumbnails ? 'grid grid-cols-2 gap-1' : undefined}>
-              {styles.map((style) => (
-                <DropdownMenuItem
-                  key={style.id}
-                  data-testid={`generate-template-style-${style.id}`}
-                  onSelect={() => onPick(template, style.id)}
-                  className={cn(set.thumbnails && 'flex-col items-start gap-1 p-1.5', style.id === current && 'bg-accent-strong focus:bg-accent-strong')}
-                >
-                  {set.thumbnails && (
-                    <img
-                      src={`/template-styles/${set.id}/${style.id}.webp`}
-                      alt=''
-                      loading='lazy'
-                      className='aspect-[4/3] w-full rounded-content-xs bg-muted object-cover'
-                    />
-                  )}
-                  <span className={set.thumbnails ? 'text-xs' : undefined}>
-                    {keepHyphenatedWordsWhole(t(templateStyleKey(set.id, style.id, 'name')))}
-                  </span>
-                </DropdownMenuItem>
-              ))}
-            </div>
-          </div>
-        </React.Fragment>
-      ))}
+            <span className={set.thumbnails ? 'text-pretty text-xs' : undefined}>
+              {keepHyphenatedWordsWhole(t(templateStyleKey(set.id, style.id, 'name')))}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </div>
     </>
   );
 });
@@ -137,11 +189,73 @@ function keepHyphenatedWordsWhole(line: string): React.ReactNode[] {
     .map((part, index) => (index % 2 === 1 ? <span key={index} className='whitespace-nowrap'>{part}</span> : part));
 }
 
+interface TemplateRowProps {
+  testId: string;
+  /** The row's name: the template's, or a goal's when the goal holds only it. */
+  title: string;
+  template: GenerationTemplate;
+  available: boolean;
+  styleState: StyleWordsState;
+  onPick: (template: GenerationTemplate, style?: string) => void;
+}
+
+/**
+ * One template's row: a name with the template's line under it. It opens the
+ * template's styles when it has some, else picking it applies the template; a
+ * template whose model this deployment lacks reads unavailable and cannot be
+ * picked. A goal holding one template is drawn as this row under the goal's
+ * name (inner#2274).
+ * @param root0 - Component props.
+ * @param root0.testId - The row's test id.
+ * @param root0.title - The row's name.
+ * @param root0.template - The template.
+ * @param root0.available - Whether this deployment serves every model the template runs on.
+ * @param root0.styleState - Where the style words stand.
+ * @param root0.onPick - Applies the template, with the picked style for a styled one.
+ * @returns The row.
+ */
+function TemplateRow({ testId, title, template, available, styleState, onPick }: TemplateRowProps): React.JSX.Element {
+  const t = useTranslation();
+  const scroller = React.useRef<HTMLDivElement>(null);
+  const set = templateStylesOf(template);
+  const label = (
+    <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>
+      <span className='flex w-full items-center justify-between gap-2'>
+        <span>{title}</span>
+        {!available && <DropdownMenuTrailing>{t('canvas.template.unavailable')}</DropdownMenuTrailing>}
+      </span>
+      <span className='text-pretty text-xs text-muted-foreground in-data-[highlighted]:text-foreground'>
+        {keepHyphenatedWordsWhole(t(`canvas.template.${template.id}.description`))}
+      </span>
+    </span>
+  );
+  if (set !== undefined && available) {
+    return (
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger data-testid={testId} className='items-start gap-2 [&>svg]:mt-0.5'>
+          {label}
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent className={set.thumbnails ? THUMBNAIL_STYLE_LIST : undefined} collisionPadding={STYLE_LIST_MARGIN} viewportRef={scroller}>
+          <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} scroller={scroller} />
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+    );
+  }
+  return (
+    <DropdownMenuItem data-testid={testId} disabled={!available} onSelect={() => onPick(template)} className='items-start'>
+      {label}
+    </DropdownMenuItem>
+  );
+}
+
 /**
  * The template button in a generate panel's corner, left of the close button,
  * and the list it opens (inner#977): the creative goals of the node type's
- * templates, each opening a submenu of its templates (inner#1807). A template
- * whose model this deployment lacks stays listed but cannot be picked.
+ * templates, each opening a submenu of its templates (inner#1807). A goal
+ * holding one template is that template itself, so no level lists it alone
+ * (inner#2274): picked from the goal row, or opening on its styles, with its
+ * line under the goal's name. A template whose model this deployment lacks
+ * stays listed but cannot be picked.
  * @param root0 - Component props.
  * @param root0.nodeType - The panel's node type.
  * @param root0.models - The models this deployment serves for it.
@@ -189,59 +303,43 @@ export const TemplateMenu = React.memo(function TemplateMenu({
             {t('canvas.template.empty')}
           </p>
         ) : (
-          goals.map(({ goal, templates }) => (
-            <DropdownMenuSub key={goal}>
-              <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='gap-2'>
-                <span className='min-w-0 flex-1 truncate'>{t(`canvas.template.goal.${goal}`)}</span>
-                <DropdownMenuTrailing>{templates.length}</DropdownMenuTrailing>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className='w-72'>
-                {templates.map((template) => {
-                  const available = templateServed(template, served);
-                  const set = templateStylesOf(template);
-                  const label = (
-                    <>
-                      <span className='flex w-full items-center justify-between gap-2'>
-                        <span>{t(`canvas.template.${template.id}.name`)}</span>
-                        {!available && (
-                          <DropdownMenuTrailing>{t('canvas.template.unavailable')}</DropdownMenuTrailing>
-                        )}
-                      </span>
-                      <span className='text-pretty text-xs text-muted-foreground in-data-[highlighted]:text-foreground'>
-                        {keepHyphenatedWordsWhole(t(`canvas.template.${template.id}.description`))}
-                      </span>
-                    </>
-                  );
-                  if (set !== undefined && available) {
-                    return (
-                      <DropdownMenuSub key={template.id}>
-                        <DropdownMenuSubTrigger
-                          data-testid={`generate-template-${template.id}`}
-                          className='items-start gap-2 [&>svg]:mt-0.5'
-                        >
-                          <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>{label}</span>
-                        </DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className={set.thumbnails ? 'w-80' : undefined}>
-                          <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} />
-                        </DropdownMenuSubContent>
-                      </DropdownMenuSub>
-                    );
-                  }
-                  return (
-                    <DropdownMenuItem
+          goals.map(({ goal, templates }) => {
+            const [only] = templates;
+            if (templates.length === 1 && only !== undefined) {
+              return (
+                <TemplateRow
+                  key={goal}
+                  testId={`generate-template-goal-${goal}`}
+                  title={t(`canvas.template.goal.${goal}`)}
+                  template={only}
+                  available={templateServed(only, served)}
+                  styleState={styleState}
+                  onPick={onPick}
+                />
+              );
+            }
+            return (
+              <DropdownMenuSub key={goal}>
+                <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='gap-2'>
+                  <span className='min-w-0 flex-1 truncate'>{t(`canvas.template.goal.${goal}`)}</span>
+                  <DropdownMenuTrailing>{templates.length}</DropdownMenuTrailing>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className='w-72'>
+                  {templates.map((template) => (
+                    <TemplateRow
                       key={template.id}
-                      data-testid={`generate-template-${template.id}`}
-                      disabled={!available}
-                      onSelect={() => onPick(template)}
-                      className='flex-col items-start gap-0.5'
-                    >
-                      {label}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ))
+                      testId={`generate-template-${template.id}`}
+                      title={t(`canvas.template.${template.id}.name`)}
+                      template={template}
+                      available={templateServed(template, served)}
+                      styleState={styleState}
+                      onPick={onPick}
+                    />
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            );
+          })
         )}
       </DropdownMenuContent>
     </DropdownMenu>

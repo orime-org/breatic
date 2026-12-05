@@ -37,9 +37,8 @@ function video(name: string, mode: string[], params: Record<string, ParamDescrip
 }
 
 const kling = video('kling', ['t2v', 'i2v'], {
-  multi_prompt: { description: '', default: null, type: 'items', max_items: 6, modes: ['t2v'], fill: 'storyboard', fields: { prompt: { type: 'text' }, duration: { values: [1, 2] } } },
-  shot_type: { description: '', default: null, values: ['customize'], modes: ['t2v'], fill: 'storyboard' },
-  auto_shots: { description: '', label: 'Auto multi-shot', default: false, values: [true, false], modes: ['t2v'], fill: 'panel', shots_auto: true },
+  shots: { description: '', default: null, type: 'items', modes: ['t2v'], into_prompt: 'Shot {n}: {prompt}', fill: 'storyboard', fields: { prompt: { type: 'text' }, duration: { values: [1, 2] } } },
+  camera_fixed: { description: '', label: 'Fixed camera', default: false, values: [true, false], modes: ['t2v'], fill: 'panel' },
 });
 const minimax = video('minimax', ['t2v']);
 const STYLE: ParamDescriptor = {
@@ -93,12 +92,12 @@ describe('what a node would run right now', () => {
   });
 
   it('leaves out a param declared for another mode, as the run does', () => {
-    const content = { handling: false, model: 'kling', paramsByModel: { kling: { duration: 3, auto_shots: true } } };
+    const content = { handling: false, model: 'kling', paramsByModel: { kling: { duration: 3, camera_fixed: true } } };
     const inT2v = currentGeneration('video', { ...content, mode: 't2v' }, catalog, noVoice);
-    expect(inT2v?.params).toMatchObject({ duration: 3, auto_shots: true });
+    expect(inT2v?.params).toMatchObject({ duration: 3, camera_fixed: true });
     const inI2v = currentGeneration('video', { ...content, mode: 'i2v' }, catalog, noVoice);
     expect(inI2v).toMatchObject({ mode: 'i2v', model: 'kling', params: { duration: 3 } });
-    expect(inI2v?.params).not.toHaveProperty('auto_shots');
+    expect(inI2v?.params).not.toHaveProperty('camera_fixed');
   });
 
   it('sends the first listed voice when nobody picked one, as the audio panel does', () => {

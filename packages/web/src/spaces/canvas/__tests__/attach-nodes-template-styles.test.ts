@@ -17,7 +17,8 @@ import type { ModelCatalog } from '@breatic/shared';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { itemForPick } from '@web/spaces/canvas/attach-nodes';
 
-const SHOT = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'shot' };
+/** A record of a template taken out (inner#2274): it reads as no style. */
+const OLD_SHOT = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'shot' };
 const ACCENT = { template: 'impact-frame-hit', set: 'impact-accents', style: 'white-flash', part: 'accent' };
 const STILL = { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still' };
 
@@ -88,7 +89,8 @@ function storedNode(type: string, byMode: Record<string, Y.XmlElement[]>): { pro
  */
 function handedData(): Record<string, unknown> {
   return storedNode('video', {
-    i2v: [paragraph('A dock at night.'), paragraph('Thick oil paint.', { ...SHOT, words: 'Thick oil paint.' })],
+    i2v: [paragraph('A dock at night.'), paragraph('Thick oil paint.', { ...STILL, words: 'Thick oil paint.' })],
+    ref: [paragraph('A slow push.', { ...OLD_SHOT, words: 'A slow push.' })],
     t2v: [paragraph('Two fighters.'), paragraph('A white flash. Twice.', { ...ACCENT, words: 'A white flash.' })],
     r2v: [paragraph('A plain prompt.')],
     // An attribute of the wrong shape reads as none (design 4.1).
@@ -117,7 +119,7 @@ function handedStyle(block: Y.XmlElement): unknown {
 
 describe('a node with a template style handed to the agent', () => {
   it('hands each mode\'s style identity under templateStyles, only for modes with a valid style paragraph', () => {
-    expect(handedData().templateStyles).toEqual({ i2v: { ...SHOT, edited: false }, t2v: { ...ACCENT, edited: true } });
+    expect(handedData().templateStyles).toEqual({ i2v: { ...STILL, edited: false }, t2v: { ...ACCENT, edited: true } });
   });
 
   it('hands the identity and whether it was edited, never the words it was written with', () => {
@@ -152,6 +154,7 @@ describe('a node with a template style handed to the agent', () => {
       t2v: 'Two fighters.\nA white flash. Twice.',
       r2v: 'A plain prompt.',
       multi_shot: 'Not a style.',
+      ref: 'A slow push.',
     });
   });
 });

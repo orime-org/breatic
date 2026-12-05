@@ -268,7 +268,7 @@ models:
     mode: "tts"
     takes_prompt: true
     tier: "optional"
-    description: "Two named speakers, one dialogue pass, any language"
+    description: "Two-speaker dialogue, any language"
     guide: "A scene between named characters, rendered in one pass with a voice per name; it speaks the language the script is written in."
     generation_time: 120
     icon: "gemini"

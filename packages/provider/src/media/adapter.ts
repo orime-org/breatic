@@ -13,7 +13,6 @@ import { charge, rate, type Cost, type Payer, type UpstreamCharge } from "@provi
 import { BilledAnswerLost } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, isSuccess, send, type ReadOptions } from "@provider/http/request.js";
-import { buildBody } from "@provider/media/body.js";
 import type { MediaWarning, StepKind } from "@provider/media/runner.js";
 
 /** One upstream as a call reaches it. */
@@ -39,8 +38,6 @@ export interface Submitted {
   predictionId: string | undefined;
   /** The outputs, when the submit already finished. */
   outputs: unknown[] | undefined;
-  /** Data of the adapter's own that later questions about this prediction need; it survives a JSON round trip in the ticket. */
-  handle?: Record<string, string>;
   /** Why the step fails although the upstream took it (an answer over the read limit, a run failed at once); it is billed under `predictionId`. */
   error?: string;
   /**
@@ -54,8 +51,7 @@ export interface Submitted {
 
 /** What one question about a prediction answered. */
 export type Asked =
-  /** `handle` replaces the step's handle for the next question; it survives a JSON round trip in the ticket. */
-  | { state: "running"; handle?: Record<string, string> }
+  | { state: "running" }
   | { state: "done"; outputs: unknown[] }
   /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would; `detail` is the upstream's own error fields (such as its code and error), kept as it answered. */
   | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
@@ -66,9 +62,6 @@ export interface StepOutput {
   param?: string;
   id?: string;
   voiceId?: string;
-  /** An element's place in its pool, and its id. */
-  index?: number;
-  elementId?: string;
   urls?: string[];
   /** One url, as steps stored it before lists. */
   url?: string;
@@ -76,8 +69,6 @@ export interface StepOutput {
   cached?: boolean;
   /** The prediction to bill. */
   prediction?: string;
-  /** An element's description, as legacy rows stored it. */
-  description?: string;
   error?: string;
 }
 
@@ -101,9 +92,6 @@ export interface StepContext {
    * @throws {Error} When no step before made one.
    */
   generated(): string;
-  /** For an element step: what its describe step wrote. */
-  description: string | undefined;
-  itemIndex: number | null;
   /** The param the step serves. */
   param: string | undefined;
 }
@@ -118,26 +106,17 @@ export interface StepCodec {
 /** How a refused submit reads: a lasting answer of this upstream, a failure of the provider behind it, or neither. */
 export type Refusal = "model_not_found" | "insufficient_balance" | "provider_unavailable" | undefined;
 
-/** What a question about a prediction needs besides its id. */
-export interface AskContext {
-  binding: MediaBinding;
-  /** What the submit handed back for later questions, if it did. */
-  handle: Record<string, string> | undefined;
-  /** The kind of step asked about: the model's own call reads output files, an extra step its own fields. */
-  kind: StepKind;
-}
-
 /** One media upstream kind. */
 export interface MediaAdapter {
-  /** Submit one step of a kind of a binding; resent only when the HTTP module knows the upstream did not process it. */
-  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, kind: StepKind, binding: MediaBinding): Promise<Submitted>;
+  /** Submit one step of a binding; resent only when the HTTP module knows the upstream did not process it. */
+  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, binding: MediaBinding): Promise<Submitted>;
   /**
    * Whether a step of a kind of a binding is one synchronous call, whose submit does the whole work and answers its
    * outputs: the runner marks its send `sync`, so the caller can make it without holding its own place.
    */
   sync(binding: MediaBinding, kind: StepKind): boolean;
   /** Ask once about a prediction. */
-  ask(reach: Reach, predictionId: string, bounds: RequestBounds, context: AskContext): Promise<Asked>;
+  ask(reach: Reach, predictionId: string, bounds: RequestBounds): Promise<Asked>;
   /**
    * What a prediction was charged, before it is rated (read it through `billedCost`): pending while the upstream answers
    * that it has not billed it yet, missing on the last attempt; a failed query or an answer it cannot read is missing on
@@ -149,7 +128,7 @@ export interface MediaAdapter {
   /** Whether the upstream's failure words say a cached clone is gone. */
   gone(kind: string, message: string, id: string): boolean;
   /** The extra step kinds this upstream speaks, and how. */
-  steps: Partial<Record<Exclude<StepKind, "generate" | "describe">, StepCodec>>;
+  steps: Partial<Record<Exclude<StepKind, "generate">, StepCodec>>;
 }
 
 /** The largest JSON answer read from a media upstream. */
@@ -310,12 +289,3 @@ export function bearerHeaders(reach: Reach): Record<string, string> {
 export function minimaxVoiceGone(message: string): boolean {
   return /Voice ID does not exist/.test(message);
 }
-
-/**
- * MiniMax's clone on a reseller that makes the voice id and answers it. The clone's preview text is
- * not sent: the speak step after it says the run's text.
- */
-export const resellerVoiceClone: StepCodec = {
-  body: (context) => buildBody(context.binding, { params: context.params, prompt: "" }),
-  output: (outputs) => ({ voiceId: outputField(outputs, "custom_voice_id") }),
-};

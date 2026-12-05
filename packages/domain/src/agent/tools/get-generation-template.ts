@@ -19,7 +19,7 @@ import { formatCredits, GENERATION_TEMPLATES, keyStanding, t, templateAnchor, te
 import { templateCraft } from "@domain/agent/tools/template-craft.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
-import { lowestValues, payerKeyRun, payerKeyWords, renderPrice, studioToolContextSchema, sumEstimates, type EstimateSum, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { lowestValues, PAYER_KEY_WORDS, renderPrice, runsOnPayerKey, studioToolContextSchema, sumEstimates, type EstimateSum, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { templateSegmentsText } from "@domain/agent/tools/template-expansion.js";
 import { payerKeyPlan } from "@domain/provider/provider-keys.js";
 import { PROPOSE_CANVAS_ACTION } from "@domain/agent/tools/tool-names.js";
@@ -35,7 +35,7 @@ const HOW_TO_SEND =
   "the user writes in with their story or detail in it: fill every tweak segment with words before you send it: from what the user said, or, for one their words leave open, after asking them, making takes first, or choosing, as your working rules say. A template's tweak segment is never sent as it is. " +
   "A template node with shots is written out shot by shot: send it shots and no prompt, their durations adding up to the node's duration: the one you " +
   "write in its params, else the template's while the node keeps the template's mode and model; on another mode or model, write one. " +
-  "On a mode or model that takes no shots, or with params letting the model plan its own shots, send a prompt instead, the template's shots written as one. " +
+  "On a mode or model that takes no shots, send a prompt instead, the template's shots written as one. " +
   "A template node with lines is a dialogue: send it lines, one per turn, each { speaker, prompt } with the speaker the template gives and only the words said, " +
   "no name or colon in front, and no prompt. " +
   "A template's written text node (a script, lyrics) is sent as a written text node with { id, key }, its words as its prompt: " +
@@ -204,14 +204,10 @@ function amount(price: EstimateSum): string {
 async function applyCost(template: GenerationTemplate, studioId: string | undefined): Promise<string> {
   const nodes = await nodeSettings(template);
   const plan = await payerKeyPlan(studioId);
-  const payer = new Map(nodes.map((node) => [node.key, payerKeyRun(plan, node.model, node.own)] as const));
-  const onCredits = nodes.filter((node) => payer.get(node.key) === undefined);
+  const onCredits = nodes.filter((node) => !runsOnPayerKey(plan, node.model));
   const finals = await estimatesOf(onCredits.map((node) => ({ model: node.model, params: node.own })));
   const final = sumEstimates(finals);
-  const onPayer = nodes.flatMap((node) => {
-    const run = payer.get(node.key);
-    return run === undefined ? [] : [`"${node.key}" (${node.model}): ${payerKeyWords(run.describedOnCredits)}.`];
-  });
+  const onPayer = nodes.filter((node) => runsOnPayerKey(plan, node.model)).map((node) => `"${node.key}" (${node.model}): ${PAYER_KEY_WORDS}.`);
   // A node priced per 1000 characters is priced, though no sum can name its credits.
   if (finals.every((price) => price === undefined) && onPayer.length === 0) return "";
   // A node on credits the sum leaves out (unpriced, or priced per 1000 characters) is named with its own price, as a proposal's line is.
@@ -226,7 +222,7 @@ async function applyCost(template: GenerationTemplate, studioId: string | undefi
   const changed = nodes.filter((node) => Object.keys(node.cheaper).length > 0);
   const take = changed.length === 0 || final === undefined ? undefined : sumEstimates(await estimatesOf(onCredits.map((node) => ({ model: node.model, params: { ...node.own, ...node.cheaper } }))));
   // A take on the payer's key costs the payer less at the cheaper settings, though no credits show it.
-  const cheaperOnPayer = changed.some((node) => payer.get(node.key) !== undefined);
+  const cheaperOnPayer = changed.some((node) => runsOnPayerKey(plan, node.model));
   if (changed.length === 0 || (!cheaperOnPayer && (take === undefined || final === undefined || take.credits >= final.credits))) {
     return `${lead}A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.`;
   }

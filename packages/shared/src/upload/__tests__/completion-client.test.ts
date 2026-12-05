@@ -11,7 +11,7 @@
  * keeps the refusal handling of `askWorker` and never parses the body.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { httpRequest } from '@shared/http/request.js';
 import { INGEST_FAILURE_HEADER } from '@shared/upload/ingest-failure.js';
 import { UploadHttpError, tellWorker } from '@shared/upload/ingest-client.js';
@@ -20,6 +20,7 @@ import {
   ackCompletionsAtIngest,
   cancelMediaReadAtIngest,
   cancelPageReadAtIngest,
+  pullCompletionsAtIngest,
   startFetchAtIngest,
   startMediaReadAtIngest,
   startPageReadAtIngest,
@@ -171,7 +172,7 @@ describe('tellWorker', () => {
   });
 });
 
-// inner#2072 design 4.7: a model run's inline output finishes in an up_ instance whose messages wake the generation job.
+// inner#2072: a model run's inline output finishes in an up_ instance whose messages wake the generation job.
 describe('startUploadFinishAtIngest', () => {
   it('names the waiter its instance writes into each message', async () => {
     mockedRequest.mockResolvedValueOnce(empty(202));
@@ -190,7 +191,7 @@ describe('startUploadFinishAtIngest', () => {
   });
 });
 
-// inner#2048 (ingest completion design 4.15): a pull that lands on a planned tool's model step says which run, which step
+// inner#2048: a pull that lands on a planned tool's model step says which run, which step
 // and which kind of landing, and the Worker writes it back unchanged into its message.
 describe('startFetchAtIngest', () => {
   const STEP_OUTPUT = { kind: 'derived', taskId: '50000000-0000-4000-8000-000000000001', stepId: '60000000-0000-4000-8000-000000000001' } as const;
@@ -223,5 +224,91 @@ describe('startFetchAtIngest', () => {
 describe('restarting an instance', () => {
   it('has no call: an errored instance is settled as failed, never restarted', () => {
     expect(completionClient).not.toHaveProperty('restartWorkflowInstanceAtIngest');
+  });
+});
+
+// A stop must reach the request in flight: the caller's signal goes to the transport's `options.signal`, since
+// `httpRequest` replaces any `init.signal` with its own per-delivery one. Run through the real transport over a
+// stubbed fetch, so a signal that only rides on `init` is dropped exactly as it is in production.
+describe('a call that takes the caller\'s stop signal', () => {
+  /** How long after the abort the call has to settle. */
+  const SETTLE_MS = 200;
+
+  const stoppable: { name: string; behaviour: string; run: (signal: AbortSignal) => Promise<unknown>; answer: () => Response }[] = [
+    {
+      name: 'pullCompletionsAtIngest',
+      behaviour: 'stops the pull in flight when the caller\'s signal aborts',
+      run: (signal) =>
+        pullCompletionsAtIngest(BASE, SECRET, { outbox: 'completions', batch_size: 10, visibility_timeout_ms: 60_000, wait_ms: 20_000 }, signal),
+      answer: () => Response.json({ messages: [] }),
+    },
+  ];
+
+  /**
+   * A fetch that never answers, and rejects only when the signal it was handed aborts.
+   * @param _url - Ignored.
+   * @param init - The request; its signal is the only way out.
+   * @returns A promise that settles only on that signal's abort.
+   */
+  function hangUntilAborted(_url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    return new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      if (!signal) return;
+      if (signal.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+  }
+
+  /**
+   * Whether a call settles within `ms` of real time, and how.
+   * @param call - The call.
+   * @param ms - The window.
+   * @returns `pending` when it has not settled, otherwise what it settled with.
+   */
+  async function settleWithin(call: Promise<unknown>, ms: number): Promise<'pending' | { rejected: boolean; error: unknown }> {
+    const outcome = call.then(
+      () => ({ rejected: false, error: null }),
+      (error: unknown) => ({ rejected: true, error }),
+    );
+    return Promise.race([outcome, new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), ms))]);
+  }
+
+  beforeEach(async () => {
+    const actual = await vi.importActual<{ httpRequest: typeof httpRequest }>('@shared/http/request.js');
+    mockedRequest.mockImplementation(actual.httpRequest);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe.each(stoppable)('$name', ({ behaviour, run, answer }) => {
+    it(behaviour, async () => {
+      const fetchStub = vi.fn(hangUntilAborted);
+      vi.stubGlobal('fetch', fetchStub);
+      const controller = new AbortController();
+
+      const call = run(controller.signal);
+      await vi.waitFor(() => expect(fetchStub).toHaveBeenCalledTimes(1));
+      controller.abort(new Error('stopping'));
+
+      const outcome = await settleWithin(call, SETTLE_MS);
+      expect(outcome).not.toBe('pending');
+      expect(outcome).toMatchObject({ rejected: true });
+      expect(fetchStub).toHaveBeenCalledTimes(1);
+    });
+
+    it('still succeeds when the caller\'s signal never aborts', async () => {
+      const fetchStub = vi.fn(() => Promise.resolve(answer()));
+      vi.stubGlobal('fetch', fetchStub);
+
+      const outcome = await settleWithin(run(new AbortController().signal), SETTLE_MS);
+
+      expect(outcome).toEqual({ rejected: false, error: null });
+      expect(fetchStub).toHaveBeenCalledTimes(1);
+    });
   });
 });

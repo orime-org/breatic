@@ -158,6 +158,8 @@ describe("account consumer leases", () => {
     const handle = await found.register({ userId, accessVersion: 0, kind: "agent", stop, onError: vi.fn() });
     mocks.state = { status: "frozen", accessVersion: 1 };
     expect(await found.freeze(control)).toEqual({ status: "pending" });
+    // A pending answer does not wait for this boot's own control; let it read authority and stop.
+    await flush();
     expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
     stopped.resolve(); await flush();
     expect(await found.freeze(control)).toEqual({ status: "completed" });

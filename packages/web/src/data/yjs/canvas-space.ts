@@ -24,10 +24,12 @@ import {
   usableUrls,
   writeNodeMedia,
   type NodeMediaFields,
+  type NodeResultCell,
+  type OutputCount,
 } from '@breatic/shared';
 import { bodyFromText, bodyToPlainText, writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import type { TypedNodeView } from '@web/data/yjs/node-view';
-import { toNodeView } from '@web/data/yjs/node-view';
+import { toNodeView, validResultCells } from '@web/data/yjs/node-view';
 import { fillNestedData, splitSnapshot } from '@web/data/yjs/node-data-snapshot';
 import {
   writeSpaceDoc,
@@ -1189,32 +1191,39 @@ export function setNodeParams(
 }
 
 /**
+ * Writes how many results a picture, video or sound node's next run asks for (inner#2037), as a param pick is written: an
+ * undoable edit of the node.
+ * @param projectId - The project.
+ * @param spaceId - The canvas Space.
+ * @param nodeId - The node.
+ * @param count - The count picked.
+ */
+export function setNodeOutputCount(projectId: string, spaceId: string, nodeId: string, count: OutputCount): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const data = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId)?.get('data');
+  if (!(data instanceof Y.Map)) return;
+  const { name, options } = canvasWrite(projectId, spaceId, 'edit');
+  writeSpaceDoc(name, options, () => {
+    doc.transact(() => data.set('outputCount', count), CANVAS_UNDO);
+  });
+}
+
+/**
  * Writes a video node's Shots choice (inner#2192): whether it writes its shots
- * out, and the per-model records carrying the model's own auto switch, in one
- * transaction so one undo takes back both.
+ * out.
  * @param projectId - Project the canvas space belongs to.
  * @param spaceId - Canvas space containing the node.
  * @param nodeId - The video node.
  * @param multiShot - Whether the node writes its shots out.
- * @param paramsByModel - Every per-model record to persist, written whole as {@link setNodeParams} does; left as it is when absent.
  */
-export function setNodeShots(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  multiShot: boolean,
-  paramsByModel?: Record<string, Record<string, unknown>>,
-): void {
+export function setNodeShots(projectId: string, spaceId: string, nodeId: string, multiShot: boolean): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   const node = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId);
   const data = node?.get('data');
   if (!(data instanceof Y.Map)) return;
   const { name, options } = canvasWrite(projectId, spaceId, 'edit');
   writeSpaceDoc(name, options, () => {
-    doc.transact(() => {
-      data.set('multiShot', multiShot);
-      if (paramsByModel !== undefined) data.set('paramsByModel', paramsByModel);
-    }, CANVAS_UNDO);
+    doc.transact(() => data.set('multiShot', multiShot), CANVAS_UNDO);
   });
 }
 
@@ -1721,6 +1730,10 @@ export function setNodeExtractedText(
  * @param restored.content - The history row's content.
  * @param restored.media - The cover and media numbers it landed with (#2184),
  *   written the way a settle writes them: each value set, each null removed.
+ * @param restored.run - The row's metadata: a row of a run of several results carries the run's cells and its own
+ *   cell (inner#2037), which come back as the node's strip with that cell marked. Anything else leaves no strip.
+ * @param restored.run.results - The run's cells as the node carried them.
+ * @param restored.run.resultIndex - The row's own cell among them.
  */
 export function restoreNodeMedia(
   projectId: string,
@@ -1729,6 +1742,7 @@ export function restoreNodeMedia(
   restored: {
     content: string;
     media: NodeMediaFields;
+    run?: { results?: unknown; resultIndex?: unknown };
   },
 ): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
@@ -1749,6 +1763,42 @@ export function restoreNodeMedia(
     // #2184 carries none, which removes the previous result's numbers rather
     // than leaving them to describe a medium the node no longer shows.
     writeNodeMedia(data, restored.media);
+    // The strip follows the history (inner#2037): the restored row's run comes back with its cell marked, and a row
+    // from no run of several takes the strip away. A run whose cells or index the canvas cannot draw is no run.
+    const results = validResultCells(restored.run?.results);
+    const index = restored.run?.resultIndex;
+    if (results !== undefined && typeof index === 'number' && results[index]?.status === 'done') {
+      data.set('results', results);
+      data.set('selectedResult', index);
+    } else {
+      data.delete('results');
+      data.delete('selectedResult');
+    }
+  }, CONTENT_WRITE));
+}
+
+/**
+ * Put one of a node's results on it (inner#2037): what clicking a done thumbnail of its strip does. This is the user
+ * choosing which result the node shows, the same kind of write as {@link restoreNodeMedia}, so it is not undoable.
+ * A failed cell, or one the node does not hold, writes nothing.
+ * @param projectId - The project.
+ * @param spaceId - The canvas Space.
+ * @param nodeId - The node.
+ * @param index - The cell to show.
+ */
+export function selectNodeResult(projectId: string, spaceId: string, nodeId: string, index: number): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const data = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId)?.get('data');
+  if (!(data instanceof Y.Map)) return;
+  const results = data.get('results');
+  const cell = Array.isArray(results) ? (results[index] as NodeResultCell | undefined) : undefined;
+  if (cell?.status !== 'done') return;
+  // Another result on the node is new content, as a history restore's is: an add.
+  const { name, options } = canvasWrite(projectId, spaceId, 'add');
+  writeSpaceDoc(name, options, () => doc.transact(() => {
+    data.set('content', cell.result.content);
+    writeNodeMedia(data, cell.result);
+    data.set('selectedResult', index);
   }, CONTENT_WRITE));
 }
 

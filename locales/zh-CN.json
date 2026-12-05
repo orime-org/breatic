@@ -287,7 +287,6 @@
         "prompt": "文本",
         "negative_prompt": "反向提示词",
         "lyrics": "歌词",
-        "multi_prompt": "分镜提示词",
         "video": "视频",
         "audio": "音频"
       }
@@ -761,7 +760,7 @@
       "imageParams": "参数",
       "videoParams": "参数",
       "videoPromptPlaceholder": "描述你想生成的视频，@ 引用参考",
-      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} other {参考素材}} —— 先把它连到这个节点，再在提示词里输入 @ 引用它。",
+      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} imageOrVideo {一张参考图或一段参考视频} other {参考素材}} —— 先把它连到这个节点，再在提示词里输入 @ 引用它。",
       "firstFrame": "首帧",
       "firstFrameTip": "挑一张图作为视频的第一帧",
       "removeFirstFrame": "移除首帧",
@@ -859,7 +858,6 @@
         "speakers": "说话人",
         "emotion": "情绪",
         "pronunciation_dict": "读音",
-        "loop": "无缝循环",
         "quality": "质量",
         "enable_image_search": "图片搜索",
         "enable_web_search": "网络搜索",
@@ -883,11 +881,10 @@
         "duration": "时长",
         "generate_audio": "生成音频",
         "enable_prompt_expansion": "扩写提示词",
-        "character_orientation": "朝向依据",
         "keep_original_sound": "保留原声",
+        "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",
-        "double_output": "生成两版",
         "light_azimuth": "光源方向",
         "light_elevation": "光源高度",
         "light_color": "光的颜色",
@@ -920,21 +917,19 @@
         "pronunciation": "读作"
       },
       "storyboard": {
+        "shots": "镜头",
         "shot": "镜头 {n, number}",
         "removeShot": "删除",
         "addShot": "添加镜头",
         "shotPlaceholder": "描述这个镜头，@ 引用参考",
         "shotCapReached": "最多 {max, number} 个镜头",
         "noSecondToSpare": "加长总时长才能再加镜头",
-        "single": "单镜头",
-        "multi": "多镜头",
-        "multiHint": "逐个镜头自己写",
-        "auto": "自动多镜头",
-        "autoHint": "由模型自己拆分镜头"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "逐个镜头自己写"
       },
       "refuseStoryboardShotEmpty": "镜头 {shot, number} 没有内容",
       "refuseStoryboardTooMany": "最多 {limit, number} 个镜头",
-      "refuseStoryboardShotTooLong": "镜头 {shot, number} 超过 {limit, number} 字上限",
       "refuseStoryboardDurationMismatch": "镜头时长合计 {shots, number} 秒，视频时长 {total, number} 秒",
       "style": "风格",
       "styleTip": "从 Canvas 选最多 3 张图作为风格参考",
@@ -963,11 +958,8 @@
       "integerBlank": "留空为自动",
       "ownKeyLabel": "你的 key",
       "studioKeyLabel": "Studio 的 key",
-      "alsoCredits": "积分",
       "usesOwnKey": "用你的 key，不扣积分",
       "usesStudioKey": "用 Studio 的 key，不扣积分",
-      "usesOwnKeyDescribing": "用你的 key；描述元素用积分",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分",
       "usesOwnKeyProcessing": "用你的 key；处理视频用积分",
       "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分"
     },
@@ -1120,6 +1112,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的 key：key 无效。到 BYOK 设置换 key。} no_balance {你的 {upstream} key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制你这把 key 的请求，稍后再试。} other {你的 {upstream} key 出错了。到 BYOK 设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了 Studio Admin 的 key：key 无效。请 Studio Admin 换 key。} no_balance {Studio Admin 的 {upstream} key 余额不足。请 Studio Admin 去 {upstream} 充值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了这个模型。请 Studio Admin 换一家上游。} rate_limited {{upstream} 在限制 Studio Admin 这把 key 的请求，稍后再试。} other {Studio Admin 的 {upstream} key 出错了。请 Studio Admin 检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这把 key：key 无效。到 BYOK 设置换 key。} no_balance {{upstream} 的 key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这把 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制这把 key 的请求，稍后再试。} other {{upstream} 的 key 出错了。到 BYOK 设置检查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的 key 已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的 Studio Admin 的 key 已被替换或删除，请重新运行。} other {这次运行用的 Studio Admin 的 {upstream} key 已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的 key 已被替换或删除，请重新运行。} other {这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}}}",
         "upstream_unavailable": "连不上 {upstream}，稍后再试。",
+        "upstream_not_offered": "这次运行用的上游在这里已不再提供 {model}，请重新运行。",
+        "tool_not_offered": "这个工具已不再提供。",
         "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
@@ -1322,9 +1316,6 @@
         },
         "pitch": {
           "label": "变调"
-        },
-        "enhance": {
-          "label": "增强"
         }
       },
       "param": {
@@ -1563,7 +1554,10 @@
       "empty": "暂无模板",
       "unavailable": "当前不可用",
       "styleLoadFailed": "风格没有加载出来，请刷新页面后再试。",
-      "styleRemove": "去掉画风",
+      "styleRemove": {
+        "film-styles": "去掉画风",
+        "impact-accents": "去掉视觉重音"
+      },
       "styleEdited": "{name} · 已改",
       "goal": {
         "character": "角色设定与一致性",
@@ -2565,31 +2559,8 @@
       },
       "film-style-still": {
         "name": "名作画风定帧",
-        "description": "把你的主体画成一种经典画风里的一幕",
-        "prompt": "把 [📎 主体] 重画成下面这种画风里的一幕横幅画面。它的脸、外形和衣着一眼就能认出来；周围的场景就是这里写的，用这种画风画出来：{✏️ 场景，例如黄昏时站在起风的港口}。不加水印；只有下面的画风本身要求时才出现文字。",
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先放入一张你的主体图，再生成"
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "画风镜头",
-        "description": "先出画风定帧，再按这种画风自己的运镜动起来",
-        "prompt": "(💡 先生成画风定帧，再把它设为首帧)一段 5 秒、有声音的镜头，从首帧开始，每一帧都保持下面这种画风的样子：介质、颜色和肌理不变成别的介质。动的东西：{✏️ 动的东西，例如外套被风掀起、海鸥在头顶盘旋}。除了下面的画风本身要求的文字，画面里不出现文字。",
-        "node": {
-          "still": {
-            "name": "画风定帧",
-            "prompt": "把 [📎 主体] 重画成下面这种画风里的一幕横幅画面。它的脸、外形和衣着一眼就能认出来；周围的场景就是这里写的，用这种画风画出来：{✏️ 场景，例如黄昏时站在起风的港口}。不加水印；只有下面的画风本身要求时才出现文字。"
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先放入一张你的主体图，再生成画风定帧"
-          }
-        }
+        "description": "按你写的内容画一幕经典画风的画面",
+        "prompt": "用下面这种画风画一幅横幅画面：{✏️ 主体和场景，例如黄昏时站在起风港口的守灯人}。不加水印；只有下面的画风本身要求时才出现文字。"
       },
       "era-walkthrough-montage": {
         "name": "穿越年代",
@@ -2619,11 +2590,6 @@
             "note": "先放入一张你的角色图，再生成四个年代"
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "年代声床",
-        "description": "按一种经典画风的年代和介质配没有歌词的音乐",
-        "prompt": "一段 30 秒的声床音乐，没有歌词，情绪：{✏️ 情绪，例如明快俏皮}。"
       },
       "vehicle-speed-cutlist": {
         "name": "车辆高速快切",
@@ -2660,8 +2626,8 @@
       },
       "ambience-sfx-bed": {
         "name": "环境声床加拟音",
-        "description": "循环的环境声，加几个拟音点",
-        "prompt": "一段可以无缝循环的环境声床，地点是{✏️ 地点，例如老城区下雨的夜晚街道}。持续的那一层：{✏️ 持续的声音，例如雨打在石板路上、远处的车流}。里面有两三个拟音点：{✏️ 点状的声音，例如远处一扇门关上、近处有人走过}。每个声音都有远近，拟音点隔一阵出现一次，不踩节拍。没有音乐，没有人声。"
+        "description": "持续的环境声，加几个拟音点",
+        "prompt": "一段环境声床，地点是{✏️ 地点，例如老城区下雨的夜晚街道}。持续的那一层：{✏️ 持续的声音，例如雨打在石板路上、远处的车流}。里面有两三个拟音点：{✏️ 点状的声音，例如远处一扇门关上、近处有人走过}。每个声音都有远近，拟音点隔一阵出现一次，不踩节拍。没有音乐，没有人声。"
       },
       "voice-line": {
         "name": "配音台词",
@@ -3441,6 +3407,9 @@
       "exit": "退出全屏",
       "inProgress": "正在全屏编辑",
       "readOnly": "只读"
+    },
+    "resultStrip": {
+      "split": "拆成 {count} 个独立节点"
     },
     "toolsBar": {
       "more": "更多"
@@ -5350,8 +5319,6 @@
     "balanceForbidden": "这把 key 没有查余额的权限，换一把有账单权限的 key 就能看到。",
     "balanceNoCap": "这把 key 没设额度上限。",
     "balanceUnsupported": "这家查不到余额。",
-    "costsUnreadable": "这把 key 记不到实际花费，换一把有账单权限的 key 就能看到。",
-    "balanceAndCostsUnreadable": "这把 key 查不到余额和实际花费，换一把有账单权限的 key 就能看到。",
     "refresh": "刷新",
     "replace": "替换",
     "delete": "删除",

@@ -66,15 +66,35 @@ describe("taskCreateSchema — source", () => {
   });
 });
 
-describe("a run's route is the request's own field, never one of its params", () => {
+describe("taskCreateSchema — output_count by task type (inner#2037)", () => {
   const task = {
-    task_type: "image",
-    params: { prompt: "a cat", route: { mode: "upstream", upstream: "fal" } },
+    params: { prompt: "a sound" },
     project_id: "11111111-1111-4111-8111-111111111111",
     space_id: "22222222-2222-4222-8222-222222222222",
     mode: "append" as const,
   };
-  const scene = { mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a chair", params: { route: "fal" }, origin: "space" };
+
+  it.each(["image", "video", "audio"])("takes output_count 2 and 4 on a %s run", (taskType) => {
+    for (const count of [2, 4]) expect(taskCreateSchema.safeParse({ ...task, task_type: taskType, output_count: count }).success).toBe(true);
+  });
+
+  it.each(["tts", "three_d", "understand"])("refuses output_count above 1 on a %s run", (taskType) => {
+    const parsed = taskCreateSchema.safeParse({ ...task, task_type: taskType, output_count: 2 });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues).toContainEqual(expect.objectContaining({ path: ["output_count"] }));
+    expect(taskCreateSchema.safeParse({ ...task, task_type: taskType, output_count: 1 }).success).toBe(true);
+  });
+});
+
+describe("a run's route is the request's own field, never one of its params", () => {
+  const task = {
+    task_type: "image",
+    params: { prompt: "a cat", route: { mode: "upstream", upstream: "wavespeed" } },
+    project_id: "11111111-1111-4111-8111-111111111111",
+    space_id: "22222222-2222-4222-8222-222222222222",
+    mode: "append" as const,
+  };
+  const scene = { mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a chair", params: { route: "wavespeed" }, origin: "space" };
 
   it.each([
     ["a task", taskCreateSchema, task],

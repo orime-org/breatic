@@ -61,3 +61,17 @@ export async function exitProcess(code: number): Promise<never> {
   await Sentry.flush(FLUSH_TIMEOUT_MS);
   process.exit(code);
 }
+
+/**
+ * End the process right after one last step, with pending error events sent before it: the step (putting running
+ * jobs back to wait at the shutdown deadline, inner#2287) hands work to other instances, so nothing of this process
+ * may run between it and the exit.
+ * @param last - The step.
+ * @param code - The process exit code.
+ * @returns Never; the process ends.
+ */
+export async function exitProcessAfter(last: () => Promise<unknown>, code: number): Promise<never> {
+  await Sentry.flush(FLUSH_TIMEOUT_MS);
+  await last();
+  process.exit(code);
+}
