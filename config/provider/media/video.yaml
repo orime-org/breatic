@@ -1854,3 +1854,39 @@ models:
           base_price: 10000
           formula: '{"total_price": $max([1, $min([$ceil(get_duration(video)), 600])]) * base_price}'
           discount_rate: 100
+
+  seed-audio-1.5-video-dubbing:
+    rejects:
+      - when: get_duration(video, min=4, max=1000000, total=1000000) > get_duration(video)
+        limit: { field: video, measure: seconds, min: 4 }
+        reason: "Seed Audio 1.5 video-dubbing video: Source video URL (MP4 or MOV, 4-360 seconds, up to 1080p and 200 MB)"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-dubbing
+      - when: get_duration(video) > 360
+        limit: { field: video, measure: seconds, max: 360 }
+        reason: "Seed Audio 1.5 video-dubbing video: Source video URL (MP4 or MOV, 4-360 seconds, up to 1080p and 200 MB)"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-dubbing
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seed-audio-1.5/video-dubbing
+        params:
+          video:
+            field: video
+          language:
+            field: language
+          glossaries:
+            field: glossaries
+            item_fields:
+              source:
+                field: source
+              target:
+                field: target
+        fixed:
+          enable_video_output: true
+          enable_subtitles: false
+        # WaveSpeed's price per second of input video, "rounded up to whole seconds, capped at 360 billed seconds".
+        pricing:
+          kind: formula
+          base_price: 24000
+          formula: '{"total_price": base_price * $min([$ceil(get_duration(video)), 360])}'
+          discount_rate: 100

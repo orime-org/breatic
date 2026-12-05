@@ -130,6 +130,10 @@ video:
       description: >
         Increase frame rate by inserting AI-generated intermediate frames
         for smoother motion or slow-motion effects.
+    translate:
+      label: Video Translation
+      description: >
+        Dub a video's speech into another language, keeping the picture.
 
 audio:
   modes:

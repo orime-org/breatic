@@ -1,0 +1,32 @@
+{
+  "model": "seed-audio-1.5-stem-separation",
+  "upstream": "openrouter",
+  "model_id": "bytedance-seed/seed-audio-1-5",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3"
+      },
+      "prompt": "",
+      "body": {
+        "output_delivery": "url",
+        "input_references": [
+          {
+            "type": "input_audio",
+            "input_audio": {
+              "url": "https://example.com/audio.mp3"
+            }
+          }
+        ],
+        "input": "all speech in one track, all sound effects in one track, all music in one track",
+        "separate_tracks": true,
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    }
+  ],
+  "steps": []
+}

@@ -925,13 +925,17 @@
         "complexity": "Complexity",
         "background": "Background",
         "frame_count": "Frames",
-        "frame_duration_ms": "Frame time (ms)"
+        "frame_duration_ms": "Frame time (ms)",
+        "instructions": "Instructions",
+        "glossaries": "Glossary"
       },
       "paramField": {
         "speaker": "Name",
         "voice": "Voice",
         "text": "Text",
-        "pronunciation": "Read as"
+        "pronunciation": "Read as",
+        "source": "Term",
+        "target": "Translation"
       },
       "storyboard": {
         "shots": "Shots",

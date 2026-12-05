@@ -23,6 +23,9 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "sonilo-sfx-v1": {},
   "hunyuan-video-foley": {},
   "vocal-remover": {},
+  // Seed Audio 1.5 (inner#2082): stem separation only on OpenRouter, dubbing only on WaveSpeed.
+  "seed-audio-1.5-video-to-audio": { openrouter: "bytedance-seed/seed-audio-1-5" },
+  "seed-audio-1.5-stem-separation": { openrouter: "bytedance-seed/seed-audio-1-5" },
   "gpt-image-2.6-sunburst-text-to-image": { openrouter: "openai/gpt-image-2.6-sunburst" },
   "gpt-image-2.6-flare-text-to-image": { openrouter: "openai/gpt-image-2.6-flare" },
   "grok-imagine-image-v2.0-text-to-image": { openrouter: "x-ai/grok-imagine-image-2.0" },
@@ -54,6 +57,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "minimax-speech-2.8-hd": {},
   "elevenlabs-v3": { openrouter: "elevenlabs/eleven-v3" },
   "qwen3-tts-voice-design": {},
+  "seed-audio-1.5": { openrouter: "bytedance-seed/seed-audio-1-5" },
+  "seed-tts-3.0": { openrouter: "bytedance-seed/seed-tts-3-0" },
   "minimax-voice-clone": {},
   "elevenlabs-voice-changer": {},
   "gemini-omni-1.1-flash-text-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
@@ -106,6 +111,7 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   // Both resellers default noise_scale to 0.1, and WaveSpeed states no noise level (inner#1859).
   "seedvr2-video": {},
   "rife-interpolation": {},
+  "seed-audio-1.5-video-dubbing": {},
 };
 
 const config = shipped();
@@ -283,6 +289,7 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-video-edit", "wavespeed", { prompt: "edit", params: { video: URL_A, duration: 16 }, durations: { video: [5] } }, { prompt: "edit", params: { video: URL_A, duration: 15 }, durations: { video: [5] } }, "2-15"],
     ["wan-3.0-video-edit", "wavespeed", { prompt: "edit", params: { video: URL_A, duration: 1 }, durations: { video: [5] } }, { prompt: "edit", params: { video: URL_A, duration: 2 }, durations: { video: [5] } }, "2-15"],
     ["sfx-1.6-text-to-audio", "wavespeed", { prompt: "x".repeat(3) }, { prompt: "x".repeat(4) }, "minLength 4"],
+    ["seed-audio-1.5-video-to-audio", "openrouter", { prompt: "a fox", params: { video: URL_A, audios: [URL_A, URL_A, URL_A, URL_A] }, durations: { video: [10], audios: [5, 5, 5, 5] } }, { prompt: "a fox", params: { video: URL_A, audios: [URL_A, URL_A, URL_A] }, durations: { video: [10], audios: [5, 5, 5] } }, "at most 3"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: "x".repeat(8001) }, { prompt: "x".repeat(8000) }, "text maxLength 8000"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: `Ava: ${"x".repeat(8001)}`, params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, { prompt: `Ava: ${"x".repeat(8000)}`, params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, "turns[].text maxLength 8000"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: Array.from({ length: 101 }, (_, i) => `${i % 2 === 0 ? "Ava" : "Leo"}: line ${i}.`).join("\n"), params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, { prompt: Array.from({ length: 100 }, (_, i) => `${i % 2 === 0 ? "Ava" : "Leo"}: line ${i}.`).join("\n"), params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, "maxItems 100"],
@@ -504,6 +511,15 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14] } }, "must not exceed 30 seconds"],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.7] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.8] } }, "1.8 to 30.2 seconds"],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.7] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.8] } }, "1.8 to 30.2 seconds"],
+    // Seed Audio 1.5 (inner#2082): OpenRouter's model page on what may go together, WaveSpeed's on the lengths.
+    ["seed-audio-1.5", { prompt: "rain", params: { images: [URL_A], audios: [URL_A] } }, { prompt: "rain", params: { audios: [URL_A] } }, "excluded"],
+    ["seed-audio-1.5", { prompt: "rain", params: { voice_id: "Tim", audios: [URL_A] } }, { prompt: "rain", params: { voice_id: "auto", audios: [URL_A] } }, "excluded"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A }, durations: { video: [3.9] } }, { prompt: "a fox", params: { video: URL_A }, durations: { video: [4] } }, "4-360 seconds"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A }, durations: { video: [361] } }, { prompt: "a fox", params: { video: URL_A }, durations: { video: [360] } }, "4-360 seconds"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [1.9] } }, { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [2] } }, "2-30 seconds"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [30.5] } }, { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [30] } }, "2-30 seconds"],
+    ["seed-audio-1.5-video-dubbing", { params: { video: URL_A }, durations: { video: [3.9] } }, { params: { video: URL_A }, durations: { video: [4] } }, "4-360 seconds"],
+    ["seed-audio-1.5-video-dubbing", { params: { video: URL_A }, durations: { video: [361] } }, { params: { video: URL_A }, durations: { video: [360] } }, "4-360 seconds"],
   ];
 
   // Each entry: a model on an upstream that cannot take a row's param, or the row's value of it, so it refuses the row's
@@ -513,6 +529,8 @@ describe("the limits a reseller states beyond its schema", () => {
     "seedance-2.5-flash-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "seedance-2.0-fast-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
+    "seed-audio-1.5 on wavespeed: images": "WaveSpeed's text to audio takes no reference picture",
+    "seed-audio-1.5 on wavespeed: audios": "WaveSpeed's text to audio takes no voice sample",
   };
 
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the

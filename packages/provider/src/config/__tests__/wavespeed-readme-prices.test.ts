@@ -55,6 +55,27 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { video: "v" }, durations: { video: [5] }, usd: 0.05 },
     { input: { video: "v" }, durations: { video: [5.000001] }, usd: 0.06 },
   ],
+  // Seed Audio 1.5 (inner#2082): text to audio on the length chosen, rounded up, at least 10 s; video to audio and
+  // dubbing on the input video's seconds, rounded up, at most 360 billed.
+  "bytedance/seed-audio-1.5/text-to-audio": [
+    { input: { duration: 1 }, usd: 0.06 },
+    { input: { duration: 10 }, usd: 0.06 },
+    { input: { duration: 30 }, usd: 0.18 },
+    { input: { duration: 59.5 }, usd: 0.36 },
+    { input: { duration: 360 }, usd: 2.16 },
+  ],
+  "bytedance/seed-audio-1.5/video-to-audio": [
+    { input: { video: "v" }, durations: { video: [10] }, usd: 0.36 },
+    { input: { video: "v" }, durations: { video: [29.4] }, usd: 1.08 },
+    { input: { video: "v" }, durations: { video: [60] }, usd: 2.16 },
+    { input: { video: "v" }, durations: { video: [400] }, usd: 12.96 },
+  ],
+  "bytedance/seed-audio-1.5/video-dubbing": [
+    { input: { video: "v", language: "ja" }, durations: { video: [10] }, usd: 0.24 },
+    { input: { video: "v", language: "ja" }, durations: { video: [29.4] }, usd: 0.72 },
+    { input: { video: "v", language: "ja" }, durations: { video: [60] }, usd: 1.44 },
+    { input: { video: "v", language: "ja" }, durations: { video: [400] }, usd: 8.64 },
+  ],
   "alibaba/happyhorse-1.1/reference-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.7 },
     { input: { resolution: "1080p", duration: 5 }, usd: 0.945 },

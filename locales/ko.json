@@ -911,13 +911,17 @@
         "complexity": "구도 계획",
         "background": "배경",
         "frame_count": "프레임 수",
-        "frame_duration_ms": "프레임 길이(ms)"
+        "frame_duration_ms": "프레임 길이(ms)",
+        "instructions": "말투 지시",
+        "glossaries": "용어집"
       },
       "paramField": {
         "speaker": "이름",
         "voice": "음성",
         "text": "텍스트",
-        "pronunciation": "읽는 법"
+        "pronunciation": "읽는 법",
+        "source": "원어",
+        "target": "번역어"
       },
       "storyboard": {
         "shots": "샷",

@@ -911,13 +911,17 @@
         "complexity": "构图规划",
         "background": "背景",
         "frame_count": "帧数",
-        "frame_duration_ms": "每帧时长（毫秒）"
+        "frame_duration_ms": "每帧时长（毫秒）",
+        "instructions": "表达指示",
+        "glossaries": "术语表"
       },
       "paramField": {
         "speaker": "名字",
         "voice": "音色",
         "text": "文字",
-        "pronunciation": "读作"
+        "pronunciation": "读作",
+        "source": "原词",
+        "target": "译为"
       },
       "storyboard": {
         "shots": "镜头",

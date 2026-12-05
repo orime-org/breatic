@@ -268,6 +268,73 @@ models:
           base_price: 50000
           formula: ""
           discount_rate: 100
+  seed-audio-1.5-video-to-audio:
+    rejects:
+      - when: get_duration(video, min=4, max=1000000, total=1000000) > get_duration(video)
+        limit: { field: video, measure: seconds, min: 4 }
+        reason: "Seed Audio 1.5 video-to-audio video: One video URL (MP4 or MOV, 4-360 seconds, up to 1080p, 12-60 fps, aspect ratio 0.4-2.5, up to 200 MB)"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-to-audio
+      - when: get_duration(video) > 360
+        limit: { field: video, measure: seconds, max: 360 }
+        reason: "Seed Audio 1.5 video-to-audio video: One video URL (MP4 or MOV, 4-360 seconds, up to 1080p, 12-60 fps, aspect ratio 0.4-2.5, up to 200 MB)"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-to-audio
+      - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
+        reason: "Seed Audio 1.5 video-to-audio audios: Up to 6 clips, 2-30 seconds and up to 15 MB each"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-to-audio
+      - when: get_duration(audios, min=0, max=30, total=1000000) < get_duration(audios)
+        reason: "Seed Audio 1.5 video-to-audio audios: Up to 6 clips, 2-30 seconds and up to 15 MB each"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-to-audio
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seed-audio-1.5/video-to-audio
+        prompt_field: prompt
+        params:
+          video:
+            field: video
+          audios:
+            field: audios
+        mentions:
+          audios: "@Audio{n}"
+        # WaveSpeed's price per second of input video, "rounded up to whole seconds, capped at 360 billed seconds".
+        pricing:
+          kind: formula
+          base_price: 36000
+          formula: '{"total_price": base_price * $min([$ceil(get_duration(video)), 360])}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 2
+        model_id: bytedance-seed/seed-audio-1-5
+        api: speech
+        prompt_field: input
+        params:
+          video:
+            field: input_references
+            as: list
+            item_key: video_url.url
+            item_fixed:
+              type: video_url
+          audios:
+            field: input_references
+            item_key: input_audio.url
+            item_fixed:
+              type: input_audio
+            append: true
+        mentions:
+          audios: "@Audio{n}"
+        rejects:
+          # The video and the voice samples go in one list.
+          - when: $count(input_references) > 4
+            reason: "OpenRouter Seed Audio 1.5 input_modalities audio references: max 3 (at most 3 voice samples)"
+        fixed:
+          response_format: mp3
+        # OpenRouter's price per second of output audio (models/bytedance-seed/seed-audio-1-5/endpoints
+        # pricing.completion), estimated on the seconds of the sources, the video's above all.
+        pricing:
+          kind: formula
+          base_price: 2500
+          formula: '{"total_price": base_price * get_duration(input_references)}'
+          discount_rate: 100
   vocal-remover:
     upstreams:
       - upstream: wavespeed
@@ -280,4 +347,28 @@ models:
           kind: formula
           base_price: 1000
           formula: '{"total_price": $min([$ceil(get_duration(audio)), 600]) * base_price}'
+          discount_rate: 100
+  seed-audio-1.5-stem-separation:
+    upstreams:
+      - upstream: openrouter
+        weight: 1
+        model_id: bytedance-seed/seed-audio-1-5
+        api: speech
+        params:
+          audio:
+            field: input_references
+            as: list
+            item_key: input_audio.url
+            item_fixed:
+              type: input_audio
+        fixed:
+          input: all speech in one track, all sound effects in one track, all music in one track
+          separate_tracks: true
+          response_format: mp3
+        # OpenRouter's price per second of output audio (models/bytedance-seed/seed-audio-1-5/endpoints
+        # pricing.completion), estimated on the source's seconds.
+        pricing:
+          kind: formula
+          base_price: 2500
+          formula: '{"total_price": base_price * get_duration(input_references)}'
           discount_rate: 100

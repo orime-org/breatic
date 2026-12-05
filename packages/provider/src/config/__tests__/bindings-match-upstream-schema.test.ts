@@ -259,6 +259,7 @@ function counterpart(path: string, other: SchemaSnapshot): string | undefined {
 const SAME_EFFECT: Readonly<Record<string, string>> = {
   "openrouter bytedance/seedance-2.5 provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
   "openrouter bytedance/seedance-2.5-flash provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
+  "openrouter bytedance-seed/seed-audio-1-5 speed": "Seed Audio 1.5's video to audio sets no speed on either upstream; OpenRouter's speed is a multiplier left at normal speed when unset, WaveSpeed's default 1",
 };
 
 const config = shipped();

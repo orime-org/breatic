@@ -5,8 +5,11 @@ import { isPresent } from "../../../pricing/estimate.js";
 
 /** Where the WaveSpeed bindings depart from what the code before provider sent, for the fixture tests that compare the two. */
 
-/** Models WaveSpeed no longer serves (absent from `/api/v3/models`, rechecked on 2026-11-02): they carry no WaveSpeed binding. */
-export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image"]);
+/**
+ * Models WaveSpeed does not serve (absent from `/api/v3/models`, rechecked on 2026-11-02; Seed Audio 1.5's stem
+ * separation and Seed TTS 3.0 were never there, inner#2082): they carry no WaveSpeed binding.
+ */
+export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0"]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
 export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit"]);
@@ -73,6 +76,10 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "magi-2-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
   "magi-2-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
   "magi-2-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
+  // Seed Audio 1.5, added after the freeze (inner#2082); its bodies are checked in `seed-audio-1.5.test.ts`.
+  "seed-audio-1.5": ["duration", "speed"],
+  "seed-audio-1.5-video-to-audio": ["video", "audios"],
+  "seed-audio-1.5-video-dubbing": ["video", "language", "glossaries"],
   // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
   "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],

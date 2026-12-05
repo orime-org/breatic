@@ -2228,3 +2228,42 @@ models:
         default: null
         accepts: "video"
         fill: "tool"
+
+  # Seed Audio 1.5 video dubbing (inner#2082), a video tool: the speech of a Chinese or English video retold in another
+  # language, the dubbed video back.
+  - name: "seed-audio-1.5-video-dubbing"
+    display_name: "Seed Audio 1.5"
+    variant: "Video Dubbing"
+    mode: "translate"
+    takes_prompt: false
+    tier: "internal"
+    description: "Dubs speech into 30 languages"
+    guide: "For a video whose speech is Chinese or English: the same video back with its speech dubbed into another language, names and terms held to a glossary."
+    generation_time: 900
+    icon: "seedream"
+    params:
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "tool"
+        max_total_duration: 360
+      language:
+        description: "Language to dub into"
+        label: "Language"
+        default: "en"
+        values: ["zh", "en", "ja", "ko", "de", "fr", "pt-BR", "th", "id", "vi", "ms", "fil", "it", "ru", "nl", "pl", "tr", "sv", "es-ES", "es-MX", "ar", "pt-PT", "fi", "da", "no", "cs", "hu", "el", "ro", "hi"]
+        value_locales: ["zh", "en", "ja", "ko", "de", "fr", "pt-BR", "th", "id", "vi", "ms", "fil", "it", "ru", "nl", "pl", "tr", "sv", "es-ES", "es-MX", "ar", "pt-PT", "fi", "da", "no", "cs", "hu", "el", "ro", "hi"]
+        fill: "tool"
+      glossaries:
+        description: "Terms and how to translate them"
+        label: "Glossary"
+        default: null
+        type: "items"
+        max_items: 100
+        fields:
+          source:
+            type: "text"
+          target:
+            type: "text"
+        fill: "tool"
