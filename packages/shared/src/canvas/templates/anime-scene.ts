@@ -9,7 +9,7 @@ export const ANIME_SCENE: GenerationTemplate = {
   anchor: "result",
   nodes: [
     { key: "result", role: "generate", type: "video", mode: "i2v", model: "seedance-2.5-image-to-video", params: { duration: 6, generate_audio: true } },
-    { key: "scene", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.5-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
+    { key: "scene", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.6-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
   ],
   edges: [{ from: "scene", to: "result", into: "image" }],
   inputs: [],

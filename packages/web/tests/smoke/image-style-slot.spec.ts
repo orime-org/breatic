@@ -189,7 +189,7 @@ test('a model that needs a style picture refuses to run without one', async ({ p
 test('a model that takes no style pictures shows no style area', async ({ page }) => {
   const { target } = await seedBoard();
   await openGenerate(target, 'generate-execute');
-  await chooseModel(page, 'gpt-image-2.5-sunburst-text-to-image');
+  await chooseModel(page, 'gpt-image-2.6-sunburst-text-to-image');
 
   await expect(page.getByTestId('generate-tool-reference')).toBeVisible();
   await expect(page.getByTestId('generate-tool-style')).toHaveCount(0);
@@ -201,7 +201,7 @@ test('an edit model keeps the style pictures apart from the pictures it edits', 
   await openGenerate(target, 'generate-execute');
   await page.getByTestId('generate-mode-trigger').click();
   await page.getByTestId('generate-mode-i2i').click();
-  await chooseModel(page, 'gpt-image-2.5-sunburst-edit');
+  await chooseModel(page, 'gpt-image-2.6-sunburst-edit');
 
   // The picture to edit: wired in through Reference and named with @.
   await page.getByTestId('generate-tool-reference').click();

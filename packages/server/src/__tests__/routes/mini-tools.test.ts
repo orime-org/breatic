@@ -86,7 +86,7 @@ const RELIGHT = {
   },
 };
 const RESTYLE = {
-  name: "gpt-image-2.5-sunburst-edit",
+  name: "gpt-image-2.6-sunburst-edit",
   takes_prompt: true,
   params: {
     images: { ...LIST_IMAGES, max_items: 4 },

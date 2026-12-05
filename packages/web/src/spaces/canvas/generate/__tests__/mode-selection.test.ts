@@ -48,7 +48,7 @@ function model(
 const T2I = model('t2i-a', 't2i');
 const T2I_B = model('t2i-b', 't2i');
 const I2I = model('i2i-a', 'i2i');
-const EDIT = model('edit-a', ['i2i', 'edit']); // qualifies as i2i via its i2i mode
+const EDIT = model('edit-a', ['i2i', 'relight']); // qualifies as i2i via its i2i mode
 const MODELS = [T2I, I2I, T2I_B, EDIT];
 
 describe('filterModelsByMode', () => {
@@ -59,7 +59,7 @@ describe('filterModelsByMode', () => {
     ]);
   });
 
-  it('i2i mode keeps models whose mode includes i2i (incl. multi-mode edit)', () => {
+  it('i2i mode keeps models whose mode includes i2i (incl. a multi-mode model)', () => {
     expect(filterModelsByMode(MODELS, 'i2i').map((m) => m.name)).toEqual([
       'i2i-a',
       'edit-a',
@@ -78,14 +78,14 @@ describe('filterModelsByMode', () => {
     expect(filterModelsByMode([T2I, T2I_B], 'i2i')).toEqual([]);
   });
 
-  it('excludes a pure-edit model from i2i — edit is not a generation mode', () => {
-    // The generate panel routes on i2i; a model with only the `edit`
-    // capability belongs to the future image-editing mini-tool, not here.
+  it('excludes a model with no generation mode from i2i', () => {
+    // The generate panel routes on i2i; a model with only another mode
+    // (`relight`) is not offered there.
     // 这一条一直就是唯一的守卫，#1951 前后都一样。仓里曾有个
     // isImageGenerationMode 看着像上游那一道，但它算的是「整份目录一个可生成
     // 模型都没有」这个布尔，从没参与过交给选择器的模型列表；#1951 删掉那个布尔
     // 之后它没了最后一个调用方，函数也一起删了。
-    const pureEdit = model('edit-only', ['edit']);
+    const pureEdit = model('edit-only', ['relight']);
     expect(filterModelsByMode([I2I, pureEdit], 'i2i').map((m) => m.name)).toEqual([
       'i2i-a',
     ]);

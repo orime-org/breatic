@@ -291,7 +291,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
   {
     id: "image.restyle",
     source: "image",
-    run: { kind: "model", model: "gpt-image-2.5-sunburst-edit" },
+    run: { kind: "model", model: "gpt-image-2.6-sunburst-edit" },
     labelKey: key("image.restyle", "label"),
     guide: "redraws the picture in the style of up to three pictures you pick",
     icon: "Palette",

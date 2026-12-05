@@ -7,8 +7,11 @@
  * record all read the new name, and nothing it held is lost.
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 import { RETIRED_MODELS, currentModelName, withCurrentModelNames } from '@shared/canvas/retired-models.js';
 import * as entry from '@shared/index.js';
@@ -26,6 +29,27 @@ describe('the retired model table', () => {
     expect(entry.RETIRED_MODELS).toBe(RETIRED_MODELS);
     expect(entry.currentModelName).toBe(currentModelName);
     expect(entry.withCurrentModelNames).toBe(withCurrentModelNames);
+  });
+
+  it.each([
+    ['gpt-image-2.5-sunburst-text-to-image', 'gpt-image-2.6-sunburst-text-to-image'],
+    ['gpt-image-2.5-sunburst-edit', 'gpt-image-2.6-sunburst-edit'],
+    ['kling-v3.0-4k-text-to-video', 'kling-v4.0-text-to-video'],
+    ['kling-video-o3-4k-image-to-video', 'kling-v4.0-image-to-video'],
+    ['kling-v3-pro-motion', 'seedance-2.5-flash-motion-control'],
+  ])('reads %s as %s', (retired, replacement) => {
+    expect(currentModelName(retired)).toBe(replacement);
+  });
+
+  it('names only catalog models as replacements, and no retired name is in the catalog', () => {
+    const catalog = new Set(['audio', 'image', 'three_d', 'tts', 'video'].flatMap((kind) => {
+      const file = resolve(import.meta.dirname, `../../../../../config/models/${kind}/models.yaml`);
+      return (parse(readFileSync(file, 'utf-8')) as { models: Array<{ name: string }> }).models.map((model) => model.name);
+    }));
+    for (const [retired, replacement] of Object.entries(RETIRED_MODELS)) {
+      expect(catalog.has(replacement), replacement).toBe(true);
+      expect(catalog.has(retired), retired).toBe(false);
+    }
   });
 
   it('never names a retired model as a replacement', () => {

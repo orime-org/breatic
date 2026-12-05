@@ -50,7 +50,7 @@ const BYOK_ENV = {
 };
 
 /** A media model bound on WaveSpeed, which OpenRouter does not run. */
-const MODEL = "gpt-image-2.5-sunburst-text-to-image";
+const MODEL = "gpt-image-2.6-sunburst-text-to-image";
 /** A media model bound on OpenRouter beside the resellers (inner#2160). */
 const OPENROUTER_MODEL = "nano-banana-2";
 /** A media model bound on WaveSpeed alone. */

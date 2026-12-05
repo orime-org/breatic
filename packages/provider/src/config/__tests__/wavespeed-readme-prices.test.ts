@@ -358,14 +358,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { quality: "low", resolution: "2k", output_format: "gif" }, usd: 0.06 },
     { input: { quality: "medium", resolution: "1k", output_format: "svg" }, usd: 0.07 },
   ],
-  "openai/gpt-image-2.5-sunburst/edit": [
-    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.039 },
-    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.195 },
-  ],
-  "openai/gpt-image-2.5-sunburst/text-to-image": [
-    { input: { quality: "medium", resolution: "1k" }, usd: 0.024 },
-    { input: { quality: "max", resolution: "4k" }, usd: 1.0 },
-  ],
   "recraft-ai/recraft-v4.1-pro/text-to-vector": [{ input: {}, usd: 0.36 }],
   "wavespeed-ai/krea-v2-large/text-to-image": [
     { input: {}, usd: 0.06 },

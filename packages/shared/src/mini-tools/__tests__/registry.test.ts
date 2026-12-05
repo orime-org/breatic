@@ -543,7 +543,7 @@ describe("batch-four tools", () => {
     expect(rows).toEqual([
       ["image.angle", "qwen-image-edit-multiple-angles", "Rotate3d", [["image", "ANGLE"]]],
       ["image.relight", "nano-banana-2-relight", "Lightbulb", [["image", "RELIGHT"]]],
-      ["image.restyle", "gpt-image-2.5-sunburst-edit", "Palette", [["image", "RESTYLE"]]],
+      ["image.restyle", "gpt-image-2.6-sunburst-edit", "Palette", [["image", "RESTYLE"]]],
       ["image.quickEdit", "nano-banana-2-quick-edit", "SquarePen", [["image", "EDIT"]]],
     ]);
   });

@@ -206,34 +206,6 @@ models:
             base_price: 50000
             formula: '{"total_price": ($t := {"low": {"1k": 30000, "2k": 60000, "4k": 100000}, "medium": {"1k": 50000, "2k": 100000, "4k": 180000}, "high": {"1k": 60000, "2k": 120000, "4k": 210000}, "xhigh": {"1k": 110000, "2k": 210000, "4k": 380000}, "max": {"1k": 250000, "2k": 470000, "4k": 850000}}; $lookup($lookup($t, quality), resolution))}'
             discount_rate: 100
-  gpt-image-2.5-sunburst-text-to-image:
-    rejects:
-      - when: $length(prompt) > 32000
-        limit: { field: prompt, measure: characters, max: 32000 }
-        reason: 'OpenAI GPT Image prompt: "The maximum length is 32000 characters"'
-        source: https://developers.openai.com/api/reference/resources/images/methods/generate.md
-    upstreams:
-      - upstream: wavespeed
-        weight: 1
-        model_id: openai/gpt-image-2.5-sunburst/text-to-image
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          quality:
-            field: quality
-          resolution:
-            field: resolution
-        # WaveSpeed defaults background to opaque
-        # (https://wavespeed.ai/models/openai/gpt-image-2.5-sunburst/text-to-image/llms.txt);
-        # auto is OpenAI's own default.
-        fixed:
-          background: auto
-        pricing:
-          kind: formula
-          base_price: 24000
-          formula: '{"total_price": ((quality = "low") ? (resolution = "4k" ? 30000 : (resolution = "2k" ? 20000 : 10000)) : ((quality = "high") ? (resolution = "4k" ? 270000 : (resolution = "2k" ? 150000 : 90000)) : ((quality = "xhigh") ? (resolution = "4k" ? 480000 : (resolution = "2k" ? 270000 : 160000)) : ((quality = "max") ? (resolution = "4k" ? 1000000 : (resolution = "2k" ? 600000 : 360000)) : (resolution = "4k" ? 70000 : (resolution = "2k" ? 40000 : 24000))))))}'
-          discount_rate: 100
   grok-imagine-image-v2.0-text-to-image:
     upstreams:
       - upstream: wavespeed
@@ -838,36 +810,6 @@ models:
             base_price: 65000
             formula: '{"total_price": ($t := {"low": {"1k": 45000, "2k": 75000, "4k": 115000}, "medium": {"1k": 65000, "2k": 115000, "4k": 195000}, "high": {"1k": 75000, "2k": 135000, "4k": 225000}, "xhigh": {"1k": 125000, "2k": 225000, "4k": 395000}, "max": {"1k": 265000, "2k": 485000, "4k": 865000}}; $lookup($lookup($t, quality), resolution) + ($count(input_references) - 1) * 15000)}'
             discount_rate: 100
-  gpt-image-2.5-sunburst-edit:
-    rejects:
-      - when: $length(prompt) > 32000
-        limit: { field: prompt, measure: characters, max: 32000 }
-        reason: "OpenAI GPT Image edit prompt: maxLength 32000"
-        source: https://developers.openai.com/api/reference/resources/images/methods/edit.md
-    upstreams:
-      - upstream: wavespeed
-        weight: 1
-        model_id: openai/gpt-image-2.5-sunburst/edit
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-            absent_value: auto
-          images:
-            field: images
-          quality:
-            field: quality
-          resolution:
-            field: resolution
-        drops:
-          style_images: "*"
-        mentions:
-          images: image {n}
-        pricing:
-          kind: formula
-          base_price: 39000
-          formula: '{"total_price": ((quality = "low") ? (resolution = "4k" ? 45000 : (resolution = "2k" ? 35000 : 25000)) : ((quality = "high") ? (resolution = "4k" ? 285000 : (resolution = "2k" ? 165000 : 105000)) : ((quality = "xhigh") ? (resolution = "4k" ? 495000 : (resolution = "2k" ? 285000 : 175000)) : ((quality = "max") ? (resolution = "4k" ? 1015000 : (resolution = "2k" ? 615000 : 375000)) : (resolution = "4k" ? 85000 : (resolution = "2k" ? 55000 : 39000)))))) + (($count(images) - 1) * 15000)}'
-          discount_rate: 100
   muse-image-edit:
     upstreams:
       - upstream: wavespeed

@@ -354,7 +354,7 @@ describe("a synchronous step (inner#2160)", () => {
   it("is still handed to the sync place past the deadline, which alone knows whether its child already answered", async () => {
     const held = syncTicket(3);
     const { run, deps } = setup({ ticket: held, sendingAt: new Date() });
-    const answered = new MediaRunFailed(new Error("openrouter task failed: blocked"), [], "GPT Image 2.5");
+    const answered = new MediaRunFailed(new Error("openrouter task failed: blocked"), [], "GPT Image 2.6");
     const place = vi.fn(async () => Promise.reject(answered));
     deps.syncPlace = place;
 
