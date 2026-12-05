@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 import type { Check, CheckContext, Finding } from "#repo-lint/check";
+import { stripComments } from "#repo-lint/strip-comments";
 
 /**
  * Every vitest config of a package that uses fast-check loads the shared
@@ -20,37 +21,8 @@ const SETUP = "scripts/vitest-fast-check.mjs";
 const VITEST_CONFIG = /(^|\/)vitest(\.[a-z-]+)?\.config\.(ts|mts|cts|js|mjs|cjs)$/;
 
 /**
- * The config's code with its comments removed, so a path named only in a comment does not count; text inside quotes is
- * kept as it is, so a glob such as "src/**\/*.ts" is not read as a comment.
- * @param text The config's contents.
- * @returns The text without line and block comments.
- */
-function withoutComments(text: string): string {
-  let code = "";
-  let quote: string | null = null;
-  for (let at = 0; at < text.length; at += 1) {
-    const char = text[at];
-    if (quote !== null) {
-      code += char;
-      if (char === "\\") code += text[++at] ?? "";
-      else if (char === quote) quote = null;
-    } else if (char === "/" && text[at + 1] === "/") {
-      while (at < text.length && text[at] !== "\n") at += 1;
-      code += "\n";
-    } else if (char === "/" && text[at + 1] === "*") {
-      const close = text.indexOf("*/", at + 2);
-      at = close === -1 ? text.length : close + 1;
-    } else {
-      if (char === '"' || char === "'" || char === "`") quote = char;
-      code += char;
-    }
-  }
-  return code;
-}
-
-/**
  * Every `test: { ... }` object in the code, braces matched.
- * @param code A config's code without comments.
+ * @param code A config's code, comments removed by `stripComments`.
  * @returns The text of each test object.
  */
 function testBlocks(code: string): string[] {
@@ -116,7 +88,7 @@ export const fastCheckSetupLoaded = {
     const configs = context.files((path) => VITEST_CONFIG.test(path) && !path.includes("/node_modules/"), "vitest configs");
     for (const config of configs) {
       if (!packages.some((dir) => config.startsWith(dir))) continue;
-      const blocks = testBlocks(withoutComments(context.read(config)));
+      const blocks = testBlocks(stripComments(context.read(config), "js", config));
       if (blocks.length > 0 && blocks.every(blockLoadsSetup)) continue;
       findings.push({
         file: config,

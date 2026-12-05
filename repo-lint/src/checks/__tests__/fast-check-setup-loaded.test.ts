@@ -86,6 +86,17 @@ describe("fast-check-setup-loaded", () => {
     expect(findings).toEqual([]);
   });
 
+  it("reads a regular expression ending in an escaped slash as code", () => {
+    const findings = fastCheckSetupLoaded.run(fakeContext({
+      "scripts/vitest-fast-check.mjs": "",
+      "packages/a/package.json": USES,
+      "packages/a/vitest.config.ts":
+        'export default defineConfig({\n  test: {\n    setupFiles: ["../../scripts/vitest-fast-check.mjs"],\n    server: { deps: { inline: [/^@breatic\\//] } },\n  },\n});\n',
+    }));
+
+    expect(findings).toEqual([]);
+  });
+
   it("reports a file whose inline projects do not all load the setup", () => {
     const twoProjects =
       'const workers = defineConfig({ test: { name: "workers", setupFiles: ["../../scripts/vitest-fast-check.mjs"] } });\n' +
