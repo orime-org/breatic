@@ -172,6 +172,23 @@ describe('canonical owned video in the existing player', () => {
     expect(handle.current!.read()).toEqual({ time: 0, playing: false, muted: false, volume: 1 });
   });
 
+  // Full screen opened and closed before the node's presented version is bound: the node stays paused where it ends.
+  it('pauses and moves the place waiting to be handed over while nothing is bound', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={source.canonicalURL} videoSource={source} start={{ time: 6, playing: true, muted: false, volume: 1 }} />);
+    act(() => {
+      handle.current!.pause();
+      handle.current!.apply({ time: 9, playing: true, muted: true, volume: 0.5 });
+    });
+    const presented = driver.sessions[0];
+    const seek = vi.spyOn(presented.element, 'currentTime', 'set');
+    act(() => presented.callbacks.ready(presented.element, presented.surface));
+    expect(seek).toHaveBeenCalledWith(9);
+    expect(presented.element.volume).toBe(0.5);
+    expect(presented.element.muted).toBe(true);
+    expect(presented.element.play).not.toHaveBeenCalled();
+  });
+
   // With nothing selected the original plays for display only (frames-split §7.8 detached × Attach): no renderer is made.
   it('plays the original for display while no version is selected, without a presentation renderer', () => {
     const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={null} />);
