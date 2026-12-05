@@ -316,6 +316,9 @@ importers:
       eslint-plugin-playwright:
         specifier: 'catalog:'
         version: 2.12.0(eslint@9.39.5(jiti@2.7.0))
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.9.0
       globals:
         specifier: 'catalog:'
         version: 16.5.0

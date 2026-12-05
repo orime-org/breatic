@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The shared `vitest.fast-check.ts` setup (inner#2321): a property stops at its first failure on CI, so the run
+ * The shared `scripts/vitest-fast-check.mjs` setup (inner#2321): a property stops at its first failure on CI, so the run
  * reports the error and the seed instead of timing out while it shrinks; locally it still shrinks.
  */
 

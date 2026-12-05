@@ -104,11 +104,15 @@ const workers = defineConfig({
           // our server mints rather than a fixture that only looks like one.
           INGEST_SHARED_SECRET: "test-ingest-secret",
           ALLOWED_ORIGINS: "https://app.test.example",
+          // Read by ../../scripts/vitest-fast-check.mjs through process.env, which workerd fills from these bindings: the
+          // machine running the tests says whether this is CI.
+          CI: process.env.CI ?? "",
         },
       },
     }),
   ],
   test: {
+    setupFiles: ["../../scripts/vitest-fast-check.mjs"],
     name: "workers",
     // The page reader's service runs on Node in its own image: its project is
     // web-reader/vitest.config.ts.
@@ -132,6 +136,7 @@ const workers = defineConfig({
 
 const node = defineConfig({
   test: {
+    setupFiles: ["../../scripts/vitest-fast-check.mjs"],
     name: "node",
     include: [NODE_TESTS],
     exclude: [...configDefaults.exclude, ...(mediaTestsElsewhere ? MEDIA_TESTS : [])],

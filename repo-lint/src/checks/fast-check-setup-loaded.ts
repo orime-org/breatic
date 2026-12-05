@@ -4,7 +4,7 @@ import type { Check, CheckContext, Finding } from "#repo-lint/check";
 
 /**
  * Every vitest config of a package that uses fast-check loads the shared
- * `vitest.fast-check.ts` setup (inner#2321).
+ * `scripts/vitest-fast-check.mjs` setup (inner#2321).
  *
  * That setup makes a property stop at its first failure on CI. Without it a
  * failing property spends the rest of the test's timeout shrinking the
@@ -14,10 +14,23 @@ import type { Check, CheckContext, Finding } from "#repo-lint/check";
  */
 
 /** The shared setup, at the repository root. */
-const SETUP = "vitest.fast-check.ts";
+const SETUP = "scripts/vitest-fast-check.mjs";
 
 /** A vitest config anywhere inside a package: `vitest.config.ts`, `vitest.integration.config.mts`. */
 const VITEST_CONFIG = /(^|\/)vitest(\.[a-z-]+)?\.config\.(ts|mts|cts|js|mjs|cjs)$/;
+
+/**
+ * Whether a config gets the setup without naming it: it spreads a base config's `test` without replacing
+ * `setupFiles` (the base is checked on its own), or it only lists other config files as projects (each listed file is
+ * checked on its own).
+ * @param text The config's contents.
+ * @returns True when the config inherits the setup from configs this check also reads.
+ */
+function inheritsSetup(text: string): boolean {
+  const spreadsBase = /\.\.\.\w+\.test\b/.test(text) && !/setupFiles\s*:/.test(text);
+  const listsProjectFiles = /projects\s*:\s*\[\s*(["'][^"']+["']\s*,?\s*)+\]/.test(text) && !/setupFiles\s*:/.test(text);
+  return spreadsBase || listsProjectFiles;
+}
 
 /** A package manifest under `packages/`, at any depth. */
 const MANIFEST = /^packages\/.+\/package\.json$/;
@@ -47,12 +60,13 @@ export const fastCheckSetupLoaded = {
     const configs = context.files((path) => VITEST_CONFIG.test(path) && !path.includes("/node_modules/"), "vitest configs");
     for (const config of configs) {
       if (!packages.some((dir) => config.startsWith(dir))) continue;
-      if (context.read(config).includes(SETUP)) continue;
+      const text = context.read(config);
+      if (text.includes(SETUP) || inheritsSetup(text)) continue;
       findings.push({
         file: config,
         message:
-          `This package uses fast-check, but this config does not load ${SETUP}. Add it to test.setupFiles ` +
-          `(resolve(__dirname, "<path to the repository root>/${SETUP}")), so a failing property reports its ` +
+          `This package uses fast-check, but this config does not load ${SETUP}. Add it to test.setupFiles as a ` +
+          `path relative to the config (packages/<name>/ uses "../../${SETUP}"), so a failing property reports its ` +
           `error on CI instead of timing out while it shrinks.`,
       });
     }

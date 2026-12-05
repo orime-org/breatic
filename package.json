@@ -50,6 +50,7 @@
     "eslint": "catalog:",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-playwright": "catalog:",
+    "fast-check": "catalog:",
     "globals": "catalog:",
     "secretlint": "^13.0.4",
     "smol-toml": "catalog:",

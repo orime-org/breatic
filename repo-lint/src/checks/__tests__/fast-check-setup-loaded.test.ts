@@ -8,7 +8,7 @@ import { fakeContext } from "#repo-lint/__tests__/fake-context";
 const USES = JSON.stringify({ name: "@breatic/a", devDependencies: { "fast-check": "catalog:" } });
 
 /** A vitest config that loads the shared setup. */
-const LOADS = 'export default defineConfig({ test: { setupFiles: [resolve(__dirname, "../../vitest.fast-check.ts")] } });\n';
+const LOADS = 'export default defineConfig({ test: { setupFiles: [resolve(__dirname, "../../scripts/vitest-fast-check.mjs")] } });\n';
 
 /** A vitest config that does not. */
 const SKIPS = "export default defineConfig({ test: {} });\n";
@@ -16,7 +16,7 @@ const SKIPS = "export default defineConfig({ test: {} });\n";
 describe("fast-check-setup-loaded", () => {
   it("says nothing when every config of a fast-check package loads the setup", () => {
     const findings = fastCheckSetupLoaded.run(fakeContext({
-      "vitest.fast-check.ts": "",
+      "scripts/vitest-fast-check.mjs": "",
       "packages/a/package.json": USES,
       "packages/a/vitest.config.ts": LOADS,
       "packages/a/vitest.integration.config.ts": LOADS,
@@ -28,7 +28,7 @@ describe("fast-check-setup-loaded", () => {
 
   it("reports each config of a fast-check package that leaves the setup out", () => {
     const findings = fastCheckSetupLoaded.run(fakeContext({
-      "vitest.fast-check.ts": "",
+      "scripts/vitest-fast-check.mjs": "",
       "packages/a/package.json": USES,
       "packages/a/vitest.config.ts": LOADS,
       "packages/a/vitest.integration.config.ts": SKIPS,
@@ -39,12 +39,35 @@ describe("fast-check-setup-loaded", () => {
       "packages/a/vitest.integration.config.ts",
       "packages/a/web-reader/vitest.config.mts",
     ]);
-    expect(findings[0]?.message).toContain("vitest.fast-check.ts");
+    expect(findings[0]?.message).toContain("scripts/vitest-fast-check.mjs");
+  });
+
+  it("accepts a config that spreads its base's test settings without replacing setupFiles", () => {
+    const findings = fastCheckSetupLoaded.run(fakeContext({
+      "scripts/vitest-fast-check.mjs": "",
+      "packages/a/package.json": USES,
+      "packages/a/vitest.config.ts": LOADS,
+      "packages/a/vitest.integration.config.ts": "export default defineConfig({ ...base, test: { ...base.test, include: [] } });\n",
+      "packages/a/vitest.coverage.config.ts": 'export default defineConfig({ test: { projects: ["./vitest.config.ts", "./vitest.integration.config.ts"] } });\n',
+    }));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("reports a config that spreads its base but replaces setupFiles without the setup", () => {
+    const findings = fastCheckSetupLoaded.run(fakeContext({
+      "scripts/vitest-fast-check.mjs": "",
+      "packages/a/package.json": USES,
+      "packages/a/vitest.config.ts": LOADS,
+      "packages/a/vitest.integration.config.ts": 'export default defineConfig({ test: { ...base.test, setupFiles: ["./env.ts"] } });\n',
+    }));
+
+    expect(findings.map((finding) => finding.file)).toEqual(["packages/a/vitest.integration.config.ts"]);
   });
 
   it("leaves packages without fast-check alone", () => {
     const findings = fastCheckSetupLoaded.run(fakeContext({
-      "vitest.fast-check.ts": "",
+      "scripts/vitest-fast-check.mjs": "",
       "packages/b/package.json": JSON.stringify({ name: "@breatic/b", devDependencies: { vitest: "catalog:" } }),
       "packages/b/vitest.config.ts": SKIPS,
     }));
@@ -58,6 +81,6 @@ describe("fast-check-setup-loaded", () => {
       "packages/a/vitest.config.ts": LOADS,
     }));
 
-    expect(findings.map((finding) => finding.file)).toEqual(["vitest.fast-check.ts"]);
+    expect(findings.map((finding) => finding.file)).toEqual(["scripts/vitest-fast-check.mjs"]);
   });
 });
