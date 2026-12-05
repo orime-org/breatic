@@ -1,0 +1,72 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * inner#2222 A6: a note selected while the presented video is not bound yet pauses and moves the place the player hands
+ * over, and the playhead lands on the note's frame once the picture binds.
+ */
+import * as React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
+import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { frameSeek } from '@web/spaces/canvas/media-annotation/media-annotation-list';
+import { TooltipProvider } from '@web/components/ui/tooltip';
+import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
+
+const GRID = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
+const FRAME = 120 * 1001 / 30000;
+const SRC = 'https://assets.example.test/clip.mp4';
+
+const stub = vi.hoisted(() => ({
+  handle: null as unknown as { read: ReturnType<typeof vi.fn>; apply: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; media: () => null },
+  onVideoBinding: null as ((snapshot: unknown) => void) | null,
+}));
+
+vi.mock('@web/data/yjs/manager', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/data/yjs/manager')>()),
+  getDoc: () => new Y.Doc(),
+}));
+vi.mock('@web/spaces/canvas/media-annotation/media-annotation-store', () => ({ useMediaAnnotationStore: () => ({}) }));
+vi.mock('@web/spaces/document/use-threads', () => ({
+  useThreads: () => [{
+    id: 't1', resolved: false, createdAt: new Date(0), updatedAt: new Date(0), deletedAt: undefined, reactions: [],
+    metadata: { mediaAnchor: { media: SRC, time: { start: 2, end: 2 }, frame: FRAME, pin: { x: 0.5, y: 0.5 }, marks: [] } },
+    comments: [{ id: 'c1', userId: 'u1', createdAt: new Date(0), updatedAt: new Date(0), reactions: [], metadata: {}, body: [{ type: 'paragraph', content: 'logo is late' }] }],
+  }],
+}));
+vi.mock('@web/spaces/canvas/video-presentation/use-resolved-video-presentation', () => ({
+  useResolvedVideoPresentation: () => ({ source: { presentation: { display: GRID } }, failure: null, query: { data: undefined } }),
+}));
+vi.mock('@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer', async () => {
+  const ReactModule = await import('react');
+  return {
+    PresentedMediaPlayer: ReactModule.forwardRef(function Stub(props: { onVideoBinding?: (snapshot: unknown) => void }, ref: React.Ref<unknown>) {
+      stub.onVideoBinding = props.onVideoBinding ?? null;
+      ReactModule.useImperativeHandle(ref, () => stub.handle, []);
+      return null;
+    }),
+  };
+});
+
+const node = { id: 'n1', type: 'video', data: { content: SRC, duration: 10, width: 640, height: 360, name: 'clip' } } as unknown as CanvasNodeView;
+
+afterEach(() => vi.clearAllMocks());
+
+describe('MediaAnnotationDialog before its picture is bound', () => {
+  it('pauses and moves the handed-over place on select, then goes to the note\'s frame once bound', () => {
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: true, muted: false, volume: 1 })), apply: vi.fn(), pause: vi.fn(), media: () => null };
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={node} myRole='editor' viewerId='u1' readOnly={false} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
+    fireEvent.click(screen.getByTestId('media-annotation-item-t1'));
+    expect(stub.handle.pause).toHaveBeenCalled();
+    expect(stub.handle.apply).toHaveBeenCalledWith(expect.objectContaining({ time: frameSeek(FRAME, GRID, 0) }));
+    const element = document.createElement('video');
+    const binding = { element, seek: vi.fn(), pause: vi.fn(), play: vi.fn(() => Promise.resolve()), getPresentedFrame: () => null, getSeekEpoch: () => 0 };
+    act(() => stub.onVideoBinding?.({ status: 'ready', error: null, binding } as unknown as MediaPlayerVideoSnapshot));
+    expect(binding.seek).toHaveBeenCalledWith(frameSeek(FRAME, GRID, 0));
+  });
+});
+
