@@ -229,7 +229,7 @@ export type TakenRunStep = { outcome: "admitted" | "failed" | "nothing"; failure
  * @throws {Error} When reading or ending it fails.
  */
 export async function takeRunStep(taskId: string): Promise<TakenRunStep> {
-  const step = await taskRepo.findRunStep(taskId);
+  const step = await taskRepo.readRunStep(taskId);
   if (step === null || step.task.status !== "pending" || step.waitsOn.length === 0) return { outcome: "nothing" };
   const ends = await nodeTaskRepo.upstreamEnds(step.waitsOn);
   if (!allEnded(step.waitsOn, ends)) return { outcome: "nothing" };

@@ -414,7 +414,7 @@ export function refusedAfterError(taskId: string, err: unknown): Promise<Admissi
  */
 export async function admitGenerationRun(input: { taskId: string; params?: Record<string, unknown>; released: boolean }): Promise<AdmissionOutcome> {
   const { taskId, released } = input;
-  const step = await taskRepo.findRunStep(taskId);
+  const step = await taskRepo.readRunStep(taskId);
   if (step === null || !admissible(step.task, step.waitsOn, released)) return { outcome: "nothing" };
   const task = step.task;
   const projectId = task.projectId as string;
@@ -429,7 +429,7 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   }
   const decided = await db.transaction(async (tx): Promise<"admitted" | "nothing" | AdmissionRefusal> => {
     await lockActorAccess(task.userId, tx);
-    const locked = await taskRepo.lockRunStep(taskId, tx);
+    const locked = await taskRepo.readRunStep(taskId, tx);
     if (locked === null || !admissible(locked.task, locked.waitsOn, released)) return "nothing";
     /**
      * Fail the task with a refusal inside this transaction.

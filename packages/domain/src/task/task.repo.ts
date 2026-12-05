@@ -1166,8 +1166,8 @@ export async function listAccountCancellationCandidates(userId: string, cutoffVe
 
 // ─── Proposal card run steps (inner#2193) ──────────────────────────────────
 
-/** A run step as its admission reads it under the task row's lock. */
-export interface LockedRunStep {
+/** A run step's task row with what its admission reads. */
+export interface RunStepRow {
   task: TaskEntity;
   /** The access epoch the request that ran the card was admitted under. */
   admittedAccessVersion: number;
@@ -1176,25 +1176,15 @@ export interface LockedRunStep {
 }
 
 /**
- * Lock a task row for its admission and read it.
+ * Read a run step's task row; inside an admission's transaction the row is locked for it.
  * @param id - The task.
- * @param tx - The admission's transaction.
+ * @param tx - The admission's transaction, which locks the row.
  * @returns The row, or null when there is none.
  * @throws {Error} When the database read fails.
  */
-export async function lockRunStep(id: string, tx: DbTx): Promise<LockedRunStep | null> {
-  const [row] = await tx.select().from(tasks).where(eq(tasks.id, id)).for("update");
-  return row === undefined ? null : { task: toEntity(row), admittedAccessVersion: row.admittedAccessVersion, waitsOn: row.waitsOn };
-}
-
-/**
- * Read a task with what it waits on, unlocked.
- * @param id - The task.
- * @returns The row, or null when there is none.
- * @throws {Error} When the database read fails.
- */
-export async function findRunStep(id: string): Promise<LockedRunStep | null> {
-  const [row] = await db.select().from(tasks).where(eq(tasks.id, id));
+export async function readRunStep(id: string, tx?: DbTx): Promise<RunStepRow | null> {
+  const read = (tx ?? db).select().from(tasks).where(eq(tasks.id, id));
+  const [row] = tx === undefined ? await read : await read.for("update");
   return row === undefined ? null : { task: toEntity(row), admittedAccessVersion: row.admittedAccessVersion, waitsOn: row.waitsOn };
 }
 

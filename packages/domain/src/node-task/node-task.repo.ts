@@ -790,13 +790,12 @@ export interface UpstreamEnd {
  * Where each of the given tasks stands on its node: its node row's state and what that row landed. A task with no node
  * row is absent.
  * @param taskIds - The upstream steps' tasks.
- * @param tx - The admission's transaction, when there is one.
  * @returns One entry per node row.
  * @throws {Error} When the database read fails.
  */
-export async function upstreamEnds(taskIds: readonly string[], tx?: DbTx): Promise<UpstreamEnd[]> {
+export async function upstreamEnds(taskIds: readonly string[]): Promise<UpstreamEnd[]> {
   if (taskIds.length === 0) return [];
-  const rows = await (tx ?? db)
+  const rows = await db
     .select({ taskId: nodeTasks.taskId, nodeId: nodeTasks.nodeId, status: nodeTasks.status, content: nodeHistory.content })
     .from(nodeTasks)
     .leftJoin(nodeHistory, eq(nodeHistory.id, nodeTasks.nodeHistoryId))
