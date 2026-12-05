@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { createVideoRenderer } from '@web/spaces/canvas/video-presentation/create-video-renderer';
 import { createPresentedFrameClock, type PresentedFrameClock } from '@web/spaces/canvas/video-presentation/presented-frame-clock';
-import { presentedSizeOf, runtimeSourceKeyOf, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaSurfaceSnapshot, type VideoPresentationSource, type VideoRendererFactory, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
+import { presentedSizeOf, runtimeSourceKeyOf, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaSurfaceSnapshot, type VideoPresentationSource, type VideoRendererFactory, type VideoRendererLeaving, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
 
 /** Options for one effect-owned canvas video surface. */
 export interface MediaSurfaceOptions {
@@ -16,7 +16,14 @@ export interface MediaSurfaceOptions {
   onPresentedFrame?: (frame: PresentedMediaFrame) => void;
   /** Called when the page pool releases the renderer; the surface stays detached and never restarts on its own. */
   onEvicted?: () => void;
+  /**
+   * Told where a bound element stood just before the surface lets it go, for whatever reason (inner#2222 design 4.1.1),
+   * so its owner can hand the place to the next element of the same file.
+   */
+  onLeave?: (leaving: MediaSurfaceLeaving) => void;
 }
+/** Where a bound element stood when the surface let it go, and why it went. */
+export interface MediaSurfaceLeaving extends VideoRendererLeaving { canonicalURL: string; cause: 'evicted' | 'lost' | 'failed' | 'released' }
 /** Resource state plus an explicit retry action. */
 export interface MediaSurfaceApi extends MediaSurfaceSnapshot { retry: () => void }
 const DETACHED: MediaSurfaceSnapshot = { status: 'detached', binding: null, error: null };
@@ -31,11 +38,12 @@ const DETACHED: MediaSurfaceSnapshot = { status: 'detached', binding: null, erro
  * @param options.createRenderer - Renderer factory, injectable for lifecycle tests.
  * @param options.onPresentedFrame - Synchronous consumer of the committed drawable frame.
  * @param options.onEvicted - Told after the page pool releases the renderer, which the owner builds again only when the user
+ * @param options.onLeave - Told where a bound element stood before the surface lets it go.
  *   reaches it: restarting at once would evict the next idle renderer, and a page of them would evict each other forever.
  * @returns Current resource state and a retry command.
  * @throws {never} Resource failures are reported in the snapshot.
  */
-export function useMediaSurface({ host, container, source, active, createRenderer = createVideoRenderer, onPresentedFrame, onEvicted }: MediaSurfaceOptions): MediaSurfaceApi {
+export function useMediaSurface({ host, container, source, active, createRenderer = createVideoRenderer, onPresentedFrame, onEvicted, onLeave }: MediaSurfaceOptions): MediaSurfaceApi {
   const [snapshot, setSnapshot] = React.useState<MediaSurfaceSnapshot>(DETACHED);
   const [attempt, setAttempt] = React.useState(0);
   const sourceEpoch = React.useRef(0);
@@ -43,6 +51,8 @@ export function useMediaSurface({ host, container, source, active, createRendere
   React.useEffect(() => { onPresentedFrameRef.current = onPresentedFrame; }, [onPresentedFrame]);
   const onEvictedRef = React.useRef(onEvicted);
   React.useEffect(() => { onEvictedRef.current = onEvicted; }, [onEvicted]);
+  const onLeaveRef = React.useRef(onLeave);
+  React.useEffect(() => { onLeaveRef.current = onLeave; }, [onLeave]);
   const retry = React.useCallback((): void => setAttempt((value) => value + 1), []);
 
   React.useEffect(() => {
@@ -76,6 +86,18 @@ export function useMediaSurface({ host, container, source, active, createRendere
       resource?.dispose();
     }
     /**
+     * Tells the owner where the bound element stood before it goes: the frame on screen, else what the element read.
+     * @param cause - Why it goes.
+     * @param read - The element as the renderer read it before clearing it, when the renderer clears first.
+     * @throws {never} Never.
+     */
+    function leave(cause: MediaSurfaceLeaving['cause'], read?: VideoRendererLeaving): void {
+      if (binding === null || source === null) return;
+      const element = binding.element;
+      const facts = read ?? { time: element.currentTime, playing: !element.paused, volume: element.volume, muted: element.muted };
+      onLeaveRef.current?.({ ...facts, time: clock?.getFrame()?.mediaTime ?? facts.time, canonicalURL: source.canonicalURL, cause });
+    }
+    /**
      * Publishes only the current instance's resource failure.
      * @param code - Stable failure code for the existing product error UI.
      * @throws {never} Never.
@@ -83,6 +105,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
     function fail(code: string): void {
       if (!live || terminal) return;
       terminal = true;
+      leave('failed');
       release();
       setSnapshot({ status: 'failed', binding: null, error: code });
     }
@@ -131,8 +154,9 @@ export function useMediaSurface({ host, container, source, active, createRendere
           if (frame) onPresentedFrameRef.current?.(frame);
         },
         error: fail,
-        contextLost: () => {
+        contextLost: (read) => {
           if (!live || terminal) return;
+          leave('lost', read);
           contextLost = true;
           terminal = true;
           clock?.dispose();
@@ -141,8 +165,10 @@ export function useMediaSurface({ host, container, source, active, createRendere
           setSnapshot({ status: 'failed', binding: null, error: 'webgl-context-lost' });
         },
         contextRestored: () => { if (live && contextLost) retry(); },
-        evicted: () => {
-          if (!live || terminal) return;
+        // A renderer lost with its context stays in the page pool; its release still puts the owner to rest.
+        evicted: (read) => {
+          if (!live || (terminal && !contextLost)) return;
+          leave('evicted', read);
           terminal = true;
           release();
           setSnapshot(DETACHED);
@@ -153,7 +179,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
     } catch {
       fail('renderer-initialization-failed');
     }
-    return () => { live = false; terminal = true; release(); };
+    return () => { if (live && !terminal) leave('released'); live = false; terminal = true; release(); };
   }, [active, source, host, container, createRenderer, attempt, retry]);
 
   return React.useMemo(() => ({ ...snapshot, retry }), [snapshot, retry]);

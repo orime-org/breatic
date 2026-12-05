@@ -50,13 +50,12 @@ import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
 import { AudioBandWaveform } from '@web/spaces/canvas/mini-tool/AudioBandWaveform';
 import { PlaybackStrip, useShownTime, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
-import type { MediaPlayerHandle, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import type { MediaPlaybackState, MediaPlayerHandle, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
-import { ElementVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
+import { MediaVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-player';
 import { useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-seek-selection-on-bind';
-import { gridDuration, gridFrameCovering, gridSeconds, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
-import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
+import { gridDuration, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
@@ -123,7 +122,15 @@ interface Transport {
   seek: (seconds: number) => void;
   pause: () => void;
   toggle: () => void;
+  /** The sound, and how to set it; null while nothing plays yet. */
+  volume: { volume: number; muted: boolean; set: (volume: number) => void } | null;
 }
+
+/**
+ * A volume control with nothing to set yet.
+ * @returns Nothing.
+ */
+const noVolume = (): void => undefined;
 
 /**
  * The dialog.
@@ -158,25 +165,10 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const [tool, setTool] = React.useState<PictureTool>(null);
   const drawing = React.useMemo(() => createMarkStore(), []);
 
-  // The players. A presented video moves through its binding and reports the frame it shows; audio, and a video
-  // whose presentation is not ready (or could not be made), play a plain element the dialog follows like any player.
-  const [binding, setBinding] = React.useState<MediaSurfaceBinding | null>(null);
-  const [videoTime, setVideoTime] = React.useState(0);
-  const [videoPlaying, setVideoPlaying] = React.useState(false);
-  React.useEffect(() => {
-    if (binding === null) return undefined;
-    const { element } = binding;
-    const listeners = new AbortController();
-    /** Follow whether the video plays; paused, the playhead is the frame on screen, which no frame callback reports. */
-    const follow = (): void => {
-      setVideoPlaying(!element.paused);
-      const frame = element.paused ? binding.getPresentedFrame() : null;
-      if (frame) setVideoTime(frame.mediaTime);
-    };
-    for (const name of ['play', 'pause', 'ended']) element.addEventListener(name, follow, { signal: listeners.signal });
-    follow();
-    return () => listeners.abort();
-  }, [binding]);
+  // The players. A video plays through its player, which is the one owner of playback: the dialog sends commands
+  // through its handle and shows what it pushes (design 4.1); audio plays the dialog's own element, which never changes.
+  const [pictureBound, setPictureBound] = React.useState(false);
+  const [playback, setPlayback] = React.useState<MediaPlaybackState | null>(null);
   const presentation = useResolvedVideoPresentation(projectId, content ?? '', kind === 'video' && content !== undefined);
   // The selected version's grid (use-canvas-video-bindings.ts), which a pin's frame is counted on.
   const grid = React.useMemo((): BrowserFrameGrid | null => {
@@ -185,50 +177,47 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   }, [presentation.source]);
   // A video's picture takes pins and drawings once its presented version plays: the player lays tool overlays only over
   // it, the frame a pin belongs to is counted on its grid, and the playhead is the frame it presents.
-  const pictureReady = kind !== 'video' || (grid !== null && binding !== null);
+  const pictureReady = kind !== 'video' || (grid !== null && pictureBound);
   const fps = grid === null ? FPS_BEFORE_PRESENTATION : grid.fps.numerator / grid.fps.denominator;
   const [audioElement, setAudioElement] = React.useState<HTMLAudioElement | null>(null);
   const [player, setPlayer] = React.useState<MediaPlayerHandle | null>(null);
-  // One ref object per element, so the player hook follows an element once it is mounted.
-  const plainElement = kind === 'audio' ? audioElement : binding === null ? player?.media() ?? null : null;
-  const plainRef = React.useMemo(() => ({ current: plainElement }), [plainElement]);
-  const plain = useMediaPlayer(plainRef, facts.duration || undefined);
+  // One ref object per element, so the player hook follows the audio element once it is mounted.
+  const audioRef = React.useMemo(() => ({ current: audioElement }), [audioElement]);
+  const audio = useMediaPlayer(audioRef, facts.duration || undefined);
   // A node may carry no duration; the element's own, or the presented grid's, stands in as the node players do.
-  const duration = facts.duration || plain.duration || (grid === null ? 0 : gridDuration(grid));
+  const duration = facts.duration || (kind === 'audio' ? audio.duration : playback?.duration ?? 0) || (grid === null ? 0 : gridDuration(grid));
   const [surfaceFailed, setSurfaceFailed] = React.useState(false);
   const onVideoBinding = React.useCallback((snapshot: MediaPlayerVideoSnapshot): void => {
-    setBinding(snapshot.binding);
+    setPictureBound(snapshot.binding !== null);
     setSurfaceFailed(snapshot.status === 'failed');
   }, []);
   const transport = React.useMemo((): Transport => {
-    if (binding === null) {
-      const el = plainRef.current;
+    if (kind === 'audio') {
+      const el = audioRef.current;
       return {
-        playhead: plain.currentTime,
+        playhead: audio.currentTime,
         liveClock: el === null ? undefined : { element: el, read: () => el.currentTime },
-        playing: plain.playing,
-        // A video player moves and stops whatever it holds at the time: its element, or the place it hands over next.
-        seek: player === null ? plain.seek : (seconds) => player.apply({ ...player.read(), time: seconds }),
-        pause: player === null ? () => el?.pause() : player.pause,
-        toggle: plain.togglePlay,
+        playing: audio.playing,
+        seek: audio.seek,
+        pause: () => el?.pause(),
+        toggle: audio.togglePlay,
+        volume: el === null ? null : { volume: audio.volume, muted: audio.muted, set: audio.setVolumeLevel },
       };
     }
+    const clock = playback?.clock;
     return {
-      playhead: videoTime,
-      liveClock: { element: binding.element, read: () => binding.getPresentedFrame()?.mediaTime ?? null },
-      playing: videoPlaying,
-      seek: (seconds) => binding.seek(seconds),
-      pause: () => binding.pause(),
+      playhead: playback?.time ?? 0,
+      liveClock: clock?.element ? { element: clock.element, read: clock.read } : undefined,
+      playing: playback?.playing ?? false,
+      seek: (seconds) => player?.seek(seconds),
+      pause: () => player?.pause(),
       toggle: () => {
-        if (binding.element.paused) void binding.play();
-        else binding.pause();
+        if (playback?.playing) player?.pause();
+        else player?.play();
       },
+      volume: player === null ? null : { volume: playback?.volume ?? 1, muted: playback?.muted ?? false, set: player.setVolume },
     };
-  }, [binding, plainRef, plain.currentTime, plain.playing, plain.seek, plain.togglePlay, player, videoTime, videoPlaying]);
-  // The video's playhead follows the frame it shows while paused, which is what a pin is placed on.
-  const onPresentedFrame = React.useCallback((frame: { mediaTime: number }): void => {
-    if (binding === null || binding.element.paused) setVideoTime(frame.mediaTime);
-  }, [binding]);
+  }, [kind, audioRef, audio.currentTime, audio.playing, audio.seek, audio.togglePlay, audio.volume, audio.muted, audio.setVolumeLevel, playback, player]);
   const transportRef = React.useRef(transport);
   transportRef.current = transport;
 
@@ -300,8 +289,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
    */
   const seekTo = React.useCallback((seconds: number): void => {
     transportRef.current.seek(seconds);
-    if (binding !== null) setVideoTime(grid === null ? seconds : gridSeconds(grid, gridFrameCovering(grid, seconds)));
-  }, [binding, grid]);
+  }, []);
 
   const select = React.useCallback((threadId: string): void => {
     setPickedId(selectedId === threadId ? null : threadId);
@@ -311,7 +299,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     const at = selectionSeek(item.anchor, grid);
     if (at !== undefined) seekTo(at);
   }, [selectedId, listed, timed, grid, seekTo]);
-  useSeekSelectionOnBind(binding !== null, listed.find((entry) => entry.id === selectedId)?.anchor ?? null, grid, seekTo);
+  useSeekSelectionOnBind(pictureBound, listed.find((entry) => entry.id === selectedId)?.anchor ?? null, grid, seekTo);
   // Playing or moving the playhead lets go of the selection (DD §7.2).
   const togglePlay = React.useCallback((): void => {
     setPickedId(null);
@@ -345,7 +333,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       setPickedId(null);
       // A presented video steps a frame of its grid. The playhead goes to that frame's start at once, so a key held down
       // steps on from it before the seek's frame is presented.
-      seekTo(binding !== null && grid !== null
+      seekTo(pictureBound && grid !== null
         ? frameSeek(liveNow(), grid, step)
         : Math.max(0, Math.min(duration, liveNow() + step * nudgeStep(kind === 'video' ? 'video' : 'audio', fps))));
       return;
@@ -469,7 +457,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 transport={transport}
                 fps={fps}
                 onVideoBinding={onVideoBinding}
-                onPresentedFrame={onPresentedFrame}
+                onPlayback={setPlayback}
                 onAudio={setAudioElement}
                 onPlayer={setPlayer}
               />
@@ -480,7 +468,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   <Button type='button' variant='ghost' size='icon' data-testid='media-annotation-play' aria-label={t(transport.playing ? 'timeline.pause' : 'timeline.play')} onClick={togglePlay}>
                     {transport.playing ? <Pause className='h-4 w-4' aria-hidden='true' /> : <Play className='h-4 w-4' aria-hidden='true' />}
                   </Button>
-                  <ElementVolumeControl element={transport.liveClock?.element ?? null} />
+                  <MediaVolumeControl volume={transport.volume?.volume ?? 1} muted={transport.volume?.muted ?? false} disabled={transport.volume === null} onVolume={transport.volume?.set ?? noVolume} variant='ghost' size='icon' />
                 </div>
                 <PlaybackStrip
                   background={kind === 'video'
@@ -626,7 +614,7 @@ interface StageProps {
   transport: Transport;
   fps: number;
   onVideoBinding: (snapshot: MediaPlayerVideoSnapshot) => void;
-  onPresentedFrame: (frame: { mediaTime: number }) => void;
+  onPlayback: (state: MediaPlaybackState) => void;
   /** Takes the audio element once it is mounted. */
   onAudio: (element: HTMLAudioElement | null) => void;
   /** Takes the video player's handle once it is mounted. */
@@ -736,7 +724,7 @@ function Stage(props: StageProps): React.JSX.Element {
         controlsHidden
         onDimensions={onDimensions}
         onVideoBinding={props.onVideoBinding}
-        onPresentedFrame={props.onPresentedFrame}
+        onPlayback={props.onPlayback}
       >
         {overlay}
       </PresentedMediaPlayer>

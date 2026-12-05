@@ -77,10 +77,8 @@ describe('canonical owned video in the existing player', () => {
     const onHandle = (handle: MediaPlayerHandle | null): void => { handles.push(handle); };
     const view = render(<MediaPlayer ref={onHandle} modality='video' src={source.canonicalURL} videoSource={null} />);
     const first = handles.at(-1)!;
-    expect(first.media()).toBeInstanceOf(HTMLVideoElement);
     view.rerender(<MediaPlayer ref={onHandle} modality='video' src={source.canonicalURL} videoSource={source} />);
     expect(handles.at(-1)).not.toBe(first);
-    expect(handles.at(-1)!.media()).toBeNull();
   });
 
   // Full screen left the player for the corner button (`MediaFullscreen`), which opens its own view of the source.
@@ -193,7 +191,8 @@ describe('canonical owned video in the existing player', () => {
     const view = render(<MediaPlayer ref={handle} modality='video' src={source.canonicalURL} videoSource={source} start={{ time: 6, playing: true, muted: true, volume: 0.3 }} />);
     const other = alphaSource('https://assets.example.test/other.webm', 'b'.repeat(64), 'c'.repeat(64));
     view.rerender(<MediaPlayer ref={handle} modality='video' src={other.canonicalURL} videoSource={other} />);
-    expect(handle.current!.read()).toEqual({ time: 0, playing: false, muted: false, volume: 1 });
+    // The place belongs to the file; the sound is the player's and stays (inner#2222 design 4.1.1).
+    expect(handle.current!.read()).toEqual({ time: 0, playing: false, muted: true, volume: 0.3 });
   });
 
   // Full screen opened and closed before the node's presented version is bound: the node stays paused where it ends.

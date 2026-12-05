@@ -21,7 +21,7 @@ const GRID = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
 const { FRAME, SRC } = vi.hoisted(() => ({ FRAME: 120 * 1001 / 30000, SRC: 'https://assets.example.test/clip.mp4' }));
 
 const stub = vi.hoisted(() => ({
-  handle: null as unknown as { read: ReturnType<typeof vi.fn>; apply: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; media: () => null },
+  handle: null as unknown as { read: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; seek: ReturnType<typeof vi.fn>; setVolume: ReturnType<typeof vi.fn>; apply: ReturnType<typeof vi.fn> },
   onVideoBinding: null as ((snapshot: unknown) => void) | null,
 }));
 
@@ -58,23 +58,26 @@ const node = { id: 'n1', type: 'video', data: { content: SRC, duration: 10, widt
 afterEach(() => vi.clearAllMocks());
 
 describe('MediaAnnotationDialog before its picture is bound', () => {
-  it('pauses and moves the handed-over place on select, then goes to the note\'s frame once bound', () => {
-    stub.handle = { read: vi.fn(() => ({ time: 0, playing: true, muted: false, volume: 1 })), apply: vi.fn(), pause: vi.fn(), media: () => null };
+  it('pauses and seeks through the player on select, and seeks it again once the picture binds', () => {
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: true, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={node} myRole='editor' viewerId='u1' readOnly={false} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
     fireEvent.click(screen.getByTestId('media-annotation-item-t1'));
+    // The dialog only commands the player; the player holds the place for the element it binds next (design 4.1).
     expect(stub.handle.pause).toHaveBeenCalled();
-    expect(stub.handle.apply).toHaveBeenCalledWith(expect.objectContaining({ time: frameSeek(FRAME, GRID, 0) }));
+    expect(stub.handle.seek).toHaveBeenLastCalledWith(frameSeek(FRAME, GRID, 0));
+    stub.handle.seek.mockClear();
     const element = document.createElement('video');
     const binding = { element, seek: vi.fn(), pause: vi.fn(), play: vi.fn(() => Promise.resolve()), getPresentedFrame: () => null, getSeekEpoch: () => 0 };
     act(() => stub.onVideoBinding?.({ status: 'ready', error: null, binding } as unknown as MediaPlayerVideoSnapshot));
-    expect(binding.seek).toHaveBeenCalledWith(frameSeek(FRAME, GRID, 0));
+    expect(stub.handle.seek).toHaveBeenLastCalledWith(frameSeek(FRAME, GRID, 0));
+    expect(binding.seek).not.toHaveBeenCalled();
   });
 });
 
 // DD 7.1 writing: the strip shows the point being written, which I fixes where the playhead was.
 describe('MediaAnnotationDialog writing a point', () => {
   it('draws the point set with I on the strip', () => {
-    stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), apply: vi.fn(), pause: vi.fn(), media: () => null };
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={node} myRole='editor' viewerId='u1' readOnly={false} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
     expect(screen.queryByTestId('media-annotation-draft-mark')).toBeNull();
     fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });

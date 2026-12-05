@@ -86,11 +86,15 @@ export interface VideoRendererCallbacks {
   frame: (mediaTime: number, seekEpoch: number) => void;
   getSeekEpoch: () => number;
   error: (code: string) => void;
-  contextLost: () => void;
+  /** The context went; `leaving` is the element as it stood before the renderer cleared it. */
+  contextLost: (leaving?: VideoRendererLeaving) => void;
   contextRestored: () => void;
   /** The page pool released this renderer for a newer one; without it the owner is told through contextLost. */
-  evicted?: () => void;
+  evicted?: (leaving?: VideoRendererLeaving) => void;
 }
+
+/** A renderer's element as it stood just before the renderer cleared it (inner#2222 design 4.1.1). */
+export interface VideoRendererLeaving { time: number; playing: boolean; volume: number; muted: boolean }
 
 /** A single renderer's resource cleanup. */
 export interface VideoRendererResource {
