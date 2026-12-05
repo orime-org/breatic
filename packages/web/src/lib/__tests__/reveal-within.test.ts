@@ -32,7 +32,7 @@ describe('revealWithin', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it('brings the top of an item taller than the scroller into view, as scrollIntoView with block nearest does', () => {
+  it('aligns an item taller than the scroller to its top, also when it overflows both edges', () => {
     const viewport = boxed(100, 300);
     viewport.scrollTop = 50;
     const scrollTo = vi.fn();
