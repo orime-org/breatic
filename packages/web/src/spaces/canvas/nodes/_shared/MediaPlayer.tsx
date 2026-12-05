@@ -324,7 +324,6 @@ export function MediaPlayer({
   const binding = snapshot?.binding ?? null;
   const p = useMediaPlayer(ref, duration, start, ownsVideo ? binding : undefined);
   // A presented video is read and moved through its owned element; the native ref is the original's.
-  // A new handle goes out when the original element gives way to the presented one, so a host holding the element hears.
   React.useImperativeHandle(handleRef, () => ({
     // Nothing bound yet: the place still waiting to be handed over for this file is where this player stands, so it is
     // read, paused and moved there, as `acceptBinding` will hand it over.
@@ -342,7 +341,8 @@ export function MediaPlayer({
         if (pending) handoff.current = { ...pending, playing: false };
       }
     },
-    media: () => binding?.element ?? ref.current,
+    // A presented video plays only through its binding; the native element is the original's.
+    media: () => binding?.element ?? (ownsVideo ? null : ref.current),
     apply: (state) => {
       if (binding) {
         binding.seek(state.time);
