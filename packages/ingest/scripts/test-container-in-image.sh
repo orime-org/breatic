@@ -14,6 +14,7 @@
 # landing read. Needs Docker and network access for the install.
 # IMAGE names the image (default breatic-ingest-media-test:local); BUILD=0 skips the build and uses IMAGE as it is.
 # DOCKERFILE picks the Dockerfile to build (default packages/ingest/Dockerfile).
+# SHARD=N/M runs the Nth of M shards of the selected files (vitest --shard), as the CI media job does.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -23,6 +24,7 @@ image=${IMAGE:-breatic-ingest-media-test:local}
 pnpm_version=$(node -p "require('$root/package.json').packageManager.split('@')[1]")
 filters=("$@")
 [[ ${#filters[@]} -gt 0 ]] || filters=(container/__tests__ src/__tests__/seek-landing-read.node.test.ts)
+[[ -z "${SHARD:-}" ]] || filters+=("--shard=$SHARD")
 
 # BUILD=0 reuses an image already built from this Dockerfile (the OpenCV stage takes long under emulation).
 [[ "${BUILD:-1}" == 0 ]] || docker build --platform "$platform" -f "$dockerfile" -t "$image" "$root"

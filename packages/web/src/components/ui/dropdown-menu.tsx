@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
 
@@ -26,6 +26,8 @@ export const menuSurface =
 export interface MenuSurfaceProps {
   /** Classes for the element that holds the rows (how they stack and the gap between them). */
   rowsClassName?: string;
+  /** The element that scrolls the rows, for a caller that moves them. */
+  viewportRef?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -34,15 +36,17 @@ export interface MenuSurfaceProps {
  * taller than that room keeps every row reachable (#2243).
  * @param props - The rows and their classes.
  * @param props.rowsClassName - Classes for the element that holds the rows.
+ * @param props.viewportRef - The element that scrolls the rows.
  * @param props.children - The rows.
  * @returns The scroller around the rows.
  */
 export function MenuRows({
   rowsClassName,
+  viewportRef,
   children,
 }: MenuSurfaceProps & { children?: ReactNode }): ReactNode {
   return (
-    <ScrollArea scrollbars='vertical' className='min-h-0'>
+    <ScrollArea scrollbars='vertical' className='min-h-0' viewportRef={viewportRef}>
       <div data-menu-rows='' className={cn('p-1', rowsClassName)}>
         {children}
       </div>
@@ -60,6 +64,7 @@ export function MenuRows({
 export function DropdownMenuContent({
   className,
   rowsClassName,
+  viewportRef,
   children,
   sideOffset = 6,
   collisionPadding = 8,
@@ -82,7 +87,7 @@ export function DropdownMenuContent({
         {...props}
         onCloseAutoFocus={keepMovedFocus}
       >
-        <MenuRows rowsClassName={rowsClassName}>{children}</MenuRows>
+        <MenuRows rowsClassName={rowsClassName} viewportRef={viewportRef}>{children}</MenuRows>
       </DropdownMenuPrimitive.Content>
     </DropdownMenuPrimitive.Portal>
   );
@@ -271,6 +276,7 @@ export function DropdownMenuSubTrigger({
 export function DropdownMenuSubContent({
   className,
   rowsClassName,
+  viewportRef,
   children,
   sideOffset = 4 + 5,
   alignOffset = -5,
@@ -291,7 +297,7 @@ export function DropdownMenuSubContent({
       )}
       {...props}
     >
-      <MenuRows rowsClassName={rowsClassName}>{children}</MenuRows>
+      <MenuRows rowsClassName={rowsClassName} viewportRef={viewportRef}>{children}</MenuRows>
     </DropdownMenuPrimitive.SubContent>
   );
 }

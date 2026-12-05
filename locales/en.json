@@ -287,7 +287,6 @@
         "prompt": "the text",
         "negative_prompt": "the negative prompt",
         "lyrics": "the lyrics",
-        "multi_prompt": "the shot prompts",
         "video": "the video",
         "audio": "the audio"
       }
@@ -815,7 +814,7 @@
       "imageParams": "Parameters",
       "videoParams": "Parameters",
       "videoPromptPlaceholder": "Describe the video you want to generate, @ to add a reference",
-      "errorNoReferenceMention": "Still missing {kind, select, video {a reference video} audio {a reference audio clip} image {a reference image} other {a reference}} — connect one to this node and type @ in the prompt to use it",
+      "errorNoReferenceMention": "Still missing {kind, select, video {a reference video} audio {a reference audio clip} image {a reference image} imageOrVideo {a reference image or video} other {a reference}} — connect one to this node and type @ in the prompt to use it",
       "firstFrame": "First frame",
       "firstFrameTip": "Pick an image to start the video from",
       "removeFirstFrame": "Remove first frame",
@@ -913,7 +912,6 @@
         "speakers": "Speakers",
         "emotion": "Emotion",
         "pronunciation_dict": "Pronunciations",
-        "loop": "Seamless loop",
         "quality": "Quality",
         "enable_image_search": "Image search",
         "enable_web_search": "Web search",
@@ -937,11 +935,10 @@
         "duration": "Duration",
         "generate_audio": "Generate audio",
         "enable_prompt_expansion": "Expand prompt",
-        "character_orientation": "Orientation from",
         "keep_original_sound": "Keep original sound",
+        "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
-        "double_output": "Two takes",
         "light_azimuth": "Light direction",
         "light_elevation": "Light height",
         "light_color": "Light colour",
@@ -974,6 +971,7 @@
         "pronunciation": "Read as"
       },
       "storyboard": {
+        "shots": "Shots",
         "shot": "Shot {n, number}",
         "removeShot": "Remove",
         "addShot": "Add shot",
@@ -982,13 +980,10 @@
         "noSecondToSpare": "Lengthen the video to add a shot",
         "single": "Single shot",
         "multi": "Multi-shot",
-        "multiHint": "Write each shot yourself",
-        "auto": "Auto multi-shot",
-        "autoHint": "The model plans the shots"
+        "multiHint": "Write each shot yourself"
       },
       "refuseStoryboardShotEmpty": "Shot {shot, number} is empty",
       "refuseStoryboardTooMany": "Up to {limit, number} shots",
-      "refuseStoryboardShotTooLong": "Shot {shot, number} is over the {limit, number}-character limit",
       "refuseStoryboardDurationMismatch": "Shots add up to {shots, number}s, the video is {total, number}s",
       "style": "Style",
       "styleTip": "Pick up to 3 images as style references",
@@ -1017,11 +1012,8 @@
       "integerBlank": "Blank for auto",
       "ownKeyLabel": "Your key",
       "studioKeyLabel": "Studio key",
-      "alsoCredits": "credits",
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
-      "usesOwnKeyDescribing": "Uses your key; describing elements takes credits",
-      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits",
       "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
       "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits"
     },
@@ -1160,6 +1152,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} turned down your key as invalid. Change it in BYOK settings.} no_balance {Your {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on your key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on your key. Try again later.} other {Your {upstream} key failed. Check it in BYOK settings.}}} admin {{keyReason, select, invalid {{upstream} turned down the Studio Admin's key as invalid. Ask the Studio Admin to change it.} no_balance {The Studio Admin's {upstream} key is out of balance. Ask the Studio Admin to top up at {upstream}.} model_not_found {{upstream} does not offer this model on the Studio Admin's key. Ask the Studio Admin to pick another upstream.} rate_limited {{upstream} is limiting requests on the Studio Admin's key. Try again later.} other {The Studio Admin's {upstream} key failed. Ask the Studio Admin to check it.}}} other {{keyReason, select, invalid {{upstream} turned down the key as invalid. Change it in BYOK settings.} no_balance {The {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on this key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on this key. Try again later.} other {The {upstream} key failed. Check it in BYOK settings.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {Your key for this run was replaced or deleted. Run it again.} other {Your {upstream} key for this run was replaced or deleted. Run it again.}}} admin {{upstream, select, none {The Studio Admin's key for this run was replaced or deleted. Run it again.} other {The Studio Admin's {upstream} key for this run was replaced or deleted. Run it again.}}} other {{upstream, select, none {The key this run used was replaced or deleted. Run it again.} other {The {upstream} key this run used was replaced or deleted. Run it again.}}}}",
         "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
+        "upstream_not_offered": "The upstream this run used no longer offers {model} here. Run it again.",
+        "tool_not_offered": "This tool is no longer available.",
         "erase_rejected": "The model would not take this range or selection. Change the range or the selection and run again.",
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
@@ -1362,9 +1356,6 @@
         },
         "pitch": {
           "label": "Pitch shift"
-        },
-        "enhance": {
-          "label": "Enhance"
         }
       },
       "param": {
@@ -1603,7 +1594,10 @@
       "empty": "No templates",
       "unavailable": "Unavailable",
       "styleLoadFailed": "Styles didn't load. Refresh the page and try again.",
-      "styleRemove": "Remove style",
+      "styleRemove": {
+        "film-styles": "Remove style",
+        "impact-accents": "Remove accent"
+      },
       "styleEdited": "{name} · Edited",
       "goal": {
         "character": "Character design & consistency",
@@ -2609,31 +2603,8 @@
       },
       "film-style-still": {
         "name": "Film style still",
-        "description": "Your subject redrawn as one scene in a classic style",
-        "prompt": "Redraw [📎 Subject] as one widescreen scene in the style below. Its face, shape and clothes stay recognisable at a glance; the place around it is the scene written here, drawn in the style: {✏️ the scene, e.g. standing on a windy harbour at dusk}. No watermark; lettering only where the style below calls for it.",
-        "input": {
-          "subject": {
-            "name": "Subject",
-            "note": "Add a picture of your subject first, then generate."
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "Film style shot",
-        "description": "A styled still that then moves with the style's own camera",
-        "prompt": "(💡 Generate Styled still first, then set it as the First frame)A 5-second shot with sound that starts on the first frame and keeps the look of the style below in every frame: its medium, colour and texture never drift into another medium. What moves: {✏️ what moves, e.g. the coat lifts in the wind and gulls wheel overhead}. No text on screen beyond what the style below calls for.",
-        "node": {
-          "still": {
-            "name": "Styled still",
-            "prompt": "Redraw [📎 Subject] as one widescreen scene in the style below. Its face, shape and clothes stay recognisable at a glance; the place around it is the scene written here, drawn in the style: {✏️ the scene, e.g. standing on a windy harbour at dusk}. No watermark; lettering only where the style below calls for it."
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "Subject",
-            "note": "Add a picture of your subject first, then generate Styled still."
-          }
-        }
+        "description": "One scene from your words, in a classic style",
+        "prompt": "One widescreen picture in the style below: {✏️ the subject and the scene, e.g. a lighthouse keeper standing on a windy harbour at dusk}. No watermark; lettering only where the style below calls for it."
       },
       "era-walkthrough-montage": {
         "name": "Through the eras",
@@ -2663,11 +2634,6 @@
             "note": "Add a picture of your character first, then generate the four eras."
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "Style sound bed",
-        "description": "Music with no lyrics in the era and medium of a classic style",
-        "prompt": "A 30-second music bed with no lyrics, mood: {✏️ the mood, e.g. bright and playful}."
       },
       "vehicle-speed-cutlist": {
         "name": "Vehicle speed cut list",
@@ -2704,8 +2670,8 @@
       },
       "ambience-sfx-bed": {
         "name": "Ambience bed with foley",
-        "description": "A looping place sound with a few foley hits",
-        "prompt": "A seamless ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
+        "description": "A place's steady sound with a few foley hits",
+        "prompt": "An ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
       },
       "voice-line": {
         "name": "Voice-over line",
@@ -3485,6 +3451,9 @@
       "exit": "Exit full screen",
       "inProgress": "Editing in full screen",
       "readOnly": "Read-only"
+    },
+    "resultStrip": {
+      "split": "Split into {count} nodes"
     },
     "toolsBar": {
       "more": "More"
@@ -5392,8 +5361,6 @@
     "balanceForbidden": "This key can't read the balance. Use a key with billing access to see it.",
     "balanceNoCap": "This key has no spending limit.",
     "balanceUnsupported": "This upstream does not report a balance.",
-    "costsUnreadable": "This key can't read actual costs. Use a key with billing access to see them.",
-    "balanceAndCostsUnreadable": "This key can't read the balance or actual costs. Use a key with billing access to see them.",
     "refresh": "Refresh",
     "replace": "Replace",
     "delete": "Delete",

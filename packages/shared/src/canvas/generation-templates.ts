@@ -68,7 +68,6 @@ import { FASHION_LOOKBOOK } from "@shared/canvas/templates/fashion-lookbook.js";
 import { FIGHT_DUEL_LOCKED } from "@shared/canvas/templates/fight-duel-locked.js";
 import { FIGHT_DUEL_ONE_TAKE } from "@shared/canvas/templates/fight-duel-one-take.js";
 import { FIGHT_EXCHANGE_SHORT } from "@shared/canvas/templates/fight-exchange-short.js";
-import { FILM_STYLE_SHOT } from "@shared/canvas/templates/film-style-shot.js";
 import { FILM_STYLE_STILL } from "@shared/canvas/templates/film-style-still.js";
 import { FISHEYE_CLONE_POV } from "@shared/canvas/templates/fisheye-clone-pov.js";
 import { FLASH_PHOTO_DUMP_GRID } from "@shared/canvas/templates/flash-photo-dump-grid.js";
@@ -127,7 +126,6 @@ import { STOP_MOTION_SHORT } from "@shared/canvas/templates/stop-motion-short.js
 import { STORYBOARD_GRID_25 } from "@shared/canvas/templates/storyboard-grid-25.js";
 import { STORYBOARD_SHEET_9 } from "@shared/canvas/templates/storyboard-sheet-9.js";
 import { STORYBOARD_TO_VIDEO } from "@shared/canvas/templates/storyboard-to-video.js";
-import { STYLE_SOUND_BED } from "@shared/canvas/templates/style-sound-bed.js";
 import { TALKING_HEAD_PITCH } from "@shared/canvas/templates/talking-head-pitch.js";
 import { TALKING_OWN_VOICE } from "@shared/canvas/templates/talking-own-voice.js";
 import { TALKING_PRESENTER } from "@shared/canvas/templates/talking-presenter.js";
@@ -375,9 +373,7 @@ export const GENERATION_TEMPLATES: readonly GenerationTemplate[] = [
   DESTINATION_FESTIVAL_POSTER,
   PHOTO_PAPER_DIORAMA,
   FILM_STYLE_STILL,
-  FILM_STYLE_SHOT,
   ERA_WALKTHROUGH_MONTAGE,
-  STYLE_SOUND_BED,
   CINEMATIC_15S_ARC,
   LANDSCAPE_3_SHOT,
   EPIC_FANTASY_SCIFI,

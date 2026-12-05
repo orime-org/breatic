@@ -251,7 +251,7 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
   await expect(page.getByTestId('message-bubble')).toHaveCount(0, { timeout: 20_000 });
 
   await composer.fill(
-    'Set up a 5-second multi-shot video on Kling 3.0 4K with two shots: first a paper boat on a still pond, then the boat drifting into fog. Do not ask me anything, just propose it.',
+    'Set up a 5-second multi-shot video on Kling 4.0 with two shots: first a paper boat on a still pond, then the boat drifting into fog. Do not ask me anything, just propose it.',
   );
   await composer.press('Enter');
 
@@ -269,7 +269,7 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
   // The node that generates is selected with its panel open.
   await expect(page.getByTestId('generate-storyboard-shots')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('generate-video-mode-trigger')).toContainText('Text to Video');
-  await expect(page.getByTestId('generate-video-shots-trigger')).toHaveText('Multi-shot');
+  await expect(page.getByTestId('generate-video-params-trigger')).toContainText('Multi-shot');
   for (const shot of [1, 2]) {
     const words = await page.getByTestId(`generate-storyboard-shot-${String(shot)}-editor`).innerText();
     expect(words.trim().length, `shot ${String(shot)} is empty`).toBeGreaterThan(0);

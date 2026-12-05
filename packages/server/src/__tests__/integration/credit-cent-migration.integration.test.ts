@@ -11,9 +11,10 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
-import { initCore, loadLocales } from "@breatic/core";
+import { closeDb, initCore, loadLocales, migrateDatabase } from "@breatic/core";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
 import {
   seedDesignatedLot,
@@ -27,24 +28,41 @@ const MIGRATION = new URL(
 );
 const APP = "credit-cent-migration-test";
 
+const databaseName = `credit_cent_${randomUUID().replaceAll("-", "")}`;
+let admin: ReturnType<typeof postgres> | undefined;
 let sql: ReturnType<typeof postgres>;
 let statements: string[];
 
 beforeAll(async () => {
+  // This replay installs historical constraints. Its fixtures need a separate
+  // database so ledger rows created by later migrations cannot enter the replay.
+  const sharedUrl = inject("DATABASE_URL");
+  const databaseUrl = new URL(sharedUrl);
+  databaseUrl.pathname = `/${databaseName}`;
+  admin = postgres(sharedUrl, { max: 1, prepare: false });
+  await admin`CREATE DATABASE ${admin(databaseName)}`;
+  await migrateDatabase(databaseUrl.toString());
+
   initCore({
     ...process.env,
+    DATABASE_URL: databaseUrl.toString(),
     PAYMENT_ENABLED: "true",
     STRIPE_SECRET_KEY: "sk_test_unused_by_this_suite",
     STRIPE_WEBHOOK_SECRET: "whsec_unused_by_this_suite",
   });
   loadLocales();
-  sql = postgres(inject("DATABASE_URL"), { max: 4, prepare: false, connection: { application_name: APP } });
+  sql = postgres(databaseUrl.toString(), { max: 4, prepare: false, connection: { application_name: APP } });
   statements = (await readFile(MIGRATION, "utf8")).split("--> statement-breakpoint");
 });
 
 afterAll(async () => {
-  await sql?.end({ timeout: 5 });
-  initCore(process.env);
+  try {
+    await Promise.all([closeDb(), sql?.end({ timeout: 5 })]);
+    if (admin) await admin`DROP DATABASE IF EXISTS ${admin(databaseName)} WITH (FORCE)`;
+  } finally {
+    await admin?.end({ timeout: 5 });
+    initCore(process.env);
+  }
 });
 
 class Rollback extends Error {}

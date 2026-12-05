@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { shipped } from "../config/__tests__/shipped.js";
 import { estimateCost, type EstimateInput } from "../pricing/estimate.js";
-import { ADDED_AFTER_FREEZE, holdsRefused, OFF_WAVESPEED, REMOVED, outsideVendor, REPRICED } from "../media/wavespeed/__tests__/departures.js";
+import { ADDED_AFTER_FREEZE, holdsLeftValue, OFF_WAVESPEED, REMOVED, outsideVendor, REPRICED } from "../media/wavespeed/__tests__/departures.js";
 import { createProvider } from "../provider.js";
 
 interface EstimateFixture {
@@ -19,7 +19,7 @@ const fixture = JSON.parse(readFileSync(resolve(__dirname, "../../test/fixtures/
 const provider = createProvider({ config: shipped(), keyOf: (name) => (name === "WAVESPEED_API_KEY" ? "k" : undefined), llmMaxRetries: 0, cleanText: (t) => t });
 
 describe("the estimate fixture prices every extra step with its param present", () => {
-  it("has a case with each priced step's param filled, and two or more items for a per-item step", () => {
+  it("has a case with each priced step's param filled", () => {
     const unsampled: string[] = [];
     for (const [model, { upstreams }] of Object.entries(shipped().media.models)) {
       for (const step of upstreams.find((b) => b.upstream === "wavespeed")?.extra_steps ?? []) {
@@ -30,7 +30,6 @@ describe("the estimate fixture prices every extra step with its param present", 
         const filled = fixture.cases.some((c) => {
           if (c.model !== model) return false;
           const value = c.input.params[name];
-          if (step.per_item === true) return Array.isArray(value) && value.length >= 2;
           // A switch turned off asks for no step, so it samples nothing (inner#1692).
           return value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && value.length === 0);
         });
@@ -46,17 +45,13 @@ describe("estimate — equal to the estimate before provider on every case", () 
     expect(new Set(fixture.cases.map((c) => c.bound))).toEqual(new Set(["exact", "at_least", "at_most", "per_thousand_chars"]));
   });
 
-  const onWavespeed = fixture.cases.map((c, i) => [`${i} ${c.model}`, c] as const).filter(([, c]) => !OFF_WAVESPEED.has(c.model) && !REMOVED.has(c.model));
+  const onWavespeed = fixture.cases.map((c, i) => [`${i} ${c.model}`, c] as const).filter(([, c]) => !OFF_WAVESPEED.has(c.model) && !REMOVED.has(c.model) && !holdsLeftValue(c.model, c.input));
 
   it.each(onWavespeed.filter(([, c]) => outsideVendor(c.model, c.input)))("%s is estimated nowhere, being outside a limit the model's vendor states", async (_label, c) => {
     expect(await provider.estimate(c.model, c.input, { mode: "default" })).toBeNull();
   });
 
-  it.each(onWavespeed.filter(([, c]) => !outsideVendor(c.model, c.input) && holdsRefused(c.model, c.input)))("%s is not estimated on WaveSpeed, which cannot serve one of its values", async (_label, c) => {
-    expect((await provider.estimate(c.model, c.input, { mode: "default" }))?.upstream).not.toBe("wavespeed");
-  });
-
-  it.each(onWavespeed.filter(([, c]) => !outsideVendor(c.model, c.input) && !holdsRefused(c.model, c.input)))("%s", async (_label, c) => {
+  it.each(onWavespeed.filter(([, c]) => !outsideVendor(c.model, c.input)))("%s", async (_label, c) => {
     const server = await provider.estimate(c.model, c.input, { mode: "default" });
     expect(server).not.toBeNull();
     // A model WaveSpeed repriced after the freeze is estimated at what WaveSpeed charges now.

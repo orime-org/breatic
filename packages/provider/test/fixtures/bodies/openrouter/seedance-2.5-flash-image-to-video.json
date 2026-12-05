@@ -1,0 +1,198 @@
+{
+  "model": "seedance-2.5-flash-image-to-video",
+  "upstream": "openrouter",
+  "model_id": "bytedance/seedance-2.5-flash",
+  "runs": [
+    {
+      "params": {
+        "duration": 5,
+        "generate_audio": true,
+        "image": "https://example.com/image.png",
+        "end_image": "https://example.com/end_image.png",
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "duration": 5,
+        "generate_audio": true,
+        "frame_images": [
+          {
+            "type": "image_url",
+            "frame_type": "first_frame",
+            "image_url": {
+              "url": "https://example.com/image.png"
+            }
+          },
+          {
+            "type": "image_url",
+            "frame_type": "last_frame",
+            "image_url": {
+              "url": "https://example.com/end_image.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "seed"
+          ]
+        },
+        "model": "bytedance/seedance-2.5-flash"
+      }
+    },
+    {
+      "params": {
+        "duration": 4,
+        "generate_audio": true,
+        "image": "https://example.com/image.png",
+        "end_image": "https://example.com/end_image.png",
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "duration": 4,
+        "generate_audio": true,
+        "frame_images": [
+          {
+            "type": "image_url",
+            "frame_type": "first_frame",
+            "image_url": {
+              "url": "https://example.com/image.png"
+            }
+          },
+          {
+            "type": "image_url",
+            "frame_type": "last_frame",
+            "image_url": {
+              "url": "https://example.com/end_image.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "seed"
+          ]
+        },
+        "model": "bytedance/seedance-2.5-flash"
+      }
+    },
+    {
+      "params": {
+        "duration": 30,
+        "generate_audio": true,
+        "image": "https://example.com/image.png",
+        "end_image": "https://example.com/end_image.png",
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "duration": 30,
+        "generate_audio": true,
+        "frame_images": [
+          {
+            "type": "image_url",
+            "frame_type": "first_frame",
+            "image_url": {
+              "url": "https://example.com/image.png"
+            }
+          },
+          {
+            "type": "image_url",
+            "frame_type": "last_frame",
+            "image_url": {
+              "url": "https://example.com/end_image.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "seed"
+          ]
+        },
+        "model": "bytedance/seedance-2.5-flash"
+      }
+    },
+    {
+      "params": {
+        "duration": 5,
+        "generate_audio": false,
+        "image": "https://example.com/image.png",
+        "end_image": "https://example.com/end_image.png",
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "duration": 5,
+        "generate_audio": false,
+        "frame_images": [
+          {
+            "type": "image_url",
+            "frame_type": "first_frame",
+            "image_url": {
+              "url": "https://example.com/image.png"
+            }
+          },
+          {
+            "type": "image_url",
+            "frame_type": "last_frame",
+            "image_url": {
+              "url": "https://example.com/end_image.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "seed"
+          ]
+        },
+        "model": "bytedance/seedance-2.5-flash"
+      }
+    },
+    {
+      "params": {
+        "duration": 5,
+        "generate_audio": true,
+        "image": "https://example.com/image.png",
+        "end_image": "https://example.com/end_image.png",
+        "resolution": "480p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "duration": 5,
+        "generate_audio": true,
+        "frame_images": [
+          {
+            "type": "image_url",
+            "frame_type": "first_frame",
+            "image_url": {
+              "url": "https://example.com/image.png"
+            }
+          },
+          {
+            "type": "image_url",
+            "frame_type": "last_frame",
+            "image_url": {
+              "url": "https://example.com/end_image.png"
+            }
+          }
+        ],
+        "resolution": "480p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "seed"
+          ]
+        },
+        "model": "bytedance/seedance-2.5-flash"
+      }
+    }
+  ],
+  "steps": []
+}

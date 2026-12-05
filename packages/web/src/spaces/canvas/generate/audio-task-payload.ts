@@ -60,6 +60,8 @@ function sourceParams(
 export interface AudioTaskInput {
   /** The mode the run is in and the model's declared params (`buildOverwriteTaskPayload`). */
   generation: OverwriteTaskInput['generation'];
+  /** How many results a music or sound-effect run asks for (inner#2037); one when absent. */
+  outputCount?: number;
   /** Node being generated (the overwrite target). */
   nodeId: string;
   projectId: string;
@@ -99,6 +101,7 @@ export function buildAudioTaskPayload(input: AudioTaskInput): TaskCreateInput {
     projectId: input.projectId,
     spaceId: input.spaceId,
     model: input.model.name,
+    outputCount: input.outputCount,
     // Model params spread FIRST so what the user typed always wins over a
     // same-named key a malformed catalog might carry.
     params: {
@@ -120,6 +123,8 @@ interface AudioEstimateSource {
   /** The model the params belong to; it decides which side of a stand-in is priced. */
   modelEntry: ModelEntry | undefined;
   params: Readonly<Record<string, unknown>>;
+  /** How many results the run asks for (inner#2037); one when absent. */
+  outputCount?: number;
   slotUrls: AudioSlotUrls;
   slotDurations: Partial<Record<AudioSlot, number>>;
 }
@@ -147,5 +152,6 @@ export function audioEstimateInput(
     },
     prompt,
     durations: slotSourceDurations(AUDIO_SLOTS, slots, vm.slotDurations),
+    ...(vm.outputCount !== undefined && { outputCount: vm.outputCount }),
   };
 }

@@ -3,7 +3,7 @@
 
 /**
  * Our services' side of the ingest Worker's keyed routes for work that ends
- * in a completion message (inner#2072 design 4.1, 4.6, 4.8): creating, reading
+ * in a completion message (inner#2072): creating, reading
  * and terminating Workflows instances, pulling and acknowledging
  * messages, and the Agent's page and media read requests. Every call carries
  * the shared secret; none waits for the work itself.
@@ -39,12 +39,12 @@ function keyed(secret: string): Record<string, string> {
 
 /**
  * Ask the ingest Worker to finish an upload: it checks the parts and creates
- * the up_ instance, answering at once (design 4.6).
+ * the up_ instance, answering at once (inner#2072).
  * @param baseUrl - The ingest Worker's base address.
  * @param held - The upload id, newest token and part receipts.
  * @param secret - The shared secret.
  * @param run - The finish parameters the instance is created with, and, for a
- *   model run's output, the queue job its messages wake (design 4.7).
+ *   model run's output, the queue job its messages wake (inner#2072).
  * @returns Nothing, once the instance exists.
  * @throws {UploadHttpError} 400/409 when the parts or receipts do not match;
  *   429/503 when the platform refused the create.
@@ -98,7 +98,7 @@ export interface FetchStart {
 }
 
 /**
- * Create the ft_ instance that pulls a link (design 4.6).
+ * Create the ft_ instance that pulls a link (inner#2072).
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The ticket, the link and how to finish it.
@@ -185,9 +185,9 @@ export async function pullCompletionsAtIngest(
 ): Promise<CompletionPullResponse> {
   const answered = await askWorker<unknown>(
     `${baseUrl}/completions/pull`,
-    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     // A repeat leases what the first did not; nothing is lost either way.
-    { replaySafe: true },
+    { replaySafe: true, ...(signal !== undefined && { bound: { signal } }) },
   );
   return completionPullResponseSchema.parse(answered);
 }
@@ -250,11 +250,11 @@ export function readRequestFailure(failure: string | null | undefined): UploadHt
 }
 
 /**
- * Start an Agent page read under its request id (design 4.5).
+ * Start an Agent page read under its request id (inner#2072).
+ * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The pages, the request id, the turn's inbox waiter and the retention.
- * @param signal - Stops the call when the turn stops.
  * @returns Nothing, once the read is under way.
  * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
  */
@@ -262,11 +262,10 @@ export async function startPageReadAtIngest(
   baseUrl: string,
   secret: string,
   request: ReadPagesRequest & { requestId: string; waiter: CompletionWaiter; retentionMs?: number },
-  signal?: AbortSignal,
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/page-reads`,
-    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     // The request id names the reader: a repeat meets the first one.
     { replaySafe: true },
   );
@@ -331,7 +330,8 @@ export async function cancelPageReadAtIngest(
 }
 
 /**
- * Start an Agent media read under its request id (design 4.5).
+ * Start an Agent media read under its request id (inner#2072).
+ * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The read.
@@ -342,7 +342,6 @@ export async function cancelPageReadAtIngest(
  * @param request.deadlineAt - When the read runs out, epoch ms.
  * @param request.agentPicture - The Agent JPEG to make, when one is wanted.
  * @param request.retentionMs - How long the Worker keeps the request's record and message.
- * @param signal - Stops the call when the turn stops.
  * @returns Nothing, once the read is under way.
  * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
  */
@@ -358,11 +357,10 @@ export async function startMediaReadAtIngest(
     agentPicture?: AgentPictureSpec;
     retentionMs?: number;
   },
-  signal?: AbortSignal,
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/media-reads`,
-    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     { replaySafe: true },
   );
 }

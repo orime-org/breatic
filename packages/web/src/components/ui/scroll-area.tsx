@@ -446,7 +446,9 @@ const ScrollBar = React.forwardRef<
         // nest — a wide table inside the message list — the outer one's
         // answer about an axis it never scrolls reaches the inner rail, and
         // the bar there shows up and cannot be grabbed.
-        'group/rail flex touch-none select-none p-px cursor-default opacity-0 duration-300',
+        // Above the content it overlays, a sticky header with its own z-index included, which
+        // would otherwise cut a gap out of the rail where it sits.
+        'group/rail z-20 flex touch-none select-none p-px cursor-default opacity-0 duration-300',
         // Every way this rail can be seen hangs off whether its axis still has
         // something to scroll, and the fade goes with them. The thumb is sized
         // by viewport-over-content, so the ratio reaching 1 grows it to the

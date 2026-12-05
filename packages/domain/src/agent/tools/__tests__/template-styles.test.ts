@@ -101,4 +101,10 @@ describe("the template index", () => {
     const plain = description.split(" | ").find((one) => one.startsWith("era-walkthrough-montage ")) ?? "";
     expect(plain).not.toContain("Takes one of");
   });
+
+  it("offers film styles only on the still, made from words (inner#2274)", () => {
+    const lines = String(proposeCanvasAction.description).split(" | ").filter((one) => one.includes(`Takes one of ${String(SET.styles.length)} styles`));
+    expect(lines.map((one) => one.split(" ")[0])).toEqual(["film-style-still"]);
+    expect(String(proposeCanvasAction.description)).not.toMatch(/film-style-shot|style-sound-bed/);
+  });
 });

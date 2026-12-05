@@ -135,7 +135,7 @@ export type { GracefulShutdownDeps } from "@core/infra/graceful-shutdown.js";
 export { checkInfraReady, withoutPassword } from "@core/infra/connectivity-check.js";
 export { isIgnoredRejection } from "@core/infra/ignored-rejection.js";
 export { InfraNotReadyError, QueuesForbiddenError } from "@core/infra/errors.js";
-export { createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues, forbidQueues, forbiddenQueueAttempts } from "@core/infra/queue.js";
+export { activeJobsByQueue, createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues, forbidQueues, forbiddenQueueAttempts, pauseAllWorkers, requeueActiveJobs, type RequeueOutcome } from "@core/infra/queue.js";
 export {
   coverKeyFor,
   getStorageAdapter,
@@ -362,6 +362,7 @@ export { createR2MaintenanceStorage, MaintenanceDeleteError, type MaintenanceSto
 export type { S3CompatibleConfig } from "@core/infra/storage/s3.js";
 
 export * from "@core/credit/credit-grant-contract.js";
+export * from "@core/credit/credit-lot-invalidation-contract.js";
 export * from "@core/credit/enterprise-credit-purchase-contract.js";
 
 export * as accountActivityRepo from "@core/activity/account-activity.repo.js";

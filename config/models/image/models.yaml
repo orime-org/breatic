@@ -167,7 +167,7 @@ models:
     mode: "relight"
     takes_prompt: true
     tier: "internal"
-    description: "Relights a picture, keeping everything else"
+    description: "Relights a picture, keeps the rest"
     guide: "The relight tool's model: the light settings travel in a JSON prompt, a light reference as the second image."
     generation_time: 90
     icon: "nano-banana"
@@ -237,7 +237,7 @@ models:
       output_format:
         description: "Output file format"
         default: "png"
-        values: ["jpeg", "png", "webp"]
+        values: ["jpeg", "png"]
         fill: "none"
         note: "our default: png (lossless, keeps alpha)"
       resolution:
@@ -267,7 +267,7 @@ models:
       output_format:
         description: "Output file format"
         default: "png"
-        values: ["jpeg", "png", "webp"]
+        values: ["jpeg", "png"]
         fill: "none"
         note: "our default: png (lossless, keeps alpha)"
       resolution:
@@ -503,7 +503,7 @@ models:
         description: "Output aspect ratio"
         default: "auto"
         absent_value: "auto"
-        values: ["auto", "21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"]
+        values: ["auto", "21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16"]
         fill: "panel"
       images:
         description: "Images to edit"

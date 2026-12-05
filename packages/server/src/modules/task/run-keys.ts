@@ -3,13 +3,12 @@
 
 /**
  * Which keys a media run is accepted on (inner#1953), settled once when the server accepts the submission: the media
- * on the upstream the Studio's payer pointed the model at while that key is live, a language-model step inside the run
+ * on the upstream the Studio's payer pointed the model at while that key is live, the prompt rewrite inside the run
  * on the payer's OpenRouter key when it has one; our keys otherwise. The task records the key rows by id, never a key.
  * What an account's key pays for is neither held nor checked against the Studio's credits.
  */
 
-import { SMALLEST_CREDIT, resolveKeys, runCallsLlm, runDescribesInput, type RunKeys } from "@breatic/domain";
-import { precheckCredits } from "@server/modules/credit/credit-precheck.service.js";
+import { resolveKeys, runCallsLlm, type RunKeys } from "@breatic/domain";
 
 export { accountKeys, runRoute, taskKeyRows, type RunKeys, type TaskKeyRows } from "@breatic/domain";
 
@@ -17,28 +16,21 @@ export { accountKeys, runRoute, taskKeyRows, type RunKeys, type TaskKeyRows } fr
  * The keys a media run of a Project goes out on.
  * @param projectId - The Project; its Studio's payer supplies the keys.
  * @param model - The catalog model.
- * @param params - The run's params, in our names.
  * @returns The media's keys and the language-model step's, if the run has one.
  * @throws {ProviderKeySealBroken} When the payer's sealed key cannot be opened here.
  */
-export async function mediaRunKeys(projectId: string, model: string, params: Readonly<Record<string, unknown>>): Promise<RunKeys> {
+export async function mediaRunKeys(projectId: string, model: string): Promise<RunKeys> {
   const media = await resolveKeys({ projectId }, { kind: "media", model });
-  const llm = runCallsLlm(model, params) ? await resolveKeys({ projectId }, { kind: "llm" }) : null;
-  return { media, llm, llmCharged: runDescribesInput(model, params) };
+  const llm = runCallsLlm(model) ? await resolveKeys({ projectId }, { kind: "llm" }) : null;
+  return { media, llm };
 }
 
 /**
- * What a run is held for: its estimate on our keys, or when it carries no keys; nothing on the payer's, where a charged
- * language-model step on our keys only needs a balance above zero, as every charged language-model call does.
+ * What a run is held for: its estimate on our keys, or when it carries no keys; nothing on the payer's.
  * @param keys - The run's keys; null or undefined when it carries none.
- * @param projectId - The Project; its Studio pays.
- * @param userId - Who submits it.
  * @param estimate - The run's estimate.
  * @returns The credits to hold, or null to hold nothing.
- * @throws {AppError} 402 when a charged language-model step on our keys meets a balance at zero.
  */
-export async function creditsToHold(keys: RunKeys | null | undefined, projectId: string, userId: string, estimate: () => Promise<number>): Promise<number | null> {
-  if (keys === null || keys === undefined || keys.media.keyId === null) return estimate();
-  if (keys.llmCharged && keys.llm?.keyId === null) await precheckCredits(projectId, userId, SMALLEST_CREDIT);
-  return null;
+export async function creditsToHold(keys: RunKeys | null | undefined, estimate: () => Promise<number>): Promise<number | null> {
+  return keys === null || keys === undefined || keys.media.keyId === null ? estimate() : null;
 }

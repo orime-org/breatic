@@ -20,18 +20,18 @@ describe("the causes a run on an account's key can fail on", () => {
   it.each(["invalid", "no_balance", "model_not_found", "rate_limited"] as const)(
     "carries the upstream and why its key failed (%s) back out",
     (keyReason) => {
-      const about = { model: "Seedream 5", upstream: "fal", keyReason } as unknown as TaskFailureDetail;
+      const about = { model: "Seedream 5", upstream: "reseller", keyReason } as unknown as TaskFailureDetail;
       expect(readTaskFailure(encodeTaskFailure("account_key_failed", about))).toEqual({
         reason: "account_key_failed",
         model: "Seedream 5",
-        upstream: "fal",
+        upstream: "reseller",
         keyReason,
       });
     },
   );
 
   it("drops a key failure reason that is not one of ours", () => {
-    const stored = JSON.stringify({ reason: "account_key_failed", upstream: "fal", keyReason: "sk-or-v1-secret" });
+    const stored = JSON.stringify({ reason: "account_key_failed", upstream: "reseller", keyReason: "sk-or-v1-secret" });
     const read = readTaskFailure(stored) as Record<string, unknown>;
     expect(read.reason).toBe("account_key_failed");
     expect(read).not.toHaveProperty("keyReason");
@@ -42,17 +42,17 @@ describe("the causes a run on an account's key can fail on", () => {
       reason: "account_key_missing",
       upstream: "openrouter",
     });
-    expect(readTaskFailure(encodeTaskFailure("upstream_unavailable", { upstream: "sandbase" }))).toEqual({
+    expect(readTaskFailure(encodeTaskFailure("upstream_unavailable", { upstream: "wavespeed" }))).toEqual({
       reason: "upstream_unavailable",
-      upstream: "sandbase",
+      upstream: "wavespeed",
     });
   });
 
   it("carries whose key it was, so the sentence still names the right owner after the Studio changes hands", () => {
     const owner = "4f7a9c2e-0000-4000-8000-000000000001";
-    expect(readTaskFailure(encodeTaskFailure("account_key_failed", { upstream: "fal", keyReason: "no_balance", keyOwner: owner }))).toEqual({
+    expect(readTaskFailure(encodeTaskFailure("account_key_failed", { upstream: "reseller", keyReason: "no_balance", keyOwner: owner }))).toEqual({
       reason: "account_key_failed",
-      upstream: "fal",
+      upstream: "reseller",
       keyReason: "no_balance",
       keyOwner: owner,
     });

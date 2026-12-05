@@ -786,13 +786,15 @@ export {
 export { appliesInMode, paramsForMode } from "@shared/param-modes.js";
 export {
   effectiveShots,
-  storyboardSend,
+  storyboardPrompt,
   storyboardSpec,
 } from "@shared/storyboard.js";
-export type { ShotsChoice, StoryboardSend, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
+export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
+export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, type OutputCount } from "@shared/output-count.js";
+export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the

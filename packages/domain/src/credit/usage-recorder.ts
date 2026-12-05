@@ -201,7 +201,7 @@ const SOURCE_OF: Readonly<Record<Extract<Cost, { state: "known" }>["source"], Co
 
 /**
  * Whether a call's cost is the account's: marked so, or unmarked in an operation that runs on an account key row.
- * Provider marks a deployment-paid cost `deployment` whenever it sits beside an account's.
+ * A cost marked `deployment` is never the account's.
  * @param keyId - The operation's account key row; null or undefined on the deployment's keys.
  * @param payer - The payer the cost carries.
  * @returns True when no credits are charged for it and its row names the key row.

@@ -24,6 +24,7 @@ vi.mock('@web/spaces/canvas/generate/CameraAngleSphere', () => ({
 }));
 
 import { CameraAngleControl } from '@web/spaces/canvas/generate/CameraAngleControl';
+import { stubPrototype } from '@web/test-utils/stub-prototype';
 
 import { CAMERA_PARAMS as PARAMS, CAMERA_SPECS } from './camera-angle-specs';
 
@@ -55,23 +56,12 @@ async function draw(
  * @returns Undoes the stubs.
  */
 function stubPointerSliders(): () => void {
-  const proto = HTMLElement.prototype;
-  const saved = {
-    rect: proto.getBoundingClientRect,
-    set: proto.setPointerCapture,
-    has: proto.hasPointerCapture,
-    release: proto.releasePointerCapture,
-  };
-  proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 24, width: 200, height: 24, x: 0, y: 0, toJSON: () => ({}) });
-  proto.setPointerCapture = () => {};
-  proto.hasPointerCapture = () => true;
-  proto.releasePointerCapture = () => {};
-  return () => {
-    proto.getBoundingClientRect = saved.rect;
-    proto.setPointerCapture = saved.set;
-    proto.hasPointerCapture = saved.has;
-    proto.releasePointerCapture = saved.release;
-  };
+  return stubPrototype(HTMLElement.prototype, {
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 200, bottom: 24, width: 200, height: 24, x: 0, y: 0, toJSON: () => ({}) }),
+    setPointerCapture: () => {},
+    hasPointerCapture: () => true,
+    releasePointerCapture: () => {},
+  });
 }
 
 /**

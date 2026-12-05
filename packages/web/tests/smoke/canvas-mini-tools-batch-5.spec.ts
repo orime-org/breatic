@@ -3,17 +3,17 @@
 
 /**
  * The fifth batch of mini-tools, on audio (inner#1305): denoise, normalize,
- * speed, cut, equalizer, compressor, stereo, reverb, voice enhance, pitch
- * shift and enhance.
+ * speed, cut, equalizer, compressor, stereo, reverb, voice enhance and pitch
+ * shift.
  *
  * What the unit suite cannot reach: the audio Tools submenu as the canvas
  * opens it, each panel's controls as the real panel draws and reads them, the
- * cut band's waveform decoded by wavesurfer.js from the file, and enhance's
- * ceilings told by a toast on Run. Those cases seed an audio node whose file
- * this spec serves itself, so they need nothing outside the stack.
+ * cut band's waveform decoded by wavesurfer.js from the file. Those cases seed
+ * an audio node whose file this spec serves itself, so they need nothing
+ * outside the stack.
  *
- * The last case runs every tool for real (@needs-model @needs-ingest
- * @needs-ffmpeg @needs-internet): two sources uploaded through the canvas,
+ * The last case runs every tool for real (@needs-ingest @needs-ffmpeg
+ * @needs-internet): two sources uploaded through the canvas,
  * each tool run from its panel, and each stored result read by ffprobe.
  *
  * Needs a running dev stack (`pnpm dev`).
@@ -61,7 +61,6 @@ const AUDIO_TOOLS = [
   'audio.reverb',
   'audio.voice',
   'audio.pitch',
-  'audio.enhance',
   'audio.separate',
 ];
 
@@ -142,7 +141,7 @@ test.describe('panels', () => {
     seeded = 0;
   });
 
-  test('the audio Tools submenu lists the eleven new tools ahead of separate', async () => {
+  test('the audio Tools submenu lists the ten new tools ahead of separate', async () => {
     const id = await seedAudio();
     await nodeOf(id).click({ button: 'right' });
     await page.getByTestId('node-menu-tools').hover();
@@ -344,34 +343,6 @@ test.describe('panels', () => {
     await nudge('mini-tool-param-cents-slider', 'ArrowLeft', 20);
     await expect(page.getByTestId('mini-tool-param-cents-value')).toHaveText('\u221220');
   });
-
-  test('enhance reads its strength as a percentage and tells its ceilings on Run', async () => {
-    const id = await seedAudio();
-    await openTool(page, id, 'audio.enhance');
-    await expect(page.getByTestId('generate-param-strength-value')).toHaveText('85%');
-    await page.keyboard.press('Escape');
-
-    const nodes = visibleSpace(page).locator('.react-flow__node');
-    // Half an hour is the model's longest; this is a minute more.
-    const long = await seedAudio({ duration: 31 * 60, size: 98_304 });
-    await openTool(page, long, 'audio.enhance');
-    let before = await nodes.count();
-    await expect(page.getByTestId('mini-tool-run')).toBeEnabled();
-    await page.getByTestId('mini-tool-run').click();
-    await expect(
-      page.locator('[data-sonner-toast]').filter({ hasText: 'This tool takes audio up to 30 minutes long.' }),
-    ).toBeVisible();
-    await expect(nodes).toHaveCount(before);
-    await page.keyboard.press('Escape');
-
-    // 512 MiB is the model's largest file.
-    const large = await seedAudio({ duration: 60, size: 600 * 1024 * 1024 });
-    await openTool(page, large, 'audio.enhance');
-    before = await nodes.count();
-    await page.getByTestId('mini-tool-run').click();
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'This tool takes files up to' })).toBeVisible();
-    await expect(nodes).toHaveCount(before);
-  });
 });
 
 /** One node as the document holds it. */
@@ -549,11 +520,10 @@ const RUNS: Run[] = [
   },
   { tool: 'audio.voice', source: 'speech.mp3' },
   { tool: 'audio.pitch', source: 'music.wav', set: () => nudge('mini-tool-param-semitones-slider', 'ArrowRight', 3) },
-  { tool: 'audio.enhance', source: 'speech.mp3' },
 ];
 
 // Measured on the image the container runs (2026-10-21): each container op
-// finishes in seconds on these sources; the model's run takes about a minute.
+// finishes in seconds on these sources.
 const RUN_MS = 15 * 60_000;
 
 test.describe('real runs', () => {
@@ -594,7 +564,7 @@ test.describe('real runs', () => {
     await page?.close();
   });
 
-  test('every audio tool runs to a new audio node that holds what its name says @needs-model @needs-ingest @needs-ffmpeg @needs-internet', async () => {
+  test('every audio tool runs to a new audio node that holds what its name says @needs-ingest @needs-ffmpeg @needs-internet', async () => {
     test.setTimeout(RUN_MS + 10 * 60_000);
     for (const file of ['speech.mp3', 'music.wav'] as const) sources.set(file, await upload(file));
     await page.getByRole('button', { name: 'Fit to viewport' }).click();
@@ -636,14 +606,11 @@ test.describe('real runs', () => {
 
     const nodes = new Map((await documentNodes()).map((n) => [n.id, n.content]));
     const read = (tool: string): ReturnType<typeof probe> => probe(nodes.get(results.get(tool)!)!);
-    for (const run of RUNS.filter((r) => r.tool !== 'audio.enhance')) {
+    for (const run of RUNS) {
       const out = read(run.name ?? run.tool);
       expect(out.format, run.tool).toContain('mp4');
       expect(out.codec, run.tool).toBe('aac');
     }
-    expect(read('audio.enhance').codec).toMatch(/^pcm_/);
-    // Stored as the type the model declares, so a download is named for what it holds.
-    expect(nodes.get(results.get('audio.enhance')!)).toMatch(/\.wav$/);
     expect(Math.abs(loudness(nodes.get(results.get('audio.normalize')!)!) + 23)).toBeLessThanOrEqual(1);
     // B2 at the default strength: the noise alone comes down by its 20 dB and
     // the speech keeps its level.
@@ -673,7 +640,6 @@ test.describe('real runs', () => {
       nodes.get(sources.get('speech.mp3')!)!,
       nodes.get(sources.get('music.wav')!)!,
       nodes.get(results.get('audio.speed')!)!,
-      nodes.get(results.get('audio.enhance')!)!,
     ]) {
       await expect.poll(() => peaksOf(url), { timeout: 5 * 60_000, intervals: [5_000] }).toMatchObject({ version: 1 });
       const file = (await peaksOf(url)) as { peaks: number[] };

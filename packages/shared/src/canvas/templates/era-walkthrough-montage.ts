@@ -24,7 +24,7 @@ export const ERA_WALKTHROUGH_MONTAGE: GenerationTemplate = {
   steps: [],
   agentNote:
     "a 12-second widescreen video with sound of the user's character walking through four eras of film in one continuous walk, each era about 3 seconds: a silent black-and-white film, a widescreen saturated colour epic, a 1990s film on grainy stock and today's digital cinema; each era is a still generated first and goes into the video's pool with the character picture; for anniversaries and looking-back pieces",
-  goal: "film-styles",
+  goal: "cinematic",
   triggers: {
     asks: ["walk through the eras of film", "my character across a hundred years of cinema"],
     offerWhen: ["the user is making an anniversary or looking-back piece"],

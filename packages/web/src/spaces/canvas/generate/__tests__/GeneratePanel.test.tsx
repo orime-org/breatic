@@ -72,6 +72,8 @@ function setup(
         onSelectModel={() => {}}
         onToggleMode={() => {}}
         onChangeParams={() => {}}
+        outputCount={1}
+        onChangeOutputCount={() => {}}
         onAddReference={() => {}}
         referencePicking={false}
         onRemoveReference={() => {}}

@@ -42,7 +42,6 @@
     "@ai-sdk/openai": "catalog:",
     "@openrouter/ai-sdk-provider": "catalog:",
     "ai": "catalog:",
-    "ipaddr.js": "catalog:",
     "jsonata": "catalog:",
     "zod": "catalog:"
   },

@@ -568,19 +568,21 @@ export interface ProjectAssetPage {
  * Where a credit lot stands in its own life, independent of where it is
  * designated. `refunding` is deliberately separate from `refunded`: Stripe
  * refunds are asynchronous and can fail, and collapsing the two would leave a
- * lot emptied while the money never arrived.
+ * lot emptied while the money never arrived. `invalidated` permanently removes
+ * the issued lot's remainder while preserving its funding and consumption history.
  */
 export type CreditLotLifecycle =
   | "active"
   | "depleted"
   | "refund_pending"
   | "refunding"
-  | "refunded";
+  | "refunded"
+  | "invalidated";
 
 /**
- * The eight things that can appear in the credit ledger.
+ * The movements that can appear in the credit ledger.
  *
- * The last two are the debt a charge could not cover and a designation
+ * Debt movements record a charge's uncovered amount and a designation
  * paying it down. Both carry a negative amount: `debt_incurred` says credits
  * were consumed that no lot supplied, `debt_repayment` says a lot supplied
  * them after the fact.
@@ -592,6 +594,9 @@ export type CreditLotLifecycle =
  * `rounding_adjustment` records migration 0100 settling a balance written
  * before charges were rounded to whole cents: a lot cut down, or a studio's
  * debt raised, to two decimals (inner#1666). Negative like a charge.
+ *
+ * `invalidation` removes only a lot's remaining credits. It has no Studio or
+ * consuming actor and is zero for an already depleted lot.
  */
 export type CreditLedgerEntryType =
   | "topup"
@@ -601,7 +606,8 @@ export type CreditLedgerEntryType =
   | "debt_incurred"
   | "debt_repayment"
   | "refund_reversed"
-  | "rounding_adjustment";
+  | "rounding_adjustment"
+  | "invalidation";
 
 /**
  * One top-up, tracked for the rest of its life.
@@ -987,8 +993,6 @@ export interface AccountProviderKey {
   lastBalanceCurrency: string | null;
   lastBalanceState: ProviderKeyBalanceState | null;
   lastFailure: string | null;
-  /** Whether the key can read the actual costs of its calls (fal); null where the upstream has no such probe. */
-  lastCostsReadable: boolean | null;
   /** What the key has spent in USD, in all, where its upstream states it (OpenRouter, inner#2160); null otherwise. */
   lastUsageTotal: number | null;
   /** What the key has spent in USD this UTC month, beside `lastUsageTotal`. */

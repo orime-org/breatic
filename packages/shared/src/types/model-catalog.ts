@@ -58,8 +58,6 @@ export interface ItemField {
   readonly type?: "text";
   readonly values?: readonly (string | number | boolean)[];
   readonly default?: unknown;
-  /** The most characters a text field takes, counted on the cleaned text. */
-  readonly max_chars?: number;
 }
 
 /**
@@ -189,12 +187,6 @@ export interface ParamDescriptor {
    * `{start}`/`{end}` its running seconds, `{prompt}` its text), one per line.
    */
   into_prompt?: string;
-  /**
-   * Marks a `true`/`false` switch that lets the model plan its own shots (Kling's
-   * `auto_shots`): the panel draws it in the Shots control as Auto multi-shot,
-   * in the modes the model takes shots in, never among the other settings.
-   */
-  shots_auto?: boolean;
   /** Marks a control only this model has; its name on screen comes from the locales. */
   label?: string;
   /** How a value of `values` reads on screen, when its spelling is not that; English. */
@@ -376,9 +368,8 @@ export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
  * panel (#1896). A model qualifies when ANY of its modes is one of these, so a
  * model tagged with several offerable modes qualifies through any of them.
  *
- * `first_last` is declared by the two image-to-video models whose vendor takes
- * an end frame — `kling-o3-pro-i2v` and `seedance-1.5-pro-i2v`, both
- * `mode: ["i2v", "first_last"]` (#1904); `veo-3.1-i2v` stays plain `i2v`. A
+ * `first_last` is declared by the image-to-video models whose vendor takes an
+ * end frame, as `mode: ["i2v", "first_last"]` (#1904). A
  * model gaining a mode gains it in `config/models/modes.yaml` too, where what
  * that mode needs is declared: the catalog refuses to load a model naming a
  * mode with no row there.
@@ -387,7 +378,7 @@ export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
  * these seven go in the Generate panel and `extend` / `edit` / `motion` /
  * `upscale` / `interpolate` go to the mini-tool system. Four of those five do
  * work on a video that already exists, which is the shape of the decision —
- * but `motion` does not: `kling-v3-pro-motion` takes a character image, and it
+ * but `motion` does not: `seedance-2.5-flash-motion-control` takes a character image, and it
  * is out because the user put it out. Do not re-derive the list from a rule;
  * the list IS the rule.
  *
@@ -502,7 +493,6 @@ const itemFieldSchema = z.object({
   type: z.literal("text").optional(),
   values: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
   default: z.unknown().optional(),
-  max_chars: z.number().optional(),
 });
 
 const paramScalarSchema = z.union([z.string(), z.number(), z.boolean()]);
@@ -546,7 +536,6 @@ const paramDescriptorSchema = z
     replaces: z.string().optional().catch(undefined),
     fields: z.record(z.string(), itemFieldSchema).optional().catch(undefined),
     into_prompt: z.string().optional().catch(undefined),
-    shots_auto: z.boolean().optional().catch(undefined),
     label: z.string().optional().catch(undefined),
     value_labels: z.record(z.string(), z.string()).optional().catch(undefined),
     value_locales: z.array(z.string()).optional().catch(undefined),

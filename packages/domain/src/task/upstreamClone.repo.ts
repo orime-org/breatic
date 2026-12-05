@@ -3,7 +3,7 @@
 
 /**
  * Upstream clone repository — data access for `studio_upstream_clones`
- * (#2156): the voice, vocal and element ids a studio has had cloned on each
+ * (#2156): the voice and vocal ids a studio has had cloned on each
  * upstream, keyed by the source they came from. Read and written only by the
  * worker, which hands them to provider and writes back what each answer made
  * or retired (inner#1743). A clone lives on the upstream account whose key
@@ -12,14 +12,14 @@
  * afresh), and neither reuses the other's.
  */
 
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, studioUpstreamClones } from "@breatic/core";
 
 /** Whose upstream account holds a clone: `deployment` for our keys, else the account key row it was made with. */
 export type CloneKeyOwner = "deployment" | (string & {});
 
 /** What was cloned. */
-export type UpstreamCloneKind = "voice" | "vocal" | "element";
+export type UpstreamCloneKind = "voice" | "vocal";
 
 /** One live clone, as provider takes it. */
 export interface LiveClone {
@@ -30,8 +30,7 @@ export interface LiveClone {
 }
 
 /**
- * The live clones of these sources on every upstream: those keyed by a source's sha256, and its elements (keyed by
- * the sha256 and a suffix after a colon).
+ * The live clones of these sources on every upstream, keyed by each source's sha256.
  * @param studioId - The studio.
  * @param sha256s - The sources' sha256s.
  * @param keyOwner - Whose keys the run uses; only that owner's clones are answered.
@@ -52,10 +51,7 @@ export async function liveClonesFor(studioId: string, sha256s: readonly string[]
         eq(studioUpstreamClones.studioId, studioId),
         eq(studioUpstreamClones.keyOwner, keyOwner),
         isNull(studioUpstreamClones.deletedAt),
-        or(
-          inArray(studioUpstreamClones.sourceKey, [...sha256s]),
-          ...sha256s.map((sha) => sql`starts_with(${studioUpstreamClones.sourceKey}, ${`${sha}:`})`),
-        ),
+        inArray(studioUpstreamClones.sourceKey, [...sha256s]),
       ),
     );
   return rows.map((row) => ({ ...row, kind: row.kind as UpstreamCloneKind }));
@@ -67,7 +63,7 @@ export async function liveClonesFor(studioId: string, sha256s: readonly string[]
  * @param studioId - The studio.
  * @param upstream - The upstream that made it.
  * @param kind - What was cloned.
- * @param sourceKey - The source asset's sha256 (an element adds its suffix after a colon).
+ * @param sourceKey - The source asset's sha256.
  * @param upstreamId - The id the upstream answered.
  * @param keyOwner - Whose keys made it.
  * @returns True when this call recorded it.

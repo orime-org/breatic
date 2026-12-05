@@ -33,12 +33,15 @@ const intoPrompt = new Map(catalog().models.flatMap((model) => {
 function expectedBody(model: string, body: Record<string, unknown>): Record<string, unknown> {
   const departure = DEPARTURES[model] ?? {};
   const omitted = new Set([...(departure.omit ?? []), ...(intoPrompt.get(model) ?? [])]);
-  return Object.fromEntries(
-    Object.entries(body).filter(([field]) => !omitted.has(field)).map(([field, value]) => [
-      departure.rename?.[field] ?? field,
-      field === "prompt" && typeof value === "string" && departure.prompt !== undefined ? departure.prompt(value) : value,
-    ]),
-  );
+  return {
+    ...Object.fromEntries(
+      Object.entries(body).filter(([field]) => !omitted.has(field)).map(([field, value]) => [
+        departure.rename?.[field] ?? field,
+        field === "prompt" && typeof value === "string" && departure.prompt !== undefined ? departure.prompt(value) : value,
+      ]),
+    ),
+    ...departure.add,
+  };
 }
 
 const liveCases = fixture.cases.filter((c) => !OFF_WAVESPEED.has(c.model) && !REMOVED.has(c.model));

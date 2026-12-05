@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type { CanvasPasteAnswer, CanvasPasteInput, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
+import type { CanvasPasteAnswer, CanvasPasteInput, NodeResultCell, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
 
 import { apiDelete, apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
 import { bodyOrTransfer } from '@web/data/upload/transfer-body';
@@ -100,6 +100,10 @@ export interface NodeHistoryEntry {
     /** What the run was charged. A generation has one; an upload does not. */
     credits?: number;
     filename?: string;
+    /** A run of several results' cells, on each of its generation rows; a restore brings them back (inner#2037). */
+    results?: NodeResultCell[];
+    /** This row's cell in `results`. */
+    resultIndex?: number;
     [k: string]: unknown;
   };
   /**

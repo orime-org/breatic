@@ -34,7 +34,7 @@ import {
   type RequestBounds,
   type Submitted,
 } from "@provider/media/adapter.js";
-import type { MediaWarning, StepKind } from "@provider/media/runner.js";
+import type { MediaWarning } from "@provider/media/runner.js";
 
 /** One of OpenRouter's generation APIs. */
 type Api = NonNullable<MediaBinding["api"]>;
@@ -233,13 +233,12 @@ async function atOnce(reach: Reach, url: string, request: Record<string, unknown
  * @param endpoint - The model's OpenRouter slug.
  * @param body - The body the binding wrote.
  * @param bounds - The deadline, signal and media limit.
- * @param _kind - The step's kind; OpenRouter bindings have only the model's own call.
  * @param binding - The binding, whose `api` picks the API.
  * @returns The job id, or what the call made.
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
  * @throws {NoAnswer} With a BilledAnswerLost cause carrying one missing cost, when a 2xx answer cannot be read and names nothing to bill by.
  */
-async function submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, _kind: StepKind, binding: MediaBinding): Promise<Submitted> {
+async function submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, binding: MediaBinding): Promise<Submitted> {
   // The configuration load refuses an OpenRouter binding without api.
   const api = binding.api!;
   const url = `${reach.decl.base_url}/${PATHS[api]}`;

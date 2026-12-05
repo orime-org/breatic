@@ -172,7 +172,8 @@ describe("Tasks routes", () => {
       expect(res.status).toBe(402);
       expect(domain.estimateTaskCredits).toHaveBeenCalledWith(
         "test-model",
-        { params: { duration: 10, prompt: "<p>a slow pan</p>" }, prompt: "a slow pan" },
+        // A request naming no count makes one result, and the estimate carries that count (inner#2037).
+        { params: { duration: 10, prompt: "<p>a slow pan</p>" }, prompt: "a slow pan", outputCount: 1 },
         // No route in the request: priced on the upstream the weights choose.
         undefined,
       );
@@ -181,7 +182,7 @@ describe("Tasks routes", () => {
 
     it("hands the worker the route the run was checked, priced and held on", async () => {
       mockQueueAdd.mockClear();
-      const route = { mode: "upstream", upstream: "fal" };
+      const route = { mode: "upstream", upstream: "openrouter" };
       const res = await createApp().request("/api/v1/canvas/tasks", {
         method: "POST",
         headers: AUTH,

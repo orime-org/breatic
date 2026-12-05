@@ -19,7 +19,7 @@ describe("a turn failed on an account key, stored and read back", () => {
     [{ reason: "account_key_failed", upstream: "openrouter", keyReason: "no_balance" }],
     [{ reason: "account_key_failed", upstream: "openrouter", keyReason: "no_balance", keyOwner: "payer-account" }],
     [{ reason: "account_key_missing" }],
-    [{ reason: "upstream_unavailable", upstream: "fal" }],
+    [{ reason: "upstream_unavailable", upstream: "wavespeed" }],
   ])("keeps %o", (data) => {
     const stored = toStoredParts([{ type: "data-failed", data }] as unknown as UiParts);
 

@@ -26,6 +26,7 @@ import {
   validate,
 } from "@breatic/core";
 import { setCookie, getCookie, deleteCookie } from "hono/cookie";
+import { getLegalConfig } from "@server/config/legal.js";
 import { SUPPORTED } from "@server/middleware/i18n.js";
 
 import {
@@ -58,6 +59,11 @@ import { logMailResult } from "@server/utils/log-mail.js";
 import { runAfterReply } from "@server/utils/after-reply.js";
 
 const auth = new Hono<{ Variables: AuthVariables }>();
+
+auth.get("/terms-version", (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json({ data: { termsVersion: getLegalConfig().terms_version } });
+});
 
 /** Public registration invitation preview query. */
 const invitationPreviewSchema = z.object({ token: z.string().min(1).max(64) });

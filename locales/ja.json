@@ -287,7 +287,6 @@
         "prompt": "テキスト",
         "negative_prompt": "ネガティブプロンプト",
         "lyrics": "歌詞",
-        "multi_prompt": "ショットのプロンプト",
         "video": "動画",
         "audio": "音声"
       }
@@ -801,7 +800,7 @@
       "imageParams": "パラメータ",
       "videoParams": "パラメータ",
       "videoPromptPlaceholder": "生成したい動画を説明してください。@ で参照を追加",
-      "errorNoReferenceMention": "{kind, select, video {参考動画} audio {参考音声} image {参考画像} other {参考素材}}がまだありません —— このノードにつないでから、プロンプトで @ を入力して指定してください。",
+      "errorNoReferenceMention": "{kind, select, video {参考動画} audio {参考音声} image {参考画像} imageOrVideo {参考画像または参考動画} other {参考素材}}がまだありません —— このノードにつないでから、プロンプトで @ を入力して指定してください。",
       "firstFrame": "最初のフレーム",
       "firstFrameTip": "動画の最初のフレームにする画像を選ぶ",
       "removeFirstFrame": "最初のフレームを削除",
@@ -899,7 +898,6 @@
         "speakers": "話者",
         "emotion": "感情",
         "pronunciation_dict": "読み方",
-        "loop": "シームレスループ",
         "quality": "品質",
         "enable_image_search": "画像検索",
         "enable_web_search": "ウェブ検索",
@@ -923,11 +921,10 @@
         "duration": "長さ",
         "generate_audio": "音声を生成",
         "enable_prompt_expansion": "プロンプトを拡張",
-        "character_orientation": "向きの基準",
         "keep_original_sound": "元の音声を保持",
+        "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
-        "double_output": "2 パターン生成",
         "light_azimuth": "光の方向",
         "light_elevation": "光の高さ",
         "light_color": "光の色",
@@ -960,21 +957,19 @@
         "pronunciation": "読み"
       },
       "storyboard": {
+        "shots": "ショット",
         "shot": "ショット {n, number}",
         "removeShot": "削除",
         "addShot": "ショットを追加",
         "shotPlaceholder": "このショットを説明してください。@ で参照を追加",
         "shotCapReached": "最大 {max, number} ショット",
         "noSecondToSpare": "ショットを追加するには動画を長くしてください",
-        "single": "シングルショット",
-        "multi": "マルチショット",
-        "multiHint": "ショットごとに自分で書く",
-        "auto": "自動マルチショット",
-        "autoHint": "モデルがショットを分割"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "ショットごとに自分で書く"
       },
       "refuseStoryboardShotEmpty": "ショット {shot, number} が空です",
       "refuseStoryboardTooMany": "最大 {limit, number} ショット",
-      "refuseStoryboardShotTooLong": "ショット {shot, number} が{limit, number}文字の上限を超えています",
       "refuseStoryboardDurationMismatch": "ショットの合計は{shots, number}秒、動画は{total, number}秒です",
       "style": "スタイル",
       "styleTip": "画像を最大3枚選んでスタイル参照にします",
@@ -1003,11 +998,8 @@
       "integerBlank": "空欄で自動",
       "ownKeyLabel": "あなたのキー",
       "studioKeyLabel": "Studio のキー",
-      "alsoCredits": "クレジット",
       "usesOwnKey": "あなたのキーを使用、クレジット消費なし",
       "usesStudioKey": "Studio のキーを使用、クレジット消費なし",
-      "usesOwnKeyDescribing": "あなたのキーを使用、要素の説明はクレジットを消費",
-      "usesStudioKeyDescribing": "Studio のキーを使用、要素の説明はクレジットを消費",
       "usesOwnKeyProcessing": "あなたのキーを使用、動画の処理はクレジットを消費",
       "usesStudioKeyProcessing": "Studio のキーを使用、動画の処理はクレジットを消費"
     },
@@ -1160,6 +1152,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} が Studio Admin のキーを無効として拒否しました。Studio Admin にキーの変更を依頼してください。} no_balance {Studio Admin の {upstream} のキーの残高が不足しています。Studio Admin に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} は Studio Admin のキーでこのモデルを提供していません。Studio Admin に別のアップストリームの選択を依頼してください。} rate_limited {{upstream} が Studio Admin のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {Studio Admin の {upstream} のキーでエラーが発生しました。Studio Admin に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使った Studio Admin のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った Studio Admin の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
+        "upstream_not_offered": "この実行で使ったアップストリームは、ここでは {model} の提供を終了しました。もう一度実行してください。",
+        "tool_not_offered": "このツールは提供を終了しました。",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
@@ -1362,9 +1356,6 @@
         },
         "pitch": {
           "label": "ピッチ変更"
-        },
-        "enhance": {
-          "label": "音声補正"
         }
       },
       "param": {
@@ -1603,7 +1594,10 @@
       "empty": "テンプレートはありません",
       "unavailable": "利用できません",
       "styleLoadFailed": "スタイルを読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
-      "styleRemove": "スタイルを外す",
+      "styleRemove": {
+        "film-styles": "スタイルを外す",
+        "impact-accents": "アクセントを外す"
+      },
       "styleEdited": "{name} · 編集済み",
       "goal": {
         "character": "キャラクター設定と一貫性",
@@ -2609,31 +2603,8 @@
       },
       "film-style-still": {
         "name": "名作画風の一枚",
-        "description": "あなたの主体を古典的な画風の一場面に描き直す",
-        "prompt": "[📎 主体] を下の画風の横長の一場面として描き直す。顔、形、服装はひと目でわかるまま。周りの場所はここに書いた場面で、それをこの画風で描く：{✏️ 場面、例：夕暮れの風の強い港に立っている}。透かしは入れない。文字は下の画風が求める場合にだけ入れる。",
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先にあなたの主体の画像を入れてから、生成してください"
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "画風ショット",
-        "description": "画風の一枚を作り、その画風自身のカメラで動かす",
-        "prompt": "(💡 先に画風の一枚を生成し、最初のフレームに設定してください)5秒、音ありのショット。最初のフレームから始まり、どのフレームでも下の画風の見た目を保つ：素材、色、質感が別の素材に変わらない。動くもの：{✏️ 動くもの、例：コートが風にあおられ、カモメが頭上を旋回する}。下の画風が求める文字のほかは、画面に文字は入れない。",
-        "node": {
-          "still": {
-            "name": "画風の一枚",
-            "prompt": "[📎 主体] を下の画風の横長の一場面として描き直す。顔、形、服装はひと目でわかるまま。周りの場所はここに書いた場面で、それをこの画風で描く：{✏️ 場面、例：夕暮れの風の強い港に立っている}。透かしは入れない。文字は下の画風が求める場合にだけ入れる。"
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先にあなたの主体の画像を入れてから、画風の一枚を生成してください"
-          }
-        }
+        "description": "書いた内容から古典的な画風の一場面を描く",
+        "prompt": "下の画風で横長の一枚を描く：{✏️ 主体と場面、例：夕暮れの風の強い港に立つ灯台守}。透かしは入れない。文字は下の画風が求める場合にだけ入れる。"
       },
       "era-walkthrough-montage": {
         "name": "時代をめぐる",
@@ -2663,11 +2634,6 @@
             "note": "先にキャラクターの画像を入れてから、四つの時代を生成してください"
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "時代のサウンドベッド",
-        "description": "古典的な画風の時代と素材に合う歌詞のない音楽",
-        "prompt": "30秒のサウンドベッド、歌詞なし、雰囲気：{✏️ 雰囲気、例：明るく遊び心のある}。"
       },
       "vehicle-speed-cutlist": {
         "name": "車両スピード・カットリスト",
@@ -2704,8 +2670,8 @@
       },
       "ambience-sfx-bed": {
         "name": "環境音ベッドとフォーリー",
-        "description": "ループする環境音に、いくつかのフォーリー",
-        "prompt": "{✏️ 場所、例：古い街の雨の夜の通り}の、つなぎ目なくループする環境音ベッド。ずっと続く層：{✏️ 続く音、例：石畳に落ちる雨と遠くの車の流れ}。その中に二つか三つのフォーリー：{✏️ 点の音、例：遠くでドアが閉まる音、近くを通る足音}。どの音にも距離があり、フォーリーは時々鳴るだけでリズムには乗らない。音楽なし、人の声なし。"
+        "description": "続く環境音に、いくつかのフォーリー",
+        "prompt": "{✏️ 場所、例：古い街の雨の夜の通り}の環境音ベッド。ずっと続く層：{✏️ 続く音、例：石畳に落ちる雨と遠くの車の流れ}。その中に二つか三つのフォーリー：{✏️ 点の音、例：遠くでドアが閉まる音、近くを通る足音}。どの音にも距離があり、フォーリーは時々鳴るだけでリズムには乗らない。音楽なし、人の声なし。"
       },
       "voice-line": {
         "name": "ナレーション一文",
@@ -3485,6 +3451,9 @@
       "exit": "全画面を終了",
       "inProgress": "全画面で編集中",
       "readOnly": "読み取り専用"
+    },
+    "resultStrip": {
+      "split": "{count} 個のノードに分割"
     },
     "toolsBar": {
       "more": "その他"
@@ -5392,8 +5361,6 @@
     "balanceForbidden": "このキーには残高を確認する権限がありません。請求の権限があるキーを使うと表示されます。",
     "balanceNoCap": "このキーには利用上限が設定されていません。",
     "balanceUnsupported": "このアップストリームは残高を確認できません。",
-    "costsUnreadable": "このキーでは実際の費用を取得できません。請求の権限があるキーを使うと表示されます。",
-    "balanceAndCostsUnreadable": "このキーでは残高も実際の費用も取得できません。請求の権限があるキーを使うと表示されます。",
     "refresh": "更新",
     "replace": "置き換え",
     "delete": "削除",

@@ -24,6 +24,7 @@ import {
 
 import { askUserAnswerSchema } from "@shared/agent/ask-user.js";
 import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
+import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS } from "@shared/output-count.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
 import { parseAttribution, type Attribution } from "@shared/analytics/attribution.js";
@@ -632,6 +633,17 @@ function refuseRouteInParams(params: Readonly<Record<string, unknown>>, ctx: z.R
   ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a run's route is its own field, not a param", path: ["params", "route"], params: REQUEST_SHAPE_PARAMS });
 }
 
+/**
+ * Refuse a run's params that carry `output_count`: the server prices and holds a run by the request's own count and
+ * writes that count into the params, so one a caller put there itself would be run without being priced.
+ * @param params - The run's params.
+ * @param ctx - The refinement context.
+ */
+function refuseCountInParams(params: Readonly<Record<string, unknown>>, ctx: z.RefinementCtx): void {
+  if (!("output_count" in params)) return;
+  ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a run's output_count is its own field, not a param", path: ["params", "output_count"], params: REQUEST_SHAPE_PARAMS });
+}
+
 export const taskCreateSchema = z
   .object({
     /** `tasks.task_type` is varchar(50). */
@@ -680,9 +692,22 @@ export const taskCreateSchema = z
     mode: z.enum(["append", "overwrite"]),
     /** How the run chooses its upstream; the deployment's weights when left out. Written into the task's params. */
     route: routeSchema.optional(),
+    /**
+     * How many results an image, video, music or sound-effect run makes (inner#2037), each its own model request in
+     * this one task.
+     * Written into the task's params as `output_count`; one when left out.
+     */
+    output_count: z
+      .number()
+      .refine((count) => (OUTPUT_COUNTS as readonly number[]).includes(count))
+      .optional(),
   })
   .superRefine((val, ctx) => {
     refuseRouteInParams(val.params, ctx);
+    refuseCountInParams(val.params, ctx);
+    if (val.output_count !== undefined && val.output_count !== 1 && !OUTPUT_COUNT_TASK_TYPES.includes(val.task_type)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "output_count above 1 is for image, video, music and sound-effect runs", path: ["output_count"] });
+    }
     if (val.mode === "overwrite" && !val.target_node_id) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

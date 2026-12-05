@@ -1552,3 +1552,46 @@ describe('AudioGeneratePanelContainer — a text setting a model needs written (
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+// Music and sound effects make 1, 2 or 4 results a run, as pictures and videos do;
+// speech and voice cloning make one (inner#2037, A13).
+describe('AudioGeneratePanelContainer — how many results a run makes', () => {
+  it('shows the count pill after the settings on a sound-effect model, and writes the pick to the node', async () => {
+    await openPanel({ mode: 'sfx', model: 'sonilo-sfx-v1' });
+    const pill = screen.getByTestId('generate-output-count');
+    expect(pill).toHaveTextContent(/^1$/);
+    fireEvent.click(pill);
+    fireEvent.click(await screen.findByTestId('generate-output-count-4'));
+    expect(nodeDataMap(getDoc(docName.canvasSpace('p', 's')), 'target')?.get('outputCount')).toBe(4);
+  });
+
+  it('shows no count pill on a speech model, whatever the node holds', async () => {
+    await openPanel({ model: 'elevenlabs-v3', outputCount: 4 });
+    expect(screen.queryByTestId('generate-output-count')).toBeNull();
+  });
+
+  it('prices a sound effect asking for 2 at twice one', async () => {
+    await openPanel({ mode: 'sfx', model: 'sonilo-sfx-v1', outputCount: 2, paramsByModel: { 'sonilo-sfx-v1': { duration: 30 } } });
+    await waitFor(() => expect(screen.getByTestId('generate-audio-rate')).toHaveTextContent('12'));
+  });
+
+  it('sends the node count as output_count on a sound-effect run', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+    await openPanel({ mode: 'sfx', model: 'sonilo-sfx-v1', outputCount: 2 });
+    typePrompt('Rain on a tin roof.');
+    fireEvent.click(screen.getByTestId('generate-audio-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const body = create.mock.calls[0]![0] as Record<string, unknown>;
+    expect(body).toMatchObject({ task_type: 'audio', output_count: 2 });
+    expect((body.params as Record<string, unknown>).output_count).toBeUndefined();
+  });
+
+  it('sends no count above 1 on a speech run from a node holding 4', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+    await openPanel({ model: 'elevenlabs-v3', outputCount: 4, paramsByModel: { 'elevenlabs-v3': { voice_id: 'Aria' } } });
+    typePrompt('Good evening.');
+    fireEvent.click(screen.getByTestId('generate-audio-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect([undefined, 1]).toContain((create.mock.calls[0]![0] as Record<string, unknown>).output_count);
+  });
+});

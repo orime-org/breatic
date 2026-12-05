@@ -405,6 +405,11 @@ const proposalNodeSchema = z.object({
    */
   takesPrompt: z.boolean().optional(),
   /**
+   * How many results the generation's run makes (inner#2037); the check takes
+   * only the counts the node's panel offers. One when absent.
+   */
+  outputCount: z.number().optional(),
+  /**
    * The file we host that a template's resource node lands holding: a path
    * under the hosted-resources address. Filled from the template, never by
    * the model.
@@ -580,7 +585,5 @@ export type ProposalAnswer =
       placed: true;
       /** Models the Studio's payer runs on their own key (inner#1953). */
       onPayerKey?: string[];
-      /** The generate nodes (by index) whose run describes its inputs on a language model on our keys, in credits. */
-      describedOnCredits?: number[];
     })
   | ProposalRefused;

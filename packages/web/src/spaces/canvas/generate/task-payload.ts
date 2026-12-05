@@ -34,6 +34,8 @@ export interface GenerateTaskInput {
   params: Record<string, unknown>;
   /** Plain-text prompt (extracted from the rich-text prompt). */
   promptText: string;
+  /** How many results the run asks for (inner#2037); one when absent. */
+  outputCount?: number;
   /**
    * The mentioned references under the params the model reads them from, as
    * `poolParams` builds them (#2156) — empty when none are mentioned.
@@ -56,6 +58,7 @@ export function buildGenerateTaskPayload(
     projectId: input.projectId,
     spaceId: input.spaceId,
     model: input.model,
+    outputCount: input.outputCount,
     // Model params spread FIRST so the user's prompt + reference images always
     // win over any same-named key a (malformed / untrusted) model catalog might
     // carry — never let model params silently overwrite what the user typed.
@@ -70,6 +73,8 @@ export function buildGenerateTaskPayload(
 /** What the price reads off the image panel's view model. */
 interface ImageEstimateSource {
   params: Readonly<Record<string, unknown>>;
+  /** How many results the run asks for (inner#2037). */
+  outputCount?: number;
   pool: ReferencePool;
   referenceUrls: ReferenceUrls;
 }
@@ -85,5 +90,6 @@ export function imageEstimateInput(vm: ImageEstimateSource, prompt: string): Est
   return {
     params: { ...vm.params, ...poolParams(vm.pool, vm.referenceUrls) },
     prompt,
+    ...(vm.outputCount !== undefined && { outputCount: vm.outputCount }),
   };
 }

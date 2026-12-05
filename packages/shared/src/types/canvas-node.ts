@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { VideoToolAnalysisRef, VideoToolDraftFields } from '@shared/mini-tools/video-draft.js';
+import type { OutputCount } from '@shared/output-count.js';
 
 /**
  * Canvas node types shared between frontend, Collab, and server.
@@ -362,6 +363,15 @@ export interface CanvasNodeFields {
      * with copies; it stands for the video only while `content` is still `videoUrl`. Video only.
      */
     sourceAnimation?: { spaceId: string; executionId: string; videoUrl: string };
+    /** How many results the panel's next run asks for (inner#2037); one when absent. Image, video, music and sound effects only. */
+    outputCount?: OutputCount;
+    /**
+     * Every result of the node's last run that asked for several (inner#2037), in cell order; written by collab.
+     * Absent after a run of one, or once another result is restored onto the node.
+     */
+    results?: NodeResultCell[];
+    /** The cell of `results` the node shows. */
+    selectedResult?: number;
     /** Source node id when this data node was produced by a mini-tool from a parent node. */
     sourceNodeId?: string;
     /** Tool name when produced by mini-tool (e.g., 'image.crop'). */
@@ -643,6 +653,14 @@ export interface NodeTaskResult {
 }
 
 /**
+ * One result of a run that asked for several: what it delivered, or why it
+ * failed. Each succeeds or fails on its own (inner#2037).
+ */
+export type NodeResultCell =
+  | { status: 'done'; result: NodeTaskResult }
+  | { status: 'failed'; reason: string };
+
+/**
  * A result's media numbers: what it carries besides its content and cover.
  * A history row keeps them (#2184) so a restore puts back what the settle put
  * on the node.
@@ -679,6 +697,11 @@ export interface NodeTaskCountsEvent {
   counts: NodeTaskCounts;
   /** Present only on the transition into `done`. */
   result?: NodeTaskResult;
+  /**
+   * Every result of a run that asked for more than one, in cell order;
+   * `result` is then the first cell that succeeded. Absent for a run of one.
+   */
+  results?: NodeResultCell[];
   /** Stable business identity of a planned media result; never a Redis stream id. */
   resultOrigin?: MiniToolResultOrigin;
 }

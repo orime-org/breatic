@@ -10,7 +10,7 @@ import '@testing-library/jest-dom/vitest';
 // silently does nothing and tests fail with "Invalid Chai property:
 // toHaveNoViolations". Wiring the matcher by hand is the documented
 // workaround until vitest-axe ships a fixed dist.
-import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 // Namespace import: vitest-axe v0.1.0's `dist/matchers.d.ts` mis-types
 // `toHaveNoViolations` as a type-only re-export (it is actually a
 // runtime function), so a named import errors at tsc. Importing as a
@@ -78,16 +78,13 @@ function trackAnimationFrames(): Set<number> {
   };
   return pending;
 }
-// This file runs again for every test file while the window stays the same
-// one, so the set is kept on the window and the wrapping happens only once.
-const frameWindow = window as typeof window & { pendingAnimationFrames?: Set<number> };
-const pendingAnimationFrames = (frameWindow.pendingAnimationFrames ??= trackAnimationFrames());
+const pendingAnimationFrames = trackAnimationFrames();
 
 // jsdom's Blob has no stream(). Imported without one, `client-zip` puts a
-// read-only stream() on the window's Blob.prototype, and every later file in
-// the process that gives a File its own stream() with `Object.assign` then
+// read-only stream() on the window's Blob.prototype, and any later test in the
+// same file that gives a File its own stream() with `Object.assign` then
 // throws "Cannot assign to read only property 'stream'". A writable one, as a
-// browser's is, is in place before any test file imports `client-zip`. It
+// browser's is, is in place before the test file imports `client-zip`. It
 // reads through arrayBuffer(): `new Response(blob)` cannot read a jsdom Blob
 // and streams the text "[object File]" instead.
 if (!('stream' in Blob.prototype)) {
@@ -107,65 +104,69 @@ if (!('stream' in Blob.prototype)) {
 
 // Auto-clean DOM after each test to prevent leakage across tests.
 // Also reset locale to the default so a test that switched languages
-// doesn't poison the next file in the run.
+// doesn't poison the next test in the file.
 afterEach(() => {
   // The two resets come first and the hygiene sweep last, deliberately: an
-  // exception in the sweep must not be able to skip them. Under one process
-  // per package a skipped `cleanup()` or locale reset does not stay inside
-  // the test that broke — it reaches every file that runs afterwards.
+  // exception in the sweep must not be able to skip them. Every test of a file
+  // shares one process and one jsdom document, so a skipped `cleanup()` or
+  // locale reset does not stay inside the test that broke — it reaches every
+  // later test in the file.
   //
   // The clock goes back first, before `cleanup()` unmounts anything. A fake
   // clock is process-wide the same way the online state below is, and it is
   // the most damaging one to leave standing: React's scheduler stops
-  // advancing, so nothing flushes and every render in every later file yields
-  // an empty body. The failures then land nowhere near the file that installed
-  // it — CI showed 68 files failing on `Unable to find an element` while the
-  // same suite was green locally, because the file order differed. Restoring
-  // it here rather than in each of the files that install one means a test can
-  // end any way it likes, including throwing mid-way.
+  // advancing, so nothing flushes and every render in every later test of the
+  // file yields an empty body. The failures then land on tests nowhere near
+  // the one that installed it, as `Unable to find an element`, and which tests
+  // fail depends on their order. Restoring it here rather than in each test
+  // that installs one means a test can end any way it likes, including
+  // throwing mid-way.
   vi.useRealTimers();
   cleanup();
-  // Every file shares this window, and jsdom runs all animation frames off one
-  // `setInterval` that it starts on the first outstanding request and stops
-  // only when none is left. A loop that never cancels keeps it running into
-  // every later file; one started under a fake clock is a fake interval that
-  // vanishes with the clock while jsdom still counts it as running, so no
-  // frame fires again for the rest of the process. Cancelling what is left
-  // brings the count to zero, which is the only thing that makes jsdom start a
-  // fresh interval on the real clock. It runs after the clock is real again
-  // and after the unmount has cancelled what it owns.
+  // Every test of a file shares this window, and jsdom runs all animation
+  // frames off one `setInterval` that it starts on the first outstanding
+  // request and stops only when none is left. A loop that never cancels keeps
+  // it running into every later test; one started under a fake clock is a fake
+  // interval that vanishes with the clock while jsdom still counts it as
+  // running, so no frame fires again for the rest of the file. Cancelling what
+  // is left brings the count to zero, which is the only thing that makes jsdom
+  // start a fresh interval on the real clock. It runs after the clock is real
+  // again and after the unmount has cancelled what it owns.
   for (const handle of pendingAnimationFrames) {
     window.cancelAnimationFrame(handle);
   }
   // `cleanup()` only takes back what testing-library rendered. A test that
   // attaches an element itself — mounting an editor needs one — leaves it
-  // behind, and with one process per package every later FILE shares this
-  // body: queries then reach into another file's leftovers and answer with
-  // its content. Measured that way: a whole-document delete could not find
-  // its dialog, and a Space assertion read text written three files earlier.
-  // Sweeping here rather than in each file is what makes forgetting
-  // impossible.
+  // behind, and every later test in the file shares this body: queries then
+  // reach into an earlier test's leftovers and answer with its content. That
+  // is how a whole-document delete could not find its dialog, and a Space
+  // assertion read text an earlier test had written. Sweeping here rather
+  // than in each test is what makes forgetting impossible.
   document.body.replaceChildren();
   setLocale('en');
   // React Query's online state is a process-wide singleton, so a test that
-  // goes offline to exercise a paused fetch takes every later file with it if
-  // it never comes back — queries sit in `pending` forever and fail somewhere
-  // with no relation to the cause. Restoring it here rather than in the file
-  // that flips it means a test can end any way it likes, including failing
-  // between the two calls.
+  // goes offline to exercise a paused fetch takes every later test in the
+  // file with it if it never comes back — queries sit in `pending` forever and
+  // fail somewhere with no relation to the cause. Restoring it here rather
+  // than in the test that flips it means a test can end any way it likes,
+  // including failing between the two calls.
   onlineManager.setOnline(true);
   // Its focus state is the same kind of singleton: once a test sets it, React
-  // Query stops reading the page's visibility, and a later file that hides
+  // Query stops reading the page's visibility, and a later test that hides
   // and shows the tab sees no change. Undefined hands it back to visibility.
   focusManager.setFocused(undefined);
   // The tab's visibility is the same kind of state: a test steers it by
-  // putting its own `visibilityState` and `hidden` on the one shared
-  // document, and one left at hidden hands every later file a hidden tab.
+  // putting its own `visibilityState` and `hidden` on the file's one
+  // document, and one left at hidden hands every later test a hidden tab.
   // Code that syncs only a visible tab (`chatLive`) then never syncs, and a
-  // file far away fails on a stream that never opens (inner#2168). Deleting
+  // later test fails on a stream that never opens (inner#2168). Deleting
   // them hands back jsdom's own, which reads visible.
   delete (document as { visibilityState?: unknown }).visibilityState;
   delete (document as { hidden?: unknown }).hidden;
+  // jsdom has no `execCommand`; a test that gives the file's one document a
+  // copy command hands it to every later test, where code that copies then
+  // succeeds.
+  delete (document as { execCommand?: unknown }).execCommand;
   // A canvas's render buffer, session and text editors are kept by Space id
   // for as long as the tab is open, so they outlive an unmount the way the
   // online state does: every test renders a fresh canvas, and a later one
@@ -176,8 +177,8 @@ afterEach(() => {
   endAllKeptEditors();
   // `localStorage` is process-wide the same way the two above are, and what it
   // holds now decides what a page renders: the project page opens on the tab
-  // strip stored under the signed-in account, so a file that leaves one behind
-  // hands the next file a strip instead of the landing rule. Sweeping here is
+  // strip stored under the signed-in account, so a test that leaves one behind
+  // hands the next test a strip instead of the landing rule. Sweeping here is
   // what keeps a test from having to remember.
   window.localStorage.clear();
   // Removing a container does not take its sheets out of
@@ -199,14 +200,11 @@ afterEach(() => {
   }
 });
 
-// A note on the <style> elements vitest injects for each file's CSS imports:
-// they land in the one head every file in the package shares and nothing takes
-// them back out. Measured over a full one-process run, that accumulation peaks
-// at three — not worth reclaiming, and reclaiming it is actively wrong: a
-// library that injects its stylesheet once per process (sonner) never injects
-// it again, so giving sheets back leaves every later file without CSS the
-// isolated run had. An earlier commit on this branch claimed a peak of 105;
-// that figure does not reproduce, and what it actually counted is not known.
+// A note on the <style> elements vitest injects for a file's CSS imports: they
+// land in the head of the file's own document and nothing takes them back out.
+// Reclaiming them is wrong, not merely unneeded: a library that injects its
+// stylesheet once per module load (sonner) never injects it again, so giving
+// sheets back leaves the file's later tests without CSS its first test had.
 
 // jsdom has no WebGL constructor. Libraries may check it before asking a
 // canvas for a context; individual tests still own their getContext/GL mocks.
@@ -345,14 +343,6 @@ if (
 ) {
   document.elementsFromPoint = () => [];
 }
-
-// A file's stubbed globals end with the file. Every file in this package runs
-// in one process, and a stub left standing reaches the next file as it imports
-// its modules: a test that replaced `URL` with an object made the next file's
-// `new URL(...)` at import time throw "URL is not a constructor".
-afterAll(() => {
-  vi.unstubAllGlobals();
-});
 
 // Run-once presses live in a module-level registry, outside any component.
 // Imported here, after the case, so a file that mocks `sonner` has already

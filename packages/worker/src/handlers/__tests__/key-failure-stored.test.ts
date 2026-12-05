@@ -28,12 +28,12 @@ function keyFailure(kind: string, extra: Record<string, unknown> = {}, wrapped =
 }
 
 const CASES = [
-  ["account_key_failed", { reason: "no_balance", upstream: "fal" }],
+  ["account_key_failed", { reason: "no_balance", upstream: "reseller" }],
   ["account_key_failed", { reason: "invalid", upstream: "wavespeed" }],
-  ["account_key_failed", { reason: "model_not_found", upstream: "sandbase" }],
+  ["account_key_failed", { reason: "model_not_found", upstream: "wavespeed" }],
   ["account_key_failed", { reason: "rate_limited", upstream: "openrouter" }],
   ["account_key_missing", {}],
-  ["upstream_unavailable", { upstream: "sandbase" }],
+  ["upstream_unavailable", { upstream: "openrouter" }],
 ] as const;
 
 describe("a model run's key failure settles when it lasts", () => {
@@ -64,9 +64,9 @@ describe("a reading's key failure settles at once", () => {
 
 describe("what a key failure's row holds", () => {
   it.each(["image", "video", "audio"])("a %s generation stores the key's code, the upstream and why", (taskType) => {
-    expect(readTaskFailure(storedFailure(taskType, keyFailure("account_key_failed", { reason: "no_balance", upstream: "fal" }, true)))).toMatchObject({
+    expect(readTaskFailure(storedFailure(taskType, keyFailure("account_key_failed", { reason: "no_balance", upstream: "reseller" }, true)))).toMatchObject({
       reason: "account_key_failed",
-      upstream: "fal",
+      upstream: "reseller",
       keyReason: "no_balance",
     });
   });
@@ -86,21 +86,21 @@ describe("what a key failure's row holds", () => {
   });
 
   it("an unreachable upstream stores upstream_unavailable, naming it", () => {
-    expect(readTaskFailure(storedFailure("video", keyFailure("upstream_unavailable", { upstream: "sandbase" })))).toMatchObject({
+    expect(readTaskFailure(storedFailure("video", keyFailure("upstream_unavailable", { upstream: "wavespeed" })))).toMatchObject({
       reason: "upstream_unavailable",
-      upstream: "sandbase",
+      upstream: "wavespeed",
     });
   });
 
   it("names whose key it was, on a lane's own failure and on a failed media run alike", () => {
     const owner = "8b1c0f4e-0000-4000-8000-000000000002";
-    const failure = keyFailure("account_key_failed", { reason: "no_balance", upstream: "fal", lasting: true }, true);
+    const failure = keyFailure("account_key_failed", { reason: "no_balance", upstream: "reseller", lasting: true }, true);
     expect(readTaskFailure(storedFailure("understand", failure, undefined, undefined, owner))).toMatchObject({ keyOwner: owner });
     const media = new MediaRunFailed(failure, [], "Seedream 5");
     expect(readTaskFailure(storedFailure("image", media, undefined, undefined, owner))).toEqual({
       reason: "account_key_failed",
       model: "Seedream 5",
-      upstream: "fal",
+      upstream: "reseller",
       keyReason: "no_balance",
       keyOwner: owner,
     });

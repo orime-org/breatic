@@ -3912,6 +3912,8 @@ function CanvasSpaceInner({
         restoreNodeMedia(projectId, spaceId, nodeId, {
           content: decision.content,
           media: decision.media,
+          // A row of a run of several brings that run's strip back (inner#2037).
+          run: entry.metadata,
         });
         // Keep the panel open after a restore (user 2026-07-23, reversing the
         // 2026-07-22 close-on-restore): users often restore / compare several
@@ -4522,6 +4524,8 @@ function CanvasSpaceInner({
         else writeDocument();
       },
       activateNodeUpload,
+      // A split's group is put in front of the user the way a mini-tool's result group is (inner#2037).
+      showSplitGroup: (sourceId, group): void => showMiniToolResults(sourceId, [], group),
     }),
     [
       graphStore,
@@ -4537,6 +4541,7 @@ function CanvasSpaceInner({
       videoRuntime.onVideoFrame,
       sessionStore,
       selectOnlyNode,
+      showMiniToolResults,
     ],
   );
 

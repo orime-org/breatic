@@ -33,6 +33,7 @@ import {
   t,
   templateGoalsFor,
   type GenerationNodeType,
+  type GenerationTemplate,
   type NodeType,
 } from "@breatic/shared";
 import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
@@ -277,7 +278,8 @@ const ALL_OF = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * One node type's template menu, read off the registry: each goal the menu
- * lists and the templates it holds, by the names and lines the rows show.
+ * lists and the templates it holds, by the names and lines the rows show; a
+ * goal holding one template is that template itself, so it shows only its line.
  * The registry's own copy check holds every one of these ids against every
  * locale, as it does a mini-tool's name.
  * @param type - The generate node type.
@@ -289,10 +291,17 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
   const goals = templateGoalsFor(type);
   if (goals.length === 0) return `${node} shows ${quoted(t("canvas.template.empty"))}.`;
   const rows = goals.map(({ goal, templates }) => {
-    const named = templates.map(
-      (template) => `${quoted(t(`canvas.template.${template.id}.name`))} (${quoted(t(`canvas.template.${template.id}.description`))})`,
-    );
-    return `${quoted(t(`canvas.template.goal.${goal}`))}, holding ${ALL_OF.format(named)}`;
+    const name = quoted(t(`canvas.template.goal.${goal}`));
+    /**
+     * A template's line, as its row or its goal's row shows it.
+     * @param template - The template.
+     * @returns The quoted line.
+     */
+    const line = (template: GenerationTemplate): string => quoted(t(`canvas.template.${template.id}.description`));
+    const [only] = templates;
+    if (templates.length === 1 && only !== undefined) return `${name} (${line(only)})`;
+    const named = templates.map((template) => `${quoted(t(`canvas.template.${template.id}.name`))} (${line(template)})`);
+    return `${name}, holding ${ALL_OF.format(named)}`;
   });
   return `${node} lists ${rows.join("; then ")}.`;
 }
@@ -988,18 +997,34 @@ export function renderProductGuide(): string {
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
+    "In a picture, video, music or sound-effect panel's bottom row a pill shows a number, 1 unless changed; it opens " +
+      "1, 2 and 4, how many results the run makes as one task; speech and voice cloning make one result each run, with " +
+      "no such pill. The price is " +
+      "that many times one result's; a failed result is not charged. After a run of more than one, the node shows the " +
+      "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
+      "failed one marked and saying why when pointed at; pointing at one previews it, a video or sound playable, and " +
+      "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
+      "to click, and hides while a panel is open on the node. With two or more that succeeded, the last square, whose " +
+      `tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with that number, puts each successful result ` +
+      "in a node of its own to the right, named such as SPLIT-1- and the node's name, in a new group named SPLIT- and " +
+      "the node's name, with a line from the node to each. Each press makes another such group further right; one " +
+      "undo takes a split back.",
     `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
       "shown while the panel has a prompt box: it opens the prompt box on show (the open shot, or the lyrics or style " +
       "box) in a large window over the page, where it is typed in as in the panel, @ included, while the box in the " +
       `panel reads ${quoted(t("canvas.textFullscreen.inProgress"))}; ${quoted(t("canvas.textFullscreen.exit"))} at the ` +
       "window's top right, Esc or clicking outside it closes it.",
     `Left of that is a button with a layout icon whose tip reads ${quoted(t("canvas.template.title"))}. It ` +
-      "opens a list under that heading of creative goals; pointing at a goal opens the templates for it, each a " +
-      `name with a line under it. ${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
-      `${templateMenuLine("audio", "A sound node")} A template whose model this ` +
+      "opens a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, " +
+      "opens them, each a name with a line under it; a goal holding one is that template itself, its line under the " +
+      "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
+      `${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
+      `${templateMenuLine("audio", "A sound node")} Film styles are text to image only: picking one sets the node to ` +
+      "Text to Image and draws from the prompt's words alone, with no picture of the user's. A template whose model this " +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
-      "is not picked itself: pointing at it opens one more list, its styles, under headings with a small picture for each " +
-      `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
+      "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
+      `buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first) that filters the list, and a set with pictures ` +
+      `shows a small picture for each style, four to a row; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
       "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
@@ -1007,14 +1032,14 @@ export function renderProductGuide(): string {
       "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
       "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
       "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
-      "them as one line. Clicking the picture opens the set's styles under " +
-      `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
-      `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
-      "paragraph out of all of them; one undo brings either back. " +
+      "them as one line. Clicking the picture opens the set's styles under an item that removes it, " +
+      `${quoted(t("canvas.template.styleRemove.film-styles"))} for a film style and ${quoted(t("canvas.template.styleRemove.impact-accents"))} ` +
+      "for an impact accent: picking a style there changes that node's style, keeping the rest of its words, and the " +
+      "removing item takes the style's paragraph out; one undo brings either back. " +
       `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list picks " +
-      `${quoted(t("canvas.generatePanel.storyboard.multi"))} in a video node's Shots pill ` +
+      `${quoted(t("canvas.generatePanel.storyboard.multi"))} under ${quoted(t("canvas.generatePanel.storyboard.shots"))} in a video node's settings pill ` +
       "and writes the shots in place of the prompt, each with its seconds and its words. A dialogue template " +
       "writes its lines in place of the prompt, each for its speaker. The pictures it needs are " +
       "@'d in the prompt: a picture already " +
@@ -1066,7 +1091,6 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} ` +
       "(the Inside the generation panel section), the shots take the prompt's place, and pressing it may say " +
       `${quoted(t("canvas.generatePanel.refuseStoryboardShotEmpty", { shot: 2 }))}, ` +
-      `${quoted(t("canvas.generatePanel.refuseStoryboardShotTooLong", { shot: 2, limit: 512 }))}, ` +
       `${quoted(t("canvas.generatePanel.refuseStoryboardDurationMismatch", { shots: 6, total: 5 }))} or ` +
       `${quoted(t("canvas.generatePanel.refuseStoryboardTooMany", { limit: 6 }))}. Each model also caps how long its text ` +
       "may be; past that, pressing it says the limit, and the panel shows no counter.",
@@ -1083,7 +1107,8 @@ export function renderProductGuide(): string {
     "  - a sentence naming the model and, when a count says it, the limit the run breaks there, such as how many " +
       "characters or lines its text may have; otherwise it says the model can't take the run as set up and to change " +
       "the settings or pick another model",
-    "When the run finishes, its result replaces what the node held. A run makes one result; there is no count. " +
+    "When the run finishes, its result replaces what the node held. A run makes one result unless the panel's " +
+      "count pill asks for more. " +
       "To get another, open the panel again and press the arrow: it can start while an earlier task is still " +
       "running, each finished result replaces what the node holds in turn, and the earlier ones stay in its " +
       `${quoted(t("canvas.nodeMenu.history"))}.`,
@@ -1133,20 +1158,17 @@ export function renderProductGuide(): string {
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
       "and folds the open one. The style box is the open one when the panel opens.",
     "The bottom row, left to right: the mode, named in English on every screen (for example Text to Image); the " +
-      "model's maker icon and name; a pill showing the current settings (for example 1k · 1:1 · Medium, or " +
+      "model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · Medium, or " +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
-      "when there is nothing to list yet); then at the right end the credit " +
+      "when there is nothing to list yet; when the model's name or the pill is cut short, hovering it shows the " +
+      "whole name or every setting); then at the right end the credit " +
       "estimate, a star with a number that may read ≥ or ≤ a number, or so much per 1K characters, and is missing " +
       "when no estimate is available; and the round button with an upward arrow. On the picture panel a model " +
       `with no settings shows the pill as ${quoted(t("canvas.generatePanel.imageParams"))}; on the video and ` +
       "sound panels such a model shows no pill. When the studio runs the model on a key its payer brought, the " +
       `estimate shows a key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} for the payer and ` +
       `${quoted(t("canvas.generatePanel.studioKeyLabel"))} for everyone else, and the run takes no credits; hovering it ` +
-      `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}. A run that ` +
-      "first describes its elements on a language model (Kling O3 with elements) pays for that description in credits " +
-      `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
-      `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
-      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}. ` +
+      `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}. ` +
       "A video tool that runs a model (removing a background, erasing, expanding) still takes credits for processing the video " +
       "when the model runs on such a key: its footer, and the estimate beside " +
       `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
@@ -1217,7 +1239,8 @@ export function renderProductGuide(): string {
       "will not run without one still needs it mentioned with @. The " +
       "settings pill shows values such as 16:9 · 720p · 8s; clicking it opens " +
       `${quoted(t("canvas.generatePanel.ratio"))}, ${quoted(t("canvas.generatePanel.resolution"))}, ` +
-      `${quoted(t("canvas.generatePanel.duration"))}, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
+      `${quoted(t("canvas.generatePanel.duration"))}, ${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
+      `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
       "out.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
@@ -1234,11 +1257,12 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} it goes into the open shot. The bracket is ordinary text ` +
       "that can be edited or deleted. Inserting again adds another bracket, and separate brackets run in the order " +
       "they appear in the prompt.",
-    "- Shots, a pill right of the settings pill in the video panel, shown where the model takes shots in the mode: " +
+    `- Shots, the ${quoted(t("canvas.generatePanel.storyboard.shots"))} row in the video panel's settings pill, under ` +
+      `${quoted(t("canvas.generatePanel.duration"))}, shown where the model takes shots in the mode: ` +
       "text to video, image to video and reference to video on the models that take shots, never in first-last frame, " +
-      `image animation or talking head. It reads ${quoted(t("canvas.generatePanel.storyboard.single"))}, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.multi"))} or, on the Kling models, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.auto"))}, and is outlined while it is not ` +
+      `image animation or talking head. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))} ` +
+      `and ${quoted(t("canvas.generatePanel.storyboard.multi"))}, with Multi-shot's description under the row while it is picked; the settings ` +
+      `pill adds the picked one's name (16:9 · 720p · 8s · ${t("canvas.generatePanel.storyboard.multi")}) while it is not ` +
       `${quoted(t("canvas.generatePanel.storyboard.single"))}, which sends the prompt box as one shot. ` +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} (${t("canvas.generatePanel.storyboard.multiHint")}): ` +
       "the prompt box gives way to one card per shot, and " +
@@ -1268,9 +1292,8 @@ export function renderProductGuide(): string {
       "An image-to-video model also shows its first frame slot here, and a reference model takes the nodes the " +
       "shots mention. The run sends the shots and the nodes mentioned in them. Picking " +
       `${quoted(t("canvas.generatePanel.storyboard.single"))} brings the prompt box back with its words, and the ` +
-      "shots are kept for next time; a mode or model that takes no shots hides the pill and the shots, and one " +
-      `that takes them shows them again. ${quoted(t("canvas.generatePanel.storyboard.auto"))} ` +
-      `(${t("canvas.generatePanel.storyboard.autoHint")}) keeps the prompt box, and the model splits the prompt into shots itself.`,
+      "shots are kept for next time; a mode or model that takes no shots hides the Shots row and the shots, and one " +
+      "that takes them shows them again.",
     `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. Here only a ` +
       "connected text node can be mentioned; a connected sound, video or picture shows as a faded chip; these go in " +
       "through a slot where the model has one. On a model with voices the settings pill shows a speaker icon and the current voice and " +

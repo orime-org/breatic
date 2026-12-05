@@ -3,7 +3,9 @@
 
 /**
  * The template button in a generate panel's corner (inner#977, inner#1345,
- * inner#1807): the panel lists creative goals, each opening its templates;
+ * inner#1807): the panel lists creative goals; a goal holding several
+ * templates opens them, and a goal holding one is that template itself
+ * (inner#2274);
  * picking one sets the panel up, @s the reference already wired in or places
  * an empty one beside the node, wired and @'d, places the generations a
  * template runs first, and picking it again reuses what it placed; a template
@@ -436,6 +438,11 @@ async function listedTemplates(): Promise<string[]> {
   return items.evaluateAll((all) => all.map((el) => (el.getAttribute('data-testid') ?? '').replace('generate-template-', '')));
 }
 
+/** The English catalog, for the words a goal row's hover shows. */
+const EN = JSON.parse(readFileSync(join(__dirname, '../../../../locales/en.json'), 'utf8')) as {
+  canvas: { template: Record<string, { description?: string }> & { goal: Record<string, string> } };
+};
+
 /**
  * Seed a node holding a file into the open Space and wire it into another.
  * @param type - Its node type.
@@ -513,11 +520,11 @@ test('a video panel lists the two food videos under the food goal', async () => 
   await closeTemplateMenu();
 });
 
-test('an image panel lists the dish hero still under the food goal', async () => {
+test('an image panel\'s food goal is the dish hero still itself', async () => {
   await openPanelOnNewNode('image');
   await openGoal('food');
-  await expect(page.getByTestId('generate-template-goal-food')).toHaveText(/^Food\s*1$/);
-  expect(await listedTemplates()).toEqual(['dish-hero-still']);
+  await expect(page.getByTestId('generate-template-goal-food')).toHaveText(`${EN.canvas.template.goal.food ?? ''}${EN.canvas.template['dish-hero-still']?.description ?? ''}`);
+  await expect(page.getByTestId('generate-template-dish-hero-still')).toHaveCount(0);
   await closeTemplateMenu();
 });
 
@@ -650,13 +657,12 @@ test('picking the product ad places the product, an optional person and the stil
   await page.screenshot({ path: test.info().outputPath('product-ad-person-filled.png') });
 });
 
-test('an audio panel lists the ten sound templates under the sound goal, after the music videos and the film styles', async () => {
+test('an audio panel lists the ten sound templates under the sound goal, after the music videos', async () => {
   await openPanelOnNewNode('audio');
   await openGoal('sound');
   const goals = page.locator('[data-testid^="generate-template-goal-"]');
   expect(await goals.evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')))).toEqual([
     'generate-template-goal-music-video',
-    'generate-template-goal-film-styles',
     'generate-template-goal-sound',
   ]);
   await expect(page.getByTestId('generate-template-goal-sound')).toHaveText(/^Sound, music & voice\s*10$/);
@@ -678,9 +684,8 @@ test('an audio panel lists the ten sound templates under the sound goal, after t
 for (const [kind, ids] of [
   ['image', ['mv-style-sheet', 'mv-performer-sheet', 'mv-full']],
   ['video', ['beat-synced-music-clip', 'music-first-mv', 'mv-chorus-performance']],
-  ['audio', ['song-with-lyrics']],
 ] as const) {
-  test(`${kind === 'audio' ? 'an' : 'a'} ${kind} panel lists its music video templates under the music video goal`, async () => {
+  test(`${kind === 'image' ? 'an' : 'a'} ${kind} panel lists its music video templates under the music video goal`, async () => {
     await openPanelOnNewNode(kind);
     await openGoal('music-video');
     await expect(page.getByTestId('generate-template-goal-music-video')).toHaveText(new RegExp(`^Music videos\\s*${String(ids.length)}$`));
@@ -690,7 +695,6 @@ for (const [kind, ids] of [
 }
 
 for (const [kind, ids] of [
-  ['image', ['comic-drama-cast-sheet']],
   ['video', ['comic-drama-episode', 'narrated-motion-comic', 'comic-drama-voice-line']],
 ] as const) {
   test(`a ${kind} panel lists its comic drama templates under the comic drama goal`, async () => {
@@ -702,13 +706,38 @@ for (const [kind, ids] of [
   });
 }
 
-test('a video panel lists the one sound template, the silent shot with foley', async () => {
-  await openPanelOnNewNode('video');
-  await openGoal('sound');
-  await expect(page.getByTestId('generate-template-goal-sound')).toHaveText(/^Sound, music & voice\s*1$/);
-  expect(await listedTemplates()).toEqual(['clip-ambience-foley']);
+for (const [kind, goal, id] of [
+  ['audio', 'music-video', 'song-with-lyrics'],
+  ['image', 'comic-drama', 'comic-drama-cast-sheet'],
+  ['video', 'sound', 'clip-ambience-foley'],
+] as const) {
+  test(`${kind === 'video' ? 'a' : 'an'} ${kind} panel's ${goal} goal is its one template, ${id}, itself`, async () => {
+    await openPanelOnNewNode(kind);
+    await openGoal(goal);
+    // The goal is its one template itself (inner#2274): the row reads the goal's name with the template's line under it.
+    await expect(page.getByTestId(`generate-template-goal-${goal}`)).toHaveText(`${EN.canvas.template.goal[goal] ?? ''}${EN.canvas.template[id]?.description ?? ''}`);
+    await expect(page.getByTestId(`generate-template-${id}`)).toHaveCount(0);
+    await closeTemplateMenu();
+  });
+}
+
+test('an image panel\'s film styles goal opens on the styles straight away', async () => {
+  await openPanelOnNewNode('image');
+  await openGoal('film-styles');
+  await expect(page.getByTestId('generate-template-style-impasto-oil')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('generate-template-film-style-still')).toHaveCount(0);
   await closeTemplateMenu();
 });
+
+for (const kind of ['video', 'audio'] as const) {
+  test(`${kind === 'video' ? 'a' : 'an'} ${kind} panel has no film styles goal`, async () => {
+    await openPanelOnNewNode(kind);
+    await page.getByTestId('generate-template-trigger').click();
+    await expect(page.getByTestId('generate-template-goal-music-video')).toBeVisible();
+    await expect(page.getByTestId('generate-template-goal-film-styles')).toHaveCount(0);
+    await closeTemplateMenu();
+  });
+}
 
 test('picking music for your video places the video it asks for, wired into the anchor, and notes to pick it into the Video slot', async () => {
   await openPanelOnNewNode('audio');
@@ -754,9 +783,9 @@ test('picking music for your video puts a video already wired in into the Video 
 test('picking the silent shot with foley places a foley node right of the video, wired from it', async () => {
   const nodeId = await openPanelOnNewNode('video');
   await openGoal('sound');
-  await page.getByTestId('generate-template-clip-ambience-foley').click();
+  await page.getByTestId('generate-template-goal-sound').click();
 
-  await expect(page.getByTestId('generate-model-trigger')).toContainText('Kling', { timeout: 15_000 });
+  await expect(page.getByTestId('generate-model-trigger')).toContainText('Seedance 2.5', { timeout: 15_000 });
   await expect(visibleSpace(page).locator('.react-flow__node')).toHaveCount(2, { timeout: 15_000 });
   expect(await graph()).toEqual({ names: ['Foley', 'video-template'], edges: ['video-template -> Foley'] });
   expect((await namesByType()).audio).toEqual(['Foley']);
