@@ -49,6 +49,7 @@ import { PlaybackStrip, useShownTime, type VideoPlaybackLiveClock } from '@web/s
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import type { MediaPlayerHandle, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
+import { ElementVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-player';
 import { gridDuration, gridFrameCovering, gridSeconds, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
@@ -473,6 +474,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   <Button type='button' variant='ghost' size='icon' data-testid='media-annotation-play' aria-label={t(transport.playing ? 'timeline.pause' : 'timeline.play')} onClick={togglePlay}>
                     {transport.playing ? <Pause className='h-4 w-4' aria-hidden='true' /> : <Play className='h-4 w-4' aria-hidden='true' />}
                   </Button>
+                  <ElementVolumeControl element={transport.liveClock?.element ?? null} />
                 </div>
                 <PlaybackStrip
                   background={kind === 'video'

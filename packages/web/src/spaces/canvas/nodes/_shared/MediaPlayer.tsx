@@ -4,7 +4,7 @@
 import * as React from 'react';
 import type { VideoPresentationSourceBinding } from '@breatic/shared';
 import { presentedSizeOf, runtimeSourceKeyOf, type VideoPresentationSource, type MediaSurfaceSnapshot, type PresentedMediaFrame, type MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
-import { Camera, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { Camera, Play, Pause } from 'lucide-react';
 
 import { VideoPresentationSurface } from '@web/spaces/canvas/video-presentation/VideoPresentationSurface';
 import { bindVideoDisplay } from '@web/spaces/canvas/video-presentation/video-display-geometry';
@@ -15,17 +15,13 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { Slider } from '@web/components/ui/slider';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@web/components/ui/popover';
 import { usePreviewSrc, usePreviewWidth } from '@web/lib/preview-src';
 import { cn } from '@web/lib/utils';
 import { formatSeconds } from '@web/spaces/canvas/lib/duration';
 import type { NodeResolution } from '@web/spaces/canvas/nodes/_shared/NodeResolutionBadge';
 import { useMediaPlayer, writePlayerState, type MediaPlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
 import { Waveform } from '@web/spaces/canvas/nodes/_shared/Waveform';
+import { MediaVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { MediaControlsPortal, useSeekPointer, type VideoControlsTarget } from '@web/spaces/canvas/nodes/_shared/media-video-controls';
 
 /** What a player lets its owner do from outside (inner#1844). */
@@ -404,7 +400,6 @@ export function MediaPlayer({
       ? 'hover:bg-white/20 focus-visible:ring-white'
       : 'hover:bg-accent hover:text-accent-foreground'
   }`;
-  const volumePct = Math.round((p.muted ? 0 : p.volume) * 100);
 
   const playButton = (
     <Button
@@ -422,47 +417,7 @@ export function MediaPlayer({
   );
 
   const volumeControl = (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type='button'
-          variant={null}
-          size={null}
-          disabled={unavailable}
-          aria-label={p.muted ? 'Unmute' : 'Mute'}
-          data-testid='volume-button'
-          className={btnCls}
-        >
-          {p.muted ? (
-            <VolumeX className='h-4 w-4' />
-          ) : (
-            <Volume2 className='h-4 w-4' />
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        side='top'
-        className='nodrag flex w-auto min-w-0 flex-col items-center gap-2 p-2'
-      >
-        <span
-          data-testid='volume-pct'
-          className='w-6 text-center text-2xs tabular-nums text-muted-foreground'
-        >
-          {volumePct}
-        </span>
-        <Slider
-          orientation='vertical'
-          data-testid='volume'
-          aria-label='Volume'
-          min={0}
-          max={100}
-          step={1}
-          value={[volumePct]}
-          onValueChange={([v]) => p.setVolumeLevel(v / 100)}
-          className='nokey h-24 text-foreground'
-        />
-      </PopoverContent>
-    </Popover>
+    <MediaVolumeControl volume={p.volume} muted={p.muted} disabled={unavailable} onVolume={p.setVolumeLevel} className={btnCls} />
   );
 
   const videoControlsRow = (
