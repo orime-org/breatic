@@ -232,6 +232,27 @@ describe("releasing a waiting step", () => {
     expect((await stepOn(chain.nodeB)).params.images).toEqual([UPSTREAM_RESULT]);
   });
 
+  it("carries each step's result count to its admission, at once or once released (inner#2037)", async () => {
+    const chain = await freshChain();
+    const res = await request(app, chain.a.cookie, "POST", "/canvas/runs", {
+      project_id: chain.a.projectId,
+      space_id: chain.a.spaceId,
+      steps: [
+        { step: 0, node_id: chain.nodeA, request: { ...stepRequest(chain.a, chain.nodeA), output_count: 2 } },
+        { step: 1, node_id: chain.nodeB, request: { ...stepRequest(chain.a, chain.nodeB, { images: [{ $fromNode: chain.nodeA }] }), output_count: 2 } },
+      ],
+    }, { "Idempotency-Key": crypto.randomUUID() });
+    expect(res.status).toBe(201);
+    expect((await stepOn(chain.nodeA)).params.output_count).toBe(2);
+    await finishWithResult(chain, chain.nodeA);
+    const b = await stepOn(chain.nodeB);
+    expect(await runStepService.takeRunStep(b.taskId)).toMatchObject({ outcome: "admitted" });
+    const [task] = await sql<{ arq_job_id: string }[]>`select arq_job_id from tasks where id = ${b.taskId}`;
+    const job = await tasksQueue().getJob(task!.arq_job_id);
+    expect(job?.data.params).toMatchObject({ output_count: 2 });
+    expect((await stepOn(chain.nodeB)).params.output_count).toBe(2);
+  });
+
   it("queues a step released in the worker with the analytics consent of the press that ran the card", async () => {
     const chain = await freshChain();
     const choice = { revision: 1, categories: ["analytics"], data: { analytics: { decidedAt: new Date().toISOString(), source: "banner" }, ads: { decidedAt: new Date().toISOString(), source: "banner" } } };
