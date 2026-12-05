@@ -7,7 +7,7 @@ import {
   MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB,
   miniToolDeliveryWakeSchema, miniToolDeliveryDiscoverySchema, type MiniToolDeliveryWake,
 } from "@breatic/core";
-import { miniToolDeliveryService, nodeHistoryService, type MiniToolDeliveryContext } from "@breatic/domain";
+import { miniToolDeliveryService, nodeHistoryService, taskService, type MiniToolDeliveryContext } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
 import { recordGenerationForNodes } from "@worker/handlers/dispatch.js";
 import { generationMetadata } from "@worker/handlers/persisted-output.js";
@@ -107,6 +107,11 @@ export async function deliverMiniToolOutput(
       },
     });
     if (observed.landed === null) { stage = "node-task"; throw new Error("Planned delivery has no original node verdict"); }
+    // The run may be charged after this delivery read it and before its row existed, which the settlement's write-back
+    // then missed; reading the charge again once the row exists leaves no order in which the row keeps no share.
+    stage = "credits";
+    const charged = task.billedCredits ?? (await taskService.getByIdInternal(task.id))?.billedCredits ?? null;
+    if (charged !== null) await nodeHistoryService.updateGenerationCredits(task.id, outputSharesOf(record, charged).get(outputIndex) ?? 0, undefined, output.nodeId);
     stage = "ack";
     if (delivery !== null && delivery.outputs.some((slot) => slot.outputIndex === outputIndex && slot.state === "pending")) {
       return await miniToolDeliveryService.ackMiniToolDelivery(task.id, {
