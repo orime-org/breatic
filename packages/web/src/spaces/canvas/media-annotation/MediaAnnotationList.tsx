@@ -181,7 +181,9 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
         )}
       </ScrollArea>
       {canWrite ? (
-        <div data-testid='media-annotation-write' className='shrink-0 border-t border-border p-2' onFocus={props.onStart}>
+        // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).
+        <div data-testid='media-annotation-write' className='shrink-0 border-t border-border p-2'
+          onPointerDown={(event) => { if (event.target instanceof HTMLTextAreaElement) props.onStart(); }}>
           {draft !== null && (timed || draft.anchor.pin !== null || draft.anchor.marks.length > 0) ? (
             <div className='mb-1.5 flex flex-wrap gap-1 text-2xs'>
               {timed ? (
