@@ -809,7 +809,8 @@ describe("what the model is allowed to fill in", () => {
     const found = reachableModes()
       .flatMap((at) =>
         Object.entries(at.params)
-          .filter(([, p]) => p.max !== undefined && (p.options ?? []).length === 0)
+          // A gated param is refused for its gate first (a GIF's frame count on a PNG run), not for its range.
+          .filter(([, p]) => p.max !== undefined && (p.options ?? []).length === 0 && p.gate === undefined)
           .map(([name, p]) => ({ at, name, max: p.max as number })),
       )
       .at(0);
@@ -834,7 +835,7 @@ describe("what the model is allowed to fill in", () => {
     reachableModes().flatMap((at) =>
       Object.entries(at.params)
         .filter(([, p]) => p.min !== undefined && p.max !== undefined && p.step !== undefined)
-        .filter(([, p]) => (p.options ?? []).length === 0)
+        .filter(([, p]) => (p.options ?? []).length === 0 && p.gate === undefined)
         .map(([name, p]) => ({ at, name, min: p.min as number, max: p.max as number, step: p.step as number })),
     );
 
