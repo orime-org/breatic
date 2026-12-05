@@ -32,7 +32,6 @@ import {
 import type { DurableObject } from "cloudflare:workers";
 import * as Sentry from "@sentry/cloudflare";
 import { fromOurBackend } from "@ingest/backend-secret.js";
-import { httpMetadataOf } from "@ingest/stored-object.js";
 import { ackCompletions, pullCompletions, type CompletionsEnv } from "@ingest/completions/routes.js";
 import {
   deadlineOf,
@@ -331,7 +330,7 @@ async function startUpload(request: Request, env: Env): Promise<Response> {
     // Set now rather than at completion: R2 takes the object's metadata from
     // the upload it was created under, and without it a public read answers
     // application/octet-stream whatever the file actually is.
-    { httpMetadata: httpMetadataOf(verified.payload.contentType) },
+    { httpMetadata: { contentType: verified.payload.contentType } },
   );
 
   return Response.json({

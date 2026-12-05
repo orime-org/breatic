@@ -221,7 +221,7 @@ export async function writeStreamedObject(
     }),
   );
   const created = await bucket.createMultipartUpload(key, {
-    httpMetadata: httpMetadataOf(opts.contentType),
+    httpMetadata: { contentType: opts.contentType },
     ...(opts.customMetadata !== undefined && { customMetadata: opts.customMetadata }),
   });
   let parts: RecordedPart[] | StreamRefusal;
@@ -278,17 +278,6 @@ export async function writeStreamedObject(
 }
 
 /**
- * The HTTP metadata an object is written under: its type, and an SVG handed over as a download, since one opened on
- * its own runs its scripts on our asset domain; an `<img>` still draws it (inner#2082). web.dev "Securely hosting user
- * data" names `Content-Disposition: attachment` for content that must not execute, and R2 stores that header but no CSP.
- * @param contentType - The type the object is served as.
- * @returns The metadata.
- */
-export function httpMetadataOf(contentType: string): R2HTTPMetadata {
-  return contentType === "image/svg+xml" ? { contentType, contentDisposition: "attachment" } : { contentType };
-}
-
-/**
  * Write bytes this Worker is holding, and measure what landed.
  *
  * One write rather than a multipart upload: what comes this way is the cover
@@ -314,7 +303,7 @@ export async function storeWholeObject(
   customMetadata: Record<string, string> = {},
 ): Promise<{ sha256: string; sizeBytes: number }> {
   const stored = await bucket.put(storageKey, bytes, {
-    httpMetadata: httpMetadataOf(contentType),
+    httpMetadata: { contentType },
     customMetadata,
   });
   return {

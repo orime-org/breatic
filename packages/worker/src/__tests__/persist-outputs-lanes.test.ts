@@ -97,16 +97,6 @@ describe("outputKindOf — what a model run's output is stored as", () => {
     expect(declaredOutputType(undefined, "audio.separate")).toBe("audio/wav");
   });
 
-  // GIF and SVG are not uploadable, so ingest takes them only when the grant names
-  // exactly what the bytes are (inner#2082).
-  it("reads a GIF or SVG output format the run asked for as that type, under its own extension", () => {
-    expect(declaredOutputType("gpt-image-2.6-sunburst-text-to-image", undefined, { output_format: "gif" })).toBe("image/gif");
-    expect(declaredOutputType("gpt-image-2.6-flare-text-to-image", undefined, { output_format: "svg" })).toBe("image/svg+xml");
-    expect(declaredOutputType("gpt-image-2.6-flare-text-to-image", undefined, { output_format: "png" })).toBeUndefined();
-    expect(outputKindOf("image", "image/gif")).toEqual({ taskType: "image", ext: ".gif", contentType: "image/gif" });
-    expect(outputKindOf("image", "image/svg+xml")).toEqual({ taskType: "image", ext: ".svg", contentType: "image/svg+xml" });
-  });
-
   it("reads none for a container mini-tool or a model that declares nothing", () => {
     expect(declaredOutputType(undefined, "audio.denoise")).toBeUndefined();
     expect(declaredOutputType(undefined, undefined)).toBeUndefined();

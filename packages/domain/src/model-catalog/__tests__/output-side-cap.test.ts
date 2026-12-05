@@ -31,12 +31,3 @@ describe("a fill model states the longest side it takes", () => {
     expect(entry?.max_output_side).toBeUndefined();
   });
 });
-
-// inner#2082: ingest stores an SVG only under a grant naming it, so the vector model has to declare what it returns.
-describe("a model states the type it returns when it is not a picture's default", () => {
-  it("gives Recraft's vector model image/svg+xml", () => {
-    useFullCatalog();
-    const entry = getModelCatalog().image.find((m) => m.name === "recraft-v4.1-pro-text-to-vector");
-    expect(entry?.output_type).toBe("image/svg+xml");
-  });
-});

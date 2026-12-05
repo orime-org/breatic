@@ -311,21 +311,6 @@ describe("pulling a link — the transfer", () => {
 
 // The source read has one retry layer, the transport's three sends; the
 // Workflow step around it is not retried (workflows/fetch-workflow.ts).
-describe("pulling a link — an SVG a model drew", () => {
-  // An SVG opened on its own runs its scripts, so it is handed over as a download; an <img> still draws it (inner#2082).
-  it("stores it as an attachment, and a picture with none", async () => {
-    expectSource(200, new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>'));
-    const svg = await pull({ contentType: "image/svg+xml" });
-    expect(measured(svg.outcome).contentType).toBe("image/svg+xml");
-    const stored = await env.BUCKET.head(svg.storageKey);
-    expect(stored!.httpMetadata).toMatchObject({ contentType: "image/svg+xml", contentDisposition: "attachment" });
-
-    expectSource(200, pattern(1024));
-    const png = await pull();
-    expect((await env.BUCKET.head(png.storageKey))!.httpMetadata?.contentDisposition).toBeUndefined();
-  });
-});
-
 describe("pulling a link — a source that answers a server error", () => {
   it("asks again and stores what the source served the second time", async () => {
     const served = pattern(1024);

@@ -41,7 +41,6 @@ const TYPE_EXTENSION: Readonly<Record<string, string>> = {
   'image/jpeg': '.jpg',
   'image/webp': '.webp',
   'image/gif': '.gif',
-  'image/svg+xml': '.svg',
   'image/avif': '.avif',
   'video/mp4': '.mp4',
   'video/webm': '.webm',

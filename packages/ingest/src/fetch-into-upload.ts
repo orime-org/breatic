@@ -21,7 +21,7 @@ import {
 import type { Env } from "@ingest/index.js";
 import { noted, noteFailure } from "@ingest/error-monitoring.js";
 import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
-import { SourceReadError, httpMetadataOf, writeStreamAsParts, type RecordedPart } from "@ingest/stored-object.js";
+import { SourceReadError, writeStreamAsParts, type RecordedPart } from "@ingest/stored-object.js";
 
 /** What pulling a link ended as: the multipart upload it wrote, or why it did not. */
 export type PullOutcome =
@@ -99,7 +99,7 @@ export async function pullIntoUpload(env: Env, ticket: UploadTicketPayload, sour
   }
 
   const created = await env.BUCKET.createMultipartUpload(storageKey, {
-    httpMetadata: httpMetadataOf(storedType),
+    httpMetadata: { contentType: storedType },
   }).catch(noted("ingest_source_open_failed", { storageKey }));
   if (created === null) return pullFailed("store_failed", "Could not store the source", 502, false);
 

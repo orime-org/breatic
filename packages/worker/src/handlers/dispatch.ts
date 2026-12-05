@@ -1537,7 +1537,7 @@ async function recordReturned(taskId: string, runDone: RunDone): Promise<void> {
  * @returns The outputs to store.
  */
 function outputsToStore(runEnd: RunContext, taskType: string, deadlineAt: number, waiter: CompletionWaiter, runDone: RunDone): Omit<Parameters<typeof storeOutputsAtIngest>[0], "grants" | "recordGrants"> {
-  const outputType = declaredOutputType(runEnd.model, runEnd.toolId, runEnd.params);
+  const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
   return {
     taskId: runEnd.taskId,
     projectId: runEnd.projectId,
@@ -2904,27 +2904,15 @@ const OUTPUT_CONTENT_TYPES: Record<string, string> = {
 };
 
 /**
- * The output formats a run can ask for whose bytes ingest stores only under the type named on the grant, since neither is
- * uploadable (inner#2082). An uploadable format is stored as its bytes read whatever the grant names.
- */
-const ASKED_FORMAT_TYPES: Readonly<Record<string, string>> = { gif: "image/gif", svg: "image/svg+xml" };
-
-/** The extension of each type a run declares that is not uploadable, so outside `extensionOfMediaType`. */
-const DECLARED_EXTENSIONS: Readonly<Record<string, string>> = { "image/gif": ".gif", "image/svg+xml": ".svg" };
-
-/**
  * The type a run's model declares it returns, which its result is stored as
  * (inner#1305). A mini-tool's job carries no model, so a model tool's is
  * the one the registry pins it to.
  * @param model - The job's model.
  * @param toolId - The job's mini-tool, when it runs one.
- * @param params - The run's params, whose GIF or SVG `output_format` names the type first.
  * @returns The declared type, or undefined when the model declares none or
  *   the run has no model.
  */
-export function declaredOutputType(model: string | undefined, toolId: string | undefined, params: Record<string, unknown> = {}): string | undefined {
-  const asked = typeof params.output_format === "string" ? ASKED_FORMAT_TYPES[params.output_format] : undefined;
-  if (asked !== undefined) return asked;
+export function declaredOutputType(model: string | undefined, toolId: string | undefined): string | undefined {
   const spec = toolId === undefined ? undefined : miniToolById(toolId);
   const runModel = model ?? (spec === undefined ? undefined : modelOf(spec));
   return runModel === undefined ? undefined : catalogEntryOf(modelCatalog.getModelCatalog(), runModel)?.output_type;
@@ -2942,7 +2930,7 @@ export function declaredOutputType(model: string | undefined, toolId: string | u
 export function outputKindOf(taskType: string, outputType: string | undefined, contentType?: string): AigcOutputKind {
   return {
     taskType,
-    ext: (outputType === undefined ? undefined : extensionOfMediaType(outputType) ?? DECLARED_EXTENSIONS[outputType]) ?? OUTPUT_EXTENSIONS[taskType] ?? ".bin",
+    ext: (outputType === undefined ? undefined : extensionOfMediaType(outputType)) ?? OUTPUT_EXTENSIONS[taskType] ?? ".bin",
     contentType: contentType ?? outputType ?? OUTPUT_CONTENT_TYPES[taskType] ?? "application/octet-stream",
   };
 }

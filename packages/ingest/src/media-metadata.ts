@@ -145,7 +145,7 @@ export function realVideoStream(report: ProbeReport): ProbeStream | undefined {
 /**
  * Whether a stored picture gets a preview cut from it.
  *
- * Only a still frame does. A GIF probes as `gif`, an APNG as `apng`, and an animated WebP
+ * Only a still frame does. An APNG probes as `apng` and an animated WebP
  * probes 0x0, since the container's ffprobe cannot decode one; vips would cut
  * the first frame of either and show an animation as a still.
  * @param report - What the container answered.
@@ -157,9 +157,7 @@ export function hasPreviewableFrame(report: ProbeReport): boolean {
     media !== undefined &&
     media.width != null &&
     media.width > 0 &&
-    media.codecName !== "apng" &&
-    // A GIF of ours animates wherever it is shown, so it keeps no still preview (inner#2082).
-    media.codecName !== "gif"
+    media.codecName !== "apng"
   );
 }
 
