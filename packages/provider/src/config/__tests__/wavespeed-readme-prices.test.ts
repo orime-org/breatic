@@ -262,6 +262,20 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "inworld/realtime-tts-2": [{ input: { text: text(1000) }, usd: 0.05 }],
   // inner#2037: Kling 4.0's list prices, from WaveSpeed's /model/price for the same runs, with clips uploaded to
   // WaveSpeed (2026-11-30 and 2026-12-01). Reference video seconds round up to a whole second: 7.42 s and 7.29 s bill 8.
+  // inner#2082: Kling 4.0 Flash, 720p only, per output second; any reference video moves it to the higher rate.
+  "kwaivgi/kling-v4.0-flash/text-to-video": [
+    { input: { duration: 5 }, usd: 0.47 },
+    { input: { duration: 3 }, usd: 0.282 },
+  ],
+  "kwaivgi/kling-v4.0-flash/image-to-video": [{ input: { duration: 5 }, usd: 0.47 }],
+  "kwaivgi/kling-v4.0-flash/reference-to-video": [
+    { input: { duration: 3 }, usd: 0.282 },
+    { input: { duration: 5, videos: [] }, usd: 0.47 },
+    { input: { duration: 20, images: urls(2) }, usd: 1.88 },
+    { input: { duration: 3, videos: urls(1) }, usd: 0.378 },
+    { input: { duration: 5, videos: urls(1) }, usd: 0.63 },
+    { input: { duration: 20, videos: urls(5) }, usd: 2.52 },
+  ],
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
     { input: { resolution: "720p", duration: 10 }, usd: 1.57 },
@@ -400,6 +414,17 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { target_resolution: "4k", video: "v" }, durations: { video: [5] }, usd: 0.3 },
   ],
   "wavespeed-ai/wan-2.2/animate-2": [{ input: { resolution: "720p", video: "v" }, durations: { video: [10] }, usd: 0.8 }],
+  // inner#2082: MAGI-2 bills the selected seconds; audio and references add nothing.
+  "sand-ai/magi-2/text-to-video": [
+    { input: { duration: 5 }, usd: 0.4 },
+    { input: { duration: 10 }, usd: 0.8 },
+    { input: { duration: 30, generate_audio: false }, usd: 2.4 },
+  ],
+  "sand-ai/magi-2/image-to-video": [{ input: { duration: 5 }, usd: 0.4 }, { input: { duration: 30 }, usd: 2.4 }],
+  "sand-ai/magi-2/reference-to-video": [
+    { input: { duration: 5, images: urls(3) }, usd: 0.4 },
+    { input: { duration: 10, videos: urls(2), audios: urls(1) }, durations: { videos: [10, 10], audios: [5] }, usd: 0.8 },
+  ],
   "x-ai/grok-imagine-image-v2.0/text-to-image": [{ input: {}, usd: 0.08 }, { input: { resolution: "1k" }, usd: 0.06 }],
   // inner#1691: Tripo H3.1's price table, a geometry-only base plus texture by quality and add-ons.
   "tripo3d/h3.1/text-to-3d": [

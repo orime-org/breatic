@@ -67,6 +67,14 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background", "output_format", "frame_count", "frame_duration_ms"],
   "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background", "output_format", "frame_count", "frame_duration_ms"],
   "gpt-image-2.6-flare-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background", "output_format", "frame_count", "frame_duration_ms"],
+  // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082); their bodies are checked in `kling-v4.0-flash.test.ts`
+  // and `magi-2.test.ts`.
+  "kling-v4.0-flash-text-to-video": ["aspect_ratio", "duration"],
+  "kling-v4.0-flash-image-to-video": ["aspect_ratio", "duration", "image"],
+  "kling-v4.0-flash-reference-to-video": ["aspect_ratio", "duration", "keep_original_sound", "images", "videos"],
+  "magi-2-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
+  "magi-2-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
+  "magi-2-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
   // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
   "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],

@@ -129,6 +129,10 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
   kling: (
     <><path d='M6.3 3.2c-1.4-.8-3.1.2-3.1 1.8v14c0 1.6 1.7 2.6 3.1 1.8l12.1-7c1.4-.8 1.4-2.8 0-3.6Z' /></>
   ),
+  // An hourglass, for Sand AI's MAGI.
+  sandai: (
+    <><path d='M5 2.5h14v2h-1.3c0 3.3-1.9 5.6-4.2 7.5 2.3 1.9 4.2 4.2 4.2 7.5H19v2H5v-2h1.3c0-3.3 1.9-5.6 4.2-7.5C8.2 10.1 6.3 7.8 6.3 4.5H5Zm3.4 2c.2 2.4 1.6 4.2 3.6 5.8 2-1.6 3.4-3.4 3.6-5.8Z' /><path d='M8.6 19.5h6.8c-.4-1.8-1.7-3.2-3.4-4.5-1.7 1.3-3 2.7-3.4 4.5Z' /></>
+  ),
   // An open triangle, evoking Black Forest Labs.
   flux: (
     <><path fillRule='evenodd' d='M12 3 22 20.5H2Zm0 5.4-5.3 9.2h10.6Z' /></>
