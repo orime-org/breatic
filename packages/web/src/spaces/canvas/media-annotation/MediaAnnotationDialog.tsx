@@ -566,8 +566,9 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
       const time = item.anchor.time;
       if (time === null || duration <= 0) return [];
       const share = `${(time.start / duration) * 100}%`;
-      // A 6px mark centred at either end of the strip stays inside it, which clips what overflows.
-      const left = `clamp(3px, ${share}, calc(100% - 3px))`;
+      // A 6px mark centred at either end of the strip, with its 1px selected outline, clears the strip's rounded inner
+      // corner, which clips what overflows.
+      const left = `clamp(5px, ${share}, calc(100% - 5px))`;
       const point = time.start === time.end;
       const shape = cn(
         'pointer-events-none absolute inset-y-0 border-comment-outline',

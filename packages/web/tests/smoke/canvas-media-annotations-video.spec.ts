@@ -202,7 +202,12 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     expect((await mark.boundingBox())!.y - 1).toBeGreaterThanOrEqual(trackBox.y + 1);
     const logo = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'logo is late' });
     const logoId = (await logo.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
-    expect((await track.getByTestId(`media-annotation-mark-${logoId}`).locator('span').boundingBox())!.x).toBeGreaterThanOrEqual(trackBox.x);
+    const logoTab = track.getByTestId(`media-annotation-mark-${logoId}`);
+    expect((await logoTab.locator('span').boundingBox())!.x).toBeGreaterThanOrEqual(trackBox.x);
+    // Selected at the strip's left end, its outline's left line still lies inside the strip's 1px border.
+    await logoTab.click();
+    await expect(logoTab.locator('span')).toHaveCSS('outline-style', 'solid');
+    expect((await logoTab.locator('span').boundingBox())!.x - 1).toBeGreaterThanOrEqual(trackBox.x + 1);
     await write.click();
 
     // An arrow on the range slider moves only the range.
