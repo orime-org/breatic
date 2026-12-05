@@ -71,6 +71,9 @@ import { failureLines, type LogLine } from "@domain/log-line.js";
 /** The line for node counts that did not reach the canvas. */
 const COUNTS_NOT_PUBLISHED = "node_task_counts_publish_failed";
 
+/** The line for a request's run that could not be ended in full (its hold, its task or its rows). */
+const RUN_NOT_SETTLED = "canvas_task_run_settle_failed";
+
 /** What admitting a run step came to. */
 export type AdmissionOutcome =
   /** Its credits are held and its job is queued. */
@@ -323,7 +326,7 @@ export async function admitGenerationRequest(input: {
   try {
     const full = await storageRefusal(projectId);
     if (full !== null) {
-      failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await settleUnqueuedRun(taskId, "internal", async () => [])));
+      failures.push(...failureLines(RUN_NOT_SETTLED, await settleUnqueuedRun(taskId, "internal", async () => [])));
       return { outcome: "refused", refusal: full, failures };
     }
     const task = await admitGeneration(
@@ -346,7 +349,7 @@ export async function admitGenerationRequest(input: {
     return { outcome: "admitted", taskId: task.id, failures };
   } catch (err) {
     // The hold, the task row and any node row opened end here together (inner#1968, design 3.10 L5).
-    failures.push(...failureLines(COUNTS_NOT_PUBLISHED, await settleUnqueuedRun(taskId, "internal", () => failOpenedRows(projectId, spaceId, rows, "internal"))));
+    failures.push(...failureLines(RUN_NOT_SETTLED, await settleUnqueuedRun(taskId, "internal", () => failOpenedRows(projectId, spaceId, rows, "internal"))));
     return { outcome: "failed", error: err, failures };
   }
 }

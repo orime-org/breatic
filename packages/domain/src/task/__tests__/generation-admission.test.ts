@@ -310,6 +310,14 @@ describe("admitting a generation request", () => {
       expect(h.open).not.toHaveBeenCalled();
     });
 
+    it("names a hold that could not be released, as the run's own settle failing, not as node counts", async () => {
+      const stuck = new Error("db down");
+      h.queueAdd.mockRejectedValueOnce(new Error("redis down"));
+      h.releaseHold.mockRejectedValueOnce(stuck);
+      const admitted = await admit();
+      expect(admitted.failures).toContainEqual({ level: "error", event: "canvas_task_run_settle_failed", fields: { err: stuck } });
+    });
+
     it("keeps the hold of a queued run whose job id cannot be recorded, and hands the failure back under its own name", async () => {
       const lost = new Error("db down");
       h.setJobId.mockRejectedValueOnce(lost);
