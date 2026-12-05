@@ -213,7 +213,7 @@ describe("POST /mini-tools", () => {
 
   // inner#2082: the way the user picked runs its own model, and the task keeps the pick so the worker reads its results.
   it("runs the separate tool on the model of the split the user picked, keeping the pick on the task", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(null as never);
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(null);
     const res = await post({
       tool: "audio.separate",
       node_ids: [NODE_A, NODE_B, "55555555-5555-4555-8555-555555555555"],
