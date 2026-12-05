@@ -178,3 +178,20 @@ describe('actual Canvas planned split callback wire', () => {
     expect(miniToolAnalysesApi.start).not.toHaveBeenCalled();
   });
 });
+
+// Annotations open over a playing node: its presented video stops, wherever its element lives (a transparent one
+// keeps it outside the node).
+describe('Annotate on a video node', () => {
+  it('pauses the node\'s own presented video', () => {
+    const pause = vi.fn();
+    const facts = presentation(GRID);
+    vi.mocked(useCanvasVideoBindings).mockReturnValue({ ...facts, bindingOf: (id) => (id === SOURCE ? { ...facts.bindings.get(SOURCE)!.binding!, pause } : null) });
+    act(() => canvasSessions.of(SPACE).getState().closeActivePanel());
+    mount();
+    const node = document.querySelector(`.react-flow__node[data-id="${SOURCE}"]`);
+    if (node === null) throw new Error('Video node was not rendered');
+    fireEvent.contextMenu(node);
+    fireEvent.click(screen.getByTestId('node-menu-annotate'));
+    expect(pause).toHaveBeenCalledOnce();
+  });
+});
