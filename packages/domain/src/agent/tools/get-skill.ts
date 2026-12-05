@@ -38,8 +38,9 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
       "Read a skill: the way a kind of work is done here. A flow gives a whole piece's recommended stages, the templates " +
       "each stage uses and where the user confirms before the next; a method gives the craft of one kind of step. Read the " +
       "one that fits before planning that work, and a reference it names when a stage calls for it. Before a flow's " +
-      "first stage is proposed, its route is laid out whole: each stage's template picked for what the user has and " +
-      "wants, and read with get_generation_template. An earlier stage then plans to what the later templates take (their " +
+      "first stage is proposed, its route is laid out whole: the stages the user asks for and the earlier stages they are " +
+      "built on, no others, each with its template picked for what the user has and wants and read with " +
+      "get_generation_template. An earlier stage then plans to what the later templates take (their " +
       "inputs, their parts and lengths) and does not make what they draw themselves, and what they need from the user is " +
       "known from the start. A stage made with a template is proposed from it (propose_canvas_action's template), and " +
       "what the user confirmed goes in as its input or into its pool. A skill's stages are a recommendation: the " +
