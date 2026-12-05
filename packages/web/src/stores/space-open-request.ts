@@ -79,7 +79,8 @@ export function transitionSpaceOpenRequest(state: SpaceOpenRequestState, event: 
     case 'requesting':
       if (event.type === 'target_exists') return { state: { status: 'opened', request: state.request, spaceId: event.spaceId }, effects: [{ type: 'open_tab', spaceId: event.spaceId }] };
       if (event.type === 'target_missing') return { state: { status: 'creating', request: state.request, next: null }, effects: [{ type: 'create', spaceType: state.request.type, name: MADE_NAME[state.request.type] }] };
-      if (event.type === 'target_gone') return { state: NONE, effects: [{ type: 'toast_source_space_gone' }] };
+      // The sentence names a Motion's source; a canvas pick's card says itself that the group could not land.
+      if (event.type === 'target_gone') return { state: NONE, effects: state.request.type === 'web_animation' ? [{ type: 'toast_source_space_gone' }] : [] };
       return stay;
     case 'creating':
       if (event.type === 'create_failed') return { state: NONE, effects: [] };

@@ -52,6 +52,10 @@ describe('transitionSpaceOpenRequest — requesting', () => {
     expect(transitionSpaceOpenRequest(REQUESTING, { type: 'target_missing' })).toEqual({ state: CREATING, effects: [{ type: 'create', spaceType: 'web_animation', name: 'Motion' }] });
   });
 
+  it('drops a canvas request whose canvas was deleted without the Motion sentence; the card says it could not place', () => {
+    expect(transitionSpaceOpenRequest({ status: 'requesting', request: { type: 'canvas', spaceId: S } }, { type: 'target_gone' })).toEqual({ state: NONE, effects: [] });
+  });
+
   it('drops a request whose named Space was deleted or is another type, and says so', () => {
     expect(transitionSpaceOpenRequest({ status: 'requesting', request: named }, { type: 'target_gone' })).toEqual({ state: NONE, effects: [{ type: 'toast_source_space_gone' }] });
   });
