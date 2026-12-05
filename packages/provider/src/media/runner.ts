@@ -578,10 +578,11 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param step - The step.
    * @param outputs - The prediction's outputs.
    * @param prediction - The prediction id, when there is one.
+   * @param labels - What the upstream named each output, in output order, when it names them.
    * @returns The output.
    * @throws {Error} When the outputs lack what the step makes.
    */
-  const outputOf = (ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined, labels?: string[]): StepOutput => {
+  const outputOf =(ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined, labels?: string[]): StepOutput => {
     const billedAs = prediction === undefined ? {} : { prediction };
     if (step.kind === "generate") {
       // A WaveSpeed answer of objects names the file at the binding's output_field in each output.
