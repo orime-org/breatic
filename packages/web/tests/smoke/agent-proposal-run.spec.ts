@@ -240,8 +240,8 @@ test('counts a double click on a canvas row as one press, for Place and for Run'
 });
 
 test('keeps a long Run total and both buttons inside the card at the narrowest Agent column', async () => {
-  // A total that may cost more and runs to four digits is the longest the card writes (inner#2193).
-  const card = await proposalCard(page, { ...CHAIN, prices: [{ index: 0, estimate: { credits: 1234, bound: 'at_least' } }, { index: 1 }] });
+  // A four-digit total that also names the runs it leaves out is the longest the card writes (inner#2193).
+  const card = await proposalCard(page, { ...CHAIN, prices: [{ index: 0, estimate: { credits: 1234, bound: 'at_most' } }, { index: 1 }] });
   await expect(card.getByTestId('proposal-total')).toBeVisible();
   expect(await page.getByTestId('agent-column').boundingBox().then((b) => b?.width)).toBeCloseTo(320, 0);
   const inside = await card.evaluate((el) => {
