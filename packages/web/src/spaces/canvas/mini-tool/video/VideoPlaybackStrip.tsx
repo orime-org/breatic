@@ -5,6 +5,7 @@ import * as React from 'react';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
 import { useTranslation } from '@web/i18n/use-translation';
+import { cn } from '@web/lib/utils';
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 
 /** The source player's live clock, which the playback views (the strip, the cut button, the tracked box) read every animation frame while the source plays. */
@@ -206,7 +207,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
         <span data-testid='video-playback-after' className='pointer-events-none absolute inset-y-0 right-0 bg-background/70' style={{ width: percent(duration - range.end, duration) }} />
         <span data-testid='video-playback-range' className='pointer-events-none absolute inset-y-0 border border-status-selected' style={{ left: percent(range.start, duration), width: percent(range.end - range.start, duration) }} />
       </>}
-      {presentedTime === null ? null : <span data-testid='video-playback-head' className='pointer-events-none absolute inset-y-0 border-l border-primary' style={{ left: percent(presentedTime, duration) }}><span className='absolute -left-1 top-0 size-2 bg-primary' /></span>}
+      {/* The track clips at its padding edge, so at the very end the 1px line steps just inside it. */}
+      {presentedTime === null ? null : <span data-testid='video-playback-head' className={cn('pointer-events-none absolute inset-y-0 border-l border-primary', presentedTime >= duration && '-translate-x-px')} style={{ left: percent(presentedTime, duration) }}><span className='absolute -left-1 top-0 size-2 bg-primary' /></span>}
       {children}
     </div>
     {range === undefined || onRangeChange === undefined ? null : <Slider aria-label={rangeLabel} value={[range.start, range.end]} min={0} max={duration} step={props.rangeStep ?? 0.01} minStepsBetweenThumbs={1} disabled={props.disabled}

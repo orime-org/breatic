@@ -24,3 +24,13 @@ describe('PlaybackStrip marks', () => {
     expect(screen.queryByTestId('video-playback-marks')).toBeNull();
   });
 });
+
+// The track clips at its padding edge, where a 1px line placed at 100% would fall outside.
+describe('PlaybackStrip head', () => {
+  it('keeps its line inside the track at the end, and in place before it', () => {
+    const view = render(<PlaybackStrip background={null} duration={10} presentedTime={10} />);
+    expect(screen.getByTestId('video-playback-head')).toHaveClass('-translate-x-px');
+    view.rerender(<PlaybackStrip background={null} duration={10} presentedTime={9} />);
+    expect(screen.getByTestId('video-playback-head')).not.toHaveClass('-translate-x-px');
+  });
+});
