@@ -269,6 +269,8 @@ test('plays a sound whose node has no duration, and steps it on while it plays',
   await page.getByTestId('volume').getByRole('slider').focus();
   await page.keyboard.press('Home');
   await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.volume)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('volume')).toBeHidden();
 });
 
 test('fits a tall picture whose node has no stored size, and lays pins over the picture itself', async () => {

@@ -160,6 +160,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await page.keyboard.press('Home');
     await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.volume)).toBe(0);
     await page.keyboard.press('Escape');
+    await expect(page.getByTestId('volume')).toBeHidden();
 
     // A time taken from the playhead follows it while the draft is written.
     const taken = await chip.textContent();
