@@ -31,4 +31,15 @@ describe('revealWithin', () => {
     revealWithin(viewport, boxed(120, 280));
     expect(scrollTo).not.toHaveBeenCalled();
   });
+
+  it('brings the top of an item taller than the scroller into view, as scrollIntoView with block nearest does', () => {
+    const viewport = boxed(100, 300);
+    viewport.scrollTop = 50;
+    const scrollTo = vi.fn();
+    viewport.scrollTo = scrollTo as unknown as HTMLElement['scrollTo'];
+    revealWithin(viewport, boxed(150, 600));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 100, behavior: 'smooth' });
+    revealWithin(viewport, boxed(80, 600));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 30, behavior: 'smooth' });
+  });
 });
