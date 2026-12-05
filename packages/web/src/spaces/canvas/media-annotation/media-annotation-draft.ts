@@ -51,7 +51,9 @@ export type MediaAnnotationDraftEffect =
   | { type: 'pause' }
   | { type: 'confirm_discard' }
   | { type: 'write'; anchor: MediaAnnotationAnchor; text: string }
-  | { type: 'toast_failed'; reason: string };
+  | { type: 'toast_failed'; reason: string }
+  /** Let go of the selected annotation (DD §7.2). */
+  | { type: 'deselect' };
 
 /** A transition's outcome. */
 export interface MediaAnnotationDraftTransition {
@@ -124,6 +126,9 @@ function anchorAfter(
   }
 }
 
+/** The events by which the user adds to a new annotation. */
+const AUTHORING: ReadonlySet<MediaAnnotationDraftEvent['type']> = new Set(['start', 'set_range', 'click_frame', 'draw', 'type']);
+
 /**
  * The draft after one event.
  * @param state - The draft now.
@@ -132,6 +137,19 @@ function anchorAfter(
  * @throws {never} Never.
  */
 export function transitionMediaAnnotationDraft(state: MediaAnnotationDraftState, event: MediaAnnotationDraftEvent): MediaAnnotationDraftTransition {
+  const next = advance(state, event);
+  // Writing a new annotation lets go of the selected one (DD §7.2), also when an empty draft was already open.
+  return next.state.status === 'writing' && AUTHORING.has(event.type) ? { ...next, effects: [...next.effects, { type: 'deselect' }] } : next;
+}
+
+/**
+ * The draft after one event, before the selection is considered.
+ * @param state - The draft now.
+ * @param event - What happened.
+ * @returns The draft after it and what the dialog does next.
+ * @throws {never} Never.
+ */
+function advance(state: MediaAnnotationDraftState, event: MediaAnnotationDraftEvent): MediaAnnotationDraftTransition {
   const stay: MediaAnnotationDraftTransition = { state, effects: [] };
   switch (state.status) {
     case 'idle':

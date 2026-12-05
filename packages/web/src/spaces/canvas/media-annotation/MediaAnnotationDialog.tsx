@@ -236,13 +236,12 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const closeAfterDiscard = React.useRef(false);
   const write = React.useCallback((event: MediaAnnotationDraftEvent): void => {
     const { state, effects } = transitionMediaAnnotationDraft(draftRef.current, event);
-    // Writing a new annotation lets go of the selection (DD §7.2).
-    if (draftRef.current.status === 'idle' && state.status === 'writing') setPickedId(null);
     draftRef.current = state;
     setDraft(state);
     if (state.status === 'idle' && event.type !== 'written') drawing.getState().resetMark();
     for (const effect of effects) {
       if (effect.type === 'pause') transportRef.current.pause();
+      if (effect.type === 'deselect') setPickedId(null);
       if (effect.type === 'confirm_discard') {
         closeAfterDiscard.current = false;
         setDiscardAsked(true);

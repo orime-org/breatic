@@ -50,7 +50,7 @@ const step = (state: MediaAnnotationDraftState, event: MediaAnnotationDraftEvent
 
 describe('transitionMediaAnnotationDraft: idle', () => {
   it('starts at the playhead and pauses', () => {
-    expect(step(IDLE, start)).toEqual({ state: writing(''), effects: [{ type: 'pause' }] });
+    expect(step(IDLE, start)).toEqual({ state: writing(''), effects: [{ type: 'pause' }, { type: 'deselect' }] });
   });
 
   it('starts a whole-picture note on an image, which has no time', () => {
@@ -58,7 +58,7 @@ describe('transitionMediaAnnotationDraft: idle', () => {
   });
 
   it('starts with a range dragged on the timeline', () => {
-    expect(step(IDLE, range)).toEqual({ state: writing('', { time: { start: 12, end: 16.5 } }, false), effects: [{ type: 'pause' }] });
+    expect(step(IDLE, range)).toEqual({ state: writing('', { time: { start: 12, end: 16.5 } }, false), effects: [{ type: 'pause' }, { type: 'deselect' }] });
   });
 
   it('orders a range dragged backwards', () => {
@@ -66,15 +66,15 @@ describe('transitionMediaAnnotationDraft: idle', () => {
   });
 
   it('starts with a pin on the frame under the playhead', () => {
-    expect(step(IDLE, click)).toEqual({ state: writing('', { frame: 3.2, pin: { x: 0.5, y: 0.25 } }), effects: [{ type: 'pause' }] });
+    expect(step(IDLE, click)).toEqual({ state: writing('', { frame: 3.2, pin: { x: 0.5, y: 0.25 } }), effects: [{ type: 'pause' }, { type: 'deselect' }] });
   });
 
   it('starts with a drawing on the frame under the playhead', () => {
-    expect(step(IDLE, draw)).toEqual({ state: writing('', { frame: 3.2, marks: [RECT] }), effects: [{ type: 'pause' }] });
+    expect(step(IDLE, draw)).toEqual({ state: writing('', { frame: 3.2, marks: [RECT] }), effects: [{ type: 'pause' }, { type: 'deselect' }] });
   });
 
   it('starts at the playhead when the user types into an empty box', () => {
-    expect(step(IDLE, { type: 'type', media: MEDIA, time: 3.2, text: 'x' })).toEqual({ state: writing('x'), effects: [{ type: 'pause' }] });
+    expect(step(IDLE, { type: 'type', media: MEDIA, time: 3.2, text: 'x' })).toEqual({ state: writing('x'), effects: [{ type: 'pause' }, { type: 'deselect' }] });
   });
 
   it.each([
@@ -93,7 +93,7 @@ describe('transitionMediaAnnotationDraft: idle', () => {
 
 describe('transitionMediaAnnotationDraft: writing', () => {
   it('keeps its anchor when started again', () => {
-    expect(step(writing('a', { time: { start: 1, end: 1 } }), start)).toEqual({ state: writing('a', { time: { start: 1, end: 1 } }), effects: [] });
+    expect(step(writing('a', { time: { start: 1, end: 1 } }), start)).toEqual({ state: writing('a', { time: { start: 1, end: 1 } }), effects: [{ type: 'deselect' }] });
   });
 
   it('changes the range, keeping a pin and its frame', () => {
@@ -210,4 +210,30 @@ describe('transitionMediaAnnotationDraft: sending', () => {
       expect(step(SENDING, event)).toEqual({ state: SENDING, effects: [] });
     },
   );
+});
+
+describe('transitionMediaAnnotationDraft: the selected annotation', () => {
+  const type: MediaAnnotationDraftEvent = { type: 'type', media: MEDIA, time: 3.2, text: 'x' };
+  const lettingGo = (state: MediaAnnotationDraftState, event: MediaAnnotationDraftEvent): boolean =>
+    step(state, event).effects.some((effect) => effect.type === 'deselect');
+
+  // DD §7.2: writing a new annotation lets go of the selected one, also when an empty draft was already open.
+  it.each([start, range, click, draw, type])('lets go of it when the user adds to a new annotation ($type)', (event) => {
+    for (const state of [IDLE, writing(''), writing('a')]) expect(lettingGo(state, event)).toBe(true);
+  });
+
+  it.each([
+    { type: 'follow', time: 1, frame: 1 },
+    { type: 'clear_time' },
+    { type: 'restore_time', time: 1 },
+    send,
+    { type: 'cancel', confirmed: false },
+    { type: 'drop' },
+  ] as MediaAnnotationDraftEvent[])('keeps it on $type', (event) => {
+    for (const state of [IDLE, writing(''), writing('a'), SENDING]) expect(lettingGo(state, event)).toBe(false);
+  });
+
+  it('keeps it while a note is being sent', () => {
+    expect(lettingGo(SENDING, type)).toBe(false);
+  });
 });
