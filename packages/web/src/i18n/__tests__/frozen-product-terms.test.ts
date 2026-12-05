@@ -75,6 +75,25 @@ const FROZEN_TERMS: ReadonlyArray<readonly [string, string]> = [
  * decisions and its role hints and per-kind request lines lost their reader.
  */
 const REMOVED_DEAD_KEYS: readonly string[] = [
+  // The conversation history sheet and the header's history and new buttons,
+  // replaced by the Agent icon rail (inner#2250), with the relative times only
+  // the sheet's rows showed.
+  'chat.history.title',
+  'chat.history.description',
+  'chat.history.empty',
+  'chat.history.loading',
+  'chat.history.loadingMore',
+  'chat.conversation.untitled',
+  'chat.conversation.rename',
+  'chat.conversation.delete',
+  'chat.conversation.renamePlaceholder',
+  'chat.conversation.deleteTitle',
+  'chat.conversation.rowActions',
+  'chrome.tooltip.openHistory',
+  'chrome.tooltip.newConversation',
+  'chat.relative.yesterday',
+  'chat.relative.weeksAgo',
+  'chat.relative.monthsAgo',
   // Finishing an upload answers 202 and its ending reaches the page through
   // the upload status query, which names the reason (inner#1367).
   'server.error.upload_empty',
@@ -86,6 +105,22 @@ const REMOVED_DEAD_KEYS: readonly string[] = [
   // No model the catalog carries has a vocal-free switch any more (#2156).
   'canvas.generatePanel.musicInstrumentalOnly',
   'canvas.generatePanel.musicWithVocals',
+  // inner#2142 design 17: the extraction rule, the rail's hover hints, the
+  // shot list command and the whole-document menu are gone; saving a
+  // snapshot moved to the snapshot panel's own keys.
+  'spaces.document.extract.rule',
+  'spaces.document.extract.ruleText',
+  'spaces.document.extract.skipped',
+  'spaces.document.extract.skippedItem',
+  'spaces.document.rail.extractHint',
+  'spaces.document.rail.stylesHint',
+  'spaces.document.commands.ai_storyboard',
+  'spaces.document.docMenu.label',
+  'spaces.document.docMenu.restoreSnapshot',
+  'spaces.document.docMenu.comments',
+  'spaces.document.docMenu.commentsUnresolved',
+  'spaces.document.docMenu.commentsNone',
+  'spaces.document.docMenu.saveSnapshot',
   // Google now renders and localizes its official button; the placeholder is gone.
   'auth.login.continueWithGoogle',
   'auth.login.googleSoon',
@@ -255,7 +290,7 @@ describe('frozen product terms (#1336)', () => {
     ['spaces.document.refusedNotice', 'Document', DOCUMENT_FORMS],
     ['spaces.document.comment.empty', 'Document', DOCUMENT_FORMS],
     ['spaces.document.schemaOutdated.headline', 'Document', DOCUMENT_FORMS],
-    ['spaces.document.docMenu.label', 'Document', DOCUMENT_FORMS],
+    ['spaces.document.extract.noOtherDocument', 'Document', DOCUMENT_FORMS],
     ['membership.quota.concurrentEditors', 'Document', DOCUMENT_FORMS],
     ['membership.card.connections', 'Document', DOCUMENT_FORMS],
     ['spaces.kind.webAnimation', 'Motion', MOTION_FORMS],

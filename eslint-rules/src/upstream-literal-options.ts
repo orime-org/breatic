@@ -10,13 +10,10 @@ interface UpstreamDecl {
   key_env: string;
 }
 
-/** Sites an upstream is reached at besides its API's own host. */
-const OTHER_HOSTS = ["fal.ai"];
-
 /**
  * What `breatic/no-upstream-literal` guards, read from provider's upstream file so a new upstream is guarded without
- * touching the rule: each upstream's name and key variable, and the host of its API without an `api.` or `queue.`
- * label, so another endpoint of the same vendor is caught too.
+ * touching the rule: each upstream's name and key variable, and the host of its API without an `api.` label, so
+ * another endpoint of the same vendor is caught too.
  * @param root The repository root.
  * @returns The rule's options.
  */
@@ -26,7 +23,7 @@ export function upstreamLiteralOptions(root: string): { hosts: string[]; names: 
   };
   const decls = Object.entries(upstreams);
   return {
-    hosts: [...new Set([...decls.map(([, d]) => new URL(d.base_url).hostname.replace(/^(api|queue)\./, "")), ...OTHER_HOSTS])],
+    hosts: [...new Set(decls.map(([, d]) => new URL(d.base_url).hostname.replace(/^api\./, "")))],
     names: [...new Set(decls.flatMap(([name, d]) => [name, d.key_env]))],
   };
 }

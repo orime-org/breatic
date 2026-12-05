@@ -103,6 +103,8 @@ interface Judged {
   params: Record<string, unknown>;
   /** The route it asked for. */
   asked: Route | undefined;
+  /** How many results it asks for (inner#2037); one when absent. */
+  outputCount: number | undefined;
 }
 
 /** What the gates let through: what the run runs with, on which keys, and what it holds. */
@@ -119,7 +121,7 @@ interface Admitted {
  * @throws {Error} When a read the gates need fails.
  */
 async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
-  const { userId, projectId, model, params, asked } = run;
+  const { userId, projectId, model, params, asked, outputCount } = run;
   const role = await projectAuthService.loadProjectRole(userId, projectId);
   if (role === null) return { reason: "no_access", error: new NotFoundError(t("server.error.not_found")) };
   if (ROLE_RANK[role] < ROLE_RANK.editor) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
@@ -143,7 +145,7 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   // A model no upstream here can serve, or a route through one it is not offered on.
   const entry = model === undefined ? undefined : catalogEntryOf(getModelCatalog(), model);
   // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
-  const keys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name, params);
+  const keys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name);
   const route = keys === null ? asked : runRoute(keys, asked);
   const onAccount = keys === null ? undefined : accountKeys(keys.media);
   if (entry !== undefined) {
@@ -163,7 +165,7 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
     };
   }
   // #1521: a run no upstream here takes (too long a text, too many lines) is refused naming the limit.
-  const estimateInput = { params, prompt: extractPromptText(params.prompt ?? params.text) };
+  const estimateInput = { params, prompt: extractPromptText(params.prompt ?? params.text), outputCount: outputCount ?? 1 };
   if (entry !== undefined) {
     const refused = await inputRefusalFor(entry.name, estimateInput, route, onAccount);
     if (refused !== null) {
@@ -178,14 +180,16 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   }
   let credits: number | null;
   try {
-    credits = await creditsToHold(keys, projectId, userId, () => estimateTaskCredits(model, estimateInput, route));
+    credits = await creditsToHold(keys, () => estimateTaskCredits(model, estimateInput, route));
   } catch (err) {
     const refusal = holdRefusal(err);
     if (refusal === null) throw err;
     return refusal;
   }
   // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
-  return { runParams: route === undefined ? params : { ...params, route }, keys, credits };
+  // The count rides to the worker, which sends one request per result (inner#2037).
+  const counted = outputCount === undefined ? params : { ...params, output_count: outputCount };
+  return { runParams: route === undefined ? counted : { ...counted, route }, keys, credits };
 }
 
 /**
@@ -309,7 +313,7 @@ export async function admitGenerationRequest(input: {
   const projectId = request.project_id;
   const spaceId = request.space_id;
   const failures: LogLine[] = [];
-  const judged = await judge({ userId, projectId, model: request.model, params: request.params, asked: request.route });
+  const judged = await judge({ userId, projectId, model: request.model, params: request.params, asked: request.route, outputCount: request.output_count });
   if (isRefusal(judged)) return { outcome: "refused", refusal: judged, failures };
   const taskId = randomUUID();
   const refused = await withActorAdmission(userId, async () => (judged.credits === null ? null : hold({ projectId, userId, taskId, credits: judged.credits })), input.accessVersion);
@@ -412,12 +416,12 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   if (step === null || !admissible(step.task, step.waitsOn, released)) return { outcome: "nothing", failures: [] };
   const task = step.task;
   const projectId = task.projectId as string;
-  // The route and the press's consent ride in the params until admission settles them (`startRun`).
-  const { route: asked, analyticsConsent, ...params } = input.params ?? task.params;
+  // The route, the result count and the press's consent ride in the params until admission settles them (`startRun`).
+  const { route: asked, output_count: outputCount, analyticsConsent, ...params } = input.params ?? task.params;
   const consent = ConsentSnapshotSchema.safeParse(analyticsConsent);
   let judged: Admitted | AdmissionRefusal;
   try {
-    judged = await judge({ userId: task.userId, projectId, model: task.model ?? undefined, params, asked: asked as Route | undefined });
+    judged = await judge({ userId: task.userId, projectId, model: task.model ?? undefined, params, asked: asked as Route | undefined, outputCount: typeof outputCount === "number" ? outputCount : undefined });
   } catch (err) {
     judged = { reason: "internal", error: err instanceof Error ? err : new Error(String(err)), cause: err };
   }

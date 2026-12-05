@@ -22,7 +22,7 @@ import { useRunningTurns } from '@web/stores/running-turns';
 import { BEAT, replyEnds, replyOpens, settle, stubRunWire, type RunWire, storesWhatIsDrawn } from '@web/test-utils/chat-run-wire';
 
 /** What a sync answers when nothing holds the conversation. */
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 /** What a sync answers while a run holds it. */
 const RUNNING: ChatSyncAnswer = { ...IDLE, running: true };
@@ -67,7 +67,7 @@ beforeEach(() => {
     heartbeatIntervalMs: 1000,
     attachmentMaxChars: 200_000,
     attachmentMaxItems: 10,
-    currentSpaceMaxChars: 100_000,
+    spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200,
     spaceReadTimeoutMs: 20_000,
     runningPollIntervalMs: 5000,
@@ -623,8 +623,7 @@ describe('the history on screen when no run is read', () => {
     await chatLive.answerCard({
       projectId: 'p1',
       conversationId: 'c1',
-      toolCallId: 'ask-1',
-      card: { answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] } },
+      answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
       spaces: {},
     });
     await vi.advanceTimersByTimeAsync(3_100);

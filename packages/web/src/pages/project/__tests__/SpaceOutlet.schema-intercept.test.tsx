@@ -102,7 +102,7 @@ describe('服务器那份跟我不一样时', () => {
     renderOutlet(<SpaceOutlet projectId={PROJECT} spaceId='s1' type='document' />);
 
     expect(screen.getByTestId('document-schema-outdated')).toBeInTheDocument();
-    expect(screen.queryByTestId('doc-doc-menu-trigger')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('doc-rail-comments')).not.toBeInTheDocument();
     expect(screen.queryByTestId('document-editor-content')).not.toBeInTheDocument();
     // 外壳（`document-space`）留着是对的：面板就装在它里面，四个分支共用它。
   });

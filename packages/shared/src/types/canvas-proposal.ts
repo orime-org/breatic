@@ -406,6 +406,11 @@ const proposalNodeSchema = z.object({
    */
   takesPrompt: z.boolean().optional(),
   /**
+   * How many results the generation's run makes (inner#2037); the check takes
+   * only the counts the node's panel offers. One when absent.
+   */
+  outputCount: z.number().optional(),
+  /**
    * The file we host that a template's resource node lands holding: a path
    * under the hosted-resources address. Filled from the template, never by
    * the model.
@@ -594,13 +599,11 @@ export type ProposalAnswer =
       placed: true;
       /** Models the Studio's payer runs on their own key (inner#1953). */
       onPayerKey?: string[];
-      /** The generate nodes (by index) whose run describes its inputs on a language model on our keys, in credits. */
-      describedOnCredits?: number[];
       /**
-       * What running each generate node costs at the params it was sent with, by its index (inner#2193): the card
-       * shows their sum next to Run, and the model reads the same figures. A run on the payer's own key is left out,
-       * unless describing its inputs takes credits: that run, like one the catalog does not price, carries no estimate,
-       * so the total says at least.
+       * What running each generate node costs at the params it was sent with and for the results it asks for, by
+       * its index (inner#2193): the card shows their sum next to Run, and the model reads the same figures. A run on
+       * the payer's own key is left out; a run the catalog does not price carries no estimate, so the total says at
+       * least.
        */
       prices?: ProposalPrice[];
     })

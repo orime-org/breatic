@@ -60,7 +60,7 @@ describe("Conversation routes", () => {
       });
 
       const app = createApp();
-      const res = await app.request("/api/v1/chat/conversations", { headers: AUTH });
+      const res = await app.request("/api/v1/chat/conversations?project_id=33333333-3333-4333-8333-333333333333", { headers: AUTH });
 
       expect(res.status).toBe(200);
       const body = await res.json() as { data: { conversations: unknown[]; hasMore: boolean } };
@@ -70,7 +70,7 @@ describe("Conversation routes", () => {
       // is not the schema's to default, because the call that opens the panel
       // reads the same one and the two have to agree.
       expect(mocks.conversationService.list).toHaveBeenCalledWith(expect.any(String), {
-        projectId: undefined,
+        projectId: "33333333-3333-4333-8333-333333333333",
         limit: getAgentConfig().conversation_page_size,
         // 不给位置就是第一页。位置说的是「上一页停在哪一行」,不是「跳过几行」。
         after: undefined,

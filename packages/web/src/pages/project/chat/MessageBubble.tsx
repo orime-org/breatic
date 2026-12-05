@@ -11,7 +11,6 @@ import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCa
 import { ProposalCard } from '@web/pages/project/chat/ProposalCard';
 import { SceneGenerationProposalCard } from '@web/pages/project/chat/SceneGenerationProposalCard';
 import { QuestionnaireCard } from '@web/pages/project/chat/QuestionnaireCard';
-import { SpaceRequestCard } from '@web/pages/project/chat/SpaceRequestCard';
 import { ThinkingFold } from '@web/pages/project/chat/ThinkingFold';
 import { AssetRow } from '@web/pages/project/chat/AssetRow';
 import { AttachmentChip } from '@web/pages/project/chat/AttachmentChip';
@@ -19,12 +18,16 @@ import { ToolRunLine } from '@web/pages/project/chat/ToolRunLine';
 import { TurnActions } from '@web/pages/project/chat/TurnActions';
 import { UserWords } from '@web/pages/project/chat/UserWords';
 import { wordsWithLabels } from '@web/pages/project/chat/attachment-label';
-import { TurnEnding } from '@web/pages/project/chat/TurnEnding';
+import { ReadGaveUpLine, TurnEnding } from '@web/pages/project/chat/TurnEnding';
+import { spaceReadWatcher } from '@web/stores/space-read-watcher';
 import { WaitingDot } from '@web/components/WaitingDot';
 import type { ChatMessage } from '@web/pages/project/chat/types';
+import { pendingCall, REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
 interface MessageBubbleProps {
   message: ChatMessage;
+  /** The conversation the message is in, which a read of Spaces is known by. */
+  conversationId?: string;
   /**
    * Whether this turn stopped to fold its memory before answering.
    *
@@ -59,6 +62,7 @@ interface MessageBubbleProps {
  * it, several dozen bubbles at a time.
  * @param root0 - The component props.
  * @param root0.message - The chat message to render.
+ * @param root0.conversationId - The conversation the message is in.
  * @param root0.consolidating - Whether this turn stopped to fold memory.
  * @param root0.onThinkingOpen - Called as the thinking block opens.
  * @param root0.afterReply - A message taken in right under a part of the reply.
@@ -66,6 +70,7 @@ interface MessageBubbleProps {
  */
 export const MessageBubble = React.memo(function MessageBubble({
   message,
+  conversationId,
   consolidating,
   onThinkingOpen,
   afterReply,
@@ -75,11 +80,17 @@ export const MessageBubble = React.memo(function MessageBubble({
   // The newest call still running, which is the one the line names. Several
   // can run at once -- nothing disables parallel tool calls -- and one line
   // for the turn is what was settled; a stack of them is a log.
-  const runningCall = React.useMemo(
-    () => message.toolCalls?.filter((c) => c.status === 'pending').at(-1),
-    [message.toolCalls],
-  );
+  const runningCall = React.useMemo(() => pendingCall(message), [message]);
   const running = message.streaming === true;
+  // A read of Spaces waits with no turn running while the page reads by
+  // itself (inner#2258), and is drawn as the step it is, like a page read.
+  const reading = runningCall?.name === REQUEST_SPACE_TOOL;
+  // A read this page gave up on waits for the user's next message.
+  const gaveUp = React.useSyncExternalStore(
+    spaceReadWatcher.onGivenUp,
+    // A call the turn is still streaming has not been handed to the page yet.
+    () => reading && !running && conversationId !== undefined && spaceReadWatcher.hasGivenUp(conversationId, runningCall.id),
+  );
   // A turn drawn as several replies offers one copy, of all of it, at its end;
   // a reply the turn goes on after keeps only where its answer came from.
   const copied = isUser
@@ -193,8 +204,10 @@ export const MessageBubble = React.memo(function MessageBubble({
           {/* What the turn is doing, at the end of whatever it has said so far.
             It is gone the moment the turn ends and nothing about it is
             stored, so a reload shows the answer and no trace of how it was
-            assembled (A5). */}
-          {running && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
+            assembled (A5). A read of Spaces the turn paused at (inner#2258)
+            stays as its step until it is answered, or becomes the ending
+            line if this page gave up on it. */}
+          {gaveUp ? <ReadGaveUpLine /> : (running || reading) && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
           {/* What the turn found, before where it came from: these are the
             thing itself, and the sources are the account of it. */}
           {running || message.assets === undefined ? null : (
@@ -229,13 +242,6 @@ export const MessageBubble = React.memo(function MessageBubble({
             ? null
             : message.questionnaires.map((questionnaire) => (
               <QuestionnaireCard key={questionnaire.toolCallId} questionnaire={questionnaire} />
-            ))}
-          {/* The other card a turn stops at: the Agent asking to look at
-            Spaces (inner#1552), drawn by the same rule. */}
-          {message.spaceRequests === undefined
-            ? null
-            : message.spaceRequests.map((request) => (
-              <SpaceRequestCard key={request.toolCallId} request={request} />
             ))}
           {/* A proposal stored in a shape this build can no longer place is
             named where its card would be, so the user knows to ask again

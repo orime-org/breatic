@@ -2,18 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The provider-sync job (inner#2160 design 4.2): it sends the ticket its tasks job stored, mark first, recovering a
+ * The provider-sync job (inner#2160): it sends the ticket its tasks job stored, mark first, recovering a
  * send an earlier delivery cut; a done answer runs the vendor-returned step here, naming the tasks job as the waiter
  * of every output; anything else goes back as a serializable outcome.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as dispatchModule from "@worker/handlers/dispatch.js";
 
 const h = vi.hoisted(() => ({
   getByIdInternal: vi.fn(),
   produced: vi.fn(),
   endOnOutputMismatch: vi.fn(),
   handOverReturned: vi.fn(),
+  handOverCell: vi.fn(),
+  /** The task's upstream steps, as the step table holds them. */
+  steps: [] as { id: string; taskId: string; position: number; status: string; output: Record<string, unknown> }[],
 }));
 
 vi.mock("@breatic/core", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() }, getStreamRedis: () => "stream-redis", createQueue: vi.fn() }));
@@ -22,12 +26,15 @@ vi.mock("@breatic/domain", () => ({
   taskRepo: {},
   taskService: { getByIdInternal: h.getByIdInternal },
   upstreamCloneRepo: {},
+  upstreamStepRepo: { listSteps: async (taskId: string) => structuredClone(h.steps.filter((step) => step.taskId === taskId)) },
 }));
 vi.mock("@worker/handlers/model-task.js", () => ({ keysWhenAsked: vi.fn(), mediaRunner: vi.fn() }));
-vi.mock("@worker/handlers/dispatch.js", () => ({
+vi.mock("@worker/handlers/dispatch.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof dispatchModule>()),
   produced: h.produced,
   endOnOutputMismatch: h.endOnOutputMismatch,
   handOverReturned: h.handOverReturned,
+  handOverCell: h.handOverCell,
   runContextOf: (data: { taskId: string }, streamRedis: unknown) => ({ taskId: data.taskId, streamRedis }),
   runDoneOf: (result: { runDone?: unknown } | null) => result?.runDone ?? null,
   settledAtOf: (result: { settledAt?: unknown } | null) => typeof result?.settledAt === "string",
@@ -97,6 +104,9 @@ function depsOf(runner: Partial<MediaRunner>, held: { ticket?: MediaTicket | nul
     },
     clones: { liveClonesFor: vi.fn(), recordClone: vi.fn(async () => true), retireClone: vi.fn() },
     keysOf: vi.fn(async (keyId: string | null) => (keyId === null ? undefined : ACCOUNT_KEYS)),
+    stepTickets: vi.fn(() => {
+      throw new Error("a run of one result has no cell");
+    }),
   };
   return { deps, seen };
 }
@@ -107,6 +117,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.getByIdInternal.mockResolvedValue({ result: null });
   h.endOnOutputMismatch.mockResolvedValue(null);
+  h.steps.length = 0;
+  h.handOverCell.mockResolvedValue(undefined);
   h.handOverReturned.mockResolvedValue({ standing: { state: "waiting", resumeAt: 1 } });
   h.produced.mockImplementation((_taskId: string, _model: string, done: { outputs: unknown[] }) => ({
     result: { outputs: done.outputs },
@@ -282,5 +294,113 @@ describe("what goes back to the tasks job", () => {
     await expect(runProviderSync(jobOf(), deps)).resolves.toMatchObject({ state: "unanswered", keyFailure: { kind: "account_key_missing" } });
 
     expect(deps.runner.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("one cell's send in a run asking for several results (inner#2037)", () => {
+  const CELL_DATA: Partial<ProviderSyncJobData> = { cell: { index: 2, attempt: 0 } };
+
+  /**
+   * The job's dependencies with the cell's own ticket store beside the task row's.
+   * @param runner - The runner's answers.
+   * @param cellHeld - The cell's mark.
+   * @returns The dependencies, what the row's store saw and what the cell's saw.
+   */
+  function cellDepsOf(runner: Partial<MediaRunner>, cellHeld: { sendingAt?: Date | null } = {}): { deps: ProviderSyncDeps; row: Seen; cell: Seen } {
+    const { deps, seen: row } = depsOf(runner);
+    const cell: Seen = { log: [], sendingAt: cellHeld.sendingAt ?? null };
+    h.steps.push({ id: "step-2", taskId: "task-1", position: 2, status: "pending", output: { type: "generationResult" } });
+    deps.stepTickets = vi.fn(() => ({
+      getProviderTicket: async () => ({ ticket: TICKET as never, sendingAt: cell.sendingAt }),
+      storeTicket: vi.fn(async () => true),
+      markSending: async () => {
+        cell.sendingAt = new Date();
+        cell.log.push("mark");
+      },
+      clearSending: async () => {
+        cell.sendingAt = null;
+        cell.log.push("clear");
+      },
+    }));
+    return { deps, row, cell };
+  }
+
+  it("sends the cell's own ticket with the cell's mark, then writes that cell's fact and hands its output to storage naming the tasks job", async () => {
+    const { deps, row, cell } = cellDepsOf({ send: vi.fn(async () => DONE) });
+
+    await expect(runProviderSync(jobOf(CELL_DATA), deps)).resolves.toEqual({ state: "answered" });
+
+    expect(deps.stepTickets).toHaveBeenCalledWith("task-1", "step-2");
+    expect(cell.log).toEqual(["mark"]);
+    expect(row.log).toEqual([]);
+    expect(h.handOverCell).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      runEnd: { taskId: "task-1", streamRedis: "stream-redis" },
+      taskType: "audio",
+      deadlineAt: DATA.deadlineAt,
+      step: expect.objectContaining({ id: "step-2", position: 2 }),
+      fact: expect.objectContaining({ inline: [expect.any(Blob)] }),
+      waiter: { queue: "tasks", jobId: "job-1" },
+    }));
+    expect(h.handOverReturned).not.toHaveBeenCalled();
+    expect(h.endOnOutputMismatch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["holds its vendor-returned fact", { output: { type: "generationResult", runDone: { outputs: [] } } }],
+    ["is done", { status: "done" }],
+    ["failed", { status: "failed" }],
+  ])("answers answered at once for a cell whose step %s, sending nothing", async (_what, patch) => {
+    const { deps, cell } = cellDepsOf({});
+    Object.assign(h.steps[0]!, patch);
+
+    await expect(runProviderSync(jobOf(CELL_DATA), deps)).resolves.toEqual({ state: "answered" });
+
+    expect(deps.runner.send).not.toHaveBeenCalled();
+    expect(cell.log).toEqual([]);
+  });
+
+  it("reads only the named cell's step, never another cell's", async () => {
+    const { deps } = cellDepsOf({ send: vi.fn(async () => DONE) });
+    h.steps.push({ id: "step-1", taskId: "task-1", position: 1, status: "pending", output: { type: "generationResult", runDone: { outputs: [] } } });
+
+    await expect(runProviderSync(jobOf(CELL_DATA), deps)).resolves.toEqual({ state: "answered" });
+
+    expect(deps.runner.send).toHaveBeenCalledOnce();
+  });
+
+  it("fails the job, sending nothing, when the task has no result step for the cell", async () => {
+    const { deps } = cellDepsOf({ send: vi.fn(async () => DONE) });
+    h.steps.length = 0;
+
+    await expect(runProviderSync(jobOf(CELL_DATA), deps)).rejects.toThrow(/no result step 2/);
+
+    expect(deps.runner.send).not.toHaveBeenCalled();
+  });
+
+  it("is not stopped by the task row of a run of several results, which holds no fact of its own", async () => {
+    h.getByIdInternal.mockResolvedValue({ result: { runDone: { outputs: [] } } });
+    const { deps } = cellDepsOf({ send: vi.fn(async () => DONE) });
+
+    await expect(runProviderSync(jobOf(CELL_DATA), deps)).resolves.toEqual({ state: "answered" });
+
+    expect(deps.runner.send).toHaveBeenCalledOnce();
+  });
+
+  it("clears the cell's own mark when provider answers the cell failed", async () => {
+    const { deps, row, cell } = cellDepsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason: new UpstreamTaskFailed("openrouter", "blocked"), costs: [COST], ...NONE })) });
+
+    await expect(runProviderSync(jobOf(CELL_DATA), deps)).resolves.toMatchObject({ state: "failed" });
+
+    expect(cell.log).toEqual(["mark", "clear"]);
+    expect(row.log).toEqual([]);
+  });
+
+  it("recovers a send of the cell an earlier delivery cut, from the cell's own mark", async () => {
+    const recovered: MediaAnswer = { state: "send", ticket: TICKET, step: { kind: "generate", sync: true }, ...NONE };
+    const { deps } = cellDepsOf({ recover: vi.fn(async () => recovered), send: vi.fn(async () => DONE) }, { sendingAt: new Date() });
+
+    await runProviderSync(jobOf(CELL_DATA), deps);
+
+    expect(deps.runner.recover).toHaveBeenCalledOnce();
   });
 });

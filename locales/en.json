@@ -128,8 +128,8 @@
       "message_too_long": "This message is too long. It may hold at most {limit, number} characters; this one holds {actual, number}.",
       "attachments_too_long": "The attached content is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
       "attachments_too_many": "Too many items are attached. At most {limit, number} may be attached; this message has {actual, number}.",
-      "current_space_too_long": "The open Space's content is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
-      "shared_space_too_long": "The content shared from {name} is too long. It may hold at most {limit, number} characters; this holds {actual, number}.",
+      "shared_spaces_too_long": "What was read from the Spaces is too long. It may hold at most {limit, number} characters in all; this holds {actual, number}.",
+      "selected_nodes_too_many": "Too many selected nodes are named. At most {limit, number} may be named; this message names {actual, number}.",
       "spaces_too_many": "Too many Spaces are listed. At most {limit, number} may be listed; this message lists {actual, number}.",
       "references_too_many": "Too many references to attachments. A message may carry at most {limit, number}; this one carries {actual, number}.",
       "ask_not_found": "This question card is not in this conversation.",
@@ -191,6 +191,16 @@
         "lead": "Your storage is full, so uploads and generations were refused in <b>{studio}</b>. Storage is counted across every studio you administer, not just this one.",
         "footer": "Raise your membership to get more room.",
         "footer_enterprise": "Your storage is set by your agreement. Contact us to change it."
+      },
+      "credit_arrival": {
+        "subject": "{credits} credits added to your account",
+        "lead_trial": "You received <b>{credits}</b> credits for signing up.",
+        "lead_compensation": "We added <b>{credits}</b> credits to your account as compensation.",
+        "lead_gift": "We added <b>{credits}</b> credits to your account as a gift.",
+        "lead_enterprise": "<b>{credits}</b> credits from your enterprise purchase have been added to your account.",
+        "repaid": " <b>{repaid}</b> of them paid off your outstanding balance, so <b>{available}</b> are available to use.",
+        "studio": " They can be used in the Studio <b>{studio}</b>.",
+        "unassigned": " They are not assigned to a Studio yet. Assign them under avatar menu → Credits → Assign before they can be spent."
       },
       "password_reset": {
         "subject": "Reset your password",
@@ -287,7 +297,6 @@
         "prompt": "the text",
         "negative_prompt": "the negative prompt",
         "lyrics": "the lyrics",
-        "multi_prompt": "the shot prompts",
         "video": "the video",
         "audio": "the audio"
       }
@@ -326,10 +335,6 @@
       "sending": "Sending",
       "atLimit": "At the {limit, number}-character limit",
       "attach": "Attach files",
-      "spaceContextOn": "The Agent reads this Space · Click to stop",
-      "spaceContextOff": "The Agent doesn't read this Space · Click to allow",
-      "spaceContextOnUnreadable": "The Agent knows this Space is open but can't read its content · Click to stop",
-      "spaceContextOffUnreadable": "The Agent doesn't know this Space is open · Click to allow",
       "removeAttachment": "Remove {name}",
       "attachmentUploading": "Uploading",
       "attachmentFailed": "{reason, select, upload {Upload failed} rate_limited {Too many uploads, try later} extract {Couldn’t read it} too_long {Too long} other {Failed}}",
@@ -354,21 +359,13 @@
       }
     },
     "history": {
-      "title": "Session list",
-      "description": "Switch to or review previous conversations.",
-      "empty": "No previous conversations",
-      "moreFailed": "Could not load older conversations",
-      "loadingMore": "Loading earlier conversations",
-      "loading": "Loading conversations"
+      "moreFailed": "Could not load older conversations"
     },
     "relative": {
       "justNow": "just now",
       "minutesAgo": "{count, plural, one {# minute ago} other {# minutes ago}}",
       "hoursAgo": "{count, plural, one {# hour ago} other {# hours ago}}",
-      "yesterday": "yesterday",
       "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
-      "weeksAgo": "{count, plural, one {# week ago} other {# weeks ago}}",
-      "monthsAgo": "{count, plural, one {# month ago} other {# months ago}}",
       "isoDate": "{date}"
     },
     "error": {
@@ -456,22 +453,17 @@
         "readMemory": "Reading memory",
         "other": "Calling {tool}",
         "readTemplate": "Reading the template",
-        "requestSpace": "Asking to look at Spaces",
+        "requestSpace": "Reading Spaces",
         "proposeScene": "Drafting a 3D generation"
       },
-      "proposingSceneGeneration": "Drafting a 3D generation"
+      "proposingSceneGeneration": "Drafting a 3D generation",
+      "readGaveUp": "Couldn't read the Spaces. Send a message to carry on."
     },
     "loadEarlier": "Load earlier messages",
     "conversation": {
-      "untitled": "Untitled conversation",
-      "rename": "Rename",
-      "delete": "Delete",
-      "renamePlaceholder": "Name this conversation",
-      "deleteTitle": "Delete this conversation?",
       "deleteBody": "Everything said in it goes with it. This cannot be undone.",
       "deleteConfirm": "Delete",
       "deleteCancel": "Cancel",
-      "rowActions": "Rename or delete this conversation",
       "gone": "This conversation no longer exists"
     },
     "load": {
@@ -562,21 +554,6 @@
       "hide": "Hide",
       "atLeastOne": "Answer at least one question."
     },
-    "spaceRequest": {
-      "title": "Agent wants to look at",
-      "allow": "Allow",
-      "decline": "Decline",
-      "shared": "Shared with Agent",
-      "declined": "Not shared with Agent",
-      "partBlocks": "{to, select, end {From block {from}} other {Blocks {from}–{to}}}",
-      "partNodes": "{count, plural, one {# node} other {# nodes}}",
-      "state": {
-        "unreadable": "Can't be read",
-        "gone": "Deleted",
-        "timedOut": "Timed out",
-        "failed": "Couldn't read"
-      }
-    },
     "sceneProposal": {
       "title": "3D generation",
       "open": "Open in 3D Space",
@@ -604,6 +581,62 @@
       "retract": "Back to the box",
       "delete": "Delete",
       "listAria": "Messages waiting for the Agent"
+    },
+    "agent": {
+      "untitled": "Untitled Agent",
+      "new": "New Agent",
+      "edit": "Edit Agent",
+      "dialog": {
+        "description": "Each Agent keeps its own chat history and memory, visible only to you.",
+        "name": "Name",
+        "namePlaceholder": "Leave empty to name it from the first message",
+        "role": "Role",
+        "create": "Create",
+        "save": "Save"
+      },
+      "role": {
+        "general": "General",
+        "screenwriter": "Screenwriter",
+        "director": "Director",
+        "art_director": "Art director",
+        "storyboard_artist": "Storyboard artist"
+      },
+      "roleDesc": {
+        "general": "Helps with anything, through the usual production flow",
+        "screenwriter": "Story, structure, characters, dialogue, script format",
+        "director": "Look, pacing, performance, shot intent",
+        "art_director": "Visual style, colour, locations, costume and props",
+        "storyboard_artist": "Shot lists, shot sizes, angles, camera moves, timing"
+      },
+      "roleEditor": {
+        "title": "Role",
+        "description": "Changes only this Agent's own copy, from its next answer.",
+        "content": "Role content",
+        "restore": "Restore template",
+        "loadFailed": "Role templates didn't load. Refresh the page and try again.",
+        "open": "Edit role"
+      },
+      "status": {
+        "running": "Working",
+        "awaiting": "Waiting for your reply",
+        "unread": "New result"
+      },
+      "menu": {
+        "edit": "Edit",
+        "avatar": "Change avatar",
+        "delete": "Delete"
+      },
+      "more": "More",
+      "avatar": {
+        "pickEmoji": "Pick an emoji",
+        "random": "Random",
+        "upload": "Upload picture",
+        "change": "Change",
+        "reset": "Reset to default",
+        "uploadFailed": "The avatar was not updated. Try again."
+      },
+      "moveFailed": "The order was not saved and has been put back.",
+      "deleteTitle": "Delete {name}?"
     }
   },
   "canvas": {
@@ -797,7 +830,7 @@
       "imageParams": "Parameters",
       "videoParams": "Parameters",
       "videoPromptPlaceholder": "Describe the video you want to generate, @ to add a reference",
-      "errorNoReferenceMention": "Still missing {kind, select, video {a reference video} audio {a reference audio clip} image {a reference image} other {a reference}} — connect one to this node and type @ in the prompt to use it",
+      "errorNoReferenceMention": "Still missing {kind, select, video {a reference video} audio {a reference audio clip} image {a reference image} imageOrVideo {a reference image or video} other {a reference}} — connect one to this node and type @ in the prompt to use it",
       "firstFrame": "First frame",
       "firstFrameTip": "Pick an image to start the video from",
       "removeFirstFrame": "Remove first frame",
@@ -895,7 +928,6 @@
         "speakers": "Speakers",
         "emotion": "Emotion",
         "pronunciation_dict": "Pronunciations",
-        "loop": "Seamless loop",
         "quality": "Quality",
         "enable_image_search": "Image search",
         "enable_web_search": "Web search",
@@ -919,11 +951,10 @@
         "duration": "Duration",
         "generate_audio": "Generate audio",
         "enable_prompt_expansion": "Expand prompt",
-        "character_orientation": "Orientation from",
         "keep_original_sound": "Keep original sound",
+        "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
-        "double_output": "Two takes",
         "light_azimuth": "Light direction",
         "light_elevation": "Light height",
         "light_color": "Light colour",
@@ -956,6 +987,7 @@
         "pronunciation": "Read as"
       },
       "storyboard": {
+        "shots": "Shots",
         "shot": "Shot {n, number}",
         "removeShot": "Remove",
         "addShot": "Add shot",
@@ -964,13 +996,10 @@
         "noSecondToSpare": "Lengthen the video to add a shot",
         "single": "Single shot",
         "multi": "Multi-shot",
-        "multiHint": "Write each shot yourself",
-        "auto": "Auto multi-shot",
-        "autoHint": "The model plans the shots"
+        "multiHint": "Write each shot yourself"
       },
       "refuseStoryboardShotEmpty": "Shot {shot, number} is empty",
       "refuseStoryboardTooMany": "Up to {limit, number} shots",
-      "refuseStoryboardShotTooLong": "Shot {shot, number} is over the {limit, number}-character limit",
       "refuseStoryboardDurationMismatch": "Shots add up to {shots, number}s, the video is {total, number}s",
       "style": "Style",
       "styleTip": "Pick up to 3 images as style references",
@@ -999,11 +1028,8 @@
       "integerBlank": "Blank for auto",
       "ownKeyLabel": "Your key",
       "studioKeyLabel": "Studio key",
-      "alsoCredits": "credits",
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
-      "usesOwnKeyDescribing": "Uses your key; describing elements takes credits",
-      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits",
       "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
       "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits"
     },
@@ -1151,6 +1177,8 @@
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} turned down your key as invalid. Change it in BYOK settings.} no_balance {Your {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on your key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on your key. Try again later.} other {Your {upstream} key failed. Check it in BYOK settings.}}} admin {{keyReason, select, invalid {{upstream} turned down the Studio Admin's key as invalid. Ask the Studio Admin to change it.} no_balance {The Studio Admin's {upstream} key is out of balance. Ask the Studio Admin to top up at {upstream}.} model_not_found {{upstream} does not offer this model on the Studio Admin's key. Ask the Studio Admin to pick another upstream.} rate_limited {{upstream} is limiting requests on the Studio Admin's key. Try again later.} other {The Studio Admin's {upstream} key failed. Ask the Studio Admin to check it.}}} other {{keyReason, select, invalid {{upstream} turned down the key as invalid. Change it in BYOK settings.} no_balance {The {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on this key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on this key. Try again later.} other {The {upstream} key failed. Check it in BYOK settings.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {Your key for this run was replaced or deleted. Run it again.} other {Your {upstream} key for this run was replaced or deleted. Run it again.}}} admin {{upstream, select, none {The Studio Admin's key for this run was replaced or deleted. Run it again.} other {The Studio Admin's {upstream} key for this run was replaced or deleted. Run it again.}}} other {{upstream, select, none {The key this run used was replaced or deleted. Run it again.} other {The {upstream} key this run used was replaced or deleted. Run it again.}}}}",
         "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
+        "upstream_not_offered": "The upstream this run used no longer offers {model} here. Run it again.",
+        "tool_not_offered": "This tool is no longer available.",
         "erase_rejected": "The model would not take this range or selection. Change the range or the selection and run again.",
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
@@ -1355,9 +1383,6 @@
         },
         "pitch": {
           "label": "Pitch shift"
-        },
-        "enhance": {
-          "label": "Enhance"
         }
       },
       "param": {
@@ -1596,7 +1621,10 @@
       "empty": "No templates",
       "unavailable": "Unavailable",
       "styleLoadFailed": "Styles didn't load. Refresh the page and try again.",
-      "styleRemove": "Remove style",
+      "styleRemove": {
+        "film-styles": "Remove style",
+        "impact-accents": "Remove accent"
+      },
       "styleEdited": "{name} · Edited",
       "goal": {
         "character": "Character design & consistency",
@@ -2602,31 +2630,8 @@
       },
       "film-style-still": {
         "name": "Film style still",
-        "description": "Your subject redrawn as one scene in a classic style",
-        "prompt": "Redraw [📎 Subject] as one widescreen scene in the style below. Its face, shape and clothes stay recognisable at a glance; the place around it is the scene written here, drawn in the style: {✏️ the scene, e.g. standing on a windy harbour at dusk}. No watermark; lettering only where the style below calls for it.",
-        "input": {
-          "subject": {
-            "name": "Subject",
-            "note": "Add a picture of your subject first, then generate."
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "Film style shot",
-        "description": "A styled still that then moves with the style's own camera",
-        "prompt": "(💡 Generate Styled still first, then set it as the First frame)A 5-second shot with sound that starts on the first frame and keeps the look of the style below in every frame: its medium, colour and texture never drift into another medium. What moves: {✏️ what moves, e.g. the coat lifts in the wind and gulls wheel overhead}. No text on screen beyond what the style below calls for.",
-        "node": {
-          "still": {
-            "name": "Styled still",
-            "prompt": "Redraw [📎 Subject] as one widescreen scene in the style below. Its face, shape and clothes stay recognisable at a glance; the place around it is the scene written here, drawn in the style: {✏️ the scene, e.g. standing on a windy harbour at dusk}. No watermark; lettering only where the style below calls for it."
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "Subject",
-            "note": "Add a picture of your subject first, then generate Styled still."
-          }
-        }
+        "description": "One scene from your words, in a classic style",
+        "prompt": "One widescreen picture in the style below: {✏️ the subject and the scene, e.g. a lighthouse keeper standing on a windy harbour at dusk}. No watermark; lettering only where the style below calls for it."
       },
       "era-walkthrough-montage": {
         "name": "Through the eras",
@@ -2656,11 +2661,6 @@
             "note": "Add a picture of your character first, then generate the four eras."
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "Style sound bed",
-        "description": "Music with no lyrics in the era and medium of a classic style",
-        "prompt": "A 30-second music bed with no lyrics, mood: {✏️ the mood, e.g. bright and playful}."
       },
       "vehicle-speed-cutlist": {
         "name": "Vehicle speed cut list",
@@ -2697,8 +2697,8 @@
       },
       "ambience-sfx-bed": {
         "name": "Ambience bed with foley",
-        "description": "A looping place sound with a few foley hits",
-        "prompt": "A seamless ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
+        "description": "A place's steady sound with a few foley hits",
+        "prompt": "An ambience bed of {✏️ the place, e.g. a rainy night street in an old town}. The steady layer: {✏️ the continuous sound, e.g. rain on cobblestones and traffic far away}. Two or three foley hits inside it: {✏️ the hits, e.g. a door closing far off, footsteps passing close}. Every sound has its distance, near or far, and the hits come now and then, not on a beat. No music, no voices."
       },
       "voice-line": {
         "name": "Voice-over line",
@@ -3479,6 +3479,9 @@
       "inProgress": "Editing in full screen",
       "readOnly": "Read-only"
     },
+    "resultStrip": {
+      "split": "Split into {count} nodes"
+    },
     "toolsBar": {
       "more": "More"
     }
@@ -3885,7 +3888,6 @@
         "ai_shorten": "Shorten",
         "ai_translate": "Translate",
         "ai_tone": "Change tone",
-        "ai_storyboard": "Draft a shot list",
         "ai_custom": "Custom instruction…"
       },
       "ai": {
@@ -3945,14 +3947,6 @@
         "show": "Show outline",
         "hide": "Hide outline",
         "empty": "No headings yet"
-      },
-      "docMenu": {
-        "label": "Whole-document commands",
-        "saveSnapshot": "Save snapshot",
-        "restoreSnapshot": "Restore snapshot",
-        "comments": "Comments",
-        "commentsUnresolved": "{count} unresolved",
-        "commentsNone": "None"
       },
       "link": {
         "placeholder": "Paste or type a URL",
@@ -4045,6 +4039,7 @@
         "ok": "OK"
       },
       "versions": {
+        "saveSnapshot": "Save snapshot",
         "title": "Snapshots",
         "close": "Close snapshots",
         "current": "Current content",
@@ -4093,33 +4088,140 @@
       "slashMenu": {
         "empty": "No matches"
       },
-      "records": {
-        "projectEntry": "My generated text",
-        "documentEntry": "Generation records",
-        "projectScope": "This Project",
-        "documentScope": "Current Document",
-        "refresh": "Read again",
-        "empty": "No records in this scope.",
-        "next": "More records",
-        "result": "AI text result",
-        "reading": "Reading…",
-        "running": "Generating. Read again later.",
-        "completed": "Generation completed",
-        "failed": "Generation failed",
-        "aborted": "Stopped. Partial result saved.",
-        "readFailed": "Unable to read records. Try again.",
-        "knownReadFailed": "Read failed. Last known result is kept.",
-        "unavailable": "This record is unavailable. Check your sign-in and Project access.",
-        "sourceMissing": "Original Document unavailable",
-        "billing": "Check credit records for usage.",
-        "bind": "Use current target",
-        "insert": "Insert after current paragraph",
-        "replace": "Replace current selection",
-        "needDocument": "Open a writable Document to apply this result.",
-        "targetRequired": "Select text or place the cursor in the current Document, then choose Use current target.",
-        "cursorTarget": "Current paragraph selected. Insert is available.",
-        "rangeTarget": "Current text selected.",
-        "otherTool": "Text generation"
+      "settings": {
+        "kind": {
+          "character": "Character",
+          "scene": "Scene",
+          "prop": "Prop",
+          "shot": "Shot"
+        },
+        "field": {
+          "name": "Name",
+          "age": "Age",
+          "gender": "Gender",
+          "identity": "Identity",
+          "look": "Look",
+          "outfit": "Outfit",
+          "personality": "Personality",
+          "place": "Place",
+          "interiorExterior": "Interior or exterior",
+          "time": "Time",
+          "lightWeather": "Light and weather",
+          "mood": "Mood",
+          "setDressing": "Set dressing",
+          "shape": "Shape",
+          "material": "Material",
+          "color": "Colour",
+          "owner": "Owner",
+          "storyRole": "Role in the story",
+          "shotSize": "Shot size",
+          "angle": "Camera angle",
+          "movement": "Camera movement",
+          "picture": "On screen",
+          "sound": "Dialogue and sound",
+          "duration": "Duration",
+          "notes": "Notes"
+        },
+        "heading": {
+          "character": "Characters",
+          "scene": "Scenes",
+          "prop": "Props",
+          "shot": "Shots"
+        },
+        "sourceNote": "Extracted from the whole of {document} · {date}",
+        "source": "{space} · scenes {scenes}",
+        "scenesOnly": "Scenes {scenes}",
+        "missingCount": "{count, plural, other {# missing}}",
+        "delete": "Delete",
+        "missing": "Missing",
+        "notFilled": "Not filled",
+        "suggestion": "AI suggestion: {value}",
+        "basis": " ({basis})",
+        "adopt": "Use",
+        "noSuggestion": "The script does not say. The model will decide when generating; fill it in if you can.",
+        "style": "Style",
+        "styleNote": "Chosen at extraction and written into this card",
+        "noStyle": "No style was chosen at extraction",
+        "prompt": "Generation prompt",
+        "promptStyle": "With style {style}",
+        "copy": "Copy",
+        "copied": "Prompt copied",
+        "placeholder": "[{field} to fill]",
+        "separator": ", "
+      },
+      "rail": {
+        "comments": "Comments",
+        "snapshots": "Snapshots",
+        "extract": {
+          "character": "Character extraction",
+          "scene": "Scene extraction",
+          "prop": "Prop extraction",
+          "shot": "Shot extraction"
+        },
+        "styles": "Style settings"
+      },
+      "extract": {
+        "read": "Read the whole of {document}",
+        "applyStyle": "Style",
+        "noStyle": "No style",
+        "stylesGroup": "From the style settings",
+        "editStyles": "Edit style settings…",
+        "styleNote": "Every card inserted carries this style",
+        "stylesLoading": "Loading styles…",
+        "stylesFailed": "The styles could not load. Refresh the page.",
+        "reading": "Reading the whole Document…",
+        "scenes": "Scenes {scenes}",
+        "empty": {
+          "character": "No character found in this Document",
+          "scene": "No scene found in this Document",
+          "prop": "No prop found in this Document",
+          "shot": "No shots came out of this Document"
+        },
+        "close": "Close",
+        "stop": "Stop",
+        "retry": "Regenerate",
+        "picked": "{count} selected",
+        "insert": "Insert",
+        "insertHere": "At the end of this Document",
+        "insertOther": "At the end of another Document",
+        "noOtherDocument": "This Project has no other Document",
+        "herePaused": "This Document is full; choose another Document",
+        "inserted": "{added, plural, one {# card inserted} other {# cards inserted}}",
+        "insertedOther": "{count, plural, one {# card inserted} other {# cards inserted}} at the end of {document}",
+        "otherGone": "That Document is no longer there",
+        "insertFailed": "The cards could not be inserted",
+        "failed": "Extraction failed. Try again.",
+        "emptyDocument": "There is nothing in this Document yet",
+        "tooLong": "This Document is too long to extract from: {limit} characters at most"
+      },
+      "styles": {
+        "title": "Style settings",
+        "intro": "Shared by the whole Project. When extracting, pick one to write into the cards.",
+        "done": "Done",
+        "default": "Default",
+        "makeDefault": "Make default",
+        "remove": "Delete",
+        "add": "+ Add a style ({count}/{max})",
+        "full": "Already {max}. Delete one to add another.",
+        "custom": "Written by you",
+        "customName": "Custom style {n}",
+        "name": "Name",
+        "text": "Description",
+        "deleted": "This style was deleted",
+        "loading": "Loading…",
+        "failed": "The styles could not load. Refresh the page.",
+        "limit": "This Project already has 4 styles. Delete one to add another.",
+        "gone": "This style was deleted.",
+        "added": "This style is already in the style settings.",
+        "picker": {
+          "title": "Film styles",
+          "count": "{count} styles, the same set as in canvas templates",
+          "all": "All",
+          "added": "Added",
+          "write": "Write your own",
+          "writeNote": "You write the name and the description"
+        },
+        "changeFailed": "The style settings were not saved"
       }
     },
     "readOnlyReconnect": "Reconnect",
@@ -4999,9 +5101,7 @@
       "newSpace": "New space",
       "revealActiveTab": "Show the current Space",
       "agentHide": "Hide agent panel",
-      "agentShow": "Show agent panel",
-      "openHistory": "Conversation history",
-      "newConversation": "New conversation"
+      "agentShow": "Show agent panel"
     },
     "aria": {
       "backToStudio": "Back to Studio",
@@ -5288,8 +5388,6 @@
     "balanceForbidden": "This key can't read the balance. Use a key with billing access to see it.",
     "balanceNoCap": "This key has no spending limit.",
     "balanceUnsupported": "This upstream does not report a balance.",
-    "costsUnreadable": "This key can't read actual costs. Use a key with billing access to see them.",
-    "balanceAndCostsUnreadable": "This key can't read the balance or actual costs. Use a key with billing access to see them.",
     "refresh": "Refresh",
     "replace": "Replace",
     "delete": "Delete",

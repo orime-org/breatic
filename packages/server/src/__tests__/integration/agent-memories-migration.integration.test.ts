@@ -92,7 +92,7 @@ async function seedOwner(tx: postgres.TransactionSql): Promise<Owner> {
     VALUES (${studio!.id}, ${user!.id}, ${tag}, ${`${tag}-p`}) RETURNING id
   `;
   const [conversation] = await tx<{ id: string }[]>`
-    INSERT INTO conversations (user_id, project_id) VALUES (${user!.id}, ${project!.id}) RETURNING id
+    INSERT INTO conversations (user_id, project_id, role_preset, role_prompt) VALUES (${user!.id}, ${project!.id}, 'general', '') RETURNING id
   `;
   return { userId: user!.id, projectId: project!.id, conversationId: conversation!.id };
 }
@@ -183,8 +183,8 @@ describe("migration 0115 — block memories become entries", () => {
     const result = await rolledBack(async (tx) => {
       const owner = await seedOwner(tx);
       const second = await tx<{ id: string }[]>`
-        INSERT INTO conversations (user_id, project_id, deleted_at)
-        VALUES (${owner.userId}, ${owner.projectId}, now()) RETURNING id
+        INSERT INTO conversations (user_id, project_id, deleted_at, role_preset, role_prompt)
+        VALUES (${owner.userId}, ${owner.projectId}, now(), 'general', '') RETURNING id
       `;
       await tx`
         INSERT INTO project_memories (user_id, project_id, content) VALUES (${owner.userId}, ${owner.projectId}, '')

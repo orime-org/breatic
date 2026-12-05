@@ -30,8 +30,8 @@
 import { createHash } from "node:crypto";
 import { asSchema } from "ai";
 import type { ModelMessage } from "ai";
-import { ASK_USER, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest } from "@breatic/domain";
-import type { AgentPicture, AgentPicturePolicy, ResolvedAgentConfig } from "@breatic/domain";
+import { ASK_USER, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
+import type { AgentPicture, AgentPicturePolicy, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { z } from "zod";
 import type { MessageData } from "@breatic/shared";
 
@@ -60,8 +60,9 @@ const sentMessage = z.custom<ModelMessage>((value) => {
 });
 
 /**
- * The open Space a message carried: which one, the hash of its section, and
- * whether it went in full or as the line saying it was unchanged.
+ * The open Space a message carried, on rows written before inner#2258: which
+ * one, the hash of its section, and whether it went in full. Read so such a
+ * row still parses; nothing writes it any more.
  */
 const snapshot = z.object({ spaceId: z.string(), key: z.string(), full: z.boolean() });
 const picture = z.object({ label: z.string(), sourceUrl: z.string(), url: z.string(), sizeBytes: z.number().nonnegative(), mediaType: z.literal("image/jpeg") });
@@ -97,8 +98,14 @@ const replyForModel = z.object({
    * prefix hashes the same (inner#1567, design 6.2).
    */
   lastRequest: z.object({ hash: z.string(), messages: z.number().int().nonnegative() }).optional(),
-  /** The open Space a resumed segment's own message carried (inner#1542). */
+  /** The open Space a resumed segment's own message carried (inner#1542), on rows written before inner#2258. */
   snapshot: snapshot.optional(),
+  /**
+   * The documents each read this reply made showed, by the read's call id
+   * (inner#2258): kept beside the messages the model is sent, never in them,
+   * for a document proposal to be checked against.
+   */
+  readDocuments: z.record(z.string(), z.array(readDocumentSchema)).optional(),
   pictures: z.array(picture).optional(),
   steps: z.array(generationStep).optional(),
   countCoverage: z.object({ version: z.literal(1), turnHash: z.string().optional(), endHash: z.string().optional() }).optional(),
@@ -382,27 +389,22 @@ function withEveryCallAnswered(messages: readonly ModelMessage[]): ModelMessage[
 }
 
 /**
- * What the history last sent in full of a Space, when the newest Space sent
- * in full is that one.
- *
- * The line that stands in for an unchanged Space points at "the most recent
- * message above that shows its content", and two Spaces can share a name, so
- * a Space sent in full after it takes that place.
+ * Each document as the conversation last read it (inner#2258): the newest
+ * read of a document replaces the ones before it, whole or in part.
  * @param rows - Stored messages, oldest first, as they are replayed.
- * @param spaceId - The Space.
- * @returns The hash of that copy, or undefined when the newest copy sent in
- *   full is another Space's or there is none.
+ * @returns The documents, one per Space.
  * @throws {never} Never.
  */
-export function lastFullSnapshotKey(rows: readonly ReplayRow[], spaceId: string): string | undefined {
-  for (let i = rows.length - 1; i >= 0; i -= 1) {
-    const row = rows[i];
-    if (row === undefined) continue;
-    // A user's message carries the Space, and so does the message a segment
-    // resumed after a questionnaire opens with.
-    const kept = (row.role === "user" ? userForModel : replyForModel).safeParse(row.forModel);
-    const sent = kept.success ? kept.data.snapshot : undefined;
-    if (sent?.full) return sent.spaceId === spaceId ? sent.key : undefined;
+export function readDocumentsOf(rows: readonly ReplayRow[]): ReadDocument[] {
+  const last = new Map<string, ReadDocument>();
+  for (const row of rows) {
+    if (row.role !== "assistant") continue;
+    // Only this field is read: a row whose other fields would not parse still holds what was read.
+    const kept = replyForModel.pick({ readDocuments: true }).safeParse(row.forModel);
+    if (!kept.success) continue;
+    for (const read of Object.values(kept.data.readDocuments ?? {})) {
+      for (const document of read) last.set(document.spaceId, document);
+    }
   }
-  return undefined;
+  return [...last.values()];
 }

@@ -10,7 +10,7 @@ import { describe, it, expect } from "vitest";
 
 import { attachmentMarker, attachmentSection } from "@breatic/shared";
 import type { ChatAttachedChip } from "@breatic/shared";
-import { UNCHANGED_SPACE_NOTE, openSpaceKey, userMessageForModel, userTurnForModel as modelUserTurn } from "@server/agent/user-turn.js";
+import { userMessageForModel, userTurnForModel as modelUserTurn } from "@server/agent/user-turn.js";
 
 /**
  * Narrow the legacy fixtures, which supply no prepared pictures, to their text contract.
@@ -96,37 +96,37 @@ describe("a reference to an attachment inside the typed words", () => {
   });
 });
 
-describe("the Spaces the user is in (inner#1413)", () => {
+describe("the Spaces the user is in (inner#1413, inner#2258)", () => {
   const storyboard = { id: "s1", name: "Storyboard", kind: "document" as const };
   const cast = { id: "s2", name: "Cast", kind: "canvas" as const };
   const spaces = [storyboard, cast];
 
-  it("lists every Space by name and kind, and marks the open one", () => {
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces,
-      spaces_total: 2,
-      current_space: { ...storyboard, state: "loaded", content: "# Scene 1", total_chars: 9 },
-    });
+  it("lists every Space by name and kind, and marks the current one", () => {
+    const turn = userTurnForModel({ chips: [], message: "hi", spaces, spaces_total: 2, current_space_id: "s1" });
 
     expect(turn).toContain(
-      '## Spaces in this project\n\n- "Storyboard" (document, id: s1) — the user has this one open\n- "Cast" (canvas, id: s2)',
+      '## Spaces in this project\n\n- "Storyboard" (document, id: s1) — the current Space, whose tab the user has showing\n- "Cast" (canvas, id: s2)',
     );
   });
 
-  it("marks none as open when the user turned the open Space off", () => {
+  it("marks none as current when the message names none", () => {
     const turn = userTurnForModel({ chips: [], message: "hi", spaces, spaces_total: 2 });
 
     expect(turn).toContain('- "Storyboard" (document, id: s1)\n- "Cast" (canvas, id: s2)');
-    expect(turn).not.toContain("the user has this one open");
-    expect(turn).not.toContain("## The Space the user has open");
+    expect(turn).not.toContain("the current Space");
   });
 
   it("says how many Spaces were left off the list", () => {
     const turn = userTurnForModel({ chips: [], message: "hi", spaces, spaces_total: 5 });
 
     expect(turn).toContain('- "Cast" (canvas, id: s2)\n(3 more not listed)');
+  });
+
+  it("says how many selected nodes were left off their list", () => {
+    const selected = [{ id: "n1", name: "Hero", type: "image" }];
+    const turn = userTurnForModel({ chips: [], message: "hi", spaces, current_space_id: "s2", selected_nodes: selected, selected_nodes_total: 4 });
+
+    expect(turn).toContain('- "Hero" (image, id: n1)\n(3 more selected, not listed)');
   });
 
   it("puts the user's words under their own heading after the Spaces", () => {
@@ -136,194 +136,24 @@ describe("the Spaces the user is in (inner#1413)", () => {
     expect(turn.startsWith("## Spaces in this project")).toBe(true);
   });
 
-  it("puts the Spaces first, then the attachments, then the words", () => {
+  it("puts the Spaces first, then the selected nodes, then the attachments, then the words", () => {
     const turn = userTurnForModel({
       chips: [image],
       message: "what is in this?",
       spaces,
       spaces_total: 2,
-      current_space: { ...cast, state: "loaded", content: '{\n  "nodes": []\n}', total_chars: 16 },
+      current_space_id: "s2",
+      selected_nodes: [{ id: "n1", name: "Hero", type: "image" }],
     });
 
-    const open = turn.indexOf('## The Space the user has open: "Cast" (canvas)');
+    const selected = turn.indexOf("## Nodes the user has selected on the current canvas");
     const attached = turn.indexOf(attachmentSection([image]));
     const words = turn.indexOf("## User message\n\nwhat is in this?");
     expect(turn.indexOf("## Spaces in this project")).toBe(0);
-    expect(open).toBeGreaterThan(0);
-    expect(attached).toBeGreaterThan(open);
+    expect(selected).toBeGreaterThan(0);
+    expect(attached).toBeGreaterThan(selected);
     expect(words).toBeGreaterThan(attached);
     expect(turn.endsWith("what is in this?")).toBe(true);
-  });
-
-  it("quotes a document's text so its headings are not read as the turn's own", () => {
-    const content = "# Scene 1\n\nThe hero arrives.";
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces,
-      spaces_total: 2,
-      current_space: { ...storyboard, state: "loaded", content, total_chars: content.length },
-    });
-
-    expect(turn).toContain(`## The Space the user has open: "Storyboard" (document)\n\n${JSON.stringify(content)}`);
-    expect(turn).not.toContain("\n# Scene 1");
-  });
-
-  it("carries a canvas's JSON as it came", () => {
-    const content = JSON.stringify({ nodes: [{ id: "n1", name: "Hero" }], edges: [] }, null, 2);
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces,
-      spaces_total: 2,
-      current_space: { ...cast, state: "loaded", content, total_chars: content.length },
-    });
-
-    expect(turn).toContain(`## The Space the user has open: "Cast" (canvas)\n\n${content}\n\n## User message`);
-  });
-
-  it("says how much of a cut document it is shown", () => {
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces,
-      spaces_total: 2,
-      current_space: { ...storyboard, state: "loaded", content: "# Sc", total_chars: 250_000 },
-    });
-
-    expect(turn).toContain('"# Sc"\n(Showing the first 4 of 250000 characters.)');
-  });
-
-  describe("a canvas over the limit", () => {
-    const content = '{"edges":[],"nodes":[{"id":"n1"}]}';
-    const whole = {
-      selected_total: 0,
-      selected_attached: 0,
-      selected_whole: 0,
-      slim: false,
-      texts_cut: 0,
-      names_only: 0,
-      edges_not_listed: 0,
-      nodes_not_listed: 0,
-      groups_not_listed: 0,
-    };
-    const lead = `${content}\n(The canvas is over the limit, so it is shown in less detail: ${String(content.length)} of 250000 characters.`;
-    const slimSentence =
-      " Nodes that are not complete carry at most their id, type, name, group and texts, the media and nodes they refer to, who wrote their replies, how long their shots are, and the mode, model and settings they would run.";
-
-    /**
-     * The turn for an over-limit canvas with the given reductions.
-     * @param detail - What was done, over a canvas that fits whole.
-     * @returns The turn.
-     */
-    const over = (detail: Partial<typeof whole>): string =>
-      userTurnForModel({
-        chips: [],
-        message: "hi",
-        spaces,
-        spaces_total: 2,
-        current_space: { ...cast, state: "loaded", content, total_chars: 250_000, detail: { ...whole, ...detail } },
-      });
-
-    it("writes no note when the canvas went whole, even with nodes selected", () => {
-      const turn = userTurnForModel({
-        chips: [],
-        message: "hi",
-        spaces,
-        spaces_total: 2,
-        current_space: {
-          ...cast,
-          state: "loaded",
-          content,
-          total_chars: content.length,
-          detail: { ...whole, selected_total: 2, selected_whole: 2 },
-        },
-      });
-
-      expect(turn).toContain(`${content}\n\n## User message`);
-      expect(turn).not.toContain("over the limit");
-    });
-
-    it("says only that nodes went slim, and that selecting them shows them whole", () => {
-      expect(over({ slim: true })).toContain(
-        `${lead}${slimSentence} To see nodes in full, ask the user to select them or add them to the Agent.)`,
-      );
-    });
-
-    it("says every step that was taken, and points only to adding when selecting would not help", () => {
-      const turn = over({
-        selected_total: 5,
-        selected_attached: 1,
-        selected_whole: 2,
-        slim: true,
-        texts_cut: 7,
-        names_only: 4,
-        edges_not_listed: 3,
-        nodes_not_listed: 2,
-        groups_not_listed: 1,
-      });
-
-      expect(turn).toContain(
-        `${lead} The user selected 5 nodes; 2 of them are complete here and 1 are complete in the attachments.` +
-          `${slimSentence}` +
-          ' 7 texts are cut short; each ends with "…[+N]", N being the characters left out.' +
-          " 4 nodes show only their id, type, name and group." +
-          " 3 links are not listed." +
-          " 2 nodes are not listed." +
-          " 1 groups are not listed; nodes inside them still name them as parentId." +
-          " To see nodes in full, ask the user to add them to the Agent.)",
-      );
-    });
-
-    it("leaves out the attachments clause when no selected node is attached", () => {
-      expect(over({ selected_total: 2, selected_whole: 2, slim: true })).toContain(
-        `${lead} The user selected 2 nodes; 2 of them are complete here.${slimSentence}` +
-          " To see nodes in full, ask the user to select them or add them to the Agent.)",
-      );
-    });
-
-    it("points only to adding when a selected node went slim, though nothing else was cut", () => {
-      expect(over({ selected_total: 2, selected_whole: 1, slim: true })).toContain(
-        " To see nodes in full, ask the user to add them to the Agent.)",
-      );
-    });
-  });
-
-  it("says an open Space is empty when it has nothing in it", () => {
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces,
-      spaces_total: 2,
-      current_space: { ...cast, state: "loaded", content: "", total_chars: 0 },
-    });
-
-    expect(turn).toContain('## The Space the user has open: "Cast" (canvas)\n\nThis Space is empty.');
-  });
-
-  it("says an open Space's content has not loaded yet", () => {
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces,
-      spaces_total: 2,
-      current_space: { ...storyboard, state: "loading" },
-    });
-
-    expect(turn).toContain('## The Space the user has open: "Storyboard" (document)\n\nIts content has not loaded yet.');
-  });
-
-  it("says a timeline Space's content cannot be read", () => {
-    const timeline = { id: "s3", name: "Edit", kind: "timeline" as const };
-    const turn = userTurnForModel({
-      chips: [],
-      message: "hi",
-      spaces: [timeline],
-      spaces_total: 1,
-      current_space: { ...timeline, state: "unreadable" },
-    });
-
-    expect(turn).toContain('## The Space the user has open: "Edit" (timeline)\n\nThe content of a timeline Space cannot be read.');
   });
 
   it("is the bare words when the project has no Space and nothing is attached", () => {
@@ -350,43 +180,5 @@ describe("userMessageForModel", () => {
   it("keeps the message body between the clock and the reminder", () => {
     const message = userMessageForModel("clock", { chips: [image], message: "what is in this?" });
     expect(message).toContain(userTurnForModel({ chips: [image], message: "what is in this?" }));
-  });
-});
-
-describe("an open Space unchanged since it was last sent in full", () => {
-  const cast = { id: "s2", name: "Cast", kind: "canvas" as const };
-  const content = '{"edges":[],"nodes":[{"id":"n1"}]}';
-  const open = { ...cast, state: "loaded" as const, content, total_chars: content.length };
-
-  it("is one line under its heading", () => {
-    const turn = userTurnForModel(
-      { chips: [], message: "hi", spaces: [cast], spaces_total: 1, current_space: open },
-      true,
-    );
-
-    expect(turn).toContain(`## The Space the user has open: "Cast" (canvas)\n\n${UNCHANGED_SPACE_NOTE}\n\n## User message`);
-    expect(turn).not.toContain(content);
-  });
-
-  it("is sent in full when it is not unchanged", () => {
-    const turn = userTurnForModel({ chips: [], message: "hi", spaces: [cast], spaces_total: 1, current_space: open });
-
-    expect(turn).toContain(content);
-  });
-
-  it("is known by the section it would be sent as, heading included", () => {
-    const key = openSpaceKey(open)?.key;
-
-    expect(openSpaceKey(open)?.spaceId).toBe("s2");
-    expect(openSpaceKey({ ...open })?.key).toBe(key);
-    expect(openSpaceKey({ ...open, content: `${content} ` })?.key).not.toBe(key);
-    expect(openSpaceKey({ ...open, name: "Renamed" })?.key).not.toBe(key);
-  });
-
-  it("has nothing to be known by when it holds nothing to stand in for", () => {
-    expect(openSpaceKey(undefined)).toBeUndefined();
-    expect(openSpaceKey({ ...cast, state: "loading" })).toBeUndefined();
-    expect(openSpaceKey({ ...cast, state: "unreadable" })).toBeUndefined();
-    expect(openSpaceKey({ ...open, content: "", total_chars: 0 })).toBeUndefined();
   });
 });

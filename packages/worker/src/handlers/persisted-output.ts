@@ -72,6 +72,54 @@ export function storedAsOutput(
 }
 
 /**
+ * One result of a generation that asked for several (inner#2037), as the task row keeps it once the run is billed: what
+ * it stored and what it cost, or why it failed. Every delivery of a billed run is rebuilt from these.
+ */
+export type StoredCell =
+  | { index: number; status: "done"; output: PersistedOutput; credits: number }
+  | { index: number; status: "failed"; reason: string };
+
+/**
+ * The cells a task's stored result holds, if it asked for several results.
+ * @param result - The task's stored result.
+ * @returns The cells in cell order, or undefined for a run of one result.
+ */
+export function cellsOf(result: unknown): StoredCell[] | undefined {
+  const cells = typeof result === "object" && result !== null ? (result as { cells?: unknown }).cells : undefined;
+  return Array.isArray(cells) ? (cells as StoredCell[]) : undefined;
+}
+
+/** What a node is told about one output, in the shape the event carries. */
+export interface NodeOutputResult {
+  content: string | undefined;
+  coverUrl: string | undefined;
+  width: number | null;
+  height: number | null;
+  duration: number | null;
+  mimeType: string | null;
+  size: number | null;
+}
+
+/**
+ * What a node is told about one output.
+ * @param output - The output, or undefined when the run made none for it.
+ * @returns Its fields in the event's names.
+ */
+export function nodeResultOf(output: PersistedOutput | undefined): NodeOutputResult {
+  return {
+    content: output?.content ?? output?.url,
+    coverUrl: output?.cover_url,
+    // The paid result already holds what the container measured, and these
+    // deliveries are the only ones the node will get for it.
+    width: output?.width ?? null,
+    height: output?.height ?? null,
+    duration: output?.duration_seconds ?? null,
+    mimeType: output?.mime_type ?? null,
+    size: output?.size_bytes ?? null,
+  };
+}
+
+/**
  * What each target node is told, read off the outputs this run produced.
  *
  * The two vocabularies meet here and nowhere else: an output names its fields
@@ -82,33 +130,20 @@ export function storedAsOutput(
  * joins, which is how this run's own two arrived.
  * @param nodeIds - The nodes this run writes to, in output order.
  * @param outputs - What it produced, one per node.
+ * @param cells - Every result of a run that asked for several (inner#2037): its one node is told the first that
+ *   succeeded and carries them all.
  * @returns One result per node, in the shape the event carries.
  */
 export function nodeResultsFrom(
   nodeIds: readonly string[],
   outputs: readonly PersistedOutput[],
-): Array<{
-  nodeId: string;
-  content: string | undefined;
-  coverUrl: string | undefined;
-  width: number | null;
-  height: number | null;
-  duration: number | null;
-  mimeType: string | null;
-  size: number | null;
-}> {
-  return nodeIds.map((nodeId, i) => ({
-    nodeId,
-    content: outputs[i]?.content ?? outputs[i]?.url,
-    coverUrl: outputs[i]?.cover_url,
-    // The paid result already holds what the container measured, and these
-    // deliveries are the only ones the node will get for it.
-    width: outputs[i]?.width ?? null,
-    height: outputs[i]?.height ?? null,
-    duration: outputs[i]?.duration_seconds ?? null,
-    mimeType: outputs[i]?.mime_type ?? null,
-    size: outputs[i]?.size_bytes ?? null,
-  }));
+  cells?: readonly StoredCell[],
+): Array<NodeOutputResult & { nodeId: string; cells?: StoredCell[] }> {
+  if (cells !== undefined) {
+    const first = cells.find((cell) => cell.status === "done");
+    return nodeIds.map((nodeId) => ({ nodeId, ...nodeResultOf(first?.output), cells: [...cells] }));
+  }
+  return nodeIds.map((nodeId, i) => ({ nodeId, ...nodeResultOf(outputs[i]) }));
 }
 
 /**

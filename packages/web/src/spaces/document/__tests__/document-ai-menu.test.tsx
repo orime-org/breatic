@@ -3,7 +3,7 @@
 
 /**
  * The bubble bar's AI menu once its text commands work (inner#1860, design
- * §5.2) and the shot list (inner#1130): seven working rows, translate and
+ * §5.2): six working rows (the shot list left in inner#2142, design 17.3), translate and
  * change tone each opening a second level without closing the menu, an
  * opener named plainly "AI", and no AI group at all — separator included —
  * over a selection of table cells. Each working row sends the
@@ -107,7 +107,7 @@ describe('the AI opener', () => {
 });
 
 describe('the AI menu over a text selection', () => {
-  it('lists the seven rows, the shot list among them', async () => {
+  it('lists the six rows, with no shot list among them', async () => {
     await selected('<p>hello world</p>', 0, 5);
     const menu = await hoverOpenSlot('doc-bubble-ai');
 
@@ -118,7 +118,6 @@ describe('the AI menu over a text selection', () => {
       'doc-bubble-ai-item-shorten',
       'doc-bubble-ai-item-translate',
       'doc-bubble-ai-item-tone',
-      'doc-bubble-ai-item-storyboard',
       'doc-bubble-ai-item-custom',
     ]);
   });
@@ -127,7 +126,6 @@ describe('the AI menu over a text selection', () => {
     ['refine', 'polish'],
     ['expand', 'expand'],
     ['shorten', 'shorten'],
-    ['storyboard', 'storyboard'],
   ])('%s opens the dialog and asks the server for %s with the selection and its document', async (row, tool) => {
     await selected('<p>hello world</p>', 0, 5);
     const before = sharedBodyMarkup();
@@ -137,7 +135,7 @@ describe('the AI menu over a text selection', () => {
     await waitFor(() => {
       expect(calls).toHaveLength(1);
     });
-    expect(calls[0]!.body).toEqual({ tool, project_id: 'project-1', space_id: 'document-test', selection: 'hello', document: 'hello world' });
+    expect(calls[0]!.body).toEqual({ tool, project_id: 'project-1', selection: 'hello', document: 'hello world' });
     expect(screen.getByTestId('doc-ai-dialog')).toBeInTheDocument();
     expect(screen.queryByTestId('doc-bubble-ai-menu')).toBeNull();
     expect(sharedBodyMarkup()).toBe(before);
@@ -151,7 +149,7 @@ describe('the AI menu over a text selection', () => {
     await waitFor(() => {
       expect(calls).toHaveLength(1);
     });
-    expect(calls[0]!.body).toEqual({ tool: 'translate', project_id: 'project-1', space_id: 'document-test', selection: 'hello', document: 'hello world', language: 'ja' });
+    expect(calls[0]!.body).toEqual({ tool: 'translate', project_id: 'project-1', selection: 'hello', document: 'hello world', language: 'ja' });
     expect(screen.getByTestId('doc-ai-title').textContent).toContain(t('spaces.document.commands.ai_translate'));
     expect(screen.getByTestId('doc-ai-title').textContent).toContain('日本語');
   });
@@ -195,7 +193,7 @@ describe('the AI menu over a text selection', () => {
     await waitFor(() => {
       expect(calls).toHaveLength(1);
     });
-    expect(calls[0]!.body).toEqual({ tool: 'rewrite', project_id: 'project-1', space_id: 'document-test', selection: 'hello', document: 'hello world', style: 'professional' });
+    expect(calls[0]!.body).toEqual({ tool: 'rewrite', project_id: 'project-1', selection: 'hello', document: 'hello world', style: 'professional' });
   });
 
   it.each(['translate', 'tone'])('pressing %s opens its second level and leaves the menu open', async (row) => {
@@ -225,15 +223,11 @@ describe('the AI menu over a text selection', () => {
     expect(stream).not.toHaveBeenCalled();
   });
 
-  it('the shot list row titles the dialog with its own name', async () => {
+  it('has no shot list command: shots come only from the rail\'s shot extraction (inner#2142 design 17.3)', async () => {
     await selected('<p>hello world</p>', 0, 5);
+    const menu = await hoverOpenSlot('doc-bubble-ai');
 
-    await press('doc-bubble-ai-item-storyboard');
-
-    await waitFor(() => {
-      expect(calls).toHaveLength(1);
-    });
-    expect(screen.getByTestId('doc-ai-title').textContent).toBe(t('spaces.document.commands.ai_storyboard'));
+    expect(menu.querySelector('[data-testid="doc-bubble-ai-item-storyboard"]')).toBeNull();
   });
 });
 

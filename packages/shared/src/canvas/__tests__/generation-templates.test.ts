@@ -21,6 +21,7 @@ import {
   type TemplateTextNode,
 } from '@shared/canvas/generation-templates.js';
 import { templateMarkTargets, templateSkeleton } from '@shared/canvas/template-expansion.js';
+import { templateStyleSet } from '@shared/canvas/template-styles.js';
 import { storyboardSpec } from '@shared/storyboard.js';
 import type { ParamDescriptor } from '@shared/types/model-catalog.js';
 import { PANEL_EDITOR_PARAM } from '@shared/types/generate-panel.js';
@@ -257,7 +258,7 @@ const FASHION_VIDEOS = FASHION.filter((id) => id !== 'try-on-still');
 const CINEMATIC = ['cinematic-15s-arc', 'landscape-3-shot', 'epic-fantasy-scifi', 'trailer-beat-3-shot', 'transformation-6-shot', 'long-form-acts'];
 
 /** The film style templates (inner#1817), in registry order. */
-const FILM_STYLES = ['film-style-still', 'film-style-shot', 'era-walkthrough-montage', 'style-sound-bed'];
+const FILM_STYLES = ['film-style-still'];
 
 /** The animated short templates (inner#1814), in registry order. */
 const ANIMATION = ['cartoon-gag', '3d-cartoon-short', 'stop-motion-short', 'anime-scene', 'anime-action-climax', 'anime-opening-15s'];
@@ -451,7 +452,6 @@ describe('generation templates', () => {
       ...FASHION_VIDEOS,
       ...SOCIAL_HOOK_VIDEOS,
       ...TALKING,
-      'film-style-shot',
       'era-walkthrough-montage',
       ...CINEMATIC,
       ...SPEED,
@@ -460,7 +460,7 @@ describe('generation templates', () => {
       ...COMIC_DRAMA_VIDEOS,
     ]);
     // inner#1825 changes this contract: audio had no template until the sound goal.
-    expect(templatesFor('audio').map((t) => t.id)).toEqual(['song-with-lyrics', 'style-sound-bed', ...SOUND_AUDIO]);
+    expect(templatesFor('audio').map((t) => t.id)).toEqual(['song-with-lyrics', ...SOUND_AUDIO]);
   });
 
   it('fixes the mode, model and the params the real runs settled on', () => {
@@ -619,11 +619,7 @@ describe('generation templates', () => {
           shots: [{ seconds: 3 }, { seconds: 3 }, { seconds: 3 }, { seconds: 3 }],
         },
       },
-      'film-style-still': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } } },
-      'film-style-shot': {
-        result: { type: 'video', mode: 'i2v', model: I2V, params: { duration: 5, generate_audio: true } },
-        still: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
-      },
+      'film-style-still': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
       'era-walkthrough-montage': {
         result: { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '16:9', duration: 12, generate_audio: true } },
         silent: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
@@ -631,7 +627,6 @@ describe('generation templates', () => {
         nineties: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
         today: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
       },
-      'style-sound-bed': { result: { type: 'audio', mode: 't2m', model: 'lyria-3-pro-music', params: {} } },
       'anime-action-climax': ref(10, '16:9'),
       'anime-opening-15s': {
         result: {
@@ -897,7 +892,7 @@ describe('creative goals and triggers', () => {
       ...Object.fromEntries(SOCIAL_HOOKS.map((id) => [id, 'social-hooks'])),
       ...Object.fromEntries(POSTERS.map((id) => [id, 'posters'])),
       ...Object.fromEntries(FILM_STYLES.map((id) => [id, 'film-styles'])),
-      ...Object.fromEntries(CINEMATIC.map((id) => [id, 'cinematic'])),
+      ...Object.fromEntries(['era-walkthrough-montage', ...CINEMATIC].map((id) => [id, 'cinematic'])),
       ...Object.fromEntries(SPEED.map((id) => [id, 'speed'])),
       ...Object.fromEntries(SOUND.map((id) => [id, 'sound'])),
       ...Object.fromEntries(VIDEO_REMIX.map((id) => [id, 'video-remix'])),
@@ -973,8 +968,7 @@ describe('creative goals and triggers', () => {
       ['fashion', FASHION_VIDEOS],
       ['social-hooks', SOCIAL_HOOK_VIDEOS],
       ['talking', TALKING],
-      ['film-styles', ['film-style-shot', 'era-walkthrough-montage']],
-      ['cinematic', CINEMATIC],
+      ['cinematic', ['era-walkthrough-montage', ...CINEMATIC]],
       ['speed', SPEED],
       ['sound', ['clip-ambience-foley']],
       ['video-remix', VIDEO_REMIX],
@@ -982,7 +976,6 @@ describe('creative goals and triggers', () => {
     ]);
     expect(templateGoalsFor('audio').map(({ goal, templates }) => [goal, templates.map((one) => one.id)])).toEqual([
       ['music-video', ['song-with-lyrics']],
-      ['film-styles', ['style-sound-bed']],
       ['sound', SOUND_AUDIO],
     ]);
   });
@@ -1539,7 +1532,7 @@ describe('sound, music and voice templates (inner#1825)', () => {
   const MUREKA_BGM = 'mureka-v9.5-generate-bgm';
   /** Each template's anchor, as the design's section 9 gives it. */
   const ANCHORS: Record<string, Settings> = {
-    'ambience-sfx-bed': { type: 'audio', mode: 'sfx', model: 'sfx-1.6-text-to-audio', params: { loop: true, duration: 30 } },
+    'ambience-sfx-bed': { type: 'audio', mode: 'sfx', model: 'sfx-1.6-text-to-audio', params: { duration: 30 } },
     'voice-line': { type: 'audio', mode: 'tts', model: 'minimax-speech-2.8-hd' },
     'two-voice-dialogue': { type: 'audio', mode: 'tts', model: 'gemini-3.8-flash-text-to-speech' },
     'underscore-bgm': { type: 'audio', mode: 't2m', model: MUREKA_BGM },
@@ -1548,7 +1541,7 @@ describe('sound, music and voice templates (inner#1825)', () => {
     'voice-clone-line': { type: 'audio', mode: 'voice_clone', model: 'minimax-voice-clone' },
     'score-for-my-video': { type: 'audio', mode: 'a2m', model: 'sonilo-video-to-music' },
     'music-mood-from-image': { type: 'audio', mode: 't2m', model: LYRIA },
-    'clip-ambience-foley': { type: 'video', mode: 't2v', model: 'kling-v3.0-4k-text-to-video', params: { generate_audio: false } },
+    'clip-ambience-foley': { type: 'video', mode: 't2v', model: 'seedance-2.5-text-to-video', params: { generate_audio: false } },
     'section-mapped-score': { type: 'audio', mode: 't2m', model: MUREKA_BGM },
   };
   /** Each template's inputs, as the design's section 9 gives them. */
@@ -1951,5 +1944,28 @@ describe('comic drama templates (inner#2090)', () => {
       { from: 'line', to: 'result', into: 'audio' },
     ]);
     expect(voice.inputs).toEqual([{ key: 'character', type: 'image', into: 'image' }]);
+  });
+});
+
+describe('film styles are for text to image only (inner#2274)', () => {
+  it('makes the film style still from the prompt alone, with no picture of the user to redraw', () => {
+    const still = byId('film-style-still');
+    expect(still?.inputs).toEqual([]);
+    expect(still?.edges).toEqual([]);
+    expect(still?.nodes).toEqual([
+      { key: 'result', role: 'generate', type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' }, styleWords: 'still' },
+    ]);
+  });
+
+  it('gives every film style a picture\'s words and a setting card\'s subject, and no shot or sound words', () => {
+    // `subject` is a document setting card's words (inner#2142), which no template node takes.
+    expect(templateStyleSet('film-styles').parts).toEqual(['still', 'subject']);
+  });
+
+  it('lets only text-to-image nodes take film style words', () => {
+    const takers = GENERATION_TEMPLATES.flatMap((template) =>
+      template.nodes.flatMap((node) => (node.role === 'generate' && node.styleWords !== undefined && template.styles === 'film-styles' ? [`${template.id}.${node.key} ${node.type} ${node.mode}`] : [])),
+    );
+    expect(takers).toEqual(['film-style-still.result image t2i']);
   });
 });

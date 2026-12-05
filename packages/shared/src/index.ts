@@ -129,6 +129,7 @@ export type {
   Space,
   ActivityNewControlEvent,
   UploadEndedEvent,
+  ChatAwaitingReadEvent,
   AssetPeaksReadyControlEvent,
   VideoPresentationChangedControlEvent,
   SceneLookSettledControlEvent,
@@ -171,6 +172,8 @@ export {
   SPACE_TASKS_VERSION,
   activityNewChannel,
   uploadEndedChannel,
+  chatAwaitingReadChannel,
+  chatAwaitingReadEventSchema,
   assetPeaksReadyChannel,
   videoPresentationChangedChannel,
   sceneLookSettledChannel,
@@ -178,6 +181,7 @@ export {
   allProjectChannelsPattern,
   sessionsRevokedChannel,
   SpaceTypeSchema,
+  spaceContentReadable,
   SPACE_NAME_MAX_LEN,
   MAX_SPACES_PER_PROJECT,
   SpaceRpcRequestSchema,
@@ -187,6 +191,9 @@ export {
   SpaceDeletePayloadSchema,
   SpaceLockPayloadSchema,
   SpaceRenamePayloadSchema,
+  DocumentStyleAddPayloadSchema,
+  DocumentStyleUpdatePayloadSchema,
+  DocumentStyleIdPayloadSchema,
   SpaceRestorePayloadSchema,
 } from "@shared/types/index.js";
 
@@ -198,6 +205,9 @@ export type {
   SpaceDeletePayload,
   SpaceLockPayload,
   SpaceRenamePayload,
+  DocumentStyleAddPayload,
+  DocumentStyleUpdatePayload,
+  DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/index.js";
 
@@ -210,6 +220,7 @@ export {
   NOTIFICATIONS_CHANGED_SIGNAL,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
+  CHAT_AWAITING_READ_SIGNAL,
   SCENE_LOOK_SETTLED_SIGNAL,
   AssetActivityPayloadSchema,
   GENERATION_SOURCES,
@@ -252,6 +263,7 @@ export type {
   NotificationsChangedSignal,
   ProjectTransferChangedSignal,
   UploadEndedSignal,
+  ChatAwaitingReadSignal,
   SceneLookSettledSignal,
 } from "@shared/types/index.js";
 
@@ -366,6 +378,7 @@ export {
   chatMessageSchema,
   spaceRequestInputSchema,
   sharedSpaceSchema,
+  chatDocumentBlockSchema,
   spaceRequestAnswerSchema,
   chatAttachedChipSchema,
   taskCreateSchema,
@@ -392,17 +405,28 @@ export {
   chatOpenSchema,
   chatEarlierMessagesQuerySchema,
   chatCreateConversationSchema,
-  chatRenameConversationSchema,
+  chatUpdateConversationSchema,
+  chatMoveConversationSchema,
+  chatAgentStatusAnswerSchema,
   chatSetModelSchema,
   CHAT_MESSAGE_MAX_CHARS,
   AGENT_INSTRUCTIONS_MAX_CHARS,
   agentInstructionsQuerySchema,
   agentInstructionsSaveSchema,
-  chatRunningQuerySchema,
+  chatAgentStatusQuerySchema,
   CONVERSATION_TITLE_MAX_CHARS,
   PROJECT_NAME_MAX_CHARS,
   projectNameSchema,
   sceneGenerationBodySchema,
+  AGENT_AVATAR_COLORS,
+  AGENT_ROLE_TEMPLATE_KEYS,
+  agentAvatarColorAbove,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
+  AGENT_AVATAR_EMOJI_MAX_CHARS,
+  agentAvatarEmojiSchema,
+  agentAvatarSchema,
+  agentRoleSchema,
+  agentProfileSchema,
 } from "@shared/schemas/index.js";
 
 export type {
@@ -420,7 +444,7 @@ export type {
   SpaceRequestAnswer,
   ChatAttachedChip,
   ChatSpace,
-  ChatCurrentSpace,
+  ChatSelectedNode,
   ChatCanvasDetail,
   ChatDocumentBlock,
   TaskCreateInput,
@@ -438,11 +462,12 @@ export type {
   PaginationInput,
   ChatConversationsQueryInput,
   ChatCreateConversationInput,
-  ChatRenameConversationInput,
+  ChatUpdateConversationInput,
+  ChatMoveConversationInput,
   ChatSetModelInput,
   AgentInstructionsSaveInput,
   AgentInstructionsView,
-  ChatRunningAnswer,
+  ChatAgentStatusAnswer,
   ChatPendingItem,
   ChatSendAnswer,
   ChatSyncAnswer,
@@ -450,6 +475,11 @@ export type {
   ChatQueueRemoveAnswer,
   SceneGenerationAnswer,
   SceneGenerationBody,
+  AgentAvatarColor,
+  AgentRoleTemplateKey,
+  AgentAvatar,
+  AgentRole,
+  AgentProfile,
 } from "@shared/schemas/index.js";
 
 export {
@@ -500,16 +530,32 @@ export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-rec
 
 export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
+  DOCUMENT_STYLES_MAX,
+  DOCUMENT_STYLE_NAME_MAX,
+  DOCUMENT_STYLE_TEXT_MAX,
+  META_DOCUMENT_STYLES,
+  META_DOCUMENT_STYLES_DEFAULT,
+  documentStyleEntrySchema,
+  readDocumentStyles,
+  type DocumentStyle,
+  type DocumentStyles,
+  SETTING_FIELDS,
+  SETTING_KINDS,
+  extractElementSchema,
+  mergeExtractItems,
+  mergeTarget,
+  type ExtractItem,
+  type ExtractItemOf,
+  type MergeEntry,
+  type SettingField,
+  type SettingKind,
+} from "@shared/document-settings.js";
+export {
   TEXT_TOOL_INSTRUCTIONS_MAX,
   TEXT_TOOL_LANGUAGES,
   TEXT_TOOL_TONES,
   type TextToolLanguage,
   type TextToolTone,
-  type TextToolRunStatus,
-  type TextToolRunSummary,
-  type TextToolRunDetail,
-  type TextToolRunPage,
-  TEXT_TOOL_RUN_CHANGED_SIGNAL,
 } from "@shared/text-tools.js";
 
 export {
@@ -742,13 +788,15 @@ export {
 export { appliesInMode, paramsForMode } from "@shared/param-modes.js";
 export {
   effectiveShots,
-  storyboardSend,
+  storyboardPrompt,
   storyboardSpec,
 } from "@shared/storyboard.js";
-export type { ShotsChoice, StoryboardSend, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
+export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
+export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, type OutputCount } from "@shared/output-count.js";
+export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the

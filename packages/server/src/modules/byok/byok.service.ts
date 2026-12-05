@@ -54,11 +54,6 @@ export interface ByokSavedKey {
   lastBalanceCurrency: string | null;
   /** Why the last check did not connect, as a reason code the web translates. */
   lastFailure: string | null;
-  /**
-   * Whether the key can read the actual costs of its calls (fal's billing events); false is said as "this key cannot
-   * read actual costs", null where the upstream has no such probe.
-   */
-  costsReadable: boolean | null;
   /** What the key has spent in USD, as decimal text, in all and this month; null where its upstream states none. */
   lastUsageTotal: string | null;
   lastUsageMonth: string | null;
@@ -163,7 +158,6 @@ function savedKeyView(key: AccountProviderKey): ByokSavedKey {
     lastBalanceAmount: key.lastBalanceAmount === null ? null : String(key.lastBalanceAmount),
     lastBalanceCurrency: key.lastBalanceCurrency,
     lastFailure: key.lastFailure,
-    costsReadable: key.lastCostsReadable,
     lastUsageTotal: key.lastUsageTotal === null ? null : String(key.lastUsageTotal),
     lastUsageMonth: key.lastUsageMonth === null ? null : String(key.lastUsageMonth),
   };
@@ -183,7 +177,6 @@ function checkRecord(check: KeyCheck): ProviderKeyCheckRecord {
     balanceAmount: known ? balance.amount : null,
     balanceCurrency: known ? balance.currency : null,
     failure: check.connected ? null : (check.reason ?? "invalid"),
-    costsReadable: check.costsReadable ?? null,
     usage: check.usage ?? null,
   };
 }
@@ -194,7 +187,10 @@ function checkRecord(check: KeyCheck): ProviderKeyCheckRecord {
  * @returns The settings, with no key or sealed text.
  */
 export async function readSettings(userId: string): Promise<ByokSettings> {
-  const [keys, chosen] = await Promise.all([accountProviderKeysRepo.liveKeysFor(userId), accountModelUpstreamsRepo.liveModelUpstreamsFor(userId)]);
+  const [saved, chosen] = await Promise.all([accountProviderKeysRepo.liveKeysFor(userId), accountModelUpstreamsRepo.liveModelUpstreamsFor(userId)]);
+  // A key saved for an upstream this deployment no longer offers stays on its row, unused and unlisted (inner#2312).
+  const offered = offeredUpstreams();
+  const keys = saved.filter((k) => offered.includes(k.upstream));
   const held = new Set(keys.map((k) => k.upstream));
   const choices: Record<string, string[]> = {};
   for (const [model, upstreams] of mediaBindings()) {
@@ -203,7 +199,7 @@ export async function readSettings(userId: string): Promise<ByokSettings> {
   }
   return {
     enabled: ring() !== null,
-    upstreams: offeredUpstreams().map(listingOf),
+    upstreams: offered.map(listingOf),
     keys: keys.map(savedKeyView),
     models: chosen.filter((c) => held.has(c.upstream) && choiceHolds(c.model, c.upstream)).map((c) => ({ model: c.model, upstream: c.upstream })),
     choices,
@@ -248,12 +244,13 @@ export async function saveKey(userId: string, upstream: string, raw: string): Pr
  * @param userId - The account.
  * @param upstream - The upstream.
  * @returns The key as now recorded.
- * @throws {AppError} 503 when bring-your-own-key is off here.
+ * @throws {AppError} 503 when bring-your-own-key is off here; 422 for an upstream no key is taken for.
  * @throws {NotFoundError} When the account holds no live key for the upstream.
  * @throws {ProviderKeySealBroken} When the sealed key cannot be opened with this deployment's ring.
  */
 export async function recheckKey(userId: string, upstream: string): Promise<ByokSavedKey> {
   const masterKeys = ringOrRefuse();
+  assertOffered(upstream);
   const sealed = await accountProviderKeysRepo.sealedLiveKeyFor(userId, upstream);
   if (sealed === null) throw new NotFoundError(t("server.error.not_found"));
   const check = await provider().checkKey(upstream, openProviderKey(sealed.ciphertext, masterKeys));

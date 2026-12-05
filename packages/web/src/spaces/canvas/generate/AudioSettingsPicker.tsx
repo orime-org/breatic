@@ -25,7 +25,7 @@ import {
   settingsLayout,
   type SettingsRow,
 } from '@web/spaces/canvas/generate/audio-settings';
-import { PARAMS_PILL_CLASS } from '@web/spaces/canvas/generate/generate-tools';
+import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate-tools';
 import { fixedEntries } from '@web/spaces/canvas/generate/fixed-entries';
 import { speakerColour } from '@web/spaces/canvas/generate/dialogue-line';
 import { ItemsEditor } from '@web/spaces/canvas/generate/ItemsEditor';
@@ -281,22 +281,24 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          type='button'
-          variant={null}
-          size={null}
-          data-testid='generate-audio-settings-trigger'
-          aria-label={t('canvas.generatePanel.audioSettings')}
-          className={PARAMS_PILL_CLASS}
-        >
-          {hasVoice ? <Volume2 className='h-4 w-4 shrink-0' aria-hidden='true' /> : null}
-          {/* Truncated past 150px: the first words name the voice well enough
-              to recognise, and the rest is one click away (design §16.1). */}
-          <span className='truncate'>{summary}</span>
-          <ChevronDown className='h-3.5 w-3.5 shrink-0 opacity-60' aria-hidden='true' />
-        </Button>
-      </PopoverTrigger>
+      <ToolTip tip={summary}>
+        <PopoverTrigger asChild>
+          <Button
+            type='button'
+            variant={null}
+            size={null}
+            data-testid='generate-audio-settings-trigger'
+            aria-label={t('canvas.generatePanel.audioSettings')}
+            className={PARAMS_PILL_CLASS}
+          >
+            {hasVoice ? <Volume2 className='h-4 w-4 shrink-0' aria-hidden='true' /> : null}
+            {/* Truncated past 150px: the first words name the voice well enough
+                to recognise, and the rest is one click away (design §16.1). */}
+            <span className='truncate'>{summary}</span>
+            <ChevronDown className='h-3.5 w-3.5 shrink-0 opacity-60' aria-hidden='true' />
+          </Button>
+        </PopoverTrigger>
+      </ToolTip>
       <PopoverContent
         ref={firstPanelRef}
         side='top'

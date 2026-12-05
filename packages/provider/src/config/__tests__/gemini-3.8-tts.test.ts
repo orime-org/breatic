@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Gemini 3.8 Flash TTS replaces 3.1 (#1521): bound to WaveSpeed (fal and SandBase follow once they are enabled), a
- * dialogue sent as turns, and to OpenRouter for a single voice (inner#2160).
+ * Gemini 3.8 Flash TTS replaces 3.1 (#1521): bound to WaveSpeed, a dialogue sent as turns, and to OpenRouter for a
+ * single voice (inner#2160).
  */
 
 import { describe, expect, it } from "vitest";

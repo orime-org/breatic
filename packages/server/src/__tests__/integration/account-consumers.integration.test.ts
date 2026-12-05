@@ -49,16 +49,21 @@ afterAll(async () => {
 describe("account consumer authority across real Redis subscriptions", () => {
   it("waits for both boots' finalizers and leaves a restored identity untouched by old control", async () => {
     const userId = await account(); const one = runtime(); const two = runtime();
-    const pendingStop = gate(); const enteredStop = gate(); let firstStops = 0; let secondStops = 0; let restoredStops = 0;
-    const first = await one.register({ userId, accessVersion: 0, kind: "ws", stop: () => { firstStops += 1; }, onError: (error) => errors.push(error) });
-    const second = await two.register({ userId, accessVersion: 0, kind: "agent", stop: async () => { secondStops += 1; enteredStop.resolve(); await pendingStop.promise; }, onError: (error) => errors.push(error) });
+    const pendingStop = gate(); const enteredFirstStop = gate(); const enteredSecondStop = gate();
+    let firstStops = 0; let secondStops = 0; let restoredStops = 0;
+    const activeInStop: { first?: boolean; second?: boolean } = {};
+    const first = await one.register({ userId, accessVersion: 0, kind: "ws", stop: () => { firstStops += 1; activeInStop.first = first.isActive(); enteredFirstStop.resolve(); }, onError: (error) => errors.push(error) });
+    const second = await two.register({ userId, accessVersion: 0, kind: "agent", stop: async () => { secondStops += 1; activeInStop.second = second.isActive(); enteredSecondStop.resolve(); await pendingStop.promise; }, onError: (error) => errors.push(error) });
     const control = { key: `bo-${randomUUID()}`, userId, cutoffVersion: 1 };
     await freezeAccount(userId);
     try {
       expect(await one.freeze(control)).toEqual({ status: "pending" });
-      await enteredStop.promise;
+      // Each boot invalidates its consumers only after its own authority read, in no fixed order across boots.
+      await Promise.all([enteredFirstStop.promise, enteredSecondStop.promise]);
+      expect(activeInStop).toEqual({ first: false, second: false });
       expect(first.isActive()).toBe(false); expect(second.isActive()).toBe(false);
       expect(firstStops).toBe(1); expect(secondStops).toBe(1);
+      expect(await one.freeze(control)).toEqual({ status: "pending" });
     } finally { pendingStop.resolve(); }
     await vi.waitFor(async () => expect(await one.freeze(control)).toEqual({ status: "completed" }));
     await sql`update users set frozen_at=null,freeze_reason=null where id=${userId}`;

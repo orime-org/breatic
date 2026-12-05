@@ -47,7 +47,6 @@ export * as projectJoinRequestService from "@server/modules/project-join-request
 export * as notificationService from "@server/modules/notification/notification.service.js";
 export * as studioService from "@server/modules/studio/studio.service.js";
 export * as textToolService from "@server/modules/text-tool/text-tool.service.js";
-export * as textToolRunService from "@server/modules/text-tool-run/text-tool-run.service.js";
 export * as miniToolPlannedRunService from "@server/modules/mini-tool/planned-run.js";
 export * as webAnimationExecutionService from "@server/modules/web-animation/web-animation-execution.service.js";
 export * as documentVersionService from "@server/modules/document-version/document-version.service.js";
@@ -55,6 +54,7 @@ export * as documentVersionService from "@server/modules/document-version/docume
 export * as maintenanceService from "@server/modules/maintenance/maintenance.service.js";
 
 export * as creditGrantService from "@server/modules/credit-grant/credit-grant.service.js";
+export * as creditLotInvalidationService from "@server/modules/credit-lot-invalidation/credit-lot-invalidation.service.js";
 export * as influencerService from "@server/modules/influencer/influencer.service.js";
 
 export * as byokService from "@server/modules/byok/byok.service.js";

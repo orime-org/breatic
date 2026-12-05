@@ -4,8 +4,8 @@
 /**
  * The picked template style in a prompt (inner#2196): the style paragraph is
  * tinted and headed by the style's thumbnail; pressing it lists the set's
- * styles under a remove item, a pick rewrites the style of the whole template
- * instance and a removal takes it out, each one canvas step that one
+ * styles under a remove item, a pick rewrites the node's style and a removal
+ * takes it out, each one canvas step that one
  * Cmd/Ctrl+Z takes back, in the panel and in full screen. The style paragraph
  * stays one paragraph as the user edits it: Enter in its middle does nothing,
  * pasted lines join it, and its thumbnail shows it edited while its words
@@ -46,7 +46,7 @@ const SECOND = 'expressionist-woodcut';
 /**
  * One part of one film style, as the English catalog holds it.
  * @param style - The style.
- * @param part - The part (`name`, `still`, `shot`, `sound`).
+ * @param part - The part (`name`, `still`).
  * @returns The words.
  */
 function film(style: string, part: string): string {
@@ -77,7 +77,7 @@ test.afterEach(async () => {
  * @param kind - Its type.
  * @returns Its id.
  */
-async function seedEmpty(kind: 'video' | 'audio'): Promise<string> {
+async function seedEmpty(kind: 'image'): Promise<string> {
   const nodeId = crypto.randomUUID();
   await expect(visibleSpace(page).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
   const at = await liveModuleUrl(page, CANVAS_SPACE);
@@ -109,25 +109,28 @@ async function openPanel(nodeId: string): Promise<void> {
 }
 
 /**
- * Pick a styled template and one of its styles from the open panel's template menu.
- * @param id - The template.
+ * Pick the film style still with one of its styles from the open image panel's template menu: the film styles goal
+ * holds only that template, so pointing at the goal opens the styles straight away (inner#2274).
  * @param style - The style.
  */
-async function pickStyled(id: string, style: string): Promise<void> {
-  const goal = GENERATION_TEMPLATES.find((template) => template.id === id)?.goal;
-  if (goal === undefined) throw new Error(`no template ${id}`);
+async function pickStyled(style: string): Promise<void> {
+  const goal = GENERATION_TEMPLATES.find((template) => template.id === 'film-style-still')?.goal;
+  if (goal === undefined) throw new Error('no film style still');
   await page.getByTestId('generate-template-trigger').click();
-  await page.getByTestId(`generate-template-goal-${goal}`).scrollIntoViewIfNeeded();
-  const box = await page.getByTestId(`generate-template-goal-${goal}`).boundingBox();
+  const goalRow = page.getByTestId(`generate-template-goal-${goal}`);
+  await goalRow.scrollIntoViewIfNeeded();
+  const box = await goalRow.boundingBox();
   if (!box) throw new Error(`no ${goal} goal row`);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
-  const row = await page.getByTestId(`generate-template-${id}`).boundingBox();
-  if (!row) throw new Error(`no ${id} row`);
-  // Across on the goal row's line first: a slant down crosses the goal rows below and closes the submenu.
-  await page.mouse.move(row.x + row.width / 2, box.y + box.height / 2, { steps: 8 });
-  await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2, { steps: 8 });
+  await expect(page.getByTestId('generate-template-film-style-still')).toHaveCount(0);
   const cell = page.getByTestId(`generate-template-style-${style}`);
   await expect(cell).toBeVisible({ timeout: 30_000 });
+  const target = await cell.boundingBox();
+  if (!target) throw new Error(`no ${style} cell`);
+  // Across on the goal row's line first: a slant down crosses the goal rows below and closes the submenu.
+  await page.mouse.move(target.x + target.width / 2, box.y + box.height / 2, { steps: 8 });
+  // A style lower in the list sits below its scroll.
+  await cell.scrollIntoViewIfNeeded();
   await cell.click();
 }
 
@@ -232,52 +235,49 @@ async function expectFocusOn(selector: string): Promise<void> {
   await expect.poll(() => page.evaluate((s) => document.activeElement?.matches(s) === true, selector)).toBe(true);
 }
 
-test('a film style shot picked with a style shows it on the video and the still; a pick rewrites both, a removal takes both out, and each comes back with one undo', async () => {
-  const video = await seedEmpty('video');
-  await openPanel(video);
-  await pickStyled('film-style-shot', FIRST);
+test('a film style still picked from its goal row shows its style; a pick rewrites it, a removal takes it out, and each comes back with one undo', async () => {
+  const still = await seedEmpty('image');
+  await openPanel(still);
+  await pickStyled(FIRST);
   const editor = page.getByTestId('generate-prompt-editor');
   const thumb = thumbIn(editor);
   await expect(thumb).toHaveCount(1, { timeout: 15_000 });
   // The thumbnail heads the tinted style paragraph, which holds the style's words.
   const paragraph = editor.locator('p', { has: page.locator('[data-style-thumb]') });
   await expect(paragraph).toHaveClass(/bg-status-info-bg/);
-  await expect(paragraph).toContainText(film(FIRST, 'shot').slice(0, 60));
+  await expect(paragraph).toContainText(film(FIRST, 'still').slice(0, 60));
   await thumb.hover();
   await expect(page.getByRole('tooltip')).toContainText(film(FIRST, 'name'));
   await expect(page.getByTestId('generate-template-trigger').locator('img')).toHaveCount(0);
-
-  const ids = await idsByName();
-  const still = ids.still;
-  if (still === undefined) throw new Error(`no still among ${Object.keys(ids).join(', ')}`);
-  await expectStored(video, FIRST, 'shot');
+  // The still is made from words: no node is placed for a picture of the user's.
+  await expect(visibleSpace(page).locator('.react-flow__node')).toHaveCount(1);
   await expectStored(still, FIRST, 'still');
 
   await pickFromThumb(thumb, SECOND);
-  await expectStored(video, SECOND, 'shot');
   await expectStored(still, SECOND, 'still');
-  await expect(editor).toContainText(film(SECOND, 'shot').slice(0, 60));
+  await expect(editor).toContainText(film(SECOND, 'still').slice(0, 60));
   await expectFocusOn('[data-style-thumb]');
   await page.keyboard.press('ControlOrMeta+z');
-  await expectStored(video, FIRST, 'shot');
   await expectStored(still, FIRST, 'still');
 
+  await thumb.click();
+  await expect(page.getByTestId('generate-template-style-remove')).toHaveText('Remove style');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await removeFromThumb(thumb);
-  await expectStored(video, null, 'shot');
   await expectStored(still, null, 'still');
   await expect(thumbIn(editor)).toHaveCount(0);
   await expectFocusOn('[data-template-trigger]');
   await page.keyboard.press('ControlOrMeta+z');
-  await expectStored(video, FIRST, 'shot');
   await expectStored(still, FIRST, 'still');
   await expect(thumbIn(editor)).toHaveCount(1);
   await page.screenshot({ path: test.info().outputPath('style-chip-panel.png') });
 });
 
 test('in full screen a pick from the thumbnail rewrites the style and a removal takes it out, full screen stays open, and each comes back with one undo', async () => {
-  const audio = await seedEmpty('audio');
-  await openPanel(audio);
-  await pickStyled('style-sound-bed', FIRST);
+  const still = await seedEmpty('image');
+  await openPanel(still);
+  await pickStyled(FIRST);
   await expect(thumbIn(page.getByTestId('generate-prompt-editor'))).toHaveCount(1, { timeout: 15_000 });
   await page.getByTestId('prompt-fullscreen-button').click();
   const dialog = page.getByTestId('prompt-fullscreen');
@@ -286,20 +286,20 @@ test('in full screen a pick from the thumbnail rewrites the style and a removal 
   await expect(thumb).toHaveCount(1, { timeout: 15_000 });
 
   await pickFromThumb(thumb, SECOND);
-  await expectStored(audio, SECOND, 'sound');
+  await expectStored(still, SECOND, 'still');
   await expectFocusOn('[data-style-thumb]');
   // Focus handed to the new thumbnail does not open its name by itself.
   await page.waitForTimeout(400);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');
-  await expectStored(audio, FIRST, 'sound');
+  await expectStored(still, FIRST, 'still');
   await expect(dialog).toBeVisible();
 
   await removeFromThumb(thumbIn(dialog));
-  await expectStored(audio, null, 'sound');
+  await expectStored(still, null, 'still');
   await expectFocusOn('[data-testid="prompt-fullscreen"]');
   await page.keyboard.press('ControlOrMeta+z');
-  await expectStored(audio, FIRST, 'sound');
+  await expectStored(still, FIRST, 'still');
   await expect(dialog).toBeVisible();
   await expect(thumbIn(dialog)).toHaveCount(1);
   await page.screenshot({ path: test.info().outputPath('style-chip-fullscreen.png') });
@@ -317,17 +317,17 @@ test('a proposal whose style the agent wrote as plain words lands with its thumb
   ]);
   await startNewConversation(page);
   const composer = page.getByTestId('chat-composer-box');
-  await composer.fill('Make a music bed in an impasto oil style.');
+  await composer.fill('Paint a lighthouse at dawn in an impasto oil style.');
   await composer.press('Enter');
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
   await placeProposal(page, card);
 
-  await expect.poll(async () => (await idsByName()).Bed ?? (await idsByName()).result, { timeout: 20_000 }).toBeTruthy();
+  await expect.poll(async () => (await idsByName()).Still ?? (await idsByName()).result, { timeout: 20_000 }).toBeTruthy();
   const ids = await idsByName();
-  const bed = ids.Bed ?? ids.result;
-  if (bed === undefined) throw new Error('the proposal placed no node');
-  await expectStored(bed, FIRST, 'sound');
+  const landed = ids.Still ?? ids.result;
+  if (landed === undefined) throw new Error('the proposal placed no node');
+  await expectStored(landed, FIRST, 'still');
   // Use opens the landed node's panel.
   const editor = page.getByTestId('generate-prompt-editor');
   await expect(editor).toBeVisible({ timeout: 15_000 });
@@ -336,7 +336,7 @@ test('a proposal whose style the agent wrote as plain words lands with its thumb
   await thumb.hover();
   await expect(page.getByRole('tooltip')).toContainText(film(FIRST, 'name'));
   await pickFromThumb(thumb, SECOND);
-  await expectStored(bed, SECOND, 'sound');
+  await expectStored(landed, SECOND, 'still');
 });
 
 /**
@@ -384,19 +384,19 @@ async function pasteText(text: string): Promise<void> {
 }
 
 test('the style paragraph stays one paragraph: Enter in its middle does nothing, typing marks it edited until the words are back, pasted lines join it and a pick replaces it all', async () => {
-  const video = await seedEmpty('video');
-  await openPanel(video);
-  await pickStyled('film-style-shot', FIRST);
+  const still = await seedEmpty('image');
+  await openPanel(still);
+  await pickStyled(FIRST);
   const editor = page.getByTestId('generate-prompt-editor');
   const thumb = thumbIn(editor);
   await expect(thumb).toHaveCount(1, { timeout: 15_000 });
-  await expectStored(video, FIRST, 'shot');
-  const words = film(FIRST, 'shot');
+  await expectStored(still, FIRST, 'still');
+  const words = film(FIRST, 'still');
   const middle = words.indexOf(' ', 20);
 
   await caretInStyle(middle);
   await page.keyboard.press('Enter');
-  await expectStored(video, FIRST, 'shot');
+  await expectStored(still, FIRST, 'still');
   await expect(editor.locator('[data-style-edited]')).toHaveCount(0);
 
   await caretInStyle(words.length);
@@ -406,18 +406,18 @@ test('the style paragraph stays one paragraph: Enter in its middle does nothing,
   await expect(page.getByRole('tooltip')).toContainText(`${film(FIRST, 'name')} · Edited`);
   for (let i = 0; i < ' Gold.'.length; i += 1) await page.keyboard.press('Backspace');
   await expect(editor.locator('[data-style-edited]')).toHaveCount(0);
-  await expectStored(video, FIRST, 'shot');
+  await expectStored(still, FIRST, 'still');
 
   await caretInStyle(middle);
   await pasteText('Gold\nleaf');
   await expect(async () => {
-    const styled = (await stored(video)).filter((one) => one.style !== null);
+    const styled = (await stored(still)).filter((one) => one.style !== null);
     expect(styled.map((one) => one.text)).toEqual([`${words.slice(0, middle)}Gold leaf${words.slice(middle)}`]);
   }).toPass({ timeout: 10_000 });
   await expect(editor.locator('[data-style-edited]')).toHaveCount(1);
 
   await pickFromThumb(thumb, SECOND);
-  await expectStored(video, SECOND, 'shot');
+  await expectStored(still, SECOND, 'still');
   await expect(editor).not.toContainText('Gold leaf');
   await expect(editor.locator('[data-style-edited]')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('style-chip-one-paragraph.png') });

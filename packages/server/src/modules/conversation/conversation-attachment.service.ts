@@ -7,7 +7,7 @@
  */
 
 import * as repo from "@server/modules/conversation/conversation-attachment.repo.js";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo } from "@breatic/domain";
 import * as projectService from "@server/modules/project/project.service.js";
 import { ConflictError, NotFoundError, ForbiddenError } from "@breatic/core";
 import { t } from "@breatic/shared";

@@ -15,6 +15,7 @@ import type { ChatAttachedChip } from "@shared/schemas/api.js";
 import type { CreditSourceKind } from "@shared/types/credit.js";
 import type { MembershipTier } from "@shared/types/membership.js";
 import type { ProjectRole } from "@shared/types/role.js";
+import type { AgentProfile } from "@shared/schemas/agent-profile.js";
 import type { AccountKeyFailureKind, AccountKeyFailureReason } from "@shared/types/task-failure.js";
 import type { TimelineRate } from "@shared/timeline/time.js";
 import type {
@@ -52,7 +53,7 @@ export interface UserEntity {
 }
 
 /** Conversation entity (without inline messages). */
-export interface ConversationEntity {
+export interface ConversationEntity extends AgentProfile {
   id: string;
   userId: string;
   /** Null until the conversation has been named, by its first message or by its owner. */
@@ -62,6 +63,8 @@ export interface ConversationEntity {
   lastConsolidatedTurn: number;
   /** The Agent model this conversation is answered by, as stored; null before its first pick (#1363). */
   agentModel: string | null;
+  /** Its place in the user's own order within the project, smallest on top (inner#2250). */
+  sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -498,12 +501,13 @@ export interface StudioAssetEntity {
    * 'ai' (worker-generated) | 'upload' (user upload) | 'cover' (a video's
    * first-class cover asset — #1826 §4.5: the cover is a normal studio_assets
    * row that counts toward storage, kind judged from the cover itself = image)
-   * | 'project_cover' / 'studio_avatar' (a picture uploaded to be a project's
-   * cover or a studio's avatar) | 'agent' (a link the agent saved for the
+   * | 'project_cover' / 'studio_avatar' / 'conversation_avatar' (a picture
+   * uploaded to be a project's cover, a studio's avatar or an Agent's avatar,
+   * inner#2250) | 'agent' (a link the agent saved for the
    * user, inner#1315). A dedup hit keeps the first uploader's value,
    * so nothing may read this to decide what a row is used as.
    */
-  source: "ai" | "upload" | "cover" | "project_cover" | "studio_avatar" | "agent";
+  source: "ai" | "upload" | "cover" | "project_cover" | "studio_avatar" | "conversation_avatar" | "agent";
   /**
    * Who FIRST brought this content into the studio (#1839). Distinct from
    * `studioId` (who OWNS it): attribution follows the project's studio for
@@ -564,19 +568,21 @@ export interface ProjectAssetPage {
  * Where a credit lot stands in its own life, independent of where it is
  * designated. `refunding` is deliberately separate from `refunded`: Stripe
  * refunds are asynchronous and can fail, and collapsing the two would leave a
- * lot emptied while the money never arrived.
+ * lot emptied while the money never arrived. `invalidated` permanently removes
+ * the issued lot's remainder while preserving its funding and consumption history.
  */
 export type CreditLotLifecycle =
   | "active"
   | "depleted"
   | "refund_pending"
   | "refunding"
-  | "refunded";
+  | "refunded"
+  | "invalidated";
 
 /**
- * The eight things that can appear in the credit ledger.
+ * The movements that can appear in the credit ledger.
  *
- * The last two are the debt a charge could not cover and a designation
+ * Debt movements record a charge's uncovered amount and a designation
  * paying it down. Both carry a negative amount: `debt_incurred` says credits
  * were consumed that no lot supplied, `debt_repayment` says a lot supplied
  * them after the fact.
@@ -588,6 +594,9 @@ export type CreditLotLifecycle =
  * `rounding_adjustment` records migration 0100 settling a balance written
  * before charges were rounded to whole cents: a lot cut down, or a studio's
  * debt raised, to two decimals (inner#1666). Negative like a charge.
+ *
+ * `invalidation` removes only a lot's remaining credits. It has no Studio or
+ * consuming actor and is zero for an already depleted lot.
  */
 export type CreditLedgerEntryType =
   | "topup"
@@ -597,7 +606,8 @@ export type CreditLedgerEntryType =
   | "debt_incurred"
   | "debt_repayment"
   | "refund_reversed"
-  | "rounding_adjustment";
+  | "rounding_adjustment"
+  | "invalidation";
 
 /**
  * One top-up, tracked for the rest of its life.
@@ -983,8 +993,6 @@ export interface AccountProviderKey {
   lastBalanceCurrency: string | null;
   lastBalanceState: ProviderKeyBalanceState | null;
   lastFailure: string | null;
-  /** Whether the key can read the actual costs of its calls (fal); null where the upstream has no such probe. */
-  lastCostsReadable: boolean | null;
   /** What the key has spent in USD, in all, where its upstream states it (OpenRouter, inner#2160); null otherwise. */
   lastUsageTotal: number | null;
   /** What the key has spent in USD this UTC month, beside `lastUsageTotal`. */

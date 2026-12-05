@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The user's answer to the agent's request to read Spaces, held to the
+ * The page's answer to the agent's request to read Spaces, held to the
  * request it answers (inner#1552). Only structure is checked here; the route
  * holds each Space's content to the configured length.
  */
@@ -34,13 +34,16 @@ function spaceMismatch(asked: AskedSpace, shared: SharedSpace): string | null {
   const read = shared.state === "read";
   const blocksTotal = "blocks_total" in shared && shared.blocks_total !== undefined;
   const nodesMissing = "nodes_missing" in shared && shared.nodes_missing !== undefined;
-  if (blocksTotal !== (read && byBlocks)) return `Space ${asked.id} carries a block count only when a range of it was read.`;
+  if (read && byBlocks && !blocksTotal) return `Space ${asked.id} carries a block count when a range of it was read.`;
+  if (blocksTotal && !(read && shared.kind === "document")) {
+    return `Space ${asked.id} carries a block count only when it is a document that was read.`;
+  }
   if (nodesMissing !== (read && byNodes)) return `Space ${asked.id} carries a missing-node count only when its nodes were read.`;
   return null;
 }
 
 /**
- * Why the user's answer does not fit the request it answers: each Space
+ * Why the page's answer does not fit the request it answers: each Space
  * asked for is answered once, nothing else is, and each answers the part it
  * was asked for.
  * @param input - The request as the agent made it.
@@ -48,7 +51,6 @@ function spaceMismatch(asked: AskedSpace, shared: SharedSpace): string | null {
  * @returns Why it does not fit, or null when it does.
  */
 export function spaceAnswerMismatch(input: SpaceRequestInput, answer: SpaceRequestAnswer): string | null {
-  if (answer.decision === "declined") return null;
   const asked = new Map(input.spaces.map((space) => [space.id, space]));
   const seen = new Set<string>();
   for (const shared of answer.spaces) {

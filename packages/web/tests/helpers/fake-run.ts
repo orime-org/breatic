@@ -17,10 +17,15 @@
  * closes the cards its run names in `data-ask-replied` as replied to, the way
  * the server stores them when it takes the message. A second send then finds
  * the first turn still on screen.
+ *
+ * A run that stops at a read of Spaces is announced to the page the way the
+ * server's collab relay announces it (`chat:awaiting-read`, inner#2258), by
+ * handing it to the page's own read watcher once the stream is answered.
  */
 import { attachmentPart, type ChatAttachedChip } from '@breatic/shared';
 import { readUIMessageStream, type UIMessage, type UIMessageChunk } from 'ai';
 import type { Page, Route } from 'playwright/test';
+import { liveModuleUrl } from './live-module';
 
 /** The heartbeat every run's stream opens with. */
 export const RUN_BEAT = { type: 'data-heartbeat', transient: true, data: {} };
@@ -57,6 +62,44 @@ type KeptRow = Omit<StoredRow, 'metadata'>;
 const MESSAGE = '**/chat/message';
 const STREAM = /\/chat\/conversations\/([^/]+)\/stream$/;
 const HISTORY = /\/chat\/conversations\/([^/]+)$/;
+
+/** The page's read watcher, which a run stopped at a read is announced to. */
+const READ_WATCHER = 'stores/space-read-watcher.ts';
+
+/**
+ * Whether a run stops at a read of Spaces: it names a `request_space_content`
+ * call as the one it waits on.
+ * @param frames - The run's frames.
+ * @returns Whether it does.
+ */
+function stopsAtRead(frames: RunFrames): boolean {
+  const reads = new Set(
+    (frames as Array<{ type?: string; toolName?: string; toolCallId?: string }>)
+      .filter((f) => f.type === 'tool-input-available' && f.toolName === 'request_space_content')
+      .map((f) => f.toolCallId),
+  );
+  return (frames as Array<{ type?: string; data?: { toolCallId?: string } }>).some(
+    (f) => f.type === 'data-ask-awaiting' && reads.has(f.data?.toolCallId),
+  );
+}
+
+/**
+ * Tell the page a conversation stopped at a read, as `chat:awaiting-read` does.
+ * @param page - The page.
+ * @param projectId - The project it was sent from.
+ * @param conversationId - The conversation.
+ * @returns When it is told.
+ */
+async function announceRead(page: Page, projectId: string, conversationId: string): Promise<void> {
+  const url = await liveModuleUrl(page, READ_WATCHER);
+  await page.evaluate(
+    async ([at, pid, cid]) => {
+      const mod = (await import(/* @vite-ignore */ at)) as { spaceReadWatcher: { awaitingRead: (p: string, c: string) => void } };
+      mod.spaceReadWatcher.awaitingRead(pid, cid);
+    },
+    [url, projectId, conversationId] as const,
+  );
+}
 
 /** A card's answer, as a frame names it. */
 interface Settled {
@@ -126,6 +169,7 @@ export async function answerRuns(
   const waiting = new Map<string, RunFrames[]>();
   const kept = new Map<string, KeptRow[]>();
   let lastConversation = '';
+  const projectOf = new Map<string, string>();
 
   /**
    * The rows kept for a conversation.
@@ -150,6 +194,7 @@ export async function answerRuns(
     bodies.push(body);
     const conversationId = String(body.conversation_id ?? '');
     lastConversation = conversationId;
+    if (typeof body.project_id === 'string') projectOf.set(conversationId, body.project_id);
     const card = 'answer' in body || 'shared_spaces' in body;
     if (!card && typeof body.id === 'string') {
       const chips = (body.attached_chips as ChatAttachedChip[] | undefined) ?? [];
@@ -192,6 +237,8 @@ export async function answerRuns(
     if (reply !== null) rowsOf(conversationId).push({ id: reply.id, role: 'assistant', parts: reply.parts });
     const body = [RUN_BEAT, ...frames].map((f) => `data: ${JSON.stringify(f)}\n\n`).join('');
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body });
+    const projectId = projectOf.get(conversationId);
+    if (stopsAtRead(frames) && projectId !== undefined) await announceRead(page, projectId, conversationId);
   };
 
   /**

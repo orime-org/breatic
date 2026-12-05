@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { renderHook, render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { act } from 'react';
 import * as React from 'react';
 import * as Y from 'yjs';
@@ -66,14 +66,6 @@ vi.mock('@hocuspocus/provider', () => ({
 vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure: vi.fn() }));
 import { reportCollabFailure } from '@web/data/yjs/collab-failure-report';
 
-vi.mock('@web/data/api/text-tools', () => ({ textToolsApi: {
-  listRuns: async () => ({ runs: [{ id: 'review-run', spaceId: 'gone-doc', tool: 'polish', status: 'completed', createdAt: '2026-11-30T00:00:00Z', finishedAt: '2026-11-30T00:01:00Z', options: {} }], hasMore: false, nextCursor: null }),
-  getRun: async () => ({ id: 'review-run', spaceId: 'gone-doc', tool: 'polish', status: 'completed', createdAt: '2026-11-30T00:00:00Z', finishedAt: '2026-11-30T00:01:00Z', result: 'REVIEW PRIVATE RESULT', options: {}, knownUsage: null }),
-} }));
-vi.mock('@web/spaces/document/DocumentAiDialog', () => ({ DocumentAiResultPreview: ({ text }: { text: string }) => <div data-testid='review-protected-preview'>{text}</div> }));
-import { ProjectTextResults } from '@web/pages/project/ProjectTextResults';
-import { TextResultsOpenButton } from '@web/features/text-results/text-results-context';
-import { TooltipProvider } from '@web/components/ui/tooltip';
 import { CollabSocketProvider } from '@web/data/yjs/collab-socket';
 import { useSocket } from '@web/data/yjs/use-socket';
 import { _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
@@ -579,33 +571,6 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     act(() => providerInstances[0].emit('close', { event: { code: 4401, reason: 'Session ended' } }));
     expect(result.current.status).toBe('authFailed');
     expect(result.current.writeAccess).toBe('denied');
-  });
-
-  it('hides the visible private record after the observed native close and rejected reconnect sequence', async () => {
-    vi.useRealTimers();
-    const doc = new Y.Doc();
-    function Probe(): React.JSX.Element {
-      const current = useSocket({ name: 'project-review/meta', doc });
-      return <TooltipProvider><ProjectTextResults projectId='review-project' userId='review-actor' currentDocumentId={null} readable={current.status !== 'authFailed'} spaces={[]} provider={null}><TextResultsOpenButton /></ProjectTextResults></TooltipProvider>;
-    }
-    render(<CollabSocketProvider userId='review-actor'><Probe /></CollabSocketProvider>);
-    act(() => { providerInstances[0].emit('authenticated', { scope: 'read-write' }); providerInstances[0].emit('synced'); });
-    fireEvent.click(screen.getByTestId('project-text-records'));
-    fireEvent.click(await screen.findByTestId('text-record-row'));
-    expect(await screen.findByTestId('review-protected-preview')).toHaveTextContent('REVIEW PRIVATE RESULT');
-    act(() => {
-      const current = providerInstances[0];
-      current.isAuthenticated = false; current.synced = false;
-      current.emit('close', { event: { code: 1000, reason: 'Session ended' } });
-      current.emit('status', { status: 'disconnected' });
-      current.emit('disconnect', { event: { code: 4401, reason: 'Session ended' } });
-      current.emit('close', { event: { code: 4401, reason: 'Session ended' } });
-      current.emit('status', { status: 'connecting' });
-      current.emit('status', { status: 'disconnected' });
-      current.emit('disconnect', { event: { code: 1006, reason: '' } });
-      current.emit('close', { event: { code: 1006, reason: '' } });
-    });
-    await waitFor(() => expect(screen.queryByTestId('review-protected-preview')).toBeNull());
   });
 
   it('reads a native document refusal again after remounting over the retained provider', () => {

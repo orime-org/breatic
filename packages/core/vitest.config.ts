@@ -17,18 +17,17 @@ import { resolve } from "node:path";
 // not a claim about this package's tests.
 export default defineConfig({
   test: {
-    // One process for this package instead of one per file — rationale and
-    // measurements in packages/web/vitest.config.mts, where the effect was
-    // largest.
+    // A fresh fork per file: one shared process keeps every earlier file's
+    // module copies after the registry reset, and its heap ran out (inner#2293).
     pool: "forks",
     maxWorkers: 1,
-    isolate: false,
+    isolate: true,
     testTimeout: 120_000,
     // core no longer reads process.env itself; this setup file
     // stands in for the application entry, loading .env (best-effort)
     // and running initCore(process.env) before any test imports
     // library code that reads env.* through the runtime Proxy.
-    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "./vitest.setup.ts"],
+    setupFiles: ["./vitest.setup.ts"],
   },
   resolve: {
     alias: {

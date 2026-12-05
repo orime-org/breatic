@@ -243,7 +243,7 @@ module.exports = {
       severity: "error",
       from: { pathNot: "^packages/provider/" },
       // A package the importer does not declare stays unresolved, so its bare name is matched too.
-      to: { path: "(^|node_modules/)(@ai-sdk/(anthropic|google|openai|deepseek|fal)|@openrouter/|@fal-ai/)" },
+      to: { path: "(^|node_modules/)(@ai-sdk/(anthropic|google|openai|deepseek)|@openrouter/)" },
     },
     {
       name: "provider-messages-ingest-only",

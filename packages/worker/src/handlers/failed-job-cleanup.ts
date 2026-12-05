@@ -36,7 +36,6 @@ import type { TaskFailureReason } from "@breatic/shared";
 import type { getStreamRedis } from "@breatic/core";
 import { logger, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
 import {
-  nodeHistoryService,
   RUN_STEP_JOB,
   runningSlotService,
   sceneTaskService,
@@ -46,6 +45,7 @@ import {
 import { canvasSpaceDocName } from "@breatic/shared";
 import {
   generationMetadata,
+  cellsOf,
   nodeResultsFrom,
   type PersistedOutput,
 } from "@worker/handlers/persisted-output.js";
@@ -54,6 +54,7 @@ import {
   deliverWaiting,
   mediaKindForActivity,
   recordGenerationForNodes,
+  writeBilledHistoryCredits,
   releaseRunHold,
   runContextOf,
   settleSceneRow,
@@ -307,13 +308,14 @@ export async function cleanupFailedJobNodes(
           toolId: job.data.source === "mini_tool" ? job.data.toolId : undefined,
         }),
       },
-      nodeResultsFrom(nodeIds, outputs),
+      nodeResultsFrom(nodeIds, outputs, cellsOf(task.result)),
     );
     // A task billed after waiting on its cost wrote its rows with the part
     // known then (inner#1743); they carry the billed amount from here on.
-    if (costWaitOf(task.result) !== null) {
+    const waited = costWaitOf(task.result);
+    if (waited !== null) {
       try {
-        await nodeHistoryService.updateGenerationCredits(job.data.taskId, task.billedCredits ?? 0);
+        await writeBilledHistoryCredits(job.data.taskId, task.result, waited.pending, task.billedCredits ?? 0);
       } catch (err) {
         logger.error({ err, taskId: job.data.taskId }, "crash_net_billed_credits_write_failed");
       }

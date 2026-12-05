@@ -29,8 +29,6 @@ export interface ByokSavedKey {
   /** The ISO 4217 code of the balance; null when the upstream reported none. */
   lastBalanceCurrency: string | null;
   lastFailure: string | null;
-  /** Whether the key can read the actual costs of its calls; false is said in its detail, null has no such probe. */
-  costsReadable: boolean | null;
   /** What the key has spent in US dollars, as decimal text, in all and this month; null where its upstream states none. */
   lastUsageTotal: string | null;
   lastUsageMonth: string | null;

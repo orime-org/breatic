@@ -69,7 +69,7 @@ describe("camera commands in the model listing", () => {
   });
 
   it("says nothing about camera commands for a model that reads none", async () => {
-    const line = await lineOf("t2v", "kling-v3.0-4k-text-to-video");
+    const line = await lineOf("t2v", "kling-v4.0-text-to-video");
     expect(line).not.toBe("");
     expect(line).not.toMatch(/camera command/i);
   });

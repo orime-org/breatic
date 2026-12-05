@@ -15,7 +15,7 @@ import { resolve } from "node:path";
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { getAgentConfig, getMiniToolsConfig, loadLocales, runWithLocale } from "@breatic/core";
-import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, t, templateGoalsFor } from "@breatic/shared";
+import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
 import { CANVAS_TOOLS, TOOL_MAP } from "@domain/agent/tools/index.js";
@@ -334,17 +334,38 @@ describe("what the guide says", () => {
     expect(doc).not.toMatch(/looks available but does nothing yet/);
   });
 
-  it("says what the shot list command writes and that it is no longer missing", () => {
+  it("names no shot list command in the AI menu: shots come from shot extraction (inner#2142 design 17.3)", () => {
     const doc = section("Document spaces");
-    expect(doc).toMatch(
-      /"Draft a shot list" turns the selection into a shot list: one table with a header row and a row per shot, its columns shot number, shot size, camera angle, camera movement, what is on screen, dialogue and sound, duration in seconds and notes/,
-    );
-    expect(doc).toMatch(/to draft it from the whole text, press Cmd\+A twice first to select the whole body/);
+    expect(doc).not.toMatch(/Draft a shot list|turns the selection into a shot list/);
     expect(doc).toMatch(/"Polish", "Expand", "Shorten", "Translate" and "Change tone" keep the structure/);
-    expect(doc).not.toMatch(/Rewrite the selection|Make something from the selection/);
-    expect(doc).not.toMatch(/The fixed commands keep the structure/);
-    expect(doc).toMatch(/The AI menu has three groups divided by lines: "Polish", "Expand", "Shorten", "Translate" and "Change tone"; "Draft a shot list"; and "Custom instruction…"\./);
     expect(doc).not.toMatch(/illustrat/i);
+  });
+
+  it("puts the comments button first on the body's rail, with no three dots (inner#2142 design 17.4)", () => {
+    const doc = section("Document spaces");
+    expect(doc).not.toMatch(/three dots/);
+    expect(doc).toContain(`"${t("spaces.document.rail.comments")}"`);
+    expect(doc).toMatch(/opens the comments panel/);
+  });
+
+  it("describes four extract buttons, shot extraction among them, each showing only its name on hover (inner#2142 design 17.4)", () => {
+    const cards = section("Document setting cards");
+    expect(cards).toMatch(/four extract buttons/i);
+    expect(cards).not.toMatch(/three extract buttons/i);
+    for (const kind of ["character", "scene", "prop", "shot"]) {
+      expect(cards).toContain(`"${t(`spaces.document.rail.extract.${kind}`)}"`);
+    }
+    expect(cards).not.toMatch(/hovering says what each does/);
+  });
+
+  it("drops the extraction rule and the items left out, and describes shot cards (inner#2142 design 17.1, 17.2)", () => {
+    const cards = section("Document setting cards");
+    expect(cards).not.toMatch(/states the rule/);
+    expect(cards).not.toMatch(/left out by the rule/);
+    expect(cards).toMatch(/shot card/i);
+    for (const field of ["shotSize", "angle", "movement", "picture"]) {
+      expect(cards).toContain(`"${t(`spaces.document.settings.field.${field}`)}"`);
+    }
   });
 
   it("walks through comments in a document: start, post, the panel, resolve and who may delete", () => {
@@ -358,13 +379,16 @@ describe("what the guide says", () => {
     expect(doc).not.toMatch(/marked not open yet\)/);
   });
 
-  it("walks through the Shots pill, and says each mode keeps its own prompt (inner#2192)", () => {
+  it("walks through the Shots row in the settings pill, and says each mode keeps its own prompt (inner#2192, inner#2037)", () => {
     const panel = section("Inside the generation panel");
-    expect(panel).toMatch(/- Shots, a pill right of the settings pill in the video panel, shown where the model takes shots in the mode/);
+    expect(panel).toMatch(/- Shots, the "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
+    expect(panel).toMatch(/the settings pill adds the picked one's name \(16:9 · 720p · 8s · Multi-shot\)/);
+    expect(panel).not.toMatch(/Shots pill/);
     expect(panel).toMatch(/never in first-last frame, image animation or talking head/);
     expect(panel).toMatch(/"Multi-shot" \(Write each shot yourself\): the prompt box gives way to one card per shot/);
     expect(panel).toMatch(/picking it with no shots lays out two/);
-    expect(panel).toMatch(/"Auto multi-shot" \(The model plans the shots\) keeps the prompt box, and the model splits the prompt into shots itself/);
+    expect(panel).toMatch(/It offers "Single shot" and "Multi-shot", with Multi-shot's description under the row while it is picked/);
+    expect(panel).not.toMatch(/Auto multi-shot/);
     expect(renderProductGuide()).not.toMatch(/Multi-Shot/);
     expect(panel).toMatch(/Under the cards, in the middle, is "Add shot"/);
     expect(panel).toMatch(/The shots' seconds keep adding up to the video's length/);
@@ -414,7 +438,8 @@ describe("what the guide says", () => {
     expect(comments).toMatch(/a resolved card takes no replies until it is reopened/);
     // DocumentCommentDraftCard.tsx: the outside-press check is against the whole card.
     expect(comments).toMatch(/With nothing typed yet, clicking anywhere outside its card also drops it/);
-    expect(section("Document spaces")).toMatch(/The three dots are hidden while the comments panel or the snapshots panel is open/);
+    // DocumentBodyTop.tsx, DocumentRail.tsx: the whole rail, the comments button with it, is hidden under either panel (inner#2142).
+    expect(section("Document spaces")).toMatch(/The column is hidden while the comments panel or the snapshots panel is open/);
   });
 
   it("quotes no name the screen only gives a screen reader", () => {
@@ -434,14 +459,11 @@ describe("what the guide says", () => {
       "chrome.tooltip.agentShow",
       "chrome.tooltip.revealActiveTab",
       "chrome.tooltip.newSpace",
-      "chrome.tooltip.openHistory",
-      "chrome.tooltip.newConversation",
       "spaces.tab.closeAria",
       "chat.composer.attach",
-      "chat.conversation.rowActions",
+      "chat.agent.more",
       "viewportToolbar.fitAria",
       "viewportToolbar.zoomResetAria",
-      "spaces.document.docMenu.label",
     ]) {
       // Two ids can share a word; the check is on this id's word, so it only
       // counts when no id the guide does quote reads the same.
@@ -655,7 +677,7 @@ describe("what the guide says", () => {
   it("says the template list opens on creative goals, each opening its templates, in the panel's order for each node type", () => {
     const generating = section("Generating");
     const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
-    expect(list).toMatch(/a list under that heading of creative goals; pointing at a goal opens the templates for it/);
+    expect(list).toMatch(/a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, opens them/);
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
     const video = list.slice(list.indexOf("A video node"), list.indexOf("A sound node"));
     // inner#1825: sound nodes have templates of their own, listed like the others.
@@ -663,12 +685,35 @@ describe("what the guide says", () => {
     for (const [type, text] of [["image", picture], ["video", video], ["audio", sound]] as const) {
       const rows = templateGoalsFor(type).flatMap(({ goal, templates }) => [
         [`canvas.template.goal.${goal}`],
-        ...templates.map((template) => [`canvas.template.${template.id}.name`]),
+        ...templates.map((template) => [`canvas.template.${template.id}.${templates.length === 1 ? 'description' : 'name'}`]),
       ]);
       expectRowsInOrder(text, rows);
     }
     expect(sound).not.toMatch(new RegExp(`^A sound node shows "${t("canvas.template.empty")}"`));
     expect(list).not.toMatch(/video and sound nodes list none/);
+  });
+
+  it("says a goal with one template is that template itself, its line under the goal's name, its styles opened straight away (inner#2274)", () => {
+    const generating = section("Generating");
+    const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
+    expect(list).toMatch(/a goal holding one is that template itself, its line under the goal's name: clicking it applies the template/);
+    expect(list).toMatch(/when the template has styles, pointing at it opens them/);
+    const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
+    expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}" ("${t("canvas.template.film-style-still.description")}")`);
+    expect(picture).not.toContain(`"${t("canvas.template.film-style-still.name")}"`);
+    const others = list.slice(list.indexOf("A video node"));
+    expect(others).not.toContain(`"${t("canvas.template.goal.film-styles")}"`);
+  });
+
+  it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
+    const generating = section("Generating");
+    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to Text to Image and draws from the prompt's words alone, with no picture of the user's/i);
+  });
+
+  it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {
+    const generating = section("Generating");
+    expect(generating).toContain(`"${t("canvas.template.styleRemove.film-styles")}" for a film style and "${t("canvas.template.styleRemove.impact-accents")}" for an impact accent`);
+    expect(generating).not.toMatch(/every node that template set up together/);
   });
 
   it("lists the sound goal under the sound node and, for the foley template, under the video node (inner#1825)", () => {
@@ -679,7 +724,7 @@ describe("what the guide says", () => {
     const sound = list.slice(list.indexOf("A sound node"));
     expect(sound).toContain(`"${t("canvas.template.goal.sound")}"`);
     expect(video).toContain(`"${t("canvas.template.goal.sound")}"`);
-    expect(video).toContain(`"${t("canvas.template.clip-ambience-foley.name")}"`);
+    expect(video).toContain(`"${t("canvas.template.clip-ambience-foley.description")}"`);
   });
 
   it("says a template may place generations upstream to run first, wired and @'d, and nodes it places to take what it needs reuse a picture already connected, even one the node itself does not use", () => {
@@ -974,12 +1019,10 @@ describe("what the guide says about each surface", () => {
     const chat = section("The chat panel");
     expect(chat).toContain(`up to ${CHAT_MESSAGE_MAX_CHARS.toLocaleString("en")} characters`);
     expect(chat).toContain(`attaches up to ${String(getAgentConfig().attachment_max_items)} pictures`);
-    expect(chat).toContain(`the ${String(getAgentConfig().space_list_max_items)} newest Spaces`);
-    expect(chat).toContain(
-      `at most ${getAgentConfig().current_space_max_chars.toLocaleString("en")} characters of the open Space's content`,
-    );
+    expect(chat).toContain(`then the newest others, ${String(getAgentConfig().space_list_max_items)} in all`);
+    expect(chat).toContain(`One read takes at most ${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all`);
     expect(chat).toContain("then without their links, and on the largest canvases some nodes are left out");
-    expect(chat).toContain("the nodes the user has selected go last at every step");
+    expect(chat).toContain("the nodes the user has selected going last at every step");
     expect(chat).toContain(`the user adds them with "${t("canvas.contextMenu.addToAgent")}"`);
     expect(renderProductGuide()).not.toMatch(/at most 50 connections/);
     // Written out by hand, the numbers would stay behind when their sources change.
@@ -1289,8 +1332,8 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(spaces).not.toMatch(new RegExp(`or ${q("spaces.kind.webAnimation")} card`));
   });
 
-  it("names every Space type whose content the chat chip cannot read, as the chip decides it", () => {
-    expect(webSource("pages/project/space-type.ts")).toContain("return type === 'canvas' || type === 'document';");
+  it("names every Space type whose content the Agent cannot read, as the page decides it", () => {
+    expect(SpaceTypeSchema.options.filter((type) => !spaceContentReadable(type))).toEqual(["timeline", "3d", "web_animation"]);
     expect(renderProductGuide()).toContain("A Timeline's, a Motion Space's or a 3D Space's content cannot be read");
   });
 
@@ -1302,5 +1345,23 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
 
   it("names the canvas menu item that opens a video's source animation", () => {
     expect(renderProductGuide()).toContain(q("canvas.nodeMenu.openSourceAnimation"));
+  });
+});
+
+describe("what the guide says about the Agent reading Spaces (inner#2258)", () => {
+  it("describes no switch for the current Space and no card asking to look at Spaces", () => {
+    const guide = renderProductGuide();
+
+    expect(guide).not.toContain("Right of that plus sign, a chip");
+    expect(guide).not.toContain("The Agent reads this Space");
+    expect(guide).not.toContain("Agent wants to look at");
+    expect(guide).not.toMatch(/nothing is read until it is pressed/i);
+  });
+
+  it("says each message names the current Space and the nodes selected on a canvas", () => {
+    const guide = renderProductGuide();
+
+    expect(guide).toMatch(/current Space/);
+    expect(guide).toMatch(/selected/i);
   });
 });

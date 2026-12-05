@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { expect, type Locator, type Page } from 'playwright/test';
-import { GENERATION_TEMPLATES, markedSegments, templateAnchor, templateNodeWords, templateStyleKey, templateStylesOf } from '@breatic/shared';
+import { GENERATION_TEMPLATES, markedSegments, templateAnchor, templateGoalsFor, templateNodeWords, templateStyleKey, templateStylesOf, type GenerationNodeType } from '@breatic/shared';
 import { test } from '../helpers/slot';
 import { switchLanguage } from '../helpers/language';
 
@@ -168,7 +168,7 @@ async function openPanel(nodeId: string): Promise<void> {
 }
 
 /**
- * Pick a template from the open panel, under its own goal, and for a styled one the style from its third level.
+ * Pick a template from the open panel, under its own goal, and for a styled one the style from its list.
  * @param id - The template.
  * @param style - The style to pick, for a styled template.
  */
@@ -181,18 +181,38 @@ async function applyTemplate(id: string, style?: string): Promise<void> {
   const box = await page.getByTestId(`generate-template-goal-${goal}`).boundingBox();
   if (!box) throw new Error(`no ${goal} goal row`);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
-  const row = await page.getByTestId(`generate-template-${id}`).boundingBox();
-  if (!row) throw new Error(`no ${id} row`);
-  // Across into the submenu on the goal row's line first: a slant down to a lower row crosses the goal rows below and closes it.
-  await page.mouse.move(row.x + row.width / 2, box.y + box.height / 2, { steps: 8 });
-  await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2, { steps: 8 });
-  if (style === undefined) {
-    await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
-  } else {
-    const cell = page.getByTestId(`generate-template-style-${style}`);
-    await expect(cell).toBeVisible({ timeout: 30_000 });
-    await cell.click();
+  // A goal holding one template in this panel stands for it (inner#2274): it applies on a click, or lists the styles.
+  const template = GENERATION_TEMPLATES.find((one) => one.id === id);
+  const anchor = template?.nodes.find((node) => node.key === template.anchor);
+  const alone = anchor !== undefined && templateGoalsFor(anchor.type as GenerationNodeType).find((one) => one.goal === goal)?.templates.length === 1;
+  if (alone && style === undefined) {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1500);
+    return;
   }
+  if (!alone) {
+    const row = await page.getByTestId(`generate-template-${id}`).boundingBox();
+    if (!row) throw new Error(`no ${id} row`);
+    // Across into the submenu on the goal row's line first: a slant down to a lower row crosses the goal rows below and closes it.
+    await page.mouse.move(row.x + row.width / 2, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2, { steps: 8 });
+    if (style === undefined) {
+      await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
+      await page.waitForTimeout(1500);
+      return;
+    }
+  }
+  const cell = page.getByTestId(`generate-template-style-${style}`);
+  await expect(cell).toBeVisible({ timeout: 30_000 });
+  if (alone) {
+    const list = await cell.boundingBox();
+    if (!list) throw new Error(`no ${style} style`);
+    // Into the style list on the goal row's line first, for the same reason.
+    await page.mouse.move(list.x + list.width / 2, box.y + box.height / 2, { steps: 8 });
+  }
+  // A style lower in the list sits below its scroll.
+  await cell.scrollIntoViewIfNeeded();
+  await cell.click();
   await page.waitForTimeout(1500);
 }
 
@@ -1287,21 +1307,7 @@ const RUNS: Record<string, Run> = {
     fills: {},
     shots: [['rain starts to fall on the street'], ['she kneels and reaches for the kitten'], ['the kitten blinks slowly'], ['she smiles and hugs the kitten']],
   },
-  'film-style-still': {
-    type: 'image',
-    photo: false,
-    inputs: { subject: 'mini-tools/portrait.jpg' },
-    first: [],
-    fills: { anchor: ['standing in a quiet street at dusk'] },
-  },
-  'film-style-shot': {
-    type: 'video',
-    photo: false,
-    inputs: { subject: 'mini-tools/portrait.jpg' },
-    first: ['still'],
-    frames: { 'first-frame': 'still' },
-    fills: { still: ['standing in a quiet street at dusk'], anchor: ['his coat lifts in the wind and a few leaves drift past'] },
-  },
+  'film-style-still': { type: 'image', photo: false, first: [], fills: { anchor: ['a lighthouse keeper standing in a quiet street at dusk'] } },
   'era-walkthrough-montage': {
     type: 'video',
     photo: false,
@@ -1315,7 +1321,6 @@ const RUNS: Record<string, Run> = {
       anchor: ['a piano rag, a lush orchestra, a guitar riff, a modern synth pulse'],
     },
   },
-  'style-sound-bed': { type: 'audio', photo: false, first: [], fills: { anchor: ['bright and playful'] } },
   'talking-presenter': {
     type: 'video',
     photo: false,

@@ -119,6 +119,7 @@ export function imageTaskRequest(target: NodeTarget, fresh: GeneratePanelViewMod
     ...target,
     model: fresh.model,
     params: fresh.params,
+    outputCount: fresh.outputCount,
     generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
     promptText,
     poolParams: poolParams(fresh.pool, fresh.referenceUrls),
@@ -135,30 +136,24 @@ export function imageTaskRequest(target: NodeTarget, fresh: GeneratePanelViewMod
  */
 export function videoPromptText(fresh: VideoPanelViewModel, run: StoryboardRun, mainPrompt: () => string): string {
   if (!fresh.promptRequired) return '';
-  return run.sendsPrompt ? mainPrompt() : (run.writtenPrompt ?? '');
+  return run.writtenPrompt ?? mainPrompt();
 }
 
 /**
  * The video request for a node, from a view model built for the run.
  * @param target - The node.
  * @param fresh - Its view model, built with the prompt's (or shots') mentions.
- * @param run - Multi-shot's part of the run.
  * @param promptText - The prompt, as {@link videoPromptText} gives it.
  * @returns The `POST /canvas/tasks` body.
  */
-export function videoTaskRequest(
-  target: NodeTarget,
-  fresh: VideoPanelViewModel,
-  run: StoryboardRun,
-  promptText: string,
-): TaskCreateInput {
+export function videoTaskRequest(target: NodeTarget, fresh: VideoPanelViewModel, promptText: string): TaskCreateInput {
   return buildVideoTaskPayload({
     ...target,
     model: fresh.model,
     params: fresh.params,
+    outputCount: fresh.outputCount,
     generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
-    promptText: run.sendsPrompt || run.writtenPrompt !== undefined ? promptText : undefined,
-    storyboardParams: run.params,
+    promptText,
     // The payload's source fields are built FROM the drawn slots, so a pick
     // left behind by a mode or model switch has no way in.
     slots: fresh.slots,
@@ -198,6 +193,7 @@ export function audioTaskRequest(
     model: modelEntry,
     params: fresh.params,
     generation: { mode: run.mode, declared: modelEntry.params },
+    outputCount: fresh.outputCount,
     promptText: run.promptText,
     slotUrls: fresh.slotUrls,
     slots: run.slots,
@@ -267,7 +263,7 @@ function videoRequest(input: NodeTaskRequestInput, graph: Graph): TaskCreateInpu
   const prompt = videoPromptText(fresh, run, () =>
     fragment ? serializePromptFragment(fragment, fresh.references, fresh.mentionTokens) : '',
   );
-  return videoTaskRequest(input, fresh, run, prompt);
+  return videoTaskRequest(input, fresh, prompt);
 }
 
 /**

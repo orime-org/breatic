@@ -72,8 +72,6 @@ interface SavedKey {
   lastBalanceAmount: string | null;
   lastBalanceCurrency: string | null;
   lastFailure: string | null;
-  /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
-  costsReadable: boolean | null;
   lastUsageTotal: string | null;
   lastUsageMonth: string | null;
 }
@@ -92,8 +90,8 @@ interface ByokView {
 const UPSTREAMS: Upstream[] = [
   { upstream: 'openrouter', name: 'OpenRouter', languageModels: true, keyUrl: 'https://openrouter.ai/settings/keys' },
   { upstream: 'wavespeed', name: 'WaveSpeed', languageModels: false, keyUrl: 'https://wavespeed.ai/accesskey' },
-  { upstream: 'fal', name: 'fal', languageModels: false, keyUrl: 'https://fal.ai/dashboard/keys' },
-  { upstream: 'sandbase', name: 'SandBase', languageModels: false, keyUrl: 'https://sandbase.example/keys' },
+  { upstream: 'reseller', name: 'reseller', languageModels: false, keyUrl: 'https://reseller.example/keys' },
+  { upstream: 'broker', name: 'Broker', languageModels: false, keyUrl: 'https://broker.example/keys' },
 ];
 
 const WAVESPEED_KEY: SavedKey = {
@@ -105,7 +103,6 @@ const WAVESPEED_KEY: SavedKey = {
   lastBalanceAmount: '50.25',
   lastBalanceCurrency: 'USD',
   lastFailure: null,
-  costsReadable: null,
   lastUsageTotal: null,
   lastUsageMonth: null,
 };
@@ -120,13 +117,12 @@ const OPENROUTER_KEY: SavedKey = {
   lastBalanceAmount: null,
   lastBalanceCurrency: null,
   lastFailure: null,
-  costsReadable: null,
   lastUsageTotal: '31.6',
   lastUsageMonth: '6.2',
 };
 
-const FAL_KEY: SavedKey = {
-  upstream: 'fal',
+const RESELLER_KEY: SavedKey = {
+  upstream: 'reseller',
   displayHint: '…7f3b',
   lastConnected: false,
   lastCheckedAt: '2026-11-17T03:00:00.000Z',
@@ -134,18 +130,17 @@ const FAL_KEY: SavedKey = {
   lastBalanceAmount: null,
   lastBalanceCurrency: null,
   lastFailure: 'invalid',
-  costsReadable: null,
   lastUsageTotal: null,
   lastUsageMonth: null,
 };
 
-/** What each media model's choices are with the WaveSpeed and fal keys saved. */
+/** What each media model's choices are with the WaveSpeed and reseller keys saved. */
 const CHOICES: Record<string, string[]> = {
-  'seedream-5': ['wavespeed', 'fal'],
+  'seedream-5': ['wavespeed', 'reseller'],
   'nano-banana-pro': ['wavespeed'],
   // Only upstreams without a key run it: it has no choice to make, so it is not listed.
   'imagen-4-ultra': [],
-  'veo-3-1': ['fal'],
+  'veo-3-1': ['reseller'],
 };
 
 /**
@@ -170,11 +165,11 @@ function entry(name: string, displayName: string, modality: string, upstreams: s
 
 const CATALOG = {
   image: [
-    { ...entry('seedream-5', 'Seedream 5.0', 'image', ['wavespeed', 'fal']), icon: 'seedream' },
+    { ...entry('seedream-5', 'Seedream 5.0', 'image', ['wavespeed', 'reseller']), icon: 'seedream' },
     entry('nano-banana-pro', 'Nano Banana Pro', 'image', ['openrouter', 'wavespeed']),
-    entry('imagen-4-ultra', 'Imagen 4 Ultra', 'image', ['sandbase']),
+    entry('imagen-4-ultra', 'Imagen 4 Ultra', 'image', ['broker']),
   ],
-  video: [entry('veo-3-1', 'Veo 3.1', 'video', ['openrouter', 'fal'])],
+  video: [entry('veo-3-1', 'Veo 3.1', 'video', ['openrouter', 'reseller'])],
   audio: [],
   tts: [],
   three_d: [],
@@ -209,8 +204,8 @@ function view(over: Partial<ByokView> = {}): ByokView {
   return {
     enabled: true,
     upstreams: UPSTREAMS,
-    keys: [WAVESPEED_KEY, FAL_KEY],
-    models: [{ model: 'seedream-5', upstream: 'wavespeed' }, { model: 'veo-3-1', upstream: 'fal' }],
+    keys: [WAVESPEED_KEY, RESELLER_KEY],
+    models: [{ model: 'seedream-5', upstream: 'wavespeed' }, { model: 'veo-3-1', upstream: 'reseller' }],
     choices: CHOICES,
     ...over,
   };
@@ -349,12 +344,12 @@ describe('ByokDialog', () => {
   describe('upstream keys tab', () => {
     it('lists the deployment\'s upstreams side by side in its order, with no groups or search, each saying what its key runs', async () => {
       const dialog = await mount();
-      await waitFor(() => expect(rowOrder(dialog)).toEqual(['openrouter', 'wavespeed', 'fal', 'sandbase']));
+      await waitFor(() => expect(rowOrder(dialog)).toEqual(['openrouter', 'wavespeed', 'reseller', 'broker']));
 
       const summary = (upstream: string): string => within(within(dialog).getByTestId(`byok-upstream-${upstream}`)).getByTestId('byok-runs-summary').textContent ?? '';
       expect(summary('openrouter')).toBe('Language models and 2 media models');
       expect(summary('wavespeed')).toBe('2 media models');
-      expect(summary('sandbase')).toBe('1 media model');
+      expect(summary('broker')).toBe('1 media model');
       expect(within(dialog).queryByPlaceholderText('Search upstreams')).toBeNull();
       expect(dialog.textContent).not.toMatch(/Reseller|Official API|Added/);
     });
@@ -362,10 +357,10 @@ describe('ByokDialog', () => {
     it('marks each added upstream with a status dot, green when connected and red when not', async () => {
       const dialog = await mount();
       const wavespeed = await within(dialog).findByTestId('byok-upstream-wavespeed');
-      const fal = within(dialog).getByTestId('byok-upstream-fal');
+      const reseller = within(dialog).getByTestId('byok-upstream-reseller');
       expect(within(wavespeed).getByTestId('byok-status-dot')).toHaveAttribute('data-state', 'connected');
-      expect(within(fal).getByTestId('byok-status-dot')).toHaveAttribute('data-state', 'failed');
-      expect(added(dialog, 'sandbase')).toBe(false);
+      expect(within(reseller).getByTestId('byok-status-dot')).toHaveAttribute('data-state', 'failed');
+      expect(added(dialog, 'broker')).toBe(false);
     });
 
     it('reads a row\'s summary in the row token when chosen or hovered, so it keeps 4.5:1 on the row fill (inner#2160)', async () => {
@@ -388,8 +383,8 @@ describe('ByokDialog', () => {
 
     it('says on the row that a saved key is not connected, beside its red dot (inner#2160)', async () => {
       const dialog = await mount();
-      const fal = await within(dialog).findByTestId('byok-upstream-fal');
-      const summary = within(fal).getByTestId('byok-runs-summary');
+      const reseller = await within(dialog).findByTestId('byok-upstream-reseller');
+      const summary = within(reseller).getByTestId('byok-runs-summary');
       expect(summary).toHaveTextContent('Not connected');
       expect(summary).toHaveClass('text-status-error-foreground');
       expect(within(within(dialog).getByTestId('byok-upstream-wavespeed')).getByTestId('byok-runs-summary')).toHaveTextContent('2 media models');
@@ -482,9 +477,9 @@ describe('ByokDialog', () => {
     it('shows why a key that did not connect failed', async () => {
       const user = userEvent.setup();
       const dialog = await mount();
-      await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
+      await user.click(await within(dialog).findByTestId('byok-upstream-reseller'));
 
-      const detail = within(dialog).getByTestId('byok-detail-fal');
+      const detail = within(dialog).getByTestId('byok-detail-reseller');
       expect(detail).toHaveTextContent('…7f3b');
       expect(detail).toHaveTextContent('Not connected');
       expect(detail).toHaveTextContent('The key is invalid or has been revoked.');
@@ -496,15 +491,15 @@ describe('ByokDialog', () => {
       ['refused', 'The upstream refused the check.'],
     ])('says a check that failed as %s in its own words, not as a bad key', async (failure, sentence) => {
       const user = userEvent.setup();
-      serve(view({ keys: [WAVESPEED_KEY, { ...FAL_KEY, lastFailure: failure }] }));
+      serve(view({ keys: [WAVESPEED_KEY, { ...RESELLER_KEY, lastFailure: failure }] }));
       const dialog = await mount();
-      await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
+      await user.click(await within(dialog).findByTestId('byok-upstream-reseller'));
 
-      expect(within(dialog).getByTestId('byok-detail-fal')).toHaveTextContent(sentence);
+      expect(within(dialog).getByTestId('byok-detail-reseller')).toHaveTextContent(sentence);
     });
 
     it('shows a balance as money in its own currency', async () => {
-      serve(view({ keys: [{ ...WAVESPEED_KEY, lastBalanceAmount: '12', lastBalanceCurrency: 'EUR' }, FAL_KEY] }));
+      serve(view({ keys: [{ ...WAVESPEED_KEY, lastBalanceAmount: '12', lastBalanceCurrency: 'EUR' }, RESELLER_KEY] }));
       const dialog = await mount();
 
       expect(await within(dialog).findByTestId('byok-detail-wavespeed')).toHaveTextContent('€12.00');
@@ -525,56 +520,32 @@ describe('ByokDialog', () => {
       }
     });
 
-    it('says a key that cannot read actual costs cannot, and what to do, and says nothing of it otherwise', async () => {
-      const user = userEvent.setup();
-      serve(view({ keys: [WAVESPEED_KEY, { ...FAL_KEY, lastConnected: true, lastFailure: null, lastBalanceState: 'known', lastBalanceAmount: '3.00', lastBalanceCurrency: 'USD', costsReadable: false }] }));
-      const dialog = await mount();
-      const wavespeed = await within(dialog).findByTestId('byok-detail-wavespeed');
-      expect(wavespeed).not.toHaveTextContent('can\'t read actual costs');
-
-      await user.click(within(dialog).getByTestId('byok-upstream-fal'));
-
-      expect(within(dialog).getByTestId('byok-detail-fal')).toHaveTextContent('This key can\'t read actual costs. Use a key with billing access to see them.');
-    });
-
-    it('says a key that can read neither the balance nor the costs in one sentence with what to do', async () => {
-      const user = userEvent.setup();
-      serve(view({ keys: [WAVESPEED_KEY, { ...FAL_KEY, lastConnected: true, lastFailure: null, lastBalanceState: 'forbidden', costsReadable: false }] }));
-      const dialog = await mount();
-      await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
-      const detail = within(dialog).getByTestId('byok-detail-fal');
-
-      expect(detail).toHaveTextContent('This key can\'t read the balance or actual costs. Use a key with billing access to see them.');
-      expect(detail).not.toHaveTextContent('This key can\'t read the balance. Use a key with billing access to see it.');
-      expect(detail).not.toHaveTextContent('This key can\'t read actual costs. Use a key with billing access to see them.');
-    });
-
     it('says a check made today as today, without the date, and an older one this year without the year', async () => {
       const today = new Date();
       today.setHours(9, 5, 0, 0);
       // Another day of this year, whatever today is.
       const older = new Date(today.getFullYear(), today.getMonth() === 0 && today.getDate() === 15 ? 1 : 0, 15, 9, 5);
-      serve(view({ keys: [{ ...WAVESPEED_KEY, lastCheckedAt: today.toISOString() }, { ...FAL_KEY, lastCheckedAt: older.toISOString() }] }));
+      serve(view({ keys: [{ ...WAVESPEED_KEY, lastCheckedAt: today.toISOString() }, { ...RESELLER_KEY, lastCheckedAt: older.toISOString() }] }));
       const user = userEvent.setup();
       const dialog = await mount();
       const wavespeed = await within(dialog).findByTestId('byok-detail-wavespeed');
 
       expect(wavespeed).toHaveTextContent(/Checked today 9:05/);
-      await user.click(within(dialog).getByTestId('byok-upstream-fal'));
-      const fal = within(dialog).getByTestId('byok-detail-fal');
-      expect(fal).toHaveTextContent('Checked ');
-      expect(fal).not.toHaveTextContent(String(older.getFullYear()));
+      await user.click(within(dialog).getByTestId('byok-upstream-reseller'));
+      const reseller = within(dialog).getByTestId('byok-detail-reseller');
+      expect(reseller).toHaveTextContent('Checked ');
+      expect(reseller).not.toHaveTextContent(String(older.getFullYear()));
     });
 
     it('says the year of a check made in an earlier year', async () => {
       const lastYear = new Date(new Date().getFullYear() - 1, 10, 10, 15, 0);
-      serve(view({ keys: [WAVESPEED_KEY, { ...FAL_KEY, lastCheckedAt: lastYear.toISOString() }] }));
+      serve(view({ keys: [WAVESPEED_KEY, { ...RESELLER_KEY, lastCheckedAt: lastYear.toISOString() }] }));
       const user = userEvent.setup();
       const dialog = await mount();
       await within(dialog).findByTestId('byok-detail-wavespeed');
-      await user.click(within(dialog).getByTestId('byok-upstream-fal'));
+      await user.click(within(dialog).getByTestId('byok-upstream-reseller'));
 
-      expect(within(dialog).getByTestId('byok-detail-fal')).toHaveTextContent(String(lastYear.getFullYear()));
+      expect(within(dialog).getByTestId('byok-detail-reseller')).toHaveTextContent(String(lastYear.getFullYear()));
     });
 
     it('links to the upstream\'s key page in neutral ink, marked as opening another site', async () => {
@@ -588,7 +559,7 @@ describe('ByokDialog', () => {
     it('says nothing failed when the key checked was already deleted in another tab, and the key leaves the list', async () => {
       const user = userEvent.setup();
       api.post.mockImplementation(() => {
-        serve(view({ keys: [FAL_KEY], models: [], choices: {} }));
+        serve(view({ keys: [RESELLER_KEY], models: [], choices: {} }));
         return Promise.reject(new ApiException({ status: 404, message: 'Not found', fromServer: true }));
       });
       const dialog = await mount();
@@ -613,7 +584,7 @@ describe('ByokDialog', () => {
       expect(within(detail).getByRole('button', { name: 'Refresh' })).toHaveAttribute('aria-busy', 'true');
 
       const fresh: SavedKey = { ...WAVESPEED_KEY, lastBalanceAmount: '12.00', lastCheckedAt: '2026-11-17T05:00:00.000Z' };
-      const checked = view({ keys: [fresh, FAL_KEY] });
+      const checked = view({ keys: [fresh, RESELLER_KEY] });
       serve(checked);
       answer(fresh);
       await waitFor(() => expect(within(dialog).getByTestId('byok-detail-wavespeed')).toHaveTextContent('12.00'));
@@ -622,34 +593,34 @@ describe('ByokDialog', () => {
 
     it('adds a key for an upstream not yet added, which keeps its place and gets its dot', async () => {
       const user = userEvent.setup();
-      const sandbase: SavedKey = { ...WAVESPEED_KEY, upstream: 'sandbase', displayHint: '…3456', lastBalanceAmount: '42.13' };
+      const broker: SavedKey = { ...WAVESPEED_KEY, upstream: 'broker', displayHint: '…3456', lastBalanceAmount: '42.13' };
       api.put.mockImplementation(() => {
-        serve(view({ keys: [WAVESPEED_KEY, FAL_KEY, sandbase] }));
-        return Promise.resolve(sandbase);
+        serve(view({ keys: [WAVESPEED_KEY, RESELLER_KEY, broker] }));
+        return Promise.resolve(broker);
       });
       const dialog = await mount();
-      await user.click(await within(dialog).findByTestId('byok-upstream-sandbase'));
-      const detail = within(dialog).getByTestId('byok-detail-sandbase');
+      await user.click(await within(dialog).findByTestId('byok-upstream-broker'));
+      const detail = within(dialog).getByTestId('byok-detail-broker');
 
-      await user.type(within(detail).getByLabelText('API key'), 'sb-secret-123456');
+      await user.type(within(detail).getByLabelText('API key'), 'bk-secret-123456');
       await user.click(within(detail).getByRole('button', { name: 'Save' }));
 
-      expect(leading(api.put, 2)).toEqual([['/account/byok/keys/sandbase', { key: 'sb-secret-123456' }]]);
-      await waitFor(() => expect(added(dialog, 'sandbase')).toBe(true));
-      expect(rowOrder(dialog)).toEqual(['openrouter', 'wavespeed', 'fal', 'sandbase']);
-      const after = within(dialog).getByTestId('byok-detail-sandbase');
+      expect(leading(api.put, 2)).toEqual([['/account/byok/keys/broker', { key: 'bk-secret-123456' }]]);
+      await waitFor(() => expect(added(dialog, 'broker')).toBe(true));
+      expect(rowOrder(dialog)).toEqual(['openrouter', 'wavespeed', 'reseller', 'broker']);
+      const after = within(dialog).getByTestId('byok-detail-broker');
       expect(after).toHaveTextContent('…3456');
-      expect(dialog.textContent).not.toContain('sb-secret-123456');
+      expect(dialog.textContent).not.toContain('bk-secret-123456');
     });
 
     it('says why the upstream refused a key it could not check, in the words a saved key gets', async () => {
       const user = userEvent.setup();
       api.put.mockRejectedValue(refused('This key could not connect. Check it and try again.', 'unavailable'));
       const dialog = await mount();
-      await user.click(await within(dialog).findByTestId('byok-upstream-sandbase'));
-      const detail = within(dialog).getByTestId('byok-detail-sandbase');
+      await user.click(await within(dialog).findByTestId('byok-upstream-broker'));
+      const detail = within(dialog).getByTestId('byok-detail-broker');
 
-      await user.type(within(detail).getByLabelText('API key'), 'sb-maybe');
+      await user.type(within(detail).getByLabelText('API key'), 'bk-maybe');
       await user.click(within(detail).getByRole('button', { name: 'Save' }));
 
       expect(await within(detail).findByText('Couldn\'t reach the upstream. Try again later.')).toBeInTheDocument();
@@ -660,33 +631,33 @@ describe('ByokDialog', () => {
       api.put.mockReturnValue(new Promise((_resolve, fail) => { reject = fail; }));
       const user = userEvent.setup();
       const dialog = await mount();
-      await user.click(await within(dialog).findByTestId('byok-upstream-sandbase'));
-      await user.type(within(within(dialog).getByTestId('byok-detail-sandbase')).getByLabelText('API key'), 'sb-wrong');
-      await user.click(within(within(dialog).getByTestId('byok-detail-sandbase')).getByRole('button', { name: 'Save' }));
+      await user.click(await within(dialog).findByTestId('byok-upstream-broker'));
+      await user.type(within(within(dialog).getByTestId('byok-detail-broker')).getByLabelText('API key'), 'bk-wrong');
+      await user.click(within(within(dialog).getByTestId('byok-detail-broker')).getByRole('button', { name: 'Save' }));
 
       await user.click(within(dialog).getByTestId('byok-upstream-wavespeed'));
-      await user.click(within(dialog).getByTestId('byok-upstream-sandbase'));
-      expect(within(within(dialog).getByTestId('byok-detail-sandbase')).getByRole('button', { name: 'Save' })).toHaveAttribute('aria-busy', 'true');
+      await user.click(within(dialog).getByTestId('byok-upstream-broker'));
+      expect(within(within(dialog).getByTestId('byok-detail-broker')).getByRole('button', { name: 'Save' })).toHaveAttribute('aria-busy', 'true');
 
       await user.click(within(dialog).getByTestId('byok-upstream-wavespeed'));
       reject(refused('Could not connect: the key is invalid.'));
-      await user.click(within(dialog).getByTestId('byok-upstream-sandbase'));
-      expect(await within(within(dialog).getByTestId('byok-detail-sandbase')).findByText('Could not connect: the key is invalid.')).toBeInTheDocument();
+      await user.click(within(dialog).getByTestId('byok-upstream-broker'));
+      expect(await within(within(dialog).getByTestId('byok-detail-broker')).findByText('Could not connect: the key is invalid.')).toBeInTheDocument();
     });
 
     it('keeps a key that does not connect unsaved, with the reason under the input', async () => {
       const user = userEvent.setup();
       api.put.mockRejectedValue(refused('Could not connect: the key is invalid.'));
       const dialog = await mount();
-      await user.click(await within(dialog).findByTestId('byok-upstream-sandbase'));
-      const detail = within(dialog).getByTestId('byok-detail-sandbase');
+      await user.click(await within(dialog).findByTestId('byok-upstream-broker'));
+      const detail = within(dialog).getByTestId('byok-detail-broker');
 
-      await user.type(within(detail).getByLabelText('API key'), 'sb-wrong');
+      await user.type(within(detail).getByLabelText('API key'), 'bk-wrong');
       await user.click(within(detail).getByRole('button', { name: 'Save' }));
 
       expect(await within(detail).findByText('Could not connect: the key is invalid.')).toBeInTheDocument();
       expect(within(detail).getByLabelText('API key')).toHaveAttribute('aria-invalid', 'true');
-      expect(added(dialog, 'sandbase')).toBe(false);
+      expect(added(dialog, 'broker')).toBe(false);
     });
 
     describe('replacing a key', () => {
@@ -713,7 +684,7 @@ describe('ByokDialog', () => {
         const user = userEvent.setup();
         const replaced: SavedKey = { ...WAVESPEED_KEY, displayHint: '…beef' };
         api.put.mockImplementation(() => {
-          serve(view({ keys: [replaced, FAL_KEY] }));
+          serve(view({ keys: [replaced, RESELLER_KEY] }));
           return Promise.resolve(replaced);
         });
         const replace = await openReplace(user);
@@ -747,7 +718,7 @@ describe('ByokDialog', () => {
           api.get.mockImplementation((url: string) => {
             if (url === '/models') return Promise.resolve(CATALOG);
             return new Promise((done) => {
-              release = () => done(view({ keys: [replaced, FAL_KEY] }));
+              release = () => done(view({ keys: [replaced, RESELLER_KEY] }));
             });
           });
           return Promise.resolve(replaced);
@@ -792,18 +763,18 @@ describe('ByokDialog', () => {
       );
       const { rerender } = render(shown(true));
       const dialog = await screen.findByRole('dialog', { name: 'BYOK settings' });
-      await user.click(await within(dialog).findByTestId('byok-upstream-sandbase'));
-      const detail = within(dialog).getByTestId('byok-detail-sandbase');
-      await user.type(within(detail).getByPlaceholderText('Paste a key'), 'sb_bad');
+      await user.click(await within(dialog).findByTestId('byok-upstream-broker'));
+      const detail = within(dialog).getByTestId('byok-detail-broker');
+      await user.type(within(detail).getByPlaceholderText('Paste a key'), 'bk_bad');
       await user.click(within(detail).getByRole('button', { name: 'Save' }));
       await within(detail).findByText('Could not connect: the key is invalid.');
 
       rerender(shown(false));
       rerender(shown(true));
       const again = await screen.findByRole('dialog', { name: 'BYOK settings' });
-      await user.click(await within(again).findByTestId('byok-upstream-sandbase'));
+      await user.click(await within(again).findByTestId('byok-upstream-broker'));
 
-      expect(within(within(again).getByTestId('byok-detail-sandbase')).queryByText('Could not connect: the key is invalid.')).toBeNull();
+      expect(within(within(again).getByTestId('byok-detail-broker')).queryByText('Could not connect: the key is invalid.')).toBeNull();
     });
 
     describe('deleting a key', () => {
@@ -814,18 +785,18 @@ describe('ByokDialog', () => {
           return Promise.reject(new Error('network'));
         });
         const dialog = await mount();
-        await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
-        await user.click(within(within(dialog).getByTestId('byok-detail-fal')).getByRole('button', { name: 'Delete' }));
+        await user.click(await within(dialog).findByTestId('byok-upstream-reseller'));
+        await user.click(within(within(dialog).getByTestId('byok-detail-reseller')).getByRole('button', { name: 'Delete' }));
         await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
 
-        await waitFor(() => expect(added(dialog, 'fal')).toBe(false));
+        await waitFor(() => expect(added(dialog, 'reseller')).toBe(false));
       });
 
       it('asks with a destructive confirm button, as other removals do', async () => {
         const user = userEvent.setup();
         const dialog = await mount();
-        await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
-        await user.click(within(within(dialog).getByTestId('byok-detail-fal')).getByRole('button', { name: 'Delete' }));
+        await user.click(await within(dialog).findByTestId('byok-upstream-reseller'));
+        await user.click(within(within(dialog).getByTestId('byok-detail-reseller')).getByRole('button', { name: 'Delete' }));
 
         expect(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }).className).toContain('status-error');
       });
@@ -833,12 +804,12 @@ describe('ByokDialog', () => {
       it('warns that tasks using it will be interrupted and lists the models that go back to the platform key', async () => {
         const user = userEvent.setup();
         const dialog = await mount();
-        await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
-        await user.click(within(within(dialog).getByTestId('byok-detail-fal')).getByRole('button', { name: 'Delete' }));
+        await user.click(await within(dialog).findByTestId('byok-upstream-reseller'));
+        await user.click(within(within(dialog).getByTestId('byok-detail-reseller')).getByRole('button', { name: 'Delete' }));
 
         const confirm = await screen.findByRole('alertdialog');
         expect(confirm).toHaveTextContent(/tasks using this key may be interrupted or fail/i);
-        expect(confirm).toHaveTextContent(/if the key has leaked, also revoke it at fal/i);
+        expect(confirm).toHaveTextContent(/if the key has leaked, also revoke it at reseller/i);
         expect(confirm).toHaveTextContent('Veo 3.1');
         expect(confirm).not.toHaveTextContent('Seedream 5.0');
         expect(api.delete).not.toHaveBeenCalled();
@@ -883,7 +854,7 @@ describe('ByokDialog', () => {
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Replace the WaveSpeed key' })).toBeNull());
         // Another tab deleted the key meanwhile: this delete is answered 404.
         api.delete.mockImplementation(() => {
-          serve(view({ keys: [FAL_KEY], models: [], choices: {} }));
+          serve(view({ keys: [RESELLER_KEY], models: [], choices: {} }));
           return Promise.reject(new ApiException({ status: 404, message: 'Not found', fromServer: true }));
         });
 
@@ -910,14 +881,14 @@ describe('ByokDialog', () => {
           return Promise.resolve(undefined);
         });
         const dialog = await mount();
-        await user.click(await within(dialog).findByTestId('byok-upstream-fal'));
-        await user.click(within(within(dialog).getByTestId('byok-detail-fal')).getByRole('button', { name: 'Delete' }));
+        await user.click(await within(dialog).findByTestId('byok-upstream-reseller'));
+        await user.click(within(within(dialog).getByTestId('byok-detail-reseller')).getByRole('button', { name: 'Delete' }));
         const confirm = await screen.findByRole('alertdialog');
 
         await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
-        expect(leading(api.delete, 1)).toEqual([['/account/byok/keys/fal']]);
-        await waitFor(() => expect(added(dialog, 'fal')).toBe(false));
+        expect(leading(api.delete, 1)).toEqual([['/account/byok/keys/reseller']]);
+        await waitFor(() => expect(added(dialog, 'reseller')).toBe(false));
         expect(added(dialog, 'wavespeed')).toBe(true);
       });
     });
@@ -934,7 +905,7 @@ describe('ByokDialog', () => {
 
     it('shows the platform key in muted ink and a chosen upstream in normal ink', async () => {
       const user = userEvent.setup();
-      serve(view({ models: [{ model: 'seedream-5', upstream: 'fal' }] }));
+      serve(view({ models: [{ model: 'seedream-5', upstream: 'reseller' }] }));
       const dialog = await mount();
       await openModels(user, dialog);
 
@@ -1008,7 +979,7 @@ describe('ByokDialog', () => {
       const seedream = await within(dialog).findByTestId('byok-model-seedream-5');
       expect(within(seedream).getByRole('combobox')).toHaveTextContent('WaveSpeed');
 
-      expect(await optionsOf(user, 'seedream-5')).toEqual(['Platform key (uses credits)', 'WaveSpeed', 'fal']);
+      expect(await optionsOf(user, 'seedream-5')).toEqual(['Platform key (uses credits)', 'WaveSpeed', 'reseller']);
     });
 
     it('saves the upstream the user picks for a model', async () => {

@@ -21,12 +21,12 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
     ...actual,
     chatApi: {
       streamPath: actual.chatApi.streamPath,
-      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200 })),
+      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
       readConversation: vi.fn(),
       listConversations: vi.fn(),
-      sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, next_sync_ms: 3000 })),
+      sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 })),
       stop: vi.fn(async () => ({ stopped: true })),
     },
   };
@@ -68,7 +68,7 @@ async function aRunIsReadIn(conversationId: string): Promise<void> {
     messages: history,
     hasMore: held?.hasMore ?? false,
   } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
-  vi.mocked(chatApi.sync).mockResolvedValueOnce({ pending: [], running: true, awaiting: false, next_sync_ms: 3000 });
+  vi.mocked(chatApi.sync).mockResolvedValueOnce({ pending: [], running: true, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
   chatLive.show('p-1', conversationId);
   await settle();
   expect(wire.streams().filter((x) => x.conversationId === conversationId)).toHaveLength(1);

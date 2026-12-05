@@ -30,7 +30,7 @@ export const BODY_GUTTER_END = ENTRY_SIZE + ENTRY_INSET + ENTRY_CLEARANCE;
  * and the scroller so both read the same numbers.
  *
  * The entry sits in the gutter with a negative margin that cancels its own
- * width plus the clearance (`DocumentMenuEntry`), which is everything from the
+ * width plus the clearance (`DocumentRail`), which is everything from the
  * padding box's right edge to its own; so padding-box-right to button is the
  * clearance, and button to viewport edge is the inset. The page is capped at
  * `max-w-3xl` and centres inside the padding box, so what it leaves the button

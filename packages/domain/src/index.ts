@@ -22,6 +22,7 @@
 // designation, and what is left on it.
 export * as creditSourceRepo from "@domain/credit/creditSource.repo.js";
 export * as creditLotService from "@domain/credit/creditLot.service.js";
+export * as creditLotInvalidationService from "@domain/credit/creditLotInvalidation.service.js";
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
 export * as runHoldService from "@domain/credit/run-hold.service.js";
@@ -193,7 +194,6 @@ export type {
   SpaceUploadTarget,
   FinalizeClaim,
   FinalizeRefusal,
-  PictureLanding,
   UploadLanding,
 } from "@domain/asset/upload-grant.repo.js";
 export * as uploadLandingService from "@domain/asset/upload-landing.service.js";
@@ -217,7 +217,7 @@ export {
   RECORD_TOOL_NAMES,
   MEMORY_TOOL_NAMES,
 } from "@domain/agent/tools/index.js";
-export type { OpenDocument } from "@domain/agent/tools/propose-document-edit.js";
+export { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
 export { STOPPED_BY_USER } from "@domain/agent/tools/failure.js";
 export { SaveRefused, type SavedMaterial, type SaveToStorage } from "@domain/agent/tools/save-image.js";
 export { makeWebTools, publisherOf } from "@domain/agent/tools/web-tools.js";
@@ -439,6 +439,9 @@ export { nextCheckAt, type CompletionWait, type CompletionWaits } from "@domain/
 // (inner#2072 design 4.6a).
 export * as projectRepo from "@domain/project/project.repo.js";
 export * as studioRepo from "@domain/studio/studio.repo.js";
+// The conversations table, written by server and, for an Agent avatar
+// landing, by worker (inner#2250 design 10.1).
+export * as conversationRepo from "@domain/agent/conversation.repo.js";
 export * as lifecycleOutboxRepo from "@domain/project/lifecycle-outbox.repo.js";
 export * as decisionRepo from "@domain/decision/decision.repo.js";
 export type { ArchiveOutcome, RestoreOutcome, StudioProjectRow, StudioProjectPageQuery, StudioProjectRowPage } from "@domain/project/project.repo.js";
@@ -452,7 +455,7 @@ export {
 } from "@domain/project/project-list-cursor.js";
 
 // ── Which keys a model call runs on (inner#1953) ──
-export { resolveKeys, payerKeyPlan, keyOwnerOf, keysById, runCallsLlm, runDescribesInput, type KeyPayer, type ResolvedKeys } from "@domain/provider/provider-keys.js";
+export { resolveKeys, payerKeyPlan, keyOwnerOf, keysById, runCallsLlm, type KeyPayer, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 export { accountKeys, runRoute, taskKeyRows, type RunKeys, type TaskKeyRows } from "@domain/provider/run-keys.js";
 export { PROMPT_REWRITTEN_MODELS } from "@domain/provider/prompt-rewritten-models.js";
 export { choiceHolds, studioKeyPlan, type KeyPurpose, type StudioKeyPlan } from "@domain/provider/account-keys.service.js";

@@ -29,12 +29,11 @@ const AUDIO_TOOLS = [
 ] as const;
 
 describe("batch-five audio tools", () => {
-  it("lists the ten container edits with the join right after cut (inner#1825), then enhance and separate", () => {
+  it("lists the ten container edits with the join right after cut (inner#1825), then separate", () => {
     const edits: string[] = AUDIO_TOOLS.map(([id]) => id);
     edits.splice(edits.indexOf("audio.cut") + 1, 0, "audio.join");
     expect(miniToolsFor("audio").map((tool) => tool.id)).toEqual([
       ...edits,
-      "audio.enhance",
       "audio.separate",
     ]);
   });
@@ -58,12 +57,9 @@ describe("batch-five audio tools", () => {
     }
   });
 
-  it("pins enhance to the veed cleanup model and shows its strength as a percentage", () => {
-    const enhance = miniToolById("audio.enhance");
-    expect(enhance?.run).toEqual({ kind: "model", model: "veed-clean-audio" });
-    expect(enhance?.params).toEqual([{ key: "strength", display: "percent" }]);
-    expect(enhance?.icon).toBe("Sparkles");
-    expect(enhance && outputsOf(enhance, {}).map((o) => [o.modality, o.namePrefix])).toEqual([["audio", "ENHANCE"]]);
+  // VEED Clean Audio was served only by fal, which is no longer an upstream (inner#2312), so the tool is gone.
+  it("offers no audio enhance", () => {
+    expect(miniToolById("audio.enhance")).toBeUndefined();
   });
 
   it("starts every edit on its confirmed defaults", () => {
@@ -183,10 +179,5 @@ describe("batch-five request schema", () => {
   it("takes an audio cut's range", () => {
     expect(parse("audio.cut", { range: { start: 1, end: 3 } })).toBe(true);
     expect(parse("audio.cut", { range: { start: 3, end: 1 } })).toBe(false);
-  });
-
-  it("takes enhance's strength as its only key", () => {
-    expect(parse("audio.enhance", { strength: 0.85 })).toBe(true);
-    expect(parse("audio.enhance", { strength: 0.85, target_lufs: -10 })).toBe(false);
   });
 });

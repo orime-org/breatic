@@ -123,3 +123,23 @@ describe("deadline sweep", () => {
     }
   });
 });
+
+// inner#2287: at the shutdown deadline, putting the running jobs back to wait is bounded so a Redis that never answers
+// cannot hold the exit.
+describe("shutdown requeue timeout", () => {
+  it("defaults to one second when the file leaves it out", () => {
+    expect(workerConfigSchema.parse({}).shutdown_requeue_timeout_ms).toBe(1_000);
+  });
+
+  it("reads the shipped value from config/worker.yaml", () => {
+    const shipped = parse(readFileSync(resolve(MONOREPO_ROOT, "config/worker.yaml"), "utf-8")) as { shutdown_requeue_timeout_ms?: unknown };
+    expect(shipped.shutdown_requeue_timeout_ms).toEqual(expect.any(Number));
+    expect(getWorkerConfig().shutdown_requeue_timeout_ms).toBe(shipped.shutdown_requeue_timeout_ms);
+  });
+
+  it("refuses a timeout that is not a positive integer", () => {
+    for (const shutdown_requeue_timeout_ms of [0, -1, 1.5]) {
+      expect(workerConfigSchema.safeParse({ shutdown_requeue_timeout_ms }).success).toBe(false);
+    }
+  });
+});

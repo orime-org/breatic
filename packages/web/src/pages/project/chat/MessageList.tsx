@@ -229,6 +229,7 @@ function MessageListInner({
               <MessageBubble
                 key={m.id}
                 message={m}
+                conversationId={conversationId}
                 afterReply={m.takenIn === true && messages[i - 1]?.role === 'assistant'}
                 // Only the bubble that is still waiting has anywhere to put it,
                 // and handing the same value to every bubble takes the whole

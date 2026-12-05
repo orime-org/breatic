@@ -33,9 +33,6 @@ export interface SampleRun {
   body: Record<string, unknown>;
 }
 
-/** The clone id a voice step registers in the samples. */
-export const SAMPLE_VOICE_ID = "BreaticSample";
-
 /**
  * Whether the binding takes these params with this prompt.
  * @param model - Our model.
@@ -53,25 +50,6 @@ export interface RunnerCall {
   kind: string;
   endpoint: string;
   body: Record<string, unknown>;
-}
-
-/**
- * What the upstream answers to one call in the samples: an id named after the step's kind, the clone id the call registered,
- * and a file at the binding's output field.
- * @param binding - The binding.
- * @param kind - The kind of step the call serves.
- * @param body - The body the call sent.
- * @returns The answer.
- */
-function sampleAnswer(binding: MediaBinding, kind: string, body: Record<string, unknown>): Record<string, unknown> {
-  const file = { url: `https://out.example/${kind}` };
-  const answer: Record<string, unknown> = { id: `${kind}-id`, vocal_id: `${kind}-id`, custom_voice_id: body.custom_voice_id ?? SAMPLE_VOICE_ID, audio: file, ...file };
-  if (kind !== "generate" || binding.output_field === undefined) return answer;
-  const path = binding.output_field.split(".");
-  let at = answer;
-  for (const key of path.slice(0, -1)) at = at[key] = {};
-  at[path.at(-1)!] = [file];
-  return answer;
 }
 
 /** A file OpenRouter's stand-in makes. */
@@ -105,30 +83,17 @@ function openRouterAnswer({ method, path }: { method: string; path: string }): R
  * @param binding - The binding.
  * @param run - The sample run.
  * @returns The calls, in the order the runner sent them.
- * @throws {Error} When the run fails, or needs a description step, which asks a language model.
+ * @throws {Error} When the run fails.
  */
 export async function runnerCalls(model: string, binding: MediaBinding, run: Pick<SampleRun, "params" | "prompt">): Promise<RunnerCall[]> {
   const fake = await fakeUpstream();
   try {
-    const kind = config.upstreams[binding.upstream]!.kind;
     const pending: { kind: string }[] = [];
-    const answered = new Map<string, Record<string, unknown>>();
-    let n = 0;
-    fake.answer(({ method, path, body }) => {
-      if (kind === "openrouter") return openRouterAnswer({ method, path });
-      if (method === "GET" && path.startsWith("/status/")) return { status: 200, body: { status: "COMPLETED" } };
-      if (method === "GET" && path.startsWith("/result/")) return { status: 200, body: answered.get(path.slice("/result/".length)) };
-      if (method === "GET" && path === "/models/billing-events") return { status: 200, body: { billing_events: [], has_more: false } };
-      if (method !== "POST") return undefined;
-      const id = `p${++n}`;
-      const answer = sampleAnswer(binding, pending.at(-1)?.kind ?? "generate", body as Record<string, unknown>);
-      if (kind === "sandbase") return { status: 200, body: { id, status: "completed", outputs: [answer] } };
-      answered.set(id, answer);
-      return { status: 200, body: { request_id: id, status_url: `${fake.url}/status/${id}`, response_url: `${fake.url}/result/${id}` } };
-    });
+    // OpenRouter is the only reseller the samples cover.
+    fake.answer(openRouterAnswer);
     const only: ProviderConfigInput = {
       ...config,
-      upstreams: { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url, ...(kind === "fal" ? { billing_url: fake.url } : {}) } },
+      upstreams: { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url } },
       media: { models: { ...config.media.models, [model]: { ...config.media.models[model]!, upstreams: [{ ...binding, weight: 0 }] } } },
     };
     const runner = createMediaRunner(createProvider({ config: only, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
@@ -136,7 +101,6 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
     const { answer } = await driven(runner, planned, {
       bounds: () => ({ deadlineAt: Date.now() + 10_000 }),
       beforeSend: (step) => {
-        if (step === "describe") throw new Error(`${model} on ${binding.upstream}: a description step asks a language model`);
         pending.push({ kind: step });
       },
     });
@@ -145,7 +109,7 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
     const posts = fake.seen.filter((s) => s.method === "POST");
     return posts.map((s, i) => {
       const body = s.body as Record<string, unknown>;
-      return { kind: pending[i]!.kind, endpoint: kind === "sandbase" || kind === "openrouter" ? String(body.model) : s.path.slice(1), body };
+      return { kind: pending[i]!.kind, endpoint: String(body.model), body };
     });
   } finally {
     await fake.close();
@@ -167,7 +131,7 @@ export interface SampleStep {
  * @param binding - The binding.
  * @param runs - The sample runs.
  * @returns The runs with their bodies, and the steps.
- * @throws {Error} When a run fails, needs a description step, or the runner sends no call of its own.
+ * @throws {Error} When a run fails, or the runner sends no call of its own.
  */
 export async function sampledCalls(model: string, binding: MediaBinding, runs: readonly Pick<SampleRun, "params" | "prompt">[]): Promise<{ runs: SampleRun[]; steps: SampleStep[] }> {
   const own = binding.reused_by === undefined ? "generate" : "voice";

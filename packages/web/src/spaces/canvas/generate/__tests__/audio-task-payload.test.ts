@@ -260,6 +260,19 @@ describe('buildAudioTaskPayload — the music models (#1960)', () => {
   });
 });
 
+describe('buildAudioTaskPayload — how many results (inner#2037)', () => {
+  it('carries the count at the top level of a music or sound-effect run', () => {
+    const payload = buildAudioTaskPayload({ ...BASE, model: model('some-sfx', 'audio'), outputCount: 4 });
+    expect(payload).toMatchObject({ task_type: 'audio', output_count: 4 });
+    expect((payload.params as Record<string, unknown>).output_count).toBeUndefined();
+  });
+
+  it('prices the count the run asks for', () => {
+    const input = audioEstimateInput({ modelEntry: undefined, params: {}, slotUrls: {}, slotDurations: {}, outputCount: 2 }, [], 'rain');
+    expect(input.outputCount).toBe(2);
+  });
+});
+
 describe('audioEstimateInput — the run the price is quoted for', () => {
   it('carries the drawn slots\' picks and lengths, and nothing from a slot this mode does not draw', () => {
     const input = audioEstimateInput(

@@ -281,3 +281,43 @@ test('sends a mentioned clip and a mentioned picture under their own params', as
   // own kind's list; provider writes it the way the upstream names a file.
   expect(params.prompt).toBe('follow the motion in {{ref:videos:1}} with {{ref:images:1}} ');
 });
+
+// The footer row holds the mode, model, params and count pills, the price and
+// the run button. When the panel is short of room (a narrow window, a longer
+// locale, a wider price), the params pill gives way and the run button stays
+// inside the panel.
+test('keeps the run button inside the panel when the footer row is short of room', async () => {
+  const targetId = crypto.randomUUID();
+  const clipId = crypto.randomUUID();
+  const { tx, ty } = await viewportOrigin(page);
+  const at = (screenX: number): number => Math.round(screenX - tx);
+  const row = Math.round(60 - ty);
+  await seedNode(page, targetId, 'video', undefined, at(40), row);
+  await seedNode(page, clipId, 'video', CLIP, at(640), row);
+  await wire(page, clipId, targetId);
+
+  await openGenerate(page, targetId);
+  await page.getByTestId('generate-video-mode-trigger').click();
+  await page.getByTestId('generate-video-mode-ref').click();
+  await page.getByTestId('generate-model-trigger').click();
+  await page.locator('[data-testid^="generate-model-option-seedance-2.0-fast"]').first().click();
+  await page.getByTestId('generate-output-count').click();
+  await page.getByTestId('generate-output-count-2').click();
+
+  // A panel narrower than its 600px, as on a window under 650px wide.
+  const execute = page.getByTestId('generate-video-execute');
+  await execute.evaluate((button) => {
+    let panel = button.parentElement;
+    while (panel !== null && panel.style.width !== '600px') panel = panel.parentElement;
+    if (panel === null) throw new Error('the panel sets no 600px width');
+    panel.style.width = '520px';
+  });
+
+  await expect.poll(async () => execute.evaluate((button) => {
+    const footer = button.parentElement!.parentElement!;
+    return {
+      overflow: footer.scrollWidth - footer.clientWidth,
+      past: Math.round(button.getBoundingClientRect().right - footer.getBoundingClientRect().right),
+    };
+  })).toEqual({ overflow: 0, past: 0 });
+});

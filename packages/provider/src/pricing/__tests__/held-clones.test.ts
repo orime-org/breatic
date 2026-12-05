@@ -9,14 +9,12 @@ import { estimateCost, orderByPrice, type EstimateInput } from "../estimate.js";
 const flat = (base: number): MediaBinding["pricing"] => ({ kind: "formula", base_price: base, formula: "", discount_rate: 100 });
 const VOCAL = "https://cdn.example/vocal.mp3";
 const VOICE = "https://cdn.example/voice.mp3";
-const IMG_1 = "https://cdn.example/1.png";
-const IMG_2 = "https://cdn.example/2.png";
-const SOURCE_KEYS = { [VOCAL]: "sha-vocal", [VOICE]: "sha-voice", [IMG_1]: "sha-1", [IMG_2]: "sha-2" };
+const SOURCE_KEYS = { [VOCAL]: "sha-vocal", [VOICE]: "sha-voice" };
 
 /**
- * A provider with three models on two WaveSpeed-kind upstreams: a voice clone whose own call is the clone
- * (ws_a $1.60, ws_b $1.52, then $0.01 of speech), a song whose vocal step clones (ws_a $7.50 + $0.225,
- * ws_b $5.00 + $0.15), and a video whose element step clones each image ($0.01 each, $1.00 for the video).
+ * A provider with two models on two WaveSpeed-kind upstreams: a voice clone whose own call is the clone
+ * (ws_a $1.60, ws_b $1.52, then $0.01 of speech), and a song whose vocal step clones (ws_a $7.50 + $0.225,
+ * ws_b $5.00 + $0.15).
  * @returns The provider.
  */
 function provider(): ReturnType<typeof createProvider> {
@@ -53,26 +51,6 @@ function provider(): ReturnType<typeof createProvider> {
         models: {
           voice: { upstreams: [voice("ws_a", 1, 1_600_000), voice("ws_b", 2, 1_520_000)] },
           song: { upstreams: [song("ws_a", 1, 7_500_000, 225_000), song("ws_b", 2, 5_000_000, 150_000)] },
-          elements: {
-            upstreams: [{
-              upstream: "ws_a",
-              weight: 1,
-              model_id: "kwaivgi/kling-video",
-              prompt_field: "prompt",
-              params: { elements: { field: "elements" } },
-              mentions: { elements: "Element {n}" },
-              extra_steps: [{
-                kind: "element",
-                endpoint: "kwaivgi/kling-elements",
-                at: "before",
-                for_param: "elements",
-                per_item: true,
-                describe: { model: "google/gemini-test", question: "Describe this image in one sentence.", max_output_tokens: 200 },
-                pricing: flat(10_000),
-              }],
-              pricing: flat(1_000_000),
-            }],
-          },
         },
       },
     },
@@ -142,14 +120,5 @@ describe("estimates with the caller's live clones", () => {
     const held = [{ upstream: "ws_a", kind: "vocal" as const, sourceKey: "sha-vocal", upstreamId: "v-a" }];
     const unknown = "https://elsewhere.example/v.mp3";
     expect(await cheapest("song", run({ lyrics: "la", vocal: unknown }, held))).toEqual({ usd: 5.15, bound: "exact", upstream: "ws_b" });
-  });
-
-  it("leaves out each held element of a per-item step, keyed by its place in the list", async () => {
-    const first = [{ upstream: "ws_a", kind: "element" as const, sourceKey: "sha-1:Element 1", upstreamId: "el-1" }];
-    expect(await cheapest("elements", run({ elements: [IMG_1, IMG_2] }, first))).toEqual({ usd: 1.01, bound: "exact", upstream: "ws_a" });
-    const moved = [{ upstream: "ws_a", kind: "element" as const, sourceKey: "sha-1:Element 2", upstreamId: "el-1" }];
-    expect(await cheapest("elements", run({ elements: [IMG_1, IMG_2] }, moved))).toEqual({ usd: 1.02, bound: "exact", upstream: "ws_a" });
-    const both = [...first, { upstream: "ws_a", kind: "element" as const, sourceKey: "sha-2:Element 2", upstreamId: "el-2" }];
-    expect(await cheapest("elements", run({ elements: [IMG_1, IMG_2] }, both))).toEqual({ usd: 1, bound: "exact", upstream: "ws_a" });
   });
 });

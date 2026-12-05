@@ -170,8 +170,7 @@ export const requireAuth: MiddlewareHandler<{
   try {
     await next();
     if (sessionEndReceipts.get(c) === c.res.body && c.res.status === 200) return;
-    // SSE's consumer owns its output separately from the accepted producer.
-    // Cancelling it here could turn account control into an ordinary client abort.
+    // An SSE route registers its own account consumer and stops its own work on freeze.
     if (c.res.headers.get("Content-Type")?.startsWith("text/event-stream")) return;
     const current = await readSessionIdentity(getRedis(), token, (reason) => { refusal = reason; });
     if (current === null || current.userId !== identity.userId || current.accessVersion !== identity.accessVersion || stopped || !consumer.isActive()) {

@@ -2,16 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The Agent asks to look at Spaces, in a browser (inner#1552).
+ * The Agent reads Spaces, in a browser (inner#1552, inner#2258).
  *
  * The sends are answered here with runs written the way the server writes
- * them (`helpers/fake-run.ts`), so the card is reached without a model: it
- * names each Space asked for and the part asked for, Decline on the left and
- * Allow on the right. Allowing reads each Space -- ones whose tab is closed over a socket
- * of the read's own -- and sends what it read with the answer; declining
- * sends only that. A card still waiting is drawn again after a reload from
- * the stored conversation and can still be answered. That the server takes
- * the answer once and hands the content to the model is checked in its
+ * them (`helpers/fake-run.ts`), so a read is reached without a model. The
+ * page reads by itself, with no card to answer: each Space asked for -- ones
+ * whose tab is closed over a socket of the read's own -- is read and sent
+ * back, and the tabs stay as they were. A read still waiting when the Project
+ * page opens again is read and answered then. That the server takes the
+ * answer once and hands the content to the model is checked in its
  * integration tests.
  */
 import { expect, type Page, type Route } from 'playwright/test';
@@ -87,8 +86,8 @@ function asks(spaces: object[]): RunFrames {
 }
 
 /**
- * The turn going on after the user answered: the card's answer, which the
- * fake stores on the card in the history it serves as the server does, then
+ * The turn going on after the page answered: the read's answer, which the
+ * fake stores on the call in the history it serves as the server does, then
  * what the turn says next in a reply of its own.
  * @param output - What the card is settled with.
  * @returns The run's frames.
@@ -107,14 +106,13 @@ function resumes(output: object): RunFrames {
 }
 
 /**
- * The resumed turn for whatever the user answered: the summary the server
- * keeps for the card is each shared Space without its content.
+ * The resumed turn for what the page read: the summary the server keeps on
+ * the call is each Space without its content.
  * @param sent - The answer's request.
  * @returns The run's frames.
  */
 const settle: Answer = (sent) => {
-  const answer = sent.shared_spaces as { decision: string; spaces?: Array<Record<string, unknown>> };
-  if (answer.decision === 'declined') return resumes({ declined: true });
+  const answer = sent.shared_spaces as { spaces?: Array<Record<string, unknown>> };
   const spaces = (answer.spaces ?? []).map(({ id, name, kind, part, state }) => ({ id, name, kind, part, state }));
   return resumes({ spaces });
 };
@@ -129,13 +127,23 @@ async function serve(answers: Answer[]): Promise<Sent[]> {
   return bodies;
 }
 
-/** Say something in a new conversation and wait for the card. */
-async function askAndWaitForTheCard(): Promise<void> {
+/** Say something in a new conversation and wait until the reply has asked to read. */
+async function askToRead(): Promise<void> {
   await startNewConversation(page);
   const composer = page.getByTestId('chat-composer-box');
   await composer.fill('What do my other Spaces say?');
   await composer.press('Enter');
-  await expect(page.getByTestId('space-request-allow')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Let me look first.')).toBeVisible({ timeout: 20_000 });
+}
+
+/**
+ * The ids of the tabs on the strip.
+ * @returns Them, in order.
+ */
+async function tabIds(): Promise<string[]> {
+  return page.locator('[data-testid^="space-tab-name-"]').evaluateAll((els) =>
+    els.map((el) => (el.getAttribute('data-testid') ?? '').replace('space-tab-name-', '')),
+  );
 }
 
 /**
@@ -148,33 +156,7 @@ async function closeTab(id: string): Promise<void> {
   await expect(page.getByTestId(`space-tab-name-${id}`)).toHaveCount(0);
 }
 
-test('the card names each Space and the part asked for, Decline left and Allow right', async () => {
-  const doc = await makeSpace('document', 'req-card-doc');
-  const canvas = await makeSpace('canvas', 'req-card-canvas');
-  await serve([() => asks([{ id: doc.id, blocks: { from: 2 } }, { id: canvas.id, node_ids: ['n-a', 'n-b'] }])]);
-  await askAndWaitForTheCard();
-
-  const card = page.getByTestId('space-request-card');
-  await expect(card).toContainText('Agent wants to look at');
-  await expect(card).toContainText(REASON);
-  const rows = card.getByTestId('space-request-row');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toHaveAttribute('data-kind', 'document');
-  await expect(rows.nth(0)).toContainText(doc.name);
-  await expect(rows.nth(0).getByTestId('space-request-part')).toHaveText('From block 2');
-  await expect(rows.nth(1)).toHaveAttribute('data-kind', 'canvas');
-  await expect(rows.nth(1)).toContainText(canvas.name);
-  await expect(rows.nth(1).getByTestId('space-request-part')).toHaveText('2 nodes');
-  await expect(card.getByTestId('space-request-state')).toHaveCount(0);
-
-  const decline = await page.getByTestId('space-request-decline').boundingBox();
-  const allow = await page.getByTestId('space-request-allow').boundingBox();
-  expect(decline!.x + decline!.width).toBeLessThanOrEqual(allow!.x);
-  await expect(page.getByTestId('space-request-decline')).toHaveText('Decline');
-  await expect(page.getByTestId('space-request-allow')).toHaveText('Allow');
-});
-
-test('allowing reads a document and a canvas whose tabs are closed and sends what they hold', async () => {
+test('reads a document and a canvas whose tabs are closed, with no card, and sends what they hold', async () => {
   const words = `Request smoke words ${String(Date.now())}`;
   const nodeName = `request-smoke-node-${String(Date.now())}`;
 
@@ -205,17 +187,16 @@ test('allowing reads a document and a canvas whose tabs are closed and sends wha
   await closeTab(doc.id);
   await closeTab(canvas.id);
 
-  const sent = await serve([() => asks([{ id: doc.id }, { id: canvas.id }]), settle]);
-  await askAndWaitForTheCard();
-
   const sockets: string[] = [];
   page.on('websocket', (ws) => sockets.push(ws.url()));
-  await page.getByTestId('space-request-allow').click();
+  const tabsBefore = await tabIds();
+  const sent = await serve([() => asks([{ id: doc.id }, { id: canvas.id }]), settle]);
+  await askToRead();
 
   await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
   const answer = sent[1]!;
   expect(answer.message ?? '').toBe('');
-  expect(answer.shared_spaces).toMatchObject({ toolCallId: 'req-1', decision: 'shared' });
+  expect(answer.shared_spaces).toMatchObject({ toolCallId: 'req-1' });
   const shared = (answer.shared_spaces as { spaces: Array<Record<string, unknown>> }).spaces;
   expect(shared.map((s) => [s.id, s.kind, s.state])).toEqual([
     [doc.id, 'document', 'read'],
@@ -226,37 +207,35 @@ test('allowing reads a document and a canvas whose tabs are closed and sends wha
   // Neither was held by this tab, so the read opened a connection of its own.
   expect(sockets.length).toBeGreaterThanOrEqual(1);
 
-  const card = page.getByTestId('space-request-card');
-  await expect(card).toContainText('Shared with Agent', { timeout: 20_000 });
-  await expect(card.getByTestId('space-request-row')).toHaveCount(2);
-  await expect(card.getByTestId('space-request-state')).toHaveCount(0);
+  await expect(page.getByText('Thanks, carrying on.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('space-request-card')).toHaveCount(0);
   await expect(page.getByTestId('space-request-allow')).toHaveCount(0);
-  await expect(page.getByText('Thanks, carrying on.')).toBeVisible();
+  // Reading opened no tab and closed none.
+  expect(await tabIds()).toEqual(tabsBefore);
 });
 
-test('declining sends only that, and the card says it was not shared', async () => {
-  const doc = await makeSpace('document', 'req-decline-doc');
-  const sent = await serve([() => asks([{ id: doc.id }]), settle]);
-  await askAndWaitForTheCard();
-
-  await page.getByTestId('space-request-decline').click();
-
-  await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(2);
-  expect(sent[1]!.shared_spaces).toEqual({ toolCallId: 'req-1', decision: 'declined' });
-  const card = page.getByTestId('space-request-card');
-  await expect(card).toContainText('Not shared with Agent', { timeout: 20_000 });
-  await expect(page.getByTestId('space-request-decline')).toHaveCount(0);
-});
-
-test('a card still waiting is drawn again after a reload and can be answered', async () => {
+test('a read still waiting when the Project page opens again is read and answered then', async () => {
   const doc = await makeSpace('document', 'req-reload-doc');
   const input = { reason: REASON, spaces: [{ id: doc.id }] };
   const sent = await serve([() => asks(input.spaces), settle]);
-  await askAndWaitForTheCard();
+  // The first page's answer is turned away, as a page closed before it could
+  // send what it read: the answer the reload makes is the one this case
+  // waits for. Routed after the fake, so it is asked first.
+  let holding = true;
+  let held = 0;
+  await page.route('**/chat/message', (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown> | null;
+    if (!holding || body === null || !('shared_spaces' in body)) return route.fallback();
+    held += 1;
+    return route.abort();
+  });
+  await askToRead();
+  await expect.poll(() => held, { timeout: 30_000 }).toBeGreaterThan(0);
   const conversationId = sent[0]!.conversation_id as string;
 
   // The served turn never reached the server, so the stored conversation is
-  // given the rows the server keeps for a turn stopped at the card.
+  // given the rows the server keeps for a turn stopped at the read, and the
+  // running list names it as waiting there.
   const ts = new Date().toISOString();
   const stored = [
     { id: 'u-1', role: 'user', parts: [{ type: 'text', text: 'What do my other Spaces say?' }], metadata: { turnIndex: 0, ts } },
@@ -285,7 +264,7 @@ test('a card still waiting is drawn again after a reload and can be answered', a
     await route.fulfill({ response: real, json });
   };
   /**
-   * The stored rows, with the card settled once its answer was sent, as the
+   * The stored rows, with the read settled once its answer was sent, as the
    * server stores an answer.
    * @returns The rows.
    */
@@ -294,18 +273,24 @@ test('a card still waiting is drawn again after a reload and can be answered', a
     const [user, reply] = stored;
     const parts = reply!.parts
       .filter((p) => p.type !== 'data-ask-awaiting')
-      .map((p) => (p.type === 'tool-request_space_content' ? { ...p, state: 'output-available', output: { declined: true } } : p));
+      .map((p) => (p.type === 'tool-request_space_content' ? { ...p, state: 'output-available', output: { spaces: [{ id: doc.id, state: 'read' }] } } : p));
     return [user!, { ...reply!, parts }];
   };
   await page.route('**/chat/open', (route) => withStored(route, (json) => (json.data as { current: Record<string, unknown> }).current));
   await page.route(`**/chat/conversations/${conversationId}`, (route) => withStored(route, (json) => json.data as Record<string, unknown>));
+  await page.route('**/chat/agent-status?*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: { running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: sent.length < 2 ? [conversationId] : [] } }),
+    }),
+  );
 
+  holding = false;
   await page.reload();
-  await expect(page.getByTestId('space-request-allow')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('space-request-row')).toContainText(doc.name);
-
-  await page.getByTestId('space-request-decline').click();
-  await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(2);
-  expect(sent[1]).toMatchObject({ conversation_id: conversationId, shared_spaces: { toolCallId: 'req-1', decision: 'declined' } });
-  await expect(page.getByTestId('space-request-card')).toContainText('Not shared with Agent', { timeout: 20_000 });
+  await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
+  expect(sent[1]).toMatchObject({ conversation_id: conversationId, shared_spaces: { toolCallId: 'req-1' } });
+  const shared = (sent[1]!.shared_spaces as { spaces: Array<Record<string, unknown>> }).spaces;
+  expect(shared.map((one) => [one.id, one.state])).toEqual([[doc.id, 'read']]);
+  await expect(page.getByTestId('space-request-card')).toHaveCount(0);
 });

@@ -75,6 +75,21 @@ describe('resetProjectUiStores (#1771)', () => {
    * toast, so nothing opens a dialog in the next project (inner#1691, design
    * §6.2 · §8.5).
    */
+  it('forgets setting cards still waiting for another document, saying nothing (inner#2142 design 13.4)', async () => {
+    const storePath = '@web/stores/document-setting-landings';
+    const { useDocumentSettingLandings } = (await import(/* @vite-ignore */ storePath)) as typeof import('@web/stores/document-setting-landings');
+    useDocumentSettingLandings.getState().add({ id: 'l-1', spaceId: 'sp-2', kind: 'character', items: [], style: { name: '', text: '' }, sourceSpaceId: 'sp-1', heading: 'Characters', note: '' });
+    const said = [vi.spyOn(toast, 'warning'), vi.spyOn(toast, 'error')];
+
+    resetProjectUiStores('project-1');
+
+    expect(useDocumentSettingLandings.getState().pending).toEqual({});
+    said.forEach((spy) => {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+  });
+
   it('forgets the 3D proposal receiver and the proposal not yet taken, saying nothing', async () => {
     // Imported by a runtime path so the store's absence fails this case alone,
     // leaving the cases above running.
@@ -116,10 +131,10 @@ describe('resetProjectUiStores (#1771)', () => {
     evictAllChatSessions();
     const wire = stubRunWire();
     vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
-      heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
+      heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
       spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
     });
-    vi.spyOn(chatApi, 'sync').mockResolvedValue({ pending: [], running: true, awaiting: false, next_sync_ms: 3000 });
+    vi.spyOn(chatApi, 'sync').mockResolvedValue({ pending: [], running: true, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
     vi.spyOn(chatApi, 'readConversation').mockResolvedValue({ conversation: { id: 'c-1' } as never, messages: [], hasMore: false });
     vi.spyOn(chatApi, 'stop').mockResolvedValue({ stopped: true });
     useConversationRuntime.setState({
@@ -131,6 +146,7 @@ describe('resetProjectUiStores (#1771)', () => {
           oldestLoadedTurn: 1,
           agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' },
           title: null,
+          profile: { avatar: { kind: 'default' }, role: { template: 'general', prompt: '' }, avatarColor: 'violet', uploadingAvatar: false },
         },
       },
       currentByProject: { 'project-1': 'c-1' },

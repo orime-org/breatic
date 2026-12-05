@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Reading the Spaces the Agent asked to look at, once the user allowed it
- * (inner#1552, DD 5.3).
+ * Reading the Spaces the Agent asked to read (inner#1552, DD 5.3), which the
+ * page does by itself (inner#2258).
  *
  * Each Space ends in one of five states, and the Agent is told each one. A
  * Space this tab already holds synced is read as it stands, with no
@@ -12,23 +12,24 @@
  * presenting the read-only token so the read takes no seat; none of them is
  * in the tab's registry, and each is destroyed however the read ends.
  *
- * The packing is the open Space's (`space-context.ts`), so a Space reaches
- * the Agent the same way whether it was open or asked for; a part of a
- * document keeps the numbers the whole would show.
+ * Everything one request reads is held to one length, all its Spaces
+ * together: each is read whole, then packed in the order asked within what
+ * the ones before it left, with `space-context.ts`'s packing; a part of a
+ * document keeps the numbers the whole would show, and a read document
+ * carries the blocks its content shows.
  */
 import type { QueryClient } from '@tanstack/react-query';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { yXmlFragmentToBlocks } from '@blocknote/core/yjs';
 import * as Y from 'yjs';
-import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN } from '@breatic/shared';
+import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN, spaceContentReadable } from '@breatic/shared';
 import type { SharedSpace, SpaceRequestInput } from '@breatic/shared';
 
 import { createCollabSocket } from '@web/data/yjs/collab-socket';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { clipDocument, fitCanvasContent, holdsSynced, readCanvas } from '@web/pages/project/chat/space-context';
-import { spaceContentReadable } from '@web/pages/project/space-type';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { readTopBlocks } from '@web/spaces/document/document-blocks-read';
@@ -41,8 +42,8 @@ type Asked = SpaceRequestInput['spaces'][number];
 
 /** The limits a read keeps to, from `GET /chat/stream-config`. */
 export interface SpaceReadLimits {
-  /** How long each Space may take, in code units, once packed. */
-  currentSpaceMaxChars: number;
+  /** How long everything one request reads may take, in code units, once packed. */
+  spaceReadMaxChars: number;
   /** How long a Space may take to sync before it is given up on. */
   spaceReadTimeoutMs: number;
 }
@@ -59,8 +60,18 @@ export interface RequestedSpacesSource {
   /** The collaboration address the shared socket dials. */
   url: string;
   limits: SpaceReadLimits;
-  /** Raised when the card stops waiting; the read then ends at once. */
+  /** Raised when the read is no longer wanted; it then ends at once. */
   signal?: AbortSignal;
+}
+
+/**
+ * How long a read Space's blocks' text is, which the server holds to the
+ * request's length beside its content.
+ * @param space - The Space as read.
+ * @returns The characters, 0 for a canvas.
+ */
+function textOfBlocks(space: SharedSpace): number {
+  return 'blocks' in space && space.blocks !== undefined ? space.blocks.reduce((sum, block) => sum + block.text.length, 0) : 0;
 }
 
 /** How a connection to one Space ended before anything was read. */
@@ -80,43 +91,59 @@ function storedBlocks(doc: Y.Doc): ReadBlock[] {
 }
 
 /**
- * Pack a synced Space as the Agent is given it.
+ * A synced Space read whole, waiting to be packed within what is left of the
+ * request's length.
+ */
+type Unpacked = (max: number) => SharedSpace;
+
+/**
+ * Read a synced Space as it stands, to be packed once the request knows how
+ * much of its length is left for it.
  * @param doc - Its synced document.
  * @param name - Its document name, which finds an editor this tab holds.
  * @param space - The Space.
  * @param asked - What was asked of it.
  * @param source - Where the read starts from.
- * @returns It, read.
- * @throws {Error} When the model catalog cannot be had or packing fails.
+ * @returns It, read and waiting to be packed.
+ * @throws {Error} When the model catalog cannot be had or reading fails.
  */
-async function pack(
+async function readWhole(
   doc: Y.Doc,
   name: string,
   space: ProjectSpace,
   asked: Asked,
   source: RequestedSpacesSource,
-): Promise<SharedSpace> {
-  const max = source.limits.currentSpaceMaxChars;
+): Promise<Unpacked> {
   const head = { id: space.id, name: space.name, kind: space.type, state: 'read' as const };
   if (space.type === 'canvas') {
     const catalog = await source.queryClient.ensureQueryData(modelCatalogQuery());
     const picked = asked.node_ids;
     const canvas = readCanvas(doc, space.id, source.queryClient, catalog, picked);
-    const fitted = fitCanvasContent(canvas, max);
-    if (picked === undefined) return { ...head, ...fitted };
+    if (picked === undefined) return (max) => ({ ...head, ...fitCanvasContent(canvas, max) });
     const present = new Set(canvas.nodes.map((n) => n.id));
     const missing = picked.filter((id) => !present.has(id)).length;
-    return { ...head, part: { node_ids: picked }, ...fitted, nodes_missing: missing };
+    return (max) => ({ ...head, part: { node_ids: picked }, ...fitCanvasContent(canvas, max), nodes_missing: missing });
   }
   const editor = peekDocumentEditor(name)?.editor;
   const blocks = editor === undefined ? storedBlocks(doc) : readTopBlocks(editor, anchoredMediaIds(documentCommentThreads(doc)));
   const range = asked.blocks;
   if (range === undefined) {
-    const clipped = clipDocument(blocks, max);
-    return { ...head, content: clipped.content, total_chars: clipped.total };
+    return (max) => {
+      const clipped = clipDocument(blocks, max);
+      return { ...head, content: clipped.content, total_chars: clipped.total, blocks_total: blocks.length, blocks: clipped.blocks };
+    };
   }
-  const clipped = clipDocument(blocks.slice(range.from - 1, range.to), max, range.from);
-  return { ...head, part: { blocks: range }, content: clipped.content, total_chars: clipped.total, blocks_total: blocks.length };
+  return (max) => {
+    const clipped = clipDocument(blocks.slice(range.from - 1, range.to), max, range.from);
+    return {
+      ...head,
+      part: { blocks: range },
+      content: clipped.content,
+      total_chars: clipped.total,
+      blocks_total: blocks.length,
+      blocks: clipped.blocks,
+    };
+  };
 }
 
 /**
@@ -133,14 +160,14 @@ async function overConnection(
   name: string,
   socket: HocuspocusProviderWebsocket,
   source: RequestedSpacesSource,
-  withSynced: (doc: Y.Doc) => Promise<SharedSpace>,
-): Promise<SharedSpace | Unsynced> {
+  withSynced: (doc: Y.Doc) => Promise<SharedSpace | Unpacked>,
+): Promise<SharedSpace | Unpacked | Unsynced> {
   const { signal } = source;
   const doc = new Y.Doc();
   const provider = new HocuspocusProvider({ websocketProvider: socket, name, document: doc, token: READ_ONLY_COLLAB_TOKEN });
   try {
     const ending = await new Promise<'synced' | Unsynced>((resolve, reject) => {
-      /** Stop on the card's word. */
+      /** Stop when the page closes. */
       const onAbort = (): void => {
         clearTimeout(timer);
         reject(signal?.reason);
@@ -174,14 +201,14 @@ async function overConnection(
  * @param asked - What was asked of it.
  * @param source - Where the read starts from.
  * @param socketOf - The read's socket, opened on first use.
- * @returns How it ended.
+ * @returns How it ended, or it read whole and waiting to be packed.
  * @throws {unknown} The signal's reason once it is raised.
  */
 async function readOne(
   asked: Asked,
   source: RequestedSpacesSource,
   socketOf: () => HocuspocusProviderWebsocket,
-): Promise<SharedSpace> {
+): Promise<SharedSpace | Unpacked> {
   const part = asked.blocks !== undefined ? { part: { blocks: asked.blocks } } : asked.node_ids !== undefined ? { part: { node_ids: asked.node_ids } } : {};
   const space = source.spaces.find((s) => s.id === asked.id);
   if (space === undefined) return { id: asked.id, state: 'gone', ...part };
@@ -192,18 +219,33 @@ async function readOne(
       ? docName.canvasSpace(source.projectId, space.id)
       : docName.documentSpace(source.projectId, space.id);
   /**
-   * Pack it, or say it failed.
-   * @param doc - Its synced document.
-   * @returns It, read or failed.
+   * Say it failed: told to the Agent as failed, written down for whoever looks into it.
+   * @param failed - What reading or packing it threw.
+   * @returns It, failed.
    */
-  const packed = async (doc: Y.Doc): Promise<SharedSpace> => {
+  const failedWith = (failed: unknown): SharedSpace => {
+    console.error('[chat] a requested Space could not be packed', { spaceId: space.id, failed });
+    return { ...base, state: 'failed' };
+  };
+  /**
+   * Read it, or say it failed; a packing that throws later says it failed then.
+   * @param doc - Its synced document.
+   * @returns It, read and waiting to be packed, or failed.
+   */
+  const packed = async (doc: Y.Doc): Promise<SharedSpace | Unpacked> => {
+    let unpacked: Unpacked;
     try {
-      return await pack(doc, name, space, asked, source);
+      unpacked = await readWhole(doc, name, space, asked, source);
     } catch (failed) {
-      // Told to the Agent as failed; written down for whoever looks into it.
-      console.error('[chat] a requested Space could not be packed', { spaceId: space.id, failed });
-      return { ...base, state: 'failed' };
+      return failedWith(failed);
     }
+    return (max) => {
+      try {
+        return unpacked(max);
+      } catch (failed) {
+        return failedWith(failed);
+      }
+    };
   };
   if (holdsSynced(name)) return packed(getDoc(name));
   const ended = await overConnection(name, socketOf(), source, packed);
@@ -212,7 +254,7 @@ async function readOne(
 
 /**
  * Read the Spaces a request asks for, each to one of five endings, in the
- * order asked.
+ * order asked, all of them together held to the request's length.
  * @param source - Where the read starts from.
  * @returns Each Space as the Agent is given it.
  * @throws {unknown} The signal's reason once it is raised; nothing is kept.
@@ -228,7 +270,14 @@ export async function readRequestedSpaces(source: RequestedSpacesSource): Promis
     return socket;
   };
   try {
-    return await Promise.all(source.requested.map((asked) => readOne(asked, source, socketOf)));
+    const read = await Promise.all(source.requested.map((asked) => readOne(asked, source, socketOf)));
+    let left = source.limits.spaceReadMaxChars;
+    return read.map((one) => {
+      if (typeof one !== 'function') return one;
+      const packed = one(left);
+      if (packed.state === 'read') left = Math.max(0, left - Math.max(packed.content.length, textOfBlocks(packed)));
+      return packed;
+    });
   } finally {
     (socket as HocuspocusProviderWebsocket | null)?.destroy();
   }

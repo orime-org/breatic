@@ -10,7 +10,7 @@
  * screens fails the coverage test until someone decides where it belongs.
  */
 
-import { TEMPLATE_STYLE_SETS, templateStyleKey } from "@breatic/shared";
+import { GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateGoalsFor, templateStyleKey } from "@breatic/shared";
 
 /** Why a message is not in the guide. */
 export const REASONS = {
@@ -39,6 +39,7 @@ export const REASONS = {
   NOT_DRAWN: "Carried with a reply's data, but nothing on screen draws it.",
   NO_EMPTY_TEMPLATE_LIST: "The empty template list; picture, video and sound nodes all have templates now, so no generation panel shows it.",
   OLD_REPLIES: "Drawn only on replies stored before the feature that replaced it; nothing new shows it.",
+  ONE_TEMPLATE_GOAL: "The name of a template that is the only one of its goal in every panel; the goal row stands for it, so the name is never drawn.",
   MOTION_NOT_OFFERED: "Shown only by a way to make a Motion Space, which the web does not offer for now (inner#2246).",
 } as const;
 
@@ -57,14 +58,15 @@ interface Excluded {
 }
 
 /**
- * Every style set's words (inner#1817): category headings and style names are the third level of the template
- * menu, and a style's parts are the paragraph picking it writes into the prompt.
+ * Every style set's words (inner#1817): category buttons and style names are the style list a styled template opens
+ * in the template menu (from the goal's row when the goal holds only that template, else from the template's row),
+ * and a style's parts are the paragraph picking it writes into the prompt.
  */
 const STYLE_SET_WORDS: Readonly<Record<string, Described>> = Object.fromEntries(
   TEMPLATE_STYLE_SETS.flatMap((set) => [
     ...(set.categories ?? []).map((category) => [
       `canvas.template.styleSet.${set.id}.category.${category}`,
-      { described: /opens one more list, its styles, under headings/ },
+      { described: /a set with categories has a row of category buttons on top/ },
     ]),
     ...set.styles.flatMap((style) => [
       [templateStyleKey(set.id, style.id, "name"), { described: /opens one more list, its styles/ }],
@@ -73,6 +75,35 @@ const STYLE_SET_WORDS: Readonly<Record<string, Described>> = Object.fromEntries(
         { described: /writes that style's description as a paragraph after the template's own words/ },
       ]),
     ]),
+  ]),
+);
+
+/**
+ * The names of templates no panel lists by name (inner#2274): each is the only template of its goal wherever it
+ * appears, and the goal row stands for it.
+ */
+const UNLISTED_TEMPLATE_NAMES: Readonly<Record<string, Excluded>> = (() => {
+  const listed = new Set(
+    (["image", "video", "audio"] as const).flatMap((type) =>
+      templateGoalsFor(type).flatMap(({ templates }) => (templates.length > 1 ? templates.map((template) => template.id) : [])),
+    ),
+  );
+  return Object.fromEntries(
+    GENERATION_TEMPLATES.filter((template) => !listed.has(template.id)).map((template) => [
+      `canvas.template.${template.id}.name`,
+      { excluded: REASONS.ONE_TEMPLATE_GOAL },
+    ]),
+  );
+})();
+
+/**
+ * Each setting card field's name (inner#2142), drawn above its field and in the extract panel's rows; a shot
+ * card's fields are quoted, as the guide lists them to say what a shot card holds (design 17.2).
+ */
+const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntries(
+  ["name", ...Object.entries(SETTING_FIELDS).flatMap(([kind, fields]) => (kind === "shot" ? [] : fields))].map((field) => [
+    `spaces.document.settings.field.${field}`,
+    { excluded: REASONS.FILLS_A_VALUE },
   ]),
 );
 
@@ -113,6 +144,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "desktopDownloads.savedIn": { described: /a finished row names the folder it was saved in/ },
   "desktopDownloads.failedRow": { described: /a failed row says the download failed and to download it again/ },
   ...STYLE_SET_WORDS,
+  ...UNLISTED_TEMPLATE_NAMES,
+  ...SETTING_FIELD_NAMES,
   // inner#1968: waiting for a running-task slot, and the spend-limit refusals.
   "canvas.task.waitReason": { described: /starts by itself when an earlier one ends|waits its turn/ },
   "canvas.task.waitReasonOther": { described: /a row someone else started says so of that person/ },
@@ -372,7 +405,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.param.horizontal_angle": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.language": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.language_boost": { excluded: REASONS.MODEL_SETTING_NAME },
-  "canvas.generatePanel.param.loop": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.model_mode": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.motion": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.negative_prompt": { excluded: REASONS.MODEL_SETTING_NAME },
@@ -466,11 +498,10 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.param.duration": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.generate_audio": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.enable_prompt_expansion": { excluded: REASONS.MODEL_SETTING_NAME },
-  "canvas.generatePanel.param.character_orientation": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.keep_original_sound": { excluded: REASONS.MODEL_SETTING_NAME },
+  "canvas.generatePanel.param.dynamic_range": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.motion_prompt": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.ambience": { excluded: REASONS.MODEL_SETTING_NAME },
-  "canvas.generatePanel.param.double_output": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.adjust.exposure": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.adjust.highlights": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.adjust.shadows": { excluded: REASONS.MODEL_SETTING_NAME },
@@ -771,14 +802,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.template.long-form-acts.node.act-3.prompt": { described: /nodes beside it with no connection/ },
   "canvas.template.long-form-acts.step.more": { described: /after it generates also places a text node listing them/ },
   "canvas.template.long-form-acts.step.join": { described: /after it generates also places a text node listing them/ },
-  "canvas.template.film-style-still.input.subject.name": { described: /an empty node is placed to the left, connected and @'d/ },
-  "canvas.template.film-style-still.input.subject.note": { described: /a note at the top of the prompt says what to put in it/ },
   "canvas.template.film-style-still.prompt": { described: /replaces that mode's prompt with the template's/ },
-  "canvas.template.film-style-shot.input.subject.name": { described: /an empty node is placed to the left, connected and @'d/ },
-  "canvas.template.film-style-shot.input.subject.note": { described: /a note at the top of the prompt says what to put in it/ },
-  "canvas.template.film-style-shot.node.still.name": { described: /for one of the model's slots, such as the first or end frame, the character or the audio the face speaks, is connected but not @'d/ },
-  "canvas.template.film-style-shot.node.still.prompt": { described: /for one of the model's slots, such as the first or end frame, the character or the audio the face speaks, is connected but not @'d/ },
-  "canvas.template.film-style-shot.prompt": { described: /replaces that mode's prompt with the template's/ },
   "canvas.template.era-walkthrough-montage.input.character.name": { described: /an empty node is placed to the left, connected and @'d/ },
   "canvas.template.era-walkthrough-montage.input.character.note": { described: /a note at the top of the prompt says what to put in it/ },
   "canvas.template.era-walkthrough-montage.node.silent.name": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
@@ -790,7 +814,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.template.era-walkthrough-montage.node.today.name": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
   "canvas.template.era-walkthrough-montage.node.today.prompt": { described: /place picture, video or sound nodes to the left that generate first, connected and @'d/ },
   "canvas.template.era-walkthrough-montage.prompt": { described: /replaces that mode's prompt with the template's/ },
-  "canvas.template.style-sound-bed.prompt": { described: /replaces that mode's prompt with the template's/ },
   "canvas.template.storyboard-sheet-9.input.character.name": { described: /an empty node is placed to the left, connected and @'d/ },
   "canvas.template.storyboard-sheet-9.input.character.note": { described: /a note at the top of the prompt says what to put in it/ },
   "canvas.template.storyboard-sheet-9.prompt": { described: /replaces that mode's prompt with the template's/ },
@@ -1173,6 +1196,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.failure.empty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.expired": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.input_refused": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.upstream_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.tool_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.model_not_configured": { excluded: REASONS.UPSTREAM_UNSET },
   "canvas.task.failure.internal": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.media_refused": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1246,7 +1271,34 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.composer.inputAria": { excluded: REASONS.SCREEN_READER, look: /The empty box reads/ },
   "chat.composer.removeAttachment": { excluded: REASONS.SCREEN_READER, look: /its X removes it/ },
   "chat.composer.sending": { excluded: REASONS.PASSING },
-  "chat.conversation.rowActions": { excluded: REASONS.SCREEN_READER, look: /hovering one shows three dots/ },
+  "chat.agent.deleteTitle": { described: /asks whether to delete the Agent, by its name/ },
+  "chat.agent.dialog.description": { described: /only the user who made it sees it/ },
+  "studio.container.imageError.too_large": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.imageError.empty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.imageError.too_many_pixels": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.imageError.not_an_image": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.imageError.encode_failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.imageError.unsupported_type": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.imageError.hash_unavailable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.imageError.rate_limited": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "studio.container.settings.avatarCropHint": { described: /drag the square to choose the part to keep/ },
+  "studio.container.settings.avatarUploading": { excluded: REASONS.PASSING },
+  "studio.container.cover.cropTitle": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.cover.cropHint": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.cover.upload": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.cover.uploading": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.cropRegion": { excluded: REASONS.SCREEN_READER, look: /drag the square to choose the part to keep/ },
+  "chat.agent.dialog.name": { described: /a name, which can stay empty/ },
+  "chat.agent.dialog.namePlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "chat.agent.dialog.role": { described: /and a role, picked from five templates/ },
+  "chat.agent.more": { excluded: REASONS.SCREEN_READER, look: /the three dots that show at its corner on hover/ },
+  "chat.agent.roleDesc.art_director": { described: /each card with a line on what that role is good at/ },
+  "chat.agent.roleEditor.description": { described: /keeps the text for this Agent alone, from its next answer on/ },
+  "chat.agent.roleEditor.loadFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "chat.agent.roleDesc.director": { described: /each card with a line on what that role is good at/ },
+  "chat.agent.roleDesc.general": { described: /each card with a line on what that role is good at/ },
+  "chat.agent.roleDesc.screenwriter": { described: /each card with a line on what that role is good at/ },
+  "chat.agent.roleDesc.storyboard_artist": { described: /each card with a line on what that role is good at/ },
   "chat.empty.greetingDefault": { excluded: REASONS.FILLS_A_VALUE },
   "chat.empty.greetingWithName": { excluded: REASONS.FILLS_A_VALUE },
   "chat.empty.quick.annotateDocument": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
@@ -1254,9 +1306,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.empty.quick.findReference": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "chat.empty.quick.writePrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "chat.empty.quick.writeScript": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
-  "chat.history.description": { excluded: REASONS.SCREEN_READER, look: /the earlier conversations, most recently used first/ },
-  "chat.history.loading": { excluded: REASONS.PASSING },
-  "chat.history.loadingMore": { excluded: REASONS.PASSING },
   "chat.load.failedBody": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "chat.markdown.backToReference": { excluded: REASONS.FILLS_A_VALUE },
   "chat.markdown.footnotes": { excluded: REASONS.FILLS_A_VALUE },
@@ -1265,12 +1314,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.message.waiting": { excluded: REASONS.SCREEN_READER, look: /a small dot pulses at its end/ },
   "chat.relative.daysAgo": { excluded: REASONS.FILLS_A_VALUE },
   "chat.relative.hoursAgo": { excluded: REASONS.FILLS_A_VALUE },
-  "chat.relative.isoDate": { excluded: REASONS.FILLS_A_VALUE },
   "chat.relative.justNow": { excluded: REASONS.FILLS_A_VALUE },
   "chat.relative.minutesAgo": { excluded: REASONS.FILLS_A_VALUE },
-  "chat.relative.monthsAgo": { excluded: REASONS.FILLS_A_VALUE },
-  "chat.relative.weeksAgo": { excluded: REASONS.FILLS_A_VALUE },
-  "chat.relative.yesterday": { excluded: REASONS.FILLS_A_VALUE },
   "chat.documentProposal.where": { described: /a line naming the document/ },
   "chat.documentProposal.whereInsert": { described: /for an insert says the content goes into it/ },
   "chat.tool.checkingCanvas": { described: /a line may name what it is doing/ },
@@ -1313,7 +1358,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.tool.step.readTemplate": { described: /naming the step and why/ },
   "chat.tool.step.proposeCanvas": { described: /naming the step and why/ },
   "chat.tool.step.proposeDocument": { described: /naming the step and why/ },
-  "chat.tool.step.requestSpace": { described: /naming the step and why/ },
   "chat.tool.step.saveImage": { described: /naming the step and why/ },
   "chat.tool.step.searchConversations": { described: /naming the step and why/ },
   "chat.tool.step.searchImages": { described: /naming the step and why/ },
@@ -1383,10 +1427,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chrome.languageNotSaved": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "chrome.tooltip.agentHide": { excluded: REASONS.SCREEN_READER, look: /a panel icon, hides or shows it/ },
   "chrome.tooltip.agentShow": { excluded: REASONS.SCREEN_READER, look: /a panel icon, hides or shows it/ },
-  "chrome.tooltip.newConversation": { excluded: REASONS.SCREEN_READER, look: /a plus sign, which starts a new conversation/ },
   "chrome.tooltip.newSpace": { excluded: REASONS.SCREEN_READER, look: /The first, a plus sign, opens/ },
   "chrome.tooltip.notifications": { excluded: REASONS.SCREEN_READER, look: /Last is a bell/ },
-  "chrome.tooltip.openHistory": { excluded: REASONS.SCREEN_READER, look: /two speech bubbles, which open/ },
   "chrome.tooltip.revealActiveTab": { excluded: REASONS.SCREEN_READER, look: /a crosshair button scrolls the current tab into view/ },
   "chrome.tooltip.share": { excluded: REASONS.SCREEN_READER, look: /a person icon with a plus/ },
   "common.clipboardError": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1585,7 +1627,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.model.input_field.lyrics": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.video": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.audio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "server.model.input_field.multi_prompt": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.canvas.voices_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.three_d.model_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.three_d.prompt_required": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1609,8 +1650,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.chat.turn_busy": { excluded: REASONS.SAYS_TRY_AGAIN },
   "server.chat.attachments_too_long": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.chat.attachments_too_many": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "server.chat.current_space_too_long": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "server.chat.shared_space_too_long": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.chat.shared_spaces_too_long": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.chat.selected_nodes_too_many": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.chat.spaces_too_many": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.chat.message_too_long": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.chat.references_too_many": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1655,6 +1696,14 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.idempotency.missing": { excluded: REASONS.SAYS_TRY_AGAIN },
   "server.internal.invalid_body": { excluded: REASONS.NO_CALLER },
   "server.internal.unreadable_body": { excluded: REASONS.NO_CALLER },
+  "server.mail.credit_arrival.subject": { excluded: REASONS.MAIL },
+  "server.mail.credit_arrival.lead_trial": { excluded: REASONS.MAIL },
+  "server.mail.credit_arrival.lead_compensation": { excluded: REASONS.MAIL },
+  "server.mail.credit_arrival.lead_gift": { excluded: REASONS.MAIL },
+  "server.mail.credit_arrival.lead_enterprise": { excluded: REASONS.MAIL },
+  "server.mail.credit_arrival.repaid": { excluded: REASONS.MAIL },
+  "server.mail.credit_arrival.studio": { excluded: REASONS.MAIL },
+  "server.mail.credit_arrival.unassigned": { excluded: REASONS.MAIL },
   "server.mail.expiry.invitation": { excluded: REASONS.MAIL },
   "server.mail.expiry.request": { excluded: REASONS.MAIL },
   "server.mail.expiry.transfer": { excluded: REASONS.MAIL },
@@ -1793,7 +1842,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.media.captionPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "spaces.document.media.captionReadOnly": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.document.versions_full": { described: /full, a notice says to delete old ones first/ },
-  "spaces.document.versions.close": { excluded: REASONS.SCREEN_READER, look: /snapshots panel is open; its X brings them back/ },
+  "spaces.document.versions.close": { excluded: REASONS.SCREEN_READER, look: /snapshots panel is open; that panel's X brings it back/ },
   "spaces.document.versions.more": { excluded: REASONS.SCREEN_READER, look: /Hovering a row shows three dots/ },
   "spaces.document.versions.viewing": { described: /shows it in the body's place, read-only, under a bar/ },
   "spaces.document.versions.comparing": { excluded: REASONS.FILLS_A_VALUE },
@@ -1830,26 +1879,64 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.ai.instruction": { described: /the instruction\s+then stays as a line above the result/ },
   "spaces.document.ai.instructionsPlaceholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "spaces.document.ai.notWritable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.empty": { excluded: REASONS.EMPTY_OR_SEARCH },
-  "spaces.document.records.result": { excluded: REASONS.FILLS_A_VALUE },
-  "spaces.document.records.reading": { excluded: REASONS.PASSING },
-  "spaces.document.records.running": { excluded: REASONS.PASSING },
-  "spaces.document.records.completed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.aborted": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.readFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
-  "spaces.document.records.knownReadFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.unavailable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.billing": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "spaces.document.records.needDocument": { excluded: REASONS.SAYS_WHAT_TO_PICK },
-  "spaces.document.records.targetRequired": { excluded: REASONS.SAYS_WHAT_TO_PICK },
-  "spaces.document.records.cursorTarget": { excluded: REASONS.ECHO },
-  "spaces.document.records.rangeTarget": { excluded: REASONS.ECHO },
-  "spaces.document.records.otherTool": { excluded: REASONS.FILLS_A_VALUE },
   "spaces.document.ai.selectionTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.document.comment.closeRail": { excluded: REASONS.SCREEN_READER, look: /and an X that closes it/ },
   "spaces.document.comment.deleteReply": { excluded: REASONS.SCREEN_READER, look: /each later reply has a small X/ },
-  "spaces.document.docMenu.label": { excluded: REASONS.SCREEN_READER, look: /Three dots at the top right open/ },
+  // inner#2142: the rail, the extract panel, setting cards and the style settings.
+  "spaces.document.extract.read": { described: /read the whole document with AI/ },
+  "spaces.document.extract.close": { excluded: REASONS.SCREEN_READER, look: /An X at the top right of the extract panel/ },
+  "spaces.document.extract.reading": { excluded: REASONS.PASSING },
+  "spaces.document.extract.scenes": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.extract.empty.character": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.empty.scene": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.empty.prop": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.empty.shot": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.stylesLoading": { excluded: REASONS.PASSING },
+  "spaces.document.extract.stylesFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "spaces.document.extract.stylesGroup": { described: /picks one of the Project's styles/ },
+  "spaces.document.extract.styleNote": { described: /written into every card inserted/ },
+  "spaces.document.extract.picked": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.extract.herePaused": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.noOtherDocument": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "spaces.document.extract.failed": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "spaces.document.extract.emptyDocument": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.tooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.inserted": { excluded: REASONS.ECHO },
+  "spaces.document.extract.insertedOther": { excluded: REASONS.ECHO },
+  "spaces.document.extract.insertFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.extract.otherGone": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.settings.heading.character": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.heading.scene": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.heading.prop": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.heading.shot": { described: /new cards go at the end under a heading/ },
+  "spaces.document.settings.sourceNote": { described: /and a line saying where they were extracted from/ },
+  "spaces.document.settings.kind.character": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.kind.scene": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.kind.prop": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.source": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.scenesOnly": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.separator": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.suggestion": { described: /An empty field shows the AI's suggestion/ },
+  "spaces.document.settings.basis": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.noSuggestion": { described: /or a line saying the script does not say/ },
+  "spaces.document.settings.styleNote": { described: /shows the style chosen when the card was extracted/ },
+  "spaces.document.settings.noStyle": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.settings.promptStyle": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.settings.placeholder": { described: /an empty field stands in it as its name in brackets/ },
+  "spaces.document.settings.copied": { excluded: REASONS.ECHO },
+  "spaces.document.styles.intro": { described: /style settings, "[^"]+", shared by every document/ },
+  "spaces.document.styles.name": { excluded: REASONS.SCREEN_READER, look: /beside a box for its name/ },
+  "spaces.document.styles.text": { excluded: REASONS.SCREEN_READER, look: /a larger one for its description/ },
+  "spaces.document.styles.customName": { excluded: REASONS.FILLS_A_VALUE },
+  "spaces.document.styles.loading": { excluded: REASONS.PASSING },
+  "spaces.document.styles.full": { described: /up to four styles/ },
+  "spaces.document.styles.changeFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.failed": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "spaces.document.styles.limit": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.gone": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.added": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.document.styles.picker.count": { described: /the same set as canvas templates/ },
+  "spaces.document.styles.picker.writeNote": { described: /adds a style the user names and describes/ },
   "spaces.document.schemaOutdated.published": { excluded: REASONS.FILLS_A_VALUE },
   "spaces.document.schemaOutdated.risksLead": { described: /warns above the button that/ },
   "spaces.document.table.cellMenu": { excluded: REASONS.SCREEN_READER, look: /a small box with a down arrow/ },

@@ -59,6 +59,8 @@ const MINI_TOOL_RESULT_ORIGIN_KEY = "miniToolResultOrigin";
  * @param event.result - The content fields, present only on the transition
  *   that reached `done`.
  * @param event.resultOrigin - The immutable planned media identity, when present.
+ * @param event.results - Every result of a run that asked for several (inner#2037), riding with `result`: the node
+ *   keeps them all and shows the first that succeeded. A run of one clears what an earlier run of several left.
  * @param at - Versions.
  * @param at.version - This event's version: its origin id, else its stream id.
  * @param at.countsVersion - The counts version the caller holds for this node.
@@ -67,7 +69,7 @@ const MINI_TOOL_RESULT_ORIGIN_KEY = "miniToolResultOrigin";
  */
 export function applyNodeTaskCounts(
   doc: Y.Doc,
-  event: Pick<NodeTaskCountsEvent, "nodeId" | "counts" | "result" | "resultOrigin">,
+  event: Pick<NodeTaskCountsEvent, "nodeId" | "counts" | "result" | "resultOrigin" | "results">,
   at: { version: string; countsVersion: string | undefined },
 ): string | undefined {
   const nodes = doc.getMap(CANVAS_NODES_KEY);
@@ -103,6 +105,7 @@ export function applyNodeTaskCounts(
       } else {
         data.set("content", result.content);
         writeNodeMedia(data, result);
+        writeResultCells(data, event.results);
       }
       // The original numeric watermark advances only when media actually lands.
       data.set(TASK_RESULT_EVENT_ID_KEY, at.version);
@@ -114,6 +117,21 @@ export function applyNodeTaskCounts(
   return heldAfter;
 }
 
+
+/**
+ * Put a run's results on its node (inner#2037): every cell, the first that succeeded selected. A run of one result takes away what an earlier run of several left.
+ * @param data - The node's data.
+ * @param results - The run's cells, or undefined for a run of one.
+ */
+function writeResultCells(data: Y.Map<unknown>, results: NodeTaskCountsEvent["results"]): void {
+  if (results === undefined) {
+    data.delete("results");
+    data.delete("selectedResult");
+    return;
+  }
+  data.set("results", structuredClone(results));
+  data.set("selectedResult", results.findIndex((cell) => cell.status === "done"));
+}
 
 /**
  * Compare immutable planned identity without treating its tuple as a stream timestamp.

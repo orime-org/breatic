@@ -21,7 +21,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import fc from "fast-check";
 import type { ModelMessage } from "ai";
-import type { ChatAttachedChip, ChatCurrentSpace, MessagePart, SharedSpace } from "@breatic/shared";
+import type { ChatAttachedChip, MessagePart, SharedSpace } from "@breatic/shared";
 
 import type { ReplayRow } from "@server/agent/history-replay.js";
 import { askResultForModel, cardOutputOf } from "@server/agent/ask-result.js";
@@ -178,22 +178,6 @@ describe("links from a user row's forModel", () => {
     const links = makePageLinks();
     links.addRow(userRow(content));
     expect(links.urlFor("https://attached.example/brief") !== undefined).toBe(true);
-  });
-
-  it("allows a link on its own line in the open document Space's body", () => {
-    const current: ChatCurrentSpace = {
-      id: "d1",
-      name: "Brief",
-      kind: "document",
-      state: "loaded",
-      content: "Client brief:\nhttps://open-space.example/spec\nDeadline Friday",
-      total_chars: 63,
-    };
-    const content = userMessageForModel(CLOCK, { chips: [], message: "Read the spec it links", current_space: current });
-
-    const links = makePageLinks();
-    links.addRow(userRow(content));
-    expect(links.urlFor("https://open-space.example/spec") !== undefined).toBe(true);
   });
 
   it("allows a link in a user message sent as text and picture parts", () => {

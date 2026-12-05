@@ -233,14 +233,14 @@ describe("settling a generation that waited on its cost", () => {
           h.state.feedCredits = [];
           h.state.crashes = new Set(crashes);
           h.state.now = NOW;
-          const lookups = answers.map((_, i) => ({ upstream: "fal", predictionId: `p-${i}` }));
+          const lookups = answers.map((_, i) => ({ upstream: "wavespeed", predictionId: `p-${i}` }));
           h.runModelTask.mockResolvedValue({
             outputs: [{ kind: "url", url: URL }],
             costs: [
               ...known.map((value) => ({ state: "known", usd: value, source: "reported" })),
               ...lookups.map((lookup) => ({ state: "pending", lookup })),
             ],
-            servedBy: "fal",
+            servedBy: "wavespeed",
             passedOverCosts: [],
           });
           h.lookup.mockImplementation(async (lookup: { predictionId: string }) => {

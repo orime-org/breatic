@@ -22,7 +22,7 @@ const pricing = { kind: "formula", base_price: 0.1, formula: "", discount_rate: 
 const upstreams = {
   bytedance: { kind: "wavespeed", base_url: "https://ark.example", key_env: "BYTEPLUS_ARK_API_KEY" },
   wavespeed: { kind: "wavespeed", base_url: "https://api.wavespeed.ai/api/v3", key_env: "WAVESPEED_API_KEY" },
-  fal: { kind: "wavespeed", base_url: "https://queue.fal.run", key_env: "FAL_KEY" },
+  reseller: { kind: "wavespeed", base_url: "https://reseller.example", key_env: "RESELLER_API_KEY" },
 };
 
 /**
@@ -63,12 +63,12 @@ function problemsOf(raw: ProviderConfigInput): readonly string[] {
 
 describe("parseProviderConfig", () => {
   it("loads a valid configuration and keeps the default weights when no override file exists", () => {
-    const config = parseProviderConfig(input([bind("bytedance", 0), bind("wavespeed", 1), bind("fal", 2)]));
-    expect(config.models.seedance?.map((b) => [b.upstream, b.weight])).toEqual([["bytedance", 0], ["wavespeed", 1], ["fal", 2]]);
+    const config = parseProviderConfig(input([bind("bytedance", 0), bind("wavespeed", 1), bind("reseller", 2)]));
+    expect(config.models.seedance?.map((b) => [b.upstream, b.weight])).toEqual([["bytedance", 0], ["wavespeed", 1], ["reseller", 2]]);
   });
 
   it("refuses two bindings of one model with the same weight, naming the model and the weight", () => {
-    const problems = problemsOf(input([bind("wavespeed", 1), bind("fal", 1)]));
+    const problems = problemsOf(input([bind("wavespeed", 1), bind("reseller", 1)]));
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("seedance");
     expect(problems[0]).toContain("1");
@@ -82,13 +82,6 @@ describe("parseProviderConfig", () => {
   it("refuses a binding reject that reads a dotted body field", () => {
     const problems = problemsOf(input([bind("wavespeed", 1, { params: { duration: { field: "settings.duration" } }, rejects: [{ when: "settings.duration > 10", reason: "r" }] })]));
     expect(problems).toEqual(['seedance: the binding to "wavespeed" rejects when "settings.duration > 10", which reads "settings.duration", a dotted field conditions do not read']);
-  });
-
-  it("refuses a fal upstream without the billing address its costs are read from, naming the upstream", () => {
-    const problems = problemsOf({ upstreams: { queue: { kind: "fal", base_url: "https://queue.fal.run", key_env: "FAL_KEY" } }, media: { models: {} } });
-    expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("queue");
-    expect(problems[0]).toContain("billing_url");
   });
 
   it("refuses a binding to an upstream that upstreams.yaml does not declare", () => {
@@ -178,13 +171,13 @@ describe("parseProviderConfig", () => {
     expect(problems).toEqual([expect.stringMatching(/seedance.*"wavespeed".*rig/)]);
   });
 
-  it.each(["upload_reference", "upload_melody", "vocal", "element"])("refuses a %s step after the model's own call, which its id never reaches, naming model and upstream", (kind) => {
+  it.each(["upload_reference", "upload_melody", "vocal"])("refuses a %s step after the model's own call, which its id never reaches, naming model and upstream", (kind) => {
     const step = { kind, endpoint: "x/step", at: "after", for_param: "ref" };
     const problems = problemsOf(input([bind("wavespeed", 1, { extra_steps: [step] } as unknown as Partial<MediaBinding>)]));
     expect(problems).toEqual([expect.stringMatching(new RegExp(`seedance.*"wavespeed".*${kind}.*at: after`))]);
   });
 
-  it.each(["upload_reference", "upload_melody", "vocal", "element"])("loads a %s step before the model's own call", (kind) => {
+  it.each(["upload_reference", "upload_melody", "vocal"])("loads a %s step before the model's own call", (kind) => {
     const step = { kind, endpoint: "x/step", at: "before", for_param: "ref" };
     expect(problemsOf(input([bind("wavespeed", 1, { extra_steps: [step] } as unknown as Partial<MediaBinding>)]))).toEqual([]);
   });
@@ -198,17 +191,17 @@ describe("parseProviderConfig", () => {
 
   it("applies the deployment override to the weights", () => {
     const config = parseProviderConfig(input(
-      [bind("bytedance", 0), bind("wavespeed", 1), bind("fal", 2)],
-      { models: { seedance: { weights: { fal: 0, wavespeed: 1, bytedance: 2 } } } },
+      [bind("bytedance", 0), bind("wavespeed", 1), bind("reseller", 2)],
+      { models: { seedance: { weights: { reseller: 0, wavespeed: 1, bytedance: 2 } } } },
     ));
     const weights = Object.fromEntries((config.models.seedance ?? []).map((b) => [b.upstream, b.weight]));
-    expect(weights).toEqual({ fal: 0, wavespeed: 1, bytedance: 2 });
+    expect(weights).toEqual({ reseller: 0, wavespeed: 1, bytedance: 2 });
   });
 
   it("refuses an override that makes two weights equal", () => {
     const problems = problemsOf(input(
-      [bind("wavespeed", 1), bind("fal", 2)],
-      { models: { seedance: { weights: { fal: 1 } } } },
+      [bind("wavespeed", 1), bind("reseller", 2)],
+      { models: { seedance: { weights: { reseller: 1 } } } },
     ));
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("seedance");
@@ -217,14 +210,14 @@ describe("parseProviderConfig", () => {
   it("refuses an override naming an upstream the model is not bound to", () => {
     const problems = problemsOf(input(
       [bind("wavespeed", 1)],
-      { models: { seedance: { weights: { fal: 0 } } } },
+      { models: { seedance: { weights: { reseller: 0 } } } },
     ));
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("fal");
+    expect(problems[0]).toContain("reseller");
   });
 
   it("reports every problem at once", () => {
-    const problems = problemsOf(input([bind("wavespeed", 1), bind("fal", 1), bind("replicate", 2)]));
+    const problems = problemsOf(input([bind("wavespeed", 1), bind("reseller", 1), bind("replicate", 2)]));
     expect(problems).toHaveLength(2);
   });
 
@@ -233,7 +226,7 @@ describe("parseProviderConfig", () => {
       fc.array(fc.nat(3), { minLength: 3, maxLength: 3 }),
       fc.option(fc.array(fc.nat(3), { minLength: 3, maxLength: 3 }), { nil: undefined }),
       (base, override) => {
-        const names = ["bytedance", "wavespeed", "fal"] as const;
+        const names = ["bytedance", "wavespeed", "reseller"] as const;
         const raw = input(
           names.map((n, i) => bind(n, base[i]!)),
           override ? { models: { seedance: { weights: Object.fromEntries(names.map((n, i) => [n, override[i]!])) } } } : undefined,
@@ -248,13 +241,13 @@ describe("parseProviderConfig", () => {
 
 describe("candidatesOf", () => {
   it("marks each binding configured by whether its key env var has a value", () => {
-    const config = parseProviderConfig(input([bind("bytedance", 0), bind("wavespeed", 1), bind("fal", 2)]));
-    const env: Record<string, string> = { WAVESPEED_API_KEY: "k", FAL_KEY: "" };
+    const config = parseProviderConfig(input([bind("bytedance", 0), bind("wavespeed", 1), bind("reseller", 2)]));
+    const env: Record<string, string> = { WAVESPEED_API_KEY: "k", RESELLER_API_KEY: "" };
     const candidates = candidatesOf(config, "seedance", deploymentKeySet(config, (name) => env[name]));
     expect(candidates).toEqual([
       { upstream: "bytedance", weight: 0, configured: false, envVar: "BYTEPLUS_ARK_API_KEY" },
       { upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" },
-      { upstream: "fal", weight: 2, configured: false, envVar: "FAL_KEY" },
+      { upstream: "reseller", weight: 2, configured: false, envVar: "RESELLER_API_KEY" },
     ]);
   });
 });
@@ -282,36 +275,36 @@ describe("assertBindsCatalog", () => {
   }
 
   it("passes a binding whose params and values all exist in the catalog", () => {
-    expect(catalogProblems([bind("fal", 2, { params: { duration: { field: "duration", values: { "5": "5s", "10": "10s" } } }, drops: { aspect_ratio: "*" } })])).toEqual([]);
+    expect(catalogProblems([bind("reseller", 2, { params: { duration: { field: "duration", values: { "5": "5s", "10": "10s" } } }, drops: { aspect_ratio: "*" } })])).toEqual([]);
   });
 
   it("reports a bound param that the model does not have", () => {
-    const problems = catalogProblems([bind("fal", 2, { params: { resolution: { field: "resolution" } }, drops: { duration: "*", aspect_ratio: "*" } })]);
+    const problems = catalogProblems([bind("reseller", 2, { params: { resolution: { field: "resolution" } }, drops: { duration: "*", aspect_ratio: "*" } })]);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("resolution");
   });
 
   it("reports a value mapping for a value the param does not offer", () => {
-    const problems = catalogProblems([bind("fal", 2, { params: { duration: { field: "duration", values: { "7": "7s" } } }, drops: { aspect_ratio: "*" } })]);
+    const problems = catalogProblems([bind("reseller", 2, { params: { duration: { field: "duration", values: { "7": "7s" } } }, drops: { aspect_ratio: "*" } })]);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("7");
   });
 
   it("reports an absent_value the param does not offer", () => {
-    const problems = catalogProblems([bind("fal", 2, { params: { aspect_ratio: { field: "aspect_ratio", absent_value: "1:1" } }, drops: { duration: "*" } })]);
+    const problems = catalogProblems([bind("reseller", 2, { params: { aspect_ratio: { field: "aspect_ratio", absent_value: "1:1" } }, drops: { duration: "*" } })]);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("1:1");
   });
 
   it("reports a value-list drop of a real value that states no reason the upstream's default gives it", () => {
-    const problems = catalogProblems([bind("fal", 2, { params: { aspect_ratio: { field: "aspect_ratio" } }, drops: { duration: [5] } })]);
+    const problems = catalogProblems([bind("reseller", 2, { params: { aspect_ratio: { field: "aspect_ratio" } }, drops: { duration: [5] } })]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toMatch(/fal.*duration|duration.*fal/);
+    expect(problems[0]).toMatch(/reseller.*duration|duration.*reseller/);
   });
 
   it("passes a value-list drop that states why the upstream's default gives the value, and one of not-sent values", () => {
-    expect(catalogProblems([bind("fal", 2, { params: { aspect_ratio: { field: "aspect_ratio" } }, drops: { duration: { values: [5], equivalent: "fal runs 5 s when duration is left out (its schema default)" } } })])).toEqual([]);
-    expect(catalogProblems([bind("fal", 2, { params: { duration: { field: "duration" } }, drops: { aspect_ratio: [""] } })])).toEqual([]);
+    expect(catalogProblems([bind("reseller", 2, { params: { aspect_ratio: { field: "aspect_ratio" } }, drops: { duration: { values: [5], equivalent: "the reseller runs 5 s when duration is left out (its schema default)" } } })])).toEqual([]);
+    expect(catalogProblems([bind("reseller", 2, { params: { duration: { field: "duration" } }, drops: { aspect_ratio: [""] } })])).toEqual([]);
   });
 
   it("reads the values a drop serves a run at, and none for a drop of every value", () => {
@@ -323,18 +316,18 @@ describe("assertBindsCatalog", () => {
   });
 
   it("reports a drop of a param the model does not have", () => {
-    const problems = catalogProblems([bind("fal", 2, { params: { duration: { field: "duration" }, aspect_ratio: { field: "aspect_ratio" } }, drops: { colour: "*" } })]);
-    expect(problems).toEqual(['seedance: "fal" drops param "colour", which the model does not have']);
+    const problems = catalogProblems([bind("reseller", 2, { params: { duration: { field: "duration" }, aspect_ratio: { field: "aspect_ratio" } }, drops: { colour: "*" } })]);
+    expect(problems).toEqual(['seedance: "reseller" drops param "colour", which the model does not have']);
   });
 
   it("reports a step serving a param the model does not have", () => {
     const step = { kind: "rig", endpoint: "tripo3d/rig", at: "after", for_param: "rig_skeletn", optional: true, pricing };
-    const problems = catalogProblems([bind("fal", 2, { drops: { duration: "*", aspect_ratio: "*" }, extra_steps: [step] } as unknown as Partial<MediaBinding>)]);
-    expect(problems).toEqual(['seedance: "fal" has a rig step for param "rig_skeletn", which the model does not have']);
+    const problems = catalogProblems([bind("reseller", 2, { drops: { duration: "*", aspect_ratio: "*" }, extra_steps: [step] } as unknown as Partial<MediaBinding>)]);
+    expect(problems).toEqual(['seedance: "reseller" has a rig step for param "rig_skeletn", which the model does not have']);
   });
 
   it("reports a catalog model that has no binding at all", () => {
-    const problems = catalogProblems([bind("fal", 2, { drops: { duration: "*", aspect_ratio: "*" } })], { models: [...catalog.models, { name: "kling", params: {} }] });
+    const problems = catalogProblems([bind("reseller", 2, { drops: { duration: "*", aspect_ratio: "*" } })], { models: [...catalog.models, { name: "kling", params: {} }] });
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("kling");
   });
@@ -361,14 +354,14 @@ describe("provider.assertBindsCatalog", () => {
   const joined: CatalogShape = { models: [{ name: "seedance", params: { images: {}, style: { joins: "images" } } }] };
 
   it("checks the configuration the instance was built from", () => {
-    expect(problems([bind("fal", 2, { params: { images: { field: "images" } }, drops: { style: "*" }, mentions: { images: "@image{n}" } })], joined)).toEqual([]);
+    expect(problems([bind("reseller", 2, { params: { images: { field: "images" } }, drops: { style: "*" }, mentions: { images: "@image{n}" } })], joined)).toEqual([]);
   });
 
   it("reports a param other params join whose binding has no mentions template, naming model, upstream and param", () => {
-    const found = problems([bind("fal", 2, { params: { images: { field: "images" } }, drops: { style: "*" } })], joined);
+    const found = problems([bind("reseller", 2, { params: { images: { field: "images" } }, drops: { style: "*" } })], joined);
     expect(found).toHaveLength(1);
     expect(found[0]).toContain("seedance");
-    expect(found[0]).toContain("fal");
+    expect(found[0]).toContain("reseller");
     expect(found[0]).toContain("images");
   });
 });

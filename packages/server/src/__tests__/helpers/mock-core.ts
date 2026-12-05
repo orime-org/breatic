@@ -37,6 +37,8 @@ import {
   WEB_FETCH as REAL_WEB_FETCH,
 } from "../../../../domain/src/agent/tools/tool-names.js";
 import { STOPPED_BY_USER as REAL_STOPPED_BY_USER } from "../../../../domain/src/agent/tools/failure.js";
+// The shape a stored reply keeps a read document in, which the history replay parses with.
+import { readDocumentSchema as REAL_READ_DOCUMENT_SCHEMA } from "../../../../domain/src/agent/tools/read-document.js";
 // Pure rules about an address a caller hands over, which the routes read off
 // the barrel since they moved there (inner#1315); real, so a route checks an
 // address the way it does in production.
@@ -177,7 +179,9 @@ export const mocks = {
     getWithMessages: vi.fn(),
     deleteConversation: vi.fn(),
     createConversation: vi.fn(),
-    rename: vi.fn(),
+    update: vi.fn(),
+    move: vi.fn(),
+    agentStatuses: vi.fn(),
     // Read by the turn for the links web_fetch may read (inner#1664).
     getMessagesForLlm: vi.fn().mockResolvedValue([]),
   },
@@ -654,7 +658,7 @@ const RUNNING_SLOT = { withPendingTask: vi.fn(async <T>(_taskId: string, callbac
  */
 async function domainWithDoubles(): Promise<Record<string, unknown>> {
   vi.doMock("@domain/credit/creditHold.service.js", () => mocks.creditHoldService);
-  vi.doMock("@domain/provider/provider-keys.js", () => ({ resolveKeys: DEPLOYMENT_KEYS, runCallsLlm: () => false, runDescribesInput: () => false }));
+  vi.doMock("@domain/provider/provider-keys.js", () => ({ resolveKeys: DEPLOYMENT_KEYS, runCallsLlm: () => false }));
   /**
    * The core the suite mocked, read when called: an import of `@breatic/core` from inside a mock factory reaches the
    * unmocked module.
@@ -787,7 +791,6 @@ export const domainMock = async () => ({
   // The real key helpers a run's admission reads (moved to domain, inner#2048 §12.4); they import types only.
   ...(await import("../../../../domain/src/provider/run-keys.js")),
   runCallsLlm: () => false,
-  runDescribesInput: () => false,
   // The same shape as the real one: every tool in the set gets the recorder.
   usageContextFor: (tools: Record<string, unknown>, usage: unknown) =>
     Object.fromEntries(Object.keys(tools).map((name) => [name, { usage }])),
@@ -863,6 +866,7 @@ export const domainMock = async () => ({
   GET_GENERATION_TEMPLATE: REAL_GET_GENERATION_TEMPLATE,
   // Read by the turn when it hands the document proposal the open document (inner#1509).
   PROPOSE_DOCUMENT_EDIT: REAL_PROPOSE_DOCUMENT_EDIT,
+  readDocumentSchema: REAL_READ_DOCUMENT_SCHEMA,
   // Read by the turn when it hands the 3D generation proposal the project (inner#1691).
   PROPOSE_SCENE_GENERATION: REAL_PROPOSE_SCENE_GENERATION,
   // Read by the turn when it hands the save its context (inner#1315).

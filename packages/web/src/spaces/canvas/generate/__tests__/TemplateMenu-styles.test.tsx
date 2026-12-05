@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A styled template's row in the template menu (inner#1817, CAP-10) opens a
- * third level listing its style set: grouped under the set's categories when
- * it has them, as a two-column thumbnail grid when it has thumbnails; the
- * words arrive on demand, so the level shows a loading row until then and a
- * refresh hint when they fail. Picking a style applies the template with it.
+ * A styled template in the template menu (inner#1817, CAP-10) opens a level
+ * listing its style set: a row of category buttons on top that filters it
+ * when the set has categories, and a four-column thumbnail grid when it has
+ * thumbnails (inner#2274); the words arrive on
+ * demand, so the level shows a loading row until then and a refresh hint when
+ * they fail. Picking a style applies the template with it. A goal holding only
+ * the styled template opens on the styles straight away (inner#2274).
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,8 +77,11 @@ afterEach(() => {
   setLocaleMessages('en', en as Record<string, unknown>);
 });
 
+/** A plain template sharing the goal, so the goal lists its templates. */
+const PLAIN_TEMPLATE: GenerationTemplate = { ...STYLED, id: 'fixture-plain', styles: undefined, nodes: [{ key: 'still', role: 'generate', type: 'image', mode: 'i2i', model: MODEL, params: {} }] };
+
 /**
- * Renders the menu, opens it, the goal and the styled template's row.
+ * Renders the menu, opens it and the goal, whose one template is the styled one.
  * @param set - The style set the fixture template names.
  * @param onPick - The pick handler.
  * @returns Nothing.
@@ -90,7 +95,6 @@ function openStyles(set: TemplateStyleSet, onPick: (id: string, style?: string) 
   );
   fireEvent.keyDown(screen.getByTestId('generate-template-trigger'), { key: 'Enter' });
   fireEvent.keyDown(screen.getByTestId('generate-template-goal-character'), { key: 'ArrowRight' });
-  fireEvent.keyDown(screen.getByTestId('generate-template-fixture-styled'), { key: 'ArrowRight' });
 }
 
 /**
@@ -125,24 +129,46 @@ describe('TemplateMenu with a styled template', () => {
     expect(screen.getByTestId('generate-template-styles-loading')).toHaveTextContent(en.common.loading);
   });
 
-  it('groups the styles under their categories with a thumbnail each once the words arrive', async () => {
+  it('puts a row of category buttons on top, All first and pressed, and every style with its thumbnail in a four-column grid', async () => {
     openStyles(GROUPED);
     await arrive(true);
     expect(screen.queryByTestId('generate-template-styles-loading')).toBeNull();
-    expect(screen.getByTestId('generate-template-style-category-painting')).toHaveTextContent('Painting');
-    expect(screen.getByTestId('generate-template-style-category-print')).toHaveTextContent('Print');
+    const buttons = ['all', 'painting', 'print'].map((id) => screen.getByTestId(`generate-template-style-category-${id}`));
+    expect(buttons.map((one) => one.textContent)).toEqual([en.spaces.document.styles.picker.all, 'Painting', 'Print']);
+    expect(buttons.map((one) => one.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
     const oil = screen.getByTestId('generate-template-style-oil');
     expect(oil).toHaveTextContent('Reportage pen-and-wash sketch');
     expect(oil.querySelector('img')?.getAttribute('src')).toBe('/template-styles/film-styles/oil.webp');
+    expect(screen.getByTestId('generate-template-style-woodcut')).toBeInTheDocument();
+    expect(oil.parentElement).toHaveClass('grid-cols-4');
   });
 
-  it('rules a line above every category after the first', async () => {
+  it('shows only the styles of the category pressed, and all of them again from All', async () => {
     openStyles(GROUPED);
     await arrive(true);
-    const above = (id: string): Element | null | undefined =>
-      screen.getByTestId(`generate-template-style-category-${id}`).parentElement?.previousElementSibling;
-    expect(above('painting')).toBeNull();
-    expect(above('print')).toHaveAttribute('role', 'separator');
+    fireEvent.click(screen.getByTestId('generate-template-style-category-print'));
+    expect(screen.getByTestId('generate-template-style-category-print')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('generate-template-style-oil')).toBeNull();
+    expect(screen.getByTestId('generate-template-style-woodcut')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('generate-template-style-category-all'));
+    expect(screen.getByTestId('generate-template-style-oil')).toBeInTheDocument();
+    expect(screen.getByTestId('generate-template-style-woodcut')).toBeInTheDocument();
+  });
+
+  it('scrolls the list back to its top when a category is pressed, so the category shows from its first style', async () => {
+    openStyles(GROUPED);
+    await arrive(true);
+    const viewport = screen.getByTestId('generate-template-style-oil').closest('[data-radix-scroll-area-viewport]') as HTMLElement;
+    const scrollTo = vi.fn();
+    Object.defineProperty(viewport, 'scrollTo', { configurable: true, value: scrollTo });
+    fireEvent.click(screen.getByTestId('generate-template-style-category-print'));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
+  it('balances a style name that wraps, so its last line is not one word', async () => {
+    openStyles(GROUPED);
+    await arrive(true);
+    expect(screen.getByTestId('generate-template-style-oil').querySelector('span')).toHaveClass('text-pretty');
   });
 
   it('keeps a hyphenated word of a style name on one line', async () => {
@@ -152,10 +178,11 @@ describe('TemplateMenu with a styled template', () => {
     expect(whole).toEqual(['pen-and-wash']);
   });
 
-  it('lists a set with no categories and no thumbnails as one column of names', async () => {
+  it('lists a set with no categories and no thumbnails as one column of names, with no category buttons', async () => {
     openStyles(PLAIN);
     await arrive(true);
     expect(screen.queryAllByTestId(/^generate-template-style-category-/)).toEqual([]);
+    expect(screen.getByTestId('generate-template-style-flash').parentElement).not.toHaveClass('grid-cols-4');
     expect(screen.getByTestId('generate-template-style-flash')).toHaveTextContent('Flash');
     expect(screen.getByTestId('generate-template-style-flash').querySelector('img')).toBeNull();
   });
@@ -168,11 +195,33 @@ describe('TemplateMenu with a styled template', () => {
     expect(onPick).toHaveBeenCalledWith('fixture-styled', 'woodcut');
   });
 
-  it('applies nothing when the styled template\'s own row is chosen', () => {
+  it('lists no row of the template itself when it is the goal\'s only one', () => {
+    openStyles(GROUPED);
+    expect(screen.queryByTestId('generate-template-fixture-styled')).toBeNull();
+  });
+
+  it('applies nothing when the goal row is chosen', () => {
     const onPick = vi.fn();
     openStyles(GROUPED, onPick);
-    fireEvent.keyDown(screen.getByTestId('generate-template-fixture-styled'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByTestId('generate-template-goal-character'), { key: 'Enter' });
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('keeps the template row, opening on the styles, where the goal holds other templates too', async () => {
+    vi.mocked(templateGoalsFor).mockReturnValue([{ goal: 'character', templates: [STYLED, PLAIN_TEMPLATE] }]);
+    vi.mocked(templateStylesOf).mockImplementation((template) => (template.styles === undefined ? undefined : GROUPED));
+    const onPick = vi.fn();
+    render(
+      <TooltipProvider>
+        <TemplateMenu nodeType='image' models={[{ name: MODEL }]} onPick={(t, style) => onPick(t.id, style)} />
+      </TooltipProvider>,
+    );
+    fireEvent.keyDown(screen.getByTestId('generate-template-trigger'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByTestId('generate-template-goal-character'), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByTestId('generate-template-fixture-styled'), { key: 'ArrowRight' });
+    await arrive(true);
+    fireEvent.click(screen.getByTestId('generate-template-style-woodcut'));
+    expect(onPick).toHaveBeenCalledWith('fixture-styled', 'woodcut');
   });
 
   it('asks the user to refresh, showing no keys, when the style words fail to arrive', async () => {

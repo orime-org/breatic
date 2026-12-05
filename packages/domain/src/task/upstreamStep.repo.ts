@@ -22,7 +22,6 @@ export type UpstreamStepKind =
   | "upload_melody"
   | "vocal"
   | "voice"
-  | "element"
   | "generate"
   | "speak"
   | "rig"
@@ -39,6 +38,8 @@ export interface PlannedStep {
   kind: UpstreamStepKind;
   endpoint: string;
   itemIndex: number | null;
+  /** What the step starts out holding, such as a result step's marker (inner#2037). */
+  output?: Record<string, unknown>;
 }
 
 /** One step as stored. */
@@ -157,6 +158,17 @@ export async function ensureSteps(taskId: string, plan: readonly PlannedStep[]):
       .onConflictDoNothing({ target: [taskUpstreamSteps.taskId, taskUpstreamSteps.position] });
   }
   return listSteps(taskId);
+}
+
+/**
+ * One step by its id.
+ * @param stepId - The step.
+ * @returns The step, or null when there is none.
+ * @throws {Error} When the database read fails.
+ */
+export async function getStep(stepId: string): Promise<UpstreamStep | null> {
+  const [row] = await db.select().from(taskUpstreamSteps).where(eq(taskUpstreamSteps.id, stepId));
+  return row === undefined ? null : toStep(row);
 }
 
 /**
@@ -340,20 +352,84 @@ export async function appendStepDeliveredCosts(taskId: string, stepId: string, c
 }
 
 /**
- * Merge fields into a step's output inside the transaction that holds its task lock.
+ * Merge fields into a step's output, inside the transaction that holds its task lock when one is open.
  * @param taskId - The owning task.
  * @param stepId - The step.
  * @param patch - The output fields to merge.
- * @param tx - The transaction holding the task lock.
+ * @param tx - The transaction holding the task lock, when one is open.
  * @returns Nothing.
  * @throws {Error} When the task owns no such step.
  */
-export async function mergeStepOutput(taskId: string, stepId: string, patch: Record<string, unknown>, tx: DbTx): Promise<void> {
-  const rows = await tx.update(taskUpstreamSteps).set({
+export async function mergeStepOutput(taskId: string, stepId: string, patch: Record<string, unknown>, tx?: DbTx): Promise<void> {
+  const rows = await (tx ?? db).update(taskUpstreamSteps).set({
     output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${sql.param(patch, taskUpstreamSteps.output)}`,
     updatedAt: sql`clock_timestamp()`,
   }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId))).returning({ id: taskUpstreamSteps.id });
   if (rows.length !== 1) throw new Error("Model step no longer belongs to its task");
+}
+
+/**
+ * The condition that a result step still holds the handover a pickup wrote or read.
+ * @param taskId - The owning task.
+ * @param stepId - The step.
+ * @param pendingRun - The step's `pendingRun`.
+ * @returns The condition.
+ */
+function holdsStep(taskId: string, stepId: string, pendingRun: object): SQL | undefined {
+  return and(
+    eq(taskUpstreamSteps.taskId, taskId),
+    eq(taskUpstreamSteps.id, stepId),
+    sql`${taskUpstreamSteps.output}->'pendingRun' = ${JSON.stringify(pendingRun)}::jsonb`,
+  );
+}
+
+/**
+ * CAS: turn a result step's handover into its vendor-returned fact once every output's instance exists (inner#2037,
+ * as `promotePendingRun` does for a task, inner#2287): `pendingRun` becomes `runDone` + `outputGrants` and is removed,
+ * only while it is still the one this pickup saw.
+ * @param taskId - The owning task.
+ * @param stepId - The step.
+ * @param pendingRun - The `pendingRun` this pickup wrote or read.
+ * @returns True when this call turned it.
+ */
+export async function promoteStepPendingRun(taskId: string, stepId: string, pendingRun: object): Promise<boolean> {
+  const rows = await db.update(taskUpstreamSteps).set({
+    output: sql`(${taskUpstreamSteps.output} - 'pendingRun') || jsonb_build_object('runDone', ${taskUpstreamSteps.output}->'pendingRun'->'runDone', 'outputGrants', ${taskUpstreamSteps.output}->'pendingRun'->'outputGrants')`,
+    updatedAt: sql`clock_timestamp()`,
+  }).where(holdsStep(taskId, stepId, pendingRun)).returning({ id: taskUpstreamSteps.id });
+  return rows.length > 0;
+}
+
+/**
+ * CAS: drop a result step's handover whose inline bytes were lost so the cell is sent again (inner#2037, as
+ * `dropPendingRun` does for a task), counting the resend on the step when a new provider-sync child must carry it.
+ * @param taskId - The owning task.
+ * @param stepId - The step.
+ * @param pendingRun - The `pendingRun` this pickup read.
+ * @param countSyncResend - Whether to add one to the step's `syncResends`.
+ * @returns True when this call dropped it.
+ */
+export async function dropStepPendingRun(taskId: string, stepId: string, pendingRun: object, countSyncResend: boolean): Promise<boolean> {
+  const added = countSyncResend
+    ? sql`jsonb_build_object('syncResends', coalesce((${taskUpstreamSteps.output}->>'syncResends')::int, 0) + 1)`
+    : sql`'{}'::jsonb`;
+  const rows = await db.update(taskUpstreamSteps).set({
+    output: sql`(${taskUpstreamSteps.output} - 'pendingRun') || ${added}`,
+    updatedAt: sql`clock_timestamp()`,
+  }).where(holdsStep(taskId, stepId, pendingRun)).returning({ id: taskUpstreamSteps.id });
+  return rows.length > 0;
+}
+
+/**
+ * Whether a result step still holds this handover.
+ * @param taskId - The owning task.
+ * @param stepId - The step.
+ * @param pendingRun - The `pendingRun` a pickup wrote.
+ * @returns True while the step holds exactly it.
+ */
+export async function holdsStepPendingRun(taskId: string, stepId: string, pendingRun: object): Promise<boolean> {
+  const rows = await db.select({ id: taskUpstreamSteps.id }).from(taskUpstreamSteps).where(holdsStep(taskId, stepId, pendingRun));
+  return rows.length > 0;
 }
 
 /**

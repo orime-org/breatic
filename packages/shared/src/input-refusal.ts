@@ -18,7 +18,7 @@ export type InputRefusalShape =
   | { readonly reason: string; readonly evaluationError?: string; readonly limit?: InputLimitShape };
 
 /** The params a limit can be on that have a name of their own; any other reads as the text. */
-const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics", "multi_prompt"]);
+const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics"]);
 
 /**
  * The sentence for a limit, when there is one for its kind.

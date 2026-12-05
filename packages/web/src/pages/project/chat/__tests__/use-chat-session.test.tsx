@@ -34,15 +34,15 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
   return {
     ...actual,
     chatApi: {
-      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
+      streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
       readConversation: vi.fn(),
       listConversations: vi.fn(),
       createConversation: vi.fn(),
-      renameConversation: vi.fn(),
+      updateConversation: vi.fn(),
       deleteConversation: vi.fn(),
-      running: vi.fn(async () => []),
+      agentStatus: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] })),
       sync: vi.fn(),
       sendMessage: vi.fn(),
       stop: vi.fn(async () => ({ stopped: true })),
@@ -92,7 +92,7 @@ const LIMITS = {
   heartbeatIntervalMs: 5000,
   attachmentMaxChars: 200_000,
   attachmentMaxItems: 10,
-  currentSpaceMaxChars: 100_000,
+  spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
   spaceListMaxItems: 200,
   spaceReadTimeoutMs: 20_000,
   runningPollIntervalMs: 5000,
@@ -100,7 +100,7 @@ const LIMITS = {
 };
 
 /** A sync answered while nothing holds the conversation. */
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 /** A send the server answered by opening a run for it. */
 const STARTED: ChatSendAnswer = { status: 'start', pending: [], running: true };
@@ -715,17 +715,11 @@ describe('a send the server refused (#1363)', () => {
 describe('the Spaces a message carries (inner#1413)', () => {
   const read = {
     spaces: [
-      { id: 's3', name: 'Edit', kind: 'timeline' as const },
       { id: 's2', name: 'Storyboard', kind: 'document' as const },
+      { id: 's3', name: 'Edit', kind: 'timeline' as const },
       { id: 's1', name: 'Cast', kind: 'canvas' as const },
     ],
-    current: {
-      id: 's2',
-      name: 'Storyboard',
-      kind: 'document' as const,
-      state: 'loaded' as const,
-      blocks: [{ id: 'b1', type: 'paragraph', markdown: 'abcdef', text: 'abcdef', lossy: false }],
-    },
+    currentId: 's2',
   };
 
   /**
@@ -757,7 +751,7 @@ describe('the Spaces a message carries (inner#1413)', () => {
 
   it('sends them cut to the limits the server reads', async () => {
     const panel = await aPanelReading(() => read);
-    vi.mocked(chatApi.streamConfig).mockResolvedValueOnce({ ...LIMITS, currentSpaceMaxChars: 16, spaceListMaxItems: 2 });
+    vi.mocked(chatApi.streamConfig).mockResolvedValueOnce({ ...LIMITS, spaceListMaxItems: 2 });
 
     act(() => {
       void panel.result.current.send('summarise this');
@@ -768,9 +762,9 @@ describe('the Spaces a message carries (inner#1413)', () => {
 
     expect(sent()[0]).toMatchObject({
       message: 'summarise this',
-      spaces: [{ id: 's3' }, { id: 's2' }],
+      spaces: [{ id: 's2' }, { id: 's3' }],
       spaces_total: 3,
-      current_space: { id: 's2', state: 'loaded', content: '<!-- b:1 -->\nabc', total_chars: 19 },
+      current_space_id: 's2',
     });
   });
 

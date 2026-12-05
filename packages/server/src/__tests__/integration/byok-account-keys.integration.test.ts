@@ -112,57 +112,57 @@ describe("account_provider_keys", () => {
 
   it("holds at most one live key per account and upstream, in the table itself", async () => {
     const userId = await seedUser();
-    await save(userId, "fal");
+    await save(userId, "openrouter");
     await expect(sql`
       INSERT INTO account_provider_keys (user_id, upstream, ciphertext, display_hint)
-      VALUES (${userId}, 'fal', ${sealedText("second")}, 'x')
+      VALUES (${userId}, 'openrouter', ${sealedText("second")}, 'x')
     `).rejects.toMatchObject({ code: "23505" });
     // A different upstream, and a different account on the same upstream, each have their own slot.
     await save(userId, "wavespeed");
-    await save(await seedUser(), "fal");
-    expect((await accountProviderKeysRepo.liveKeysFor(userId)).map((k) => k.upstream).sort()).toEqual(["fal", "wavespeed"]);
+    await save(await seedUser(), "openrouter");
+    expect((await accountProviderKeysRepo.liveKeysFor(userId)).map((k) => k.upstream).sort()).toEqual(["openrouter", "wavespeed"]);
   });
 
   it("refuses a key for an account that does not exist, in the table itself", async () => {
     await expect(sql`
       INSERT INTO account_provider_keys (user_id, upstream, ciphertext, display_hint)
-      VALUES (${crypto.randomUUID()}, 'fal', ${sealedText("orphan")}, 'x')
+      VALUES (${crypto.randomUUID()}, 'openrouter', ${sealedText("orphan")}, 'x')
     `).rejects.toMatchObject({ code: "23503" });
   });
 
   it("refuses a key, a delete and a model choice for an account already deleted, writing nothing", async () => {
     const userId = await seedUser();
-    await save(userId, "fal", sealedText("before"));
+    await save(userId, "openrouter", sealedText("before"));
     await sql`UPDATE users SET deleted_at = now() WHERE id = ${userId}`;
 
     await expect(save(userId, "wavespeed", sealedText("after"))).rejects.toThrow();
-    await expect(accountProviderKeysRepo.deleteKey(userId, "fal")).rejects.toThrow();
-    await expect(accountModelUpstreamsRepo.setModelUpstream(userId, "seedream-5", "fal")).rejects.toThrow();
+    await expect(accountProviderKeysRepo.deleteKey(userId, "openrouter")).rejects.toThrow();
+    await expect(accountModelUpstreamsRepo.setModelUpstream(userId, "seedream-5", "openrouter")).rejects.toThrow();
     expect((await rowsOf(userId, "wavespeed")).length).toBe(0);
   });
 
   it("replaces a key with a new row and clears the old row's sealed text at once", async () => {
     const userId = await seedUser();
-    const oldId = await save(userId, "fal", sealedText("old"));
+    const oldId = await save(userId, "openrouter", sealedText("old"));
     const newText = sealedText("new");
-    const newId = await save(userId, "fal", newText);
+    const newId = await save(userId, "openrouter", newText);
 
     expect(newId).not.toBe(oldId);
-    const rows = await rowsOf(userId, "fal");
+    const rows = await rowsOf(userId, "openrouter");
     expect(rows.map((r) => [r.id, r.ciphertext, r.deleted_at === null])).toEqual([
       [oldId, null, false],
       [newId, newText, true],
     ]);
     expect((await accountProviderKeysRepo.liveKeysFor(userId)).map((k) => k.id)).toEqual([newId]);
     // A task still holding the old row's id can no longer read a key from it.
-    expect(await accountProviderKeysRepo.keyRowById(oldId)).toMatchObject({ id: oldId, userId, upstream: "fal", ciphertext: null });
-    expect(await accountProviderKeysRepo.keyRowById(newId)).toMatchObject({ id: newId, userId, upstream: "fal", ciphertext: newText });
+    expect(await accountProviderKeysRepo.keyRowById(oldId)).toMatchObject({ id: oldId, userId, upstream: "openrouter", ciphertext: null });
+    expect(await accountProviderKeysRepo.keyRowById(newId)).toMatchObject({ id: newId, userId, upstream: "openrouter", ciphertext: newText });
   });
 
   it("records a check on the row it checked, never on the row that replaced it meanwhile", async () => {
     const userId = await seedUser();
-    const oldId = await save(userId, "fal", sealedText("old"));
-    await accountProviderKeysRepo.saveKey({ userId, upstream: "fal", ciphertext: sealedText("new"), displayHint: "x", check: { connected: true, balanceState: null, balanceAmount: null, balanceCurrency: null, failure: null } });
+    const oldId = await save(userId, "openrouter", sealedText("old"));
+    await accountProviderKeysRepo.saveKey({ userId, upstream: "openrouter", ciphertext: sealedText("new"), displayHint: "x", check: { connected: true, balanceState: null, balanceAmount: null, balanceCurrency: null, failure: null } });
 
     expect(await accountProviderKeysRepo.recordCheck(oldId, { connected: false, balanceState: null, balanceAmount: null, balanceCurrency: null, failure: "invalid" })).toBeNull();
     expect((await accountProviderKeysRepo.liveKeysFor(userId))[0]).toMatchObject({ lastConnected: true, lastFailure: null });
@@ -171,19 +171,19 @@ describe("account_provider_keys", () => {
   it("reads the live sealed key of an account and upstream, and nothing once it is deleted or the account is gone", async () => {
     const userId = await seedUser();
     const text = sealedText("live");
-    const id = await save(userId, "fal", text);
+    const id = await save(userId, "openrouter", text);
 
-    expect(await accountProviderKeysRepo.sealedLiveKeyFor(userId, "fal")).toEqual({ id, userId, upstream: "fal", ciphertext: text });
+    expect(await accountProviderKeysRepo.sealedLiveKeyFor(userId, "openrouter")).toEqual({ id, userId, upstream: "openrouter", ciphertext: text });
     expect(await accountProviderKeysRepo.sealedLiveKeyFor(userId, "wavespeed")).toBeNull();
     await sql`UPDATE users SET deleted_at = now() WHERE id = ${userId}`;
-    expect(await accountProviderKeysRepo.sealedLiveKeyFor(userId, "fal")).toBeNull();
+    expect(await accountProviderKeysRepo.sealedLiveKeyFor(userId, "openrouter")).toBeNull();
   });
 
   it("keeps the sealed text out of the error a failed save throws", async () => {
     // A live account, so the save gets past the account lock and its INSERT itself fails (a hint over 32 characters).
     const userId = await seedUser();
     const text = sealedText("leak");
-    const thrown = await accountProviderKeysRepo.saveKey({ userId, upstream: "fal", ciphertext: text, displayHint: "x".repeat(33) }).then(() => null, (err: unknown) => err);
+    const thrown = await accountProviderKeysRepo.saveKey({ userId, upstream: "openrouter", ciphertext: text, displayHint: "x".repeat(33) }).then(() => null, (err: unknown) => err);
 
     expect(thrown).toBeInstanceOf(Error);
     const seen = JSON.stringify(thrown, Object.getOwnPropertyNames(thrown)) + String(thrown) + (thrown as Error).stack;
@@ -208,8 +208,8 @@ describe("account_provider_keys", () => {
   it("keeps no sealed text on any retired row, however many times a key was replaced", async () => {
     const userId = await seedUser();
     const ids = [];
-    for (let i = 0; i < 4; i++) ids.push(await save(userId, "fal"));
-    const rows = await rowsOf(userId, "fal");
+    for (let i = 0; i < 4; i++) ids.push(await save(userId, "openrouter"));
+    const rows = await rowsOf(userId, "openrouter");
     expect(rows.filter((r) => r.ciphertext !== null).map((r) => r.id)).toEqual([ids[3]]);
   });
 
@@ -217,10 +217,10 @@ describe("account_provider_keys", () => {
     const userId = await seedUser();
     const other = await seedUser();
     const otherText = sealedText("other");
-    await save(userId, "fal");
-    await save(userId, "fal");
+    await save(userId, "wavespeed");
+    await save(userId, "wavespeed");
     await save(userId, "openrouter");
-    await save(other, "fal", otherText);
+    await save(other, "wavespeed", otherText);
     await sql`UPDATE users SET deleted_at = now() WHERE id = ${userId}`;
 
     expect(await eraseAccountAnalytics([userId])).toEqual({ notDeleted: [] });
@@ -234,14 +234,14 @@ describe("account_provider_keys", () => {
       expect(row.deleted_at).not.toBeNull();
     }
     expect(await accountProviderKeysRepo.liveKeysFor(userId)).toEqual([]);
-    const [otherRow] = await rowsOf(other, "fal");
+    const [otherRow] = await rowsOf(other, "wavespeed");
     expect(otherRow).toMatchObject({ ciphertext: otherText, deleted_at: null });
   });
 
   it("erases on the transaction it is handed, so a rolled-back erase clears nothing", async () => {
     const userId = await seedUser();
     const text = sealedText("kept");
-    const id = await save(userId, "fal", text);
+    const id = await save(userId, "openrouter", text);
 
     await expect(db.transaction(async (tx) => {
       await accountProviderKeysRepo.eraseForAccounts([userId], tx);
@@ -256,12 +256,12 @@ describe("account_provider_keys", () => {
 describe("account_model_upstreams", () => {
   it("sets, changes and clears the upstream an account chose for a model", async () => {
     const userId = await seedUser();
-    await save(userId, "fal");
+    await save(userId, "openrouter");
     await save(userId, "wavespeed");
     expect(await accountModelUpstreamsRepo.modelUpstreamFor(userId, "nano-banana-2")).toBeNull();
 
-    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "fal");
-    expect(await accountModelUpstreamsRepo.modelUpstreamFor(userId, "nano-banana-2")).toBe("fal");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "openrouter");
+    expect(await accountModelUpstreamsRepo.modelUpstreamFor(userId, "nano-banana-2")).toBe("openrouter");
 
     await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "wavespeed");
     expect(await accountModelUpstreamsRepo.modelUpstreamFor(userId, "nano-banana-2")).toBe("wavespeed");
@@ -275,9 +275,9 @@ describe("account_model_upstreams", () => {
 
   it("writes nothing when the same choice is sent again", async () => {
     const userId = await seedUser();
-    await save(userId, "fal", sealedText("same"));
-    expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "seedream-5", "fal")).toBe(true);
-    expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "seedream-5", "fal")).toBe(true);
+    await save(userId, "openrouter", sealedText("same"));
+    expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "seedream-5", "openrouter")).toBe(true);
+    expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "seedream-5", "openrouter")).toBe(true);
     expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", null)).toBe(true);
 
     const rows = await sql`SELECT model FROM account_model_upstreams WHERE user_id = ${userId}`;
@@ -287,22 +287,22 @@ describe("account_model_upstreams", () => {
   it("keeps one choice per model and account apart from every other", async () => {
     const userId = await seedUser();
     const other = await seedUser();
-    await save(userId, "fal");
+    await save(userId, "openrouter");
     await save(userId, "wavespeed");
-    await save(other, "sandbase");
-    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "fal");
+    await save(other, "wavespeed");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "openrouter");
     await accountModelUpstreamsRepo.setModelUpstream(userId, "ideogram-v3-quality", "wavespeed");
-    await accountModelUpstreamsRepo.setModelUpstream(other, "nano-banana-2", "sandbase");
+    await accountModelUpstreamsRepo.setModelUpstream(other, "nano-banana-2", "wavespeed");
 
     const mine = await accountModelUpstreamsRepo.liveModelUpstreamsFor(userId);
-    expect(mine.map((c) => [c.model, c.upstream]).sort()).toEqual([["ideogram-v3-quality", "wavespeed"], ["nano-banana-2", "fal"]]);
-    expect(await accountModelUpstreamsRepo.modelUpstreamFor(other, "nano-banana-2")).toBe("sandbase");
+    expect(mine.map((c) => [c.model, c.upstream]).sort()).toEqual([["ideogram-v3-quality", "wavespeed"], ["nano-banana-2", "openrouter"]]);
+    expect(await accountModelUpstreamsRepo.modelUpstreamFor(other, "nano-banana-2")).toBe("wavespeed");
   });
 
   it("holds at most one live choice per account and model, in the table itself", async () => {
     const userId = await seedUser();
-    await save(userId, "fal");
-    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "fal");
+    await save(userId, "openrouter");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "openrouter");
     await expect(sql`
       INSERT INTO account_model_upstreams (user_id, model, upstream) VALUES (${userId}, 'nano-banana-2', 'wavespeed')
     `).rejects.toMatchObject({ code: "23505" });
@@ -310,28 +310,28 @@ describe("account_model_upstreams", () => {
 
   it("refuses a choice naming an upstream the account holds no live key for, checked under the account's lock", async () => {
     const userId = await seedUser();
-    await save(userId, "fal");
-    await accountProviderKeysRepo.deleteKey(userId, "fal");
+    await save(userId, "openrouter");
+    await accountProviderKeysRepo.deleteKey(userId, "openrouter");
 
-    expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "fal")).toBe(false);
+    expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "openrouter")).toBe(false);
     expect(await accountModelUpstreamsRepo.liveModelUpstreamsFor(userId)).toEqual([]);
     expect(await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", null)).toBe(true);
   });
 
   it("drops the choices naming an upstream when that upstream's key is deleted, and only those", async () => {
     const userId = await seedUser();
-    await save(userId, "fal");
+    await save(userId, "openrouter");
     await save(userId, "wavespeed");
-    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "fal");
-    await accountModelUpstreamsRepo.setModelUpstream(userId, "ideogram-v3-quality", "fal");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "openrouter");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, "ideogram-v3-quality", "openrouter");
     await accountModelUpstreamsRepo.setModelUpstream(userId, "krea-v2-large-text-to-image", "wavespeed");
 
-    await accountProviderKeysRepo.deleteKey(userId, "fal");
+    await accountProviderKeysRepo.deleteKey(userId, "openrouter");
 
     const live = await accountModelUpstreamsRepo.liveModelUpstreamsFor(userId);
     expect(live.map((c) => [c.model, c.upstream])).toEqual([["krea-v2-large-text-to-image", "wavespeed"]]);
     const dropped = await sql`
-      SELECT deleted_at FROM account_model_upstreams WHERE user_id = ${userId} AND upstream = 'fal'
+      SELECT deleted_at FROM account_model_upstreams WHERE user_id = ${userId} AND upstream = 'openrouter'
     `;
     expect(dropped).toHaveLength(2);
     for (const row of dropped) expect(row.deleted_at).not.toBeNull();
@@ -340,10 +340,10 @@ describe("account_model_upstreams", () => {
   it("is erased with the account: every choice soft-deleted, another account's kept", async () => {
     const userId = await seedUser();
     const other = await seedUser();
-    await save(userId, "fal");
-    await save(other, "fal");
-    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "fal");
-    await accountModelUpstreamsRepo.setModelUpstream(other, "nano-banana-2", "fal");
+    await save(userId, "openrouter");
+    await save(other, "openrouter");
+    await accountModelUpstreamsRepo.setModelUpstream(userId, "nano-banana-2", "openrouter");
+    await accountModelUpstreamsRepo.setModelUpstream(other, "nano-banana-2", "openrouter");
     await sql`UPDATE users SET deleted_at = now() WHERE id = ${userId}`;
 
     expect(await eraseAccountAnalytics([userId])).toEqual({ notDeleted: [] });
@@ -352,6 +352,6 @@ describe("account_model_upstreams", () => {
     const rows = await sql`SELECT deleted_at FROM account_model_upstreams WHERE user_id = ${userId}`;
     expect(rows).toHaveLength(1);
     expect(rows[0]!.deleted_at).not.toBeNull();
-    expect((await accountModelUpstreamsRepo.liveModelUpstreamsFor(other)).map((c) => c.upstream)).toEqual(["fal"]);
+    expect((await accountModelUpstreamsRepo.liveModelUpstreamsFor(other)).map((c) => c.upstream)).toEqual(["openrouter"]);
   });
 });

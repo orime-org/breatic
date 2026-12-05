@@ -429,7 +429,7 @@ export interface CreditOverview {
   studios: StudioCreditSummary[];
 }
 
-const lifecycle = z.enum(["active", "depleted", "refund_pending", "refunding", "refunded"]);
+const lifecycle = z.enum(["active", "depleted", "refund_pending", "refunding", "refunded", "invalidated"]);
 const id = z.string();
 const nullableText = z.string().nullable();
 const cash = z.number().int().nonnegative().nullable();

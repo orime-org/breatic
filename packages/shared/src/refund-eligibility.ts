@@ -89,7 +89,7 @@ export function refundRefusal(
   if (lot.sourceKind !== "payment") {
     return "not_purchased";
   }
-  if (REFUND_LIFECYCLES.has(lot.lifecycle)) {
+  if (lot.lifecycle === "invalidated" || REFUND_LIFECYCLES.has(lot.lifecycle)) {
     return "already_asked";
   }
   if (lot.everRestored) {

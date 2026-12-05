@@ -54,7 +54,6 @@ vi.mock("@worker/handlers/prompt-rewrite.js", () => ({
   REWRITTEN_MODELS: new Set(["nano-banana-2"]),
   REWRITE_MODEL: "deepseek/deepseek-chat",
 }));
-vi.mock("@worker/handlers/understand-slots.js", () => ({ withUnderstandSlot: vi.fn() }));
 vi.mock("@worker/handlers/model-params.js", () => ({
   validateModelParams: (_m: string, model: string, params: Record<string, unknown>): [string, Record<string, unknown>] => [model, params],
   entryOf: (_m: string, model: string): unknown => ({ name: model, takes_prompt: true, params: { resolution: { fill: "panel" } } }),
@@ -64,14 +63,14 @@ import { runModelTask, type ModelTask } from "@worker/handlers/model-task.js";
 
 const MEDIA_KEY_ID = "11111111-1111-4111-8111-111111111111";
 const LLM_KEY_ID = "22222222-2222-4222-8222-222222222222";
-const MEDIA_KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "fal" ? "acct-fal" : undefined) };
+const MEDIA_KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "wavespeed" ? "acct-ws" : undefined) };
 const LLM_KEYS: KeySet = { owner: "account", keyOf: (u: string) => (u === "openrouter" ? "acct-or" : undefined) };
 
 const TASK = {
   taskId: "task-1",
   modality: "image",
   model: "seedream-5",
-  params: { prompt: "a fox", route: { mode: "upstream", upstream: "fal" } },
+  params: { prompt: "a fox", route: { mode: "upstream", upstream: "wavespeed" } },
   projectId: "p1",
   outputCount: 1,
   deadlineAt: Date.now() + 60_000,
@@ -84,7 +83,7 @@ const TASK = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "fal", passedOverCosts: [] });
+  h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "wavespeed", passedOverCosts: [] });
   h.resolveOwnerStudioId.mockResolvedValue("studio-1");
   h.rewrittenPrompt.mockResolvedValue({ prompt: "rewritten" });
   h.listSteps.mockResolvedValue([]);
@@ -97,13 +96,13 @@ beforeEach(() => {
 });
 
 describe("the keys a model run uses", () => {
-  it("reads the media and LLM keys by the row ids the task holds and hands them to the run", async () => {
+  it("reads the media and LLM keys by the row ids the task holds and hands the media keys to the run", async () => {
     await runModelTask(TASK);
 
     expect(h.keysById).toHaveBeenCalledWith(MEDIA_KEY_ID);
     expect(h.keysById).toHaveBeenCalledWith(LLM_KEY_ID);
     const [run] = h.runMedia.mock.calls[0] as [Record<string, unknown>];
-    expect(run).toMatchObject({ keys: MEDIA_KEYS, llmKeys: LLM_KEYS, cloneOwner: MEDIA_KEY_ID, route: { mode: "upstream", upstream: "fal" } });
+    expect(run).toMatchObject({ keys: MEDIA_KEYS, cloneOwner: MEDIA_KEY_ID, route: { mode: "upstream", upstream: "wavespeed" } });
   });
 
   it("runs on our keys, owning its clones as the deployment, when the task holds no key row", async () => {
@@ -111,16 +110,7 @@ describe("the keys a model run uses", () => {
 
     const [run] = h.runMedia.mock.calls[0] as [Record<string, unknown>];
     expect(run.keys).toBeUndefined();
-    expect(run.llmKeys).toBeUndefined();
     expect(run.cloneOwner).toBe("deployment");
-  });
-
-  it("runs the media on the account's key and the description on ours when only the media has a key row", async () => {
-    await runModelTask({ ...TASK, llmKeyId: null });
-
-    const [run] = h.runMedia.mock.calls[0] as [Record<string, unknown>];
-    expect(run.keys).toBe(MEDIA_KEYS);
-    expect(run.llmKeys).toBeUndefined();
   });
 
   it("rewrites Nano Banana 2's prompt on the task's LLM keys", async () => {
@@ -172,18 +162,20 @@ describe("the keys a model run uses", () => {
     expect(h.rewrittenPrompt.mock.calls[0]![4]).toBeUndefined();
   });
 
-  it("still runs when only the LLM key row is gone, and fails only when a step asks for that key", async () => {
+  it("still runs when only the LLM key row is gone, and fails only when the rewrite asks for that key", async () => {
     h.keysById.mockImplementation(async (id: string | null) => {
       if (id === MEDIA_KEY_ID) return { keys: MEDIA_KEYS };
       throw Object.assign(new Error("account key gone"), { kind: "account_key_missing", upstream: "openrouter" });
     });
 
-    await runModelTask(TASK);
+    await runModelTask({ ...TASK, model: "nano-banana-2", params: { prompt: "a cat", resolution: "1k" } });
 
-    const [run] = h.runMedia.mock.calls[0] as [{ keys: KeySet; llmKeys: KeySet }];
+    const [run] = h.runMedia.mock.calls[0] as [{ keys: KeySet; input: (rows: object) => Promise<unknown> }];
     expect(run.keys).toBe(MEDIA_KEYS);
-    expect(run.llmKeys.owner).toBe("account");
-    expect(() => run.llmKeys.keyOf("openrouter")).toThrow(expect.objectContaining({ kind: "account_key_missing" }));
+    await run.input({});
+    const llmKeys = (h.rewrittenPrompt.mock.calls[0]![4] as { keys: KeySet }).keys;
+    expect(llmKeys.owner).toBe("account");
+    expect(() => llmKeys.keyOf("openrouter")).toThrow(expect.objectContaining({ kind: "account_key_missing" }));
   });
 
   it("ends the run as account_key_missing, sending nothing, when a key row was replaced or deleted", async () => {

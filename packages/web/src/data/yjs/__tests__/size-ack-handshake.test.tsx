@@ -291,7 +291,7 @@ describe('23.3 the connection parameter', () => {
       requested: [{ id: 'c9' }] as never,
       queryClient: client,
       url: '/ws',
-      limits: { currentSpaceMaxChars: 100_000, spaceReadTimeoutMs: 2_000 },
+      limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 2_000 },
     });
     expect(server.sockets.length).toBeGreaterThanOrEqual(1);
     for (const socket of server.sockets) expect(new URL(socket.url).searchParams.get('size_ack')).toBe('1');

@@ -25,6 +25,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
   checkRateLimit: async () => ({ allowed: true }),
   getRedis: () => ({}),
+  registerAccountConsumer: async () => ({ isActive: (): boolean => true, release: async (): Promise<void> => undefined }),
 }));
 
 vi.mock("@server/middleware/auth.js", () => ({
@@ -40,8 +41,7 @@ vi.mock("@breatic/domain", async (importOriginal) => ({
   resolveKeys: h.resolveKeys,
 }));
 
-vi.mock("@server/modules", async () => ({
-  textToolRunService: await (await import("../../__tests__/helpers/mock-text-run.js")).textRunServiceMock(),
+vi.mock("@server/modules", () => ({
   textToolService: { executeTextTool: h.executeTextTool },
   projectService: { assertAccess: async () => undefined },
   precheckCredits: h.precheckCredits,
@@ -52,7 +52,7 @@ vi.mock("@server/modules/task/model-servable.js", () => ({ assertLlmServable: h.
 import { textToolsRoute } from "@server/routes/text-tools.js";
 
 const PID = "11111111-1111-4111-8111-111111111111";
-const BODY = JSON.stringify({ tool: "generate", instructions: "write a line", project_id: PID, space_id: PID });
+const BODY = JSON.stringify({ tool: "generate", instructions: "write a line", project_id: PID });
 
 /**
  * Send one run and read it to its end.

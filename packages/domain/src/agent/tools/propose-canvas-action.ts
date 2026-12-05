@@ -56,7 +56,7 @@ import {
   type ProposalPrice,
 } from "@breatic/shared";
 
-import { payerKeyWords, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { PAYER_KEY_WORDS, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
 import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
@@ -74,11 +74,11 @@ import {
 } from "@domain/agent/tools/template-consistency.js";
 import { settleStyle } from "@domain/agent/tools/proposal-style.js";
 import { expandAt, templatePlace, type TemplatePlace } from "@domain/agent/tools/template-expansion.js";
-import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
+import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, REQUEST_SPACE_CONTENT, SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { materialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
 import { estimateModelCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
 import type { KeyPurpose } from "@domain/provider/account-keys.service.js";
-import { resolveKeys, runDescribesInput, type ResolvedKeys } from "@domain/provider/provider-keys.js";
+import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import type { KeySet } from "@breatic/provider";
 import { sumEstimates, type CreditEstimate } from "@breatic/shared/pricing";
 
@@ -356,8 +356,7 @@ function judgeSent(sent: z.infer<typeof inputSchema>, materials: MaterialTable, 
  * @param sent - What the model sent.
  * @param materials - The registration behind each material address it names.
  * @param templates - The template registry the tags are read against.
- * @param keysFor - The keys and route the Studio's payer runs a model or the language model on (inner#1953); ours when
- *   not given.
+ * @param keysFor - The keys and route the Studio's payer runs a model on (inner#1953); ours when not given.
  * @returns The answer the card and the canvas read.
  * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
  */
@@ -369,8 +368,6 @@ export async function checkedAnswerFor(
 ): Promise<ProposalAnswer> {
   const judged = judgeSent(sent, materials, templates);
   const onPayerKey = new Set<string>();
-  // A run on the payer's key still pays credits for describing its inputs while the language model runs on ours.
-  const describedOnCredits = new Set<number>();
   if ("proposal" in judged) {
     for (const [index, node] of judged.proposal.nodes.entries()) {
       if (node.role !== "generate") continue;
@@ -378,35 +375,32 @@ export async function checkedAnswerFor(
       if (run === undefined) continue;
       const resolved = await keysFor({ kind: "media", model: run.model });
       if (resolved.keyId !== null) onPayerKey.add(run.model);
-      // What reaches the pool through an edge is sent as a param too (Kling O3's elements), so both checks read it.
+      // What reaches the pool through an edge is sent as a param too, so both checks read it.
       const sent = sentParams(judged.proposal, node, index, run.params);
-      if (resolved.keyId !== null && runDescribesInput(run.model, sent) && (await keysFor({ kind: "llm" })).keyId === null) describedOnCredits.add(index);
       const refusal = await inputRefusalFor(run.model, { params: sent, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
       if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
     }
   }
   const answer = answerFor(sent, materials, templates);
   if (!answer.placed) return answer;
-  const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey], ...(describedOnCredits.size === 0 ? {} : { describedOnCredits: [...describedOnCredits] }) };
+  const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey] };
   return { ...keyed, prices: await pricesOf(keyed) };
 }
 
 /**
- * What running each generate node of a placed proposal costs at the params it was sent with, by its index. A run on
- * the payer's own key is left out, unless describing its inputs takes credits; that run, and a run the catalog does
- * not price, comes with no estimate, so a total says at least.
+ * What running each generate node of a placed proposal costs at the params it was sent with and for the results it
+ * asks for, by its index. A run on the payer's own key is left out; a run the catalog does not price comes with no
+ * estimate, so a total says at least.
  * @param answer - The placed proposal.
  * @returns The estimates.
  */
 async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>): Promise<ProposalPrice[]> {
   const onPayerKey = new Set(answer.onPayerKey ?? []);
-  const describedOnCredits = new Set(answer.describedOnCredits ?? []);
   return Promise.all(
     answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []))
-      .filter(({ index, model }) => !onPayerKey.has(model) || describedOnCredits.has(index))
+      .filter(({ model }) => !onPayerKey.has(model))
       .map(async ({ node, index, model }): Promise<ProposalPrice> => {
-        if (onPayerKey.has(model)) return { index };
-        const estimate = await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node) });
+        const estimate = await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node), outputCount: node.outputCount });
         return estimate === undefined ? { index } : { index, estimate };
       }),
   );
@@ -590,16 +584,15 @@ export function answerFor(
 export async function renderProposalForModel(answer: ProposalAnswer): Promise<string> {
   if (!answer.placed) return `That proposal was refused, so nothing is on screen. ${answer.reason}`;
   const onPayerKey = new Set(answer.onPayerKey ?? []);
-  const describedOnCredits = new Set(answer.describedOnCredits ?? []);
   const generations = answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []));
   // The figures the card shows, when the answer carries them; an answer built without them is priced here the same way.
   const carried = answer.prices ?? (await pricesOf(answer));
   const lines = generations.map(({ node, index, model }) => {
-    if (onPayerKey.has(model)) return `- "${node.name}": ${payerKeyWords(describedOnCredits.has(index))}`;
+    if (onPayerKey.has(model)) return `- "${node.name}": ${PAYER_KEY_WORDS}`;
     const price = carried.find((one) => one.index === index)?.estimate;
     return `- "${node.name}": ${price === undefined ? "no price on this deployment" : renderPrice(price, "at its params")}`;
   });
-  // The total the card shows: a run whose cost is not in it, priced nowhere or describing on credits, makes it at least.
+  // The total the card shows: a run whose cost is not in it makes it at least.
   return ["The proposal is on screen as a card. The user decides whether to place it.", ...(lines.length === 0 ? [] : ["Running its generations costs:", ...lines]), ...totalLine(carried.map((one) => one.estimate))].join("\n");
 }
 
@@ -757,8 +750,8 @@ export function makeProposeCanvasAction(
     `a picture found on the web and saved with ${SAVE_IMAGE}, or a picture or clip already on the canvas ` +
     "(a take the user picked), by its address. Give its address as material, and " +
     "fill a generation's slot with it through fills, or wire it into the pool. " +
-    "Material they already have goes in a source node, and the canvas they have open " +
-    "is under \"The Space the user has open\" in the message; an empty node is for " +
+    "Material they already have goes in a source node; to see what is on the current canvas, or on the " +
+    `canvas the proposal goes to, read it with ${REQUEST_SPACE_CONTENT} first. An empty node is for ` +
     "material they will put in. Wire an edge where a node draws on another's " +
     "work or on what the user puts in an empty node; belonging is said by " +
     "the group, not edges. " +

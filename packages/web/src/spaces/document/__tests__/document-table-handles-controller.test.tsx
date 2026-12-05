@@ -22,6 +22,8 @@ import { moveRowTo } from '@web/spaces/document/document-drag-move';
 import { copyCommand, type Editor } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
+import { settingCardBlock } from '@web/spaces/document/document-setting-card';
+import { newSettingCards } from '@web/spaces/document/document-setting-model';
 
 const mounted: Editor[] = [];
 
@@ -32,19 +34,17 @@ afterEach(() => {
 });
 
 /**
- * A mounted editor holding a paragraph and a 2 × 2 table, with the controller.
+ * A mounted editor holding a paragraph and a table, with the controller.
+ * @param table - The table, a 2 × 2 layout table by default.
  * @returns The editor.
  */
-function open(): Editor {
+function open(table: Record<string, unknown> = tableBlock({ rows: [{ cells: ['a1', 'b1'] }, { cells: ['a2', 'b2'] }] })): Editor {
   const editor = buildDocumentEditor({ fragment: documentBodyFragment(new Y.Doc()) });
   const host = document.createElement('div');
   document.body.appendChild(host);
   editor.mount(host);
   mounted.push(editor);
-  editor.replaceBlocks(editor.document, [
-    { type: 'paragraph', content: 'lead' },
-    tableBlock({ rows: [{ cells: ['a1', 'b1'] }, { cells: ['a2', 'b2'] }] }),
-  ] as never);
+  editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'lead' }, table] as never);
   render(
     <BlockNoteContext.Provider value={{ editor, setContentEditableProps: () => undefined } as never}>
       <DocumentTableHandlesController editor={editor as never} />
@@ -189,5 +189,22 @@ describe('a table open full screen (#1427)', () => {
     expect(screen.getByTestId('doc-table-row-handle')).toBeTruthy();
     expect(screen.getByTestId('doc-table-col-handle')).toBeTruthy();
     expect(screen.queryByTestId('doc-block-table-handle')).toBeNull();
+  });
+});
+
+describe('a setting card (inner#2142 design 4.3)', () => {
+  it('shows its own strip over a field and no row or column handles', () => {
+    const [card] = newSettingCards([{ name: 'Lin Xia', scenes: '1', fields: { age: '17', gender: '', identity: '', look: '', outfit: '', personality: '' }, suggestions: [] }],
+      'character',
+      { name: 'Noir', text: 'ink' },
+      { spaceId: 'sp-1' },
+    );
+    const editor = open(settingCardBlock(card!));
+
+    pointAt(editor, '17');
+
+    expect(screen.getByTestId('doc-block-table-handle')).toBeTruthy();
+    expect(screen.queryByTestId('doc-table-row-handle')).toBeNull();
+    expect(screen.queryByTestId('doc-table-col-handle')).toBeNull();
   });
 });

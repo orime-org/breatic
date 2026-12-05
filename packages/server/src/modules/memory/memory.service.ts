@@ -11,10 +11,9 @@
  */
 
 import * as memoryRepo from "@server/modules/memory/memory.repo.js";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 import type { MemoryScopeKey } from "@server/modules/memory/memory.repo.js";
 import { db, getAgentConfig } from "@breatic/core";
-import { countCharacters, type MemoryEntry, type MemoryScope } from "@breatic/domain";
+import { conversationRepo, countCharacters, type MemoryEntry, type MemoryScope } from "@breatic/domain";
 import type { AgentMemoryEntity, MemoryContext } from "@breatic/shared";
 
 /**

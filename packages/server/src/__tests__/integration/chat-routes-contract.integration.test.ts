@@ -257,7 +257,7 @@ async function join(projectId: string, userId: string, role: "editor" | "viewer"
  * @returns Its id.
  */
 async function conversationOf(userId: string, projectId: string): Promise<string> {
-  const [row] = await sql<{ id: string }[]>`INSERT INTO conversations (user_id, title, project_id) VALUES (${userId}, 'c', ${projectId}) RETURNING id`;
+  const [row] = await sql<{ id: string }[]>`INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt) VALUES (${userId}, 'c', ${projectId}, 'general', '') RETURNING id`;
   return row!.id;
 }
 
@@ -615,8 +615,8 @@ describe("a run's place in the running list", () => {
     let watching = true;
     const watch = (async () => {
       while (watching) {
-        const res = await app.request(`/api/v1/chat/running?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
-        const ids = ((await res.json()) as { data: { conversation_ids: string[] } }).data.conversation_ids;
+        const res = await app.request(`/api/v1/chat/agent-status?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
+        const ids = ((await res.json()) as { data: { running_ids: string[] } }).data.running_ids;
         if (!ids.includes(who.conversationId) && (await r.exists(keysOf(who.conversationId).active)) === 1) gap = true;
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
@@ -658,14 +658,14 @@ describe("a run's place in the running list", () => {
     await until(async () => (await running(who)).length === 0);
   });
 
-  it("answers in the shape it always had while a run goes (RT-27)", async () => {
+  it("answers the running conversation in its group while a run goes (RT-27)", async () => {
     const who = await seedOwner(sql, app);
     const model = held();
     script.at = [{ hold: model.promise }];
     await send(app, who, { message: "first" });
     await until(() => script.count >= 1);
-    const res = await app.request(`/api/v1/chat/running?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
-    expect(await res.json()).toEqual({ data: { conversation_ids: [who.conversationId] } });
+    const res = await app.request(`/api/v1/chat/agent-status?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
+    expect(await res.json()).toEqual({ data: { running_ids: [who.conversationId], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] } });
     model.release();
     await untilIdle(who.conversationId);
   });

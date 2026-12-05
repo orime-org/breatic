@@ -60,7 +60,6 @@ vi.mock("@domain/model-catalog/model-catalog.js", () => ({
 vi.mock("@domain/provider/provider-keys.js", () => ({
   resolveKeys: h.resolveKeys,
   runCallsLlm: () => false,
-  runDescribesInput: () => false,
 }));
 vi.mock("@domain/credit/creditHold.service.js", () => ({
   reserveCredits: h.reserveCredits,
@@ -161,11 +160,18 @@ describe("admitting a generation request", () => {
 
   it("prices the run the request describes, its prompt stripped, on the weights when no route is asked", async () => {
     await admit();
-    expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", { params: request().params, prompt: "a slow pan" }, undefined);
+    // A request naming no count makes one result, and the estimate carries that count (inner#2037).
+    expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", { params: request().params, prompt: "a slow pan", outputCount: 1 }, undefined);
+  });
+
+  it("prices the results a request asks for and hands the count to the worker in the run's params (inner#2037)", async () => {
+    await admit({ output_count: 2 });
+    expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", expect.objectContaining({ outputCount: 2 }), undefined);
+    expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ params: { ...request().params, output_count: 2 } }), { attempts: 3 });
   });
 
   it("hands the worker the route the run was checked, priced and held on", async () => {
-    const route = { mode: "upstream" as const, upstream: "fal" };
+    const route = { mode: "upstream" as const, upstream: "openrouter" };
     await admit({ route });
     expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", expect.anything(), route);
     expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ params: { ...request().params, route }, targetNodeIds: [NODE], mode: "overwrite" }), { attempts: 3 });
