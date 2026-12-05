@@ -192,6 +192,16 @@
         "footer": "升級會員可以取得更多空間。",
         "footer_enterprise": "你的儲存額度由協議約定，聯絡我們調整。"
       },
+      "credit_arrival": {
+        "subject": "{credits} 點數已到帳",
+        "lead_trial": "註冊贈送的 <b>{credits}</b> 點數已到帳。",
+        "lead_compensation": "我們給你的帳號補償了 <b>{credits}</b> 點數。",
+        "lead_gift": "我們給你的帳號贈送了 <b>{credits}</b> 點數。",
+        "lead_enterprise": "企業購買的 <b>{credits}</b> 點數已到帳。",
+        "repaid": "其中 <b>{repaid}</b> 點數已抵扣欠款，可用 <b>{available}</b> 點數。",
+        "studio": "這些點數可以在 Studio <b>{studio}</b> 裡使用。",
+        "unassigned": "這些點數還沒有指定給 Studio。請在頭像選單 →「點數」→「指定」裡指定後再使用。"
+      },
       "password_reset": {
         "subject": "重設密碼",
         "lead": "你申請了重設密碼。",

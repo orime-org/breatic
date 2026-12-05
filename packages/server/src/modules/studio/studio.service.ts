@@ -29,8 +29,10 @@ import {
   creditLotService,
 } from "@breatic/domain";
 import { getTrialGrantCredits } from "@server/config/credits.js";
+import { sendCreditArrivalMail } from "@server/modules/credit/credit-arrival-mail.js";
 import {
   t,
+  serializeCreditMicro,
   SLUG_REGEX,
   RESERVED_STUDIO_SLUGS,
   STUDIO_SLUG_BOUNDS,
@@ -63,8 +65,9 @@ export async function createPersonalStudio(
   userId: string,
   slug: string,
 ): Promise<Studio> {
+  let created: { studio: Studio; trial: Awaited<ReturnType<typeof creditLotService.grantTrialCredits>> };
   try {
-    return await db.transaction(async (tx) => {
+    created = await db.transaction(async (tx) => {
       const studio = await studioRepo.createPersonalStudio(userId, slug, slug, tx);
       await studioMembersRepo.insertAdmin(studio.id, userId, tx);
       // In the same transaction, so a grant cannot commit alongside a studio
@@ -77,7 +80,7 @@ export async function createPersonalStudio(
       // that charges nobody has no `config/credits.yaml` to open, and reading
       // it anyway would fail registration over a figure about to be thrown
       // away.
-      await creditLotService.grantTrialCredits(
+      const trial = await creditLotService.grantTrialCredits(
         {
           userId,
           studioId: studio.id,
@@ -85,7 +88,7 @@ export async function createPersonalStudio(
         },
         tx,
       );
-      return studio;
+      return { studio, trial };
     });
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -93,6 +96,13 @@ export async function createPersonalStudio(
     }
     throw err;
   }
+  if (created.trial !== null) {
+    await sendCreditArrivalMail({
+      userId, source: "trial", credits: created.trial.purchasedCredits, repaidCredits: serializeCreditMicro(0n),
+      availableCredits: created.trial.purchasedCredits, studioName: created.studio.name,
+    });
+  }
+  return created.studio;
 }
 
 

@@ -192,6 +192,16 @@
         "footer": "Raise your membership to get more room.",
         "footer_enterprise": "Your storage is set by your agreement. Contact us to change it."
       },
+      "credit_arrival": {
+        "subject": "{credits} credits added to your account",
+        "lead_trial": "You received <b>{credits}</b> credits for signing up.",
+        "lead_compensation": "We added <b>{credits}</b> credits to your account as compensation.",
+        "lead_gift": "We added <b>{credits}</b> credits to your account as a gift.",
+        "lead_enterprise": "<b>{credits}</b> credits from your enterprise purchase have been added to your account.",
+        "repaid": " <b>{repaid}</b> of them paid off your outstanding balance, so <b>{available}</b> are available to use.",
+        "studio": " They can be used in the Studio <b>{studio}</b>.",
+        "unassigned": " They are not assigned to a Studio yet. Assign them under avatar menu → Credits → Assign before they can be spent."
+      },
       "password_reset": {
         "subject": "Reset your password",
         "lead": "You requested a password reset.",

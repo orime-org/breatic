@@ -192,6 +192,16 @@
         "footer": "升级会员可以获得更多空间。",
         "footer_enterprise": "你的存储额度由协议约定，联系我们调整。"
       },
+      "credit_arrival": {
+        "subject": "{credits} 积分已到账",
+        "lead_trial": "注册赠送的 <b>{credits}</b> 积分已到账。",
+        "lead_compensation": "我们给你的账号补偿了 <b>{credits}</b> 积分。",
+        "lead_gift": "我们给你的账号赠送了 <b>{credits}</b> 积分。",
+        "lead_enterprise": "企业购买的 <b>{credits}</b> 积分已到账。",
+        "repaid": "其中 <b>{repaid}</b> 积分已抵扣欠款，可用 <b>{available}</b> 积分。",
+        "studio": "这些积分可以在 Studio <b>{studio}</b> 里使用。",
+        "unassigned": "这些积分还没有指定给 Studio。请在头像菜单 →「积分」→「指定」里指定后再使用。"
+      },
       "password_reset": {
         "subject": "重置密码",
         "lead": "你申请了重置密码。",

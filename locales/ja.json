@@ -192,6 +192,16 @@
         "footer": "メンバーシップをアップグレードすると容量が増えます。",
         "footer_enterprise": "保存容量は契約で定められています。変更はお問い合わせください。"
       },
+      "credit_arrival": {
+        "subject": "{credits} クレジットが追加されました",
+        "lead_trial": "登録特典として <b>{credits}</b> クレジットが追加されました。",
+        "lead_compensation": "補償として <b>{credits}</b> クレジットをアカウントに追加しました。",
+        "lead_gift": "プレゼントとして <b>{credits}</b> クレジットをアカウントに追加しました。",
+        "lead_enterprise": "企業購入の <b>{credits}</b> クレジットがアカウントに追加されました。",
+        "repaid": "そのうち <b>{repaid}</b> クレジットは未払い残高に充てられ、<b>{available}</b> クレジットが使用できます。",
+        "studio": "これらのクレジットは Studio <b>{studio}</b> で使用できます。",
+        "unassigned": "これらのクレジットはまだ Studio に割り当てられていません。アバターメニュー →「クレジット」→「割り当て」で割り当ててから使用してください。"
+      },
       "password_reset": {
         "subject": "パスワードのリセット",
         "lead": "パスワードのリセットがリクエストされました。",
