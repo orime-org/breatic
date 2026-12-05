@@ -1619,9 +1619,9 @@ export function renderProductGuide(): string {
       "its steps is stacked in the step before the node it explains); any finished text in full under its " +
       "node's name; when every generating node uses the same model and you gave a model note, a line with " +
       "that model's name and the note; the list of what is left for the user; a template's steps in full " +
-      "under that text node's name; and two buttons, " +
-      `${quoted(t("chat.proposal.place"))} and ${quoted(t("chat.proposal.run"))}, beside a line such as ` +
-      `${quoted(t("chat.proposal.total", { credits: 42 }))}: what the generations Run starts cost together at the settings ` +
+      "under that text node's name; and a line such as " +
+      `${quoted(t("chat.proposal.total", { credits: 42 }))} followed by two buttons, ${quoted(t("chat.proposal.run"))} ` +
+      `then ${quoted(t("chat.proposal.place"))}. The line is what the generations Run starts cost together at the settings ` +
       "the proposal chose, said as at least or up to when the figure can move, and naming how many runs have no " +
       "price when some are left out of it. The card shows no run time; each " +
       "node's own estimate is in its generation panel.",

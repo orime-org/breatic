@@ -734,6 +734,16 @@ describe('the total next to Run', () => {
     expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.totalLeftOut', { credits: formatCredits(10, 'en-US'), count: 1 }));
   });
 
+  it('reads as one line: the total, then Run, then Place', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }] } as CanvasProposal;
+    renderCard(priced);
+    const total = screen.getByTestId('proposal-total');
+    const run = screen.getByTestId('proposal-run');
+    const place = screen.getByTestId('proposal-place');
+    expect(total.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(run.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('is left out when nothing was priced', () => {
     renderCard();
     expect(screen.queryByTestId('proposal-total')).toBeNull();

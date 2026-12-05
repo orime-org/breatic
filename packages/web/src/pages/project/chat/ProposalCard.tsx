@@ -353,8 +353,9 @@ export const ProposalCard = React.memo(function ProposalCard({
         <WrittenWords key={`guide-${String(i)}`} node={node} />
       ))}
       <ProposalActions lead={total === null ? null : <span data-testid='proposal-total' className='whitespace-nowrap text-xs text-muted-foreground'>{total}</span>}>
-        {withMenu('place', t('chat.proposal.place'))}
+        {/* Run follows the total it spends, so the line reads as one sentence. */}
         {withMenu('run', t('chat.proposal.run'))}
+        {withMenu('place', t('chat.proposal.place'))}
       </ProposalActions>
     </div>
   );
