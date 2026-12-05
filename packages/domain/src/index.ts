@@ -125,11 +125,10 @@ export {
   RowOpenFailed,
   failOpenedRows,
   openGenerationRows,
-  publishCountsKeepingFailures,
   settleUnqueuedRun,
   type OpenedTaskRow,
 } from "@domain/task/generation-rows.js";
-export { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
+export { tasksQueue } from "@domain/task/tasks-queue.js";
 export { creditsToHold, mediaRunKeys } from "@domain/provider/media-run-keys.js";
 export { inputRefusalError, unservableError } from "@domain/model-catalog/run-refusals.js";
 export {
@@ -137,7 +136,6 @@ export {
   accountStorageUsage,
   storageFullError,
   studioStorageFull,
-  type StorageFull,
   type StorageWritePurpose,
 } from "@domain/asset/storage-full.js";
 export { buildStorageQuotaExceededMail, storageFullLines } from "@domain/asset/storage-full-notice.js";
