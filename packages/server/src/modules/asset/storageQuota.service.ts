@@ -6,11 +6,9 @@
  * permission to write bytes, and is either allowed to continue or thrown out
  * of with a 507.
  *
- * It gates the two paths #89 covers — the upload handshake and canvas task
- * creation. Other paths that end in stored bytes (the mini-tool endpoints,
- * `POST /canvas/understand`) deliberately do not call it this round; the
- * contract is that whoever writes comes through here, not that everyone
- * already does.
+ * It gates the server's own writes: uploads, URL ingest, paste, save-to-storage, 3D generation and Motion executions.
+ * A canvas generation and a proposal card's run steps are judged in their admission in domain
+ * (`storageFullFor`), which hands the refusal back for its caller to tell the admin through `refusalLines`.
  *
  * ONE PRE-CHECK, BEFORE THE ACTION, AND NEVER AGAIN. Nothing is frozen and
  * nothing is reserved, so storage CAN end up over the ceiling — an accepted
@@ -27,12 +25,8 @@
  * IT DOES NOT LOOK AT HOW BIG THIS WRITE IS. More than zero bytes left means
  * go ahead; zero left means full, and is already refused (user 2026-08-19).
  *
- * IT COMPLETES THE REFUSAL ITSELF rather than reporting a verdict. A caller
- * either continues or is thrown out of — there is no third answer for it to
- * act on, and no way for it to learn that storage was short and then carry on.
- * That is what makes the notification honest: this module knows the refusal
- * actually happened, where a function that merely answered questions could
- * only guess.
+ * IT COMPLETES THE REFUSAL ITSELF for these writes: a caller either continues or is thrown out of, and the admin
+ * is told (`storageFullLines`) because the refusal certainly happened.
  */
 
 import { assetService, storageFullLines, studioStorageFull, storageFullError, type StorageWritePurpose } from "@breatic/domain";

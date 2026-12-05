@@ -4,9 +4,9 @@
 /**
  * Submitting a 3D generation from a 3D Space (inner#1691 design 4.2).
  *
- * Steps 1 to 5 are the Canvas generation's (`holdRun`): editor
- * access, this submission's checks ({@link checkSubmission}), and its
- * estimate ({@link estimateOf}) held under the new task's id. Then
+ * Steps 1 to 5 follow the server's `holdRun`: editor access, this
+ * submission's checks ({@link checkSubmission}), and its estimate
+ * ({@link estimateOf}) held under the new task's id. Then
  * the task, its Space-level row and the job, in that order, following
  * `startRowedRun`: a failure before the row exists releases the hold and is
  * the answer; a failure once the row exists settles the row `failed` with the
