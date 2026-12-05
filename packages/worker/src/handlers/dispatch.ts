@@ -678,7 +678,7 @@ async function runTaskBody(
       // A task billed after waiting on its cost wrote its rows with the part
       // known then (inner#1743); they carry the billed amount from here on.
       const waited = costWaitOf(existing.result);
-      if (waited !== null) await writeBilledHistoryCredits(taskId, existing.result, waited.pending, existing.billedCredits ?? 0);
+      if (waited !== null) await writeBilledHistoryCredits(taskId, existing.result, waited.pending, existing.billedCredits ?? 0, nodeIds);
     }
     // The 3D Space's row is settled from the stored output the same way.
     if (sceneRowId !== undefined) {
@@ -2224,7 +2224,7 @@ export async function billWaitingTask(
   }
   await write("charge", () => settleRunCharge({ taskId, userId, projectId: projectId ?? null, wasFirst: billed, creditsUsed: credits }));
   // The rows written while it waited carry the billed amount now.
-  if (runEnd.nodeIds.length > 0) await write("history_credits", () => writeBilledHistoryCredits(taskId, result, pending, credits));
+  if (runEnd.nodeIds.length > 0) await write("history_credits", () => writeBilledHistoryCredits(taskId, result, pending, credits, runEnd.nodeIds));
   await write("activity", () => recordDeliveredActivity(runEnd, taskType, delivery));
   logger.info({ taskId, taskType, credits, billed }, "task_billed_after_cost_wait");
   return billed;
@@ -2233,11 +2233,14 @@ export async function billWaitingTask(
 /**
  * Write what a task that waited on its cost was billed on its history rows: the billed total on a run of one result's
  * rows; on a run of several (inner#2037), the billed total split across the results' rows by each one's share, the
- * part known when it finished and what its own calls' lookups found, so the rows add up to the total.
+ * part known when it finished and what its own calls' lookups found, so the rows add up to the total; on a mini-tool
+ * run writing several nodes, the billed total split evenly across the nodes that got a result, as their rows were
+ * recorded (`recordGenerationForNodes`).
  * @param taskId - The task.
  * @param result - The task's stored result, carrying its cells when it made several.
  * @param pending - The costs and what their lookups found.
  * @param credits - What the task was billed.
+ * @param nodeIds - The nodes the run writes, in output order.
  * @throws {Error} When a row could not be written.
  */
 export async function writeBilledHistoryCredits(
@@ -2245,8 +2248,16 @@ export async function writeBilledHistoryCredits(
   result: unknown,
   pending: readonly WaitingCost[],
   credits: number,
+  nodeIds: readonly string[],
 ): Promise<void> {
   const cells = cellsOf(result);
+  if (cells === undefined && nodeIds.length > 1) {
+    const stored = typeof result === "object" && result !== null ? toUnifiedOutputs(result as Record<string, unknown>).outputs : [];
+    const delivered = nodeResultsFrom(nodeIds, stored, undefined, missingOf(result)).filter((node) => typeof node.content === "string");
+    const shares = nodeSharesOf(credits, delivered.length);
+    for (const [i, { nodeId }] of delivered.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, undefined, nodeId);
+    return;
+  }
   if (cells === undefined) {
     await nodeHistoryService.updateGenerationCredits(taskId, credits);
     return;
@@ -2254,6 +2265,17 @@ export async function writeBilledHistoryCredits(
   const done = cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, credits: cellBilledCredits(cell, pending) }] : []));
   const shares = splitChargedCredits(credits, done);
   for (const [i, cell] of done.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, cell.index);
+}
+
+/**
+ * Split what a mini-tool run writing several nodes was charged evenly across the nodes that got a result, so their
+ * history rows add up to it (`splitChargedCredits`, which gives the leftover cents to the earlier nodes).
+ * @param charged - What the run was charged.
+ * @param delivered - How many nodes got a result.
+ * @returns Each delivered node's credits, in node order.
+ */
+function nodeSharesOf(charged: number, delivered: number): number[] {
+  return splitChargedCredits(charged, Array.from({ length: delivered }, (_, index) => ({ index, credits: 0 })));
 }
 
 // ─── Activity feed emission ─────────────────────────────────────────
@@ -2442,6 +2464,12 @@ export async function recordGenerationForNodes(
     onNodeSettled?: (verdict: { landed: boolean } | null) => void;
   } = {},
 ): Promise<void> {
+  // A mini-tool run writing several nodes splits what it was charged across the nodes that got a result, so their
+  // rows add up to it rather than each carrying the whole charge.
+  const charged = ctx.metadata.credits;
+  const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
+  const nodeShares = outputs.length > 1 && charged !== undefined ? nodeSharesOf(charged, delivered.length) : [];
+  const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
   for (const o of outputs) {
     const content = typeof o.content === "string" ? o.content : null;
     // What the node is handed, and what the history row keeps so a restore
@@ -2472,7 +2500,7 @@ export async function recordGenerationForNodes(
     if (recorded.length > 0) {
       try {
         for (const [i, { index, result: each, credits }] of recorded.entries()) {
-          const share = shares?.[i] ?? (credits === undefined ? undefined : toChargeCredits(credits));
+          const share = shares?.[i] ?? nodeShare.get(o) ?? (credits === undefined ? undefined : toChargeCredits(credits));
           const entry = await nodeHistoryService.recordGenerationSuccess({
             projectId: ctx.projectId,
             nodeId: o.nodeId,

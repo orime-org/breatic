@@ -254,8 +254,10 @@ export async function createGenerationSuccessIfAbsent(data: {
  * @param taskId - The task.
  * @param credits - What it was billed, or, with `resultIndex`, what that one result was billed.
  * @param resultIndex - The one result's place in its run (inner#2037); every row of the task when absent.
+ * @param nodeId - The one node whose rows these are, on a mini-tool run writing several (inner#2082); every node's when
+ *   absent.
  */
-export async function updateGenerationCredits(taskId: string, credits: number, resultIndex?: number): Promise<void> {
+export async function updateGenerationCredits(taskId: string, credits: number, resultIndex?: number, nodeId?: string): Promise<void> {
   await db
     .update(nodeHistory)
     .set({ metadata: sql`(coalesce(${nodeHistory.metadata}, '{}'::jsonb) - 'billing') || jsonb_build_object('credits', ${credits}::numeric)` })
@@ -263,6 +265,7 @@ export async function updateGenerationCredits(taskId: string, credits: number, r
       and(
         eq(nodeHistory.taskId, taskId),
         ...(resultIndex === undefined ? [] : [eq(nodeHistory.resultIndex, resultIndex)]),
+        ...(nodeId === undefined ? [] : [eq(nodeHistory.nodeId, nodeId)]),
         eq(nodeHistory.entryType, "generation"),
         eq(nodeHistory.status, "success"),
         isNull(nodeHistory.deletedAt),

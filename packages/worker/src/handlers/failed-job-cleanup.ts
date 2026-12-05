@@ -311,7 +311,7 @@ export async function cleanupFailedJobNodes(
     const waited = costWaitOf(task.result);
     if (waited !== null) {
       try {
-        await writeBilledHistoryCredits(job.data.taskId, task.result, waited.pending, task.billedCredits ?? 0);
+        await writeBilledHistoryCredits(job.data.taskId, task.result, waited.pending, task.billedCredits ?? 0, nodeIds);
       } catch (err) {
         logger.error({ err, taskId: job.data.taskId }, "crash_net_billed_credits_write_failed");
       }
