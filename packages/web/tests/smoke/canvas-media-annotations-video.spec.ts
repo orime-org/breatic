@@ -244,3 +244,74 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await deleteSpace(page, c.spaceId);
   }
 });
+
+// Design 4.1.1: annotations opened on a video at once after its upload, before its presentation is ready, then again
+// once it binds. Each time play, pause and a select reach one player: only the dialog's video plays, and the playhead
+// lands on the note selected.
+test('before and after its presentation binds, a fresh video plays only in the dialog and goes to the note selected @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  // The presentation is prepared by the ingest Worker after the upload, which the case waits for (up to 5 minutes).
+  test.setTimeout(8 * 60_000);
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const dir = mkdtempSync(join(tmpdir(), 'media-annotations-fresh-'));
+  ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-an',
+    '-metadata', `comment=media-annotations fresh ${String(Date.now())}`, join(dir, 'fresh.mp4'));
+  const c = await openCanvas(page, 'media-annotations-fresh', dir);
+  try {
+    await upload(c, 'fresh.mp4');
+    await nodeOf(c, 'fresh.mp4').click({ button: 'right' });
+    await page.getByTestId('node-menu-annotate').click();
+    const dialog = page.getByTestId('media-annotation-dialog');
+    const pinTool = page.getByTestId('media-annotation-tool-pin');
+    const play = page.getByTestId('media-annotation-play');
+    // The picture is not bound yet: the pin tool waits for it.
+    await expect(pinTool).toHaveAttribute('aria-disabled', 'true');
+
+    /**
+     * Where each playing video on the page sits: true for one inside the dialog.
+     * @returns One entry per playing video.
+     */
+    const playing = (): Promise<boolean[]> => page.evaluate(() => [...document.querySelectorAll('video')]
+      .filter((video) => !video.paused)
+      .map((video) => video.closest('[data-testid=media-annotation-dialog]') !== null));
+    /**
+     * The dialog's video time.
+     * @returns Seconds.
+     */
+    const dialogTime = (): Promise<number> => dialog.locator('video').first().evaluate((el: HTMLVideoElement) => el.currentTime);
+    /**
+     * Plays, then pauses, from the dialog's transport, with only the dialog's video ever playing.
+     */
+    const playThenPause = async (): Promise<void> => {
+      await play.click();
+      await expect.poll(playing).toEqual([true]);
+      // A file just uploaded may take a while to arrive from storage before it moves.
+      await expect.poll(dialogTime, { timeout: 30_000 }).toBeGreaterThan(0.3);
+      await play.click();
+      await expect.poll(playing).toEqual([]);
+    };
+
+    // Before the presentation binds: play and pause, a time point taken where the playhead stopped, then a select.
+    await playThenPause();
+    await dialog.locator('header').click();
+    await page.keyboard.press('i');
+    await page.getByTestId('doc-comment-media-annotation-input').fill('fresh note');
+    await page.getByTestId('doc-comment-media-annotation-save').click();
+    const note = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'fresh note' });
+    await expect(note).toBeVisible();
+    const [, m, s] = /(\d):(\d\d\.\d\d)/.exec((await note.textContent()) ?? '')!;
+    const noteAt = Number(m) * 60 + Number(s);
+    await playThenPause();
+    await note.click();
+    await expect.poll(async () => Math.abs(await dialogTime() - noteAt)).toBeLessThan(0.05);
+    await expect(pinTool).toHaveAttribute('aria-disabled', 'true');
+
+    // Once it binds, the same three reach the presented picture.
+    await expect(pinTool).not.toHaveAttribute('aria-disabled', 'true', { timeout: 5 * 60_000 });
+    await playThenPause();
+    await note.click();
+    await expect.poll(async () => Math.abs(await dialogTime() - noteAt)).toBeLessThan(0.05);
+    expect(await playing()).toEqual([]);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
