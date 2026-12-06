@@ -297,4 +297,25 @@ describe('ShareDialog — Studio member list', () => {
     expect(fireEvent.keyDown(box, { key: 'Home' })).toBe(true);
     expect(fireEvent.keyDown(box, { key: 'End' })).toBe(true);
   });
+
+  it('keeps the caret in the box after a row is clicked, so typing goes on', async () => {
+    const user = userEvent.setup();
+    setup();
+    const box = screen.getByTestId('share-invite-input');
+    await user.click(box);
+    await user.click(await screen.findByTestId('share-candidate-u-zhou'));
+    expect(row('u-zhou')).toHaveAttribute('data-picked', 'true');
+    expect(document.activeElement).toBe(box);
+    await user.keyboard('maya');
+    expect(box).toHaveValue('maya');
+  });
+
+  it('says nothing matched while picked people stay listed', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByTestId('share-candidate-u-zhou'));
+    await user.type(screen.getByTestId('share-invite-input'), 'nobody-here');
+    expect(row('u-zhou')).toBeInTheDocument();
+    expect(await screen.findByTestId('share-candidates-no-match')).toBeInTheDocument();
+  });
 });
