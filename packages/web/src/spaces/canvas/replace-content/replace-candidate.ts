@@ -24,15 +24,15 @@ function heldBy(node: ReplacePickNode, words: ReadonlyMap<string, string>): stri
 
 /**
  * Whether a Replace pick may take its content from a node (inner#2329, design
- * 7.1): another node of the target's type, one whose old content its history
- * can bring back, holding content the target does not hold.
+ * 7.1): a node of the target's type, one whose old content its history can
+ * bring back, holding content the target does not hold (so never the target).
  * @param node - The node under the pointer.
  * @param target - The node whose content is replaced.
  * @param words - Text bodies' words, by node id.
  * @returns True when the node can be picked.
  */
 export function replaceCandidate(node: ReplacePickNode, target: ReplacePickNode, words: ReadonlyMap<string, string>): boolean {
-  if (node.id === target.id || node.type !== target.type || !HISTORY_MODALITIES.has(node.type ?? '')) return false;
+  if (node.type !== target.type || !HISTORY_MODALITIES.has(node.type ?? '')) return false;
   const held = heldBy(node, words);
   return held !== '' && held !== heldBy(target, words);
 }

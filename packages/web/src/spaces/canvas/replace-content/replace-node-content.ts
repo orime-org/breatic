@@ -89,7 +89,7 @@ export async function replaceNodeContent(input: ReplaceNodeContentInput): Promis
     toast.error(t('canvas.replaceContent.failed'));
     return;
   }
-  if (!nodes.has(targetId) || readOnly()) return;
+  if (readOnly()) return;
   const block = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, targetId) });
   if (block !== null) {
     warnNodeGate(t(block.toastKey));
