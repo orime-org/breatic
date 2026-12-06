@@ -13,8 +13,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type * as ChatApiModule from '@web/data/api/chat';
 
 const toastSpy = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() }));
@@ -480,97 +478,17 @@ describe('the role tag in the header (inner#2250)', () => {
     _resetForTests();
   });
 
-  /**
-   * One role template as the English catalog holds it.
-   * @param key - The template.
-   * @returns Its text.
-   */
-  function englishTemplate(key: string): string {
-    const file = resolve(import.meta.dirname, '../../../../../../../locales/agent-roles/en.json');
-    const catalog = JSON.parse(readFileSync(file, 'utf-8')) as { chat: { agent: { roleTemplate: Record<string, string> } } };
-    return catalog.chat.agent.roleTemplate[key]!;
-  }
-
-  /**
-   * Open the role editor from the header's tag.
-   * @param user - The user-event session.
-   * @returns The editor.
-   */
-  async function openRoleEditor(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  it('names the role and nothing more: the role is edited from the Agent\'s rail menu (inner#2322)', async () => {
+    const user = userEvent.setup();
+    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'character', prompt: 'You play Ann.' } } as never]);
+    renderColumn();
     const header = await screen.findByTestId('agent-col-header');
     const tag = await within(header).findByTestId('role-tag');
-    expect(tag.tagName).toBe('BUTTON');
+
     await user.click(tag);
-    return screen.findByTestId('agent-role-dialog');
-  }
 
-  it('opens the role editor on the Agent\'s own copy, with its template picked', async () => {
-    const user = userEvent.setup();
-    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it like a silent film.' } } as never]);
-    renderColumn();
-
-    const editor = await openRoleEditor(user);
-
-    expect(within(editor).getByTestId('role-director')).toHaveAttribute('aria-checked', 'true');
-    expect(within(editor).getByTestId('role-prompt')).toHaveValue('Direct it like a silent film.');
-    expect(within(editor).getAllByRole('radio')).toHaveLength(6);
-  });
-
-  it('saves the edited copy of this Agent and closes', async () => {
-    const user = userEvent.setup();
-    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it.' } } as never]);
-    vi.mocked(chatApi.updateConversation).mockResolvedValue(
-      agentRow({ id: 'c-1', title: 'Ann', role: { template: 'director', prompt: 'Direct it. Keep it short.' } }) as never,
-    );
-    renderColumn();
-    const editor = await openRoleEditor(user);
-
-    await user.type(within(editor).getByTestId('role-prompt'), ' Keep it short.');
-    await user.click(within(editor).getByTestId('role-save'));
-
-    await waitFor(() => {
-      expect(chatApi.updateConversation).toHaveBeenCalledWith('c-1', PROJECT, { role: { template: 'director', prompt: 'Direct it. Keep it short.' } });
-    });
-    await waitFor(() => {
-      expect(screen.queryByTestId('agent-role-dialog')).toBeNull();
-    });
-  });
-
-  it('keeps the editor open with the draft, and says so in a toast, when the save fails', async () => {
-    const user = userEvent.setup();
-    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'general', prompt: 'Be brief.' } } as never]);
-    vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('offline'));
-    renderColumn();
-    const editor = await openRoleEditor(user);
-
-    await user.clear(within(editor).getByTestId('role-prompt'));
-    await user.type(within(editor).getByTestId('role-prompt'), 'Be very brief.');
-    await user.click(within(editor).getByTestId('role-save'));
-
-    await waitFor(() => {
-      expect(toastSpy.error).toHaveBeenCalled();
-    });
-    expect(screen.getByTestId('agent-role-dialog')).toBeInTheDocument();
-    expect(within(screen.getByTestId('agent-role-dialog')).getByTestId('role-prompt')).toHaveValue('Be very brief.');
-  });
-
-  it('switches the copy to another template in the editor and saves both together', async () => {
-    const user = userEvent.setup();
-    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'general', prompt: 'Be brief.' } } as never]);
-    vi.mocked(chatApi.updateConversation).mockResolvedValue(
-      agentRow({ id: 'c-1', title: 'Ann', role: { template: 'screenwriter', prompt: englishTemplate('screenwriter') } }) as never,
-    );
-    renderColumn();
-    const editor = await openRoleEditor(user);
-
-    await user.click(within(editor).getByTestId('role-screenwriter'));
-    await waitFor(() => {
-      expect(within(editor).getByTestId('role-prompt')).toHaveValue(englishTemplate('screenwriter'));
-    });
-    await user.click(within(editor).getByTestId('role-save'));
-
-    await waitFor(() => {
-      expect(chatApi.updateConversation).toHaveBeenCalledWith('c-1', PROJECT, { role: { template: 'screenwriter', prompt: englishTemplate('screenwriter') } });
-    });
+    expect(tag.tagName).toBe('SPAN');
+    expect(tag).toHaveTextContent(t('chat.agent.role.character'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

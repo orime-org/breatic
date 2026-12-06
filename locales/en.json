@@ -652,12 +652,9 @@
         "character": "A character in your work: look, shots, performance"
       },
       "roleEditor": {
-        "title": "Role",
-        "description": "Changes only this Agent's own copy, from its next answer.",
         "content": "Role content",
         "restore": "Restore template",
-        "loadFailed": "Role templates didn't load. Refresh the page and try again.",
-        "open": "Edit role"
+        "loadFailed": "Role templates didn't load. Refresh the page and try again."
       },
       "status": {
         "running": "Working",

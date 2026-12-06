@@ -518,17 +518,8 @@ export function renderProductGuide(): string {
       `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
       "goes once the user opens that Agent. At the top of the chat, left to right: the Agent's small avatar; its " +
       "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
-      `from (hovering it shows ${quoted(t("chat.agent.roleEditor.open"))}); and a scroll icon (hovering it shows ` +
-      `${quoted(t("chat.instructions.open"))}), which opens the Project instructions.`,
-    `Clicking the role tag opens ${quoted(t("chat.agent.roleEditor.title"))}: the six templates, two to a row, the one ` +
-      "the role came from picked, and below them this Agent's own copy of the role, which can be changed freely, " +
-      `with the same ${quoted(t("chat.agent.roleEditor.restore"))} and counter as the new-Agent dialog. ` +
-      `${quoted(t("chat.agent.dialog.save"))} keeps the text for this Agent alone, from its next answer on; the ` +
-      `templates and other Agents stay as they are, and ${quoted(t("common.cancel"))} leaves it unchanged. An ` +
-      "emptied text leaves the Agent with no role of its own. A copy made in another interface language stays " +
-      `in that language, and ${quoted(t("chat.agent.roleEditor.restore"))} then replaces it with the template in ` +
-      "the current one. When the role cannot be saved, a short message says so and the dialog stays open with " +
-      "the text as it was typed.",
+      `from; and a scroll icon (hovering it shows ${quoted(t("chat.instructions.open"))}), which opens the Project ` +
+      "instructions.",
     "Drag an avatar up or down to change the order, which is kept the same on every device; when the order " +
       "cannot be saved it goes back, and a short message at the top of the screen says " +
       `${quoted(t("chat.agent.moveFailed"))}`,
@@ -536,7 +527,12 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.agent.menu.edit"))}, ${quoted(t("chat.agent.menu.avatar"))} and ` +
       `${quoted(t("chat.agent.menu.delete"))}. ${quoted(t("chat.agent.menu.edit"))} opens the same dialog as the plus sign, ` +
       `titled ${quoted(t("chat.agent.edit"))}, filled with this Agent's name, avatar and role and saved with ` +
-      `${quoted(t("chat.agent.dialog.save"))}. Changing the avatar, here ` +
+      `${quoted(t("chat.agent.dialog.save"))}; this is where an Agent's role is changed. The role box holds this ` +
+      "Agent's own copy of the role, kept for this Agent alone from its next answer on; the templates and other " +
+      "Agents stay as they are. An emptied text leaves the Agent with no role of its own. A copy made in another " +
+      `interface language stays in that language, and ${quoted(t("chat.agent.roleEditor.restore"))} then replaces ` +
+      "it with the template in the current one. When the Agent cannot be saved, a short message says so and the " +
+      "dialog stays open with what was typed. Changing the avatar, here " +
       `or in the dialog, offers ${quoted(t("chat.agent.avatar.pickEmoji"))} over a grid of emoji, ` +
       `${quoted(t("chat.agent.avatar.random"))}, ${quoted(t("chat.agent.avatar.reset"))} and ` +
       `${quoted(t("chat.agent.avatar.upload"))}, which opens ${quoted(t("studio.container.settings.avatarCropTitle"))}: ` +

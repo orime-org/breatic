@@ -100,7 +100,6 @@ export function AgentColumn({ projectId, activeSpace, spaces }: AgentColumnProps
         <div className='flex min-w-0 flex-1 flex-col'>
           <AgentColHeader
             projectId={projectId}
-            conversationId={currentId}
             conversationName={currentTitle ?? ''}
             profile={currentProfile}
             // The stand-in says "this one has no name", and that is something

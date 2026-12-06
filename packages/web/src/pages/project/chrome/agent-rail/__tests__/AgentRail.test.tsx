@@ -975,6 +975,24 @@ describe('the Agent menu', () => {
     });
   });
 
+  it('keeps the edit dialog open with what was typed when the save fails', async () => {
+    const user = userEvent.setup();
+    opensWith(FIVE, 'c-1');
+    vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('network'));
+    await openRail();
+    await openMenu(user, 'c-2');
+    await user.click(screen.getByTestId('rail-menu-edit'));
+
+    await user.type(within(dialog()).getByTestId('role-prompt'), ' Keep it short.');
+    await user.click(within(dialog()).getByTestId('dialog-submit'));
+
+    await waitFor(() => {
+      expect(chatApi.updateConversation).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByTestId('agent-dialog')).toBeInTheDocument();
+    expect(within(dialog()).getByTestId('role-prompt')).toHaveValue('Lead with the page, in noir dialogue. Keep it short.');
+  });
+
   it('offers "restore template" on an Agent whose copy is in another language, and puts the interface language\'s template back', async () => {
     setLocale('zh-CN');
     const user = userEvent.setup();

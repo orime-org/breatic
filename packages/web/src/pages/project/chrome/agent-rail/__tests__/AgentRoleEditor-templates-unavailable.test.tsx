@@ -31,7 +31,6 @@ vi.mock('@locales/agent-roles/ja.json', () => new Promise(() => undefined));
 import { setLocale, t } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { AgentDialog } from '@web/pages/project/chrome/agent-rail/AgentDialog';
-import { AgentRoleDialog } from '@web/pages/project/chrome/agent-rail/AgentRoleDialog';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 
 const PROJECT = 'p-1';
@@ -85,25 +84,6 @@ describe('when the templates could not be loaded', () => {
     });
     expect(startNew.mock.calls[0]![1]).not.toHaveProperty('role');
     expect(toastSpy.error).not.toHaveBeenCalled();
-  });
-
-  it('does not save a template whose text the page does not have in the role dialog, and says so with the dialog still open', async () => {
-    const user = userEvent.setup();
-    const updateProfile = vi.spyOn(conversationRuntime, 'updateProfile').mockResolvedValue(undefined);
-    const onClose = vi.fn();
-    render(<AgentRoleDialog projectId={PROJECT} conversationId='c-1' role={OWN_ROLE} onClose={onClose} />);
-    // The Agent's own copy is there whatever happened to the templates.
-    expect(screen.getByTestId('role-prompt')).toHaveValue(OWN_ROLE.prompt);
-
-    await user.click(screen.getByTestId('role-director'));
-    expect(await screen.findByTestId('role-load-failed')).toBeInTheDocument();
-    await user.click(screen.getByTestId('role-save'));
-
-    await waitFor(() => {
-      expect(toastSpy.error).toHaveBeenCalledWith(t('chat.agent.roleEditor.loadFailed'));
-    });
-    expect(updateProfile).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('does not save a template whose text the page does not have in the edit dialog, and says so with the dialog still open', async () => {

@@ -1282,7 +1282,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.agent.more": { excluded: REASONS.SCREEN_READER, look: /the three dots that show at its corner on hover/ },
   "chat.agent.roleDesc.art_director": { described: /each card with a line on what that role is good at/ },
   "chat.agent.roleDesc.character": { described: /each card with a line on what that role is good at/ },
-  "chat.agent.roleEditor.description": { described: /keeps the text for this Agent alone, from its next answer on/ },
   "chat.agent.roleEditor.loadFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "chat.agent.roleDesc.director": { described: /each card with a line on what that role is good at/ },
   "chat.agent.roleDesc.general": { described: /each card with a line on what that role is good at/ },
