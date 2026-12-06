@@ -461,6 +461,18 @@ describe('every param a model tool shows is named in every locale', () => {
   });
 });
 
+// inner#2082: a target language among dozens is a searchable list, each named in the user's own language.
+describe('controlsForKeys with a languages display', () => {
+  it('lists the values with the language tag each is named by', () => {
+    const dub = model({
+      language: { description: '', values: ['zh', 'pt-BR'], value_locales: ['zh', 'pt-BR'], default: 'en', fill: 'tool' },
+    });
+    expect(controlsForKeys(dub, ['language'], { language: 'languages' })).toEqual([
+      { kind: 'languages', name: 'language', options: [{ value: 'zh', label: 'Zh', tag: 'zh' }, { value: 'pt-BR', label: 'Pt-BR', tag: 'pt-BR' }] },
+    ]);
+  });
+});
+
 // inner#1305: a strength the model takes from 0 to 1 reads as a percentage.
 describe('controlsForKeys with a percent display', () => {
   it('carries the display onto the range and names no steps', () => {

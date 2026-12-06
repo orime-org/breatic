@@ -113,7 +113,7 @@ test('a model without a camera has no camera row', async ({ page }) => {
   await seedNode(nodeId, 'image', undefined, -350);
   await openGenerate(nodeId, 'generate-execute');
   await page.getByTestId('generate-model-trigger').click();
-  await page.getByTestId('generate-model-option-gpt-image-2.5-sunburst-text-to-image').click();
+  await page.getByTestId('generate-model-option-gpt-image-2.6-sunburst-text-to-image').click();
   await page.getByTestId('generate-ratio-trigger').click();
   await expect(page.getByTestId('generate-ratio-option-1:1')).toBeVisible();
   await expect(page.getByTestId('generate-camera-row')).toHaveCount(0);

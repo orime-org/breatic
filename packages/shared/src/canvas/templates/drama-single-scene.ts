@@ -9,7 +9,7 @@ export const DRAMA_SINGLE_SCENE: GenerationTemplate = {
   anchor: "result",
   nodes: [
     { key: "result", role: "generate", type: "video", mode: "ref", model: "seedance-2.5-text-to-video", params: { aspect_ratio: "16:9", duration: 15, generate_audio: true } },
-    { key: "scene", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.5-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
+    { key: "scene", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.6-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
   ],
   edges: [{ from: "scene", to: "result", into: "pool" }],
   inputs: [

@@ -8,7 +8,7 @@ export const PHOTO_PAPER_DIORAMA: GenerationTemplate = {
   id: "photo-paper-diorama",
   anchor: "result",
   nodes: [
-    { key: "result", role: "generate", type: "image", mode: "i2i", model: "gpt-image-2.5-sunburst-edit", params: { aspect_ratio: "3:4" } },
+    { key: "result", role: "generate", type: "image", mode: "i2i", model: "gpt-image-2.6-sunburst-edit", params: { aspect_ratio: "3:4" } },
   ],
   edges: [],
   inputs: [

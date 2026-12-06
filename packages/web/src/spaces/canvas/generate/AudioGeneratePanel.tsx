@@ -6,7 +6,7 @@ import { ArrowUp, X } from 'lucide-react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
-import type { GenerationTemplate, ModelEntry, OutputCount, Voice } from '@breatic/shared';
+import type { GenerationTemplate, ModelEntry, OutputCount, ReferenceKind, Voice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -30,7 +30,6 @@ import { ModeToggle, type ModeOption } from '@web/spaces/canvas/generate/ModeTog
 import { PromptGroup, type PromptGroupItem } from '@web/spaces/canvas/generate/PromptGroup';
 import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
 import type { VoiceListState } from '@web/spaces/canvas/generate/voice-list-state';
-import { NO_REFERENCE_KINDS } from '@web/spaces/canvas/generate/reference-urls';
 import { TemplateMenu } from '@web/spaces/canvas/generate/TemplateMenu';
 import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
 import { GENERATE_PANEL_WIDTH_STYLE } from '@web/spaces/canvas/generate/panel-width';
@@ -129,6 +128,8 @@ interface AudioGeneratePanelProps {
   onSelectModel: (modelId: string) => void;
   /** The node's derived reference rows (from `deriveReferences`). */
   references: ReferenceRailItem[];
+  /** The kinds of media row the active model's pool takes (inner#2082); the rest are dimmed and refused. */
+  referenceKinds: readonly ReferenceKind[];
   /** Whether the reference pick is running — highlights the tool. */
   referencePicking?: boolean;
   /** Everything the node holds for the active model, the voice id included. */
@@ -198,6 +199,7 @@ interface AudioGeneratePanelProps {
  * @param root0.promptFragment - The prompt's words.
  * @param root0.lyricsFragment - The lyrics' words.
  * @param root0.references - The derived reference rows.
+ * @param root0.referenceKinds - The kinds of media row the model's pool takes.
  * @param root0.referencePicking - Whether the reference pick is running.
  * @param root0.slots - The slots the active mode collects.
  * @param root0.slotUrls - What is picked, by slot.
@@ -248,6 +250,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
   promptFragment,
   lyricsFragment,
   references,
+  referenceKinds,
   referencePicking = false,
   slots,
   slotUrls,
@@ -379,6 +382,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
       <div className='flex items-start justify-between'>
         <AudioGenerateToolbar
           onReference={onAddReference}
+          referenceKinds={referenceKinds}
           referenceActive={referencePicking}
           slots={slots}
           slotUrls={slotUrls}
@@ -404,12 +408,11 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
         references={references}
         onRemove={onRemoveReference}
         onInsert={onInsertReference}
-        // No audio model declares a reference pool, so the rail turns away
-        // every media row here and a text row is the only one that lands —
-        // and a text row is prompt material, outside the
-        // `referenceKinds` question entirely. What it answers to is the
-        // model's own `takes_prompt`, resolved once by the view model.
-        referenceKinds={NO_REFERENCE_KINDS}
+        // The model's pool decides which media rows land (inner#2082); a
+        // model declaring none turns every media row away. A text row is
+        // prompt material, outside the `referenceKinds` question entirely:
+        // it answers to the model's own `takes_prompt`.
+        referenceKinds={referenceKinds}
         modelTakesPrompt={modelTakesPrompt}
       />
 

@@ -24,7 +24,7 @@ type Kind = 'image' | 'video' | 'audio';
 
 /** The cheapest model of each panel's default mode (config/provider/media/*.yaml) and its lowest settings. */
 const CHEAPEST: Record<Kind, { model: string; execute: string; credit: string }> = {
-  image: { model: 'gpt-image-2.5-sunburst-text-to-image', execute: 'generate-execute', credit: 'generate-credit' },
+  image: { model: 'gpt-image-2.6-sunburst-text-to-image', execute: 'generate-execute', credit: 'generate-credit' },
   video: { model: 'gemini-omni-1.1-flash-text-to-video', execute: 'generate-video-execute', credit: 'generate-video-credit' },
   // The sound-effect mode's cheapest at its shortest length: one second, billed as three.
   audio: { model: 'sonilo-sfx-v1', execute: 'generate-audio-execute', credit: 'generate-audio-rate' },

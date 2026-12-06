@@ -103,5 +103,7 @@ export function failureSentence(
     upstream: held.upstream === undefined ? 'none' : (keys?.upstreamNames[held.upstream] ?? held.upstream),
     whose: whoseKey(keys, held.keyOwner),
     keyReason: held.keyReason ?? 'other',
+    // The kind of track a separation answered without (inner#2082). Always a value: ICU throws on a select with none.
+    track: held.track ?? 'other',
   });
 }

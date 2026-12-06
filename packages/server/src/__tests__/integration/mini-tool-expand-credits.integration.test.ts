@@ -159,7 +159,7 @@ const BATCH_FOUR: Record<string, { model: string; body: Record<string, unknown> 
     model: "nano-banana-2-relight",
     body: { params: { light_color: "custom", light_color_hex: "#8fc0ff", light_intensity: "high", resolution: "2k" }, prompt: "", slots: {} },
   },
-  "image.restyle": { model: "gpt-image-2.5-sunburst-edit", body: { params: { resolution: "2k" }, prompt: "", slots: { style: STYLE(1) } } },
+  "image.restyle": { model: "gpt-image-2.6-sunburst-edit", body: { params: { resolution: "2k" }, prompt: "", slots: { style: STYLE(1) } } },
   "image.quickEdit": { model: "nano-banana-2-quick-edit", body: { params: { resolution: "2k" }, prompt: "make it night", slots: {} } },
 };
 

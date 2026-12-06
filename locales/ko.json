@@ -235,7 +235,7 @@
       "unavailable": "이 도구는 지금 사용할 수 없습니다.",
       "invalidParam": "\"{name}\" 값은 이 도구에서 지원하지 않습니다.",
       "foreignSource": "이 파일은 처리할 수 없습니다.",
-      "sourceTooLong": "이 도구는 {minutes}분 이내의 오디오만 처리합니다.",
+      "sourceTooLong": "이 도구는 {minutes}분 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
       "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
       "clipsTooLarge": "이 클립들은 합친 크기가 너무 커서 이어 붙일 수 없습니다.",
       "joinClipCount": "이어 붙이기는 클립 2~{max}개까지 할 수 있습니다.",
@@ -746,6 +746,8 @@
       "reference": "참조",
       "referenceTip": "Canvas에서 이미지를 참조로 선택",
       "referenceTipAudio": "Canvas에서 텍스트를 참조로 선택",
+      "referenceTipAudioMedia": "Canvas에서 텍스트, 이미지 또는 오디오를 참조로 선택",
+      "referenceTipAudioSound": "Canvas에서 텍스트 또는 오디오를 참조로 선택",
       "emptyImageReference": "아직 생성 또는 업로드되지 않음",
       "emptyTextReference": "내용 없음",
       "refuseInsertModeOff": "이 모드는 참조 소재를 사용하지 않습니다",
@@ -964,13 +966,20 @@
         "texture_seed": "텍스처 시드",
         "texture_alignment": "텍스처 정렬",
         "orientation": "방향",
-        "enable_image_autofix": "이미지 자동 보정"
+        "enable_image_autofix": "이미지 자동 보정",
+        "complexity": "구도 계획",
+        "background_mode": "배경",
+        "instructions": "말투 지시",
+        "glossaries": "용어집",
+        "split": "분리 방식"
       },
       "paramField": {
         "speaker": "이름",
         "voice": "음성",
         "text": "텍스트",
-        "pronunciation": "읽는 법"
+        "pronunciation": "읽는 법",
+        "source": "원어",
+        "target": "번역어"
       },
       "storyboard": {
         "shots": "샷",
@@ -1179,6 +1188,8 @@
         "upstream_unavailable": "{upstream}에 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
         "upstream_not_offered": "이번 실행에 사용한 업스트림은 여기서 더 이상 {model}을(를) 제공하지 않습니다. 다시 실행하세요.",
         "tool_not_offered": "이 도구는 더 이상 제공되지 않습니다.",
+        "model_retired": "이 실행에 사용한 모델은 더 이상 제공되지 않습니다.",
+        "track_missing": "{track, select, speaker {이 오디오에는 대사가 없습니다.} sfx {이 오디오에는 효과음이 없습니다.} bgm {이 오디오에는 음악이 없습니다.} other {이 오디오에는 이 종류의 트랙이 없습니다.}}",
         "erase_rejected": "모델이 이 구간이나 선택 영역을 받지 않았습니다. 구간이나 선택 영역을 바꾼 뒤 다시 실행하세요.",
         "erase_mismatch": "모델이 돌려준 프레임 수가 구간과 맞지 않습니다. 다른 구간을 골라 다시 실행하세요.",
         "expand_rejected": "모델이 이 확장을 받지 않았습니다. 확장 영역이나 설명을 바꾼 뒤 다시 실행하세요.",
@@ -1341,11 +1352,14 @@
         },
         "split": {
           "label": "분할"
+        },
+        "translate": {
+          "label": "동영상 번역"
         }
       },
       "audio": {
         "separate": {
-          "label": "보컬 분리"
+          "label": "트랙 분리"
         },
         "denoise": {
           "label": "노이즈 제거"
@@ -1479,13 +1493,14 @@
         "imageTooLarge": "이 이미지는 너무 커서 이 기기에서 색 보정할 수 없습니다.",
         "sourceTooLargeToExpand": "이 이미지는 이미 확장할 수 있는 최대 크기입니다.",
         "ratioTooLarge": "확장할 수 있는 최대 크기를 넘습니다",
-        "sourceTooLong": "이 도구는 {minutes}분 이내의 오디오만 처리합니다.",
+        "sourceTooLong": "이 도구는 {minutes}분 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
         "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
         "joinClips": "클립 · 순서대로 연결, 드래그해 순서 변경",
         "joinCrossfadeCap": "최대 {cap}초: 가장 짧은 클립({shortest}초)의 절반",
         "joinTotal": "≈ {seconds}초",
         "joinNeedsClip": "클립을 하나 더 추가하면 실행할 수 있습니다.",
-        "joinTooMany": "최대 {n}개까지"
+        "joinTooMany": "최대 {n}개까지",
+        "outputsNote": "결과는 새 노드 {count}개에 들어갑니다: {names}"
       },
       "adjust": {
         "exposure": "노출",

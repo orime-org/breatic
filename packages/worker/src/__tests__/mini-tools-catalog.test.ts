@@ -7,7 +7,7 @@
  * worker loads.
  */
 
-import { MINI_TOOLS, isModelTool, modelOf, toolFilledParams, toolParamKeys } from "@breatic/shared/mini-tools";
+import { MINI_TOOLS, isModelTool, modelOf, toolFilledParams, toolParamKeys, variantKeyOf, type MiniToolSpec } from "@breatic/shared/mini-tools";
 import {
   DEFAULT_LIGHT_ANGLE,
   LIGHT_ANGLE_GRID,
@@ -41,6 +41,24 @@ function catalog(): Map<string, FullModel> {
 }
 
 const modelTools = MINI_TOOLS.filter((tool) => tool.run.kind === "model");
+
+/**
+ * Every model a tool runs on: its one pinned model, or each of its ways to run (inner#2082).
+ * @param tool - The tool.
+ * @returns The model names.
+ */
+const modelsOf = (tool: MiniToolSpec): string[] =>
+  isModelTool(tool) && tool.variant !== undefined ? tool.variant.options.map((option) => option.model) : [modelOf(tool)!];
+
+/**
+ * The tool's params its model reads: every listed key but the way the user picked, which picks the model (inner#2082).
+ * @param tool - The tool.
+ * @returns The keys.
+ */
+const modelParamKeysOf = (tool: MiniToolSpec): string[] => toolParamKeys(tool).filter((key) => key !== variantKeyOf(tool));
+
+/** One row per tool and model it runs on. */
+const toolModels = modelTools.flatMap((tool) => modelsOf(tool).map((name) => [`${tool.id} on ${name}`, tool, name] as const));
 const plannedClaims = {
   "video.remove-bg": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
 } as const;
@@ -98,10 +116,10 @@ describe("model tools against the catalog", () => {
     }
     expect(config.classes.MiniToolContainerStd4).toMatchObject({ vcpu: 4, memory_gib: 12 });
   });
-  it.each(modelTools.map((tool) => [tool.id, tool] as const))(
+  it.each(toolModels)(
     "%s names a served model whose params it declares",
-    (_id, tool) => {
-      const model = catalog().get(modelOf(tool)!);
+    (_id, tool, name) => {
+      const model = catalog().get(name);
       expect(model).toBeDefined();
       const params = model!.params ?? {};
       for (const key of toolFilledParams(tool)) expect(Object.keys(params)).toContain(key);
@@ -112,7 +130,7 @@ describe("model tools against the catalog", () => {
         expect(params[slot.param]?.accepts).toBe(slot.accepts);
         if (slot.many) expect(params[slot.param]?.max_items).toBeGreaterThan(0);
       }
-      for (const key of toolParamKeys(tool)) {
+      for (const key of modelParamKeysOf(tool)) {
         expect(["tool", "panel"]).toContain(params[key]?.fill ?? "none");
       }
       expect(tool.prompt !== undefined).toBe(model!.takes_prompt);
@@ -120,10 +138,10 @@ describe("model tools against the catalog", () => {
   );
 
   // inner#1304: what a tool declares about a catalog param must hold in the catalog.
-  it.each(modelTools.map((tool) => [tool.id, tool] as const))(
+  it.each(toolModels)(
     "%s declares defaults, layouts and server-filled params the catalog holds",
-    (_id, tool) => {
-      const params = catalog().get(modelOf(tool)!)!.params ?? {};
+    (_id, tool, name) => {
+      const params = catalog().get(name)!.params ?? {};
       if (!isModelTool(tool)) return;
       for (const param of tool.params) {
         if (param.default === undefined) continue;
@@ -169,9 +187,8 @@ describe("model tools against the catalog", () => {
   it("leaves no fill: tool param unclaimed", () => {
     const claimed = new Set<string>();
     for (const tool of modelTools) {
-      const name = modelOf(tool)!;
-      for (const key of [...toolFilledParams(tool), ...toolParamKeys(tool)]) {
-        claimed.add(`${name}.${key}`);
+      for (const name of modelsOf(tool)) {
+        for (const key of [...toolFilledParams(tool), ...modelParamKeysOf(tool)]) claimed.add(`${name}.${key}`);
       }
     }
     const executions = plannedModelExecutions();

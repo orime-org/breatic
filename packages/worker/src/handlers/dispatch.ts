@@ -34,7 +34,7 @@ import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActi
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
-import { ticketState } from "@breatic/provider/media";
+import { ticketState, type MediaOutput } from "@breatic/provider/media";
 import { failureOutcome, keyOwnerOf, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
@@ -74,14 +74,16 @@ import { resolveRegisteredProjectMedia } from "@worker/services/project-media.se
 import {
   cellsOf,
   generationMetadata,
+  missingOf,
   nodeResultOf,
   nodeResultsFrom,
   storedAsOutput,
+  type MissingOutput,
   type PersistedOutput,
   type StoredCell,
 } from "@worker/handlers/persisted-output.js";
-import { canvasSpaceDocName, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
-import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
+import { canvasSpaceDocName, encodeTaskFailure, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
+import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf, type MiniToolOutput } from "@breatic/shared/mini-tools";
 import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
@@ -109,7 +111,7 @@ import {
   liveKeys,
 } from "@worker/handlers/cost-wait.js";
 import { understandQuestion } from "@worker/handlers/understand-question.js";
-import { splitChargedCredits } from "@worker/handlers/split-charge.js";
+import { evenShares, splitChargedCredits } from "@worker/handlers/split-charge.js";
 import {
   isTranscription,
   transcribeQuestion,
@@ -160,6 +162,71 @@ export interface RunDone {
   passedOverCosts: Cost[];
   costs?: Cost[];
   recordAs?: RecordAs;
+  /** The nodes the run made no output for, each with its reason (inner#2082). */
+  missing?: MissingOutput[];
+}
+
+/** The kind of medium a URL's file extension names, for an output the upstream gave no type. */
+const MODALITY_OF_EXTENSION: Readonly<Record<string, string>> = {
+  ".mp4": "video", ".mov": "video", ".m4v": "video",
+  ".mp3": "audio", ".wav": "audio", ".m4a": "audio", ".aac": "audio", ".flac": "audio", ".ogg": "audio",
+  ".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image",
+};
+
+/**
+ * The kind of medium an output is: the family of the type it was answered as, or what its URL's extension names.
+ * @param output - The output.
+ * @returns `video`, `audio`, `image` or another type's family; undefined when neither says.
+ */
+function modalityOf(output: MediaOutput): string | undefined {
+  if (output.contentType !== undefined) return output.contentType.split("/")[0];
+  if (output.kind !== "url") return undefined;
+  const path = output.url.split(/[?#]/)[0]!;
+  return MODALITY_OF_EXTENSION[path.slice(path.lastIndexOf(".")).toLowerCase()];
+}
+
+/**
+ * The outputs of a run laid out in the order of the nodes waiting for them. A run that is no mini-tool's keeps its
+ * outputs in order. A mini-tool's run whose results are matched by the track the upstream names each output
+ * (inner#2082) gives each node the output of its track; a node whose track the answer lacks is left without one,
+ * failing as `track_missing`, and outputs of tracks no node waits for are dropped. Any other mini-tool's run takes the
+ * outputs of the medium its results are, when the upstream answered others beside them (a dubbed video's subtitles
+ * and audio, inner#2082), and all of them when none says it is.
+ * @param outputs - What provider answered, every one of them.
+ * @param outputCount - How many outputs the task writes.
+ * @param tool - The mini-tool's results, in node order; undefined for a run that is no mini-tool's.
+ * @returns The outputs in node order and the nodes left without one.
+ */
+function laidOut(
+  outputs: readonly MediaOutput[],
+  outputCount: number,
+  tool: readonly MiniToolOutput[] | undefined,
+): { outputs: MediaOutput[]; missing: MissingOutput[] } {
+  if (tool === undefined) return { outputs: outputs.slice(0, outputCount), missing: [] };
+  if (tool.every((result) => result.track === undefined)) {
+    const typed = outputs.filter((output) => modalityOf(output) === tool[0]?.modality);
+    return { outputs: (typed.length > 0 ? typed : outputs).slice(0, outputCount), missing: [] };
+  }
+  const missing: MissingOutput[] = [];
+  const matched: MediaOutput[] = [];
+  tool.forEach(({ track }, index) => {
+    const found = outputs.find((output) => output.label === track);
+    if (found === undefined) missing.push({ index, reason: encodeTaskFailure("track_missing", { track }) });
+    else matched.push(found);
+  });
+  return { outputs: matched, missing };
+}
+
+/**
+ * The results a mini-tool's model run writes, in node order, for the way its params chose (inner#2082).
+ * @param toolId - The mini-tool, when the run is one.
+ * @param params - The run's params, which pick among a tool's ways to run.
+ * @returns The results, or undefined for a run that is no model tool's.
+ */
+export function miniToolOutputsOf(toolId: string | undefined, params: Readonly<Record<string, unknown>>): readonly MiniToolOutput[] | undefined {
+  const spec = toolId === undefined ? undefined : miniToolById(toolId);
+  if (spec === undefined || !isModelTool(spec)) return undefined;
+  return modelRunOf(spec, params).outputs;
 }
 
 /**
@@ -169,31 +236,36 @@ export interface RunDone {
  * a run wholly on our keys is logged as before.
  * @param taskId - The task, for the log.
  * @param model - The model it ran on.
- * @param done - What provider answered.
+ * @param answered - What provider answered.
  * @param rows - The account key rows its account-paid costs are recorded under: the media's and the language-model
  *   step's, each null on our keys.
  * @param rows.keyId - The media's row.
  * @param rows.llmKeyId - The language-model step's row.
  * @param feature - What its usage rows say spent the account's key: a canvas generation or a mini-tool.
  * @param outputCount - How many outputs the task writes; the rest are not stored.
+ * @param tool - A mini-tool's results, in node order, which pick the outputs each node takes (inner#2082).
  * @returns The run's outputs, costs and fact.
  */
 export function produced(
   taskId: string,
   model: string,
-  done: MediaRunDone,
+  answered: MediaRunDone,
   rows: { keyId: string | null; llmKeyId: string | null },
   feature: ModelTask["feature"],
   outputCount: number,
+  tool?: readonly MiniToolOutput[],
 ): RunProduce {
   const { keyId, llmKeyId } = rows;
+  const laid = laidOut(answered.outputs, outputCount, tool);
+  const done: MediaRunDone = { ...answered, outputs: laid.outputs };
+  const missing = laid.missing.length === 0 ? {} : { missing: laid.missing };
   const outputs: PersistedOutput[] = done.outputs.map((output) =>
     output.kind === "url" ? { url: output.url } : { extra: { buffer: Buffer.from(output.bytes), contentType: output.contentType } },
   );
   // A step provider gave up is not charged; what it cost stays in the log.
   if (done.notice) logger.warn({ taskId, notice: done.notice, passedOverCosts: done.passedOverCosts }, "optional_step_failed");
   const produce: RunProduce = {
-    result: { outputs, model, ...(done.notice && { notice: done.notice }) },
+    result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing },
     ...pricedCosts(taskId, done.costs),
     servedBy: done.servedBy,
     ...((keyId !== null || llmKeyId !== null) && {
@@ -213,6 +285,7 @@ export function produced(
         model,
         ...(done.notice && { notice: done.notice }),
         passedOverCosts: done.passedOverCosts,
+        ...missing,
       },
       inline: written.map((output) => (output.kind === "bytes" ? new Blob([Buffer.from(output.bytes)]) : undefined)),
     },
@@ -225,7 +298,7 @@ export function produced(
  * @returns The run.
  */
 function produceOf(runDone: RunDone): RunProduce {
-  const { outputs: _outputs, model, notice, passedOverCosts: _passed, ...priced } = runDone;
+  const { outputs: _outputs, model, notice, passedOverCosts: _passed, missing: _missing, ...priced } = runDone;
   return { ...priced, result: { outputs: [], model, ...(notice !== undefined && { notice }) } };
 }
 
@@ -603,13 +676,13 @@ async function runTaskBody(
             toolId: source === "mini_tool" ? toolId : undefined,
           }),
         },
-        nodeResultsFrom(nodeIds, storedOutputs, cellsOf(existing.result)),
+        nodeResultsFrom(nodeIds, storedOutputs, cellsOf(existing.result), missingOf(existing.result)),
         { rethrowOnRecordFailure: true },
       );
       // A task billed after waiting on its cost wrote its rows with the part
       // known then (inner#1743); they carry the billed amount from here on.
       const waited = costWaitOf(existing.result);
-      if (waited !== null) await writeBilledHistoryCredits(taskId, existing.result, waited.pending, existing.billedCredits ?? 0);
+      if (waited !== null) await writeBilledHistoryCredits(taskId, existing.result, waited.pending, existing.billedCredits ?? 0, nodeIds);
     }
     // The 3D Space's row is settled from the stored output the same way.
     if (sceneRowId !== undefined) {
@@ -1369,8 +1442,10 @@ type Handover = { ended: Record<string, unknown> } | { standing: Exclude<Outputs
 export async function endOnOutputMismatch(runEnd: RunContext, result: Record<string, unknown>): Promise<Record<string, unknown> | null> {
   const { taskId, source, toolId, nodeIds } = runEnd;
   const outputs = toUnifiedOutputs(result).outputs;
-  if (source !== "mini_tool" || nodeIds.length === 0 || outputs.length === nodeIds.length) return null;
-  logger.error({ taskId, toolId, outputs: outputs.length, nodes: nodeIds.length }, "mini_tool_output_count_mismatch");
+  // A node a run matched by track left without an output counts as answered; a run that answered none still fails whole.
+  const missing = missingOf(result).length;
+  if (source !== "mini_tool" || nodeIds.length === 0 || (outputs.length > 0 && outputs.length + missing === nodeIds.length)) return null;
+  logger.error({ taskId, toolId, outputs: outputs.length, missing, nodes: nodeIds.length }, "mini_tool_output_count_mismatch");
   await finishFailedRun({
     ...runEnd,
     errorMessage: "no_result" satisfies TaskFailureReason,
@@ -1605,7 +1680,11 @@ async function finishStanding(storing: Omit<StoringRun, "grants">, standing: Exc
     taskType,
     startedAt: storing.startedAt,
     run: produceOf(runDone),
-    extras: { model: runDone.model, ...(runDone.notice !== undefined && { notice: runDone.notice }) },
+    extras: {
+      model: runDone.model,
+      ...(runDone.notice !== undefined && { notice: runDone.notice }),
+      ...(runDone.missing !== undefined && { missing: runDone.missing }),
+    },
     outputs: standing.outputs,
   });
 }
@@ -1710,6 +1789,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     durationMs,
     notice: result.notice,
     ...(cellsOf(result) !== undefined && { cells: cellsOf(result) }),
+    missing: missingOf(result),
   };
 
   // ─── Stage 3, waiting on the cost: complete, deliver, come back to bill ──
@@ -1791,6 +1871,8 @@ interface Delivery {
   notice?: unknown;
   /** Every result of a run that asked for several (inner#2037). */
   cells?: StoredCell[];
+  /** The nodes the run made no output for (inner#2082). */
+  missing?: MissingOutput[];
 }
 
 /**
@@ -1826,7 +1908,7 @@ async function deliver(end: RunContext, taskType: string, delivery: Delivery): P
           billingPending: delivery.billingPending,
         }),
       },
-      nodeResultsFrom(nodeIds, delivery.outputs, delivery.cells),
+      nodeResultsFrom(nodeIds, delivery.outputs, delivery.cells, delivery.missing),
       { rethrowOnRecordFailure: true },
     );
   }
@@ -2066,7 +2148,7 @@ export async function deliverWaiting(
 function storedDelivery(result: Record<string, unknown>, durationMs: number | undefined, credits: number): Delivery {
   const stored = result as { model?: string; outputs?: PersistedOutput[]; notice?: unknown };
   const cells = cellsOf(result);
-  return { outputs: stored.outputs ?? [], reportedModel: stored.model, credits, durationMs, notice: stored.notice, ...(cells !== undefined && { cells }) };
+  return { outputs: stored.outputs ?? [], reportedModel: stored.model, credits, durationMs, notice: stored.notice, ...(cells !== undefined && { cells }), missing: missingOf(result) };
 }
 
 /**
@@ -2146,7 +2228,7 @@ export async function billWaitingTask(
   }
   await write("charge", () => settleRunCharge({ taskId, userId, projectId: projectId ?? null, wasFirst: billed, creditsUsed: credits }));
   // The rows written while it waited carry the billed amount now.
-  if (runEnd.nodeIds.length > 0) await write("history_credits", () => writeBilledHistoryCredits(taskId, result, pending, credits));
+  if (runEnd.nodeIds.length > 0) await write("history_credits", () => writeBilledHistoryCredits(taskId, result, pending, credits, runEnd.nodeIds));
   await write("activity", () => recordDeliveredActivity(runEnd, taskType, delivery));
   logger.info({ taskId, taskType, credits, billed }, "task_billed_after_cost_wait");
   return billed;
@@ -2155,11 +2237,14 @@ export async function billWaitingTask(
 /**
  * Write what a task that waited on its cost was billed on its history rows: the billed total on a run of one result's
  * rows; on a run of several (inner#2037), the billed total split across the results' rows by each one's share, the
- * part known when it finished and what its own calls' lookups found, so the rows add up to the total.
+ * part known when it finished and what its own calls' lookups found, so the rows add up to the total; on a mini-tool
+ * run writing several nodes, the billed total split evenly across the nodes that got a result, as their rows were
+ * recorded (`recordGenerationForNodes`).
  * @param taskId - The task.
  * @param result - The task's stored result, carrying its cells when it made several.
  * @param pending - The costs and what their lookups found.
  * @param credits - What the task was billed.
+ * @param nodeIds - The nodes the run writes, in output order.
  * @throws {Error} When a row could not be written.
  */
 export async function writeBilledHistoryCredits(
@@ -2167,8 +2252,16 @@ export async function writeBilledHistoryCredits(
   result: unknown,
   pending: readonly WaitingCost[],
   credits: number,
+  nodeIds: readonly string[],
 ): Promise<void> {
   const cells = cellsOf(result);
+  if (cells === undefined && nodeIds.length > 1) {
+    const stored = typeof result === "object" && result !== null ? toUnifiedOutputs(result as Record<string, unknown>).outputs : [];
+    const delivered = nodeResultsFrom(nodeIds, stored, undefined, missingOf(result)).filter((node) => typeof node.content === "string");
+    const shares = evenShares(credits, delivered.length);
+    for (const [i, { nodeId }] of delivered.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, undefined, nodeId);
+    return;
+  }
   if (cells === undefined) {
     await nodeHistoryService.updateGenerationCredits(taskId, credits);
     return;
@@ -2355,6 +2448,8 @@ export async function recordGenerationForNodes(
     resultOrigin?: NodeTaskCountsEvent["resultOrigin"];
     /** Every result of a run that asked for several (inner#2037): one history row per success, all on the settle. */
     cells?: StoredCell[];
+    /** Why the run left this node without a result, when it says (inner#2082); `no_result` otherwise. */
+    failure?: string;
   }>,
   opts: {
     rethrowOnRecordFailure?: boolean;
@@ -2362,6 +2457,12 @@ export async function recordGenerationForNodes(
     onNodeSettled?: (verdict: { landed: boolean } | null) => void;
   } = {},
 ): Promise<void> {
+  // A mini-tool run writing several nodes splits what it was charged across the nodes that got a result, so their
+  // rows add up to it rather than each carrying the whole charge.
+  const charged = ctx.metadata.credits;
+  const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
+  const nodeShares = outputs.length > 1 && charged !== undefined ? evenShares(charged, delivered.length) : [];
+  const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
   for (const o of outputs) {
     const content = typeof o.content === "string" ? o.content : null;
     // What the node is handed, and what the history row keeps so a restore
@@ -2392,7 +2493,7 @@ export async function recordGenerationForNodes(
     if (recorded.length > 0) {
       try {
         for (const [i, { index, result: each, credits }] of recorded.entries()) {
-          const share = shares?.[i] ?? (credits === undefined ? undefined : toChargeCredits(credits));
+          const share = shares?.[i] ?? nodeShare.get(o) ?? (credits === undefined ? undefined : toChargeCredits(credits));
           const entry = await nodeHistoryService.recordGenerationSuccess({
             projectId: ctx.projectId,
             nodeId: o.nodeId,
@@ -2433,7 +2534,7 @@ export async function recordGenerationForNodes(
             taskId: ctx.taskId,
             nodeId: o.nodeId,
             outcome: "failed",
-            errorMessage: NO_RESULT,
+            errorMessage: o.failure ?? NO_RESULT,
           }
         : {
             taskId: ctx.taskId,
@@ -2967,14 +3068,16 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
   if (!spec) throw new MediaRunFailed(new ToolNotOffered(toolId), [], toolId);
 
   if (isModelTool(spec)) {
-    const model = spec.run.model;
+    const { model, outputs } = modelRunOf(spec, params);
+    // The way the user picked chose the model; it is no param of that model (inner#2082).
+    const modelParams = Object.fromEntries(Object.entries(params).filter(([key]) => key !== spec.variant?.key));
     const done = await runModelTask({
       taskId,
-      modality: spec.outputs[0]!.modality as CatalogModality,
+      modality: outputs[0]!.modality as CatalogModality,
       model,
-      params,
+      params: modelParams,
       projectId,
-      outputCount: spec.outputs.length,
+      // No count: every output comes back, for the tool's results to pick theirs (inner#2082).
       deadlineAt,
       lastAttempt,
       actorUserId: userId,
@@ -2983,7 +3086,7 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
       ...(opts.llmKeyId != null && { llmKeyId: opts.llmKeyId }),
       ...(opts.sync !== undefined && { sync: opts.sync }),
     });
-    return produced(taskId, model, done, { keyId: opts.keyId ?? null, llmKeyId: opts.llmKeyId ?? null }, "mini_tool", spec.outputs.length);
+    return produced(taskId, model, done, { keyId: opts.keyId ?? null, llmKeyId: opts.llmKeyId ?? null }, "mini_tool", outputs.length, outputs);
   }
 
   if (spec.run.kind === "container") {

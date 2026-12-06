@@ -46,6 +46,7 @@ import { canvasSpaceDocName } from "@breatic/shared";
 import {
   generationMetadata,
   cellsOf,
+  missingOf,
   nodeResultsFrom,
   type PersistedOutput,
 } from "@worker/handlers/persisted-output.js";
@@ -308,14 +309,14 @@ export async function cleanupFailedJobNodes(
           toolId: job.data.source === "mini_tool" ? job.data.toolId : undefined,
         }),
       },
-      nodeResultsFrom(nodeIds, outputs, cellsOf(task.result)),
+      nodeResultsFrom(nodeIds, outputs, cellsOf(task.result), missingOf(task.result)),
     );
     // A task billed after waiting on its cost wrote its rows with the part
     // known then (inner#1743); they carry the billed amount from here on.
     const waited = costWaitOf(task.result);
     if (waited !== null) {
       try {
-        await writeBilledHistoryCredits(job.data.taskId, task.result, waited.pending, task.billedCredits ?? 0);
+        await writeBilledHistoryCredits(job.data.taskId, task.result, waited.pending, task.billedCredits ?? 0, nodeIds);
       } catch (err) {
         logger.error({ err, taskId: job.data.taskId }, "crash_net_billed_credits_write_failed");
       }

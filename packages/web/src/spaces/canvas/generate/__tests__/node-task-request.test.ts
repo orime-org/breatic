@@ -52,13 +52,22 @@ const TALKING: ModelEntry = {
   },
 };
 
+/** Sound effects: the sounds the prompt mentions travel under `audios`. */
+const SFX: ModelEntry = {
+  ...BASE,
+  name: 'foley',
+  modality: 'audio',
+  mode: 'sfx',
+  params: { audios: { description: '', default: null, type: 'list', fill: 'pool', accepts: 'audio', max_items: 2, mention: 'Audio {n}', optional: true } },
+};
+
 const CATALOG: ModelCatalog = {
   image: [T2I, I2I],
   video: [TALKING],
-  audio: [],
+  audio: [SFX],
   tts: [TTS],
   three_d: [],
-  total: 4,
+  total: 5,
   credit_multiplier: 1,
 };
 
@@ -127,6 +136,27 @@ describe('runStepsFor', () => {
     expect(steps).toHaveLength(1);
     expect(steps[0]?.node_id).toBe(nodeIds[1]);
     expect(steps[0]?.request.params.images).toEqual(['https://cdn/fox.png']);
+    expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: nodeIds[1]!, catalog: CATALOG }));
+  });
+
+  it('sends the sounds an audio prompt mentions under its pool param, as the audio panel does', () => {
+    const { nodeIds, steps } = placeAndRun({
+      nodes: [
+        {
+          role: 'source',
+          type: 'audio',
+          name: 'Rain',
+          material: 'https://cdn/rain.mp3',
+          materialMedia: { coverUrl: null, width: null, height: null, duration: 4, mimeType: 'audio/mpeg', size: 1 },
+        },
+        { role: 'generate', type: 'audio', name: 'Storm', mode: 'sfx', model: 'foley', takesPrompt: true, prompt: [{ text: 'a storm like ' }, { ref: 0 }] },
+      ],
+      edges: [{ fromIndex: 0, toIndex: 1 }],
+      rationale: '',
+    });
+    expect(steps).toHaveLength(1);
+    expect(steps[0]?.request.params.audios).toEqual(['https://cdn/rain.mp3']);
+    expect(steps[0]?.request.params.prompt).toContain('{{ref:audios:1}}');
     expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: nodeIds[1]!, catalog: CATALOG }));
   });
 

@@ -64,6 +64,12 @@ describe('resolvedParams', () => {
     });
   });
 
+  // inner#2082: the way the user picked travels with the run, the default one until they pick.
+  it('keeps the way a tool with a choice runs, its default until the user picks', () => {
+    expect(resolvedParams(tool('audio.separate'), entry({}), {})).toEqual({ split: 'vocals' });
+    expect(resolvedParams(tool('audio.separate'), entry({}), { split: 'stems' })).toEqual({ split: 'stems' });
+  });
+
   it('keeps only the keys a tool lists', () => {
     const pinned = entry({ target_resolution: { description: '', default: '1080p', fill: 'tool' } });
     expect(resolvedParams(tool('video.upscale'), pinned, { stray: 1 })).toEqual({ target_resolution: '1080p' });

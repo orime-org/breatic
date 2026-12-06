@@ -28,7 +28,7 @@ afterAll(() => {
 
 describe("getFullModelConfig (#1672)", () => {
   it("preserves array modes as authored in yaml", () => {
-    const config = getFullModelConfig("image");
+    const config = getFullModelConfig("video");
     const arrayMode = config.models.some((m) => Array.isArray(m.mode));
     expect(arrayMode).toBe(true);
   });

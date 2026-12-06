@@ -198,6 +198,7 @@ export function audioTaskRequest(
     slotUrls: fresh.slotUrls,
     slots: run.slots,
     ...(run.lyricsText !== undefined ? { lyricsText: run.lyricsText } : {}),
+    poolParams: poolParams(fresh.pool, fresh.referenceUrls),
   });
 }
 
@@ -278,18 +279,26 @@ function audioRequest(input: NodeTaskRequestInput, graph: Graph): TaskCreateInpu
   const models = modelsForModality(input.catalog, 'audio');
   const stored = asContentView(graph.nodes.find((n) => n.id === nodeId)?.data)?.mode;
   const mode = resolveAvailableMode(stored, filterAvailableModes(AUDIO_MODE_OPTIONS, models)) ?? '';
-  const built = buildAudioPanelViewModel({ nodeId, nodes: graph.nodes, models, mode });
+  const references = deriveReferences(nodeId, graph.nodes, graph.edges, referencedText(input, graph));
+  const fragment = getPromptFragment(projectId, spaceId, nodeId, mode);
+  // The prompt's `@` picks what the audio pool sends, as on the panel; the lyrics box sends none.
+  const mentioned = fragment ? mentionedSourceIds(fragment, references) : [];
+  const built = buildAudioPanelViewModel({
+    nodeId,
+    nodes: graph.nodes,
+    edges: graph.edges,
+    models,
+    mode,
+    atMentionedSourceIds: new Set(mentioned),
+  });
   const fresh = withListDefaultVoice(built, input.firstVoiceOf?.(built.model));
   const modelEntry = fresh.modelEntry;
   if (!modelEntry) throw new Error(`audio node ${nodeId} has no model in mode ${mode}`);
-  // Audio models take no media chip, so every chip a box holds is a text chip.
-  const references = deriveReferences(nodeId, graph.nodes, graph.edges, referencedText(input, graph));
-  const fragment = getPromptFragment(projectId, spaceId, nodeId, mode);
   let promptText = '';
   if (fresh.promptRequired && fragment) {
     promptText = fresh.dialogueNames === null
-      ? serializePromptFragment(fragment, references, NO_MENTION_TOKENS)
-      : serializeDialogueFragment(fragment, references, fresh.dialogueNames, NO_MENTION_TOKENS);
+      ? serializePromptFragment(fragment, references, fresh.mentionTokens)
+      : serializeDialogueFragment(fragment, references, fresh.dialogueNames, fresh.mentionTokens);
   }
   const lyricsFragment = modelTakesLyrics(modelEntry, mode) ? getLyricsFragment(projectId, spaceId, nodeId, mode) : undefined;
   const lyricsText = lyricsFragment === undefined

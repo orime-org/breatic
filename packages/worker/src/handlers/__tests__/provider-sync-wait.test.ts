@@ -32,8 +32,8 @@ const DEADLINE = 1_900_000_000_000;
 
 const CHILD: Omit<ProviderSyncJobData, "version" | "parentJobId" | "task"> = {
   taskId: "task-1",
-  model: "gpt-image-2.5",
-  displayName: "GPT Image 2.5",
+  model: "gpt-image-2.6",
+  displayName: "GPT Image 2.6",
   deadlineAt: DEADLINE,
   lastAttempt: false,
   outputCount: 1,
@@ -202,7 +202,7 @@ describe("a tasks job woken by its child", () => {
   });
 
   it("fails a run the account's key failed with the same row a failure in place stores, naming whose key it was", async () => {
-    const inPlace = new MediaRunFailed(new AccountKeyFailure("gpt-image-2.5", "account_key_failed", { upstream: "openrouter", reason: "no_balance" }), [], CHILD.displayName);
+    const inPlace = new MediaRunFailed(new AccountKeyFailure("gpt-image-2.6", "account_key_failed", { upstream: "openrouter", reason: "no_balance" }), [], CHILD.displayName);
     const facts = accountKeyFailureIn(inPlace.reason)!;
 
     const error = await thrownBy({ state: "failed", message: inPlace.message, keyFailure: facts, costs: [] });

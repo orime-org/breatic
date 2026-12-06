@@ -118,6 +118,7 @@ const BASE = {
   promptFragment: null,
   lyricsFragment: null,
   references: [],
+  referenceKinds: [],
   params: {},
   referencePicking: false,
   onAddReference: (): void => {},

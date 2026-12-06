@@ -129,6 +129,10 @@ export const TASK_FAILURE_REASONS = [
   "upstream_not_offered",
   /** The mini-tool the run was queued for is no longer offered by this deployment (inner#2312); it cannot be run again. */
   "tool_not_offered",
+  /** The model the run was on left the catalog while the run was in flight (inner#2082); it cannot be run again. */
+  "model_retired",
+  /** A separation answered without the track this node waited for (inner#2082): the source has none of it. */
+  "track_missing",
   /** The eraser would not take the range or the selection it was given (inner#2048); another range or selection may work. */
   "erase_rejected",
   /** The eraser answered a different number of frames than the range holds (inner#2048); another range may work. */
@@ -254,6 +258,8 @@ export type TaskFailureDetail = {
    * after the Studio changes hands too.
    */
   keyOwner?: string;
+  /** The type of track a separation answered without, as the upstream names it (inner#2082). */
+  track?: string;
 };
 
 /** A stored failure, read back; a type rather than an interface, so it reads as a plain record of its fields. */
@@ -287,6 +293,7 @@ export function encodeTaskFailure(
     ...(about.upstream !== undefined && about.upstream !== "" && { upstream: about.upstream }),
     ...(isKeyReason(about.keyReason) && { keyReason: about.keyReason }),
     ...(about.keyOwner !== undefined && about.keyOwner !== "" && { keyOwner: about.keyOwner }),
+    ...(about.track !== undefined && about.track !== "" && { track: about.track }),
   };
   return Object.keys(detail).length === 0
     ? reason
@@ -333,6 +340,7 @@ export function readTaskFailure(message: string | null): StoredTaskFailure {
     ...(typeof held.upstream === "string" && held.upstream !== "" && { upstream: held.upstream }),
     ...(isKeyReason(held.keyReason) && { keyReason: held.keyReason }),
     ...(typeof held.keyOwner === "string" && held.keyOwner !== "" && { keyOwner: held.keyOwner }),
+    ...(typeof held.track === "string" && held.track !== "" && { track: held.track }),
   };
 }
 
