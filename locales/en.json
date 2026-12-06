@@ -741,7 +741,8 @@
     },
     "replaceContent": {
       "pickBanner": "Click a node of the same kind to use its content",
-      "failed": "Couldn't replace the content. Try again."
+      "failed": "Couldn't replace the content. Try again.",
+      "pending": "Replacing…"
     },
     "understand": {
       "couldNotStart": "Could not start. Try again.",

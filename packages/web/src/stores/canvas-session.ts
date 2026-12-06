@@ -274,6 +274,15 @@ export interface CanvasSessionState {
    */
   pickSession: PickSession | null;
   /**
+   * The nodes a Replace is running for, once per replacement in flight (inner#2329): from the click on the
+   * source until the replacement settles. Local UI only (never Yjs).
+   */
+  replacingNodeIds: string[];
+  /** A replacement of this node has started. */
+  startReplacing: (nodeId: string) => void;
+  /** A replacement of this node has settled, written or not. */
+  endReplacing: (nodeId: string) => void;
+  /**
    * The zoom the last canvas move ended at, or null before the first. A
    * drawing layer re-paints its bitmap at this zoom once a zoom has stopped.
    */
@@ -619,6 +628,16 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         }),
       taskPanelStatus: null,
       pickSession: null,
+      replacingNodeIds: [],
+      startReplacing: (nodeId) =>
+        set((s) => {
+          s.replacingNodeIds.push(nodeId);
+        }),
+      endReplacing: (nodeId) =>
+        set((s) => {
+          const at = s.replacingNodeIds.indexOf(nodeId);
+          if (at >= 0) s.replacingNodeIds.splice(at, 1);
+        }),
       settledZoom: null,
       setSettledZoom: (zoom) =>
         set((s) => {

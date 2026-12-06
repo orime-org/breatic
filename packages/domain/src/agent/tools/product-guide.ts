@@ -826,7 +826,9 @@ export function renderProductGuide(): string {
       `at the top of the canvas says ${quoted(t("canvas.replaceContent.pickBanner"))}; nodes of the same kind that ` +
       "hold something different stay bright and glow under the pointer, and every other node, this one included, " +
       "fades. Clicking a bright one gives this node its content (on a picture, video or sound node, together with " +
-      "its row of results); this node keeps its name, place, links, group and the @ references to it, and the other " +
+      `its row of results; until the new content lands, the node's bottom edge says ` +
+      `${quoted(t("canvas.replaceContent.pending"))}); this node keeps its name, place, links, group and the @ ` +
+      "references to it, and the other " +
       `node does not change. Esc or ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar cancels. The old ` +
       "content and the new one both go into the node's history, from which the old one can be put back (its row is " +
       `described further down this list). A locked node refuses it, and a replacement that does not go through says ` +

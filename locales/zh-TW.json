@@ -1030,7 +1030,8 @@
     },
     "replaceContent": {
       "pickBanner": "點選一個同類節點，用它的內容替換",
-      "failed": "替換沒有完成，請重試"
+      "failed": "替換沒有完成，請重試",
+      "pending": "替換中…"
     },
     "edge": {
       "delete": "刪除連線"

@@ -1030,7 +1030,8 @@
     },
     "replaceContent": {
       "pickBanner": "点选一个同类节点，用它的内容替换",
-      "failed": "替换没有完成，请重试"
+      "failed": "替换没有完成，请重试",
+      "pending": "替换中…"
     },
     "edge": {
       "delete": "删除连线"

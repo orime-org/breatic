@@ -1733,6 +1733,8 @@ function CanvasSpaceInner({
           warnNodeGate(t(gateBlock.toastKey));
           return;
         }
+        const { startReplacing, endReplacing } = sessionStore.getState();
+        startReplacing(target);
         void replaceNodeContent({
           projectId,
           spaceId,
@@ -1742,7 +1744,7 @@ function CanvasSpaceInner({
           // A history panel open on the node lists rows from before; a
           // replacement is not a run, so it is told here, as a snapshot is.
           onRecorded: () => void queryClient.invalidateQueries({ queryKey: historyKey(projectId, target) }),
-        });
+        }).finally(() => endReplacing(target));
         return;
       }
 
