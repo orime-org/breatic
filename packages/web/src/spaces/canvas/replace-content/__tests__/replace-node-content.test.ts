@@ -15,11 +15,16 @@ import { canvasPasteSchema, type CanvasNodeFields, type CanvasPasteInput, type N
 import en from '@locales/en.json';
 
 vi.mock('@web/data/api/canvas', () => ({ canvasApi: { paste: vi.fn() } }));
+vi.mock('@web/data/yjs/space-write', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/data/yjs/space-write')>();
+  return { ...actual, checkAdd: vi.fn(actual.checkAdd) };
+});
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
 
 import { canvasApi } from '@web/data/api/canvas';
+import { checkAdd } from '@web/data/yjs/space-write';
 import { toast } from '@web/lib/toast';
 import { _resetForTests, destroyDoc, docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { addNode, createCanvasUndoManager, getTextBody, removeNode, setNodeLocked } from '@web/data/yjs/canvas-space';
@@ -164,6 +169,26 @@ describe('replaceNodeContent: media nodes', () => {
     expect(sentBody().pairs).toEqual(expect.arrayContaining([{ url: B_VID, cover: B_COVER }]));
   });
 
+  it('carries the Motion link of a video B, which belongs to its content', async () => {
+    const link = { spaceId: 'motion-space', executionId: 'run-1', videoUrl: B_VID };
+    addNode(PID, SID, fields(A, 'video', { content: A_VID, coverUrl: A_COVER }));
+    addNode(PID, SID, fields(B, 'video', { content: B_VID, coverUrl: B_COVER, sourceAnimation: link } as never));
+
+    await replace();
+
+    expect(dataOf(A)!.sourceAnimation).toEqual(link);
+  });
+
+  it('drops the Motion link A had when B has none', async () => {
+    const link = { spaceId: 'motion-space', executionId: 'run-1', videoUrl: A_VID };
+    addNode(PID, SID, fields(A, 'video', { content: A_VID, coverUrl: A_COVER, sourceAnimation: link } as never));
+    addNode(PID, SID, fields(B, 'video', { content: B_VID, coverUrl: B_COVER }));
+
+    await replace();
+
+    expect(dataOf(A)!.sourceAnimation).toBeUndefined();
+  });
+
   it('carries B done results and its selection, leaving the failed ones behind', async () => {
     addNode(PID, SID, fields(A, 'image', { content: A_IMG }));
     addNode(PID, SID, fields(B, 'image', {
@@ -280,6 +305,15 @@ describe('replaceNodeContent: when the server says no or A changes meanwhile', (
     await pending;
 
     expect(hasDoc(docName.canvasSpace(PID, SID))).toBe(false);
+  });
+
+  it('sends nothing and writes nothing when the Space cannot take new content', async () => {
+    vi.mocked(checkAdd).mockReturnValueOnce({ ok: false, reason: 'full' } as never);
+
+    await replace();
+
+    expect(canvasApi.paste).not.toHaveBeenCalled();
+    expect(dataOf(A)!.content).toBe(A_IMG);
   });
 
   it('sends nothing when B is gone', async () => {
