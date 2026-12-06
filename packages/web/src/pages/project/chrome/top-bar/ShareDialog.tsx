@@ -363,7 +363,7 @@ function StudioMemberList(props: StudioMemberListProps): React.JSX.Element {
     <>
       <ReadState status={status} error={props.error} retrying={props.retrying} onRetry={props.onRetry} retryTestId='share-candidates-retry' />
       <Command shouldFilter={false} className='h-auto rounded-none bg-transparent'>
-        <CommandList className='px-1'>
+        <CommandList className='px-1' viewportClassName=''>
           {candidates.map((candidate) => {
             const open = candidate.state.kind === 'open';
             return (

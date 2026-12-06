@@ -85,8 +85,11 @@ CommandInput.displayName = CommandPrimitive.Input.displayName;
 
 const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof CommandPrimitive.List> & {
+    /** Classes for the scroller; a caller inside a scroller of its own passes `''` so the list does not scroll apart. */
+    viewportClassName?: string;
+  }
+>(({ className, children, viewportClassName = 'max-h-[300px]', ...props }, ref) => (
   <CommandPrimitive.List
     ref={ref}
     className={cn('overflow-hidden', className)}
@@ -96,7 +99,7 @@ const CommandList = React.forwardRef<
         no layout space, hover changes color only. The height cap moves to
         the Radix viewport (the scroller); cmdk's active-item scrollIntoView
         scrolls the nearest scrollable ancestor, which is that viewport. */}
-    <ScrollArea viewportClassName='max-h-[300px]'>{children}</ScrollArea>
+    <ScrollArea viewportClassName={viewportClassName}>{children}</ScrollArea>
   </CommandPrimitive.List>
 ));
 CommandList.displayName = CommandPrimitive.List.displayName;

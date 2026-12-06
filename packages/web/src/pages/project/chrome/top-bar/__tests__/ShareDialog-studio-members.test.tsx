@@ -316,6 +316,13 @@ describe('ShareDialog — Studio member list', () => {
     expect(useUIStore.getState().shareOpen).toBe(false);
   });
 
+  it('scrolls the member list with the rest of the popover, not on its own', async () => {
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    const viewports = screen.getByTestId('share-popover').querySelectorAll('[data-radix-scroll-area-viewport]');
+    for (const viewport of viewports) expect(viewport.className).not.toMatch(/max-h-/);
+  });
+
   it('leaves Home and End to the text box', async () => {
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
