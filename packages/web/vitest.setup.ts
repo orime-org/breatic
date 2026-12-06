@@ -354,6 +354,18 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
+// A media element's prototype ends with the file too. Files replace `play`, `pause` and `load` by assignment, which no
+// mock restore undoes, and a later file's `vi.spyOn` on the same method then returns that mock with its calls so far.
+// The pristine descriptors are taken once per process, before any file can change them.
+const mediaPrototype = (globalThis as { __pristineMediaPrototype?: Map<PropertyKey, PropertyDescriptor> });
+mediaPrototype.__pristineMediaPrototype ??= new Map(Reflect.ownKeys(HTMLMediaElement.prototype)
+  .map((key) => [key, Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, key)!]));
+afterAll(() => {
+  const pristine = mediaPrototype.__pristineMediaPrototype!;
+  for (const key of Reflect.ownKeys(HTMLMediaElement.prototype)) if (!pristine.has(key)) Reflect.deleteProperty(HTMLMediaElement.prototype, key);
+  for (const [key, descriptor] of pristine) Object.defineProperty(HTMLMediaElement.prototype, key, descriptor);
+});
+
 // Run-once presses live in a module-level registry, outside any component.
 // Imported here, after the case, so a file that mocks `sonner` has already
 // put its mock in place: a static import from this file would load the toast
