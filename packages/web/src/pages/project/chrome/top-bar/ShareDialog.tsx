@@ -110,10 +110,15 @@ export function ShareDialog({
     void refetch();
   }, [refetch]);
 
-  /** Re-read the Studio's members after a loading failure. */
+  /**
+   * Re-read the Studio's members after a loading failure, and the Project with
+   * them: the Studio's slug may have changed since the page opened, and the
+   * member list follows the slug the Project reports.
+   */
   const retryStudioMembers = React.useCallback((): void => {
+    void queryClient.invalidateQueries({ queryKey: ['project', projectId] });
     void refetchStudioMembers();
-  }, [refetchStudioMembers]);
+  }, [queryClient, projectId, refetchStudioMembers]);
 
   const [invite, setInvite] = React.useState('');
   const [inviteRole, setInviteRole] =
@@ -149,18 +154,17 @@ export function ShareDialog({
   const nobodyElse = (studioMembers.data?.members ?? []).every((m) => m.userId === ownerId);
 
   /**
-   * Pick or unpick one candidate; only an invitable row responds.
-   * @param candidate - The row pressed.
+   * Pick or unpick one invitable candidate.
+   * @param email - The candidate's normalised address.
    */
-  const togglePick = React.useCallback((candidate: InviteCandidate): void => {
-    if (candidate.state.kind !== 'open') return;
-    setPicked((current) => (current.includes(candidate.email)
-      ? current.filter((email) => email !== candidate.email)
-      : [...current, candidate.email]));
+  const togglePick = React.useCallback((email: string): void => {
+    setPicked((current) => (current.includes(email)
+      ? current.filter((picked) => picked !== email)
+      : [...current, email]));
     setRowErrors((current) => {
-      if (!(candidate.email in current)) return current;
+      if (!(email in current)) return current;
       const next = { ...current };
-      delete next[candidate.email];
+      delete next[email];
       return next;
     });
   }, []);
@@ -175,7 +179,11 @@ export function ShareDialog({
   async function handleSendInvite(): Promise<void> {
     if (inviteSubmitting) return;
     if (recipients.length === 0) {
-      setInviteError(t('share.invalidEmail'));
+      // A complete address of someone who cannot be invited gets the sentence the server gives for it.
+      const typed = candidates.find((c) => c.email === normalizeEmail(invite))?.state.kind;
+      setInviteError(typed === 'member'
+        ? t('server.project.already_member')
+        : typed === 'invited' ? t('server.project.already_invited') : t('share.invalidEmail'));
       return;
     }
     setInviteError(null);
@@ -222,53 +230,51 @@ export function ShareDialog({
         className='w-max min-w-80 max-w-[calc(100vw-1rem)] p-1'
         data-testid='share-popover'
       >
-        <Command shouldFilter={false} loop className='h-auto rounded-none bg-transparent'>
-          <SectionTitle>{t('share.inviteSection')}</SectionTitle>
-          <div className='flex items-center gap-2 px-2 pb-2'>
-            <Input
-              // The box also takes names typed with an input method, which an email field switches off in some browsers.
-              type='text'
-              autoComplete='off'
-              value={invite}
-              onChange={(e) => {
-                setInvite(e.target.value);
-                if (inviteError) setInviteError(null);
-              }}
-              placeholder={t('share.invitePlaceholder')}
-              className='h-8 flex-1 text-sm'
-              data-testid='share-invite-input'
-              disabled={inviteSubmitting}
-              aria-invalid={!!inviteError || undefined}
-            />
-            <RoleSelect
-              value={inviteRole}
-              onChange={setInviteRole}
-              disabled={inviteSubmitting}
-              testId='share-invite-role'
-            />
-          </div>
-          {inviteError ? (
-            <p
-              className='px-2 pb-1 text-xs text-status-error-foreground'
-              role='alert'
-            >
-              {inviteError}
-            </p>
-          ) : null}
-          <StudioMemberList
-            status={studioMembers.isPending ? 'loading' : studioMembers.isError ? 'error' : 'ready'}
-            error={studioMembers.error}
-            retrying={studioMembers.isFetching}
-            onRetry={retryStudioMembers}
-            candidates={candidates}
-            picked={picked}
-            rowErrors={rowErrors}
+        <SectionTitle>{t('share.inviteSection')}</SectionTitle>
+        <div className='flex items-center gap-2 px-2 pb-2'>
+          <Input
+            // The box also takes names typed with an input method, which an email field switches off in some browsers.
+            type='text'
+            autoComplete='off'
+            value={invite}
+            onChange={(e) => {
+              setInvite(e.target.value);
+              if (inviteError) setInviteError(null);
+            }}
+            placeholder={t('share.invitePlaceholder')}
+            className='h-8 flex-1 text-sm'
+            data-testid='share-invite-input'
             disabled={inviteSubmitting}
-            nobodyElse={nobodyElse}
-            searching={invite.trim() !== ''}
-            onToggle={togglePick}
+            aria-invalid={!!inviteError || undefined}
           />
-        </Command>
+          <RoleSelect
+            value={inviteRole}
+            onChange={setInviteRole}
+            disabled={inviteSubmitting}
+            testId='share-invite-role'
+          />
+        </div>
+        {inviteError ? (
+          <p
+            className='px-2 pb-1 text-xs text-status-error-foreground'
+            role='alert'
+          >
+            {inviteError}
+          </p>
+        ) : null}
+        <StudioMemberList
+          status={studioMembers.isPending ? 'loading' : studioMembers.isError ? 'error' : 'ready'}
+          error={studioMembers.error}
+          retrying={studioMembers.isFetching}
+          onRetry={retryStudioMembers}
+          candidates={candidates}
+          picked={picked}
+          rowErrors={rowErrors}
+          disabled={inviteSubmitting}
+          nobodyElse={nobodyElse}
+          searching={invite.trim() !== ''}
+          onToggle={togglePick}
+        />
         <div className='px-2 pb-2'>
           <Button
             size='form'
@@ -338,51 +344,62 @@ interface StudioMemberListProps {
   nobodyElse: boolean;
   /** The box holds text, so an empty list means nothing matched. */
   searching: boolean;
-  onToggle: (candidate: InviteCandidate) => void;
+  onToggle: (email: string) => void;
 }
 
 /**
- * The pickable list under the invite box: loading, a read error with retry,
- * an empty or no-match note, or one row per candidate.
+ * The pickable list under the invite box. Loading and a read error with retry
+ * sit above it; the rows always render, so a typed address and its refusal
+ * show even while the Studio's members are missing. Only the rows take part in
+ * the list's key handling.
  * @param props - The list's data, state and handlers.
  * @returns The list section of the popover.
  */
 function StudioMemberList(props: StudioMemberListProps): React.JSX.Element {
   const t = useTranslation();
   const { status, candidates, onToggle, picked, rowErrors, disabled } = props;
-  if (status === 'loading') {
-    return <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>;
-  }
-  if (status === 'error') {
-    return (
-      <div className='flex items-center gap-2 px-2 pb-2'>
-        <p role='alert' className='text-xs text-status-error-foreground'>
-          {props.error instanceof ApiException ? props.error.message : t('common.pageUnavailable.message')}
-        </p>
-        <Button variant='outline' size='sm' loading={props.retrying} onClick={props.onRetry} data-testid='share-candidates-retry'>
-          {t('common.pageUnavailable.action')}
-        </Button>
-      </div>
-    );
-  }
   return (
     <>
-      <CommandList className='px-1'>
-        {candidates.map((candidate) => (
-          <InviteCandidateRow
-            key={candidate.key}
-            candidate={candidate}
-            picked={picked.includes(candidate.email)}
-            error={rowErrors[normalizeEmail(candidate.email)]}
-            disabled={disabled}
-            onToggle={onToggle}
-          />
-        ))}
-      </CommandList>
-      {candidates.length === 0 && props.searching ? (
+      {status === 'loading' ? (
+        <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>
+      ) : null}
+      {status === 'error' ? (
+        <div className='flex items-center gap-2 px-2 pb-2'>
+          <p role='alert' className='text-xs text-status-error-foreground'>
+            {props.error instanceof ApiException ? props.error.message : t('common.pageUnavailable.message')}
+          </p>
+          <Button variant='outline' size='sm' loading={props.retrying} onClick={props.onRetry} data-testid='share-candidates-retry'>
+            {t('common.pageUnavailable.action')}
+          </Button>
+        </div>
+      ) : null}
+      <Command shouldFilter={false} loop className='h-auto rounded-none bg-transparent'>
+        <CommandList className='px-1'>
+          {candidates.map((candidate) => {
+            const open = candidate.state.kind === 'open';
+            return (
+              <InviteCandidateRow
+                key={candidate.key}
+                rowKey={candidate.key}
+                email={candidate.email}
+                name={candidate.name}
+                avatarUrl={candidate.avatarUrl}
+                external={candidate.external}
+                state={candidate.state.kind}
+                memberRole={candidate.state.kind === 'member' ? candidate.state.role : null}
+                picked={open && picked.includes(candidate.email)}
+                error={rowErrors[candidate.email]}
+                disabled={disabled}
+                onToggle={onToggle}
+              />
+            );
+          })}
+        </CommandList>
+      </Command>
+      {status === 'ready' && candidates.length === 0 && props.searching ? (
         <p className='px-2 pb-2 text-xs text-muted-foreground' data-testid='share-candidates-no-match'>{t('share.noMatch')}</p>
       ) : null}
-      {props.nobodyElse && !props.searching ? (
+      {status === 'ready' && props.nobodyElse && !props.searching ? (
         <p className='px-2 pb-2 text-xs text-muted-foreground' data-testid='share-candidates-empty'>{t('share.noOtherMembers')}</p>
       ) : null}
     </>
@@ -392,43 +409,55 @@ function StudioMemberList(props: StudioMemberListProps): React.JSX.Element {
 /** The never-translated role names a Project member's row shows. */
 const ROLE_NAME_KEY = { owner: 'role.owner', editor: 'role.editor', viewer: 'role.viewer' } as const;
 
-/** One candidate and what pressing it does. */
+/** One candidate, as plain values so the memo can skip unchanged rows. */
 interface InviteCandidateRowProps {
-  candidate: InviteCandidate;
+  rowKey: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  external: boolean;
+  state: InviteCandidate['state']['kind'];
+  /** The Project role of a member row; null otherwise. */
+  memberRole: ProjectRole | null;
   picked: boolean;
   error: string | undefined;
   disabled: boolean;
-  onToggle: (candidate: InviteCandidate) => void;
+  onToggle: (email: string) => void;
 }
 
 /**
  * One pickable person: a check, their avatar, name and address, and their
  * state when they cannot be picked; a refused invite's reason sits under it.
- * @param props - The candidate, whether it is picked, its error and the toggle.
+ * @param props - The candidate's fields, whether it is picked, its error and the toggle.
  * @returns The list row.
  */
 const InviteCandidateRow = React.memo(function InviteCandidateRow({
-  candidate,
+  rowKey,
+  email,
+  name,
+  avatarUrl,
+  external,
+  state,
+  memberRole,
   picked,
   error,
   disabled,
   onToggle,
 }: InviteCandidateRowProps): React.JSX.Element {
   const t = useTranslation();
-  const open = candidate.state.kind === 'open';
+  const open = state === 'open';
   /** Pick or unpick this row. */
-  const handleSelect = React.useCallback((): void => onToggle(candidate), [onToggle, candidate]);
-  const roleName = candidate.state.kind === 'member' ? t(ROLE_NAME_KEY[candidate.state.role]) : '';
-  const stateLabel = candidate.state.kind === 'member'
-    ? t('share.alreadyMember', { role: roleName })
-    : candidate.state.kind === 'invited' ? t('share.alreadyInvited') : null;
+  const handleSelect = React.useCallback((): void => onToggle(email), [onToggle, email]);
+  const stateLabel = memberRole !== null
+    ? t('share.alreadyMember', { role: t(ROLE_NAME_KEY[memberRole]) })
+    : state === 'invited' ? t('share.alreadyInvited') : null;
   return (
     <CommandItem
-      value={candidate.key}
+      value={rowKey}
       disabled={!open || disabled}
       onSelect={handleSelect}
-      data-testid={`share-candidate-${candidate.key}`}
-      data-state={candidate.state.kind}
+      data-testid={`share-candidate-${rowKey}`}
+      data-state={state}
       data-picked={picked || undefined}
       className={open ? 'flex-col items-stretch gap-1 cursor-pointer' : 'flex-col items-stretch gap-1 data-[disabled=true]:opacity-100'}
     >
@@ -439,14 +468,14 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
           aria-hidden
           className={open ? 'pointer-events-none' : 'pointer-events-none invisible'}
         />
-        <StudioAvatar name={candidate.name ?? candidate.email} type='personal' avatarUrl={candidate.avatarUrl} size='sm' />
+        <StudioAvatar name={name ?? email} type='personal' avatarUrl={avatarUrl} size='sm' />
         <div className='min-w-0 max-w-56 flex-1'>
-          {candidate.external ? (
-            <div className='truncate text-sm'>{t('share.inviteEmailRow', { email: candidate.email })}</div>
+          {external ? (
+            <div className='truncate text-sm'>{t('share.inviteEmailRow', { email })}</div>
           ) : (
             <>
-              <div className='truncate text-sm font-semibold'>{candidate.name}</div>
-              <div className='truncate text-xs text-muted-foreground'>{candidate.email}</div>
+              <div className='truncate text-sm font-semibold'>{name}</div>
+              <div className='truncate text-xs text-muted-foreground'>{email}</div>
             </>
           )}
         </div>

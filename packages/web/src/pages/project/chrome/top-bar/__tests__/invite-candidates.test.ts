@@ -119,6 +119,11 @@ describe('emailsToSend', () => {
     expect(emailsToSend(build('Maya@studio.test'), [], 'Maya@studio.test')).toEqual(['maya@studio.test']);
   });
 
+  it('drops a pick whose person has since joined the Project or been invited', () => {
+    const picked = ['zhou@studio.test', 'chen@studio.test'];
+    expect(emailsToSend(build('', picked), picked, '')).toEqual(['zhou@studio.test']);
+  });
+
   it('ignores a search term, an address already picked and an address that cannot be invited', () => {
     expect(emailsToSend(build('ma', ['zhou@studio.test']), ['zhou@studio.test'], 'ma')).toEqual(['zhou@studio.test']);
     expect(emailsToSend(build('zhou@studio.test', ['zhou@studio.test']), ['zhou@studio.test'], 'zhou@studio.test')).toEqual(['zhou@studio.test']);

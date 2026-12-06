@@ -7,11 +7,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
-import type { PendingProjectInvitationSummary, StudioMemberSummary } from '@breatic/shared';
+import { t, type PendingProjectInvitationSummary, type StudioMemberSummary } from '@breatic/shared';
 
 import { ShareDialog } from '@web/pages/project/chrome/top-bar/ShareDialog';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -220,5 +220,81 @@ describe('ShareDialog — Studio member list', () => {
     useUIStore.setState({ shareOpen: true });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['project-members', PID] }));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['project', PID, 'invitations'] });
+  });
+  it('counts and sends only picks that can still be invited when the pending list arrives late', async () => {
+    const user = userEvent.setup();
+    let release!: (rows: PendingProjectInvitationSummary[]) => void;
+    vi.mocked(projectInvitationsApi.listPending).mockReturnValue(new Promise((resolve) => { release = resolve; }));
+    setup();
+    await user.click(await screen.findByTestId('share-candidate-u-invited'));
+    await user.click(row('u-zhou'));
+    expect(screen.getByTestId('share-send-invite')).toHaveTextContent('2');
+    release([pending('u-invited', 'Chen Wei', 'chen@studio.test')]);
+    await waitFor(() => expect(row('u-invited')).toHaveAttribute('data-state', 'invited'));
+    expect(row('u-invited')).not.toHaveAttribute('data-picked');
+    expect(screen.getByTestId('share-send-invite')).toHaveTextContent('1');
+  });
+
+  it('says why a typed address of a Project member or an invited person cannot be invited', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    await user.type(screen.getByTestId('share-invite-input'), 'lin@studio.test');
+    await user.click(screen.getByTestId('share-send-invite'));
+    expect(screen.getByRole('alert')).toHaveTextContent(t('server.project.already_member'));
+    await user.clear(screen.getByTestId('share-invite-input'));
+    await user.type(screen.getByTestId('share-invite-input'), 'CHEN@studio.test');
+    await user.click(screen.getByTestId('share-send-invite'));
+    expect(screen.getByRole('alert')).toHaveTextContent(t('server.project.already_invited'));
+    expect(projectInvitationsApi.inviteMember).not.toHaveBeenCalled();
+  });
+
+  it('shows a refused reason while the Studio member list could not be read', async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectInvitationsApi.inviteMember).mockRejectedValue(
+      new ApiException({ status: 404, code: 'NOT_FOUND', message: 'Not registered', fromServer: true }),
+    );
+    setup();
+    vi.mocked(studiosApi.listMembers).mockReset();
+    vi.mocked(studiosApi.listMembers).mockRejectedValue(
+      new ApiException({ status: 503, code: 'UNAVAILABLE', message: 'Members unavailable', fromServer: true }),
+    );
+    await client.resetQueries({ queryKey: ['studio', SLUG, 'members'] });
+    await screen.findByText('Members unavailable');
+    await user.type(screen.getByTestId('share-invite-input'), 'new@outside.test');
+    await user.click(screen.getByTestId('share-send-invite'));
+    expect(await screen.findByText('Not registered')).toBeInTheDocument();
+  });
+
+  it('reads the Project again on retry, so a renamed Studio is found', async () => {
+    const user = userEvent.setup();
+    setup();
+    vi.mocked(studiosApi.listMembers).mockReset();
+    vi.mocked(studiosApi.listMembers).mockRejectedValue(
+      new ApiException({ status: 404, code: 'NOT_FOUND', message: 'Not found', fromServer: true }),
+    );
+    await client.resetQueries({ queryKey: ['studio', SLUG, 'members'] });
+    await screen.findByText('Not found');
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await user.click(screen.getByTestId('share-candidates-retry'));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['project', PID] });
+  });
+
+  it('makes a person pickable again once their invitation is revoked', async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectInvitationsApi.revoke).mockResolvedValue({ ok: true });
+    setup();
+    await waitFor(() => expect(row('u-invited')).toHaveAttribute('data-state', 'invited'));
+    vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([]);
+    await user.click(within(screen.getByTestId('share-invitation-inv-chen@studio.test')).getByRole('button'));
+    await waitFor(() => expect(row('u-invited')).toHaveAttribute('data-state', 'open'));
+  });
+
+  it('leaves Home and End to the text box', async () => {
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    const box = screen.getByTestId('share-invite-input');
+    expect(fireEvent.keyDown(box, { key: 'Home' })).toBe(true);
+    expect(fireEvent.keyDown(box, { key: 'End' })).toBe(true);
   });
 });

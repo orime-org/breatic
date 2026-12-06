@@ -103,15 +103,16 @@ export function buildInviteCandidates(input: InviteCandidateInput): InviteCandid
 }
 
 /**
- * The addresses a press of send invites: the picks, plus a complete, invitable address left in the box.
- * @param candidates - The rows built for the same box and picks.
+ * The addresses a press of send invites: the picks that can still be invited, plus a complete, invitable address left
+ * in the box. A pick whose person has since joined the Project or been invited drops out.
+ * @param candidates - The rows built for the same box and picks; every pick has a row.
  * @param picked - The picked addresses, lower-cased.
  * @param query - What is in the box.
  * @returns The addresses to invite, in order.
  */
 export function emailsToSend(candidates: readonly InviteCandidate[], picked: readonly string[], query: string): string[] {
+  const invitable = new Set(candidates.flatMap((c) => (c.state.kind === 'open' ? [c.email] : [])));
+  const sendable = picked.filter((email) => invitable.has(email));
   const typed = normalizeEmail(query);
-  if (!looksLikeEmail(typed) || picked.includes(typed)) return [...picked];
-  const row = candidates.find((c) => c.email === typed);
-  return row?.state.kind === 'open' ? [...picked, typed] : [...picked];
+  return looksLikeEmail(typed) && invitable.has(typed) && !sendable.includes(typed) ? [...sendable, typed] : sendable;
 }
