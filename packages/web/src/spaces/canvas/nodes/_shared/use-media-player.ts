@@ -2,19 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
+import type { MediaSurfaceBinding, VideoRendererLeaving } from '@web/spaces/canvas/video-presentation/types';
 
 /** Where a player stands: what one player hands another (inner#1844). */
-export interface MediaPlayerState {
-  /** Playback position, seconds. */
-  time: number;
-  /** Whether it is playing. */
-  playing: boolean;
-  /** Whether it is muted. */
-  muted: boolean;
-  /** Volume, 0..1. */
-  volume: number;
-}
+export type MediaPlayerState = VideoRendererLeaving;
 
 /**
  * Writes where a player stands into an element: what one player hands

@@ -93,8 +93,17 @@ export interface VideoRendererCallbacks {
   evicted?: (leaving?: VideoRendererLeaving) => void;
 }
 
-/** A renderer's element as it stood just before the renderer cleared it (inner#2222 design 4.1.1). */
-export interface VideoRendererLeaving { time: number; playing: boolean; volume: number; muted: boolean }
+/** Where a media element stands: what a renderer reads before clearing it and what one player hands another (inner#1844, inner#2222 design 4.1.1). */
+export interface VideoRendererLeaving {
+  /** Playback position, seconds. */
+  time: number;
+  /** Whether it is playing. */
+  playing: boolean;
+  /** Volume, 0..1. */
+  volume: number;
+  /** Whether it is muted. */
+  muted: boolean;
+}
 
 /** A single renderer's resource cleanup. */
 export interface VideoRendererResource {
