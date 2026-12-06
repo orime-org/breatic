@@ -311,18 +311,16 @@ export function ShareDialog({
             <>
               <Separator />
               <SectionTitle>{t('share.pendingTitle')}</SectionTitle>
-              <ScrollArea viewportClassName='max-h-80'>
-                <ul>
-                  {invitations.data.map((invitation) => (
-                    <ProjectInvitationRow
-                      key={invitation.invitationId}
-                      invitation={invitation}
-                      revoking={revokingIds.includes(invitation.invitationId)}
-                      onRevoke={revoke}
-                    />
-                  ))}
-                </ul>
-              </ScrollArea>
+              <ul>
+                {invitations.data.map((invitation) => (
+                  <ProjectInvitationRow
+                    key={invitation.invitationId}
+                    invitation={invitation}
+                    revoking={revokingIds.includes(invitation.invitationId)}
+                    onRevoke={revoke}
+                  />
+                ))}
+              </ul>
             </>
           ) : null}
         </ScrollArea>
