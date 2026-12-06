@@ -49,6 +49,14 @@ describe('what the canvas puts the user on', () => {
     });
   });
 
+  it('selects the one generation and opens no panel after Run, which the server generates', () => {
+    const proposal = flow([written('Copy'), generates('Result')]);
+
+    const focus = whatToFocus(proposal, { nodeIds: ['n-copy', 'n-result'], groupId: 'g-1' }, true);
+
+    expect(focus).toEqual({ select: ['n-result'] });
+  });
+
   it('selects the group and opens nothing when several things generate', () => {
     // A panel is up to 600px wide and hangs under its own node, so opening
     // one covers the others -- the same thing as moving the camera on them.

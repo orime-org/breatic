@@ -25,7 +25,7 @@ import {
 import { isSceneModelMediaType, modesOf, picturesOf, t, type SceneGenerationOrigin, type SceneTaskNotice, type TaskEntity } from "@breatic/shared";
 import * as projectService from "@server/modules/project/project.service.js";
 import { publishSpaceTasksQuietly } from "@server/modules/task/publish-counts.js";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
+import { tasksQueue } from "@breatic/domain";
 
 type SpaceRow = NonNullable<Awaited<ReturnType<typeof sceneTaskService.findById>>>;
 

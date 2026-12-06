@@ -35,10 +35,9 @@ import {
   buildRoleUpgradeRequestMail,
   buildProjectJoinRequestMail,
   buildMembershipEndedMail,
-  buildStorageQuotaExceededMail,
   buildCreditArrivalMail,
 } from "@server/utils/notification-mail.js";
-import { escapeHtml, type RenderedMail } from "@breatic/domain";
+import { buildStorageQuotaExceededMail, escapeHtml, type RenderedMail } from "@breatic/domain";
 import { buildSignupCodeMail, buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
 
 loadLocales();

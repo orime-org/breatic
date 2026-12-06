@@ -14,10 +14,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The params each refusal check was asked about; the real check still answers.
 const { refusalAsked } = vi.hoisted(() => ({ refusalAsked: [] as { model: string; params: Readonly<Record<string, unknown>> }[] }));
+// Models a case says this deployment has no price for; every other model is priced as it is.
+const { unpriced } = vi.hoisted(() => ({ unpriced: new Set<string>() }));
 vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => {
   const original = await importOriginal<typeof Catalog>();
   return {
     ...original,
+    estimateModelCredits: async (...args: Parameters<typeof original.estimateModelCredits>) => (unpriced.has(args[0]) ? undefined : original.estimateModelCredits(...args)),
     inputRefusalFor: async (...args: Parameters<typeof original.inputRefusalFor>) => {
       refusalAsked.push({ model: args[0], params: args[1].params });
       return original.inputRefusalFor(...args);
@@ -30,6 +33,7 @@ import { formatCredits, setLocale, type ProposalAnswer, type ProposalNode } from
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
+import { estimateForResults } from "@breatic/shared/pricing";
 import type * as Catalog from "@domain/model-catalog/model-catalog.js";
 
 import { answerFor, checkedAnswerFor, makeProposeCanvasAction, renderProposalForModel, sentParams, type MaterialFacts, type MaterialTable } from "../propose-canvas-action.js";
@@ -437,3 +441,90 @@ describe("the params a proposed run is judged on (inner#1953)", () => {
   });
 });
 
+
+// inner#2193: the card shows the total next to Run, so the answer carries each generation's estimate and the model's
+// line is read from those same estimates.
+describe("the estimates a placed answer carries for the card", () => {
+  it("carries each priced generate node's estimate by its index, at the params it was sent with", async () => {
+    const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
+    const prices = await sentPrices();
+    expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, credits: one.estimate?.credits }))).toEqual([
+      { index: 0, credits: prices[0] },
+      { index: 1, credits: prices[1] },
+    ]);
+  });
+
+  it("keeps a generation this deployment has no price for, with no estimate, so the card says at least as the model does", async () => {
+    unpriced.add("nano-banana-2");
+    try {
+      const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
+      expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, priced: one.estimate !== undefined }))).toEqual([
+        { index: 0, priced: false },
+        { index: 1, priced: true },
+      ]);
+    } finally {
+      unpriced.clear();
+    }
+  });
+
+  it("leaves out a generation the payer runs on their own key", async () => {
+    const keysFor = async (purpose: KeyPurpose): Promise<{ keyId: string | null; route: { mode: "default" } | { mode: "upstream"; upstream: string } }> =>
+      purpose.kind === "media" && purpose.model === "nano-banana-2"
+        ? { keyId: "key-row-1", route: { mode: "upstream", upstream: "wavespeed" } }
+        : { keyId: null, route: { mode: "default" } };
+    const answer = await checkedAnswerFor(inputSchema.parse(TAKES), undefined, undefined, keysFor);
+    expect(answer.placed && answer.prices?.map((one) => one.index)).toEqual([1]);
+  });
+
+  it("prices a generation for the results it asks for, as the panel does (inner#2037)", async () => {
+    const one = await checkedAnswerFor(inputSchema.parse(TAKES));
+    const two = await checkedAnswerFor(inputSchema.parse({ ...TAKES, nodes: [{ ...TAKES.nodes[0], outputCount: 2 }, TAKES.nodes[1]] }));
+    if (!one.placed || !two.placed) throw new Error("refused");
+    const single = one.prices?.find((price) => price.index === 0)?.estimate;
+    expect(single).toBeDefined();
+    expect(two.prices?.find((price) => price.index === 0)?.estimate).toEqual(estimateForResults(single, 2));
+    expect(two.prices?.find((price) => price.index === 1)).toEqual(one.prices?.find((price) => price.index === 1));
+  });
+
+  it("reads the model's lines from the estimates the answer carries", async () => {
+    const answer = placed();
+    if (!answer.placed) throw new Error("refused");
+    const carried: ProposalAnswer = { ...answer, prices: [{ index: 0, estimate: { credits: 7.5, bound: "exact" } }, { index: 1, estimate: { credits: 2.5, bound: "exact" } }] };
+    const said = await renderProposalForModel(carried);
+    expect(said).toContain(formatCredits(7.5, "en-US"));
+    expect(said).toContain(formatCredits(10, "en-US"));
+  });
+});
+
+describe("what the proposal tool tells the model about the card (inner#2193)", () => {
+  /**
+   * The tool's description.
+   * @returns The text.
+   */
+  function description(): string {
+    return String((makeProposeCanvasAction() as unknown as { description?: string }).description);
+  }
+
+  it("says the card has a Place button and a Run button, and what each does", () => {
+    const text = description();
+    expect(text).toContain(
+      "The card has two buttons: Place puts the nodes on a canvas the user picks, and Run puts them there and then generates every generation on it in upstream-to-downstream order.",
+    );
+    expect(text).not.toContain("as a card they place with one press");
+  });
+
+  it("asks the agent to say the total and that the user can run it straight away when nothing is missing", () => {
+    expect(description()).toContain(
+      "say it in your reply, and when every input has its material, say they can press Run to have it all generated: " +
+        "Run feeds each result into the nodes that take it, so after Run there is nothing for them to pick or press",
+    );
+  });
+
+  it("asks for a required input with no material before proposing, also when the user has it but has not sent it", () => {
+    expect(description()).toContain("or the user says they have it but has not sent it) is asked for before you propose");
+  });
+
+  it("names, when it asks, the inputs the work can go ahead without", () => {
+    expect(description()).toContain("also name the inputs the work can go ahead without and say they are not needed");
+  });
+});

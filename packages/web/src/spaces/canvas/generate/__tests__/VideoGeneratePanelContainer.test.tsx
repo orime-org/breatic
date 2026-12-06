@@ -61,6 +61,7 @@ import { toast } from 'sonner';
 import en from '@locales/en.json';
 
 import { VideoGeneratePanelContainer } from '@web/spaces/canvas/generate/VideoGeneratePanelContainer';
+import { taskRequestForNode } from '@web/spaces/canvas/generate/node-task-request';
 import {
   addEdge,
   addNode,
@@ -2969,5 +2970,98 @@ describe('camera commands', () => {
     expect(count.textContent).toBe('0/3');
     for (const name of ['Push in', 'Zoom out']) fireEvent.click(screen.getByTestId(option(name)));
     expect(count.textContent).toBe('2/3 · [Push in,Zoom out]');
+  });
+});
+
+describe('VideoGeneratePanelContainer — the request a Run builds for the node', () => {
+  /** A Kling model that writes its shots into the prompt. */
+  const KLING: ModelEntry = {
+    ...T2V,
+    name: 'kling-v4',
+    display_name: 'Kling v4',
+    mode: ['t2v'],
+    params: {
+      duration: { description: '', values: [3, 5, 10], default: 5, fill: 'panel' },
+      shots: {
+        description: '',
+        default: null,
+        type: 'items',
+        max_items: 6,
+        modes: ['t2v'],
+        into_prompt: 'Shot {n} [{start}-{end}s]: {prompt}',
+        fill: 'storyboard',
+        fields: { prompt: { type: 'text' }, duration: { values: [1, 2, 3, 4, 5] } },
+      },
+    },
+  };
+
+  beforeEach(() => {
+    _resetForTests();
+    canvasSessions.of('s').setState({ panelHostId: null, panelKind: null, pickSession: null });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * Presses the panel's generate button and reads what it sent.
+   * @param stored - The target's data, as the board's view of it.
+   * @param board - Extra board nodes and edges.
+   * @returns The request the panel sent.
+   */
+  async function panelSends(stored: Record<string, unknown>, board: BoardOverrides = {}): Promise<unknown> {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't1' } as Awaited<
+      ReturnType<typeof canvasApi.createTask>
+    >);
+    mountContainer('video', stored, board);
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'video');
+    });
+    const execute = await screen.findByTestId('generate-video-execute');
+    await waitFor(() => expect(execute).not.toBeDisabled());
+    fireEvent.click(execute);
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    return create.mock.calls[0]?.[0];
+  }
+
+  it('is the request the panel sends, with an @-mentioned reference', async () => {
+    const models = catalog();
+    vi.spyOn(modelsApi, 'list').mockResolvedValue(models);
+    const stored = { mode: 'ref', model: 'kling-o3-pro-ref' };
+    seedVideoNode(stored);
+    const source = { id: 'ref-a', type: 'image' as const, data: { handling: false as const, name: 'A', content: 'https://cdn/a.png' } };
+    addNode('p', 's', {
+      id: source.id,
+      type: 'image',
+      position: { x: 0, y: 0 },
+      data: { name: 'A', createdAt: 1000, createdBy: 'u1', locked: false, attachments: [], content: source.data.content },
+    } as Parameters<typeof addNode>[2]);
+    const wire = { id: 'r-a', source: 'ref-a', target: 'target' };
+    addEdge('p', 's', wire);
+    typePromptMentioning('she walks into frame', ['ref-a']);
+    const sent = await panelSends(stored, { nodes: [source], edges: [wire] });
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    expect(built.params.images).toEqual(['https://cdn/a.png']);
+    expect(built).toEqual(sent);
+  });
+
+  it('is the request the panel sends on Multi-shot', async () => {
+    const models = { ...catalog(), video: [KLING, ...catalog().video] };
+    vi.spyOn(modelsApi, 'list').mockResolvedValue(models);
+    const stored = { mode: 't2v', model: 'kling-v4', modelByMode: { t2v: 'kling-v4' }, multiShot: true };
+    seedVideoNode(stored);
+    enterStoryboardShots('p', 's', 'target', 5);
+    ['a paper boat', 'the pond at dusk'].forEach((text, index) => {
+      const shot = readShots('p', 's', 'target')?.[index];
+      if (!shot) throw new Error(`no shot ${index}`);
+      const paragraph = new Y.XmlElement('paragraph');
+      paragraph.insert(0, [new Y.XmlText(text)]);
+      shot.prompt.insert(0, [paragraph]);
+    });
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    // The shots go out written into the prompt, one line each.
+    expect(String(built.params.prompt)).toContain('a paper boat');
+    expect(String(built.params.prompt)).toContain('the pond at dusk');
+    expect(built).toEqual(await panelSends(stored));
   });
 });

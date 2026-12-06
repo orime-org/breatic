@@ -33,7 +33,9 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   publishActivityNew: mockPublishActivity,
   logger: { info: vi.fn(), warn: mockWarn, error: mockError, debug: vi.fn() },
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real job name the worker routes run steps by.
+  RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   creditHoldService: { releaseHold: vi.fn(async () => undefined) },
   // The billed-then-crashed branch reads this first: a job that was already
   // paid for must not be stamped failed over its result.

@@ -493,13 +493,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使用",
-      "building": "正在建…",
       "failed": "没建成，可以再试一次。",
       "expired": "这张提议已过期，请让 Agent 重新提议。",
-      "needCanvas": "先打开一个 Canvas。",
-      "promptReady": "提示词已写好，右键节点选「生成」，在打开的生成面板里查看",
-      "settingsReady": "设置已配好，右键节点选「生成」，在打开的生成面板里查看"
+      "promptReady": "提示词已写好，可在节点的生成面板里查看",
+      "settingsReady": "设置已配好，可在节点的生成面板里查看",
+      "place": "放置",
+      "run": "执行",
+      "pickCanvas": "放到哪个 Canvas",
+      "currentCanvas": "当前",
+      "newCanvas": "新建 Canvas",
+      "total": "执行约 {credits} 积分",
+      "totalAtLeast": "执行至少 {credits} 积分",
+      "totalAtMost": "执行最多 {credits} 积分",
+      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -1165,6 +1171,15 @@
         "tool_failed": "工具没能处理这个文件。",
         "no_audio_track": "{kind, select, audio {这段音频读不出声音。} other {这个视频没有音轨。}}",
         "cut_short": "内容太长，没能转写完。",
+        "upstream_failed": "上一步没有生成出来，这一步没有运行。",
+        "missing_source": "这个模型需要源素材，这一步没有给，没有运行。",
+        "prompt_not_taken": "这个模型在当前设置下不接受提示词，没有运行。",
+        "too_many_inputs": "这一步给模型的同类输入超过了它能接受的个数，没有运行。",
+        "param_too_short": "这个模型需要的一项设置是空的，没有运行。",
+        "storage_full": "Studio 存储已满，没有运行。",
+        "spend_cap_reached": "已达到每月消耗上限，没有运行。",
+        "account_inactive": "轮到这一步时，执行它的账号无法开始运行，没有运行。",
+        "no_access": "轮到这一步时，执行它的人已不能编辑这个 Project，没有运行。",
         "cancelled": "已取消。",
         "input_refused": "{model} 接不了现在的设置，请改设置或换个模型。",
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
@@ -1194,6 +1209,8 @@
       "waitReasonOther": "发起人同时运行的任务已达上限，等发起人前面的任务结束后自动开始。",
       "waitReasonOtherLimit": "发起人同时运行的任务已达上限（{limit} 个），等发起人前面的任务结束后自动开始。",
       "waitReasonEach": "{count, plural, =1 {这条排队任务会在它的发起人同时运行的任务少于上限后自动开始。} other {每条排队任务会在它的发起人同时运行的任务少于上限后自动开始。}}",
+      "waitUpstream": "等上一步完成后开始。",
+      "waitUpstreamEach": "{count} 个任务在等上一步完成",
       "waitReasonEachLimit": "{count, plural, =1 {这条排队任务会在它的发起人同时运行的任务少于上限（{limit} 个）后自动开始。} other {每条排队任务会在它的发起人同时运行的任务少于上限（{limit} 个）后自动开始。}}"
     },
     "panel": {

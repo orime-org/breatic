@@ -27,6 +27,9 @@ export const SLOT_WAIT_SWEEP_QUEUE = "slot-wait-sweep";
 /** Queue holding the recurring sweep of planned video tool runs whose job may be lost (frames-split §7.19). */
 export const PLANNED_RUN_SWEEP_QUEUE = "planned-run-sweep";
 
+/** Queue holding the recurring sweep of proposal card run steps whose upstream steps have all ended (inner#2193). */
+export const RUN_STEP_SWEEP_QUEUE = "run-step-sweep";
+
 /** Every BullMQ queue this process runs a worker for. */
 export const WORKER_QUEUES: readonly string[] = [
   "tasks",
@@ -44,6 +47,7 @@ export const WORKER_QUEUES: readonly string[] = [
   COMMERCE_LOT_MIRROR_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
   PLANNED_RUN_SWEEP_QUEUE,
+  RUN_STEP_SWEEP_QUEUE,
 ];
 
 /**

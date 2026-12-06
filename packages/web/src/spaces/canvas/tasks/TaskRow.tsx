@@ -208,7 +208,7 @@ export const TaskRow = React.memo(function TaskRow({
 
       {waiting ? (
         <div data-testid='task-waiting' className='flex flex-col gap-0.5 pl-5 text-2xs text-muted-foreground'>
-          <span>{waitReason(t, entry.slotWaitLimit, entry.startedByUserId === selfId ? 'own' : 'other')}</span>
+          <span>{entry.waitsOnUpstream === true ? t('canvas.task.waitUpstream') : waitReason(t, entry.slotWaitLimit, entry.startedByUserId === selfId ? 'own' : 'other')}</span>
         </div>
       ) : entry.status === 'running' ? (
         <div className='flex items-center gap-3 pl-5 text-2xs tabular-nums text-muted-foreground'>
