@@ -363,7 +363,8 @@ export function MediaPlayer({
   const acceptFrame = React.useCallback((frame: PresentedMediaFrame): void => {
     if (!wanted.current.active || frame.sourceKey !== wanted.current.key) return;
     consumers.current.onPresentedFrame?.(frame);
-    setHeld((count) => count + 1);
+    // A paused element's new frame is news only a push carries (a seek landing); a playing one is followed through the clock.
+    if (adapted.current?.original.element.paused) setHeld((count) => count + 1);
   }, []);
   /**
    * Keeps where a bound element stood as it goes (design 4.1.1): only for this file, and playing only when the same
@@ -470,6 +471,11 @@ export function MediaPlayer({
       hold({ time: el.currentTime, playing: originalPlaying.current, volume: el.volume, muted: el.muted });
     };
   }, [displaysOriginal, src, enter, hold]);
+  // The live clock of the element under the player: the presented frame on screen, else the element, else the place held.
+  const clock = React.useMemo((): MediaPlaybackState['clock'] => ({
+    element,
+    read: () => (element ? binding?.getPresentedFrame()?.mediaTime ?? element.currentTime : waitingFor(handoff.current, src)?.time ?? 0),
+  }), [element, binding, src]);
   // Pushed whenever where the player stands, or the element under it, changes.
   React.useEffect(() => {
     // The element's sound is the player's, whoever changed it (its own controls included). The element is read itself:
@@ -478,23 +484,15 @@ export function MediaPlayer({
     const push = consumers.current.onPlayback;
     if (!push) return;
     const pending = waitingFor(handoff.current, src);
-    const presented = binding;
-    const el = element;
-    /**
-     * The presented frame on screen, when a presented element is bound.
-     * @returns Its media time, or undefined.
-     */
-    const frameTime = (): number | undefined => presented?.getPresentedFrame()?.mediaTime;
-    const time = el ? frameTime() ?? el.currentTime : pending?.time ?? 0;
     push({
-      time,
-      playing: el ? !el.paused : pending?.playing ?? false,
-      volume: el ? el.volume : pending?.volume ?? sound.current.volume,
-      muted: el ? el.muted : pending?.muted ?? sound.current.muted,
+      time: clock.read(),
+      playing: element ? !element.paused : pending?.playing ?? false,
+      volume: element ? element.volume : pending?.volume ?? sound.current.volume,
+      muted: element ? element.muted : pending?.muted ?? sound.current.muted,
       duration: p.duration,
-      clock: { element: el, read: () => (el ? frameTime() ?? el.currentTime : waitingFor(handoff.current, src)?.time ?? 0) },
+      clock,
     });
-  }, [element, binding, src, p.currentTime, p.playing, p.volume, p.muted, p.duration, held]);
+  }, [element, clock, src, p.currentTime, p.playing, p.volume, p.muted, p.duration, held]);
   const [originalFailedFor, setOriginalFailedFor] = React.useState<string | null>(null);
   const t = useTranslation();
   const pointer = useSeekPointer(p.seekFraction, videoControls);

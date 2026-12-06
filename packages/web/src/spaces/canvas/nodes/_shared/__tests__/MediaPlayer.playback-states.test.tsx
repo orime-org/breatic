@@ -229,6 +229,32 @@ describe('the player table: commands from the host', () => {
   });
 });
 
+describe('the player table: frames and the clock', () => {
+  it('a frame drawn while playing is followed through the clock, not pushed, and one element keeps one clock', () => {
+    render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    const first = driver.sessions[0]!;
+    bindAt(first, 1, true);
+    const count = pushed.length;
+    const clock = pushed.at(-1)!.clock;
+    act(() => {
+      first.callbacks.frame(1.1, first.callbacks.getSeekEpoch());
+      first.callbacks.frame(1.2, first.callbacks.getSeekEpoch());
+    });
+    expect(pushed).toHaveLength(count);
+    act(() => { first.element.pause(); first.element.dispatchEvent(new Event('pause')); });
+    expect(pushed.length).toBeGreaterThan(count);
+    expect(pushed.at(-1)!.clock).toBe(clock);
+  });
+
+  it('a frame drawn while paused pushes its time', () => {
+    render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    const first = driver.sessions[0]!;
+    bindAt(first, 1, false);
+    act(() => first.callbacks.frame(3, first.callbacks.getSeekEpoch()));
+    expect(pushed.at(-1)).toMatchObject({ time: 3 });
+  });
+});
+
 describe('the player table: a file change', () => {
   it('starts the new file at 0 and keeps the sound', () => {
     const handle = React.createRef<MediaPlayerHandle>();

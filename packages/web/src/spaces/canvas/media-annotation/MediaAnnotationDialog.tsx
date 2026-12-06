@@ -194,12 +194,18 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     setPictureBound(snapshot.binding !== null);
     setSurfaceFailed(snapshot.status === 'failed');
   }, []);
+  // One clock per element, so the strip's live head is not restarted by every push.
+  const playerClock = playback?.clock;
+  const liveClock = React.useMemo((): VideoPlaybackLiveClock | undefined => {
+    if (kind === 'audio') return audioElement === null ? undefined : { element: audioElement, read: () => audioElement.currentTime };
+    return playerClock?.element ? { element: playerClock.element, read: playerClock.read } : undefined;
+  }, [kind, audioElement, playerClock]);
   const transport = React.useMemo((): Transport => {
     if (kind === 'audio') {
       const el = audioRef.current;
       return {
         playhead: audio.currentTime,
-        liveClock: el === null ? undefined : { element: el, read: () => el.currentTime },
+        liveClock,
         playing: audio.playing,
         seek: audio.seek,
         pause: () => el?.pause(),
@@ -207,10 +213,9 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         volume: el === null ? null : { volume: audio.volume, muted: audio.muted, set: audio.setVolumeLevel },
       };
     }
-    const clock = playback?.clock;
     return {
       playhead: playback?.time ?? 0,
-      liveClock: clock?.element ? { element: clock.element, read: clock.read } : undefined,
+      liveClock,
       playing: playback?.playing ?? false,
       seek: (seconds) => player?.seek(seconds),
       pause: () => player?.pause(),
@@ -220,7 +225,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       },
       volume: player === null ? null : { volume: playback?.volume ?? 1, muted: playback?.muted ?? false, set: player.setVolume },
     };
-  }, [kind, audioRef, audio.currentTime, audio.playing, audio.seek, audio.togglePlay, audio.volume, audio.muted, audio.setVolumeLevel, playback, player]);
+  }, [kind, audioRef, liveClock, audio.currentTime, audio.playing, audio.seek, audio.togglePlay, audio.volume, audio.muted, audio.setVolumeLevel, playback, player]);
   const transportRef = React.useRef(transport);
   transportRef.current = transport;
 
