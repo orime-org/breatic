@@ -37,7 +37,6 @@ import { proposalBlocks, writtenBlockId } from '@web/spaces/document/document-pr
 import { settingCardBlock } from '@web/spaces/document/document-setting-card';
 import { newSettingCards, type CardStyle } from '@web/spaces/document/document-setting-model';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
-import type { Node as PMNode } from '@tiptap/pm/model';
 import { blockInTableCell, tableAround } from '@web/spaces/document/document-table-nodes';
 import type { LandingAction } from '@web/stores/document-proposals';
 
@@ -402,18 +401,10 @@ export function writeRefusal(admission: ProposalAdmission, editor: Landable['edi
  * @param blockId - The block the proposal names.
  * @returns The block id to land after.
  */
-function cardAnchor(doc: PMNode, blockId: string): string {
-  let anchor = blockId;
-  let found = false;
-  doc.descendants((node, pos) => {
-    if (found) return false;
-    if (node.attrs['id'] !== blockId) return true;
-    found = true;
-    const table = tableAround(doc.resolve(pos));
-    if (table !== null) anchor = table.node.attrs['id'] as string;
-    return false;
-  });
-  return anchor;
+function cardAnchor(doc: ProseMirrorNode, blockId: string): string {
+  const block = blockById(doc, blockId);
+  const table = block === null ? null : tableAround(doc.resolve(block.pos));
+  return table === null ? blockId : (table.node.attrs['id'] as string);
 }
 
 /**

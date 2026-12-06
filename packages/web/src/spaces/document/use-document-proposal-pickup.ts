@@ -35,13 +35,7 @@ import {
 import type { ProposalLocation } from '@web/spaces/document/document-proposal-location';
 import { pendingFor, useDocumentProposals, type PendingDocumentProposal } from '@web/stores/document-proposals';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
-import type { CardStyle } from '@web/spaces/document/document-setting-model';
-
-/**
- * The style a proposed setting card is written with, or where its words are:
- * a film style's words come from the language pack, and a card waits for them.
- */
-export type CardStyleState = CardStyle | 'loading' | 'failed';
+import { NO_CARD_STYLE, type CardStyleState } from '@web/spaces/document/use-document-styles';
 
 /** The execution holding this handle's serial queue. */
 interface PickupOwner {
@@ -175,7 +169,7 @@ export function useDocumentProposalPickup(
           const cardStyleNow = style.current;
           if (next.action === 'write' && next.proposal.card !== undefined && typeof cardStyleNow === 'string') {
             if (cardStyleNow === 'loading') break;
-            report(id, 'failed');
+            report(id, 'stylesFailed');
             continue;
           }
 
@@ -189,7 +183,7 @@ export function useDocumentProposalPickup(
           };
 
           // Only a setting card reads the style; past the check above, one has its words.
-          const cardStyleWritten = typeof cardStyleNow === 'string' ? { name: '', text: '' } : cardStyleNow;
+          const cardStyleWritten = typeof cardStyleNow === 'string' ? NO_CARD_STYLE : cardStyleNow;
           const result = next.action === 'view'
             ? { outcome: landedAt(handle, next.proposal) === null ? 'gone' : 'applied' } as const
             : await landProposal(handle, next.proposal, next.action, readAdmission, cardStyleWritten).catch(

@@ -41,6 +41,7 @@ export type DocumentProposalCardState = 'working' | 'applied';
  * showed where the proposal points. `left`: the user switched away from, or
  * closed, the document a locate or "View" press was waiting on (inner#1646).
  * `refused`: the Space's size left no room for it (inner#1790).
+ * `stylesFailed`: a setting card's film style words could not be read (inner#2322).
  */
 export type DocumentProposalOutcome =
   | 'applied'
@@ -53,6 +54,7 @@ export type DocumentProposalOutcome =
   | 'gone'
   | 'mediaOnly'
   | 'refused'
+  | 'stylesFailed'
   | 'failed';
 
 /** The warning a press that was stopped is told with: nothing broke, it was not done. */
@@ -98,6 +100,9 @@ function tell(proposal: DocumentProposal, action: LandingAction, outcome: Docume
     if (refusal !== undefined && refusal.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
   } else if (outcome === 'failed') {
     toast.error(t(FAILED_KEY[pressKind(proposal, action)]));
+  } else if (outcome === 'stylesFailed') {
+    // The same sentence the extract panel shows: the words stay missing until the page is reloaded.
+    toast.error(t('spaces.document.extract.stylesFailed'));
   } else if (outcome === 'applied' || outcome === 'mediaOnly') {
     if (leftOut > 0) toast.warning(t('chat.documentProposal.mediaLeftOut', { count: leftOut }));
   } else if (outcome !== 'located' && outcome !== 'left') {

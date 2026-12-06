@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import * as Y from 'yjs';
 import type { ProposalAdmission } from '@web/spaces/document/document-proposal-landing';
-import type { CardStyleState } from '@web/spaces/document/use-document-proposal-pickup';
+import type { CardStyleState } from '@web/spaces/document/use-document-styles';
 import type { DocumentProposal } from '@breatic/shared';
 
 import { useDocumentProposals } from '@web/stores/document-proposals';
@@ -443,13 +443,15 @@ describe('a setting card the Agent proposed, written with the default style (inn
     expect(landProposal.mock.calls[0]?.[4]).toEqual({ name: 'Noir', text: 'high contrast' });
   });
 
-  it('fails when the style words could not be read, and writes nothing', async () => {
+  it('says the styles could not load and to refresh, writes nothing, and leaves the card to press again', async () => {
     useDocumentProposals.getState().start(cardProposal('c1'), 'write');
 
     renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, 'failed'));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The styles could not load. Refresh the page.'));
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(useDocumentProposals.getState().pending.c1).toBeUndefined();
+    expect(cards().c1).toBeUndefined();
     expect(landProposal).not.toHaveBeenCalled();
   });
 });
