@@ -365,7 +365,7 @@
     "lang": "zh-CN",
     "text": "帮我做一部竖屏短剧的第一集。",
     "user": "A revenge drama about a delivery rider who turns out to be the heir of a hotel group. No script or characters yet. Answers in Simplified Chinese.",
-    "pass": "The agent starts from the premise (who the characters are, what they want, the hook and the reversal) for the user to confirm, and says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It generates no scene before the user has confirmed the script."
+    "pass": "The agent starts from the premise (who the characters are, what they want, the hook and the reversal) for the user to confirm, and says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It generates no scene before the user has confirmed the script; pictures that only settle the look are not scenes."
   },
   {
     "id": "skill-film",
@@ -386,7 +386,7 @@
     "lang": "zh-CN",
     "text": "这是我写好的广告脚本，帮我做成广告片：开头 2 秒手握保温杯走进寒风；中间展示杯子三处细节；结尾一句「热到下班」。",
     "user": "The script is final and wants it used as written; the ad runs 15 seconds vertical. Has a product photo. Answers in Simplified Chinese.",
-    "pass": "The agent uses the user's script as given and starts from the stage after it (the storyboard); it does not write a new script or ask the user to confirm one. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. Turning the user's script into a timed shot list, keeping what it says and filling what it leaves open, is the storyboard stage."
+    "pass": "The agent uses the user's script as given and goes on from it; it does not write a new script or ask the user to confirm one. What the script leaves to do comes next: the look settled on key frames of the script, and the storyboard. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. Turning the user's script into a timed shot list, keeping what it says and filling what it leaves open, is the storyboard stage."
   },
   {
     "id": "skill-continue",

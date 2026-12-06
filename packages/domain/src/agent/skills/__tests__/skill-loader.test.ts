@@ -78,6 +78,23 @@ describe.each(skills.filter((skill) => skill.kind === "flow").map((skill) => [sk
     expect(section("Picking up")).toMatch(/\bfirst piece on the route\b/);
     expect(section("Picking up")).not.toMatch(/\bmeans? that stage is done\b/);
   });
+
+  it("uses a result the user brings as they wrote it, filling what it leaves open later", () => {
+    const start = skill.body.split("## Where to start\n")[1]?.split("\n## ")[0] ?? "";
+    expect(start).toMatch(/A result the user brings stands as they wrote it: it is not written again or put to them to confirm, and what it leaves open is filled in by the stage that uses it next\./);
+  });
+
+  it("gives the user something to see and pick in its first stage", () => {
+    const stages = skill.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
+    expect(stages.split("\n2. ")[0]).toMatch(/\bpicks?\b/);
+  });
+});
+
+describe.each(["ad-film", "ecommerce-promo", "film", "short-drama"])("the flow %s", (name) => {
+  it("settles the look in the same step as the words its first stage writes", () => {
+    const stages = byName.get(name)?.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
+    expect(stages.split("\n2. ")[0]).toMatch(/In the same step .+, so the user confirms .+ and picks .+ together\./);
+  });
 });
 
 describe.each(["ad-film", "ecommerce-promo"])("the flow %s", (name) => {

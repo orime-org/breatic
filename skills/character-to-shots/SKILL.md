@@ -12,7 +12,7 @@ metadata:
 
 ## Where to start
 
-Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together.
+Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together. A result the user brings stands as they wrote it: it is not written again or put to them to confirm, and what it leaves open is filled in by the stage that uses it next.
 
 ## Stages
 
