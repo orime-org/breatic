@@ -24,6 +24,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 const mockRecordSuccess = vi.hoisted(() => vi.fn());
 const mockSettleTaskForNode = vi.hoisted(() => vi.fn());
 const mockError = vi.hoisted(() => vi.fn());
+const mockUpdateCredits = vi.hoisted(() => vi.fn());
 
 vi.mock("@breatic/core", () => ({
   getStreamRedis: vi.fn(() => ({})),
@@ -42,7 +43,7 @@ vi.mock("@breatic/domain", () => ({
   taskService: {},
   assetService: {},
   creditLotService: {},
-  nodeHistoryService: { recordGenerationSuccess: mockRecordSuccess },
+  nodeHistoryService: { recordGenerationSuccess: mockRecordSuccess, updateGenerationCredits: mockUpdateCredits },
   settleTaskForNode: mockSettleTaskForNode,
   extractPromptText: vi.fn(),
 }));
@@ -50,7 +51,7 @@ vi.mock("@breatic/shared", () => ({
   canvasSpaceDocName: (p: string, s: string) => `project-${p}/canvas-${s}`,
 }));
 
-import { recordGenerationForNodes } from "@worker/handlers/dispatch.js";
+import { recordGenerationForNodes, writeBilledHistoryCredits } from "@worker/handlers/dispatch.js";
 
 const CTX = {
   projectId: "proj-1",
@@ -163,6 +164,14 @@ describe("recordGenerationForNodes, the settle that carries the result", () => {
     expect(mockRecordSuccess).not.toHaveBeenCalled();
   });
 
+  it("settles a node the run left without an output with the reason the run gave (inner#2082)", async () => {
+    mockSettleTaskForNode.mockResolvedValue(undefined);
+
+    await recordGenerationForNodes({} as never, "project-proj-1/canvas-space-1", CTX, [{ nodeId: "node-1", content: undefined, failure: "track_missing" }], {});
+
+    expect(mockSettleTaskForNode).toHaveBeenCalledWith({}, "project-proj-1/canvas-space-1", expect.objectContaining({ nodeId: "node-1", outcome: "failed", errorMessage: "track_missing" }));
+  });
+
   it("fails the job on a live run so the delivery is made again", async () => {
     mockSettleTaskForNode.mockRejectedValue(new Error("stream is gone"));
 
@@ -188,5 +197,52 @@ describe("recordGenerationForNodes, the settle that carries the result", () => {
       expect.objectContaining({ taskId: "task-1", nodeId: "node-1" }),
       expect.stringContaining("node_task settle"),
     );
+  });
+});
+
+describe("the history rows of a mini-tool run that writes several nodes", () => {
+  const SPLIT = { ...CTX, taskType: "audio", metadata: { model: "seed-audio-1.5-stem-separation", credits: 1.59 } };
+  const creditsRecorded = (): unknown[] => mockRecordSuccess.mock.calls.map(([row]) => (row as { metadata: { credits?: number } }).metadata.credits);
+
+  beforeEach(() => mockSettleTaskForNode.mockResolvedValue(undefined));
+
+  it("split what the run was charged across the nodes, adding up to it", async () => {
+    const nodes = ["speech", "effects", "music"].map((name) => ({ nodeId: name, content: `https://cdn/${name}.mp3` }));
+
+    await recordGenerationForNodes({} as never, "doc", SPLIT, nodes, {});
+
+    expect(creditsRecorded()).toEqual([0.53, 0.53, 0.53]);
+  });
+
+  it("split it across the nodes that got a result, none to the node whose track never came", async () => {
+    const nodes = [
+      { nodeId: "speech", content: "https://cdn/speech.mp3" },
+      { nodeId: "effects", content: undefined, failure: "track_missing" },
+      { nodeId: "music", content: "https://cdn/music.mp3" },
+    ];
+
+    await recordGenerationForNodes({} as never, "doc", SPLIT, nodes, {});
+
+    expect(creditsRecorded()).toEqual([0.8, 0.79]);
+  });
+
+  it("leaves a run of one node with the whole charge", async () => {
+    await recordGenerationForNodes({} as never, "doc", SPLIT, [{ nodeId: "speech", content: "https://cdn/speech.mp3" }], {});
+
+    expect(creditsRecorded()).toEqual([1.59]);
+  });
+
+  it("write the billed total after a cost wait the same way, node by node", async () => {
+    const result = { outputs: [{ url: "https://cdn/speech.mp3" }, { url: "https://cdn/music.mp3" }], missing: [{ index: 1, reason: "track_missing" }] };
+
+    await writeBilledHistoryCredits("task-1", result, [], 1.59, ["speech", "effects", "music"]);
+
+    expect(mockUpdateCredits.mock.calls).toEqual([["task-1", 0.8, undefined, "speech"], ["task-1", 0.79, undefined, "music"]]);
+  });
+
+  it("write a run of one node's billed total on its rows, as before", async () => {
+    await writeBilledHistoryCredits("task-1", { outputs: [{ url: "https://cdn/speech.mp3" }] }, [], 1.59, ["speech"]);
+
+    expect(mockUpdateCredits.mock.calls).toEqual([["task-1", 1.59]]);
   });
 });

@@ -47,6 +47,8 @@ export interface Submitted {
   charge?: UpstreamCharge;
   /** The upstream's own error fields beside `error` (such as its code and error), kept as it answered for the application to read. */
   detail?: unknown;
+  /** What each output is, in the outputs' order, when the answer names it (an OpenRouter separated track's type). */
+  labels?: string[];
 }
 
 /** What one question about a prediction answered. */
@@ -63,6 +65,8 @@ export interface StepOutput {
   id?: string;
   voiceId?: string;
   urls?: string[];
+  /** What each of `urls` is, in their order, when the answer named it. */
+  labels?: string[];
   /** One url, as steps stored it before lists. */
   url?: string;
   /** Whether the id came from the caller's clone cache. */

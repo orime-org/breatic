@@ -17,8 +17,11 @@ vi.mock("@breatic/core", async (original) => ({
   createQueue: wire.createQueue, createWorker: wire.createWorker,
   logger: { error: wire.error, warn: vi.fn(), info: vi.fn() },
 }));
-vi.mock("@breatic/domain", async (original) => ({ ...await original<typeof domainModule>(), runMiniToolSettlement: wire.run, listDueMiniToolSettlements: wire.discover,
-  waitingMiniToolSettlement: wire.waiting }));
+vi.mock("@breatic/domain", async (original) => {
+  const actual = await original<typeof domainModule>();
+  return { ...actual, runMiniToolSettlement: wire.run, listDueMiniToolSettlements: wire.discover, waitingMiniToolSettlement: wire.waiting,
+    taskService: { ...actual.taskService, getByIdInternal: async () => null } };
+});
 vi.mock("../lookup-consumption.js", () => ({ lookupMiniToolConsumption: wire.lookup }));
 
 import { MINI_TOOL_SETTLEMENT_QUEUE, MINI_TOOL_SETTLEMENT_JOB, MINI_TOOL_SETTLEMENT_DISCOVERY_JOB } from "@breatic/core";

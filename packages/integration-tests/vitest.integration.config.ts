@@ -19,7 +19,7 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.integration.test.ts"],
     globalSetup: ["@breatic/integration-tests/containers"],
-    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/env", "@breatic/integration-tests/loopback-listen"],
+    setupFiles: ["../../scripts/vitest-fast-check.mjs", "../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/env", "@breatic/integration-tests/loopback-listen"],
     // One worker process, one container set, no port conflicts.
     pool: "forks",
     maxWorkers: 1,

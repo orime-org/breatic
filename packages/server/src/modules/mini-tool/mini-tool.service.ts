@@ -30,6 +30,8 @@ import {
   isModelTool,
   miniToolEstimateInput,
   miniToolPrompt,
+  modelOf,
+  variantKeyOf,
   type MiniToolRequest,
   type MiniToolSnapshot,
   type MiniToolSpec,
@@ -127,7 +129,7 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
   const measured = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   if (measured === null) return;
   if (maxSeconds !== undefined && measured.durationSeconds !== null && measured.durationSeconds > maxSeconds) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLong", { minutes: Math.round(maxSeconds / 60) }));
+    throw new AppError(400, t("server.mini_tool.sourceTooLong", { minutes: Math.round(maxSeconds / 60), kind: spec.source }));
   }
   if (maxBytes !== undefined && measured.sizeBytes > maxBytes) {
     throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes) }));
@@ -144,7 +146,7 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
  * @throws {ValidationError} When the route names an upstream the model is not offered through, or no upstream here takes the run.
  */
 async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promise<PreparedRun> {
-  const model = spec.run.kind === "model" ? spec.run.model : "";
+  const model = modelOf(spec, body.params) ?? "";
   const entry = catalogEntryOf(modelCatalog.getModelCatalog(), model);
   if (!entry) throw new AppError(503, t("server.mini_tool.unavailable"));
   // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
@@ -163,6 +165,9 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
   const input = miniToolEstimateInput(spec, snapshot);
   await assertTakesInput(model, entry.display_name, input, route, { tool: body.tool, projectId: body.project_id }, onAccount);
   const params: Record<string, unknown> = { ...input.params };
+  // The way the user picked stays on the task: the worker reads the run's model and results from it (inner#2082).
+  const variantKey = variantKeyOf(spec);
+  if (variantKey !== undefined && body.params[variantKey] !== undefined) params[variantKey] = body.params[variantKey];
   if (spec.prompt) params.prompt = miniToolPrompt(spec, snapshot.prompt);
   // The run is held, priced and served on one route: the task carries the one the estimate used.
   if (route !== undefined) params.route = route;

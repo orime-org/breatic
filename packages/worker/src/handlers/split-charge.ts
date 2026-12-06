@@ -27,3 +27,14 @@ export function splitChargedCredits(charged: number, cells: readonly { index: nu
   }
   return split.map((share) => share / 100);
 }
+
+/**
+ * Split what a run writing several nodes or outputs was charged evenly across them, so their history rows add up to
+ * it (`splitChargedCredits`, which gives the leftover cents to the earlier ones).
+ * @param charged - What the run was charged.
+ * @param count - How many nodes or outputs share it.
+ * @returns Each one's credits, in order.
+ */
+export function evenShares(charged: number, count: number): number[] {
+  return splitChargedCredits(charged, Array.from({ length: count }, (_, index) => ({ index, credits: 0 })));
+}

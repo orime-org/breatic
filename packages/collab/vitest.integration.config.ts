@@ -30,6 +30,7 @@ export default defineConfig({
     globalSetup: ["@breatic/integration-tests/containers"],
     // collab's own login and the queue guard come after the shared env (inner#2043).
     setupFiles: [
+      "../../scripts/vitest-fast-check.mjs",
       "@breatic/integration-tests/env",
       "./src/__tests__/helpers/collab-account-setup.ts",
       "@breatic/integration-tests/loopback-listen",

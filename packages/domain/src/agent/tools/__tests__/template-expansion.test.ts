@@ -127,8 +127,8 @@ describe("expandTemplate", () => {
   });
 
   it("carries none of the template's params once the agent picks another model", () => {
-    const out = expandTemplate(named(SKETCH, { model: "gpt-image-2.5-sunburst-edit", params: { quality: "high" } }), AT, FIXTURES);
-    expect(out.ok && out.node.model).toBe("gpt-image-2.5-sunburst-edit");
+    const out = expandTemplate(named(SKETCH, { model: "gpt-image-2.6-sunburst-edit", params: { quality: "high" } }), AT, FIXTURES);
+    expect(out.ok && out.node.model).toBe("gpt-image-2.6-sunburst-edit");
     expect(out.ok && out.node.params).toEqual({ quality: "high" });
   });
 

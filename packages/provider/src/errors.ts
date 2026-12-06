@@ -11,6 +11,8 @@ export type UnavailableReason =
   | { upstream: string; kind: "missing_key"; envVar: string }
   /** The upstream a stored ticket or a route names no longer runs the model in this deployment. */
   | { upstream: string; kind: "not_offered" }
+  /** The model of a stored ticket is in no binding of this deployment any more: it left the catalog. */
+  | { upstream: string; kind: "model_withdrawn" }
   /**
    * The run sets a param to a value this upstream cannot take, is outside one of its own input limits (in its words),
    * or could not be checked or priced there (`evaluationError` then holds the evaluator's message).

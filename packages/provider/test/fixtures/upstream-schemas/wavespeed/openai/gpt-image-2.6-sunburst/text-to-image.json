@@ -35,13 +35,42 @@
         "default": "opaque"
       }
     ],
+    "complexity": [
+      {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "high"
+      }
+    ],
+    "frame_count": [
+      {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 16,
+        "default": 9
+      }
+    ],
+    "frame_duration_ms": [
+      {
+        "type": "integer",
+        "minimum": 20,
+        "maximum": 2000,
+        "default": 200
+      }
+    ],
     "output_format": [
       {
         "type": "string",
         "enum": [
           "png",
           "jpeg",
-          "webp"
+          "webp",
+          "gif",
+          "svg"
         ],
         "default": "png"
       }

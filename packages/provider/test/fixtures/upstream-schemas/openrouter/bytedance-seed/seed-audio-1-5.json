@@ -1,44 +1,141 @@
 {
-  "source": "https://openrouter.ai/api/v1/images/models/recraft/recraft-v4.1-pro-vector/endpoints",
+  "source": "https://openrouter.ai/api/v1/models/bytedance-seed/seed-audio-1-5/endpoints",
   "fields": {
-    "aspect_ratio": [
+    "input": [
       {
-        "type": "string",
-        "enum": [
-          "1:1",
-          "2:1",
-          "1:2",
-          "3:2",
-          "2:3",
-          "4:3",
-          "3:4",
-          "5:4",
-          "4:5",
-          "16:9",
-          "9:16",
-          "auto"
-        ]
-      }
-    ],
-    "frame_count": [
+        "type": "string"
+      },
       {
-        "type": "integer"
-      }
-    ],
-    "frame_duration_ms": [
-      {
-        "type": "integer"
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "fields": {
+            "instructions": [
+              {
+                "type": "string"
+              }
+            ],
+            "text": [
+              {
+                "type": "string"
+              }
+            ],
+            "voice": [
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "": [
+              {
+                "type": "object",
+                "required": [
+                  "text"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "text"
+          ]
+        }
       }
     ],
     "input_references": [
       {
         "type": "array",
-        "maxItems": 1,
         "items": {
           "fields": {
-            "image_url.url": [
+            "input_audio.data": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20971520
+              }
+            ],
+            "input_audio.format": [
               {
                 "type": "string"
+              }
+            ],
+            "input_audio.url": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              }
+            ],
+            "input_audio": [
+              {
+                "type": "object"
+              }
+            ],
+            "type": [
+              {
+                "type": "string",
+                "enum": [
+                  "input_audio"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "image_url"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "video_url"
+                ]
+              }
+            ],
+            "": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "input_audio"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "text"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "image_url"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "video_url"
+                ]
+              }
+            ],
+            "text": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              }
+            ],
+            "image_url.url": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20971520
               }
             ],
             "image_url": [
@@ -49,60 +146,24 @@
                 ]
               }
             ],
-            "type": [
+            "video_url.url": [
               {
                 "type": "string",
-                "enum": [
-                  "image_url"
-                ]
+                "minLength": 1,
+                "maxLength": 2048
               }
             ],
-            "": [
+            "video_url": [
               {
                 "type": "object",
                 "required": [
-                  "type",
-                  "image_url"
+                  "url"
                 ]
               }
             ]
           },
-          "required": [
-            "type",
-            "image_url"
-          ]
-        },
-        "minItems": 0
-      }
-    ],
-    "markup": [
-      {
-        "type": "object",
-        "required": [
-          "type",
-          "image_url"
-        ]
-      }
-    ],
-    "markup.image_url": [
-      {
-        "type": "object",
-        "required": [
-          "url"
-        ]
-      }
-    ],
-    "markup.image_url.url": [
-      {
-        "type": "string"
-      }
-    ],
-    "markup.type": [
-      {
-        "type": "string",
-        "enum": [
-          "image_url"
-        ]
+          "required": []
+        }
       }
     ],
     "model": [
@@ -110,25 +171,13 @@
         "type": "string"
       }
     ],
-    "n": [
-      {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 6
-      }
-    ],
-    "output_format": [
+    "output_delivery": [
       {
         "type": "string",
         "enum": [
-          "svg"
+          "stream",
+          "url"
         ]
-      }
-    ],
-    "prompt": [
-      {
-        "type": "string",
-        "minLength": 1
       }
     ],
     "provider": [
@@ -190,6 +239,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -229,6 +279,7 @@
                   "Inferact vLLM",
                   "Inflection",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -339,6 +390,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -378,6 +430,7 @@
                   "Inferact vLLM",
                   "Inflection",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -465,24 +518,9 @@
         "type": "object"
       }
     ],
-    "provider.options.recraft": [
+    "provider.options.seed": [
       {
         "type": "object"
-      }
-    ],
-    "provider.options.recraft.controls": [
-      {
-        "type": "any"
-      }
-    ],
-    "provider.options.recraft.style": [
-      {
-        "type": "any"
-      }
-    ],
-    "provider.options.recraft.text_layout": [
-      {
-        "type": "any"
       }
     ],
     "provider.order": [
@@ -513,6 +551,7 @@
                   "BaseTen",
                   "BytePlus",
                   "Black Forest Labs",
+                  "Celeris",
                   "Cerebras",
                   "Chutes",
                   "Cirrascale",
@@ -552,6 +591,7 @@
                   "Inferact vLLM",
                   "Inflection",
                   "KT",
+                  "LangChain",
                   "Liquid",
                   "Makora",
                   "Mara",
@@ -634,63 +674,6 @@
         "type": "null"
       }
     ],
-    "provider.sort": [
-      {
-        "type": "string",
-        "enum": [
-          "price",
-          "throughput",
-          "latency",
-          "exacto"
-        ]
-      },
-      {
-        "type": "object"
-      },
-      {
-        "type": "null"
-      }
-    ],
-    "provider.sort.by": [
-      {
-        "type": "string",
-        "enum": [
-          "price",
-          "throughput",
-          "latency",
-          "exacto",
-          null
-        ]
-      },
-      {
-        "type": "null",
-        "enum": [
-          "price",
-          "throughput",
-          "latency",
-          "exacto",
-          null
-        ]
-      }
-    ],
-    "provider.sort.partition": [
-      {
-        "type": "string",
-        "enum": [
-          "model",
-          "none",
-          null
-        ]
-      },
-      {
-        "type": "null",
-        "enum": [
-          "model",
-          "none",
-          null
-        ]
-      }
-    ],
     "provider.zdr": [
       {
         "type": "boolean"
@@ -703,9 +686,14 @@
       {
         "type": "string",
         "enum": [
-          "b64_json",
-          "url"
+          "mp3",
+          "pcm"
         ]
+      }
+    ],
+    "separate_tracks": [
+      {
+        "type": "boolean"
       }
     ],
     "session_id": [
@@ -714,9 +702,19 @@
         "maxLength": 256
       }
     ],
-    "stream": [
+    "speed": [
       {
-        "type": "boolean"
+        "type": "number",
+        "minimum": 0.5,
+        "maximum": 2
+      }
+    ],
+    "stream_format": [
+      {
+        "type": "string",
+        "enum": [
+          "audio"
+        ]
       }
     ],
     "trace": [
@@ -754,9 +752,198 @@
         "type": "string",
         "maxLength": 256
       }
+    ],
+    "voice": [
+      {
+        "type": "string",
+        "minLength": 1,
+        "enum": [
+          "Stokie",
+          "Dacey",
+          "Tim",
+          "Blair",
+          "Kevin",
+          "Jamie",
+          "Hayley",
+          "Skye",
+          "Adrian",
+          "Alex",
+          "Dylan",
+          "Ronald",
+          "Julian",
+          "Knightley",
+          "Hank",
+          "Josh",
+          "Simba",
+          "Marcus",
+          "Michael_Kevin",
+          "Valentino",
+          "Josiah",
+          "David",
+          "Allison",
+          "Godfather",
+          "Joker",
+          "Megan",
+          "Ivy",
+          "Jane",
+          "Rachel",
+          "Zoe",
+          "Joanne",
+          "Bill",
+          "Beau",
+          "Alberto",
+          "Jenny",
+          "Clark",
+          "Russell",
+          "Tom",
+          "Blaze",
+          "Myra",
+          "Scarlet",
+          "Brittney",
+          "Lynn",
+          "Mel",
+          "Leo",
+          "Natasha",
+          "John",
+          "Jimmy",
+          "Kayla",
+          "Sunny",
+          "Zendaya",
+          "Gollum",
+          "Sharron",
+          "Ryan",
+          "Vivi",
+          "Kian",
+          "Cedric",
+          "Mindy",
+          "Nadia",
+          "Lyla",
+          "Jess",
+          "Corinne",
+          "Jean",
+          "Opal",
+          "Quentin",
+          "Pearl",
+          "Pinky",
+          "Holly",
+          "Sophie",
+          "Esther",
+          "Sandy",
+          "Monkey King",
+          "Gigi",
+          "Tracy",
+          "Magnus",
+          "Mabel",
+          "Daisy",
+          "Minimi",
+          "Bonnie",
+          "Ken",
+          "Hana",
+          "Lily",
+          "Shirou",
+          "Poppy",
+          "Aoi",
+          "Yusuke",
+          "Han",
+          "Phulia",
+          "Rocco",
+          "Crew",
+          "Clara",
+          "Kyle",
+          "Ronan",
+          "Chloe",
+          "Jude",
+          "Elian",
+          "Hugo",
+          "Celeste",
+          "Sylvia",
+          "Cesna",
+          "Ikbal",
+          "Prisma",
+          "Mildred",
+          "Valeria",
+          "Phoebe",
+          "Valentina",
+          "Zara",
+          "Lydia",
+          "Iris",
+          "Angpao",
+          "Elle",
+          "Cake",
+          "Paran",
+          "Partner",
+          "Ruan",
+          "Ling",
+          "Linh",
+          "Wu",
+          "Hong",
+          "Wumg",
+          "Hannah",
+          "지훈",
+          "Momo",
+          "Jay",
+          "Minho",
+          "Naim",
+          "Ham",
+          "Hazeem",
+          "Qis",
+          "Annika",
+          "Hervie",
+          "Ed",
+          "Marcelo",
+          "Felipe",
+          "Leslie",
+          "Irene",
+          "Marcos",
+          "Derek",
+          "Lucy",
+          "Diego",
+          "Freya",
+          "Rosa",
+          "Migu",
+          "Mari",
+          "Martins",
+          "Rael",
+          "Sofia",
+          "Arthur",
+          "Miles",
+          "Emma",
+          "Walter",
+          "Diana",
+          "Lola",
+          "Sam",
+          "Elena",
+          "Vincent",
+          "Dina",
+          "Youssef",
+          "Fatma",
+          "Sven",
+          "Stella",
+          "Guillem",
+          "Dani",
+          "Gracie",
+          "Marisol",
+          "Angel",
+          "Francisc",
+          "Mariano",
+          "Romina",
+          "Simone",
+          "Usseau",
+          "Camille",
+          "Maurice",
+          "Enzo",
+          "Luca",
+          "Enzo2",
+          "Ksenia",
+          "Pavel",
+          "Irinae",
+          "Amelia",
+          "Silas"
+        ]
+      }
     ]
   },
   "required": [
-    "prompt"
+    "input"
   ]
 }

@@ -7,7 +7,7 @@ const LOCALES_DIR = path.resolve(__dirname, '../../locales');
 export default defineConfig({
   test: {
     environment: 'jsdom',
-    setupFiles: ['./vitest.setup.ts'],
+    setupFiles: ['../../scripts/vitest-fast-check.mjs', './vitest.setup.ts'],
     globals: true,
     css: true,
     // tests/smoke/, tests/visual/ and tests/consent/ are Playwright suites

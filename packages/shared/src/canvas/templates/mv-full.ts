@@ -9,7 +9,7 @@ export const MV_FULL: GenerationTemplate = {
   anchor: "result",
   nodes: [
     { key: "result", role: "generate", type: "image", mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { aspect_ratio: "16:9" } },
-    { key: "style", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.5-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
+    { key: "style", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.6-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
     { key: "section-1", role: "generate", type: "video", mode: "ref", model: "minimax-h3-reference-to-video", params: { aspect_ratio: "16:9", duration: 15 } },
     { key: "section-2", role: "generate", type: "video", mode: "ref", model: "minimax-h3-reference-to-video", params: { aspect_ratio: "16:9", duration: 15 } },
     { key: "section-3", role: "generate", type: "video", mode: "ref", model: "minimax-h3-reference-to-video", params: { aspect_ratio: "16:9", duration: 15 } },

@@ -167,7 +167,7 @@ describe("a multi-node template's full text", () => {
     expect(said).toContain('"design" into "result" by "pool"');
     expect(said).toContain('{"ref": <index of the node wired in for node "design">}');
     expect(said).toContain('"kind":"note"');
-    expect(said).toContain('"design": generate image, t2i, gpt-image-2.5-sunburst-text-to-image');
+    expect(said).toContain('"design": generate image, t2i, gpt-image-2.6-sunburst-text-to-image');
   });
 });
 

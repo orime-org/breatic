@@ -50,7 +50,7 @@ afterAll(() => {
 const TAKES = {
   nodes: [
     { role: "generate", type: "image", name: "Ink wash", mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" }, prompt: [{ text: "A herbalist girl in ink wash." }] },
-    { role: "generate", type: "image", name: "Cel shaded", mode: "t2i", model: "gpt-image-2.5-sunburst-text-to-image", params: { quality: "low", resolution: "1k" }, prompt: [{ text: "A herbalist girl, cel shaded." }] },
+    { role: "generate", type: "image", name: "Cel shaded", mode: "t2i", model: "gpt-image-2.6-sunburst-text-to-image", params: { quality: "low", resolution: "1k" }, prompt: [{ text: "A herbalist girl, cel shaded." }] },
   ],
   edges: [],
   rationale: "Two looks to choose from.",
@@ -225,7 +225,7 @@ describe("the cost read back when a price turns on the words", () => {
 
 describe("how the total bounds the charge", () => {
   /** A model that needs a source the read-back cannot measure, so its price is a floor. */
-  const EDIT = "gpt-image-2.5-sunburst-edit";
+  const EDIT = "gpt-image-2.6-sunburst-edit";
 
   it("says at least when one generation's price is a floor", async () => {
     const answer = placedOf(TAKES);
@@ -260,7 +260,7 @@ describe("how the total bounds the charge when the lines bound it both ways (bre
   /** A model priced as a ceiling once its words are written: the charge may be less. */
   const CLONE = "minimax-voice-clone";
   /** A model priced as a floor: more with more or longer sources. */
-  const EDIT = "gpt-image-2.5-sunburst-edit";
+  const EDIT = "gpt-image-2.6-sunburst-edit";
   /** The sentence a total ends with when some lines may cost more and others less. */
   const BOTH = "the lines above say which may cost more and which less.";
 

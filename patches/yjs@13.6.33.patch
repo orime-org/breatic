@@ -1,0 +1,57 @@
+diff --git a/dist/yjs.cjs b/dist/yjs.cjs
+index a29f8ef1834d884d6650fde67c5541643f8a9d55..c3f16b1672ba66b9ecda0b63ac701280ba3c18c7 100644
+--- a/dist/yjs.cjs
++++ b/dist/yjs.cjs
+@@ -9693,6 +9693,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+     }
+     while (parentItem.redone !== null) {
+       parentItem = getItemCleanStart(transaction, parentItem.redone);
++      // PATCH (inner#2321, yjs/yjs#809): a peer deleted this copy and it was collected, so nothing is left to restore into.
++      if (!(parentItem instanceof Item)) {
++        return null
++      }
++    }
++    // PATCH (inner#2321, yjs/yjs#809): the top of a collected subtree stays an Item but has lost its type.
++    if (!(parentItem.content instanceof ContentType)) {
++      return null
+     }
+   }
+   const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
+diff --git a/dist/yjs.mjs b/dist/yjs.mjs
+index bd77560daff905e0c1785080a1b2ca4c52425e2b..09e24b16607f79a65a10343798ba7a8a2893292a 100644
+--- a/dist/yjs.mjs
++++ b/dist/yjs.mjs
+@@ -9656,6 +9656,14 @@ const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemoteMapCh
+     }
+     while (parentItem.redone !== null) {
+       parentItem = getItemCleanStart(transaction, parentItem.redone);
++      // PATCH (inner#2321, yjs/yjs#809): a peer deleted this copy and it was collected, so nothing is left to restore into.
++      if (!(parentItem instanceof Item)) {
++        return null
++      }
++    }
++    // PATCH (inner#2321, yjs/yjs#809): the top of a collected subtree stays an Item but has lost its type.
++    if (!(parentItem.content instanceof ContentType)) {
++      return null
+     }
+   }
+   const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type;
+diff --git a/src/structs/Item.js b/src/structs/Item.js
+index fca5827090ca1b0fd6fdff1b74d260308e6c9196..9d96bb378d7fbbe97ea81bdff8ea504666f1c51a 100644
+--- a/src/structs/Item.js
++++ b/src/structs/Item.js
+@@ -165,6 +165,14 @@ export const redoItem = (transaction, item, redoitems, itemsToDelete, ignoreRemo
+     }
+     while (parentItem.redone !== null) {
+       parentItem = getItemCleanStart(transaction, parentItem.redone)
++      // PATCH (inner#2321, yjs/yjs#809): a peer deleted this copy and it was collected, so nothing is left to restore into.
++      if (!(parentItem instanceof Item)) {
++        return null
++      }
++    }
++    // PATCH (inner#2321, yjs/yjs#809): the top of a collected subtree stays an Item but has lost its type.
++    if (!(parentItem.content instanceof ContentType)) {
++      return null
+     }
+   }
+   const parentType = parentItem === null ? /** @type {AbstractType<any>} */ (item.parent) : /** @type {ContentType} */ (parentItem.content).type

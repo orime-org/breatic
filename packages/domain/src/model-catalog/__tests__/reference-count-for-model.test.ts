@@ -86,7 +86,7 @@ describe("violatesReferenceCountForModel — a pool a style slot joins", () => {
   const files = (n: number, tag: string): string[] => Array.from({ length: n }, (_, i) => `${tag}${i}`);
 
   it.each([
-    ["gpt-image-2.5-sunburst-edit", 13],
+    ["gpt-image-2.6-sunburst-edit", 13],
     ["nano-banana-pro-edit-ultra", 11],
     ["muse-image-edit", 7],
     ["seedream-v5.5-edit", 7],

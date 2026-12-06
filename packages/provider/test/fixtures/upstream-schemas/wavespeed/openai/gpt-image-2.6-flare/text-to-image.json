@@ -20,28 +20,46 @@
           "16:9",
           "9:21",
           "21:9"
-        ]
+        ],
+        "default": "1:1"
       }
     ],
-    "images": [
+    "background": [
       {
-        "type": "array",
-        "maxItems": 16,
-        "items": {
-          "fields": {
-            "": [
-              {
-                "type": "string"
-              }
-            ]
-          },
-          "required": []
-        }
+        "type": "string",
+        "enum": [
+          "auto",
+          "transparent",
+          "opaque"
+        ],
+        "default": "opaque"
       }
     ],
-    "mask_image": [
+    "complexity": [
       {
-        "type": "string"
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "high"
+      }
+    ],
+    "frame_count": [
+      {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 16,
+        "default": 9
+      }
+    ],
+    "frame_duration_ms": [
+      {
+        "type": "integer",
+        "minimum": 20,
+        "maximum": 2000,
+        "default": 200
       }
     ],
     "output_format": [
@@ -50,7 +68,9 @@
         "enum": [
           "png",
           "jpeg",
-          "webp"
+          "webp",
+          "gif",
+          "svg"
         ],
         "default": "png"
       }
@@ -86,7 +106,6 @@
     ]
   },
   "required": [
-    "images",
     "prompt"
   ]
 }

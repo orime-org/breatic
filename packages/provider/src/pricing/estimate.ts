@@ -352,16 +352,25 @@ function fieldNamer(rule: UpstreamPricing): (param: string) => string {
 
 /**
  * A run in some field names, as formulas and conditions read it: the params it is sent (a param left out or empty
- * is not) under their fields and clip lengths under the same fields; the prompt is the caller's to place.
+ * is not) under their fields and clip lengths under the same fields; the prompt is the caller's to place. Params one
+ * field takes together (OpenRouter's `input_references`) are read as one list of all their entries and clips, as they
+ * are sent.
  * @param input - The prepared run.
  * @param fieldOf - The field each of our params goes under (an upstream's `fieldNamer`); our own names when left out.
  * @returns The fields and the clip lengths.
  */
 function runIn(input: EstimateInput, fieldOf: (param: string) => string = (param) => param): { fields: Record<string, unknown>; durations: Record<string, readonly number[]> } {
   const fields: Record<string, unknown> = {};
-  for (const [param, value] of Object.entries(input.params)) if (isPresent(value)) fields[fieldOf(param)] = value;
+  for (const [param, value] of Object.entries(input.params)) {
+    if (!isPresent(value)) continue;
+    const field = fieldOf(param);
+    fields[field] = field in fields ? [fields[field], value].flat() : value;
+  }
   const durations: Record<string, readonly number[]> = {};
-  for (const [param, clips] of Object.entries(input.durations)) durations[fieldOf(param)] = clips;
+  for (const [param, clips] of Object.entries(input.durations)) {
+    const field = fieldOf(param);
+    durations[field] = [...(durations[field] ?? []), ...clips];
+  }
   return { fields, durations };
 }
 
