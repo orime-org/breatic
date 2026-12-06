@@ -419,7 +419,7 @@ describe('a setting card the Agent proposed, written with the default style (inn
       ...proposal(proposalId),
       kind: 'card',
       card: { kind: 'character', item: { name: 'Forrest', scenes: '', fields: {}, suggestions: [] }, sourceSpaceId: 'd1' },
-    } as DocumentProposal;
+    } as unknown as DocumentProposal;
   }
 
   it('waits while the style words load, then lands with them', async () => {
