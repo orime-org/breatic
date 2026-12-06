@@ -294,6 +294,28 @@ describe('ShareDialog — Studio member list', () => {
     await waitFor(() => expect(row('u-invited')).toHaveAttribute('data-state', 'open'));
   });
 
+  it('stays open while invites are on their way, so every refusal is still shown', async () => {
+    const user = userEvent.setup();
+    let refuse: (reason: unknown) => void = () => undefined;
+    vi.mocked(projectInvitationsApi.inviteMember).mockImplementation(() => new Promise((_resolve, reject) => {
+      refuse = reject;
+    }));
+    setup();
+    await user.click(await screen.findByTestId('share-candidate-u-zhou'));
+    await user.click(screen.getByTestId('share-send-invite'));
+    await waitFor(() => expect(projectInvitationsApi.inviteMember).toHaveBeenCalledTimes(1));
+
+    await user.keyboard('{Escape}');
+    expect(useUIStore.getState().shareOpen).toBe(true);
+    fireEvent.pointerDown(document.body);
+    expect(useUIStore.getState().shareOpen).toBe(true);
+
+    refuse(new ApiException({ status: 409, code: 'CONFLICT', message: 'Collaborator limit reached', fromServer: true }));
+    expect(await within(row('u-zhou')).findByText('Collaborator limit reached')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(useUIStore.getState().shareOpen).toBe(false);
+  });
+
   it('leaves Home and End to the text box', async () => {
     setup();
     await screen.findByTestId('share-candidate-u-zhou');

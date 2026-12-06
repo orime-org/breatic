@@ -215,7 +215,8 @@ export function ShareDialog({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // It stays open while invites are on their way, so every refusal still lands under its row.
+    <Popover open={open} onOpenChange={(next) => { if (!inviteSubmitting) setOpen(next); }}>
       <PopoverTrigger asChild>
         <Button
           variant='chrome-ghost'
