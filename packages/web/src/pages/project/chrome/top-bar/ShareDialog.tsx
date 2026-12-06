@@ -282,7 +282,8 @@ export function ShareDialog({
             searching={invite.trim() !== ''}
             onToggle={togglePick}
           />
-          <div className='px-2 pb-2'>
+          {/* Stays at the popover's bottom edge while a long member list scrolls under it. */}
+          <div className='sticky bottom-0 z-10 bg-popover px-2 pb-2 pt-1'>
             <Button
               size='form'
               className='w-full'

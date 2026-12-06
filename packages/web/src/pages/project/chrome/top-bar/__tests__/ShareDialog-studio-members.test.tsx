@@ -371,6 +371,12 @@ describe('ShareDialog — Studio member list', () => {
     expect(screen.getByTestId('share-invite-role').className).not.toMatch(/\bh-8\b/);
   });
 
+  it('keeps the send button at the bottom edge while the list scrolls', async () => {
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    expect(screen.getByTestId('share-send-invite').parentElement?.className).toContain('sticky');
+  });
+
   it('scrolls the member list with the rest of the popover, not on its own', async () => {
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
