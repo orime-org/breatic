@@ -1,0 +1,99 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Undo and redo over content a peer deleted and the document then garbage-collected (inner#2321, yjs/yjs#809).
+ *
+ * yjs 13.6.33's `redoItem` follows the parent's `redone` ids into copies that may since have been collected: the top of a
+ * deleted subtree stays an `Item` with `ContentDeleted`, its children become `GC` structs, and the code after reads
+ * fields neither has. `patches/yjs@13.6.33.patch` applies the two checks of yjs/yjs#818 to the parent chain, so the item
+ * is skipped the way a remote conflict already is. Each case below threw before the patch, at the place its title names.
+ */
+
+import { describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+
+/**
+ * Two replicas whose first one tracks its own edits; one random run of nested-list edits, undos, redos and peer deletes.
+ *
+ * The generator is the one that found these crashes, kept as it was so each seed replays the same run.
+ * @param seed - The run's seed.
+ * @throws {Error} Whatever an undo or redo throws.
+ */
+function replayNestedListRun(seed: number): void {
+  let state = seed;
+  const random = (): number => { state = (state * 1103515245 + 12345) & 0x7fffffff; return state / 0x7fffffff; };
+  const pick = (n: number): number => Math.floor(random() * n);
+  const a = new Y.Doc();
+  const b = new Y.Doc();
+  const sync = (): void => {
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a, Y.encodeStateVector(b)), 'remote');
+    Y.applyUpdate(a, Y.encodeStateAsUpdate(b, Y.encodeStateVector(a)), 'remote');
+  };
+  const undoManager = new Y.UndoManager([a.getArray('arr'), a.getMap('m')], { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+  for (let step = 0; step < 40; step += 1) {
+    const op = pick(11);
+    const map = a.getMap<unknown>('m');
+    const key = `k${pick(2)}`;
+    const list = map.get(key);
+    const entry = (): Y.Map<number> => { const node = new Y.Map<number>(); node.set('v', step); return node; };
+    if (op === 0) a.transact(() => { const fresh = new Y.Array<Y.Map<number>>(); fresh.insert(0, [entry()]); map.set(key, fresh); }, 'local');
+    else if (op <= 2 && list instanceof Y.Array) a.transact(() => { list.insert(pick(list.length + 1), [entry()]); }, 'local');
+    else if (op === 3 && list instanceof Y.Array && list.length > 0) a.transact(() => { list.delete(pick(list.length), 1); }, 'local');
+    else if (op === 4 && list instanceof Y.Array && list.length > 0) {
+      const node: unknown = list.get(pick(list.length));
+      if (node instanceof Y.Map) a.transact(() => { node.set('v', step); }, 'local');
+    } else if (op === 5) a.transact(() => { map.delete(key); }, 'local');
+    else if (op === 6 || op === 7) undoManager.undo();
+    else if (op === 8) undoManager.redo();
+    else if (op === 9) {
+      sync();
+      const peerMap = b.getMap<unknown>('m');
+      const peerList = peerMap.get(key);
+      if (random() < 0.5 && peerList instanceof Y.Array && peerList.length > 0) peerList.delete(pick(peerList.length), 1);
+      else peerMap.delete(key);
+      sync();
+    } else sync();
+  }
+  sync();
+}
+
+describe('undo over collected redone copies (inner#2321)', () => {
+  it.each([
+    [925, 'the parent chain reached a collected struct'],
+    [6570, 'the restored item was given a collected parent'],
+    [4982, 'a list neighbour was traced inside a collected parent'],
+    [1584, 'a map key was traced inside a collected parent'],
+  ])('replays run %i without throwing; before the patch %s', (seed) => {
+    expect(() => { replayNestedListRun(seed); }).not.toThrow();
+  });
+
+  it('skips a restored map a peer deleted and collected, and undoes the rest (yjs/yjs#818)', () => {
+    const doc = new Y.Doc();
+    doc.clientID = 1;
+    const nodes = doc.getMap<Y.Map<string>>('nodes');
+    doc.transact(() => {
+      for (const id of ['n1', 'n2']) {
+        const node = new Y.Map<string>();
+        node.set('name', 'a');
+        nodes.set(id, node);
+      }
+    });
+    const undoManager = new Y.UndoManager([nodes], { trackedOrigins: new Set(['local']), captureTimeout: 0 });
+    doc.transact(() => nodes.get('n1')?.set('name', 'b'), 'local');
+    doc.transact(() => nodes.delete('n1'), 'local');
+    undoManager.undo();
+    doc.transact(() => nodes.get('n1')?.set('name', 'c'), 'local');
+    undoManager.undo();
+    doc.transact(() => nodes.get('n2')?.set('name', 'x'), 'local');
+    const peer = new Y.Doc();
+    peer.clientID = 2;
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    peer.getMap('nodes').delete('n1');
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc)), 'remote');
+
+    expect(undoManager.undo()).not.toBeNull();
+    expect(undoManager.undo()).toBeNull();
+    expect(nodes.toJSON()).toEqual({ n2: { name: 'a' } });
+  });
+});

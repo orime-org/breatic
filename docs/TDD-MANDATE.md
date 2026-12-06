@@ -217,6 +217,8 @@ it('deductOnce is idempotent', () => {
 });
 ```
 
+**CI 上属性一失败就停**:每个用 `fast-check` 的包都从 vitest 配置加载 `scripts/vitest-fast-check.mjs`(repo-lint `fast-check-setup-loaded` 检查)，`CI=true` 时设 `endOnFailure`,直接报出原始反例、`seed` 和 `path`;本地照常缩小反例。缩小一个慢的属性可能超过用例时限，那时 CI 只报超时、看不到真正的错误。复现 CI 上的失败：把报出的 `seed`、`path` 传给 `fc.assert` 在本地跑。
+
 ## 衔接 DD
 
 DD 锁定方案后走 TDD。完整衔接见 [docs/DD-PROCESS.md](./DD-PROCESS.md) 第 11 节。
