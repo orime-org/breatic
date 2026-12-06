@@ -215,6 +215,11 @@ function checkedCard(card: z.infer<typeof cardInputSchema>, sourceSpaceId: strin
       `suggested fields: ${item.suggestions.map((one) => one.field).join(", ") || "none"}.`
     );
   }
+  const fields = item.fields as Record<string, string>;
+  const filled = [...new Set(item.suggestions.map((one) => one.field).filter((field) => fields[field]?.trim()))];
+  if (filled.length > 0) {
+    return `A suggestion goes only on a field left empty, and these fields already have a value: ${filled.join(", ")}.`;
+  }
   return { kind, item: parsed.data, sourceSpaceId } as ProposedSettingCard;
 }
 

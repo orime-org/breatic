@@ -352,6 +352,14 @@ describe("a setting card proposal (inner#2322 design 4.2)", () => {
     expect(cardRefusal(card({ card: bad }))).toMatch(/age.*gender.*identity.*look.*outfit.*personality/);
   });
 
+  it("is refused with a suggestion on a field that already has a value, naming that field (inner#2322)", () => {
+    const reason = cardRefusal(card({ card: { ...FORREST, suggestions: [...FORREST.suggestions, { field: "look", value: "中等身材", basis: "第 1 场" }] } }));
+
+    expect(reason).toMatch(/only on a field left empty/);
+    expect(reason).toContain("look");
+    expect(reason).not.toContain("personality");
+  });
+
   it("is refused with an empty name", () => {
     expect(cardRefusal(card({ card: { ...FORREST, name: "  " } }))).toMatch(/card has no name/i);
   });
