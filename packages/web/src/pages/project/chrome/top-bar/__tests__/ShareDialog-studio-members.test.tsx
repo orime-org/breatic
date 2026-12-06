@@ -334,6 +334,13 @@ describe('ShareDialog — Studio member list', () => {
     expect(badge.childNodes).toHaveLength(1);
   });
 
+  it('keeps the box and the role as tall as the send button', async () => {
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    expect(screen.getByTestId('share-invite-input').className).not.toMatch(/\bh-8\b/);
+    expect(screen.getByTestId('share-invite-role').className).not.toMatch(/\bh-8\b/);
+  });
+
   it('scrolls the member list with the rest of the popover, not on its own', async () => {
     setup();
     await screen.findByTestId('share-candidate-u-zhou');

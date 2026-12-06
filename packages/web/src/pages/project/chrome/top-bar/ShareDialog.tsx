@@ -246,7 +246,7 @@ export function ShareDialog({
                 if (inviteError) setInviteError(null);
               }}
               placeholder={t('share.invitePlaceholder')}
-              className='h-8 flex-1 text-sm'
+              className='flex-1 text-sm'
               data-testid='share-invite-input'
               disabled={inviteSubmitting}
               aria-invalid={!!inviteError || undefined}
@@ -630,7 +630,7 @@ function RoleSelect({
       onValueChange={(v) => onChange(v as InvitableProjectRole)}
       disabled={disabled}
     >
-      <SelectTrigger className='h-8 w-[88px] text-xs' data-testid={testId}>
+      <SelectTrigger className='w-[88px] text-xs' data-testid={testId}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
