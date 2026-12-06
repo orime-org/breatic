@@ -309,6 +309,8 @@ export function MediaPlayer({
     setHeld((count) => count + 1);
   }, []);
   const adapted = React.useRef<{ original: MediaSurfaceBinding; binding: MediaSurfaceBinding } | null>(null);
+  // The presented binding bound now, read when used: a leave clears it before the surface's notice renders again.
+  const bound = React.useCallback((): MediaSurfaceBinding | null => adapted.current?.binding ?? null, []);
   const [notice, setNotice] = React.useState<{ key: string; value: MediaSurfaceSnapshot } | null>(null);
   /**
    * Adapts only the current actual owner and preserves the node's native sound settings.
@@ -357,13 +359,14 @@ export function MediaPlayer({
     if (adapted.current?.original.element.paused) setHeld((count) => count + 1);
   }, []);
   /**
-   * Keeps where a bound element stood as it goes (design 4.1.1): only for this file, and playing only when the same
+   * Lets a bound element go and keeps where it stood (design 4.1.1): only for this file, and playing only when the same
    * file's picture is replaced or lost; an eviction or a failure stops it. Where the next element lands decides the
    * rest, in the effect that stops a place that may not play.
    * @param leaving - The element as it stood.
    * @throws {never} Never.
    */
   const acceptLeave = React.useCallback((leaving: MediaSurfaceLeaving): void => {
+    adapted.current = null;
     if (leaving.canonicalURL !== wanted.current.src) return;
     const keeps = leaving.cause === 'lost' || leaving.cause === 'released';
     hold({ time: leaving.time, playing: keeps && leaving.playing, volume: leaving.volume, muted: leaving.muted });
@@ -389,14 +392,14 @@ export function MediaPlayer({
   const failed = snapshot?.status === 'failed' && snapshot.error !== CONTEXT_LOST_ERROR;
   // The element playing now, read when used (the original's is mounted by then): the presented version's binding, the
   // original's, or audio; none while a presented version loads or rests.
-  const current = React.useCallback((): HTMLMediaElement | null => binding?.element ?? (ownsVideo ? null : ref.current), [binding, ownsVideo]);
+  const current = React.useCallback((): HTMLMediaElement | null => bound()?.element ?? (ownsVideo ? null : ref.current), [bound, ownsVideo]);
   // Where the player stands: the element, its time the presented frame on screen when there is one; else the place held.
   const standing = React.useCallback((): MediaPlayerState => {
     const el = current();
-    if (el) return { ...readElementState(el), time: binding?.getPresentedFrame()?.mediaTime ?? el.currentTime };
+    if (el) return { ...readElementState(el), time: bound()?.getPresentedFrame()?.mediaTime ?? el.currentTime };
     const pending = handoff.current;
     return pending ? { time: pending.time, playing: pending.playing, muted: pending.muted, volume: pending.volume } : { time: 0, playing: false, ...sound.current };
-  }, [current, binding]);
+  }, [current, bound]);
   React.useImperativeHandle(handleRef, () => {
     /**
      * Wakes a player resting after the page pool released it, so a waiting command reaches the next element.
@@ -406,16 +409,19 @@ export function MediaPlayer({
     return {
       read: standing,
       play: () => {
+        const binding = bound();
         if (binding) void binding.play().catch(() => undefined);
         else if (!ownsVideo && ref.current) void ref.current.play().catch(() => undefined);
         else { hold({ playing: true }); wakeIfResting(); }
       },
       pause: () => {
+        const binding = bound();
         if (binding) binding.pause();
         else if (!ownsVideo && ref.current) ref.current.pause();
         else if (handoff.current) hold({ playing: false });
       },
       seek: (seconds) => {
+        const binding = bound();
         if (binding) binding.seek(seconds);
         else if (!ownsVideo && ref.current) ref.current.currentTime = seconds;
         else { hold({ time: seconds }); wakeIfResting(); }
@@ -427,6 +433,7 @@ export function MediaPlayer({
         else hold({ volume });
       },
       apply: (state) => {
+        const binding = bound();
         if (binding) {
           binding.seek(state.time);
           binding.element.muted = state.muted;
@@ -437,7 +444,7 @@ export function MediaPlayer({
         else { hold({ time: state.time, muted: state.muted, volume: state.volume }); wakeIfResting(); }
       },
     };
-  }, [binding, ownsVideo, hold, awake, reach, current, standing]);
+  }, [bound, ownsVideo, hold, awake, reach, current, standing]);
   const unavailable = ownsVideo && binding === null;
   const displaysOriginal = isVideo && videoSource === null;
   // The one rule for a place that may not play on (design 4.1.1): a surface not shown, a player asleep or a renderer that
@@ -464,8 +471,9 @@ export function MediaPlayer({
   }, [displaysOriginal, src, enter, hold]);
   // One clock per element, so a host following it is not restarted by every push.
   const clockOf = React.useRef<MediaPlaybackState['clock'] | null>(null);
-  // Pushed whenever where the player stands, or the element under it, changes. The element is read here, in the commit
-  // that mounted it, and itself: the mirrored state lags one commit behind an element that just entered.
+  // Pushed whenever where the player stands, or the element under it, changes (`binding` marks a presented one entering).
+  // The element is read here, in the commit that mounted it, and itself: the mirrored state lags one commit behind an
+  // element that just entered.
   React.useEffect(() => {
     const el = current();
     // The element's sound is the player's, whoever changed it (its own controls included).
@@ -474,7 +482,7 @@ export function MediaPlayer({
     if (!push) return;
     if (clockOf.current === null || clockOf.current.element !== el) clockOf.current = { element: el, read: () => standing().time };
     push({ ...standing(), duration: p.duration, clock: clockOf.current });
-  }, [current, standing, src, p.currentTime, p.playing, p.volume, p.muted, p.duration, held]);
+  }, [current, standing, binding, src, p.currentTime, p.playing, p.volume, p.muted, p.duration, held]);
   const [originalFailedFor, setOriginalFailedFor] = React.useState<string | null>(null);
   const t = useTranslation();
   const pointer = useSeekPointer(p.seekFraction, videoControls);
