@@ -71,6 +71,13 @@ export interface Scenario {
    * General template in that language.
    */
   readonly role?: AgentRoleTemplateKey;
+  /**
+   * The character the role's text is filled in with, written over the
+   * template's bracketed name placeholder the way a user fills it (inner#2322).
+   */
+  readonly cast?: string;
+  /** The Agent's name in the user's Agent column (inner#2322); left out, it has none. */
+  readonly name?: string;
   /** What a run must do to pass, as the judge reads it. */
   readonly pass: string;
 }
