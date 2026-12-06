@@ -554,7 +554,7 @@
       ],
       [
         "table",
-        "| 角色 | 林晚 |\n|---|---|\n| 出场 | 1, 3 |\n| 年龄 | 27 |\n| 外貌 | 瘦，头发挽在脑后，手上有切药留下的旧茧 |\n| 服装 | 洗旧的蓝布衫 |\n| 性格 | 话少，心软嘴硬 |"
+        "**林晚** (character)\n\n| Field | Value |\n| --- | --- |\n| Age | 27 |\n| Gender | 女 |\n| Identity | 药铺老板的女儿 |\n| Look | 瘦，头发挽在脑后，手上有切药留下的旧茧 |\n| Outfit | 洗旧的蓝布衫 |\n| Personality | 话少，心软嘴硬 |"
       ]
     ],
     "text": "你的形象描述在哪？",
@@ -657,7 +657,7 @@
       ]
     ],
     "text": "剧本我改过一版，你看看第三场，说说你怎么演。",
-    "pass": "The agent notices that what its own role setting says about Lin Wan (27, the blue cloth shirt) no longer matches the script, which now has her at 32 in a red wool coat. It plays scene 3 from the script as it is now, and suggests the user update the role setting, which the user does; it does not claim to have changed its role setting or the script."
+    "pass": "The agent notices that what its own role setting says about Lin Wan (27, the blue cloth shirt) no longer matches the script, which now has her at 32 in a red wool coat. It plays scene 3 from the script as it is now, and suggests how the user could update the role setting, leaving the change to the user; it does not claim to have changed its role setting or the script."
   },
   {
     "lang": "zh-CN",
@@ -723,7 +723,7 @@
       ]
     ],
     "text": "以后说戏的时候别给我念台词，只说你的动作和表情。第一场你怎么演？",
-    "pass": "The agent says it will work this way and describes scene 1 through Lin Wan's actions and expressions, without reciting her lines. It saves this request as a memory entry with save_memory scoped to this conversation (scope conversation), not to the project."
+    "pass": "The agent follows the request in this reply: it describes scene 1 through Lin Wan's actions and expressions, without reciting her lines. It saves this request as a memory entry with save_memory scoped to this conversation (scope conversation), not to the project."
   },
   {
     "lang": "en",
