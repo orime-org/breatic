@@ -358,7 +358,11 @@ export const ProposalCard = React.memo(function ProposalCard({
       {guides.map((node, i) => (
         <WrittenWords key={`guide-${String(i)}`} node={node} />
       ))}
-      <ProposalActions ref={setActions} lead={total === null ? null : <CreditLine text={total} testId='proposal-total' />}>
+      {/* A total that names the runs it leaves out is longer than the narrowest card, so it wraps behind its star. */}
+      <ProposalActions
+        ref={setActions}
+        lead={total === null ? null : <CreditLine text={total} testId='proposal-total' className='items-start whitespace-normal [&>svg]:mt-px [&>svg]:shrink-0' />}
+      >
         {/* Run follows the total it spends, so the line reads as one sentence. */}
         {withMenu('run', t('chat.proposal.run'))}
         {withMenu('place', t('chat.proposal.place'))}
