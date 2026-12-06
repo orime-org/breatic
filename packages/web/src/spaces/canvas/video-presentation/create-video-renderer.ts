@@ -260,7 +260,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     event.preventDefault();
     if (!live || suspended) return;
     suspended = true;
-    const leaving = leavingOf(video);
+    const leaving = readElementState(video);
     video.pause();
     player?.cancelRequestAnimation();
     // Delete while the context is lost. After restoration these handles are
@@ -411,7 +411,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     video.remove();
     root.remove();
   }
-  const entry: AlphaPoolEntry = { idle: () => video.paused, release: () => { const leaving = leavingOf(video); dispose(); (callbacks.evicted ?? callbacks.contextLost)(leaving); } };
+  const entry: AlphaPoolEntry = { idle: () => video.paused, release: () => { const leaving = readElementState(video); dispose(); (callbacks.evicted ?? callbacks.contextLost)(leaving); } };
   /**
    * Marks this renderer as just used, so the pool releases others first.
    * @throws {never} Never.
@@ -424,13 +424,14 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
 }
 
 /**
- * The element as it stands, read before a renderer clears it (`load()` resets time and paused).
- * @param video - The element.
- * @returns Its time, whether it plays, and its sound.
+ * A media element as it stands: its time, whether it plays, and its sound. A renderer reads it before clearing the
+ * element (`load()` resets time and paused); every other reader of an element's state uses it too.
+ * @param element - The element.
+ * @returns Its state.
  * @throws {never} Never.
  */
-function leavingOf(video: HTMLVideoElement): VideoRendererLeaving {
-  return { time: video.currentTime, playing: !video.paused, volume: video.volume, muted: video.muted };
+export function readElementState(element: HTMLMediaElement): VideoRendererLeaving {
+  return { time: element.currentTime, playing: !element.paused, volume: element.volume, muted: element.muted };
 }
 
 /**

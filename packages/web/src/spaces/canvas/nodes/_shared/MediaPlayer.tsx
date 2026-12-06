@@ -7,7 +7,8 @@ import { presentedSizeOf, runtimeSourceKeyOf, type VideoPresentationSource, type
 import { Camera, Play, Pause } from 'lucide-react';
 
 import { VideoPresentationSurface } from '@web/spaces/canvas/video-presentation/VideoPresentationSurface';
-import type { MediaSurfaceLeaving } from '@web/spaces/canvas/video-presentation/use-media-surface';
+import { CONTEXT_LOST_ERROR, type MediaSurfaceLeaving } from '@web/spaces/canvas/video-presentation/use-media-surface';
+import { readElementState } from '@web/spaces/canvas/video-presentation/create-video-renderer';
 import { bindVideoDisplay } from '@web/spaces/canvas/video-presentation/video-display-geometry';
 import { VideoPreparationNotice, type VideoPreparationState } from '@web/spaces/canvas/video-presentation/VideoPreparationNotice';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -174,17 +175,6 @@ const BUTTON_SIZE = 'h-[var(--btn-inline)] w-[var(--btn-inline)]';
 /** Where a player stood when another took over its file, waiting to be handed to the next element bound for it. */
 type Handoff = { src: string } & MediaPlayerState;
 
-/**
- * The place waiting to be handed over for this file, if any: one left for another file is never this player's.
- * @param handoff - The place waiting, if any.
- * @param src - The file the player now shows.
- * @returns The place, or null.
- * @throws {never} Never.
- */
-function waitingFor(handoff: Handoff | null, src: string): Handoff | null {
-  return handoff?.src === src ? handoff : null;
-}
-
 /** Where the off-screen load of an original cover stands. */
 type CoverOutcome = 'loading' | 'loaded' | 'failed';
 
@@ -281,8 +271,10 @@ export function MediaPlayer({
   const overlayHost = React.useRef<HTMLDivElement>(null);
   // Where the opening player stood (full screen over a node) reaches the first presented element the same way.
   const handoff = React.useRef<Handoff | null>(isVideo && start !== undefined ? { src, ...start } : null);
-  // A file change empties the place; the sound stays with the player (design 4.1.1 handoff table).
-  if (handoff.current !== null && handoff.current.src !== src) handoff.current = null;
+  // A file change empties the place before any element of the new file can enter (design 4.1.1 handoff table).
+  React.useLayoutEffect(() => {
+    if (handoff.current !== null && handoff.current.src !== src) handoff.current = null;
+  }, [src]);
   // The sound is the player's, kept across elements and files; a file change drops only the place.
   const sound = React.useRef({ volume: start?.volume ?? 1, muted: start?.muted ?? false });
   const [held, setHeld] = React.useState(0);
@@ -292,11 +284,9 @@ export function MediaPlayer({
    * @throws {never} Never.
    */
   const hold = React.useCallback((fields: Partial<MediaPlayerState>): void => {
-    const at = wanted.current.src;
-    const waiting = waitingFor(handoff.current, at);
     if (fields.volume !== undefined) sound.current = { ...sound.current, volume: fields.volume };
     if (fields.muted !== undefined) sound.current = { ...sound.current, muted: fields.muted };
-    handoff.current = { src: at, time: 0, playing: false, ...sound.current, ...waiting, ...fields };
+    handoff.current = { time: 0, playing: false, ...sound.current, ...handoff.current, ...fields, src: wanted.current.src };
     setHeld((count) => count + 1);
   }, []);
   /**
@@ -307,7 +297,7 @@ export function MediaPlayer({
    * @throws {never} Never.
    */
   const enter = React.useCallback((element: HTMLMediaElement, seek: (seconds: number) => void, play: () => Promise<void> | undefined): void => {
-    const carried = waitingFor(handoff.current, wanted.current.src);
+    const carried = handoff.current;
     const settings = carried ?? sound.current;
     element.volume = settings.volume;
     element.muted = settings.muted;
@@ -380,10 +370,9 @@ export function MediaPlayer({
   }, [hold]);
   const snapshot = notice?.key === key && active ? notice.value : null;
   const binding = snapshot?.binding ?? null;
-  // A native element mounted with this player takes `start` in the commit of the click that opened it (Safari needs play
-  // there); a presented element takes it through the waiting place.
   const p = useMediaPlayer(ref, duration, start, ownsVideo ? binding : undefined);
-  // Only a native element mounted with the player takes `start` there; a presented mount takes it through enter().
+  // A native element mounted with this player takes `start` in the commit of the click that opened it (Safari needs play
+  // there, useMediaPlayer); a presented mount takes it through enter().
   const startHandoff = React.useRef(ownsVideo ? null : handoff.current);
   // Whether the original played the last time it was shown; read once it has gone, after its transport paused it.
   const originalPlaying = React.useRef(false);
@@ -397,10 +386,17 @@ export function MediaPlayer({
   const reach = React.useCallback((): void => setWake({ key, awake: true }), [key]);
   const rest = React.useCallback((): void => setWake({ key, awake: false }), [key]);
   // A renderer that failed for good, not one whose context went and may come back (design 4.1.1 lost row).
-  const failed = snapshot?.status === 'failed' && snapshot.error !== 'webgl-context-lost';
-  // A presented video is read and moved through its owned element; the native ref is the original's.
-  // The element playing now: the presented version's binding, or the original's, or audio; none while one loads or rests.
-  const element = binding?.element ?? (ownsVideo ? null : ref.current);
+  const failed = snapshot?.status === 'failed' && snapshot.error !== CONTEXT_LOST_ERROR;
+  // The element playing now, read when used (the original's is mounted by then): the presented version's binding, the
+  // original's, or audio; none while a presented version loads or rests.
+  const current = React.useCallback((): HTMLMediaElement | null => binding?.element ?? (ownsVideo ? null : ref.current), [binding, ownsVideo]);
+  // Where the player stands: the element, its time the presented frame on screen when there is one; else the place held.
+  const standing = React.useCallback((): MediaPlayerState => {
+    const el = current();
+    if (el) return { ...readElementState(el), time: binding?.getPresentedFrame()?.mediaTime ?? el.currentTime };
+    const pending = handoff.current;
+    return pending ? { time: pending.time, playing: pending.playing, muted: pending.muted, volume: pending.volume } : { time: 0, playing: false, ...sound.current };
+  }, [current, binding]);
   React.useImperativeHandle(handleRef, () => {
     /**
      * Wakes a player resting after the page pool released it, so a waiting command reaches the next element.
@@ -408,13 +404,7 @@ export function MediaPlayer({
      */
     const wakeIfResting = (): void => { if (ownsVideo && !awake) reach(); };
     return {
-      // Nothing bound: the place still waiting for this file is where this player stands.
-      read: () => {
-        const el = binding?.element ?? (ownsVideo ? null : ref.current);
-        if (el) return { time: el.currentTime, playing: !el.paused, muted: el.muted, volume: el.volume };
-        const pending = waitingFor(handoff.current, src);
-        return pending ? { time: pending.time, playing: pending.playing, muted: pending.muted, volume: pending.volume } : { time: 0, playing: false, ...sound.current };
-      },
+      read: standing,
       play: () => {
         if (binding) void binding.play().catch(() => undefined);
         else if (!ownsVideo && ref.current) void ref.current.play().catch(() => undefined);
@@ -423,7 +413,7 @@ export function MediaPlayer({
       pause: () => {
         if (binding) binding.pause();
         else if (!ownsVideo && ref.current) ref.current.pause();
-        else if (waitingFor(handoff.current, src)) hold({ playing: false });
+        else if (handoff.current) hold({ playing: false });
       },
       seek: (seconds) => {
         if (binding) binding.seek(seconds);
@@ -432,7 +422,7 @@ export function MediaPlayer({
       },
       setVolume: (volume) => {
         sound.current = { ...sound.current, volume };
-        const el = binding?.element ?? (ownsVideo ? null : ref.current);
+        const el = current();
         if (el) el.volume = volume;
         else hold({ volume });
       },
@@ -447,21 +437,22 @@ export function MediaPlayer({
         else { hold({ time: state.time, muted: state.muted, volume: state.volume }); wakeIfResting(); }
       },
     };
-  }, [binding, src, ownsVideo, hold, awake, reach]);
+  }, [binding, ownsVideo, hold, awake, reach, current, standing]);
   const unavailable = ownsVideo && binding === null;
   const displaysOriginal = isVideo && videoSource === null;
   // The one rule for a place that may not play on (design 4.1.1): a surface not shown, a player asleep or a renderer that
-  // failed keeps its place but never starts by itself. It runs after every leave of the same commit has been held.
+  // failed keeps its place but never starts by itself, and a play sent to it is not held. It runs after every write of
+  // the place, so after every leave of the same commit and every command.
   React.useEffect(() => {
-    if (ownsVideo && (!(active && awake) || failed) && waitingFor(handoff.current, src)?.playing) hold({ playing: false });
-  }, [ownsVideo, active, awake, failed, src, hold]);
+    if (ownsVideo && (!(active && awake) || failed) && handoff.current?.playing) hold({ playing: false });
+  }, [ownsVideo, active, awake, failed, hold, held]);
   // The original's element enters with the waiting place and leaves with its own (design 4.1.1 original row). A passive
   // effect: a presented surface that goes in the same commit reports where it stood from its own passive cleanup, which
   // React runs before this one.
   React.useEffect(() => {
     const el = ref.current;
     if (!displaysOriginal || el === null) return undefined;
-    // The native element mounted with the player already took `start` (useMediaPlayer); only a later one enters here.
+    // The native element mounted with the player took `start` there.
     if (handoff.current !== null && handoff.current === startHandoff.current) handoff.current = null;
     else enter(el, (seconds) => { el.currentTime = seconds; }, () => el.play());
     const mountedFor = src;
@@ -471,28 +462,19 @@ export function MediaPlayer({
       hold({ time: el.currentTime, playing: originalPlaying.current, volume: el.volume, muted: el.muted });
     };
   }, [displaysOriginal, src, enter, hold]);
-  // The live clock of the element under the player: the presented frame on screen, else the element, else the place held.
-  const clock = React.useMemo((): MediaPlaybackState['clock'] => ({
-    element,
-    read: () => (element ? binding?.getPresentedFrame()?.mediaTime ?? element.currentTime : waitingFor(handoff.current, src)?.time ?? 0),
-  }), [element, binding, src]);
-  // Pushed whenever where the player stands, or the element under it, changes.
+  // One clock per element, so a host following it is not restarted by every push.
+  const clockOf = React.useRef<MediaPlaybackState['clock'] | null>(null);
+  // Pushed whenever where the player stands, or the element under it, changes. The element is read here, in the commit
+  // that mounted it, and itself: the mirrored state lags one commit behind an element that just entered.
   React.useEffect(() => {
-    // The element's sound is the player's, whoever changed it (its own controls included). The element is read itself:
-    // the mirrored state lags one commit behind an element that just entered.
-    if (element) sound.current = { volume: element.volume, muted: element.muted };
+    const el = current();
+    // The element's sound is the player's, whoever changed it (its own controls included).
+    if (el) sound.current = { volume: el.volume, muted: el.muted };
     const push = consumers.current.onPlayback;
     if (!push) return;
-    const pending = waitingFor(handoff.current, src);
-    push({
-      time: clock.read(),
-      playing: element ? !element.paused : pending?.playing ?? false,
-      volume: element ? element.volume : pending?.volume ?? sound.current.volume,
-      muted: element ? element.muted : pending?.muted ?? sound.current.muted,
-      duration: p.duration,
-      clock,
-    });
-  }, [element, clock, src, p.currentTime, p.playing, p.volume, p.muted, p.duration, held]);
+    if (clockOf.current === null || clockOf.current.element !== el) clockOf.current = { element: el, read: () => standing().time };
+    push({ ...standing(), duration: p.duration, clock: clockOf.current });
+  }, [current, standing, src, p.currentTime, p.playing, p.volume, p.muted, p.duration, held]);
   const [originalFailedFor, setOriginalFailedFor] = React.useState<string | null>(null);
   const t = useTranslation();
   const pointer = useSeekPointer(p.seekFraction, videoControls);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { createVideoRenderer } from '@web/spaces/canvas/video-presentation/create-video-renderer';
+import { createVideoRenderer, readElementState } from '@web/spaces/canvas/video-presentation/create-video-renderer';
 import { createPresentedFrameClock, type PresentedFrameClock } from '@web/spaces/canvas/video-presentation/presented-frame-clock';
 import { presentedSizeOf, runtimeSourceKeyOf, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaSurfaceSnapshot, type VideoPresentationSource, type VideoRendererFactory, type VideoRendererLeaving, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
 
@@ -27,6 +27,8 @@ export interface MediaSurfaceLeaving extends VideoRendererLeaving { canonicalURL
 /** Resource state plus an explicit retry action. */
 export interface MediaSurfaceApi extends MediaSurfaceSnapshot { retry: () => void }
 const DETACHED: MediaSurfaceSnapshot = { status: 'detached', binding: null, error: null };
+/** The error of a surface whose WebGL context went and may come back, as opposed to one that failed for good. */
+export const CONTEXT_LOST_ERROR = 'webgl-context-lost';
 
 /**
  * Owns a source's actual video resource for the active Space.
@@ -93,8 +95,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
      */
     function leave(cause: MediaSurfaceLeaving['cause'], read?: VideoRendererLeaving): void {
       if (binding === null || source === null) return;
-      const element = binding.element;
-      const facts = read ?? { time: element.currentTime, playing: !element.paused, volume: element.volume, muted: element.muted };
+      const facts = read ?? readElementState(binding.element);
       onLeaveRef.current?.({ ...facts, time: clock?.getFrame()?.mediaTime ?? facts.time, canonicalURL: source.canonicalURL, cause });
     }
     /**
@@ -162,7 +163,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
           clock?.dispose();
           binding?.element.pause();
           binding = null;
-          setSnapshot({ status: 'failed', binding: null, error: 'webgl-context-lost' });
+          setSnapshot({ status: 'failed', binding: null, error: CONTEXT_LOST_ERROR });
         },
         contextRestored: () => { if (live && contextLost) retry(); },
         // A renderer lost with its context stays in the page pool; its release still puts the owner to rest.

@@ -124,6 +124,28 @@ describe('the player table: leaving a bound element', () => {
     expect(next.played).toHaveBeenCalled();
   });
 
+  it('bound x source gone pushes the original as it enters, never 0 and paused in between', () => {
+    const view = render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    const first = driver.sessions[0]!;
+    bindAt(first, 4, true);
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      Object.defineProperty(this, 'paused', { value: false, configurable: true });
+      return Promise.resolve();
+    });
+    const from = pushed.length;
+    view.rerender(<MediaPlayer modality='video' src={SRC} videoSource={null} onPlayback={onPlayback} />);
+    const after = pushed.slice(from);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((state) => state.clock.element !== null && state.playing)).toBe(true);
+  });
+
+  it('bound x read gives the drawn frame, the same time the push gives', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    bindAt(driver.sessions[0]!, 2.5, false);
+    expect(handle.current!.read().time).toBe(2.5);
+  });
+
   it('bound x source gone puts the original at the drawn frame, still playing', () => {
     const view = render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
     const first = driver.sessions[0]!;
@@ -195,6 +217,31 @@ describe('the player table: commands from the host', () => {
     act(() => next.callbacks.ready(next.element, next.surface));
     expect(next.seeks.at(-1)).toBe(5);
     expect(next.played).toHaveBeenCalled();
+  });
+
+  it('loading x play is held and played by the element that binds', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    act(() => handle.current!.play());
+    expect(pushed.at(-1)).toMatchObject({ playing: true });
+    const first = driver.sessions[0]!;
+    act(() => first.callbacks.ready(first.element, first.surface));
+    expect(first.played).toHaveBeenCalled();
+  });
+
+  it('failed x play is not held: no element will come to carry it out', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    act(() => driver.sessions[0]!.callbacks.error('media-load-failed'));
+    act(() => handle.current!.play());
+    expect(pushed.at(-1)).toMatchObject({ playing: false });
+  });
+
+  it('inactive x play is not held', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} active={false} onPlayback={onPlayback} />);
+    act(() => handle.current!.play());
+    expect(pushed.at(-1)).toMatchObject({ playing: false });
   });
 
   it('a seek with no element is pushed at once and taken by the next element', () => {
