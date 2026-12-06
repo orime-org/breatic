@@ -6,7 +6,7 @@
  * someone outside it, each with the state the Owner sees (inner#2290).
  */
 
-import type { PendingProjectInvitationSummary, ProjectRole, StudioMemberSummary } from '@breatic/shared';
+import { normalizeEmail, type PendingProjectInvitationSummary, type ProjectRole, type StudioMemberSummary } from '@breatic/shared';
 import type { Member } from '@web/data/api/members';
 import { looksLikeEmail } from '@web/lib/looks-like-email';
 
@@ -41,15 +41,6 @@ export interface InviteCandidateInput {
   query: string;
   /** The picked addresses, lower-cased, in the order they were picked. */
   picked: readonly string[];
-}
-
-/**
- * Normalise an address for comparison.
- * @param email - An address as typed or stored.
- * @returns The address trimmed and lower-cased.
- */
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
 }
 
 /**

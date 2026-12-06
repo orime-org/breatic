@@ -33,12 +33,11 @@ import { ApiException } from '@web/data/api/types';
 import { refetchProjectRoster } from '@web/data/use-project-members';
 import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
-import type { InvitableProjectRole, PendingProjectInvitationSummary, ProjectRole } from '@breatic/shared';
+import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
 import {
   buildInviteCandidates,
   emailsToSend,
-  normalizeEmail,
   type InviteCandidate,
 } from '@web/pages/project/chrome/top-bar/invite-candidates';
 
