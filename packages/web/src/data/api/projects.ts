@@ -22,6 +22,8 @@ export interface ProjectSummary {
 
 export interface ProjectDetail extends ProjectSummary {
   studioId: string;
+  /** The URL handle of the studio that houses the project; the share popover reads that studio's members by it. */
+  studioSlug: string;
   createdByUserId: string;
   /** Caller's role on this project (membership-aware reads only). */
   myRole?: ProjectRole;

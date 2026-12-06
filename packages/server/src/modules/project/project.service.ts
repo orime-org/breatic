@@ -299,6 +299,7 @@ export async function loadForViewer(
   userId: string,
 ): Promise<{
   project: ProjectEntity;
+  studioSlug: string;
   myRole: ProjectRole;
   canManageMeta: boolean;
   canRestore: boolean;
@@ -310,13 +311,17 @@ export async function loadForViewer(
   if (access !== null) {
     const project = await projectRepo.getProjectById(projectId);
     if (!project) throw new NotFoundError(t("server.error.not_found"));
-    const studioRole = await studioAuthService.loadStudioRole(userId, project.studioId);
+    const [studioRole, studio] = await Promise.all([
+      studioAuthService.loadStudioRole(userId, project.studioId),
+      studioRepo.getById(project.studioId),
+    ]);
+    if (!studio) throw new NotFoundError(t("server.error.not_found"));
     const { canManageMeta, canRestore, canLeave } = projectPermissions({
       studioRole,
       projectRole: access.role,
       archived: access.archived,
     });
-    return { project, myRole: access.role, canManageMeta, canRestore, canLeave };
+    return { project, studioSlug: studio.slug, myRole: access.role, canManageMeta, canRestore, canLeave };
   }
 
   const project = await projectRepo.getProjectById(projectId);
