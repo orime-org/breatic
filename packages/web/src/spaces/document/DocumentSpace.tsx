@@ -26,7 +26,7 @@ import { clearDocument } from '@web/spaces/document/document-select-all-guard';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { DocumentProjectProvider } from '@web/spaces/document/document-project-context';
 import { useDocumentCanvasInsertPickup } from '@web/spaces/document/use-document-canvas-insert-pickup';
-import { useDocumentProposalPickup } from '@web/spaces/document/use-document-proposal-pickup';
+import { useDocumentProposalPickup, type CardStyleState } from '@web/spaces/document/use-document-proposal-pickup';
 import { useEndSettingLandingsWhen } from '@web/stores/document-setting-landings';
 import { chosenStyle, useDocumentStyles } from '@web/spaces/document/use-document-styles';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
@@ -171,9 +171,14 @@ export function DocumentSpace({
   // A setting card an Agent proposes is written with the Project's default style, as an extract is.
   const styles = useDocumentStyles(projectId);
   const defaultStyle = chosenStyle(styles, styles.defaultId);
-  const cardStyle = React.useMemo(
-    () => (defaultStyle === undefined ? undefined : { name: defaultStyle.name, text: defaultStyle.text }),
-    [defaultStyle],
+  // A film style's words come from the language pack: a card waits for them, as the extract's insert does.
+  const defaultWords = defaultStyle !== undefined && defaultStyle.stored.presetId !== null ? styles.words : 'ready';
+  const cardStyle = React.useMemo<CardStyleState>(
+    () => {
+      if (defaultWords !== 'ready') return defaultWords;
+      return defaultStyle === undefined ? { name: '', text: '' } : { name: defaultStyle.name, text: defaultStyle.text };
+    },
+    [defaultStyle, defaultWords],
   );
   const landed = useDocumentProposalPickup(spaceId, shown, writeAccess, intercepted || unavailable, name, cardStyle);
   useEndSettingLandingsWhen(spaceId, intercepted || unavailable);

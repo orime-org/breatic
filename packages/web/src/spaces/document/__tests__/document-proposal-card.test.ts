@@ -24,6 +24,8 @@ import {
 } from '@web/spaces/document/document-editor-cache';
 import { readSettingCards } from '@web/spaces/document/document-setting-card';
 import { landProposal } from '@web/spaces/document/document-proposal-landing';
+import { tableAround } from '@web/spaces/document/document-table-nodes';
+import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 afterEach(() => {
   _resetDocumentEditorCacheForTests();
@@ -79,16 +81,16 @@ function open(): DocumentEditorHandle {
 }
 
 describe('landing a setting card proposal', () => {
-  it('writes one setting card with the fields, the suggestion on the empty one and the source the proposal names', async () => {
+  it('writes one setting card with the fields, the suggestion on the empty one, the source the proposal names and the style it is given', async () => {
     const handle = open();
 
-    const result = await landProposal(handle, CARD, 'write', MAY_WRITE);
+    const result = await landProposal(handle, CARD, 'write', MAY_WRITE, { name: 'Noir', text: 'high contrast, hard shadows' });
 
     expect(result).toMatchObject({ outcome: 'applied' });
     const cards = readSettingCards(handle.editor.prosemirrorState.doc);
     expect(cards).toHaveLength(1);
     const { card } = cards[0]!;
-    expect(card).toMatchObject({ kind: 'character', scenes: '1, 3, 7', sourceSpaceId: SCRIPT });
+    expect(card).toMatchObject({ kind: 'character', scenes: '1, 3, 7', sourceSpaceId: SCRIPT, styleName: 'Noir', styleText: 'high contrast, hard shadows' });
     expect(card.fields.name!.text).toBe('Forrest');
     expect(card.fields.look!.text).toBe('crew cut');
     expect(card.fields.personality).toMatchObject({ text: '', suggestion: 'simple, steadfast', suggestionBasis: 'scenes 3 and 7' });
@@ -96,7 +98,7 @@ describe('landing a setting card proposal', () => {
 
   it('is one undo step', async () => {
     const handle = open();
-    await landProposal(handle, CARD, 'write', MAY_WRITE);
+    await landProposal(handle, CARD, 'write', MAY_WRITE, { name: '', text: '' });
 
     handle.undoManager.undo();
 
@@ -105,9 +107,9 @@ describe('landing a setting card proposal', () => {
 
   it('is not written twice: pressed again, it says where it landed', async () => {
     const handle = open();
-    await landProposal(handle, CARD, 'write', MAY_WRITE);
+    await landProposal(handle, CARD, 'write', MAY_WRITE, { name: '', text: '' });
 
-    const again = await landProposal(handle, CARD, 'write', MAY_WRITE);
+    const again = await landProposal(handle, CARD, 'write', MAY_WRITE, { name: '', text: '' });
 
     expect(again).toMatchObject({ outcome: 'applied' });
     expect(readSettingCards(handle.editor.prosemirrorState.doc)).toHaveLength(1);
@@ -116,9 +118,30 @@ describe('landing a setting card proposal', () => {
   it('writes nothing for a reader who may only read', async () => {
     const handle = open();
 
-    const result = await landProposal(handle, CARD, 'write', () => ({ available: true, writeAccess: 'denied' }) as never);
+    const result = await landProposal(handle, CARD, 'write', () => ({ available: true, writeAccess: 'denied' }) as never, { name: '', text: '' });
 
     expect(result.outcome).not.toBe('applied');
     expect(readSettingCards(handle.editor.prosemirrorState.doc)).toHaveLength(0);
+  });
+
+  it('lands whole after the table when the block it names has moved into a table cell', async () => {
+    const handle = open();
+    const { editor } = handle;
+    editor.insertBlocks([tableBlock({ rows: [{ cells: ['a1', 'b1'] }] })] as never, (editor.document as { id: string }[])[0]!.id, 'after');
+    const doc = editor.prosemirrorState.doc;
+    let inCell: string | undefined;
+    doc.descendants((node, pos) => {
+      if (inCell === undefined && node.type.name === 'blockContainer' && tableAround(doc.resolve(pos)) !== null) inCell = node.attrs['id'] as string;
+      return inCell === undefined;
+    });
+    const table = (editor.document as unknown as { id: string; type: string }[]).find((block) => block.type === 'docTable')!.id;
+
+    const result = await landProposal(handle, { ...CARD, blockId: inCell!, original: 'a1', blockType: 'paragraph' }, 'write', MAY_WRITE, { name: '', text: '' });
+
+    expect(result).toMatchObject({ outcome: 'applied' });
+    expect(readSettingCards(editor.prosemirrorState.doc)).toHaveLength(1);
+    const ids = (editor.document as { id: string }[]).map((block) => block.id);
+    expect(ids).toHaveLength(3);
+    expect(ids[1]).toBe(table);
   });
 });

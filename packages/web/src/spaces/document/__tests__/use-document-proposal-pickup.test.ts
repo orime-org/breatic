@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import * as Y from 'yjs';
 import type { ProposalAdmission } from '@web/spaces/document/document-proposal-landing';
+import type { CardStyleState } from '@web/spaces/document/use-document-proposal-pickup';
 import type { DocumentProposal } from '@breatic/shared';
 
 import { useDocumentProposals } from '@web/stores/document-proposals';
@@ -112,7 +113,7 @@ describe('taking up the cards pressed for this document', () => {
     useDocumentProposals.getState().start(proposal('p1'), 'comment');
     useDocumentProposals.getState().start(proposal('p3', 'd2'), 'write');
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(cards().p1).toBeUndefined();
@@ -140,7 +141,7 @@ describe('taking up the cards pressed for this document', () => {
     });
     useDocumentProposals.getState().start(proposal('p1'), 'write');
 
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => expect(order).toContain('land'));
     expect(order[0]).toBe('exit');
@@ -150,7 +151,7 @@ describe('taking up the cards pressed for this document', () => {
   it('takes up a card pressed after the document is already open', async () => {
     landProposal.mockResolvedValue({ outcome: 'applied', how: 'write', blockId: 'b1' });
     landedAt.mockReturnValue({ how: 'write', blockId: 'b1' });
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     act(() => {
       useDocumentProposals.getState().start(proposal('p1'), 'write');
@@ -173,7 +174,7 @@ describe('taking up the cards pressed for this document', () => {
     });
     useDocumentProposals.getState().start(proposal('p1'), 'write');
 
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'denied', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'denied', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(cards().p1).toBeUndefined();
@@ -185,8 +186,8 @@ describe('taking up the cards pressed for this document', () => {
   it('waits while the connection has not said whether it may write, or there is no editor yet', async () => {
     useDocumentProposals.getState().start(proposal('p1'), 'write');
 
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'unknown', false, NAME));
-    renderHook(() => useDocumentProposalPickup('d1', null, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'unknown', false, NAME, { name: '', text: '' }));
+    renderHook(() => useDocumentProposalPickup('d1', null, 'granted', false, NAME, { name: '', text: '' }));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(landProposal).not.toHaveBeenCalled();
@@ -197,7 +198,7 @@ describe('taking up the cards pressed for this document', () => {
     useDocumentProposals.getState().start(proposal('p1'), 'write');
     useDocumentProposals.getState().start(proposal('p2'), 'comment');
 
-    renderHook(() => useDocumentProposalPickup('d1', null, 'granted', true, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', null, 'granted', true, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect([cards().p1, cards().p2]).toEqual([undefined, undefined]);
@@ -210,7 +211,7 @@ describe('taking up the cards pressed for this document', () => {
     landProposal.mockRejectedValue(new Error('boom'));
     useDocumentProposals.getState().start(proposal('p1'), 'write');
 
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(cards().p1).toBeUndefined();
@@ -224,7 +225,7 @@ describe('a card shown again (inner#1509 review round 1)', () => {
     landedAt.mockReturnValue({ how: 'write', blockId: 'b-shown' });
     useDocumentProposals.getState().view(proposal('p1'), 'write');
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(cards().p1).toEqual({ state: 'applied', action: 'write' });
@@ -237,7 +238,7 @@ describe('a card shown again (inner#1509 review round 1)', () => {
     landedAt.mockReturnValue({ how: 'comment', blockId: 'b-shown', threadId: 't-shown' });
     useDocumentProposals.getState().view(proposal('p1'), 'comment');
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(result.current).toMatchObject({ how: 'comment', blockId: 'b-shown', threadId: 't-shown' });
@@ -249,7 +250,7 @@ describe('a card shown again (inner#1509 review round 1)', () => {
     landedAt.mockReturnValue({ how: 'comment', blockId: 'b1', threadId: 't1' });
     useDocumentProposals.getState().start(proposal('p1'), 'comment');
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(result.current).toMatchObject({ how: 'comment', blockId: 'b1', threadId: 't1' });
@@ -260,7 +261,7 @@ describe('a card shown again (inner#1509 review round 1)', () => {
     landedAt.mockReturnValue(null);
     useDocumentProposals.getState().view(proposal('p1'), 'write');
 
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(cards().p1).toBeUndefined();
@@ -277,7 +278,7 @@ describe('a card located in its document (inner#1646)', () => {
     sourceAt.mockReturnValue({ outcome: 'located', target: { how: 'source', blockId: 'b3', quote: 'the gate' } });
     useDocumentProposals.getState().locate(proposal('p1'));
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(pending().p1).toBeUndefined();
@@ -295,7 +296,7 @@ describe('a card located in its document (inner#1646)', () => {
     bindings.read.mockReturnValue({ provider, document: doc, hasEverSynced: true, authFailure: null, writeAccess: 'denied' });
     useDocumentProposals.getState().locate(proposal('p1'));
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'denied', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'denied', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(result.current).toMatchObject({ how: 'source', blockId: 'b3' });
@@ -307,7 +308,7 @@ describe('a card located in its document (inner#1646)', () => {
     sourceAt.mockReturnValue({ outcome: 'changed', target: { how: 'source', blockId: 'b3' } });
     useDocumentProposals.getState().locate(proposal('p1'));
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(toast.warning).toHaveBeenCalledWith('This passage has changed since the proposal.');
@@ -319,7 +320,7 @@ describe('a card located in its document (inner#1646)', () => {
     sourceAt.mockReturnValue({ outcome: 'blockGone' });
     useDocumentProposals.getState().locate(proposal('p1'));
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(toast.warning).toHaveBeenCalledWith('This passage has been deleted.');
@@ -330,7 +331,7 @@ describe('a card located in its document (inner#1646)', () => {
 
   it('hands the body a new location each time the same card is located again', async () => {
     sourceAt.mockReturnValue({ outcome: 'located', target: { how: 'source', blockId: 'b3' } });
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     act(() => {
       useDocumentProposals.getState().locate(proposal('p1'));
@@ -357,7 +358,7 @@ describe('a card located in its document (inner#1646)', () => {
     sourceAt.mockReturnValue({ outcome: 'blockGone' });
     useDocumentProposals.getState().locate(proposal('p1'));
 
-    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(pending().p1).toBeUndefined();
@@ -373,7 +374,7 @@ describe('a card located in its document (inner#1646)', () => {
   it('says it could not locate when the editor cannot be built', async () => {
     useDocumentProposals.getState().locate(proposal('p1'));
 
-    renderHook(() => useDocumentProposalPickup('d1', null, 'granted', true, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', null, 'granted', true, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Could not locate. Try again.');
@@ -384,7 +385,7 @@ describe('a card located in its document (inner#1646)', () => {
 
 describe('the document changing', () => {
   it('is counted once the editor is there and on each change', () => {
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
     expect(useDocumentProposals.getState().docVersion.d1).toBe(1);
 
     (onChange.mock.calls[0]?.[0] as () => void)();
@@ -399,10 +400,56 @@ describe('media left out of a landing (review round 6)', () => {
     landedAt.mockReturnValue({ how: 'write', blockId: 'b' });
     useDocumentProposals.getState().start(proposal('p1'), 'write');
 
-    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => {
       expect(toast.warning).toHaveBeenCalledWith('2 images, videos or audio are outside links and will not be added.');
     });
+  });
+});
+
+describe('a setting card the Agent proposed, written with the default style (inner#2322)', () => {
+  /**
+   * A setting card proposal for this document.
+   * @param proposalId - Its id.
+   * @returns The proposal.
+   */
+  function cardProposal(proposalId: string): DocumentProposal {
+    return {
+      ...proposal(proposalId),
+      kind: 'card',
+      card: { kind: 'character', item: { name: 'Forrest', scenes: '', fields: {}, suggestions: [] }, sourceSpaceId: 'd1' },
+    } as DocumentProposal;
+  }
+
+  it('waits while the style words load, then lands with them', async () => {
+    landProposal.mockResolvedValue({ outcome: 'applied', how: 'write', blockId: 'b1' });
+    landedAt.mockReturnValue({ how: 'write', blockId: 'b1' });
+    useDocumentProposals.getState().start(cardProposal('c1'), 'write');
+    const { rerender } = renderHook(
+      ({ style }: { style: CardStyleState }) => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, style),
+      { initialProps: { style: 'loading' as CardStyleState } },
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(landProposal).not.toHaveBeenCalled();
+    expect(cards().c1?.state).toBe('working');
+
+    rerender({ style: { name: 'Noir', text: 'high contrast' } });
+
+    await waitFor(() => expect(cards().c1?.state).toBe('applied'));
+    expect(landProposal.mock.calls[0]?.[4]).toEqual({ name: 'Noir', text: 'high contrast' });
+  });
+
+  it('fails when the style words could not be read, and writes nothing', async () => {
+    useDocumentProposals.getState().start(cardProposal('c1'), 'write');
+
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, 'failed'));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(useDocumentProposals.getState().pending.c1).toBeUndefined();
+    expect(landProposal).not.toHaveBeenCalled();
   });
 });

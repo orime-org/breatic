@@ -37,7 +37,8 @@ import { proposalBlocks, writtenBlockId } from '@web/spaces/document/document-pr
 import { settingCardBlock } from '@web/spaces/document/document-setting-card';
 import { newSettingCards, type CardStyle } from '@web/spaces/document/document-setting-model';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
-import { blockInTableCell } from '@web/spaces/document/document-table-nodes';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { blockInTableCell, tableAround } from '@web/spaces/document/document-table-nodes';
 import type { LandingAction } from '@web/stores/document-proposals';
 
 
@@ -394,6 +395,28 @@ export function writeRefusal(admission: ProposalAdmission, editor: Landable['edi
 }
 
 /**
+ * The block a setting card lands after: the one the proposal names, or, when
+ * that one stands in a table cell, the table holding it, since a card is a
+ * table and tables do not nest.
+ * @param doc - The document.
+ * @param blockId - The block the proposal names.
+ * @returns The block id to land after.
+ */
+function cardAnchor(doc: PMNode, blockId: string): string {
+  let anchor = blockId;
+  let found = false;
+  doc.descendants((node, pos) => {
+    if (found) return false;
+    if (node.attrs['id'] !== blockId) return true;
+    found = true;
+    const table = tableAround(doc.resolve(pos));
+    if (table !== null) anchor = table.node.attrs['id'] as string;
+    return false;
+  });
+  return anchor;
+}
+
+/**
  * Writes prepared output in the target's current context as one undo step,
  * once the Space is known to take an add.
  * @param handle - The document.
@@ -405,8 +428,9 @@ export function writeRefusal(admission: ProposalAdmission, editor: Landable['edi
 function landBlocks(handle: Landable, proposal: DocumentProposal, blocks: readonly WrittenBlock[]): LandingResult | null {
   const { editor, undoManager } = handle;
   const last = editor.document[editor.document.length - 1] as { id: string; type: string; content?: unknown; children?: unknown[] };
-  const targetId = proposal.blockId ?? last.id;
   const doc = editor.prosemirrorState.doc;
+  const anchorId = proposal.card !== undefined && proposal.blockId !== null ? cardAnchor(doc, proposal.blockId) : proposal.blockId;
+  const targetId = anchorId ?? last.id;
   const written = proposalBlocks(blocks, doc, blockInTableCell(doc, targetId), proposal.proposalId);
   if (written.length === 0) return null;
   // A rewrite or an insert writes new blocks: an add, asked before writing.
@@ -417,7 +441,7 @@ function landBlocks(handle: Landable, proposal: DocumentProposal, blocks: readon
     editor.transact(() => {
       if (proposal.kind === 'rewrite') {
         editor.replaceBlocks([targetId], written as never);
-      } else if (proposal.blockId !== null) {
+      } else if (anchorId !== null) {
         editor.insertBlocks(written as never, targetId, 'after');
       } else {
         // An empty final paragraph is the end gap, not content to retain above it.
@@ -453,9 +477,6 @@ function currentResult(
   return problem === null ? null : { outcome: problem };
 }
 
-/** A setting card written with no style. */
-const NO_STYLE: CardStyle = { name: '', text: '' };
-
 /**
  * How a written proposal ended, read from the document.
  * @param handle - The document.
@@ -473,7 +494,7 @@ function landedResult(handle: Landable, proposal: DocumentProposal): LandingResu
  * @param proposal - The proposal.
  * @param action - Whether to put it on as a comment or write it into the body.
  * @param readAdmission - Reads current lifecycle and write admission synchronously.
- * @param cardStyle - The style a setting card is written with: the Project's default, empty when it has none.
+ * @param cardStyle - The style a setting card is written with: the Project's default, empty name and text when it has none.
  * @returns How it ended, and the block to show the user when it landed.
  * @throws {Error} If preparation, comment creation or an atomic block write fails.
  */
@@ -482,7 +503,7 @@ export async function landProposal(
   proposal: DocumentProposal,
   action: LandingAction,
   readAdmission: () => ProposalAdmission,
-  cardStyle: CardStyle = NO_STYLE,
+  cardStyle: CardStyle,
 ): Promise<LandingResult> {
   const initial = currentResult(handle, proposal, readAdmission);
   if (initial !== null) return initial;
