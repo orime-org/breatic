@@ -7,15 +7,16 @@
  *
  * Every string anywhere in a copy that names an object in our storage is sent,
  * so a field added to nodes later is registered and rewritten without anyone
- * listing it. A video and its cover travel as a pair — the node's own
- * `content` + `coverUrl`, and any object holding a stored `url` with a stored
- * `cover` (a slot) — because the server registers the cover with the video it
- * belongs to.
+ * listing it. A video and its cover travel as a pair — any object holding a
+ * stored `content` with a stored `coverUrl` (the node, a result) or a stored
+ * `url` with a stored `cover` (a slot) — because the server registers the
+ * cover with the video it belongs to.
  */
 
 import { isStoredObjectUrl, nodeMediaEntries, type NodeMediaFields, type PasteHistoryItem, type PastePair } from '@breatic/shared';
 
 import type { SnapshotNode } from '@web/data/yjs/canvas-space';
+import { validResultCells } from '@web/data/yjs/node-view';
 
 /** The addresses one paste sends. */
 export interface PasteAddresses {
@@ -27,6 +28,15 @@ export interface PasteAddresses {
 
 /** Node types whose `content` is a media address. */
 const MEDIA_TYPES = new Set(['image', 'video', 'audio']);
+
+/**
+ * The keys of a media address and its cover in one record: a slot's, and a
+ * node's or a result's.
+ */
+const PAIR_KEYS: ReadonlyArray<readonly [string, string]> = [
+  ['url', 'cover'],
+  ['content', 'coverUrl'],
+];
 
 /**
  * Whether a value is a plain record.
@@ -67,24 +77,18 @@ export function collectAddresses(nodes: ReadonlyArray<SnapshotNode>): PasteAddre
       return;
     }
     if (!isRecord(value)) return;
-    const { url, cover } = value;
-    const paired = typeof url === 'string' && typeof cover === 'string' && isStoredObjectUrl(url) && isStoredObjectUrl(cover);
-    if (paired) pair(url, cover);
+    const keys = PAIR_KEYS.find(([media, cover]) => {
+      const url = value[media];
+      const poster = value[cover];
+      return typeof url === 'string' && typeof poster === 'string' && isStoredObjectUrl(url) && isStoredObjectUrl(poster);
+    });
+    if (keys !== undefined) pair(value[keys[0]] as string, value[keys[1]] as string);
     for (const [key, entry] of Object.entries(value)) {
-      if (paired && (key === 'url' || key === 'cover')) continue;
+      if (keys?.includes(key)) continue;
       walk(entry);
     }
   };
-  for (const node of nodes) {
-    const { content, coverUrl } = node.data;
-    const paired =
-      typeof content === 'string' && typeof coverUrl === 'string' && isStoredObjectUrl(content) && isStoredObjectUrl(coverUrl);
-    if (paired) pair(content, coverUrl);
-    for (const [key, entry] of Object.entries(node.data)) {
-      if (paired && (key === 'content' || key === 'coverUrl')) continue;
-      walk(entry);
-    }
-  }
+  for (const node of nodes) walk(node.data);
   return { urls: [...urls], pairs: [...pairs.values()] };
 }
 
@@ -173,10 +177,42 @@ export function bodyText(body: unknown): string {
 }
 
 /**
+ * A media history item described by the numbers it carries.
+ * @param nodeId - The copy.
+ * @param content - The media address.
+ * @param media - Its cover and numbers, as a node or a result holds them.
+ * @param media.coverUrl - The cover.
+ * @param media.width - The width.
+ * @param media.height - The height.
+ * @param media.mimeType - The content type.
+ * @param media.size - The size in bytes.
+ * @param media.duration - The duration in seconds.
+ * @returns The item.
+ */
+function mediaItem(
+  nodeId: string,
+  content: string,
+  media: { coverUrl?: unknown; width?: unknown; height?: unknown; mimeType?: unknown; size?: unknown; duration?: unknown },
+): PasteHistoryItem {
+  return {
+    node_id: nodeId,
+    kind: 'media',
+    content,
+    ...(typeof media.coverUrl === 'string' ? { coverUrl: media.coverUrl } : {}),
+    ...(typeof media.width === 'number' ? { width: media.width } : {}),
+    ...(typeof media.height === 'number' ? { height: media.height } : {}),
+    ...(typeof media.mimeType === 'string' ? { mimeType: media.mimeType } : {}),
+    ...(typeof media.size === 'number' ? { size: media.size } : {}),
+    ...(typeof media.duration === 'number' ? { duration: media.duration } : {}),
+  };
+}
+
+/**
  * The history each copy gets: a media copy with content gets an upload row
- * described by its own numbers; a text copy with words gets a snapshot row.
+ * described by its own numbers, and one for every done result it carries, so
+ * each can be put back (inner#2329); a text copy with words gets a snapshot row.
  * @param nodes - The copies.
- * @returns One item per copy that has something to record.
+ * @returns One item per thing a copy has to record.
  */
 export function historyItems(nodes: ReadonlyArray<SnapshotNode>): PasteHistoryItem[] {
   const items: PasteHistoryItem[] = [];
@@ -187,18 +223,13 @@ export function historyItems(nodes: ReadonlyArray<SnapshotNode>): PasteHistoryIt
       if (words.trim().length > 0) items.push({ node_id: node.id, kind: 'text', content: words });
       continue;
     }
-    if (!MEDIA_TYPES.has(node.type) || typeof data.content !== 'string' || data.content === '') continue;
-    items.push({
-      node_id: node.id,
-      kind: 'media',
-      content: data.content,
-      ...(typeof data.coverUrl === 'string' ? { coverUrl: data.coverUrl } : {}),
-      ...(typeof data.mediaWidth === 'number' ? { width: data.mediaWidth } : {}),
-      ...(typeof data.mediaHeight === 'number' ? { height: data.mediaHeight } : {}),
-      ...(typeof data.mimeType === 'string' ? { mimeType: data.mimeType } : {}),
-      ...(typeof data.size === 'number' ? { size: data.size } : {}),
-      ...(typeof data.duration === 'number' ? { duration: data.duration } : {}),
-    });
+    if (!MEDIA_TYPES.has(node.type)) continue;
+    if (typeof data.content === 'string' && data.content !== '') {
+      items.push(mediaItem(node.id, data.content, { ...data, width: data.mediaWidth, height: data.mediaHeight }));
+    }
+    for (const cell of validResultCells(data.results) ?? []) {
+      if (cell.status === 'done') items.push(mediaItem(node.id, cell.result.content, cell.result));
+    }
   }
   return items;
 }

@@ -1016,6 +1016,7 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "上传",
+      "replace": "替换",
       "tools": "工具",
       "lock": "锁定节点",
       "unlock": "解锁节点",
@@ -1026,6 +1027,10 @@
       "understand": "理解",
       "transcribe": "转写",
       "openSourceAnimation": "打开源动画"
+    },
+    "replaceContent": {
+      "pickBanner": "点选一个同类节点，用它的内容替换",
+      "failed": "替换没有完成，请重试"
     },
     "edge": {
       "delete": "删除连线"

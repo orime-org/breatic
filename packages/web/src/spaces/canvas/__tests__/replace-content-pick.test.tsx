@@ -100,7 +100,8 @@ describe('the Replace menu item', () => {
   });
 
   it('warns and starts nothing on a locked node', () => {
-    mockUseCanvasSpace.mockReturnValue(mockSpace([image('a', 0, { locked: true }), image('b', 300)]));
+    mockUseCanvasSpace.mockReturnValue(mockSpace(BOARD));
+    vi.spyOn(canvasSpace, 'isNodeLocked').mockImplementation((_p, _s, id) => id === 'a');
     renderSpace();
 
     openMenu('a');
@@ -154,9 +155,8 @@ describe('a Replace pick', () => {
   });
 
   it('warns and ends the pick when its node was locked meanwhile', () => {
-    const rerender = pickOnA();
-    mockUseCanvasSpace.mockReturnValue(mockSpace(BOARD.map((n) => (n.id === 'a' ? image('a', 0, { locked: true }) : n))));
-    rerender();
+    pickOnA();
+    vi.spyOn(canvasSpace, 'isNodeLocked').mockImplementation((_p, _s, id) => id === 'a');
 
     clickNode('b');
 

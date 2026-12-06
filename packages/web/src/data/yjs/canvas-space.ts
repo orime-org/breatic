@@ -1778,6 +1778,24 @@ export function restoreNodeMedia(
 }
 
 /**
+ * Put another text node's body into a text node, formatting and all (inner#2329):
+ * the user replacing the node's words, the same kind of write as
+ * {@link restoreNodeMedia}, so it is not undoable; the old words come back from
+ * the node's history.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The text node.
+ * @param body - The body as a data snapshot holds it (`snapshotNodeData`).
+ */
+export function replaceTextBody(projectId: string, spaceId: string, nodeId: string, body: unknown): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const data = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId)?.get('data');
+  if (!(data instanceof Y.Map)) return;
+  const { name, options } = canvasWrite(projectId, spaceId, 'add');
+  writeSpaceDoc(name, options, () => doc.transact(() => fillNestedData(data, splitSnapshot({ body }).nested), CONTENT_WRITE));
+}
+
+/**
  * Put one of a node's results on it (inner#2037): what clicking a done thumbnail of its strip does. This is the user
  * choosing which result the node shows, the same kind of write as {@link restoreNodeMedia}, so it is not undoable.
  * A failed cell, or one the node does not hold, writes nothing.

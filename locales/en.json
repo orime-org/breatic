@@ -727,6 +727,7 @@
     "nodeMenu": {
       "generate": "Generate",
       "upload": "Upload",
+      "replace": "Replace",
       "tools": "Tools",
       "lock": "Lock node",
       "unlock": "Unlock node",
@@ -737,6 +738,10 @@
       "understand": "Understand",
       "transcribe": "Transcribe",
       "openSourceAnimation": "Open source animation"
+    },
+    "replaceContent": {
+      "pickBanner": "Click a node of the same kind to use its content",
+      "failed": "Couldn't replace the content. Try again."
     },
     "understand": {
       "couldNotStart": "Could not start. Try again.",
