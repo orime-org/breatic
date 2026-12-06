@@ -13,7 +13,7 @@
  * cover with the video it belongs to.
  */
 
-import { isStoredObjectUrl, nodeMediaEntries, type NodeMediaFields, type PasteHistoryItem, type PastePair } from '@breatic/shared';
+import { isStoredObjectUrl, nodeMediaEntries, nodeMediaOf, type NodeMediaFields, type PasteHistoryItem, type PastePair } from '@breatic/shared';
 
 import type { SnapshotNode } from '@web/data/yjs/canvas-space';
 import { validResultCells } from '@web/data/yjs/node-view';
@@ -180,30 +180,20 @@ export function bodyText(body: unknown): string {
  * A media history item described by the numbers it carries.
  * @param nodeId - The copy.
  * @param content - The media address.
- * @param media - Its cover and numbers, as a node or a result holds them.
- * @param media.coverUrl - The cover.
- * @param media.width - The width.
- * @param media.height - The height.
- * @param media.mimeType - The content type.
- * @param media.size - The size in bytes.
- * @param media.duration - The duration in seconds.
+ * @param media - Its cover and numbers.
  * @returns The item.
  */
-function mediaItem(
-  nodeId: string,
-  content: string,
-  media: { coverUrl?: unknown; width?: unknown; height?: unknown; mimeType?: unknown; size?: unknown; duration?: unknown },
-): PasteHistoryItem {
+function mediaItem(nodeId: string, content: string, media: NodeMediaFields): PasteHistoryItem {
   return {
     node_id: nodeId,
     kind: 'media',
     content,
-    ...(typeof media.coverUrl === 'string' ? { coverUrl: media.coverUrl } : {}),
-    ...(typeof media.width === 'number' ? { width: media.width } : {}),
-    ...(typeof media.height === 'number' ? { height: media.height } : {}),
-    ...(typeof media.mimeType === 'string' ? { mimeType: media.mimeType } : {}),
-    ...(typeof media.size === 'number' ? { size: media.size } : {}),
-    ...(typeof media.duration === 'number' ? { duration: media.duration } : {}),
+    ...(media.coverUrl !== null ? { coverUrl: media.coverUrl } : {}),
+    ...(media.width !== null ? { width: media.width } : {}),
+    ...(media.height !== null ? { height: media.height } : {}),
+    ...(media.mimeType !== null ? { mimeType: media.mimeType } : {}),
+    ...(media.size !== null ? { size: media.size } : {}),
+    ...(media.duration !== null ? { duration: media.duration } : {}),
   };
 }
 
@@ -224,11 +214,11 @@ export function historyItems(nodes: ReadonlyArray<SnapshotNode>): PasteHistoryIt
       continue;
     }
     if (!MEDIA_TYPES.has(node.type)) continue;
-    if (typeof data.content === 'string' && data.content !== '') {
-      items.push(mediaItem(node.id, data.content, { ...data, width: data.mediaWidth, height: data.mediaHeight }));
-    }
+    const content = typeof data.content === 'string' ? data.content : '';
+    if (content !== '') items.push(mediaItem(node.id, content, nodeMediaOf(data)));
+    // The result the node shows is its content, already recorded above.
     for (const cell of validResultCells(data.results) ?? []) {
-      if (cell.status === 'done') items.push(mediaItem(node.id, cell.result.content, cell.result));
+      if (cell.status === 'done' && cell.result.content !== content) items.push(mediaItem(node.id, cell.result.content, cell.result));
     }
   }
   return items;

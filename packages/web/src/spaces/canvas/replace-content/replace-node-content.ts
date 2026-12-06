@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as Y from 'yjs';
-import { t, type NodeMediaFields } from '@breatic/shared';
+import { nodeMediaOf, t } from '@breatic/shared';
 
 import { canvasApi } from '@web/data/api/canvas';
 import { isNodeLocked, replaceTextBody, restoreNodeMedia, type SnapshotNode } from '@web/data/yjs/canvas-space';
-import { docName, getDoc } from '@web/data/yjs/manager';
+import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { snapshotNodeData } from '@web/data/yjs/node-data-snapshot';
 import { toast } from '@web/lib/toast';
 import { doneResultsOf } from '@web/spaces/canvas/node-clipboard';
@@ -24,6 +24,8 @@ export interface ReplaceNodeContentInput {
   sourceId: string;
   /** Whether the user can no longer edit, read when the server answers. */
   readOnly: () => boolean;
+  /** Told once the node's history holds both contents, so a history panel open on it reads them again. */
+  onRecorded: () => void;
 }
 
 /**
@@ -41,34 +43,6 @@ function snapshotOf(nodes: Y.Map<Y.Map<unknown>>, id: string): SnapshotNode | un
 }
 
 /**
- * The cover and media numbers a node's data holds.
- * @param data - The data snapshot.
- * @returns Each field, null when the node has none.
- */
-function mediaOf(data: Record<string, unknown>): NodeMediaFields {
-  /**
-   * A number field.
-   * @param value - The stored value.
-   * @returns It, or null.
-   */
-  const num = (value: unknown): number | null => (typeof value === 'number' ? value : null);
-  /**
-   * A text field.
-   * @param value - The stored value.
-   * @returns It, or null.
-   */
-  const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-  return {
-    coverUrl: str(data.coverUrl),
-    width: num(data.mediaWidth),
-    height: num(data.mediaHeight),
-    duration: num(data.duration),
-    mimeType: str(data.mimeType),
-    size: num(data.size),
-  };
-}
-
-/**
  * Replace one node's content with another's (inner#2329, design 7.2). The
  * target's old content and the new one are recorded in its history first, so
  * the old one can be put back; the target takes the new content only after
@@ -77,8 +51,9 @@ function mediaOf(data: Record<string, unknown>): NodeMediaFields {
  * @returns When the replacement has settled.
  */
 export async function replaceNodeContent(input: ReplaceNodeContentInput): Promise<void> {
-  const { projectId, spaceId, targetId, sourceId, readOnly } = input;
-  const nodes = getDoc(docName.canvasSpace(projectId, spaceId)).getMap<Y.Map<unknown>>('nodesMap');
+  const { projectId, spaceId, targetId, sourceId, readOnly, onRecorded } = input;
+  const name = docName.canvasSpace(projectId, spaceId);
+  const nodes = getDoc(name).getMap<Y.Map<unknown>>('nodesMap');
   const target = snapshotOf(nodes, targetId);
   const source = snapshotOf(nodes, sourceId);
   if (target === undefined || source === undefined) return;
@@ -89,7 +64,9 @@ export async function replaceNodeContent(input: ReplaceNodeContentInput): Promis
     toast.error(t('canvas.replaceContent.failed'));
     return;
   }
-  if (readOnly()) return;
+  onRecorded();
+  // The request waits on the server; a Space closed meanwhile is not written (as a paste is not).
+  if (!hasDoc(name) || readOnly()) return;
   const block = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, targetId) });
   if (block !== null) {
     warnNodeGate(t(block.toastKey));
@@ -102,7 +79,7 @@ export async function replaceNodeContent(input: ReplaceNodeContentInput): Promis
   const { results, selectedResult } = doneResultsOf(source.data);
   restoreNodeMedia(projectId, spaceId, targetId, {
     content: typeof source.data.content === 'string' ? source.data.content : '',
-    media: mediaOf(source.data),
+    media: nodeMediaOf(source.data),
     run: { results, resultIndex: selectedResult },
   });
 }

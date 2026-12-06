@@ -1089,6 +1089,7 @@ export {
 export {
   NODE_MEDIA_KEYS,
   nodeMediaEntries,
+  nodeMediaOf,
   writeNodeMedia,
   type NodeMediaFields,
 } from "@shared/canvas/node-media.js";

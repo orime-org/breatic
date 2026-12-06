@@ -710,6 +710,7 @@ function CanvasSpaceInner({
   const pickForNodeId = pickSession?.nodeId ?? null;
   const endPick = useCanvasSession((s) => s.endPick);
   const startReplaceContentPick = useCanvasSession((s) => s.startReplaceContentPick);
+  const queryClient = useQueryClient();
   // A replacement settles after its request (inner#2329 design 7.2) and must
   // see the user's rights as they are then, not as they were at the click.
   const readOnlyRef = React.useRef(readOnly);
@@ -1732,7 +1733,16 @@ function CanvasSpaceInner({
           warnNodeGate(t(gateBlock.toastKey));
           return;
         }
-        void replaceNodeContent({ projectId, spaceId, targetId: target, sourceId: node.id, readOnly: () => readOnlyRef.current });
+        void replaceNodeContent({
+          projectId,
+          spaceId,
+          targetId: target,
+          sourceId: node.id,
+          readOnly: () => readOnlyRef.current,
+          // A history panel open on the node lists rows from before; a
+          // replacement is not a run, so it is told here, as a snapshot is.
+          onRecorded: () => void queryClient.invalidateQueries({ queryKey: historyKey(projectId, target) }),
+        });
         return;
       }
 
@@ -1846,7 +1856,7 @@ function CanvasSpaceInner({
       // Exit is the only way out (item 7).
       if (written.ok && !added) toast.error(t('canvas.generatePanel.referenceAddFailed'));
     },
-    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick],
+    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick, queryClient],
   );
 
   // Where the new note goes, in canvas coordinates, while its box is open.
@@ -3554,7 +3564,6 @@ function CanvasSpaceInner({
     (s) => s.navigatingByProject[projectId] === true,
   );
 
-  const queryClient = useQueryClient();
   /**
    * Hand the picked piece of the canvas to the agent as one item. Without the
    * catalog nothing is handed over and the user hears why, as the panel
@@ -3963,6 +3972,13 @@ function CanvasSpaceInner({
   // Node menu "history": open the browse panel. Unlike reset, browsing is a
   // read — it opens even on a locked / handling node; only the restore ACTION
   // is gated (in restoreNodeContent), so there is no gate here.
+  // History opens the browse + restore panel for editable content nodes
+  // (#1619); groups / read-only get no item. Which types have a history is
+  // `HISTORY_MODALITIES` — the same set the panel and the task list's Replace
+  // read, so a modality cannot be offered a panel one of them refuses to act
+  // on. Browsing itself is gate-free (only restore is gated).
+  const menuHasHistory =
+    !nodeMenu.isGroup && !readOnly && HISTORY_MODALITIES.has(nodes.find((n) => n.id === nodeMenu.nodeId)?.type ?? '');
   const openHistoryFromMenu = React.useCallback((): void => {
     const nodeId = nodeMenu.nodeId;
     openHistoryPanel(nodeId);
@@ -5352,30 +5368,10 @@ function CanvasSpaceInner({
                 ? resetImageFromMenu
                 : undefined;
             })()}
-            // History opens the browse + restore panel for editable content
-            // nodes (#1619); groups / read-only get no item. Which types have a
-            // history is `HISTORY_MODALITIES` — the same set the panel and the
-            // task list's Replace read, so a modality cannot be offered a panel
-            // one of them refuses to act on. Browsing itself is gate-free (only
-            // restore is gated).
-            onOpenHistory={(() => {
-              const contentNode = nodes.find((n) => n.id === nodeMenu.nodeId);
-              return !nodeMenu.isGroup &&
-              !readOnly &&
-              HISTORY_MODALITIES.has(contentNode?.type ?? '')
-                ? openHistoryFromMenu
-                : undefined;
-            })()}
+            onOpenHistory={menuHasHistory ? openHistoryFromMenu : undefined}
             // Replace takes its old content back from the history, so it is
             // offered on exactly the nodes History is (inner#2329 design 7.4).
-            onReplace={(() => {
-              const contentNode = nodes.find((n) => n.id === nodeMenu.nodeId);
-              return !nodeMenu.isGroup &&
-              !readOnly &&
-              HISTORY_MODALITIES.has(contentNode?.type ?? '')
-                ? replaceFromMenu
-                : undefined;
-            })()}
+            onReplace={menuHasHistory ? replaceFromMenu : undefined}
             // Snapshot is on a text node's menu and nowhere else: every other
             // modality's content is an asset that already has a row of its own.
             // It is there even with nothing to keep, disabled — a user looking
