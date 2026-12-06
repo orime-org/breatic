@@ -812,6 +812,7 @@ export class MainAgent {
         agentConfig,
         replayed,
         watermark,
+        ...(role === undefined ? {} : { role }),
         userKept,
         messages: projection?.messages ?? logical,
         logicalMessages: projection?.logicalMessages ?? logical,
