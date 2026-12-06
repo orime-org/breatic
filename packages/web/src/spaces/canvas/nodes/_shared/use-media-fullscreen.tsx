@@ -5,7 +5,7 @@ import * as React from 'react';
 
 import { MediaFullscreen, type MediaFullscreenSource } from '@web/spaces/canvas/nodes/_shared/MediaFullscreen';
 import type { MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
-import type { MediaPlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
+import type { MediaElementState } from '@web/spaces/canvas/video-presentation/types';
 
 /** What a host hands {@link useMediaFullscreen}. */
 interface MediaFullscreenHost {
@@ -23,7 +23,7 @@ interface MediaFullscreenHost {
 
 /** What full screen opened on. */
 interface Opened extends MediaFullscreenSource {
-  start?: MediaPlayerState;
+  start?: MediaElementState;
 }
 
 /** What {@link useMediaFullscreen} gives its host. */

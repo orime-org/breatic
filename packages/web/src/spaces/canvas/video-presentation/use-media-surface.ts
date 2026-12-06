@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { createVideoRenderer, readElementState } from '@web/spaces/canvas/video-presentation/create-video-renderer';
 import { createPresentedFrameClock, type PresentedFrameClock } from '@web/spaces/canvas/video-presentation/presented-frame-clock';
-import { presentedSizeOf, runtimeSourceKeyOf, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaSurfaceSnapshot, type VideoPresentationSource, type VideoRendererFactory, type VideoRendererLeaving, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
+import { presentedSizeOf, runtimeSourceKeyOf, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaSurfaceSnapshot, type VideoPresentationSource, type VideoRendererFactory, type MediaElementState, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
 
 /** Options for one effect-owned canvas video surface. */
 export interface MediaSurfaceOptions {
@@ -23,7 +23,7 @@ export interface MediaSurfaceOptions {
   onLeave?: (leaving: MediaSurfaceLeaving) => void;
 }
 /** Where a bound element stood when the surface let it go, and why it went. */
-export interface MediaSurfaceLeaving extends VideoRendererLeaving { canonicalURL: string; cause: 'evicted' | 'lost' | 'failed' | 'released' }
+export interface MediaSurfaceLeaving extends MediaElementState { canonicalURL: string; cause: 'evicted' | 'lost' | 'failed' | 'released' }
 /** Resource state plus an explicit retry action. */
 export interface MediaSurfaceApi extends MediaSurfaceSnapshot { retry: () => void }
 const DETACHED: MediaSurfaceSnapshot = { status: 'detached', binding: null, error: null };
@@ -93,7 +93,7 @@ export function useMediaSurface({ host, container, source, active, createRendere
      * @param read - The element as the renderer read it before clearing it, when the renderer clears first.
      * @throws {never} Never.
      */
-    function leave(cause: MediaSurfaceLeaving['cause'], read?: VideoRendererLeaving): void {
+    function leave(cause: MediaSurfaceLeaving['cause'], read?: MediaElementState): void {
       if (binding === null || source === null) return;
       const facts = read ?? readElementState(binding.element);
       onLeaveRef.current?.({ ...facts, time: clock?.getFrame()?.mediaTime ?? facts.time, canonicalURL: source.canonicalURL, cause });

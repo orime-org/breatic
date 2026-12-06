@@ -2,10 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import type { MediaSurfaceBinding, VideoRendererLeaving } from '@web/spaces/canvas/video-presentation/types';
-
-/** Where a player stands: what one player hands another (inner#1844). */
-export type MediaPlayerState = VideoRendererLeaving;
+import type { MediaElementState, MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
 
 /**
  * Writes where a player stands into an element: what one player hands
@@ -13,7 +10,7 @@ export type MediaPlayerState = VideoRendererLeaving;
  * @param el - The media element.
  * @param state - Where it is to stand.
  */
-export function writePlayerState(el: HTMLMediaElement, state: MediaPlayerState): void {
+export function writePlayerState(el: HTMLMediaElement, state: MediaElementState): void {
   el.currentTime = state.time;
   el.muted = state.muted;
   el.volume = state.volume;
@@ -65,7 +62,7 @@ export interface MediaPlayerApi {
 export function useMediaPlayer(
   ref: React.RefObject<HTMLMediaElement | null>,
   knownDuration?: number,
-  start?: MediaPlayerState,
+  start?: MediaElementState,
   owned?: MediaSurfaceBinding | null,
 ): MediaPlayerApi {
   const [playing, setPlaying] = React.useState(false);

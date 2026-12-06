@@ -9,7 +9,7 @@ import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MediaPlayer, type MediaPlaybackState, type MediaPlayerHandle } from '../MediaPlayer';
-import type { VideoPresentationSource, VideoRendererCallbacks, VideoRendererLeaving } from '../../../video-presentation/types';
+import type { VideoPresentationSource, VideoRendererCallbacks, MediaElementState } from '../../../video-presentation/types';
 import { readElementState } from '../../../video-presentation/create-video-renderer';
 import type * as RendererModule from '../../../video-presentation/create-video-renderer';
 import { PRESENTED, presentedBundle, presentedDisplay } from '@web/test-utils/video-presentation';
@@ -74,7 +74,7 @@ function bindAt(session: Session, time: number, playing: boolean): void {
  * @param session - The renderer.
  * @returns The leaving facts.
  */
-function clear(session: Session): VideoRendererLeaving {
+function clear(session: Session): MediaElementState {
   const leaving = readElementState(session.element);
   session.element.pause();
   session.element.currentTime = 0;

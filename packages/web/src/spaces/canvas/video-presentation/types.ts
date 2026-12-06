@@ -87,14 +87,14 @@ export interface VideoRendererCallbacks {
   getSeekEpoch: () => number;
   error: (code: string) => void;
   /** The context went; `leaving` is the element as it stood before the renderer cleared it. */
-  contextLost: (leaving?: VideoRendererLeaving) => void;
+  contextLost: (leaving?: MediaElementState) => void;
   contextRestored: () => void;
   /** The page pool released this renderer for a newer one; without it the owner is told through contextLost. */
-  evicted?: (leaving?: VideoRendererLeaving) => void;
+  evicted?: (leaving?: MediaElementState) => void;
 }
 
 /** Where a media element stands: what a renderer reads before clearing it and what one player hands another (inner#1844, inner#2222 design 4.1.1). */
-export interface VideoRendererLeaving {
+export interface MediaElementState {
   /** Playback position, seconds. */
   time: number;
   /** Whether it is playing. */

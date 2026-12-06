@@ -4,7 +4,7 @@
 import { alphaPackedManifestMatchesVersion, alphaPackedManifestSchema, videoPresentationVersionSchema } from '@breatic/shared';
 import type { AlphaPackedManifest } from '@breatic/shared';
 import type { VapPlayer } from 'video-animation-player';
-import { presentedSizeOf, type PresentedSize, type VideoPresentationSource, type VideoRendererCallbacks, type VideoRendererLeaving, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
+import { presentedSizeOf, type PresentedSize, type VideoPresentationSource, type VideoRendererCallbacks, type MediaElementState, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
 
 /** One pending platform callback, whose logical handle survives a seek rearm. */
 interface PendingFrame { logical: number; actual: number; callback: VideoFrameRequestCallback }
@@ -430,7 +430,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
  * @returns Its state.
  * @throws {never} Never.
  */
-export function readElementState(element: HTMLMediaElement): VideoRendererLeaving {
+export function readElementState(element: HTMLMediaElement): MediaElementState {
   return { time: element.currentTime, playing: !element.paused, volume: element.volume, muted: element.muted };
 }
 

@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import type { VideoPresentationSourceBinding } from '@breatic/shared';
-import { presentedSizeOf, runtimeSourceKeyOf, type VideoPresentationSource, type MediaSurfaceSnapshot, type PresentedMediaFrame, type MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
+import { presentedSizeOf, runtimeSourceKeyOf, type VideoPresentationSource, type MediaSurfaceSnapshot, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaElementState } from '@web/spaces/canvas/video-presentation/types';
 import { Camera, Play, Pause } from 'lucide-react';
 
 import { VideoPresentationSurface } from '@web/spaces/canvas/video-presentation/VideoPresentationSurface';
@@ -21,7 +21,7 @@ import { usePreviewSrc, usePreviewWidth } from '@web/lib/preview-src';
 import { cn } from '@web/lib/utils';
 import { formatSeconds } from '@web/spaces/canvas/lib/duration';
 import type { NodeResolution } from '@web/spaces/canvas/nodes/_shared/NodeResolutionBadge';
-import { useMediaPlayer, writePlayerState, type MediaPlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
+import { useMediaPlayer, writePlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
 import { Waveform } from '@web/spaces/canvas/nodes/_shared/Waveform';
 import { MediaVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { MediaControlsPortal, useSeekPointer, type VideoControlsTarget } from '@web/spaces/canvas/nodes/_shared/media-video-controls';
@@ -29,7 +29,7 @@ import { MediaControlsPortal, useSeekPointer, type VideoControlsTarget } from '@
 /** What a player lets its owner do from outside (inner#1844). */
 export interface MediaPlayerHandle {
   /** Where the player stands now. */
-  read: () => MediaPlayerState;
+  read: () => MediaElementState;
   /** Play it; a player resting after the page pool released it wakes. */
   play: () => void;
   /** Pause it. */
@@ -39,11 +39,11 @@ export interface MediaPlayerHandle {
   /** Set its volume, 0..1. */
   setVolume: (volume: number) => void;
   /** Move it to a time and set its sound, leaving it paused or playing as it is. */
-  apply: (state: MediaPlayerState) => void;
+  apply: (state: MediaElementState) => void;
 }
 
 /** What a player pushes to a host that draws its own controls (inner#2222 design 4.1.1). */
-export interface MediaPlaybackState extends MediaPlayerState {
+export interface MediaPlaybackState extends MediaElementState {
   /** Seconds; 0 while unknown. */
   duration: number;
   /** The element playing now and the presented time read at call time; `element` is null while there is none. */
@@ -57,7 +57,7 @@ export interface MediaPlayerProps {
   /** The handle a full-screen view reads and writes the player through. */
   ref?: React.Ref<MediaPlayerHandle>;
   /** Where to start: a full-screen view goes on from its source player. */
-  start?: MediaPlayerState;
+  start?: MediaElementState;
   /**
    * The selected version to play; null while there is none, when the original plays for display only (frames-split §7.8
    * detached × Attach) and a publish swaps to the version keeping time and play or pause (§7.9 T).
@@ -173,7 +173,7 @@ function FrameCaptureMenu(props: { className: string; onPickFrame: (mode: FrameM
 const BUTTON_SIZE = 'h-[var(--btn-inline)] w-[var(--btn-inline)]';
 
 /** Where a player stood when another took over its file, waiting to be handed to the next element bound for it. */
-type Handoff = { src: string } & MediaPlayerState;
+type Handoff = { src: string } & MediaElementState;
 
 /** Where the off-screen load of an original cover stands. */
 type CoverOutcome = 'loading' | 'loaded' | 'failed';
@@ -283,7 +283,7 @@ export function MediaPlayer({
    * @param fields - What is known now: a leaving element's state, or what a command set.
    * @throws {never} Never.
    */
-  const hold = React.useCallback((fields: Partial<MediaPlayerState>): void => {
+  const hold = React.useCallback((fields: Partial<MediaElementState>): void => {
     if (fields.volume !== undefined) sound.current = { ...sound.current, volume: fields.volume };
     if (fields.muted !== undefined) sound.current = { ...sound.current, muted: fields.muted };
     handoff.current = { time: 0, playing: false, ...sound.current, ...handoff.current, ...fields, src: wanted.current.src };
@@ -394,7 +394,7 @@ export function MediaPlayer({
   // original's, or audio; none while a presented version loads or rests.
   const current = React.useCallback((): HTMLMediaElement | null => bound()?.element ?? (ownsVideo ? null : ref.current), [bound, ownsVideo]);
   // Where the player stands: the element, its time the presented frame on screen when there is one; else the place held.
-  const standing = React.useCallback((): MediaPlayerState => {
+  const standing = React.useCallback((): MediaElementState => {
     const el = current();
     if (el) return { ...readElementState(el), time: bound()?.getPresentedFrame()?.mediaTime ?? el.currentTime };
     const pending = handoff.current;
