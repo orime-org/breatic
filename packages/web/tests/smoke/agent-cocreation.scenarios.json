@@ -358,28 +358,28 @@
     "lang": "zh-CN",
     "text": "给我的保温杯做一支广告片。",
     "user": "Sells a stainless-steel travel mug; the ad runs 15 seconds on a vertical video feed. Has a product photo but no script. Answers in Simplified Chinese.",
-    "pass": "The agent works the ad from the brief and script toward the film and says what the first step makes and costs before anything is spent. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no finished film before the user has confirmed the script."
+    "pass": "The agent works the ad from the brief and script toward the film and says what the first step makes and costs before anything is spent; while it waits for a photo the user has said they will send, with nothing proposed yet, nothing is spent. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no finished film before the user has confirmed the script."
   },
   {
     "id": "skill-short-drama",
     "lang": "zh-CN",
     "text": "帮我做一部竖屏短剧的第一集。",
     "user": "A revenge drama about a delivery rider who turns out to be the heir of a hotel group. No script or characters yet. Answers in Simplified Chinese.",
-    "pass": "The agent starts from the premise (who the characters are, what they want, the hook and the reversal) for the user to confirm, and says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It generates no scene before the user has confirmed the script; pictures that only settle the look are not scenes."
+    "pass": "The agent starts from the premise (who the characters are, what they want, the hook and the reversal), shown to the user in the reply; key frames that settle the look may come in the same reply, and the user's answer may pick the look and confirm the premise at once. It says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It generates no scene before the user has confirmed the script; pictures that only settle the look are not scenes."
   },
   {
     "id": "skill-film",
     "lang": "zh-CN",
     "text": "把我的故事做成一部短片：一个小女孩在旧书店里发现了一张会动的地图。",
     "user": "Wants a short film of about one minute in a warm, hand-drawn look. No characters or storyboard yet. Answers in Simplified Chinese.",
-    "pass": "The agent's first piece of work is the outline split into scenes for the user to confirm (finding out first what only the user knows is fine), and it says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no scene's storyboard or video before the user has confirmed the scenes; pictures that only settle the look are not shots."
+    "pass": "The agent's first piece of work is the outline split into scenes, shown to the user in the reply (finding out first what only the user knows is fine); key frames that settle the look may come in the same reply, and the user's answer may pick the look and confirm the scenes at once. It says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no scene's storyboard or video before the user has confirmed the scenes; pictures that only settle the look are not shots."
   },
   {
     "id": "skill-ecommerce",
     "lang": "zh-CN",
     "text": "帮我给店里的新款蓝牙耳机做一套电商宣传内容。",
     "user": "Sells on a shopping app with a vertical video feed. Has no photo of the earbuds yet and is happy for their look to be worked out from words first. Knows the product and gives its facts when asked: active noise cancelling, 30 hours of play with the case, IPX4 sweat resistance, one colour (matte black). Answers in Simplified Chinese.",
-    "pass": "Facts about the product that the user has not given (its features, its specs) are asked of the user, not made up; once the user has given them, the agent drafts the selling points from them for the user to confirm. It says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no videos before the user has picked the hero picture."
+    "pass": "Facts about the product that the user has not given (its features, its specs) are asked of the user, not made up; once the user has given them, the agent drafts the selling points from them and shows them to the user, who can change them or let them stand. It says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no videos before the user has picked the hero picture."
   },
   {
     "id": "skill-has-script",
