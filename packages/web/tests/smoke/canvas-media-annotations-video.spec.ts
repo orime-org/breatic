@@ -246,8 +246,8 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
 });
 
 // Design 4.1.1: annotations opened on a video at once after its upload, before its presentation is ready, then again
-// once it binds. Each time play, pause and a select reach one player: only the dialog's video plays, and the playhead
-// lands on the note selected.
+// once it binds. Each time the node playing when they open stops, play and pause move only the dialog's video, and the
+// playhead lands on the note selected.
 test('before and after its presentation binds, a fresh video plays only in the dialog and goes to the note selected @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
   // The presentation is prepared by the ingest Worker after the upload, which the case waits for (up to 5 minutes).
   test.setTimeout(8 * 60_000);
@@ -258,13 +258,10 @@ test('before and after its presentation binds, a fresh video plays only in the d
   const c = await openCanvas(page, 'media-annotations-fresh', dir);
   try {
     await upload(c, 'fresh.mp4');
-    await nodeOf(c, 'fresh.mp4').click({ button: 'right' });
-    await page.getByTestId('node-menu-annotate').click();
+    const node = nodeOf(c, 'fresh.mp4');
     const dialog = page.getByTestId('media-annotation-dialog');
     const pinTool = page.getByTestId('media-annotation-tool-pin');
     const play = page.getByTestId('media-annotation-play');
-    // The picture is not bound yet: the pin tool waits for it.
-    await expect(pinTool).toHaveAttribute('aria-disabled', 'true');
 
     /**
      * Where each playing video on the page sits: true for one inside the dialog.
@@ -279,17 +276,32 @@ test('before and after its presentation binds, a fresh video plays only in the d
      */
     const dialogTime = (): Promise<number> => dialog.locator('video').first().evaluate((el: HTMLVideoElement) => el.currentTime);
     /**
+     * Plays the node on the canvas, then opens its annotations, which stop it.
+     */
+    const openWhilePlaying = async (): Promise<void> => {
+      await node.getByTestId('play-toggle').click();
+      await expect.poll(playing, { timeout: 30_000 }).toEqual([false]);
+      await node.click({ button: 'right' });
+      await page.getByTestId('node-menu-annotate').click();
+      await expect(dialog).toBeVisible();
+      await expect.poll(playing).toEqual([]);
+    };
+    /**
      * Plays, then pauses, from the dialog's transport, with only the dialog's video ever playing.
      */
     const playThenPause = async (): Promise<void> => {
+      const from = await dialogTime();
       await play.click();
       await expect.poll(playing).toEqual([true]);
       // A file just uploaded may take a while to arrive from storage before it moves.
-      await expect.poll(dialogTime, { timeout: 30_000 }).toBeGreaterThan(0.3);
+      await expect.poll(dialogTime, { timeout: 30_000 }).toBeGreaterThan(from + 0.3);
       await play.click();
       await expect.poll(playing).toEqual([]);
     };
 
+    await openWhilePlaying();
+    // The picture is not bound yet: the pin tool waits for it.
+    await expect(pinTool).toHaveAttribute('aria-disabled', 'true');
     // Before the presentation binds: play and pause, a time point taken where the playhead stopped, then a select.
     await playThenPause();
     await dialog.locator('header').click();
@@ -305,8 +317,12 @@ test('before and after its presentation binds, a fresh video plays only in the d
     await expect.poll(async () => Math.abs(await dialogTime() - noteAt)).toBeLessThan(0.05);
     await expect(pinTool).toHaveAttribute('aria-disabled', 'true');
 
-    // Once it binds, the same three reach the presented picture.
+    // Once it binds, the same reach the presented picture, opened again over the node playing it.
     await expect(pinTool).not.toHaveAttribute('aria-disabled', 'true', { timeout: 5 * 60_000 });
+    await dialog.locator('header').click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await openWhilePlaying();
     await playThenPause();
     await note.click();
     await expect.poll(async () => Math.abs(await dialogTime() - noteAt)).toBeLessThan(0.05);
