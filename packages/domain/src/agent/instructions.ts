@@ -78,7 +78,8 @@ function nameLine(name: string | null): string {
 /**
  * The role section: the Agent's name, then its own copy of its role exactly
  * as stored. The key of the template it came from never reaches the model;
- * an emptied copy leaves only the name, and with neither the section is out.
+ * an emptied copy leaves only the name line ("no name yet" when it has none),
+ * and the section is out only when no name is given and there is no copy.
  * @param role - The conversation's role.
  * @param name - The Agent's name; undefined when the caller does not say it.
  * @returns The section, or undefined when there is nothing to say.

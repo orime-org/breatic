@@ -251,7 +251,7 @@ The inbound filter (`infra/inbound-filter.ts`) runs on every reassembled message
 | 部分 | 存在哪 | 每轮怎么给模型 |
 |---|---|---|
 | 记忆条目 | `agent_memories`,一条一行:`conversation_id` 为空是整个 Project 的,有值只属于那个会话 | 系统提示的 `Memory Entries` 索引:两种条目按 `updated_at` 合并,取最新的 `memory_index_max_entries`(200)条,每条一行 id 和标题,其余一行计数;迁移来的整块(`origin = 'migration'`)在归纳拆开之前给全文 |
-| 角色 | `conversations.role_prompt`,建 Agent 时从 `locales/agent-roles/<语言>.json` 的模板复制一份,之后随用户改(`PATCH /chat/conversations/:id`,上限 `AGENT_ROLE_PROMPT_MAX_CHARS` 12,000 字);`role_preset` 记它出自哪个模板(六个:general · screenwriter · director · art_director · storyboard_artist · character),只给界面用 | `Agent Role` 一段,排在记忆条目之后、进展概要之前:先一句它在用户 Agent 栏里的名字(`conversations.title`,没名字时写明还没有),角色文字非空时再接角色,段首写明基础提示词的规则优先于它、Project 指令也优先于它;归纳也看这份角色 |
+| 角色 | `conversations.role_prompt`,建 Agent 时从 `locales/agent-roles/<语言>.json` 的模板复制一份,之后随用户改(`PATCH /chat/conversations/:id`,上限 `AGENT_ROLE_PROMPT_MAX_CHARS` 12,000 字);`role_preset` 记它出自哪个模板(六个:general · screenwriter · director · art_director · storyboard_artist · character),只给界面用 | `Agent Role` 一段,排在记忆条目之后、进展概要之前:先一句它在用户 Agent 栏里的名字(`conversations.title`,没名字时写明还没有),角色文字非空时再接角色,角色前写明基础提示词的规则优先于它、Project 指令也优先于它;归纳也看这份角色 |
 | 进展概要 | `conversation_memories.content`,一个会话一行 | `Conversation So Far` 一段,非空时出现,上限 `memory_progress_max_chars`(2000)字 |
 | Project 指令 | `project_agent_instructions`,一个 Project 一行,Owner 和 Editor 在 Agent 面板头部的全屏编辑页里读写(`GET/PUT /chat/instructions`,上限 `AGENT_INSTRUCTIONS_MAX_CHARS` 10,000 字,后存的覆盖先存的) | `Project Instructions` 一段,非空时出现,排在系统提示最后、不打缓存断点;每次组装请求(含折叠后的重新组装)现读,不写进会话历史 |
 

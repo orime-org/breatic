@@ -26,7 +26,7 @@ export type ProposedSettingCard = z.infer<typeof settingCardSchema>;
 
 /**
  * A whole proposal. `blockId` is the block a comment or rewrite targets, and
- * the block an insert goes after (`null`: the end of the document). `original`
+ * the block an insert or a card goes after (`null`: the end of the document). `original`
  * is that block's plain text when the proposal was made, which the landing
  * compares against to tell the user the block has changed since.
  */
@@ -39,7 +39,7 @@ export const documentProposalSchema = z
     blockId: z.string().min(1).nullable(),
     /** The words in the block a comment hangs on, as plain text. */
     quote: z.string().min(1).optional(),
-    /** The comment's words, or the Markdown a rewrite or insert lands. */
+    /** The comment's words, the Markdown a rewrite or insert lands, or a card's plain-text summary, which is not landed. */
     body: z.string().min(1),
     title: z.string(),
     /** The nearest heading at or above the block, empty when there is none. */

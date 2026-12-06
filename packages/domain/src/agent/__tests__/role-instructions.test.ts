@@ -5,10 +5,10 @@
  * The role part of the system prompt (inner#2250 design 5.1, 8): who this
  * Agent is called (inner#2322 design 3) and how it works. Every Agent holds its own copy of a role
  * template, which its user may have rewritten in any language or emptied; the
- * section carries that copy exactly as stored and nothing else, so the key of
- * the template it came from never reaches the model. It is added after the
- * memory entries and before the progress note; an emptied copy leaves the
- * section out. The words around the copy say three things: the rules above
+ * section carries the name line and then that copy exactly as stored, so the
+ * key of the template it came from never reaches the model. It is added after
+ * the memory entries and before the progress note; an emptied copy leaves only
+ * the name line, and the section is out only when no name is given either. The words around the copy say three things: the rules above
  * win where the role conflicts with them, spending credits included; the role
  * decides what is done first and in what order; the Project Instructions win
  * over the role.
