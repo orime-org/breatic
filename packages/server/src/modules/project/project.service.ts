@@ -285,7 +285,7 @@ export async function get(projectId: string, userId: string): Promise<ProjectEnt
  *      `NotFoundError`, so existence is never leaked outside the studio.
  * @param projectId - Project UUID being opened
  * @param userId - Authenticated user UUID
- * @returns The project entity, the caller's stored role, and whether they may rename, restore and leave it
+ * @returns The project entity, its studio's slug, the caller's stored role, and whether they may rename, restore and leave it
  * @throws {ForbiddenError} when the caller is in the studio but not on the project
  * @throws {NotFoundError} when the caller is outside the studio, or the project
  *   is missing / soft-deleted
