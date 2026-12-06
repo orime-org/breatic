@@ -17,7 +17,8 @@ import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 
 /** What each upstream takes in its image list, from its WaveSpeed contract. */
 const UPSTREAM_TOTAL: Readonly<Record<string, number>> = {
-  "gpt-image-2.5-sunburst-edit": 16,
+  "gpt-image-2.6-sunburst-edit": 16,
+  "gpt-image-2.6-flare-edit": 16,
   "nano-banana-pro-edit-ultra": 14,
   "muse-image-edit": 10,
   "seedream-v5.5-edit": 10,
@@ -73,6 +74,8 @@ const VIDEO_JOINING: Readonly<Record<string, { total: number; mode: string }>> =
   "gemini-omni-1.1-flash-reference-to-video": { total: 6, mode: "ref" },
   "happyhorse-1.1-reference-to-video": { total: 9, mode: "ref" },
   "kling-v4.0-reference-to-video": { total: 10, mode: "ref" },
+  "kling-v4.0-flash-reference-to-video": { total: 10, mode: "ref" },
+  "magi-2-reference-to-video": { total: 10, mode: "ref" },
   "seedance-2.0-fast-text-to-video": { total: 9, mode: "ref" },
   "seedance-2.5-flash-text-to-video": { total: 10, mode: "ref" },
 };

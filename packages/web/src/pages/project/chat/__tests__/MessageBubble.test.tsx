@@ -338,7 +338,8 @@ describe('MessageBubble — what the user attached', () => {
     setup({ id: 'm1', role: 'assistant', content: 'here', hasExpiredProposal: true });
 
     expect(screen.getAllByTestId('proposal-expired')).toHaveLength(1);
-    expect(screen.queryByTestId('proposal-use')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('proposal-place')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('proposal-run')).not.toBeInTheDocument();
   });
 
   it('shows no expired line on a turn that is still running', () => {

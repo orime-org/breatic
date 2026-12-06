@@ -209,6 +209,30 @@ describe('a run whose upstream no longer runs its model here (inner#2312)', () =
   });
 });
 
+describe('a run whose model left the catalog (inner#2082)', () => {
+  it('says the model was retired, without asking for another run', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('model_retired'), t)).toBe('这次运行用的模型已下架。');
+  });
+
+  it.each(['en', 'zh-TW', 'ja', 'ko'] as const)('has its own sentence (%s)', (locale) => {
+    setLocale(locale);
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('model_retired'), t)).not.toMatch(/model_retired|\{|\}/);
+  });
+});
+
+describe('a separation answered without one of its tracks (inner#2082)', () => {
+  it('names the kind of track the source lacks', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'bgm' }), t)).toBe('这段音频里没有音乐。');
+    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'speaker' }), t)).toBe('这段音频里没有对白。');
+    expect(failureSentence(encodeTaskFailure('track_missing'), t)).toBe('这段音频里没有这类音轨。');
+  });
+});
+
 describe('the model a failure sentence names', () => {
   it('keeps the model name on one line, its spaces unbreakable', () => {
     setLocale('zh-CN');

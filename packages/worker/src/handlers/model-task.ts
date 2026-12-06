@@ -33,8 +33,8 @@ export interface ModelTask {
   params: Record<string, unknown>;
   /** The project, whose studio keys the clone cache; none leaves the cache alone. */
   projectId: string | undefined;
-  /** How many outputs the task writes: 1 for a canvas generation, the tool's outputs for a mini-tool. */
-  outputCount: number;
+  /** How many outputs the task writes: 1 for a canvas generation; absent for a mini-tool, whose results pick theirs. */
+  outputCount?: number;
   /** The task's deadline, in epoch milliseconds. */
   deadlineAt: number;
   /** Whether no retry follows this attempt. */

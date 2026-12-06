@@ -57,7 +57,7 @@ export function useSpaceOpenRequestRouting(
       run(named?.type === request.type ? { type: 'target_exists', spaceId: named.id } : { type: 'target_gone' });
       return;
     }
-    const newest = newestOf(spaces, request.type);
+    const newest = request.fresh === true ? undefined : newestOf(spaces, request.type);
     run(newest === undefined ? { type: 'target_missing' } : { type: 'target_exists', spaceId: newest.id });
   }, [ready, state, spaces, run]);
   // Leaving the Space a request opened before it took the request ends the request.

@@ -37,10 +37,11 @@ export interface Focus {
  * leaving their selection alone.
  * @param proposal - What was proposed.
  * @param placed - What placing it left on the canvas.
+ * @param run - Whether the card's Run placed it, after which the server generates every node.
  * @returns What to select and what to open.
  * @throws {never} Never.
  */
-export function whatToFocus(proposal: CanvasProposal, placed: Pick<PlacedProposal, 'nodeIds' | 'groupId'>): Focus {
+export function whatToFocus(proposal: CanvasProposal, placed: Pick<PlacedProposal, 'nodeIds' | 'groupId'>, run = false): Focus {
   const generates = proposal.nodes
     .map((node, index) => ({ node, index }))
     .filter(({ node }) => node.role === 'generate');
@@ -48,6 +49,8 @@ export function whatToFocus(proposal: CanvasProposal, placed: Pick<PlacedProposa
   if (only) {
     const nodeId = placed.nodeIds[only.index];
     const { type } = only.node;
+    // After Run the server generates it, so it is selected with no panel: the panel's Generate would run it again.
+    if (nodeId && run) return { select: [nodeId] };
     if (nodeId && type !== 'text') return { select: [nodeId], panel: { nodeId, type } };
   }
   if (generates.length > 1 && placed.groupId !== undefined) {

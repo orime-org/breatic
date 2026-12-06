@@ -220,8 +220,8 @@ export const MessageBubble = React.memo(function MessageBubble({
             something to press. */}
           {running || message.proposals === undefined
             ? null
-            : message.proposals.map((proposal, i) => (
-              <ProposalCard key={`${proposal.rationale}-${String(i)}`} proposal={proposal} />
+            : message.proposals.map(({ proposal, toolCallId }) => (
+              <ProposalCard key={toolCallId} proposal={proposal} toolCallId={toolCallId} />
             ))}
           {running || message.documentProposals === undefined
             ? null

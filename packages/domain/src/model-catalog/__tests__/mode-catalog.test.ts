@@ -51,14 +51,14 @@ describe("usableModes", () => {
   });
 
   it("drops a mode models back that the panel does not offer", () => {
-    // `edit` / `upscale` / `remove_bg` have models and are mini-tool
+    // `upscale` / `remove_bg` have models and are mini-tool
     // operations: selecting one on a generation node is not something the
     // picker allows, and the backend source gate rejects the submit.
     expect(usableModes(["t2i"], [{ mode: "t2i" }, { mode: "upscale" }])).toEqual(["t2i"]);
   });
 
   it("counts every mode a multi-mode model declares", () => {
-    expect(usableModes(["t2i", "i2i"], [{ mode: ["i2i", "edit"] }])).toEqual(["i2i"]);
+    expect(usableModes(["t2i", "i2i"], [{ mode: ["i2i", "relight"] }])).toEqual(["i2i"]);
   });
 
   it("keeps the panel's order rather than the catalog's", () => {

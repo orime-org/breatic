@@ -197,6 +197,8 @@ export function audioSlotsForModel(
  * @param mode - The mode it is set to.
  * @param slotUrls - What the node's slots hold.
  * @param params - The params stored for the model, which say which slots are drawn.
+ * @param pooled - The mentioned references under their pool params (`poolParams`, inner#2082), so a
+ *   pool param the model cannot go without counts as held once something is mentioned into it.
  * @returns Each unmet requirement; empty when the run has what it needs or no
  *   model resolves.
  */
@@ -205,12 +207,14 @@ export function audioMissing(
   mode: string,
   slotUrls: AudioSlotUrls,
   params: Readonly<Record<string, unknown>>,
+  pooled: Readonly<Record<string, readonly string[]>> = {},
 ): MissingSource[] {
   if (model === undefined) return [];
   const sources: Record<string, unknown> = {};
   for (const slot of audioSlotsForModel(model, mode, params)) {
     sources[AUDIO_SLOTS[slot].param] = slotUrls[slot];
   }
+  Object.assign(sources, pooled);
   // A group names only its places on screen, so the refusal names what the
   // user can pick into: Mureka V9.5 Song draws its melody or its song and
   // vocals, never all three.

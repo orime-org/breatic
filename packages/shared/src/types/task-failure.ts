@@ -129,6 +129,10 @@ export const TASK_FAILURE_REASONS = [
   "upstream_not_offered",
   /** The mini-tool the run was queued for is no longer offered by this deployment (inner#2312); it cannot be run again. */
   "tool_not_offered",
+  /** The model the run was on left the catalog while the run was in flight (inner#2082); it cannot be run again. */
+  "model_retired",
+  /** A separation answered without the track this node waited for (inner#2082): the source has none of it. */
+  "track_missing",
   /** The eraser would not take the range or the selection it was given (inner#2048); another range or selection may work. */
   "erase_rejected",
   /** The eraser answered a different number of frames than the range holds (inner#2048); another range may work. */
@@ -139,6 +143,29 @@ export const TASK_FAILURE_REASONS = [
   "tracking_empty",
   /** The tracking model would not take the selection (inner#2048); another selection or description may work. */
   "tracking_rejected",
+  /**
+   * A step of a proposal card's run (inner#2193) never ran because a step it waits on ended without a result: it
+   * failed, ran out of time or was cancelled. Nothing was held or charged for it.
+   */
+  "upstream_failed",
+  /* The refusals of a proposal card run step's admission (inner#2193), each the cause the same refusal of a single
+     run answers with, written on the node because the page that ran the card may be closed by then. */
+  /** The model needs a source input and the step gave it none. */
+  "missing_source",
+  /** The model takes no prompt with the step's settings. */
+  "prompt_not_taken",
+  /** The step gave the model more inputs of one kind than it takes. */
+  "too_many_inputs",
+  /** A setting the model needs written was left empty. */
+  "param_too_short",
+  /** The storage of the Studio's admin is full. */
+  "storage_full",
+  /** A monthly spending limit of the Studio or its member could not take the step's estimate. */
+  "spend_cap_reached",
+  /** The account that ran the card was frozen or signed out everywhere before the step's turn came. */
+  "account_inactive",
+  /** The user who ran the card could no longer edit its Project when the step's turn came. */
+  "no_access",
 ] as const;
 
 /** How a run on an account's own key failed (inner#1953): its key, its key row, or the upstream it runs on. */
@@ -231,6 +258,8 @@ export type TaskFailureDetail = {
    * after the Studio changes hands too.
    */
   keyOwner?: string;
+  /** The type of track a separation answered without, as the upstream names it (inner#2082). */
+  track?: string;
 };
 
 /** A stored failure, read back; a type rather than an interface, so it reads as a plain record of its fields. */
@@ -264,6 +293,7 @@ export function encodeTaskFailure(
     ...(about.upstream !== undefined && about.upstream !== "" && { upstream: about.upstream }),
     ...(isKeyReason(about.keyReason) && { keyReason: about.keyReason }),
     ...(about.keyOwner !== undefined && about.keyOwner !== "" && { keyOwner: about.keyOwner }),
+    ...(about.track !== undefined && about.track !== "" && { track: about.track }),
   };
   return Object.keys(detail).length === 0
     ? reason
@@ -310,6 +340,7 @@ export function readTaskFailure(message: string | null): StoredTaskFailure {
     ...(typeof held.upstream === "string" && held.upstream !== "" && { upstream: held.upstream }),
     ...(isKeyReason(held.keyReason) && { keyReason: held.keyReason }),
     ...(typeof held.keyOwner === "string" && held.keyOwner !== "" && { keyOwner: held.keyOwner }),
+    ...(typeof held.track === "string" && held.track !== "" && { track: held.track }),
   };
 }
 

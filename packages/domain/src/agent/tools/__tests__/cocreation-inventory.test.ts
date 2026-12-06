@@ -111,7 +111,7 @@ describe("the model guides steer no take to a costly model", () => {
    * itself a step on a final, and the picture model's default already carries
    * its condition (when the image simply has to be as good as it gets).
    */
-  const STANDING: ReadonlySet<string> = new Set(["pro-upscaler", "gpt-image-2.5-sunburst-text-to-image"]);
+  const STANDING: ReadonlySet<string> = new Set(["pro-upscaler", "gpt-image-2.6-sunburst-text-to-image"]);
 
   it("limits every default a guide claims to a final", () => {
     const unbounded: string[] = [];

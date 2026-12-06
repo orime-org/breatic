@@ -76,7 +76,7 @@ import {
 import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
 import { AddShotRow, ShotList, addBlockedKey, nextOpenShot } from '@web/spaces/canvas/generate/storyboard-controls';
 import { mentionedSourceIds } from '@web/spaces/canvas/generate/fragment-prompt';
-import { storyboardRun } from '@web/spaces/canvas/generate/storyboard-run';
+import { shotsOn, storyboardRun, totalOf } from '@web/spaces/canvas/generate/storyboard-run';
 import { VideoGeneratePanel } from '@web/spaces/canvas/generate/VideoGeneratePanel';
 import {
   VIDEO_MODE_OPTIONS,
@@ -86,7 +86,7 @@ import { slotForPurpose, slotRefusalKey } from '@web/spaces/canvas/generate/slot
 import { useEndPickWhenSlotGone } from '@web/spaces/canvas/generate/use-end-pick-when-slot-gone';
 import { useStyleSlot } from '@web/spaces/canvas/generate/use-style-slot';
 import { styleSlotsFor } from '@web/spaces/canvas/generate/style-slot';
-import { mentionedReferenceUrls, missingReferenceKind, poolCounts, poolKindOf, poolParams } from '@web/spaces/canvas/generate/reference-urls';
+import { mentionedReferenceUrls, missingReferenceKind, poolCounts, poolKindOf } from '@web/spaces/canvas/generate/reference-urls';
 import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
 import {
   videoMissing,
@@ -94,13 +94,13 @@ import {
 } from '@web/spaces/canvas/generate/video-slots';
 import type { VideoSlot } from '@web/spaces/canvas/generate/video-slots';
 import { clearSlot } from '@web/spaces/canvas/generate/slot-write';
-import { buildVideoTaskPayload, videoEstimateInput } from '@web/spaces/canvas/generate/video-task-payload';
+import { videoEstimateInput } from '@web/spaces/canvas/generate/video-task-payload';
+import { videoPromptText, videoTaskRequest } from '@web/spaces/canvas/generate/node-task-request';
 import {
   buildVideoPanelViewModel,
   nodeVideoMode,
   selectVideoModeModels,
   type VideoGenMode,
-  type VideoPanelViewModel,
 } from '@web/spaces/canvas/generate/video-panel-view-model';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
@@ -139,26 +139,6 @@ function IGNORE(): void {
  */
 function specOf(entry: ModelEntry | undefined, mode: string): StoryboardSpec | undefined {
   return entry ? storyboardSpec(entry.params, mode) : undefined;
-}
-
-/**
- * The storyboard a run writes its shots out by: defined only on Multi-shot (inner#2192).
- * @param vm - The panel's view model.
- * @returns The model's storyboard spec on Multi-shot, else undefined.
- */
-function shotsOn(vm: VideoPanelViewModel): StoryboardSpec | undefined {
-  return vm.shots === 'multi' ? vm.storyboard : undefined;
-}
-
-/**
- * The total seconds a run's shots have to add up to.
- * @param spec - The model's storyboard.
- * @param params - The run's params.
- * @returns The total, 0 when the model names none.
- */
-function totalOf(spec: StoryboardSpec | undefined, params: Readonly<Record<string, unknown>>): number {
-  const raw = spec?.totalParam === undefined ? undefined : params[spec.totalParam];
-  return typeof raw === 'number' ? raw : 0;
 }
 
 interface VideoGeneratePanelContainerProps {
@@ -764,9 +744,11 @@ function VideoGeneratePanelBody({
     // this line a talking-head task would carry the last mode's words.
     //
     // On Multi-shot the prompt is the shots written out.
-    const freshPrompt = !fresh.promptRequired
-      ? ''
-      : (run.writtenPrompt ?? promptEditorRef.current?.serializePrompt(fresh.mentionTokens) ?? promptTextRef.current);
+    const freshPrompt = videoPromptText(
+      fresh,
+      run,
+      () => promptEditorRef.current?.serializePrompt(fresh.mentionTokens) ?? promptTextRef.current,
+    );
     // One evaluation, its own inputs: the button asked the same question of
     // the RENDER-time view model, this asks it of live Yjs. Never reuse the
     // button's answer — React batching and live collaboration make a render
@@ -839,22 +821,8 @@ function VideoGeneratePanelBody({
       spaceId,
       nodeId,
       panelKind: 'generateVideo',
-      buildPayload: () =>
-        buildVideoTaskPayload({
-          nodeId,
-          projectId,
-          spaceId,
-          model: fresh.model,
-          params: fresh.params,
-          outputCount: fresh.outputCount,
-          generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
-          promptText: freshPrompt,
-          // The payload's source fields are built FROM the drawn slots, so a
-          // pick left behind by a mode or model switch has no way in.
-          slots: fresh.slots,
-          slotUrls: fresh.slotUrls,
-          poolParams: poolParams(fresh.pool, fresh.referenceUrls),
-        }),
+      // The same build a proposal card's run makes for this node (inner#2193).
+      buildPayload: () => videoTaskRequest({ projectId, spaceId, nodeId }, fresh, freshPrompt),
     });
   }, [
     nodeId,

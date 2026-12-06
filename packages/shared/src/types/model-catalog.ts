@@ -356,10 +356,9 @@ export interface ModelCatalog {
 /**
  * Image model `mode` values that make a model generatable: text-to-image and
  * image-to-image. A model qualifies when ANY of its modes is one of these, so
- * an edit model tagged `["i2i", "edit"]` qualifies via its `i2i` capability.
- * `edit` is NOT itself a generation mode: pure tools (`remove_bg` / `upscale`)
- * and any hypothetical edit-only model do not qualify — they belong in the
- * mini-tool system.
+ * a model tagged with another mode as well qualifies through its `t2i` or
+ * `i2i` one. Pure tools (`remove_bg` / `upscale`) do not qualify — they belong
+ * in the mini-tool system.
  */
 export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
 

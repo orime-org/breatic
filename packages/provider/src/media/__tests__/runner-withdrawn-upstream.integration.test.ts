@@ -77,6 +77,8 @@ function config(withGone: boolean, name = "gone"): ProviderConfigInput {
         // Bound on `other` before, and no longer, though `other` stays declared for `ordered`.
         dropped: pick([bound("kept", 1, video), bound("other", 2, video)], [bound("kept", 1, video)]),
         moved: pick([bound("other", 1, video), bound("kept", 2, video)], [bound("kept", 2, video)]),
+        // In the configuration before and gone from it after: the model left the catalog (inner#2082).
+        ...(withGone ? { retired: { upstreams: [bound("kept", 1, video)] } } : {}),
       },
     },
   };
@@ -301,7 +303,7 @@ describe("a ticket on an upstream still offered that no longer runs its model", 
 });
 
 describe("a ticket of a model the configuration no longer holds", () => {
-  it("fails a step no upstream has accepted, naming the upstream it was on", async () => {
+  it("fails a step no upstream has accepted, naming the model withdrawn on the upstream it was on (inner#2082)", async () => {
     kept.answer(() => accepted("p-kept"));
     const planned = expectState(await runner(true).plan("dropped", run, DEFAULT, options), "send");
     const { media, ...rest } = config(false);
@@ -310,7 +312,7 @@ describe("a ticket of a model the configuration no longer holds", () => {
     const after = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
 
     const failed = expectState(await after.send(stored(planned.ticket), live()), "failed");
-    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "kept", kind: "not_offered" }]);
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "kept", kind: "model_withdrawn" }]);
     expect(kept.seen).toHaveLength(0);
   });
 });
@@ -326,5 +328,17 @@ describe("a pending cost on an upstream the deployment no longer offers", () => 
     const provider = createProvider({ config: config(false), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
     expect(await provider.cost.lookup({ upstream: "kept", generationId: "g-1" }, { lastAttempt: true })).toEqual({ state: "missing", reason: "the lookup names nothing to ask" });
     expect(kept.seen).toHaveLength(0);
+  });
+});
+
+describe("a running ticket for a model the deployment no longer has (inner#2082)", () => {
+  it("fails it on poll, handing back its pending cost", async () => {
+    kept.answer(() => accepted("p-retired"));
+    const before = runner(true);
+    const planned = expectState(await before.plan("retired", run, DEFAULT, options), "send");
+    const running = expectState(await before.send(stored(planned.ticket), live()), "running");
+    const failed = expectState(await runner(false).poll(stored(running.ticket), { ...live(), finalAsk: false }), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "kept", kind: "model_withdrawn" }]);
+    expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "kept", predictionId: "p-retired" } }]);
   });
 });

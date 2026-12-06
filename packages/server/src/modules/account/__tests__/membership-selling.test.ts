@@ -35,19 +35,15 @@ vi.mock("@server/modules/account/subscription-panel.js", () => ({
   readStoredSubscriptionSummary: vi.fn(),
 }));
 
-vi.mock("@server/modules/asset/assetUsage.service.js", () => ({
-  accountStorageUsage: vi.fn(),
-}));
-
 vi.mock("@breatic/domain", () => ({
+  accountStorageUsage: vi.fn(),
   studioRepo: { countTeamStudiosAdministeredBy: vi.fn() },
 }));
 
 import { getMembershipForUser } from "@breatic/core";
 import { requestCommerce } from "@server/modules/commerce/commerce-client.js";
 import { readStoredSubscriptionSummary } from "@server/modules/account/subscription-panel.js";
-import * as assetUsageService from "@server/modules/asset/assetUsage.service.js";
-import { studioRepo } from "@breatic/domain";
+import { accountStorageUsage, studioRepo } from "@breatic/domain";
 import { readAccountMembership } from "@server/modules/account/membership.service.js";
 
 const LIMITS = {
@@ -79,7 +75,7 @@ beforeEach(() => {
   });
   vi.mocked(requestCommerce).mockResolvedValue({ data: { prices: PRICES, payableInvoiceUrl: "https://invoice.example/1" } });
   vi.mocked(studioRepo.countTeamStudiosAdministeredBy).mockResolvedValue(1);
-  vi.mocked(assetUsageService.accountStorageUsage).mockResolvedValue(0);
+  vi.mocked(accountStorageUsage).mockResolvedValue(0);
 });
 
 describe("readAccountMembership where the deployment sells", () => {

@@ -36,7 +36,7 @@ test('an image model shows every param it stands on, named from the locales', as
 
   // GPT Image: quality has a declared default the pill has to say.
   await page.getByTestId('generate-model-trigger').click();
-  await page.getByTestId('generate-model-option-gpt-image-2.5-sunburst-text-to-image').click();
+  await page.getByTestId('generate-model-option-gpt-image-2.6-sunburst-text-to-image').click();
   const pill = page.getByTestId('generate-ratio-trigger');
   await expect(pill).toContainText('1:1');
   await pill.click();

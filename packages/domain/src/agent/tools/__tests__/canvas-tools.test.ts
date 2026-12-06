@@ -460,12 +460,12 @@ describe("what the rendered answer tells the model", () => {
     );
   });
 
-  // GPT Image 2.5 Sunburst in edit: $0.039 for one image to edit at its defaults,
+  // GPT Image 2.6 Sunburst in edit: $0.0585 for one image to edit at its defaults,
   // and the run cannot go without one. Part-credits are charged, so they show.
   it("prices a required source not picked yet at one item, part-credits kept", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "image", mode: "i2i" });
     expect(renderGenerationModelsForModel(answer)).toMatch(
-      /\(gpt-image-2\.5-sunburst-edit\) \(at least 3\.9 credits at its defaults/,
+      /\(gpt-image-2\.6-sunburst-edit\) \(at least 5\.85 credits at its defaults/,
     );
   });
 

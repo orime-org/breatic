@@ -248,6 +248,7 @@ export type {
   SceneGenerationProposal,
   ProposalRefused,
   ProposalAnswer,
+  ProposalPrice,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -284,6 +285,7 @@ export {
   insertRefusal,
   isReferenceMaterial,
   canvasProposalSchema,
+  proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
   SCENE_TASK_NOTICES,
@@ -1023,6 +1025,7 @@ export {
   readTaskFailure,
   type AccountKeyFailureKind,
   type AccountKeyFailureReason,
+  type TaskFailureDetail,
   type TaskFailureReason,
 } from "@shared/types/task-failure.js";
 // Which media the understanding endpoint takes. Both ends ask it: the browser
@@ -1548,3 +1551,5 @@ export type {
 export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
 
 export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";
+
+export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type CanvasRunCreateInput } from "@shared/canvas/run-plan.js";

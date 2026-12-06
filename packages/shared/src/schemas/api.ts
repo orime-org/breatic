@@ -11,6 +11,7 @@
  * Inferred type: `{Resource}{Action}Input`
  */
 
+import { fromNodeIdsOf } from "@shared/canvas/from-node.js";
 import { creditAmountFormatQuerySchema } from "@shared/credit-amount.js";
 
 import { z } from "zod";
@@ -644,7 +645,11 @@ function refuseCountInParams(params: Readonly<Record<string, unknown>>, ctx: z.R
   ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a run's output_count is its own field, not a param", path: ["params", "output_count"], params: REQUEST_SHAPE_PARAMS });
 }
 
-export const taskCreateSchema = z
+/**
+ * A generation request as the panel builds it. A proposal card's run step (inner#2193) is one of these whose address
+ * params may still hold a placeholder for another step's result; `POST /canvas/tasks` takes none.
+ */
+export const taskRequestSchema = z
   .object({
     /** `tasks.task_type` is varchar(50). */
     task_type: z.string().max(50),
@@ -717,6 +722,18 @@ export const taskCreateSchema = z
       });
     }
   });
+
+/**
+ * Refuse a single run whose params still wait on another node: only a run's steps may (inner#2193).
+ * @param params - The run's params.
+ * @param ctx - The refinement context.
+ */
+function refusePlaceholders(params: Readonly<Record<string, unknown>>, ctx: z.RefinementCtx): void {
+  if (fromNodeIdsOf(params).length === 0) return;
+  ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a single run takes addresses, not another node's result", path: ["params"], params: REQUEST_SHAPE_PARAMS });
+}
+
+export const taskCreateSchema = taskRequestSchema.superRefine((val, ctx) => refusePlaceholders(val.params, ctx));
 export type TaskCreateInput = z.infer<typeof taskCreateSchema>;
 
 export const understandSchema = z.object({
