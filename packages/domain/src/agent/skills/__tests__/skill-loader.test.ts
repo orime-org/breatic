@@ -91,10 +91,11 @@ describe.each(skills.filter((skill) => skill.kind === "flow").map((skill) => [sk
 });
 
 describe.each(["ad-film", "ecommerce-promo", "film", "short-drama"])("the flow %s", (name) => {
-  it("settles the look in the same step as the words its first stage writes", () => {
-    const stages = byName.get(name)?.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
-    expect(stages.split("\n2. ")[0]).toMatch(/In the same step .+, so the user confirms .+ and picks .+ together\./);
-    expect(stages.split("\n2. ")[0]).toMatch(/Checkpoint: both are put to the user, who confirms .+ and picks .+\.$/m);
+  it("puts its first words and the look to the user in one reply, whose answer confirms the words", () => {
+    const first = byName.get(name)?.body.split("## Stages\n")[1]?.split("\n## ")[0]?.split("\n2. ")[0] ?? "";
+    expect(first).toMatch(/In the same step the (look|hero picture) is (settled|made)\b/);
+    expect(first).toMatch(/Checkpoint: .+ are put to the user in the same reply, which says the .+ go(es)? on as written unless the user changes (it|them); the user's answer picks the .+ and confirms the .+ with any change it carries\.$/m);
+    expect(first).not.toMatch(/for the user to confirm/);
   });
 });
 
