@@ -259,16 +259,22 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     }
   }, [store, drawing, t]);
 
+  /**
+   * Ends the discard question, and goes on with the close it held up, if it was a close that asked.
+   * @throws {never} Never.
+   */
+  const endDiscard = React.useCallback((): void => {
+    setDiscardAsked(false);
+    if (closeAfterDiscard.current) onClose();
+  }, [onClose]);
   // The draft belongs to the picture it was started on, and to someone who may write. It goes without asking (DD 7.1),
-  // so a discard question already open goes with it, and a close it held up goes ahead.
+  // so a discard question already open ends with it.
   React.useEffect(() => {
     const held = draftRef.current;
     if (held.status === 'idle' || (canWrite && held.media === content)) return;
     write({ type: 'drop' });
-    if (!discardAsked) return;
-    setDiscardAsked(false);
-    if (closeAfterDiscard.current) onClose();
-  }, [canWrite, content, write, discardAsked, onClose]);
+    if (discardAsked) endDiscard();
+  }, [canWrite, content, write, discardAsked, endDiscard]);
 
   /**
    * Where the player is now, read from the element while it plays.
@@ -531,8 +537,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
               <AlertDialogCancel>{t('canvas.mediaAnnotation.keepWriting')}</AlertDialogCancel>
               <AlertDialogAction data-testid='media-annotation-discard' variant='destructive' onClick={() => {
                 write({ type: 'cancel', confirmed: true });
-                setDiscardAsked(false);
-                if (closeAfterDiscard.current) onClose();
+                endDiscard();
               }}>
                 {t('canvas.mediaAnnotation.discard')}
               </AlertDialogAction>
