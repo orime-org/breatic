@@ -63,31 +63,3 @@ export function MediaVolumeControl(props: MediaVolumeControlProps): React.JSX.El
     </Popover>
   );
 }
-
-/**
- * The volume control of a media element the caller plays through its own transport (the annotation dialog).
- * @param props - The element, or null while there is none.
- * @param props.element - The element.
- * @returns The control, as a ghost icon button.
- */
-export function ElementVolumeControl({ element }: { element: HTMLMediaElement | null }): React.JSX.Element {
-  const read = React.useCallback((): { volume: number; muted: boolean } => ({ volume: element?.volume ?? 1, muted: element?.muted ?? false }), [element]);
-  const [state, setState] = React.useState(read);
-  React.useEffect(() => {
-    setState(read());
-    if (element === null) return;
-    /**
-     * Picks up a volume or mute change, whoever made it.
-     * @throws {never} Never.
-     */
-    const onChange = (): void => {
-      setState(read());
-    };
-    element.addEventListener('volumechange', onChange);
-    return () => element.removeEventListener('volumechange', onChange);
-  }, [element, read]);
-  const onVolume = React.useCallback((volume: number): void => {
-    if (element !== null) element.volume = Math.min(1, Math.max(0, volume));
-  }, [element]);
-  return <MediaVolumeControl {...state} disabled={element === null} onVolume={onVolume} variant='ghost' size='icon' />;
-}

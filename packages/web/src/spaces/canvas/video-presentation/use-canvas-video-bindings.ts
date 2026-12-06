@@ -102,7 +102,6 @@ export interface CanvasVideoBindings {
   onVideoFrame: (nodeId: string, canonicalURL: string, frame: PresentedMediaFrame) => void;
   /** The frame a node's player last drew of this URL, current for its source, resource and seek; null when there is none. */
   presentedFrameOf: (nodeId: string, canonicalURL: string) => PresentedMediaFrame | null;
-  /** A node's presented video as its player bound it, null when it has none. */
 }
 
 /**
@@ -159,12 +158,6 @@ export function useCanvasVideoBindings(hostId: string | null, canonicalURL: stri
     const record = records.current.get(nodeId);
     return record?.url === url && record.snapshot.binding ? currentFrameOf(record.snapshot.binding) : null;
   }, []);
-  /**
-   * Reads, at the moment of asking, a node's presented video as its player bound it.
-   * @param nodeId - The node.
-   * @returns Its binding, or null.
-   * @throws {never} Never.
-   */
   /**
    * Consumes the actual draw clock synchronously and publishes only availability/epoch edges.
    * @param nodeId - The node that drew this frame.

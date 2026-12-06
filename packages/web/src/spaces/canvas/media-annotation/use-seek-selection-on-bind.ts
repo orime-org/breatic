@@ -9,13 +9,13 @@ import type { BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/fra
 import { selectionSeek } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 
 /**
- * Goes to the selected note once the presented picture is bound, and again once its grid is known: a note selected
- * before then was gone to without the grid, or not at all. Playing or moving the playhead lets go of the selection, so
- * a note still selected means the playhead belongs on it.
+ * Goes to the selected note each time the presented picture binds: a note selected before then was gone to through the
+ * player's held place, and the element that binds takes it again. Playing or moving the playhead lets go of the
+ * selection, so a note still selected means the playhead belongs on it.
  * @param bound - Whether the presented picture is bound.
  * @param anchor - The selected note's anchor, null when none is selected.
  * @param grid - The frame grid, null before it is known.
- * @param seekTo - Moves the playhead; a new one comes with a new binding or grid.
+ * @param seekTo - Moves the playhead.
  * @throws {never} Never.
  */
 export function useSeekSelectionOnBind(bound: boolean, anchor: MediaAnnotationAnchor | null, grid: BrowserFrameGrid | null, seekTo: (seconds: number) => void): void {

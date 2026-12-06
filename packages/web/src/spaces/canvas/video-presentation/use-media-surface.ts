@@ -38,8 +38,8 @@ const DETACHED: MediaSurfaceSnapshot = { status: 'detached', binding: null, erro
  * @param options.createRenderer - Renderer factory, injectable for lifecycle tests.
  * @param options.onPresentedFrame - Synchronous consumer of the committed drawable frame.
  * @param options.onEvicted - Told after the page pool releases the renderer, which the owner builds again only when the user
- * @param options.onLeave - Told where a bound element stood before the surface lets it go.
  *   reaches it: restarting at once would evict the next idle renderer, and a page of them would evict each other forever.
+ * @param options.onLeave - Told where a bound element stood before the surface lets it go.
  * @returns Current resource state and a retry command.
  * @throws {never} Resource failures are reported in the snapshot.
  */
