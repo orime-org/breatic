@@ -247,7 +247,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
           <MarkdownMessage content={proposal.body} size='xs' />
         </div>
       ) : null}
-      {proposal.card === undefined ? null : <ProposedSettingCard card={proposal.card} />}
+      {proposal.card === undefined ? null : <ProposedSettingCard card={proposal.card} projectId={projectId} />}
       {state === 'applied' ? (
         <div className='flex items-center justify-between gap-2'>
           <div data-testid='document-proposal-status' className='text-xs text-muted-foreground'>

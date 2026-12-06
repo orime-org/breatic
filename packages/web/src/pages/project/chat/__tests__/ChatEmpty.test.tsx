@@ -158,7 +158,7 @@ describe('the empty page of each role (inner#2323)', () => {
     ],
     [
       'character',
-      'I play a character in your work. Talk the part through with me, ask about my look and the shots I\'m in, or have me make my character card',
+      'I play a character in your story: how I read the part, my look, my shots and my card',
       ['Tell me how you read this character', 'Which Space describes your look', 'Make your character card', 'How will you play scene 1'],
     ],
   ] as const)('shows the %s line and its own four suggestions, in order', (role, line, suggestions) => {

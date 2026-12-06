@@ -1755,9 +1755,10 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.documentProposal.insertAfter"))}, naming a passage with no words by its kind, such as ` +
       `${quoted(t("spaces.document.media.image"))} or ${quoted(t("chat.documentProposal.headingBlock"))}; it ` +
       `shows the new content drawn from its Markdown, tables included, with ${quoted(t("chat.documentProposal.insert"))}. ` +
-      "A setting card proposal is an insert of one character, scene, prop or shot card: it shows the card as the " +
-      "document will draw it, its kind, scenes and name, then each field, an empty one with the suggestion and its " +
-      `basis, and ${quoted(t("chat.documentProposal.insert"))} writes it in, the same card the extract buttons make, ` +
+      "A setting card proposal is an insert of one character, scene, prop or shot card: it shows the card's kind, " +
+      "the Space its content came from and the scenes, its name, then each field, an empty one reading " +
+      `${quoted(t("spaces.document.settings.notFilled"))} with the suggestion and its basis, and ` +
+      `${quoted(t("chat.documentProposal.insert"))} writes it in, the same card the extract buttons make, ` +
       "with the Project's default style, as one Cmd/Ctrl+Z.",
     `Pressing ${quoted(t("chat.documentProposal.locate"))} opens the document, or switches to its tab, and ` +
       "scrolls to and outlines for a moment what the proposal points at, writing nothing: a comment's quoted " +

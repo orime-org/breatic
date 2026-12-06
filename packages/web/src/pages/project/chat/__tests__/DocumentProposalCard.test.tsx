@@ -8,11 +8,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { DocumentProposal } from '@breatic/shared';
 
+import { seedSpaceEntry } from '@web/data/yjs/__tests__/meta-doc-fixtures';
 import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCard';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useDocumentProposals } from '@web/stores/document-proposals';
@@ -495,15 +496,17 @@ describe('a setting card proposal (inner#2322 design 4.2)', () => {
     },
   } as unknown as DocumentProposal;
 
-  it('draws the card it would insert: kind, name, scenes, filled fields and the suggestion for the empty one', () => {
+  it('draws the card it would insert: kind, source Space, scenes, name, filled fields and the suggestion for the empty one', () => {
+    seedSpaceEntry(PROJECT, { id: '55555555-5555-4555-8555-555555555555', name: 'Script', type: 'document', locked: false });
     draw(CARD);
 
     const preview = screen.getByTestId('doc-proposal-setting-card');
     expect(preview).toHaveTextContent('Character');
+    expect(preview).toHaveTextContent('Script · scenes 1, 3, 7');
     expect(preview).toHaveTextContent('Forrest');
-    expect(preview).toHaveTextContent('1, 3, 7');
     expect(preview).toHaveTextContent('crew cut');
-    expect(preview).toHaveTextContent('simple, steadfast');
+    expect(preview).toHaveTextContent('Not filled');
+    expect(within(preview).getByText('simple, steadfast').tagName).toBe('STRONG');
   });
 
   it('offers to write it into the document, and no comment', () => {

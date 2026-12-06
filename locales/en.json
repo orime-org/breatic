@@ -395,7 +395,7 @@
           }
         },
         "character": {
-          "intro": "I play a character in your work. Talk the part through with me, ask about my look and the shots I'm in, or have me make my character card",
+          "intro": "I play a character in your story: how I read the part, my look, my shots and my card",
           "quick": {
             "q1": "Tell me how you read this character",
             "q2": "Which Space describes your look",

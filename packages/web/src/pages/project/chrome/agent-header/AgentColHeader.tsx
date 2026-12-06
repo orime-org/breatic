@@ -17,6 +17,8 @@ import { TitleEditable } from '@web/pages/project/chrome/top-bar/TitleEditable';
 
 /** Held still so the bar is not handed a fresh object on every render. */
 const BAR_BOX = chromeBarBox({ sides: 'var(--space-4)', gap: 'var(--space-2)' });
+/** The role tag's padding, as the top bar's read-only role chip has it (RoleTag.tsx). */
+const TAG_PADDING = { padding: '2px var(--space-3)' } as const;
 
 interface AgentColHeaderProps {
   /** The Project whose chat the column shows. */
@@ -97,7 +99,8 @@ export function AgentColHeader({
         {profile === undefined ? null : (
           <span
             data-testid='role-tag'
-            className='shrink-0 whitespace-nowrap rounded-chrome-sm border border-border px-1.5 text-2xs leading-[18px] text-muted-foreground'
+            className='inline-flex shrink-0 items-center whitespace-nowrap rounded-chrome bg-chip text-2xs font-medium text-muted-foreground'
+            style={TAG_PADDING}
           >
             {t(ROLE_NAME_KEY[profile.role.template])}
           </span>
