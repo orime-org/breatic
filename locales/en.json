@@ -540,13 +540,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "Use",
-      "building": "Creating…",
       "failed": "Could not create these nodes.",
       "expired": "This proposal has expired. Ask the Agent for a new one.",
-      "needCanvas": "Open a canvas first.",
-      "promptReady": "Prompt ready. Right-click the node and choose Generate to open the generation panel and see it.",
-      "settingsReady": "Settings ready. Right-click the node and choose Generate to open the generation panel and see them."
+      "promptReady": "Prompt ready. It shows in the node's generation panel.",
+      "settingsReady": "Settings ready. They show in the node's generation panel.",
+      "place": "Place",
+      "run": "Run",
+      "pickCanvas": "Put it on which Canvas",
+      "currentCanvas": "Current",
+      "newCanvas": "New Canvas",
+      "total": "Run: about {credits} credits",
+      "totalAtLeast": "Run: at least {credits} credits",
+      "totalAtMost": "Run: up to {credits} credits",
+      "totalLeftOut": "Run: about {credits} credits, {count, plural, one {# run} other {# runs}} unpriced"
     },
     "documentProposal": {
       "where": "Document “{name}”",
@@ -1211,6 +1217,15 @@
         "tool_failed": "The tool could not process this file.",
         "no_audio_track": "{kind, select, audio {This audio has no sound to read.} other {This video has no audio track.}}",
         "cut_short": "This is too long to transcribe in full.",
+        "upstream_failed": "The step before this one did not produce a result, so this one did not run.",
+        "missing_source": "This model needs a source to work from, and the step gave it none, so it did not run.",
+        "prompt_not_taken": "This model takes no prompt with these settings, so this did not run.",
+        "too_many_inputs": "This step gave the model more inputs of one kind than it takes, so it did not run.",
+        "param_too_short": "A setting this model needs was left empty, so this did not run.",
+        "storage_full": "Studio storage is full, so this did not run.",
+        "spend_cap_reached": "A monthly spending limit was reached, so this did not run.",
+        "account_inactive": "The account that ran this could not start runs when this step's turn came, so it did not run.",
+        "no_access": "The person who ran this could no longer edit this Project when this step's turn came, so it did not run.",
         "cancelled": "Cancelled.",
         "input_refused": "{model} can’t take this run as set up. Change the settings or pick another model.",
         "model_not_configured": "{model} is not set up on this deployment: it needs {envVars}.",
@@ -1240,6 +1255,8 @@
       "waitReasonOther": "The person who started it has reached the number of tasks they can run at once. It starts by itself when one of theirs ends.",
       "waitReasonOtherLimit": "The person who started it has reached their limit of {limit, plural, one {# task} other {# tasks}} running at once. It starts by itself when one of theirs ends.",
       "waitReasonEach": "{count, plural, =1 {It starts by itself once the person who started it is running fewer tasks than their limit.} other {Each one starts by itself once the person who started it is running fewer tasks than their limit.}}",
+      "waitUpstream": "Starts once the step before it is done.",
+      "waitUpstreamEach": "{count, plural, one {# task waits for the step before it} other {# tasks wait for the steps before them}}",
       "waitReasonEachLimit": "{count, plural, =1 {It starts by itself once the person who started it is running fewer than {limit, plural, one {# task} other {# tasks}}.} other {Each one starts by itself once the person who started it is running fewer than {limit, plural, one {# task} other {# tasks}}.}}"
     },
     "panel": {

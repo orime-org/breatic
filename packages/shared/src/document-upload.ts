@@ -110,6 +110,17 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   expand_rejected: { reason: "failed", retryable: false },
   tracking_empty: { reason: "failed", retryable: false },
   tracking_rejected: { reason: "failed", retryable: false },
+  // A proposal card's run step (inner#2193) ends this way and never an upload.
+  upstream_failed: { reason: "failed", retryable: false },
+  // The refusals of a run step's admission (inner#2193) come from generations and never from an upload.
+  missing_source: { reason: "failed", retryable: false },
+  prompt_not_taken: { reason: "failed", retryable: false },
+  too_many_inputs: { reason: "failed", retryable: false },
+  param_too_short: { reason: "failed", retryable: false },
+  storage_full: { reason: "failed", retryable: false },
+  spend_cap_reached: { reason: "failed", retryable: false },
+  account_inactive: { reason: "failed", retryable: false },
+  no_access: { reason: "failed", retryable: false },
 };
 
 /**

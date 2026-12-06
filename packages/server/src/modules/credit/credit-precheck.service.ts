@@ -20,13 +20,9 @@
  * and /mini-tools/* share ONE admission that can never drift.
  */
 
-import { AppError, env, getNodeTaskConfig, type DbTx } from "@breatic/core";
-import { creditHoldService, creditLotService, SMALLEST_CREDIT } from "@breatic/domain";
-import { SpendCapReachedError } from "@breatic/core";
-import { parseCreditDecimal, quantizeQuotedCredits, serializeCreditMicro, ceilToCreditCent, formatCredits, getActiveLocale, t, type ProjectCreditsView } from "@breatic/shared";
-
-/** The figures a refusal is explained with: the studio and its position. */
-type RefusalFigures = { studioId: string } & ProjectCreditsView;
+import { AppError, HoldRefused, SpendCapReachedError, type DbTx, type HoldRefusalFigures } from "@breatic/core";
+import { creditHoldService, creditLotService, runHoldService, SMALLEST_CREDIT } from "@breatic/domain";
+import { parseCreditDecimal, serializeCreditMicro, formatCredits, getActiveLocale, t } from "@breatic/shared";
 
 /**
  * Build the refusal for a run the studio cannot cover.
@@ -60,7 +56,7 @@ type RefusalFigures = { studioId: string } & ProjectCreditsView;
  * @returns Never.
  * @throws {AppError} 402, for every cause.
  */
-async function refuse(userId: string, required: number, figures: RefusalFigures): Promise<never> {
+async function refuse(userId: string, required: number, figures: HoldRefusalFigures): Promise<never> {
   const { studioId, spendable, held, available } = figures;
   const locale = getActiveLocale();
   /**
@@ -70,12 +66,13 @@ async function refuse(userId: string, required: number, figures: RefusalFigures)
    */
   const shown = (credits: number | string): string => formatCredits(credits, locale);
 
-  if (parseCreditDecimal(spendable) < 0n) {
+  const cause = runHoldService.holdRefusalCause({ spendable, held }, required);
+  if (cause === "in_debt") {
     const owed = await creditLotService.getStudioDebt(studioId);
     throw new AppError(402, t("server.credit.in_debt", { owed: shown(owed) }));
   }
 
-  if (parseCreditDecimal(held) > 0n && parseCreditDecimal(spendable) >= quantizeQuotedCredits(required)) {
+  if (cause === "held") {
     const unassigned = await creditLotService.getUnassignedCredits(userId);
     // The sentence points at the step that certainly works.
     if (parseCreditDecimal(unassigned) > 0n) throw new AppError(402, t("server.credit.unassigned", { available: shown(unassigned) }));
@@ -104,23 +101,6 @@ async function refuse(userId: string, required: number, figures: RefusalFigures)
   throw new AppError(402, t("server.credit.none"));
 }
 
-/**
- * A balance refusal decided inside a caller's transaction ({@link reserveForRunIn}). Its sentence reads the account and
- * the studio's debt, so it is built once that transaction has rolled back ({@link explainHoldRefusal}), never while it
- * holds a connection.
- */
-export class HoldRefused extends Error {
-  /**
-   * Carry what the refusal's sentence is built from.
-   * @param userId - The caller.
-   * @param required - The run's settled estimate.
-   * @param figures - The studio's position when it was refused.
-   */
-  constructor(readonly userId: string, readonly required: number, readonly figures: RefusalFigures) {
-    super("Run hold refused");
-    this.name = "HoldRefused";
-  }
-}
 
 /**
  * Admit an Agent turn on a balance above zero (#296), on the payer's own OpenRouter key too (inner#1953): the key pays
@@ -141,34 +121,6 @@ export async function precheckAgentTurn(projectId: string, userId: string, keyOw
     const whose = keyOwner === userId ? "self" : "admin";
     throw new AppError(402, t("server.credit.agent_tools_need_credits", { refusal: err.message, whose }), err.reason);
   }
-}
-
-/**
- * Hold a run's estimate, inside `tx` when given. The hold lasts the task budget, the longest a run may go on (two hours,
- * `default_budget_ms`), so a run still working is still counted. The estimate is settled to whole hundredths once, here,
- * so the hold and the refusal's choice of cause read the same figure (inner#1666).
- * @param projectId - The project the run belongs to; its studio pays.
- * @param userId - The authenticated caller.
- * @param referenceId - The run's task id, which the worker releases by.
- * @param required - The run's estimate.
- * @param tx - The caller's transaction, or none.
- * @throws {SpendCapReachedError} 402 when a monthly spend limit cannot take the estimate.
- * @throws {HoldRefused} When the studio cannot cover it.
- * @throws {RangeError} When the estimate is negative or not a number.
- */
-async function holdForRun(projectId: string, userId: string, referenceId: string, required: number, tx?: DbTx): Promise<void> {
-  if (!env.CHARGING_ENABLED) return;
-  const charge = ceilToCreditCent(required);
-  const outcome = await creditHoldService.reserveCredits({
-    projectId,
-    actorUserId: userId,
-    referenceId,
-    amount: charge,
-    ttlMs: getNodeTaskConfig().default_budget_ms,
-  }, tx);
-  if (outcome.ok) return;
-  if (outcome.cap !== undefined) throw new SpendCapReachedError(outcome.cap);
-  throw new HoldRefused(userId, charge, outcome);
 }
 
 /**
@@ -199,7 +151,7 @@ export async function reserveForRun(
   required: number,
 ): Promise<void> {
   try {
-    await holdForRun(projectId, userId, referenceId, required);
+    await runHoldService.holdRun({ projectId, userId, referenceId, required });
   } catch (err) {
     throw await explainHoldRefusal(err);
   }
@@ -219,7 +171,7 @@ export async function reserveForRun(
  * @throws {RangeError} When the estimate is negative or not a number.
  */
 export async function reserveForRunIn(tx: DbTx, projectId: string, userId: string, referenceId: string, required: number): Promise<void> {
-  await holdForRun(projectId, userId, referenceId, required, tx);
+  await runHoldService.holdRun({ projectId, userId, referenceId, required }, tx);
 }
 
 /**

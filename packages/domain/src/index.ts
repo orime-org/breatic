@@ -25,6 +25,7 @@ export * as creditLotService from "@domain/credit/creditLot.service.js";
 export * as creditLotInvalidationService from "@domain/credit/creditLotInvalidation.service.js";
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
+export * as runHoldService from "@domain/credit/run-hold.service.js";
 export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";
 export { sumCreditsByOperationKeys } from "@domain/credit/agentUsage.repo.js";
 export * as webAnimationSourceRepo from "@domain/timeline/web-animation-source.repo.js";
@@ -117,6 +118,29 @@ export {
   type AcceptedMiniToolAnalysis,
 } from "@domain/mini-tool/analysis.service.js";
 export * as runningSlotService from "@domain/task/running-slot.service.js";
+export * as runStepService from "@domain/task/run-step.service.js";
+export { admitGenerationRequest, recordJobId } from "@domain/task/generation-admission.service.js";
+export { reportRefusal } from "@domain/task/admission-refusal.js";
+export { admitGeneration } from "@domain/task/admit-generation.js";
+export {
+  RowOpenFailed,
+  failOpenedRows,
+  openGenerationRows,
+  settleUnqueuedRun,
+  type OpenedTaskRow,
+} from "@domain/task/generation-rows.js";
+export { RUN_STEP_JOB, tasksQueue } from "@domain/task/tasks-queue.js";
+export { creditsToHold, mediaRunKeys } from "@domain/provider/media-run-keys.js";
+export { inputRefusalError, unservableError } from "@domain/model-catalog/run-refusals.js";
+export {
+  INSUFFICIENT_STORAGE,
+  accountStorageUsage,
+  storageFullError,
+  studioStorageFull,
+  type StorageWritePurpose,
+} from "@domain/asset/storage-full.js";
+export { buildStorageQuotaExceededMail, reportStorageFull } from "@domain/asset/storage-full-notice.js";
+export { failureLines, type LogLine } from "@domain/log-line.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";
 

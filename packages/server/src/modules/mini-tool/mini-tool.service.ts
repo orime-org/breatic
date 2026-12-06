@@ -10,7 +10,8 @@
 
 import { AppError, env, getMiniToolsConfig, getStorageAdapter, logger } from "@breatic/core";
 import { assertServable, assertTakesInput } from "@server/modules/task/model-servable.js";
-import { accountKeys, mediaRunKeys, runRoute, type RunKeys } from "@server/modules/task/run-keys.js";
+import { mediaRunKeys } from "@breatic/domain";
+import { accountKeys, runRoute, type RunKeys } from "@server/modules/task/run-keys.js";
 import {
   assetRepo,
   containerCostUsd,

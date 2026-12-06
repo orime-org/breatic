@@ -6,8 +6,7 @@
  * (inner#1691, design 4.6, 6.2 and 8.5): an Agent proposal card in the chat
  * column, or a Retry on a generation row.
  *
- * Bound to no Space, like the canvas mailbox (`canvasListening` in
- * `stores/canvas.ts`): whichever 3D Space is showing says it is listening, a
+ * Bound to no Space: whichever 3D Space is showing says it is listening, a
  * fill is handed in, and that Space takes it out. A hidden Space runs no
  * effects, so only the one in front listens.
  */

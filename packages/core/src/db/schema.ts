@@ -890,11 +890,17 @@ export const tasks = pgTable(
     slotCheckedAt: timestamp("slot_checked_at", { withTimezone: true }),
     /** The running-task limit the gate used at that judgement. */
     slotWaitLimit: integer("slot_wait_limit"),
+    /**
+     * The tasks a step of a proposal card's run waits on, whose results it takes (inner#2193, 0158); empty for every
+     * other task, and emptied in the transaction that admits the step.
+     */
+    waitsOn: uuid("waits_on").array().default(sql`'{}'::uuid[]`).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("tasks_user_id_idx").on(table.userId),
+    index("tasks_waits_on_idx").using("gin", table.waitsOn),
     index("tasks_user_running_idx")
       .on(table.userId, table.startedAt)
       .where(sql`${table.status} = 'running'`),

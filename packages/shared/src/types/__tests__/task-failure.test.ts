@@ -190,6 +190,12 @@ describe("a cause and what it was about", () => {
     expect(TASK_FAILURE_REASONS).toContain("cut_short");
   });
 
+  // inner#2193: a step of a run that never started because a step it waits on did not produce a result.
+  it("names a run step whose upstream step did not produce a result", () => {
+    expect(TASK_FAILURE_REASONS).toContain("upstream_failed");
+    expect(readTaskFailure("upstream_failed")).toEqual({ reason: "upstream_failed" });
+  });
+
   // Every row written before a cause could carry anything holds a bare code,
   // and reads back the same way it always has.
   it("reads a bare code as the cause it has always been", () => {

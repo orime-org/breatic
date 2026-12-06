@@ -27,3 +27,29 @@ describe('closing the Project page', () => {
     expect(useSpaceOpenRequestStore.getState().state.status).toBe('requesting');
   });
 });
+
+// inner#2193: "New canvas" in the proposal card's menu always makes one, even where canvases exist.
+describe('a request for a fresh canvas', () => {
+  const existing = [{ id: 'c1', name: 'Board', type: 'canvas' as const, createdAt: 1 }];
+
+  it('makes a canvas although the Project has one', () => {
+    const create = vi.fn(() => new Promise<void>(() => {}));
+    const open = vi.fn();
+    const hook = renderHook(() => useSpaceOpenRequestRouting(existing, null, true, open, create));
+    useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'canvas', fresh: true } });
+    hook.rerender();
+    expect(create).toHaveBeenCalledWith('canvas', 'Canvas');
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens the canvas it names, without making one', () => {
+    const create = vi.fn(() => new Promise<void>(() => {}));
+    const open = vi.fn();
+    const hook = renderHook(() => useSpaceOpenRequestRouting(existing, null, true, open, create));
+    useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'canvas', spaceId: 'c1' } });
+    hook.rerender();
+    expect(open).toHaveBeenCalledWith('c1');
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+

@@ -13,6 +13,7 @@ import type {
   CanvasProposal,
   ChatAttachedChip,
   DocumentProposal,
+  ProposalPrice,
   SceneGenerationProposal,
   ToolFailureKind,
 } from '@breatic/shared';
@@ -290,7 +291,7 @@ export interface ChatMessage {
    * it was -- and carries no memory of having been pressed, because there is
    * nowhere for that to live and the message may be several turns old.
    */
-  proposals?: CanvasProposal[];
+  proposals?: ChatProposal[];
   /**
    * The questionnaires this turn put to the user, each drawn as a card.
    * Absent on a turn that asked nothing; a question stored before the card
@@ -314,4 +315,11 @@ export interface ChatMessage {
    * press, however many there were.
    */
   hasExpiredProposal?: true;
+}
+
+/** A canvas proposal a turn made (inner#2193): the group with each generation's estimate, and the call that made it. */
+export interface ChatProposal {
+  proposal: CanvasProposal & { prices?: ProposalPrice[] };
+  /** The tool call that answered with it. */
+  toolCallId: string;
 }

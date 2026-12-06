@@ -5,7 +5,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { creditsToHold, type RunKeys } from "@server/modules/task/run-keys.js";
+import { creditsToHold } from "@domain/provider/media-run-keys.js";
+import type { RunKeys } from "@domain/provider/run-keys.js";
 
 const OURS = { keys: undefined, keyId: null, payerUserId: null } as unknown as RunKeys["media"];
 const ACCOUNT = { keys: undefined, keyId: "row-1", payerUserId: "u-1" } as unknown as RunKeys["media"];
@@ -20,7 +21,7 @@ describe("creditsToHold", () => {
     expect(await creditsToHold({ media: OURS, llm: null }, async () => 3)).toBe(3);
   });
 
-  it("holds nothing on the payer's key, whoever's keys its prompt rewrite runs on", async () => {
+  it("holds nothing on the payer's key, whatever key its language-model step goes out on", async () => {
     expect(await creditsToHold({ media: ACCOUNT, llm: null }, async () => 3)).toBeNull();
     expect(await creditsToHold({ media: ACCOUNT, llm: OURS }, async () => 3)).toBeNull();
   });

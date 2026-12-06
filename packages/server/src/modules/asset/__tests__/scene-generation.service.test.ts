@@ -24,7 +24,9 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The refusal sentences are domain's, and real: what this suite reads is the sentence the user gets.
+  ...(await import("../../../../../domain/src/model-catalog/run-refusals.js")),
   estimateTaskCredits: vi.fn(),
   planSceneGeneration,
   resolveProjectImageInputs,

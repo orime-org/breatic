@@ -22,6 +22,10 @@ const nodeTaskConfigSchema = z.object({
   cost_wait_attempts: z.number().int().positive().default(6),
   /** How long before a task's deadline its final check of the remote work runs (inner#2072). */
   final_check_lead_ms: z.number().int().positive().default(300_000),
+  /** How often the worker looks for proposal card run steps whose upstream steps have all ended (inner#2193). */
+  run_step_sweep_ms: z.number().int().positive().default(60_000),
+  /** How many such steps one round of that sweep releases at most. */
+  run_step_sweep_batch_size: z.number().int().positive().default(200),
 });
 
 /** Validated node task configuration. */

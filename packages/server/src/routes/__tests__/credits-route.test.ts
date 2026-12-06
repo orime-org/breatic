@@ -95,7 +95,7 @@ beforeEach(() => {
  * The lines the route itself wrote about a refusal.
  * @returns The fields of each, in the order they were written.
  */
-function refusalLines(): Record<string, unknown>[] {
+function reportRefusal(): Record<string, unknown>[] {
   return warn.mock.calls
     .filter((call) => call[1] === "credit_designation_refused")
     .map((call) => call[0] as Record<string, unknown>);
@@ -112,7 +112,7 @@ describe("what the designation endpoint records when it refuses", () => {
     expect(res.status).toBe(403);
     // Picked out by name: the error handler writes its own line for the same
     // refusal, and this suite is about the one the route writes.
-    const lines = refusalLines();
+    const lines = reportRefusal();
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
       userId: "user-1",
@@ -134,7 +134,7 @@ describe("what the designation endpoint records when it refuses", () => {
     const res = await designate(null);
 
     expect(res.status).toBe(403);
-    expect(refusalLines()).toEqual([
+    expect(reportRefusal()).toEqual([
       expect.objectContaining({
         userId: "user-1",
         lotId: LOT_ID,
@@ -152,6 +152,6 @@ describe("what the designation endpoint records when it refuses", () => {
     const res = await designate(STUDIO_ID);
 
     expect(res.status).toBe(200);
-    expect(refusalLines()).toEqual([]);
+    expect(reportRefusal()).toEqual([]);
   });
 });
