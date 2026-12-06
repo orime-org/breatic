@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Send, UserPlus } from 'lucide-react';
+import { Mail, Send, UserPlus } from 'lucide-react';
 import * as React from 'react';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@web/lib/toast';
@@ -35,6 +35,7 @@ import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
 import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
+import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
 import {
   buildInviteCandidates,
   emailsToSend,
@@ -432,6 +433,22 @@ function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateP
 const ROLE_NAME_KEY = { owner: 'role.owner', editor: 'role.editor', viewer: 'role.viewer' } as const;
 
 /**
+ * The avatar of an address with no account behind it: an envelope in the
+ * colours of a Studio member's initial, so the column tells people from addresses.
+ * @returns The envelope avatar.
+ */
+function AddressAvatar(): React.JSX.Element {
+  return (
+    <span
+      className='flex size-[var(--avatar-sm)] shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'
+      data-testid='share-address-avatar'
+    >
+      <Mail className='size-3.5' />
+    </span>
+  );
+}
+
+/**
  * Keep focus where it is when a row is pressed.
  * @param event - The row's mouse down.
  */
@@ -503,10 +520,15 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
           aria-hidden
           className={open ? 'pointer-events-none' : 'pointer-events-none invisible'}
         />
-        <StudioAvatar name={name ?? email} type='personal' avatarUrl={avatarUrl} size='sm' />
-        <div className='min-w-0 max-w-56 flex-1'>
+        {external ? <AddressAvatar /> : <StudioAvatar name={name ?? email} type='personal' avatarUrl={avatarUrl} size='sm' />}
+        {/* An outside address fills the row without widening the popover; a member's text stops at 224px. */}
+        <div className={external ? 'w-0 min-w-0 flex-1' : 'min-w-0 max-w-56 flex-1'}>
           {external ? (
-            <div className='truncate text-sm'>{t('share.inviteEmailRow', { email })}</div>
+            <div className='truncate text-sm'>
+              {renderSlottedText(t('share.inviteEmailRow', { email: slotMarker('email') }), {
+                email: <span className='font-semibold'>{email}</span>,
+              })}
+            </div>
           ) : (
             <>
               <div className='truncate text-sm font-semibold'>{name}</div>
@@ -556,7 +578,9 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
   }, [onRevoke, invitation.invitationId]);
   return (
     <li className='flex items-center gap-2 px-2 py-2' data-testid={`share-invitation-${invitation.invitationId}`}>
-      <StudioAvatar name={name} type='personal' avatarUrl={invitation.avatarUrl} size='sm' />
+      {invitation.awaitingSignup
+        ? <AddressAvatar />
+        : <StudioAvatar name={name} type='personal' avatarUrl={invitation.avatarUrl} size='sm' />}
       <Tooltip>
         <TooltipTrigger asChild>
           <div

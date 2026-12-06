@@ -333,6 +333,29 @@ describe('ShareDialog — Studio member list', () => {
     expect(within(open).getByText('zhou@studio.test').className).toContain('group-hover/row:text-row-foreground-muted');
   });
 
+  it('shows an address with no account behind it as an envelope, with the typed address in bold', async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([pending(null, 'later@outside.test', 'later@outside.test')]);
+    setup();
+    expect(within(await screen.findByTestId('share-candidate-u-zhou')).queryByTestId('share-address-avatar')).toBeNull();
+    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    const outside = row('email:guest@outside.test');
+    expect(within(outside).getByTestId('share-address-avatar')).toBeInTheDocument();
+    expect(within(outside).getByText('guest@outside.test')).toHaveClass('font-semibold');
+    const invitation = await screen.findByTestId('share-invitation-inv-later@outside.test');
+    expect(within(invitation).getByTestId('share-address-avatar')).toBeInTheDocument();
+  });
+
+  it('gives the outside address row the whole row width', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    const text = within(row('email:guest@outside.test')).getByText('guest@outside.test').closest('.flex-1');
+    expect(text?.className).toContain('w-0');
+    expect(text?.className).not.toContain('max-w-56');
+  });
+
   it('writes a sign-up badge as one piece of text, so the spaces around the dot stay', async () => {
     vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([pending(null, 'later@outside.test', 'later@outside.test')]);
     setup();
