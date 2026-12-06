@@ -326,6 +326,14 @@ describe('ShareDialog — Studio member list', () => {
     expect(screen.queryByTestId('share-candidates-no-match')).toBeNull();
   });
 
+  it('writes a sign-up badge as one piece of text, so the spaces around the dot stay', async () => {
+    vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([pending(null, 'later@outside.test', 'later@outside.test')]);
+    setup();
+    const invitation = await screen.findByTestId('share-invitation-inv-later@outside.test');
+    const badge = within(invitation).getByText(/·/);
+    expect(badge.childNodes).toHaveLength(1);
+  });
+
   it('scrolls the member list with the rest of the popover, not on its own', async () => {
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
