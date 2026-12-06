@@ -5,6 +5,8 @@ import * as React from 'react';
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AudioNode } from '@web/spaces/canvas/nodes/AudioNode';
+import { VideoNode } from '@web/spaces/canvas/nodes/VideoNode';
+import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
 import { canvasSessions } from '@web/stores/canvas-session';
 
@@ -25,5 +27,16 @@ describe('a media node whose annotations open', () => {
     act(() => canvasSessions.of('').getState().setMediaAnnotationNode('a1'));
     expect(firstPause).toHaveBeenCalledOnce();
     expect(secondPause).not.toHaveBeenCalled();
+  });
+
+  it('pauses a video node through its own player', () => {
+    const view = renderWithTooltips(
+      <NodeIdContext.Provider value='v1'><VideoNode data={{ handling: false, content: 'https://assets.example.test/v.mp4' }} /></NodeIdContext.Provider>,
+    );
+    const video = view.container.querySelector('video')!;
+    const pause = vi.fn();
+    video.pause = pause;
+    act(() => canvasSessions.of('').getState().setMediaAnnotationNode('v1'));
+    expect(pause).toHaveBeenCalledOnce();
   });
 });
