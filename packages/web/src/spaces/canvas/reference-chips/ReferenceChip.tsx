@@ -36,8 +36,7 @@ const ICONS: Record<Modality, typeof FileText> = {
 /**
  * Compact chip that represents one `@`-style reference attached to a
  * node's prompt context. Driven by the canvas's edge graph + the snapshot
- * payload — NOT a node type. The picker that produces these lives in
- * `ReferencePicker.tsx`.
+ * payload — NOT a node type.
  * @param root0 - Reference chip props.
  * @param root0.modality - Referenced node's modality, selecting the leading icon.
  * @param root0.label - Short display label (truncated text snippet or filename).
