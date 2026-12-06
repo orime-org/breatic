@@ -108,7 +108,7 @@ describe('ShareDialog — Studio member list', () => {
 
     await user.click(row('u-editor'));
     await user.click(row('u-invited'));
-    expect(row('u-editor')).not.toHaveAttribute('aria-selected', 'true');
+    expect(row('u-editor')).not.toHaveAttribute('data-picked');
     expect(screen.getByTestId('share-send-invite')).toBeDisabled();
   });
 
@@ -160,7 +160,7 @@ describe('ShareDialog — Studio member list', () => {
 
     expect(await within(row('u-maya')).findByText('Collaborator limit reached')).toBeInTheDocument();
     expect(useUIStore.getState().shareOpen).toBe(true);
-    expect(row('u-maya')).toHaveAttribute('aria-selected', 'true');
+    expect(row('u-maya')).toHaveAttribute('data-picked', 'true');
     await waitFor(() => expect(row('u-zhou')).toHaveAttribute('data-state', 'invited'));
     expect(screen.getByTestId('share-send-invite')).toHaveTextContent('1');
   });

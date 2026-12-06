@@ -143,8 +143,11 @@ export function invalidateProjectListings(
   );
 }
 
+/** What creating, copying and renaming answer: the project without the studio slug, which only `GET /projects/:id` reads. */
+export type SavedProject = Omit<ProjectDetail, 'studioSlug'>;
+
 /** A project just created or copied; `isFirst` when it is the caller's first (inner#1442 §4.9). */
-export type CreatedProject = ProjectDetail & { isFirst?: boolean };
+export type CreatedProject = SavedProject & { isFirst?: boolean };
 
 export const projectsApi = {
   get(id: string) {
@@ -195,7 +198,7 @@ export const projectsApi = {
     return apiPost<{ ok: true }>(`/projects/${id}/restore`, {});
   },
   rename(id: string, name: string) {
-    return apiPatch<ProjectDetail>(`/projects/${id}`, { name });
+    return apiPatch<SavedProject>(`/projects/${id}`, { name });
   },
   /**
    * Confirm this page entry using its stable client identity.

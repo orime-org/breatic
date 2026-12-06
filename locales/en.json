@@ -4616,8 +4616,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "Invite by email",
-    "invitePlaceholder": "Email address",
+    "inviteSection": "Invite",
+    "invitePlaceholder": "Name or email",
     "inviteButton": "Send invite",
     "inviteSending": "Sending…",
     "inviteSent": "Invite sent.",
@@ -4633,7 +4633,14 @@
     "pendingBadge": "{role} · Awaiting response",
     "revoke": "Revoke",
     "revokeSuccess": "Invitation revoked.",
-    "revokeFailed": "Could not revoke the invitation."
+    "revokeFailed": "Could not revoke the invitation.",
+    "inviteButtonCount": "Send invites ({count})",
+    "inviteEmailRow": "Invite {email}",
+    "alreadyMember": "In Project · {role}",
+    "alreadyInvited": "Invited",
+    "noOtherMembers": "No other members in this Studio",
+    "noMatch": "No matching members",
+    "invitesSent": "{count, plural, one {# invite sent.} other {# invites sent.}}"
   },
   "notifications": {
     "title": "Notifications",

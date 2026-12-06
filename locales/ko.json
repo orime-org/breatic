@@ -4616,8 +4616,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "이메일로 초대",
-    "invitePlaceholder": "이메일 주소",
+    "inviteSection": "초대",
+    "invitePlaceholder": "이름 또는 이메일",
     "inviteButton": "초대 보내기",
     "inviteSending": "보내는 중…",
     "inviteSent": "초대를 보냈습니다.",
@@ -4633,7 +4633,14 @@
     "pendingBadge": "{role} · 응답 대기",
     "revoke": "취소",
     "revokeSuccess": "초대를 취소했습니다.",
-    "revokeFailed": "초대를 취소하지 못했습니다. 다시 시도해 주세요."
+    "revokeFailed": "초대를 취소하지 못했습니다. 다시 시도해 주세요.",
+    "inviteButtonCount": "초대 보내기 ({count})",
+    "inviteEmailRow": "{email} 초대",
+    "alreadyMember": "Project 참여 중 · {role}",
+    "alreadyInvited": "초대됨",
+    "noOtherMembers": "이 Studio에 다른 멤버가 없습니다",
+    "noMatch": "일치하는 멤버가 없습니다",
+    "invitesSent": "초대 {count}건을 보냈습니다."
   },
   "notifications": {
     "title": "알림",

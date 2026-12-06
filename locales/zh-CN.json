@@ -4616,8 +4616,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "通过邮箱邀请",
-    "invitePlaceholder": "邮箱地址",
+    "inviteSection": "邀请",
+    "invitePlaceholder": "输入名字或邮箱",
     "inviteButton": "发送邀请",
     "inviteSending": "发送中…",
     "inviteSent": "邀请已发送。",
@@ -4633,7 +4633,14 @@
     "pendingBadge": "{role} · 待确认",
     "revoke": "撤销",
     "revokeSuccess": "邀请已撤销。",
-    "revokeFailed": "无法撤销邀请，请重试。"
+    "revokeFailed": "无法撤销邀请，请重试。",
+    "inviteButtonCount": "发送邀请（{count}）",
+    "inviteEmailRow": "邀请 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀请",
+    "noOtherMembers": "Studio 里没有其他成员",
+    "noMatch": "没有匹配的成员",
+    "invitesSent": "已发送 {count} 份邀请。"
   },
   "notifications": {
     "title": "通知",

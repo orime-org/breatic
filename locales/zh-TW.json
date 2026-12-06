@@ -4616,8 +4616,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "透過電子郵件邀請",
-    "invitePlaceholder": "電子郵件地址",
+    "inviteSection": "邀請",
+    "invitePlaceholder": "輸入名字或電子郵件",
     "inviteButton": "傳送邀請",
     "inviteSending": "傳送中…",
     "inviteSent": "邀請已傳送。",
@@ -4633,7 +4633,14 @@
     "pendingBadge": "{role} · 待確認",
     "revoke": "撤銷",
     "revokeSuccess": "邀請已撤銷。",
-    "revokeFailed": "無法撤銷邀請，請重試。"
+    "revokeFailed": "無法撤銷邀請，請重試。",
+    "inviteButtonCount": "傳送邀請（{count}）",
+    "inviteEmailRow": "邀請 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀請",
+    "noOtherMembers": "Studio 裡沒有其他成員",
+    "noMatch": "沒有符合的成員",
+    "invitesSent": "已傳送 {count} 份邀請。"
   },
   "notifications": {
     "title": "通知",

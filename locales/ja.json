@@ -4616,8 +4616,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "メールで招待",
-    "invitePlaceholder": "メールアドレス",
+    "inviteSection": "招待",
+    "invitePlaceholder": "名前またはメールアドレス",
     "inviteButton": "招待を送信",
     "inviteSending": "送信中…",
     "inviteSent": "招待を送信しました。",
@@ -4633,7 +4633,14 @@
     "pendingBadge": "{role} · 回答待ち",
     "revoke": "取り消す",
     "revokeSuccess": "招待を取り消しました。",
-    "revokeFailed": "招待を取り消せませんでした。もう一度お試しください。"
+    "revokeFailed": "招待を取り消せませんでした。もう一度お試しください。",
+    "inviteButtonCount": "招待を送信（{count}）",
+    "inviteEmailRow": "{email} を招待",
+    "alreadyMember": "Project に参加中 · {role}",
+    "alreadyInvited": "招待済み",
+    "noOtherMembers": "この Studio にはほかのメンバーがいません",
+    "noMatch": "一致するメンバーがいません",
+    "invitesSent": "{count} 件の招待を送信しました。"
   },
   "notifications": {
     "title": "通知",

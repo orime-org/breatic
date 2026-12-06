@@ -57,7 +57,7 @@ const RECOVERIES = ['authenticated', 'reauth-close', 'query'] as const;
 type Recovery = typeof RECOVERIES[number];
 const project: ProjectDetail = {
   id: PROJECT, name: 'Recovery Project', description: null, thumbnailUrl: null,
-  createdAt: '', updatedAt: '', studioId: '00000000-0000-4000-8000-000000000021',
+  createdAt: '', updatedAt: '', studioId: '00000000-0000-4000-8000-000000000021', studioSlug: 'recovery',
   createdByUserId: ACCOUNT, myRole: 'owner', deletedAt: null, archivedAt: null, canRestore: false, canManageMeta: true, canLeave: false, copying: false,
 };
 
