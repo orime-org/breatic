@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MediaPlayer, type MediaPlaybackState, type MediaPlayerHandle } from '../MediaPlayer';
 import type { VideoPresentationSource, VideoRendererCallbacks, VideoRendererLeaving } from '../../../video-presentation/types';
+import { readElementState } from '../../../video-presentation/create-video-renderer';
 import type * as RendererModule from '../../../video-presentation/create-video-renderer';
 import { PRESENTED, presentedBundle, presentedDisplay } from '@web/test-utils/video-presentation';
 
@@ -74,7 +75,7 @@ function bindAt(session: Session, time: number, playing: boolean): void {
  * @returns The leaving facts.
  */
 function clear(session: Session): VideoRendererLeaving {
-  const leaving = { time: session.element.currentTime, playing: !session.element.paused, volume: session.element.volume, muted: session.element.muted };
+  const leaving = readElementState(session.element);
   session.element.pause();
   session.element.currentTime = 0;
   return leaving;
@@ -111,6 +112,61 @@ describe('the player table: leaving a bound element', () => {
     act(() => next.callbacks.ready(next.element, next.surface));
     expect(next.seeks.at(-1)).toBe(3);
     expect(next.played).toHaveBeenCalled();
+  });
+
+  it('bound x eviction or context loss never pushes the cleared element', () => {
+    render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    const first = driver.sessions[0]!;
+    bindAt(first, 3, true);
+    let from = pushed.length;
+    act(() => first.callbacks.contextLost(clear(first)));
+    expect(pushed.slice(from).map((state) => [state.time, state.playing])).toEqual(expect.not.arrayContaining([[0, false]]));
+    expect(pushed.at(-1)).toMatchObject({ time: 3, playing: true });
+    act(() => first.callbacks.contextRestored());
+    const next = driver.sessions[1]!;
+    bindAt(next, 4, false);
+    from = pushed.length;
+    act(() => next.callbacks.evicted?.(clear(next)));
+    expect(pushed.slice(from).map((state) => state.time)).not.toContain(0);
+    expect(pushed.at(-1)).toMatchObject({ time: 4, playing: false, clock: { element: null } });
+  });
+
+  it('bound x context loss: a command sent as the element goes reaches the next element', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    let armed = false;
+    const seekOnNews = (state: MediaPlaybackState): void => {
+      onPlayback(state);
+      if (!armed) return;
+      armed = false;
+      handle.current!.seek(9);
+    };
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={seekOnNews} />);
+    const first = driver.sessions[0]!;
+    bindAt(first, 3, true);
+    armed = true;
+    act(() => first.callbacks.contextLost(clear(first)));
+    expect(armed).toBe(false);
+    expect(pushed.at(-1)).toMatchObject({ time: 9, playing: true });
+    act(() => first.callbacks.contextRestored());
+    const next = driver.sessions[1]!;
+    act(() => next.callbacks.ready(next.element, next.surface));
+    expect(next.seeks.at(-1)).toBe(9);
+    expect(next.played).toHaveBeenCalled();
+  });
+
+  it('bound x context loss: a command sent before the player renders again reaches the next element', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    const first = driver.sessions[0]!;
+    bindAt(first, 3, true);
+    act(() => {
+      first.callbacks.contextLost(clear(first));
+      handle.current!.seek(9);
+    });
+    act(() => first.callbacks.contextRestored());
+    const next = driver.sessions[1]!;
+    act(() => next.callbacks.ready(next.element, next.surface));
+    expect(next.seeks.at(-1)).toBe(9);
   });
 
   it('bound x version change keeps the place and playing for the new version of the same file', () => {
@@ -326,6 +382,7 @@ describe('the player table: a file change', () => {
     view.rerender(<MediaPlayer modality='video' src={other} videoSource={{ ...alphaSource('c'.repeat(64)), canonicalURL: other }} onPlayback={onPlayback} />);
     const shown = driver.sessions[1]!;
     act(() => shown.callbacks.ready(shown.element, shown.surface));
+    expect(shown.seeks.at(-1) ?? 0).toBe(0);
     view.rerender(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
     fireEvent.pointerEnter(screen.getByTestId('media-player'));
     const back = driver.sessions.at(-1)!;
