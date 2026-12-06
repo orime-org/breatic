@@ -259,11 +259,16 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     }
   }, [store, drawing, t]);
 
-  // The draft belongs to the picture it was started on, and to someone who may write.
+  // The draft belongs to the picture it was started on, and to someone who may write. It goes without asking (DD 7.1),
+  // so a discard question already open goes with it, and a close it held up goes ahead.
   React.useEffect(() => {
     const held = draftRef.current;
-    if (held.status !== 'idle' && (!canWrite || held.media !== content)) write({ type: 'drop' });
-  }, [canWrite, content, write]);
+    if (held.status === 'idle' || (canWrite && held.media === content)) return;
+    write({ type: 'drop' });
+    if (!discardAsked) return;
+    setDiscardAsked(false);
+    if (closeAfterDiscard.current) onClose();
+  }, [canWrite, content, write, discardAsked, onClose]);
 
   /**
    * Where the player is now, read from the element while it plays.

@@ -108,4 +108,26 @@ describe('MediaAnnotationDialog on a node that gets locked', () => {
     fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });
     expect(screen.queryByTestId('media-annotation-draft-mark')).toBeNull();
   });
+  it.each([
+    ['cancelling the words', false, (): void => { fireEvent.keyDown(screen.getByTestId('doc-comment-media-annotation-input'), { key: 'Escape' }); }],
+    ['closing the dialog', true, (): void => { fireEvent.keyDown(document.body, { key: 'Escape' }); }],
+  ])('takes back the discard question asked while %s, and closes the dialog when that was the ask', (_name, closes, ask) => {
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+    const onClose = vi.fn();
+    /**
+     * The dialog over the node, locked or not.
+     * @param locked - Whether the node is locked.
+     * @returns The element.
+     */
+    const dialog = (locked: boolean): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={{ ...node, data: { ...node.data, locked } } as CanvasNodeView} myRole='editor' viewerId='u1' readOnly={false} onClose={onClose} /></TooltipProvider></QueryClientProvider>;
+    const view = render(dialog(false));
+    fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });
+    fireEvent.change(screen.getByTestId('doc-comment-media-annotation-input'), { target: { value: 'too dark' } });
+    ask();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    view.rerender(dialog(true));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClose).toHaveBeenCalledTimes(closes ? 1 : 0);
+  });
 });
