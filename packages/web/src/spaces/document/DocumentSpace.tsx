@@ -170,8 +170,7 @@ export function DocumentSpace({
   // there is an editor and the connection has said whether it may write.
   // A setting card an Agent proposes is written with the Project's default style, as an extract is.
   const styles = useDocumentStyles(projectId);
-  const { styles: styleList, defaultId, words } = styles;
-  const cardStyle = React.useMemo(() => cardStyleFor({ styles: styleList, defaultId, words }, defaultId), [styleList, defaultId, words]);
+  const cardStyle = cardStyleFor(styles, styles.defaultId);
   const landed = useDocumentProposalPickup(spaceId, shown, writeAccess, intercepted || unavailable, name, cardStyle);
   useEndSettingLandingsWhen(spaceId, intercepted || unavailable);
   // Canvas selections inserted into this document land the same way (inner#2226).
