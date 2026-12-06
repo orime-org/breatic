@@ -33,6 +33,18 @@ describe('canvas session store', () => {
     expect(b.getState().pickSession).toEqual({ nodeId: 'node-b', purpose: 'reference' });
   });
 
+  it('starts a Replace pick on a node, which the note tool then takes over (inner#2329)', () => {
+    const store = createCanvasSessionStore();
+
+    store.getState().startAnnotationPlacement();
+    store.getState().startReplaceContentPick('node-a');
+    expect(store.getState().placingAnnotation).toBe(false);
+    expect(store.getState().pickSession).toEqual({ nodeId: 'node-a', purpose: 'replaceContent' });
+
+    store.getState().startAnnotationPlacement();
+    expect(store.getState().pickSession).toBeNull();
+  });
+
   it('lets the note tool and a pick claim the next click one at a time', () => {
     const store = createCanvasSessionStore();
 

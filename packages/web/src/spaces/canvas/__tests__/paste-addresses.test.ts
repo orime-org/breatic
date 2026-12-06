@@ -122,4 +122,40 @@ describe('historyItems', () => {
   it('gives an empty text body no history', () => {
     expect(historyItems([n('t', 'text', { body: { $y: 'xml', children: [{ el: 'paragraph', attrs: {}, children: [] }] } })])).toEqual([]);
   });
+
+  // inner#2329 design 7.5: every done result a copy carries can be restored from its history.
+  it('records each done result of a media copy after its content, and no failed one', () => {
+    const items = historyItems([
+      n('v', 'video', {
+        content: SLOT_VID,
+        coverUrl: SLOT_COVER,
+        results: [
+          { status: 'done', result: { content: VID, coverUrl: COVER, width: 1280, height: 720, duration: 5, mimeType: 'video/mp4', size: 7 } },
+          { status: 'failed', reason: 'Timed out.' },
+          { status: 'done', result: { content: SLOT_VID, coverUrl: SLOT_COVER, width: 640, height: 360, duration: null, mimeType: null, size: null } },
+        ],
+        selectedResult: 2,
+      }),
+    ]);
+    expect(items[0]).toEqual({ node_id: 'v', kind: 'media', content: SLOT_VID, coverUrl: SLOT_COVER });
+    expect(items).toContainEqual({ node_id: 'v', kind: 'media', content: VID, coverUrl: COVER, width: 1280, height: 720, mimeType: 'video/mp4', size: 7, duration: 5 });
+    expect(items).toContainEqual({ node_id: 'v', kind: 'media', content: SLOT_VID, coverUrl: SLOT_COVER, width: 640, height: 360 });
+    expect(items.every((item) => item.node_id === 'v' && item.kind === 'media')).toBe(true);
+    expect(items).toHaveLength(3);
+  });
+});
+
+describe('collectAddresses with result cells (inner#2329 design 7.5)', () => {
+  it('pairs a video result with its cover', () => {
+    const out = collectAddresses([
+      n('v', 'video', {
+        content: SLOT_VID,
+        coverUrl: SLOT_COVER,
+        results: [{ status: 'done', result: { content: VID, coverUrl: COVER, width: 1, height: 1, duration: 1, mimeType: 'video/mp4', size: 1 } }],
+      }),
+    ]);
+    expect(out.pairs).toEqual(expect.arrayContaining([{ url: VID, cover: COVER }, { url: SLOT_VID, cover: SLOT_COVER }]));
+    expect(out.urls).not.toContain(VID);
+    expect(out.urls).not.toContain(COVER);
+  });
 });

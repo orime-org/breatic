@@ -19,7 +19,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { PICK_PURPOSE_UI } from '@web/spaces/canvas/pick-purpose-ui';
+import { PICK_PURPOSE_UI, pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 describe('every pick says what IT is asking for (#1918)', () => {
@@ -83,3 +83,12 @@ describe('every panel a pick belongs to names its trigger', () => {
   });
 });
 
+
+describe('the Replace pick (inner#2329)', () => {
+  it('asks for a node of the same kind and has no panel tool to return focus to', () => {
+    expect(pickSessionUi({ nodeId: 'a', purpose: 'replaceContent' }, undefined)).toEqual({
+      banner: 'canvas.replaceContent.pickBanner',
+      triggers: [],
+    });
+  });
+});
