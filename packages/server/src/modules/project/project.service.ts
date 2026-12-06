@@ -240,10 +240,6 @@ async function studioProjectRoom(studioId: string, tx: DbTx): Promise<ProjectRoo
  * role can do. An earlier version of this comment justified it with "a studio's
  * credits are shared, so a guest must not spend them", which was never the
  * reason and is not one now (user 2026-08-13).
- *
- * Today only personal studios exist (single admin), so only `admin` is
- * exercised against real data; the `maintainer` branch activates with team
- * studios.
  * @param userId - Authenticated user UUID
  * @param studioId - The studio the project would be created in
  * @throws {ForbiddenError} if the caller is not an admin/maintainer of the studio
