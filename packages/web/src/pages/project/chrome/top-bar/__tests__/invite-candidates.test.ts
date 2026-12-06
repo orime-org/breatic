@@ -96,6 +96,16 @@ describe('buildInviteCandidates', () => {
     expect(rows.map((r) => r.key)).toEqual(['email:guest@outside.test', 'u-zhou']);
   });
 
+  it('tells rows that match the box from picked rows kept in spite of it', () => {
+    const rows = build('guest@outside.test', ['guest@outside.test', 'maya@studio.test', 'earlier@outside.test']);
+    expect(rows.map((r) => [r.key, r.matchesQuery])).toEqual([
+      ['email:guest@outside.test', true],
+      ['email:earlier@outside.test', false],
+      ['u-maya', false],
+    ]);
+    expect(build('').every((r) => r.matchesQuery)).toBe(true);
+  });
+
   it('shows no outside row for an incomplete address', () => {
     expect(build('guest@')).toEqual([]);
   });

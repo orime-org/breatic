@@ -316,6 +316,16 @@ describe('ShareDialog — Studio member list', () => {
     expect(useUIStore.getState().shareOpen).toBe(false);
   });
 
+  it('does not say nothing matched once the typed address is ticked', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    await user.click(row('email:guest@outside.test'));
+    expect(row('email:guest@outside.test')).toHaveAttribute('data-picked', 'true');
+    expect(screen.queryByTestId('share-candidates-no-match')).toBeNull();
+  });
+
   it('scrolls the member list with the rest of the popover, not on its own', async () => {
     setup();
     await screen.findByTestId('share-candidate-u-zhou');

@@ -27,6 +27,8 @@ export interface InviteCandidate {
   avatarUrl: string | null;
   /** True for an address typed for someone outside the Studio. */
   external: boolean;
+  /** False for a picked row listed only because it is picked: nothing in the box matches it. */
+  matchesQuery: boolean;
   state: InviteCandidateState;
 }
 
@@ -54,6 +56,7 @@ export function buildInviteCandidates(input: InviteCandidateInput): InviteCandid
   const roleByEmail = new Map(input.projectMembers.map((m) => [normalizeEmail(m.email), m.role]));
   const invitedUsers = new Set(input.pending.flatMap((p) => (p.invitedUserId ? [p.invitedUserId] : [])));
   const invitedEmails = new Set(input.pending.map((p) => normalizeEmail(p.email)));
+  const query = normalizeEmail(input.query);
 
   /**
    * The state of one candidate, matched by account and by address.
@@ -73,20 +76,19 @@ export function buildInviteCandidates(input: InviteCandidateInput): InviteCandid
    * @returns The outside row.
    */
   const outside = (email: string): InviteCandidate => ({
-    key: `email:${email}`, email, name: null, avatarUrl: null, external: true, state: stateOf(null, email),
+    key: `email:${email}`, email, name: null, avatarUrl: null, external: true, matchesQuery: email.includes(query),
+    state: stateOf(null, email),
   });
 
   const studioEmails = new Set(input.studioMembers.map((m) => normalizeEmail(m.email)));
-  const query = normalizeEmail(input.query);
   const rows = input.picked.filter((email) => !studioEmails.has(email)).map(outside);
   if (looksLikeEmail(query) && !studioEmails.has(query) && !input.picked.includes(query)) rows.push(outside(query));
   for (const member of input.studioMembers) {
     const email = normalizeEmail(member.email);
-    const matches = query === '' || input.picked.includes(email)
-      || member.name.toLowerCase().includes(query) || email.includes(query);
-    if (!matches) continue;
+    const matchesQuery = member.name.toLowerCase().includes(query) || email.includes(query);
+    if (!matchesQuery && !input.picked.includes(email)) continue;
     rows.push({
-      key: member.userId, email, name: member.name, avatarUrl: member.avatarUrl, external: false,
+      key: member.userId, email, name: member.name, avatarUrl: member.avatarUrl, external: false, matchesQuery,
       state: stateOf(member.userId, email),
     });
   }

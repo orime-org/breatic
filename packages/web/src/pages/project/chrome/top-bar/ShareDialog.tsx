@@ -356,8 +356,7 @@ interface StudioMemberListProps {
 function StudioMemberList(props: StudioMemberListProps): React.JSX.Element {
   const t = useTranslation();
   const { status, candidates, onToggle, picked, rowErrors, disabled } = props;
-  // Picked people stay listed whatever is typed, so "no match" means no row besides them.
-  const noMatch = props.searching && candidates.every((c) => picked.includes(c.email));
+  const noMatch = props.searching && !candidates.some((c) => c.matchesQuery);
   return (
     <>
       <ReadState status={status} error={props.error} retrying={props.retrying} onRetry={props.onRetry} retryTestId='share-candidates-retry' />
