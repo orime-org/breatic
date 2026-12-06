@@ -94,6 +94,7 @@ describe.each(["ad-film", "ecommerce-promo", "film", "short-drama"])("the flow %
   it("settles the look in the same step as the words its first stage writes", () => {
     const stages = byName.get(name)?.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
     expect(stages.split("\n2. ")[0]).toMatch(/In the same step .+, so the user confirms .+ and picks .+ together\./);
+    expect(stages.split("\n2. ")[0]).toMatch(/Checkpoint: both are put to the user, who confirms .+ and picks .+\.$/m);
   });
 });
 
