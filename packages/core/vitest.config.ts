@@ -27,7 +27,7 @@ export default defineConfig({
     // stands in for the application entry, loading .env (best-effort)
     // and running initCore(process.env) before any test imports
     // library code that reads env.* through the runtime Proxy.
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["../../scripts/vitest-fast-check.mjs", "./vitest.setup.ts"],
   },
   resolve: {
     alias: {

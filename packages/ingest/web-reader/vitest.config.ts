@@ -13,6 +13,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   root: __dirname,
   test: {
+    setupFiles: ["../../../scripts/vitest-fast-check.mjs"],
     name: "web-reader",
     include: ["src/**/__tests__/**/*.test.ts"],
     // On CI this runs beside the other packages' suites, where a case that

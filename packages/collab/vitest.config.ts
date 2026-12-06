@@ -14,7 +14,7 @@ export default defineConfig({
     pool: "forks",
     maxWorkers: 1,
     isolate: true,
-    setupFiles: ["@breatic/integration-tests/loopback-listen"],
+    setupFiles: ["../../scripts/vitest-fast-check.mjs", "@breatic/integration-tests/loopback-listen"],
     testTimeout: 15_000,
     // Integration suites are excluded here and run via
     // vitest.integration.config.ts. They hold a real server open for real
