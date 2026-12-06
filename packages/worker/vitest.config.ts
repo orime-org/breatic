@@ -22,6 +22,7 @@ import { resolve } from "node:path";
 //    being bypassed by a native Node ESM import of the built package.
 export default defineConfig({
   test: {
+    setupFiles: ["../../scripts/vitest-fast-check.mjs"],
     testTimeout: 15_000,
     server: {
       deps: {

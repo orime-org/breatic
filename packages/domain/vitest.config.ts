@@ -21,7 +21,7 @@ export default defineConfig({
     maxWorkers: 1,
     isolate: true,
     testTimeout: 15_000,
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["../../scripts/vitest-fast-check.mjs", "./vitest.setup.ts"],
   },
   resolve: {
     alias: {
