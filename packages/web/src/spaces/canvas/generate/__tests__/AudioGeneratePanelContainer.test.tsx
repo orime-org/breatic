@@ -47,6 +47,8 @@ import { toast } from 'sonner';
 import { t } from '@breatic/shared';
 
 import { AudioGeneratePanelContainer } from '@web/spaces/canvas/generate/AudioGeneratePanelContainer';
+import { firstVoiceKey } from '@web/spaces/canvas/generate/first-voice-query';
+import { taskRequestForNode } from '@web/spaces/canvas/generate/node-task-request';
 import {
   addEdge,
   addNode,
@@ -1550,6 +1552,117 @@ describe('AudioGeneratePanelContainer — a text setting a model needs written (
       t('canvas.generatePanel.refuseExecuteParamEmpty', { name: t('canvas.generatePanel.param.voice_description') }),
     );
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('AudioGeneratePanelContainer — the request a Run builds for the node', () => {
+  const GEMINI: ModelEntry = {
+    ...ELEVEN,
+    name: 'gemini-3.8-flash-text-to-speech',
+    display_name: 'Gemini 3.1 Flash TTS',
+    params: {
+      speakers: {
+        description: '',
+        default: null,
+        type: 'items',
+        min_items: 2,
+        max_items: 2,
+        replaces: 'voice_id',
+        fields: { speaker: { type: 'text' }, voice: { values: ['Kore', 'Puck'] } },
+      },
+      voice_id: { description: '', default: 'Kore', remote_source: 'voices' },
+    },
+  } as ModelEntry;
+
+  /**
+   * Presses the panel's generate button and reads what it sent.
+   * @param data - The target's data.
+   * @param client - The query client the panel reads its first voice through.
+   * @param board - Extra board nodes and edges.
+   * @param ready - Waits for what the press needs besides an enabled button.
+   * @returns The request the panel sent.
+   */
+  async function panelSends(
+    data: Record<string, unknown>,
+    client: QueryClient,
+    board: BoardExtras = {},
+    ready: () => Promise<void> = async () => undefined,
+  ): Promise<unknown> {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+    render(panelTree(data, client, returnsTrue, board));
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'audio');
+    });
+    const execute = await screen.findByTestId('generate-audio-execute');
+    await waitFor(() => expect(execute).not.toBeDisabled());
+    await ready();
+    fireEvent.click(execute);
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    return create.mock.calls[0]?.[0];
+  }
+
+  it('is the request the panel sends, a text chip saying its node\'s words and the list\'s first voice standing in', async () => {
+    const models = catalog();
+    vi.spyOn(modelsApi, 'list').mockResolvedValue(models);
+    const data = { mode: 'tts', model: 'elevenlabs-v3' };
+    seedAudioNode(data);
+    const board = textSource('lines', 'Good evening, everyone.');
+    const fragment = getPromptFragment('p', 's', 'target', 'tts');
+    if (!fragment) throw new Error('the node has no tts prompt');
+    const paragraph = new Y.XmlElement('paragraph');
+    const chip = new Y.XmlElement('referenceMention');
+    chip.setAttribute('sourceNodeId', 'lines');
+    chip.setAttribute('kind', 'text');
+    paragraph.insert(0, [new Y.XmlText('Say: '), chip]);
+    fragment.insert(0, [paragraph]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const sent = await panelSends(data, client, board, async () => {
+      await waitFor(() => expect(client.getQueryData(firstVoiceKey('elevenlabs-v3'))).toBeDefined());
+    });
+    const built = taskRequestForNode({
+      projectId: 'p',
+      spaceId: 's',
+      nodeId: 'target',
+      catalog: models,
+      firstVoiceOf: (model) => client.getQueryData(firstVoiceKey(model)),
+    });
+    expect(built.params.prompt).toContain('Good evening, everyone.');
+    expect(built.params.voice_id).toBe('Alice');
+    expect(built).toEqual(sent);
+  });
+
+  it('is the request the panel sends for a dialogue written line by line', async () => {
+    const models = { ...catalog(), tts: [GEMINI, ...catalog().tts] };
+    vi.spyOn(modelsApi, 'list').mockResolvedValue(models);
+    const pair = [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }];
+    const data = { mode: 'tts', model: GEMINI.name, paramsByModel: { [GEMINI.name]: { speakers: pair, _stand_in_on: true } } };
+    seedAudioNode(data);
+    const fragment = getPromptFragment('p', 's', 'target', 'tts');
+    if (!fragment) throw new Error('the node has no tts prompt');
+    fragment.insert(
+      0,
+      ([[1, 'Hi.'], [2, 'Hello.']] as const).map(([speaker, text]) => {
+        const paragraph = new Y.XmlElement('paragraph');
+        paragraph.setAttribute('speaker', speaker as unknown as string);
+        paragraph.insert(0, [new Y.XmlText(text)]);
+        return paragraph;
+      }),
+    );
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    expect(built.params.prompt).toBe('Ava: Hi.\nLeo: Hello.');
+    expect(built).toEqual(await panelSends(data, new QueryClient()));
+  });
+
+  it('is the request the panel sends for a song, its lyrics one line per line', async () => {
+    const models = catalog();
+    vi.spyOn(modelsApi, 'list').mockResolvedValue(models);
+    const data = { mode: 't2m', model: 'minimax-music-3.0' };
+    seedAudioNode(data);
+    typePrompt('warm indie folk, 90 BPM');
+    typeLyrics('[Verse]', 'morning light');
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    expect(built.params.lyrics).toBe('[Verse]\nmorning light');
+    expect(built).toEqual(await panelSends(data, new QueryClient()));
   });
 });
 

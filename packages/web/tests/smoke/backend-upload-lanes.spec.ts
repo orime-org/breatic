@@ -143,7 +143,7 @@ test('a generated image lands on the node under our own url, not the provider’
         credentials: 'include',
         body: JSON.stringify({
           task_type: 'image',
-          model: 'gpt-image-2.5-sunburst-text-to-image',
+          model: 'gpt-image-2.6-sunburst-text-to-image',
           params: {
             prompt: 'a single small red square on white',
             quality: 'low',

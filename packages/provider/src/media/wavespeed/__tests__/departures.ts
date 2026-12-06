@@ -5,11 +5,14 @@ import { isPresent } from "../../../pricing/estimate.js";
 
 /** Where the WaveSpeed bindings depart from what the code before provider sent, for the fixture tests that compare the two. */
 
-/** Models WaveSpeed no longer serves (absent from `/api/v3/models`, rechecked on 2026-11-02): they carry no WaveSpeed binding. */
-export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image"]);
+/**
+ * Models WaveSpeed does not serve (absent from `/api/v3/models`, rechecked on 2026-11-02; Seed Audio 1.5's stem
+ * separation and Seed TTS 3.0 were never there, inner#2082): they carry no WaveSpeed binding.
+ */
+export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0"]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -25,8 +28,6 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-image-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-reference-to-video": { rename: { enable_audio: "generate_audio" } },
-  // WaveSpeed's background now defaults to opaque; the binding keeps OpenAI's default auto.
-  "gpt-image-2.5-sunburst-text-to-image": { add: { background: "auto" } },
   "elevenlabs-v3": { omit: ["similarity"] },
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.
@@ -62,6 +63,23 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   // Seedance 2.5 Flash, added after the freeze (inner#2037); its bodies are checked in `seedance-2.5-flash.test.ts`.
   "seedance-2.5-flash-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.5-flash-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
+  // GPT Image 2.6, added after the freeze (inner#2082); its bodies are checked in `gpt-image-2.6.test.ts`.
+  "gpt-image-2.6-sunburst-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
+  // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082); their bodies are checked in `kling-v4.0-flash.test.ts`
+  // and `magi-2.test.ts`.
+  "kling-v4.0-flash-text-to-video": ["aspect_ratio", "duration"],
+  "kling-v4.0-flash-image-to-video": ["aspect_ratio", "duration", "image"],
+  "kling-v4.0-flash-reference-to-video": ["aspect_ratio", "duration", "keep_original_sound", "images", "videos"],
+  "magi-2-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
+  "magi-2-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
+  "magi-2-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
+  // Seed Audio 1.5, added after the freeze (inner#2082); its bodies are checked in `seed-audio-1.5.test.ts`.
+  "seed-audio-1.5": ["duration", "speed"],
+  "seed-audio-1.5-video-to-audio": ["video", "audios"],
+  "seed-audio-1.5-video-dubbing": ["video", "language", "glossaries"],
   // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
   "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
@@ -103,8 +121,6 @@ const TEN_PERCENT_OFF = 0.9;
 export const REPRICED: Readonly<Record<string, (run: Run) => number>> = {
   // https://wavespeed.ai/models/x-ai/grok-imagine-image-v2.0/text-to-image: medium quality, "1k ... $0.06", "2k ... $0.08".
   "grok-imagine-image-v2.0-text-to-image": (r) => (r.params.resolution === "1k" ? 0.06 : 0.08),
-  // https://wavespeed.ai/models/recraft-ai/recraft-v4.1-pro/text-to-vector: "Each generated vector image costs $0.36".
-  "recraft-v4.1-pro-text-to-vector": () => 0.36,
   // https://wavespeed.ai/models/mirelo-ai/sfx-1.6/text-to-audio: "$0.02 per generated second per sample".
   "sfx-1.6-text-to-audio": (r) => 0.02 * Number(r.params.duration) * Number(r.params.num_samples),
   // https://wavespeed.ai/models/google/nano-banana-2/edit: 0.5k $0.045, 1k $0.07, 2k $0.105, 4k $0.14, at 10% off.

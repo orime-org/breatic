@@ -30,6 +30,7 @@ import { answerRuns } from '../helpers/fake-run';
 import { openSmokeProject } from '../helpers/project';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
+import { placeProposal } from '../helpers/proposal';
 
 test.use({ viewport: { width: 1440, height: 1080 } });
 
@@ -320,7 +321,7 @@ test('a proposal whose style the agent wrote as plain words lands with its thumb
   await composer.press('Enter');
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   await expect.poll(async () => (await idsByName()).Still ?? (await idsByName()).result, { timeout: 20_000 }).toBeTruthy();
   const ids = await idsByName();

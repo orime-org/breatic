@@ -8,20 +8,41 @@ import type * as DomainModule from "@breatic/domain";
 import type * as CreditPrecheck from "@server/modules/credit/credit-precheck.service.js";
 
 const open = vi.fn(async () => ({ id: "node-row", counts: { running: 1, done: 0, failed: 0, expired: 0 } }));
-const settle = vi.fn(async () => ({ counts: { running: 0, done: 0, failed: 1, expired: 0 } }));
+const settle = vi.fn(async (_opts: { taskId: string; outcome: string; errorMessage: string }) => ({ counts: { running: 0, done: 0, failed: 1, expired: 0 } }));
 const setJobId = vi.fn(async () => undefined);
-const markFailed = vi.fn(async () => undefined);
-const releaseHold = vi.fn(async () => undefined);
+const markFailed = vi.fn(async (_taskId: string, _reason: string) => undefined);
+const releaseHold = vi.fn(async (_taskId: string) => undefined);
 const reserve = vi.fn(async (_project: string, _user: string, _task: string, _credits: number) => undefined);
 
+// The rows' opening and settling are domain's (generation-rows.test.ts there); these doubles write through the
+// fixtures above, so this suite sees which of them a rowed run's failure path reaches.
 vi.mock("@breatic/domain", async (importOriginal) => {
   const actual = await importOriginal<typeof DomainModule>();
   return {
     ...actual,
-    nodeTaskService: { ...actual.nodeTaskService, open, settle },
     taskService: { ...actual.taskService, setJobId, markFailed },
     creditHoldService: { ...actual.creditHoldService, releaseHold },
-    runningSlotService: { ...actual.runningSlotService, withPendingTask: async <T>(_taskId: string, callback: () => Promise<T>): Promise<T | null> => callback() },
+    openGenerationRows: async (opts: { nodeIds: string[] }) => {
+      const rows = [];
+      for (const nodeId of opts.nodeIds) {
+        try {
+          rows.push({ nodeId, rowId: (await open()).id });
+        } catch (err) {
+          throw new actual.RowOpenFailed(nodeId, err);
+        }
+      }
+      return { rows, publishFailures: [] };
+    },
+    failOpenedRows: async (_projectId: string, _spaceId: string, rows: Array<{ rowId: string }>, reason: string) => {
+      for (const row of rows) await settle({ taskId: row.rowId, outcome: "failed", errorMessage: reason });
+      return [];
+    },
+    settleUnqueuedRun: async (taskId: string, reason: string, settleRows: () => Promise<unknown>) => {
+      await releaseHold(taskId);
+      await markFailed(taskId, reason);
+      await settleRows();
+      return [];
+    },
   };
 });
 vi.mock("@server/modules/credit/credit-precheck.service.js", async (importOriginal) => ({

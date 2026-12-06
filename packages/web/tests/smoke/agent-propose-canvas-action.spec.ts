@@ -27,6 +27,7 @@ import { expectNodesInView, expectPanelInView } from '../helpers/canvas-chrome';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import { projectIdOf } from '../helpers/tab-restore';
+import { placeProposal } from '../helpers/proposal';
 
 let page: Page;
 let spaceId = '';
@@ -131,14 +132,16 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
     promptReady.some((line) => cardText.includes(line)),
     `the card says where the prompt is found. Read: "${cardText}"`,
   ).toBe(true);
-  // Credits and run time belong to the generation panel, not the card.
+  // The card says what Run costs beside its buttons with the credits star every run button's cost carries
+  // (inner#2193); run time belongs to the generation panel.
+  await expect(card.getByTestId('proposal-total').locator('svg.lucide-star')).toBeVisible();
   expect(
-    await card.locator('svg.lucide-star, svg.lucide-clock').count(),
-    `the card shows no credits and no run time. Read: "${cardText}"`,
+    await card.locator('svg.lucide-clock').count(),
+    `the card shows no run time. Read: "${cardText}"`,
   ).toBe(0);
 
   const before = await visibleSpace(page).locator('.react-flow__node').count();
-  // The button fills the card at the narrowest column and stops at 270px
+  // The button row fills the card at the narrowest column and stops at 270px
   // once the column is wider, centred in the card (inner#1372). Measured at
   // the widest column, where the card is wider than the cap.
   const column = page.getByTestId('agent-column');
@@ -150,7 +153,7 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   await page.mouse.move(edgeX + 400, midY, { steps: 8 });
   await page.mouse.up();
   const geometry = await card.evaluate((el) => {
-    const button = el.querySelector('[data-testid="proposal-use"]') as HTMLElement;
+    const button = el.querySelector('[data-testid="proposal-actions"]') as HTMLElement;
     const style = getComputedStyle(el);
     const box = el.getBoundingClientRect();
     const inner = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
@@ -168,9 +171,9 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   await page.mouse.move(edgeX - 400, midY, { steps: 8 });
   await page.mouse.up();
   // Back at the narrowest column the card, beside the Agent rail
-  // (inner#2250), is narrower than the cap, so the button fills it.
+  // (inner#2250), is narrower than the cap, so the button row fills it.
   const narrow = await card.evaluate((el) => {
-    const button = el.querySelector('[data-testid="proposal-use"]') as HTMLElement;
+    const button = el.querySelector('[data-testid="proposal-actions"]') as HTMLElement;
     const style = getComputedStyle(el);
     const inner = el.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
       - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
@@ -179,7 +182,7 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   expect(await column.boundingBox().then((b) => b?.width)).toBeCloseTo(320, 0);
   expect(narrow.inner).toBeLessThan(270);
   expect(narrow.width).toBeCloseTo(narrow.inner, 0);
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   // Two nodes, the group the canvas puts two or more of them into, and the
   // wire between them. Counted rather than matched by id: the ids are minted
@@ -264,7 +267,7 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
 
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   // The node that generates is selected with its panel open.
   await expect(page.getByTestId('generate-storyboard-shots')).toBeVisible({ timeout: 20_000 });
@@ -349,7 +352,7 @@ test('starts a storyboard from its template, and reminds the user of what is the
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
   const toFill = await tweaksProposed(page);
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
   // A proposal lands no square brackets, so the reminder speaks of braces
   // alone, and only when one is left to fill (inner#1315).
   const reminder = page.getByText('Replace the text in braces.', { exact: false });
@@ -495,7 +498,7 @@ test('places a template proposal with its guide text node pointing at the anchor
   await expect(card).toBeVisible({ timeout: 20_000 });
   // The guide is drawn on the card as words already written.
   await expect(card.getByTestId('proposal-words')).toContainText('Split the result into a grid');
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   const guide = visibleSpace(page).locator('.react-flow__node').filter({ hasText: 'Pick the panel you like' });
   await expect(guide).toHaveCount(1, { timeout: 20_000 });

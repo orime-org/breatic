@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { logLines } from "@worker/services/log-lines.js";
 import { logger, type getStreamRedis } from "@breatic/core";
 import { miniToolAnalysisService, settleTaskForNode } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
@@ -28,10 +29,11 @@ export async function finishMiniToolAnalysisAndNotify(
     const error = record.error;
     const message = typeof error?.message === "string" ? error.message : typeof error?.code === "string" ? error.code : "analysis_failed";
     const outcome = record.status === "completed" ? "done" : error?.code === "expired" ? "expired" : "failed";
-    await settleTaskForNode(streamRedis, canvasSpaceDocName(context.projectId, context.spaceId), {
+    const settled = await settleTaskForNode(streamRedis, canvasSpaceDocName(context.projectId, context.spaceId), {
       taskId: context.taskId, nodeId: context.hostNodeId, outcome,
       ...(outcome !== "done" ? { errorMessage: message } : {}),
     });
+    logLines(settled?.releaseFailures ?? [], { taskId: context.taskId, nodeId: context.hostNodeId });
   } catch (err) {
     logger.error({ err, ctx }, "mini_tool_analysis_completion_failed");
     throw err;

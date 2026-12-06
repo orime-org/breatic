@@ -66,6 +66,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real job name the worker routes run steps by.
+  RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   taskService: {
     getByIdInternal: h.getByIdInternal,
@@ -373,7 +375,7 @@ describe("a reading billed after waiting on its cost", () => {
       recordLookedUpCall: () => void rows.push(String(options.keyId)),
       settle: async () => 0,
     }));
-    const recordAs = { feature: "canvas_generation", model: "gpt-image-2.5", keyId: "row-media", llmKeyId: "row-llm" };
+    const recordAs = { feature: "canvas_generation", model: "gpt-image-2.6", keyId: "row-media", llmKeyId: "row-llm" };
     const lookup = { upstream: "openrouter", generationId: "gen-1", payer: "account", part: "media" };
     h.getByIdInternal.mockResolvedValue(waitingRow({}, [{ lookup, recordAs }]));
     h.lookup.mockResolvedValue({ state: "known", usd: 0.04, source: "billing" });

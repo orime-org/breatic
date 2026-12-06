@@ -1,0 +1,3559 @@
+{
+  "model": "seed-audio-1.5",
+  "upstream": "openrouter",
+  "model_id": "bytedance-seed/seed-audio-1-5",
+  "runs": [
+    {
+      "params": {
+        "voice_id": "auto",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Stokie",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Stokie",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Dacey",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Dacey",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Tim",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Tim",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Blair",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Blair",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Kevin",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Kevin",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jamie",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jamie",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hayley",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hayley",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Skye",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Skye",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Adrian",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Adrian",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Alex",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Alex",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Dylan",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Dylan",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ronald",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ronald",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Julian",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Julian",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Knightley",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Knightley",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hank",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hank",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Josh",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Josh",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Simba",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Simba",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Marcus",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Marcus",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Michael_Kevin",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Michael_Kevin",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Valentino",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Valentino",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Josiah",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Josiah",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "David",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "David",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Allison",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Allison",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Godfather",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Godfather",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Joker",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Joker",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Megan",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Megan",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ivy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ivy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jane",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jane",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Rachel",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Rachel",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Zoe",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Zoe",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Joanne",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Joanne",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Bill",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Bill",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Beau",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Beau",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Alberto",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Alberto",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jenny",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jenny",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Clark",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Clark",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Russell",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Russell",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Tom",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Tom",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Blaze",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Blaze",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Myra",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Myra",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Scarlet",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Scarlet",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Brittney",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Brittney",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Lynn",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Lynn",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Mel",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Mel",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Leo",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Leo",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Natasha",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Natasha",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "John",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "John",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jimmy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jimmy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Kayla",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Kayla",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sunny",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sunny",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Zendaya",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Zendaya",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Gollum",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Gollum",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sharron",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sharron",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ryan",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ryan",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Vivi",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Vivi",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Kian",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Kian",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Cedric",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Cedric",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Mindy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Mindy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Nadia",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Nadia",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Lyla",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Lyla",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jess",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jess",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Corinne",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Corinne",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jean",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jean",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Opal",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Opal",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Quentin",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Quentin",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Pearl",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Pearl",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Pinky",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Pinky",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Holly",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Holly",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sophie",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sophie",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Esther",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Esther",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sandy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sandy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Monkey King",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Monkey King",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Gigi",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Gigi",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Tracy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Tracy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Magnus",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Magnus",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Mabel",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Mabel",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Daisy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Daisy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Minimi",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Minimi",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Bonnie",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Bonnie",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ken",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ken",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hana",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hana",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Lily",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Lily",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Shirou",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Shirou",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Poppy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Poppy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Aoi",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Aoi",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Yusuke",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Yusuke",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Han",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Han",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Phulia",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Phulia",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Rocco",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Rocco",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Crew",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Crew",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Clara",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Clara",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Kyle",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Kyle",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ronan",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ronan",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Chloe",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Chloe",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jude",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jude",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Elian",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Elian",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hugo",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hugo",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Celeste",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Celeste",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sylvia",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sylvia",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Cesna",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Cesna",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ikbal",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ikbal",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Prisma",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Prisma",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Mildred",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Mildred",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Valeria",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Valeria",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Phoebe",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Phoebe",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Valentina",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Valentina",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Zara",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Zara",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Lydia",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Lydia",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Iris",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Iris",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Angpao",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Angpao",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Elle",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Elle",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Cake",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Cake",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Paran",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Paran",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Partner",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Partner",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ruan",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ruan",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ling",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ling",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Linh",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Linh",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Wu",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Wu",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hong",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hong",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Wumg",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Wumg",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hannah",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hannah",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jihoon",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "지훈",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Momo",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Momo",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Jay",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Jay",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Minho",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Minho",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Naim",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Naim",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ham",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ham",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hazeem",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hazeem",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Qis",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Qis",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Annika",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Annika",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Hervie",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Hervie",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ed",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ed",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Marcelo",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Marcelo",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Felipe",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Felipe",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Leslie",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Leslie",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Irene",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Irene",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Marcos",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Marcos",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Derek",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Derek",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Lucy",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Lucy",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Diego",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Diego",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Freya",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Freya",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Rosa",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Rosa",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Migu",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Migu",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Mari",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Mari",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Martins",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Martins",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Rael",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Rael",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sofia",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sofia",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Arthur",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Arthur",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Miles",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Miles",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Emma",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Emma",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Walter",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Walter",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Diana",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Diana",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Lola",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Lola",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sam",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sam",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Elena",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Elena",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Vincent",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Vincent",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Dina",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Dina",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Youssef",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Youssef",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Fatma",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Fatma",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Sven",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Sven",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Stella",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Stella",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Guillem",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Guillem",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Dani",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Dani",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Gracie",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Gracie",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Marisol",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Marisol",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Angel",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Angel",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Francisc",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Francisc",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Mariano",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Mariano",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Romina",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Romina",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Simone",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Simone",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Usseau",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Usseau",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Camille",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Camille",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Maurice",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Maurice",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Enzo",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Enzo",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Luca",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Luca",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Enzo2",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Enzo2",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Ksenia",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Ksenia",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Pavel",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Pavel",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Irinae",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Irinae",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Amelia",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Amelia",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "Silas",
+        "speed": 1,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "voice": "Silas",
+        "speed": 1,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "auto",
+        "speed": 0.5,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "speed": 0.5,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "auto",
+        "speed": 2,
+        "duration": 30
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "speed": 2,
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "auto",
+        "speed": 1,
+        "duration": 30,
+        "images": [
+          "https://example.com/images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "output_delivery": "url",
+        "speed": 1,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "input": "a red fox running through fresh snow at dawn @Image1",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "voice_id": "auto",
+        "speed": 1,
+        "duration": 30,
+        "audios": [
+          "https://example.com/audios.mp3"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:audios:1}}",
+      "body": {
+        "output_delivery": "url",
+        "speed": 1,
+        "input_references": [
+          {
+            "type": "input_audio",
+            "input_audio": {
+              "url": "https://example.com/audios.mp3"
+            }
+          }
+        ],
+        "input": "a red fox running through fresh snow at dawn @Audio1",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    }
+  ],
+  "steps": []
+}

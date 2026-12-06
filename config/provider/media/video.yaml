@@ -567,6 +567,56 @@ models:
           base_price: 157000
           formula: '{"total_price": ((resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0)) * duration}'
           discount_rate: 90
+  kling-v4.0-flash-text-to-video:
+    rejects:
+      - when: duration < 3 or duration > 20 or duration != $floor(duration)
+        reason: "Kling V4.0 Flash duration: The duration of the generated video in seconds (3-20)."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/text-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.0-flash/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+        drops:
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 94000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
+  magi-2-text-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "MAGI-2 duration: Requested video duration in whole seconds, from 4 to 30."
+        source: https://wavespeed.ai/models/sand-ai/magi-2/text-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+        drops:
+          shots: "*"
+        rejects:
+          - when: $length(prompt) > 15000
+            limit: { field: prompt, measure: characters, max: 15000 }
+            reason: WaveSpeed prompt maxLength 15000
+        pricing:
+          kind: formula
+          base_price: 80000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   gemini-omni-1.1-flash-image-to-video:
     upstreams:
       - upstream: wavespeed
@@ -960,6 +1010,64 @@ models:
           base_price: 157000
           formula: '{"total_price": ((resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0)) * duration}'
           discount_rate: 90
+  kling-v4.0-flash-image-to-video:
+    rejects:
+      - when: duration < 3 or duration > 20 or duration != $floor(duration)
+        reason: "Kling V4.0 Flash duration: The duration of the generated video in seconds (3-20)."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/image-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.0-flash/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          image:
+            field: image
+        drops:
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 94000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
+  magi-2-image-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "MAGI-2 duration: Requested video duration in whole seconds, from 4 to 30."
+        source: https://wavespeed.ai/models/sand-ai/magi-2/image-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: image
+          end_image:
+            field: last_image
+        drops:
+          shots: "*"
+        rejects:
+          - when: $length(prompt) > 15000
+            limit: { field: prompt, measure: characters, max: 15000 }
+            reason: WaveSpeed prompt maxLength 15000
+        pricing:
+          kind: formula
+          base_price: 80000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   kling-v4.0-reference-to-video:
     rejects:
       - when: duration < 3 or duration > 30 or duration != $floor(duration)
@@ -1014,6 +1122,94 @@ models:
           base_price: 157000
           formula: '{"total_price": ($refs := $ceil(get_duration(videos, min=0, max=30, total=30)); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
           discount_rate: 90
+  kling-v4.0-flash-reference-to-video:
+    rejects:
+      - when: duration < 3 or duration > 20 or duration != $floor(duration)
+        reason: "Kling V4.0 Flash duration: The duration of the generated video in seconds (3-20)."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/reference-to-video
+      - when: keep_original_sound = true and $count(videos) = 0
+        reason: "Kling V4.0 Flash keep_original_sound: Keep the reference video's own sound instead of generating new audio. Requires videos."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/reference-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.0-flash/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          keep_original_sound:
+            field: keep_original_sound
+          images:
+            field: images
+          videos:
+            field: videos
+        drops:
+          style_images: "*"
+          shots: "*"
+        mentions:
+          images: "@Image{n}"
+          videos: "@Video{n}"
+        pricing:
+          kind: formula
+          base_price: 94000
+          formula: '{"total_price": ($count(videos) > 0 ? 126000 : base_price) * duration}'
+          discount_rate: 100
+  magi-2-reference-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "MAGI-2 duration: Requested video duration in whole seconds, from 4 to 30."
+        source: https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video
+      - when: get_duration(videos, min=2, max=1000000, total=1000000) > get_duration(videos)
+        reason: "MAGI-2 reference videos: up to 5, 2-30 seconds each and 30 seconds together; longer clips are trimmed."
+        source: https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video
+      - when: get_duration(videos) > 30
+        limit: { field: videos, measure: seconds, max: 30 }
+        reason: "MAGI-2 reference videos: up to 5, 2-30 seconds each and 30 seconds together; longer clips are trimmed."
+        source: https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video
+      - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
+        reason: "MAGI-2 reference audios: up to 5, 2-30 seconds each and 30 seconds together; longer clips are trimmed."
+        source: https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video
+      - when: get_duration(audios) > 30
+        limit: { field: audios, measure: seconds, max: 30 }
+        reason: "MAGI-2 reference audios: up to 5, 2-30 seconds each and 30 seconds together; longer clips are trimmed."
+        source: https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          audios:
+            field: audios
+          images:
+            field: images
+          videos:
+            field: videos
+        drops:
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: Audio {n}
+          images: Image {n}
+          videos: Video {n}
+        rejects:
+          - when: $length(prompt) > 15000
+            limit: { field: prompt, measure: characters, max: 15000 }
+            reason: WaveSpeed prompt maxLength 15000
+        pricing:
+          kind: formula
+          base_price: 80000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   wan-2.2-animate-2:
     upstreams:
       - upstream: wavespeed
@@ -1657,4 +1853,40 @@ models:
           kind: formula
           base_price: 10000
           formula: '{"total_price": $max([1, $min([$ceil(get_duration(video)), 600])]) * base_price}'
+          discount_rate: 100
+
+  seed-audio-1.5-video-dubbing:
+    rejects:
+      - when: get_duration(video, min=4, max=1000000, total=1000000) > get_duration(video)
+        limit: { field: video, measure: seconds, min: 4 }
+        reason: "Seed Audio 1.5 video-dubbing video: Source video URL (MP4 or MOV, 4-360 seconds, up to 1080p and 200 MB)"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-dubbing
+      - when: get_duration(video) > 360
+        limit: { field: video, measure: seconds, max: 360 }
+        reason: "Seed Audio 1.5 video-dubbing video: Source video URL (MP4 or MOV, 4-360 seconds, up to 1080p and 200 MB)"
+        source: https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-dubbing
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seed-audio-1.5/video-dubbing
+        params:
+          video:
+            field: video
+          language:
+            field: language
+          glossaries:
+            field: glossaries
+            item_fields:
+              source:
+                field: source
+              target:
+                field: target
+        fixed:
+          enable_video_output: true
+          enable_subtitles: false
+        # WaveSpeed's price per second of input video, "rounded up to whole seconds, capped at 360 billed seconds".
+        pricing:
+          kind: formula
+          base_price: 24000
+          formula: '{"total_price": base_price * $min([$ceil(get_duration(video)), 360])}'
           discount_rate: 100

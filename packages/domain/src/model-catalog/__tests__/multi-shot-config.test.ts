@@ -26,6 +26,8 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["seedance-2.5-flash-text-to-video", ["t2v", "ref"]],
   ["minimax-h3-text-to-video", ["t2v"]],
   ["kling-v4.0-text-to-video", ["t2v"]],
+  ["kling-v4.0-flash-text-to-video", ["t2v"]],
+  ["magi-2-text-to-video", ["t2v"]],
   ["seedance-2.0-fast-text-to-video", ["t2v", "ref"]],
   ["gemini-omni-1.1-flash-image-to-video", ["i2v"]],
   ["minimax-h3-image-to-video", ["i2v"]],
@@ -33,12 +35,16 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["seedance-2.5-image-to-video", ["i2v"]],
   ["seedance-2.5-flash-image-to-video", ["i2v"]],
   ["kling-v4.0-image-to-video", ["i2v"]],
+  ["kling-v4.0-flash-image-to-video", ["i2v"]],
+  ["magi-2-image-to-video", ["i2v"]],
   ["seedance-2.0-fast-image-to-video", ["i2v"]],
   ["minimax-h3-reference-to-video", ["ref"]],
   ["gemini-omni-1.1-flash-reference-to-video", ["ref"]],
   ["wan-3.0-reference-to-video", ["ref"]],
   ["happyhorse-1.1-reference-to-video", ["ref"]],
   ["kling-v4.0-reference-to-video", ["ref"]],
+  ["kling-v4.0-flash-reference-to-video", ["ref"]],
+  ["magi-2-reference-to-video", ["ref"]],
 ];
 
 /**
@@ -96,7 +102,7 @@ describe("there is no multi-shot mode", () => {
 });
 
 describe("the modes a model can write shots in", () => {
-  it("is exactly these seventeen models", () => {
+  it("is exactly these models", () => {
     const taking = getFullModelConfig("video")
       .models.filter((m) => modesOf(m).some((mode) => storyboardSpec(paramsOf(m.name), mode) !== undefined))
       .map((m) => m.name)

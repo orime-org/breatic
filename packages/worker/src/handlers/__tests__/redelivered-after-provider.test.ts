@@ -54,7 +54,9 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   NotFoundError: class extends Error {},
   logger: { info: vi.fn(), warn: mockWarn, error: mockError, debug: vi.fn() },
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real job name the worker routes run steps by.
+  RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   buildAgentConfig: vi.fn(),
   generateTextRetry: vi.fn(),
   taskService: {

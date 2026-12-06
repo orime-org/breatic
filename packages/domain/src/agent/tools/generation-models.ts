@@ -131,37 +131,6 @@ export function renderPrice(price: CreditEstimate, at = "at its defaults"): stri
   }
 }
 
-/** Estimates summed together, and which way the sum may move. */
-export interface EstimateSum {
-  credits: number;
-  /** A run left out of the sum or priced at least: the charge may be more. */
-  floor: boolean;
-  /** A run priced up to: the charge may be less. */
-  ceiling: boolean;
-  /** How many runs are left out of the sum: unpriced, or priced per 1000 characters with no words to count. */
-  left: number;
-}
-
-/**
- * Several runs' estimates summed, the one sum a template's cost and a
- * proposal's total are both worded from: a run unpriced or priced per 1000
- * characters is left out and makes the sum a floor, as does one priced at
- * least; one priced up to makes it a ceiling.
- * @param prices - Each run's estimate, undefined when unpriced.
- * @returns The sum, or undefined when no estimate could be summed.
- */
-export function sumEstimates(prices: readonly (CreditEstimate | undefined)[]): EstimateSum | undefined {
-  const summed = prices.flatMap((price) => (price === undefined || price.bound === "per_thousand_chars" ? [] : [price]));
-  if (summed.length === 0) return undefined;
-  const left = prices.length - summed.length;
-  return {
-    credits: summed.reduce((sum, price) => sum + price.credits, 0),
-    floor: left > 0 || summed.some((price) => price.bound === "at_least"),
-    ceiling: summed.some((price) => price.bound === "at_most"),
-    left,
-  };
-}
-
 /**
  * What a dialogue asks of a proposal on a model whose speakers stand in for
  * its voice (inner#1825 design 8.5).

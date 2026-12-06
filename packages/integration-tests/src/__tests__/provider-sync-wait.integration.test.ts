@@ -49,8 +49,8 @@ const NEXT: Extract<MediaAnswer, { state: "running" }> = {
 
 const CHILD: Omit<ProviderSyncJobData, "version" | "parentJobId" | "task"> = {
   taskId: "task-1",
-  model: "gpt-image-2.5",
-  displayName: "GPT Image 2.5",
+  model: "gpt-image-2.6",
+  displayName: "GPT Image 2.6",
   deadlineAt: Date.now() + 3_600_000,
   lastAttempt: false,
   outputCount: 1,

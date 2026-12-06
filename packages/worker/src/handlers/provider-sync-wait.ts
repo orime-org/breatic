@@ -56,7 +56,8 @@ export interface ProviderSyncJobData {
   deadlineAt: number;
   /** Whether no retry follows the tasks job's attempt. */
   lastAttempt: boolean;
-  outputCount: number;
+  /** How many outputs the task writes; absent for a mini-tool, whose results pick theirs (inner#2082). */
+  outputCount?: number;
   feature: "canvas_generation" | "mini_tool";
   studioId: string | null;
   cloneOwner: string;

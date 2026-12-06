@@ -235,7 +235,7 @@
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+      "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
       "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、つなげられません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -493,13 +493,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使う",
-      "building": "作成中…",
       "failed": "作成できませんでした。",
       "expired": "この提案は期限切れです。Agent に新しく提案してもらってください。",
-      "needCanvas": "先に Canvas を開いてください。",
-      "promptReady": "プロンプトは作成済みです。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。",
-      "settingsReady": "設定は完了しています。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。"
+      "promptReady": "プロンプトは作成済みです。ノードの生成パネルで確認できます。",
+      "settingsReady": "設定は完了しています。ノードの生成パネルで確認できます。",
+      "place": "配置",
+      "run": "実行",
+      "pickCanvas": "配置先の Canvas",
+      "currentCanvas": "現在",
+      "newCanvas": "新しい Canvas",
+      "total": "実行で約 {credits} クレジット",
+      "totalAtLeast": "実行で {credits} クレジット以上",
+      "totalAtMost": "実行で最大 {credits} クレジット",
+      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -740,6 +746,8 @@
       "reference": "参照",
       "referenceTip": "Canvas から画像を選んで参照にします",
       "referenceTipAudio": "Canvas から文字を選んで参照にします",
+      "referenceTipAudioMedia": "Canvas から文字・画像・音声を選んで参照にします",
+      "referenceTipAudioSound": "Canvas から文字・音声を選んで参照にします",
       "emptyImageReference": "まだ生成・アップロードされていません",
       "emptyTextReference": "内容がありません",
       "refuseInsertModeOff": "このモードは参照素材を使いません",
@@ -958,13 +966,20 @@
         "texture_seed": "テクスチャシード",
         "texture_alignment": "テクスチャの合わせ方",
         "orientation": "向き",
-        "enable_image_autofix": "画像の自動補正"
+        "enable_image_autofix": "画像の自動補正",
+        "complexity": "構図の計画",
+        "background_mode": "背景",
+        "instructions": "話し方の指示",
+        "glossaries": "用語集",
+        "split": "分け方"
       },
       "paramField": {
         "speaker": "名前",
         "voice": "音声",
         "text": "テキスト",
-        "pronunciation": "読み"
+        "pronunciation": "読み",
+        "source": "原語",
+        "target": "訳語"
       },
       "storyboard": {
         "shots": "ショット",
@@ -1156,6 +1171,15 @@
         "tool_failed": "ツールでこのファイルを処理できませんでした。",
         "no_audio_track": "{kind, select, audio {この音声から音を読み取れません。} other {この動画には音声トラックがありません。}}",
         "cut_short": "長すぎて最後まで文字起こしできませんでした。",
+        "upstream_failed": "前のステップで結果が出なかったため、このステップは実行されませんでした。",
+        "missing_source": "このモデルにはソース素材が必要ですが、このステップには渡されなかったため実行されませんでした。",
+        "prompt_not_taken": "このモデルは現在の設定ではプロンプトを受け付けないため、実行されませんでした。",
+        "too_many_inputs": "このステップはモデルが受け付ける数を超える同じ種類の入力を渡したため、実行されませんでした。",
+        "param_too_short": "このモデルに必要な設定が空だったため、実行されませんでした。",
+        "storage_full": "Studio のストレージがいっぱいのため、実行されませんでした。",
+        "spend_cap_reached": "月間の利用上限に達したため、実行されませんでした。",
+        "account_inactive": "このステップの順番が来たとき、実行した人のアカウントで実行を開始できなかったため、実行されませんでした。",
+        "no_access": "このステップの順番が来たとき、実行した人がこの Project を編集できなくなっていたため、実行されませんでした。",
         "cancelled": "キャンセルしました。",
         "input_refused": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
         "model_not_configured": "このデプロイでは {model} がまだ設定されていません。{envVars} の設定が必要です。",
@@ -1164,6 +1188,8 @@
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
         "upstream_not_offered": "この実行で使ったアップストリームは、ここでは {model} の提供を終了しました。もう一度実行してください。",
         "tool_not_offered": "このツールは提供を終了しました。",
+        "model_retired": "この実行で使ったモデルは提供を終了しました。",
+        "track_missing": "{track, select, speaker {この音声にはセリフがありません。} sfx {この音声には効果音がありません。} bgm {この音声には音楽がありません。} other {この音声にはこの種類のトラックがありません。}}",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
@@ -1183,6 +1209,8 @@
       "waitReasonOther": "開始した人の同時実行タスク数が上限に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonOtherLimit": "開始した人の同時実行タスクが上限（{limit} 件）に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonEach": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。}}",
+      "waitUpstream": "前のステップが終わると始まります。",
+      "waitUpstreamEach": "{count} 件のタスクが前のステップを待っています",
       "waitReasonEachLimit": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。}}"
     },
     "panel": {
@@ -1324,11 +1352,14 @@
         },
         "split": {
           "label": "分割"
+        },
+        "translate": {
+          "label": "動画を翻訳"
         }
       },
       "audio": {
         "separate": {
-          "label": "ボーカル分離"
+          "label": "トラック分離"
         },
         "denoise": {
           "label": "ノイズ除去"
@@ -1462,13 +1493,14 @@
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+        "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
         "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "もう1つクリップを追加すると実行できます。",
-        "joinTooMany": "最大 {n} 本まで"
+        "joinTooMany": "最大 {n} 本まで",
+        "outputsNote": "結果は {count} 個の新しいノードに入ります：{names}"
       },
       "adjust": {
         "exposure": "露出",

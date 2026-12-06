@@ -7,10 +7,11 @@ import {
   MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB,
   miniToolDeliveryWakeSchema, miniToolDeliveryDiscoverySchema, type MiniToolDeliveryWake,
 } from "@breatic/core";
-import { miniToolDeliveryService, type MiniToolDeliveryContext } from "@breatic/domain";
+import { miniToolDeliveryService, nodeHistoryService, taskService, type MiniToolDeliveryContext } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
 import { recordGenerationForNodes } from "@worker/handlers/dispatch.js";
 import { generationMetadata } from "@worker/handlers/persisted-output.js";
+import { evenShares } from "@worker/handlers/split-charge.js";
 
 let queue: ReturnType<typeof createQueue> | undefined;
 const retention = { removeOnComplete: true, removeOnFail: true };
@@ -36,6 +37,35 @@ export async function enqueueMiniToolDelivery(wake: MiniToolDeliveryWake): Promi
 }
 
 /**
+ * Split a planned run's charge across its registered outputs, each of which is its own history row (inner#2082).
+ * @param record - The run's public record.
+ * @param charged - What the run was charged.
+ * @returns Each registered output's credits, by output index.
+ */
+function outputSharesOf(record: MiniToolDeliveryContext["record"], charged: number): Map<number, number> {
+  const registered = record.outputs.filter((slot) => slot.result?.status === "registered");
+  const shares = evenShares(charged, registered.length);
+  return new Map(registered.map((slot, i) => [slot.outputIndex, shares[i] ?? 0]));
+}
+
+/**
+ * Write a planned run's charge onto the history rows of its registered outputs once it is charged: its outputs are
+ * delivered when the run ends, before the charge is known, and an output delivered later carries its share itself.
+ * @param taskId - The original run.
+ * @param charged - What it was charged.
+ * @returns Nothing once every share is written.
+ * @throws {Error} When the delivery context or a history row cannot be read or written.
+ */
+export async function writePlannedHistoryCredits(taskId: string, charged: number): Promise<void> {
+  const { record } = await miniToolDeliveryService.readMiniToolDelivery(taskId);
+  const shares = outputSharesOf(record, charged);
+  for (const slot of record.outputs) {
+    const share = shares.get(slot.outputIndex);
+    if (share !== undefined) await nodeHistoryService.updateGenerationCredits(taskId, share, undefined, slot.nodeId);
+  }
+}
+
+/**
  * Publish one canonical output and acknowledge its current SQL delivery version.
  * @param context - Original frozen inputs, public manifest and internal delivery state.
  * @param outputIndex - The original registered output slot.
@@ -57,7 +87,7 @@ export async function deliverMiniToolOutput(
     await recordGenerationForNodes(streamRedis, canvasSpaceDocName(execution.projectId, execution.spaceId), {
       taskId: task.id, projectId: execution.projectId, userId: task.userId, taskType: task.taskType,
       metadata: generationMetadata({
-        reportedModel: undefined, jobModel: execution.model, credits: task.billedCredits ?? undefined,
+        reportedModel: undefined, jobModel: execution.model, credits: undefined,
         durationMs: task.durationMs ?? undefined, toolId: execution.tool,
         params: { tool: execution.tool, draft: execution.draft, analysis_refs: execution.analysisRefs, outputs: execution.outputs },
       }),
@@ -75,6 +105,11 @@ export async function deliverMiniToolOutput(
       },
     });
     if (observed.landed === null) { stage = "node-task"; throw new Error("Planned delivery has no original node verdict"); }
+    // The run may be charged after this delivery read it and before its row existed, which the settlement's write-back
+    // then missed; reading the charge again once the row exists leaves no order in which the row keeps no share.
+    stage = "credits";
+    const charged = task.billedCredits ?? (await taskService.getByIdInternal(task.id))?.billedCredits ?? null;
+    if (charged !== null) await nodeHistoryService.updateGenerationCredits(task.id, outputSharesOf(record, charged).get(outputIndex) ?? 0, undefined, output.nodeId);
     stage = "ack";
     if (delivery !== null && delivery.outputs.some((slot) => slot.outputIndex === outputIndex && slot.state === "pending")) {
       return await miniToolDeliveryService.ackMiniToolDelivery(task.id, {

@@ -35,7 +35,11 @@ vi.mock("@worker/handlers/dispatch.js", async (importOriginal) => ({
   endOnOutputMismatch: h.endOnOutputMismatch,
   handOverReturned: h.handOverReturned,
   handOverCell: h.handOverCell,
-  runContextOf: (data: { taskId: string }, streamRedis: unknown) => ({ taskId: data.taskId, streamRedis }),
+  runContextOf: (data: { taskId: string; toolId?: string; params?: Record<string, unknown> }, streamRedis: unknown) => ({
+    taskId: data.taskId,
+    streamRedis,
+    ...(data.toolId !== undefined && { toolId: data.toolId, params: data.params ?? {} }),
+  }),
   runDoneOf: (result: { runDone?: unknown } | null) => result?.runDone ?? null,
   settledAtOf: (result: { settledAt?: unknown } | null) => typeof result?.settledAt === "string",
 }));
@@ -138,7 +142,7 @@ describe("a send the vendor answered done", () => {
 
     await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "answered" });
 
-    expect(h.produced).toHaveBeenCalledWith("task-1", "lyria-3-pro", expect.objectContaining({ costs: [COST], servedBy: "openrouter" }), { keyId: "row-media", llmKeyId: null }, "canvas_generation", 1);
+    expect(h.produced).toHaveBeenCalledWith("task-1", "lyria-3-pro", expect.objectContaining({ costs: [COST], servedBy: "openrouter" }), { keyId: "row-media", llmKeyId: null }, "canvas_generation", 1, undefined);
     expect(h.handOverReturned).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       runEnd: { taskId: "task-1", streamRedis: "stream-redis" },
       taskType: "audio",
@@ -148,6 +152,19 @@ describe("a send the vendor answered done", () => {
     }));
     // The mark stays until the vendor-returned step records the result.
     expect(seen.log).toEqual(["mark"]);
+  });
+
+  it("hands a mini-tool's results every output the vendor answered, matched to the nodes by track (inner#2082)", async () => {
+    const outputs = ["speaker", "speaker", "sfx", "bgm"].map((label) => ({ kind: "url" as const, url: `https://cdn/${label}.mp3`, label }));
+    const { deps } = depsOf({ send: vi.fn(async () => ({ ...DONE, outputs })) });
+    const task = { ...DATA.task, taskType: "audio", source: "mini_tool", toolId: "audio.separate", params: { split: "stems" } };
+
+    await runProviderSync(jobOf({ task, outputCount: undefined, feature: "mini_tool" }), deps);
+
+    const [, , done, , , count, tool] = h.produced.mock.calls[0]!;
+    expect(done.outputs).toEqual(outputs);
+    expect(count).toBe(3);
+    expect(tool.map((result: { track?: string }) => result.track)).toEqual(["speaker", "sfx", "bgm"]);
   });
 
   it("writes back the clones the answer made before the step", async () => {

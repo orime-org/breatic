@@ -21,7 +21,7 @@
  */
 
 import { env, getCommerceConfig, getMembershipForUser, getMembershipLimits, logger, membershipPanelAnswerSchema } from "@breatic/core";
-import { studioRepo } from "@breatic/domain";
+import { accountStorageUsage, studioRepo } from "@breatic/domain";
 import {
   COMPARABLE_MEMBERSHIP_TIERS,
   type AccountMembership,
@@ -30,7 +30,6 @@ import {
   type TierPrice,
 } from "@breatic/shared";
 
-import * as assetUsageService from "@server/modules/asset/assetUsage.service.js";
 import { requestCommerce, userPath } from "@server/modules/commerce/commerce-client.js";
 import { readStoredSubscriptionSummary } from "@server/modules/account/subscription-panel.js";
 
@@ -61,7 +60,7 @@ export async function readAccountMembership(
 
   const [teamStudios, storageBytes] = await Promise.all([
     studioRepo.countTeamStudiosAdministeredBy(userId),
-    assetUsageService.accountStorageUsage(userId),
+    accountStorageUsage(userId),
   ]);
 
   return {

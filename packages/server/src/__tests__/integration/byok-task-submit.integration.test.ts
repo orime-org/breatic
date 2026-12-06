@@ -79,7 +79,7 @@ function deploy(...envNames: string[]): void {
 }
 
 /** A media model bound on WaveSpeed alone in `config/provider/media/image.yaml`. */
-const IMAGE = "gpt-image-2.5-sunburst-text-to-image";
+const IMAGE = "gpt-image-2.6-sunburst-text-to-image";
 /** A media model with a language-model step inside its run (its prompt is rewritten). */
 const REWRITTEN = "nano-banana-2";
 /** The model `image.remove-bg` runs, bound on WaveSpeed. */

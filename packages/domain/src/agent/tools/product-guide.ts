@@ -1306,9 +1306,11 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.single"))} brings the prompt box back with its words, and the ` +
       "shots are kept for next time; a mode or model that takes no shots hides the Shots row and the shots, and one " +
       "that takes them shows them again.",
-    `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. Here only a ` +
-      "connected text node can be mentioned; a connected sound, video or picture shows as a faded chip; these go in " +
-      "through a slot where the model has one. On a model with voices the settings pill shows a speaker icon and the current voice and " +
+    `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. In the prompt a ` +
+      "connected text node can be mentioned, and on a model that takes reference pictures or sounds a connected one " +
+      "of the kinds it takes as well: Seed Audio 1.5 in Text to Speech takes connected pictures and sounds, and Seed " +
+      "Audio 1.5 Video to Audio takes connected sounds only; anything else connected shows as a faded chip and goes in through a slot " +
+      "where the model has one. The lyrics box mentions text only. On a model with voices the settings pill shows a speaker icon and the current voice and " +
       "settings, for example Alex · 1.00x, or " +
       `${quoted(t("canvas.generatePanel.voicePlaceholder"))} until a voice is picked; clicking it opens rows such ` +
       `as ${quoted(t("canvas.generatePanel.audioVoice"))}, which opens the voice list beside it with ` +
@@ -1397,9 +1399,10 @@ export function renderProductGuide(): string {
       "first node then shows as a chip in the second node's generation panel. A pair that is not allowed snaps " +
       "back with a message naming the two kinds. What may connect into each node:",
     ...connectionLines(),
-    "A text node does not generate, so nothing uses what is connected into it; into a sound node only a " +
-      "connected text node can be @'d. A video or picture connected into a sound node shows faded in the strip " +
-      "above the prompt and is never @'d; a model that reads one takes it in its own slot, picked there. A node's connections have a limit; past it a " +
+    "A text node does not generate, so nothing uses what is connected into it; into a sound node a connected text " +
+      "node can be @'d, and a connected picture or sound too on a model that takes them as references. Anything " +
+      "else connected into a sound node shows faded in the strip above the prompt; a model that reads one takes it " +
+      "in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
     `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
@@ -1577,7 +1580,13 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.param.quality"))}. ${quoted(t("canvas.miniTool.image.quickEdit.label"))} has ` +
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
-      `can be left empty. ${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
+      `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
+      "Vocals / Instrumental makes two new nodes and Speech / Effects / Music three, a line under the choice naming them; " +
+      "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
+      `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
+      "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
+      `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +
+      `${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
       "sounds on a sound node. Opened from the menu of several selected clips (see the Node menus section), it lists " +
       "them as they lie on the canvas, left to right and, in one column, top to bottom; opened from one node's " +
       "tools, it starts with that clip alone. The panel stays under the node it was opened on and shows the clips " +
@@ -1685,25 +1694,48 @@ export function renderProductGuide(): string {
       "its steps is stacked in the step before the node it explains); any finished text in full under its " +
       "node's name; when every generating node uses the same model and you gave a model note, a line with " +
       "that model's name and the note; the list of what is left for the user; a template's steps in full " +
-      "under that text node's name; and a " +
-      `${quoted(t("chat.proposal.use"))} button. The card shows no credits and no run time; the credit ` +
-      "estimate is in each node's generation panel.",
+      "under that text node's name; and a line such as " +
+      `${quoted(t("chat.proposal.total", { credits: 42 }))}, marked with the credits star, followed by two buttons, ${quoted(t("chat.proposal.run"))} ` +
+      `then ${quoted(t("chat.proposal.place"))}. The line is what the generations Run starts cost together at the settings ` +
+      "the proposal chose: said as at least when it can only be more (some runs have no price, or a price is a " +
+      "floor), up to when it can only be less, and, when it holds a run that may cost less as well as runs with no " +
+      "price, as about the figure followed by how many runs have no price. The card shows no run time; each " +
+      "node's own estimate is in its generation panel.",
     "The list of what is left is headed by node names when the proposal places more than one node; nodes with " +
       "the same list share one heading, joined by ·. Each generating node's list ends with one of these two " +
       "lines, the second where the model has no prompt box: " +
       `${quoted(t("chat.proposal.promptReady"))} ${quoted(t("chat.proposal.settingsReady"))}`,
-    `Pressing ${quoted(t("chat.proposal.use"))} places the nodes in the middle of the user's view or, when ` +
+    `Pressing ${quoted(t("chat.proposal.place"))} or ${quoted(t("chat.proposal.run"))} opens a list headed ` +
+      `${quoted(t("chat.proposal.pickCanvas"))}: the canvas in front first, marked ${quoted(t("chat.proposal.currentCanvas"))}, ` +
+      `then the Project's other canvases, and ${quoted(t("chat.proposal.newCanvas"))} last, which makes a canvas named Canvas ` +
+      "(when the Project already has as many Spaces as it can hold that row is dimmed and pressing it says so). " +
+      "Picking one opens that canvas and places the nodes there, in the middle of the user's view or, when " +
       "something is already there, at the first spot to its right where they cover nothing already on the canvas, joined " +
       "by the proposal's edges (a node filling a slot through fills gets no line) and grouped when there are two or more, as one step undo reverses; " +
-      "the view then moves to centre them, zooming out only as far as it takes to show all of them. The button reads " +
-      `${quoted(t("chat.proposal.building"))} meanwhile, and a short message says ` +
-      `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. A proposal kept from before its shape changed shows ` +
-      `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. A canvas has to be open: ` +
-      `anywhere else pressing it shows the message ${quoted(t("chat.proposal.needCanvas"))} and places nothing. ` +
-      "With one generating node its panel opens by itself, and the view instead moves once to show the nodes, " +
+      "the view then moves to centre them, zooming out only as far as it takes to show all of them. The pressed " +
+      "button shows it is waiting while this happens and the other cannot be pressed, and a short message says " +
+      `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. Both can be pressed again: each press asks ` +
+      "which canvas again and places another group. A proposal kept from before its shape changed shows " +
+      `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. ` +
+      `After ${quoted(t("chat.proposal.place"))} with one generating node its panel opens by itself, and the view instead moves once to show the nodes, ` +
       "their names and the panel clear of the left menu, the toolbar at the bottom right and the minimap, " +
-      "zooming out only as far as that takes; with several, the group is selected and the user " +
-      `right-clicks each node and chooses ${quoted(t("canvas.nodeMenu.generate"))}.`,
+      `zooming out only as far as that takes; after ${quoted(t("chat.proposal.run"))} that node is selected and no panel opens; ` +
+      "with several, the group is selected. After " +
+      `${quoted(t("chat.proposal.place"))} the user generates each node by right-clicking it and choosing ` +
+      `${quoted(t("canvas.nodeMenu.generate"))}.`,
+    `${quoted(t("chat.proposal.run"))} then generates every generating node of the group it placed, on the server, ` +
+      "in the order they feed each other: a node that takes another's result starts once that result is in, with " +
+      "that result in the slot or reference list the proposal wired it into, nodes that need nothing from each " +
+      "other run at the same time, and it carries on when the user closes the page. After Run the user picks, " +
+      "fills and presses nothing for those nodes. A node the proposal left empty for the user's own material " +
+      "is not filled by Run: a generation that cannot go without it ends saying it had no source, and one that " +
+      "can goes ahead without it. " +
+      "Each node shows its progress in its task count; a node waiting for the step before it is counted as waiting, " +
+      `and its row in the task list reads ${quoted(t("canvas.task.waitUpstream"))} A step that fails, or that has no ` +
+      "credits when its turn comes, says why on its node as any generation does; the nodes that need its result do " +
+      `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
+      "not need the failed one carry on. Each press of Run charges for the generations it runs, so pressing it again " +
+      "runs and charges the group again.",
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +
@@ -1715,7 +1747,7 @@ export function renderProductGuide(): string {
       `${SAVE_IMAGE} -- arrives with it in, and a slot the proposal filled from such a node already holds it in ` +
       "the panel, so there is nothing to pick there; one wired into the reference pool is already @'d in its prompt, " +
       `or in its shot on a node on ${quoted(t("canvas.generatePanel.storyboard.multi"))}. ` +
-      "The user generates the nodes in the order the card's arrows run, and waits for each to show its result " +
+      `After ${quoted(t("chat.proposal.place"))}, the user generates the nodes in the order the card's arrows run, and waits for each to show its result ` +
       "before generating the node it feeds: a node still generating lends nothing, or its previous result, and " +
       "where that source is optional the run goes ahead without it.",
     "A proposal @s for the user every node it wires into the reference list: its prompt or shot arrives with " +

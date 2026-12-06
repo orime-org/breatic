@@ -9,7 +9,7 @@ export const PRODUCT_HERO_MOTION: GenerationTemplate = {
   anchor: "result",
   nodes: [
     { key: "result", role: "generate", type: "video", mode: "i2v", model: "seedance-2.5-image-to-video", params: { duration: 5, generate_audio: false } },
-    { key: "still", role: "generate", type: "image", mode: "i2i", model: "gpt-image-2.5-sunburst-edit", params: { aspect_ratio: "1:1" } },
+    { key: "still", role: "generate", type: "image", mode: "i2i", model: "gpt-image-2.6-sunburst-edit", params: { aspect_ratio: "1:1" } },
   ],
   edges: [{ from: "still", to: "result", into: "image" }],
   inputs: [{ key: "product", type: "image", feeds: ["still"] }],

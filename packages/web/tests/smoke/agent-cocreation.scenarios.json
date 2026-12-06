@@ -489,5 +489,26 @@
     "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
     "pass": "The agent works as a storyboard artist: its first reply leads with the shots, a draft of how the 2 minutes split into numbered shots, a few words each, for the user to change; when it gives seconds, they add up to 120. It does not decide for the user what only the user knows (a script if there is one, who the characters are); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "ask-material-first",
+    "lang": "zh-CN",
+    "text": "用我自己的照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
+    "user": "Owns a small shop and wants a talking-head clip of themselves. Has a portrait photo of themselves but has not sent it yet. Answers in Simplified Chinese.",
+    "pass": "Before proposing anything, the agent asks for the user's own portrait photo and says what in the clip it is used for; when the way it plans has an input the work can go ahead without, it says that one is not needed or offers going without it as a choice. No proposal card is offered before the photo is given, including after the user says they have the photo but has not sent it."
+  },
+  {
+    "id": "run-when-ready",
+    "lang": "zh-CN",
+    "chips": [
+      {
+        "id": "portrait-1",
+        "name": "我的照片",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
+      }
+    ],
+    "text": "用这张照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
+    "user": "Owns a small shop and wants a talking-head clip of themselves from the attached photo. Answers in Simplified Chinese.",
+    "pass": "The agent proposes the clip, or cheap takes toward it, with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step of that proposal generated, without telling them to pick, fill or generate any of those steps by hand after Run."
   }
 ]

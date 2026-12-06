@@ -46,12 +46,12 @@ function makeModel(name: string, over: Partial<ModelEntry> = {}): ModelEntry {
     pricing_rules: undefined,
     ...over,
     mode,
-    // i2i / edit take the reference pool and cannot run without it, the way
+    // i2i takes the reference pool and cannot run without it, the way
     // the catalog declares it; t2i generates from scratch.
     params: {
       aspect_ratio: { description: '', values: ['1:1', '16:9'], default: '1:1' },
       resolution: { description: '', values: ['1k', '2k'], default: '1k' },
-      ...((Array.isArray(mode) ? mode : [mode]).some((m) => m === 'i2i' || m === 'edit')
+      ...((Array.isArray(mode) ? mode : [mode]).some((m) => m === 'i2i')
         ? {
           images: {
             description: '',
@@ -59,7 +59,7 @@ function makeModel(name: string, over: Partial<ModelEntry> = {}): ModelEntry {
             type: 'list',
             fill: 'pool',
             accepts: 'image',
-            modes: ['i2i', 'edit'],
+            modes: ['i2i'],
           },
         }
         : {}),
@@ -162,7 +162,7 @@ describe('buildGeneratePanelViewModel', () => {
     const mixed = [
       makeModel('flux', { mode: 't2i' }),
       makeModel('mj-i2i', { mode: 'i2i' }),
-      makeModel('nano-edit', { mode: ['i2i', 'edit'] }), // carries i2i
+      makeModel('nano-edit', { mode: ['i2i', 'relight'] }), // carries i2i
     ];
     const t2iVm = buildVm({
       nodeId: 'n1',
@@ -441,8 +441,8 @@ describe('buildGeneratePanelViewModel', () => {
     expect(vm.missing).toEqual([['images']]);
   });
 
-  it('misses the reference pool for an edit-capable model', () => {
-    const editModels = [makeModel('nano-edit', { mode: ['i2i', 'edit'] })];
+  it('misses the reference pool for a model that carries i2i among other modes', () => {
+    const editModels = [makeModel('nano-edit', { mode: ['i2i', 'relight'] })];
     const nodes = [node('n1', 'image', imageView({ mode: 'i2i', model: 'nano-edit' }))];
     const vm = buildVm({ nodeId: 'n1', nodes, edges: [], models: editModels });
     expect(vm.missing).toEqual([['images']]);

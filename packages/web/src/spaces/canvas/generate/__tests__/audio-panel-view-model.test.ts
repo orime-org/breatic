@@ -9,6 +9,7 @@ import {
   withListDefaultVoice,
 } from '@web/spaces/canvas/generate/audio-panel-view-model';
 import { resolveModelSwitch } from '@web/spaces/canvas/generate/model-params';
+import { poolParams } from '@web/spaces/canvas/generate/reference-urls';
 import type { AudioNodeView, NodeRef } from '@web/data/yjs/node-view';
 
 /**
@@ -71,6 +72,7 @@ function nodes(
 
 const BASE = {
   nodeId: 'n1',
+  edges: [],
   models: [ELEVEN, FISH],
   mode: 'tts',
   textById: new Map<string, string>(),
@@ -357,5 +359,80 @@ describe('buildAudioPanelViewModel — a model that reads a dialogue (#2156)', (
     expect(on.dialogueVoices).toEqual(['Kore', '']);
     const alone = buildAudioPanelViewModel({ ...models, nodes: nodes({ model: 'gemini', paramsByModel: { gemini: { speakers: pair, _stand_in_on: false } } }) });
     expect(alone.dialogueVoices).toBeNull();
+  });
+});
+
+describe('buildAudioPanelViewModel — the reference pool (inner#2082)', () => {
+  /** A sound model taking connected pictures and sounds through the `@` pool. */
+  const POOLED = ttsModel('pooled-sound', {
+    modality: 'audio',
+    mode: 'sfx',
+    params: {
+      images: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'image', max_items: 4, mention: 'Picture {n}', optional: true },
+      audios: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'audio', max_items: 2, mention: 'Audio {n}', optional: true },
+    },
+  });
+  /** The same mode served by a model with no pool param. */
+  const PLAIN = ttsModel('plain-sound', { modality: 'audio', mode: 'sfx' });
+
+  /**
+   * The audio node with a picture, a sound and a clip wired into it.
+   * @param model - The model stored on the audio node.
+   * @returns The board.
+   */
+  function board(model: string): ReadonlyArray<NodeRef> {
+    return [
+      ...nodes({ model }),
+      { id: 'img', type: 'image', data: { handling: false, content: 'https://cdn/pic.png' } },
+      { id: 'snd', type: 'audio', data: { handling: false, content: 'https://cdn/rain.mp3' } },
+      { id: 'vid', type: 'video', data: { handling: false, content: 'https://cdn/clip.mp4' } },
+    ] as ReadonlyArray<NodeRef>;
+  }
+  const EDGES = ['img', 'snd', 'vid'].map((id, at) => ({ id: `e-${id}`, source: id, target: 'n1', createdAt: at }));
+  const MENTIONED = new Set(['img', 'snd', 'vid']);
+
+  it('takes the kinds the model declares a pool param for, and sends the mentioned ones under those params', () => {
+    const vm = buildAudioPanelViewModel({
+      ...BASE,
+      mode: 'sfx',
+      models: [POOLED],
+      nodes: board('pooled-sound'),
+      edges: EDGES,
+      atMentionedSourceIds: MENTIONED,
+    });
+    expect(vm.pool).toEqual({
+      image: { param: 'images', cap: 4, mention: 'Picture {n}' },
+      audio: { param: 'audios', cap: 2, mention: 'Audio {n}' },
+    });
+    expect(vm.referenceUrls).toEqual({ image: ['https://cdn/pic.png'], video: ['https://cdn/clip.mp4'], audio: ['https://cdn/rain.mp3'] });
+    // The clip is mentioned too, but the model takes no video: it travels under no param.
+    expect(poolParams(vm.pool, vm.referenceUrls)).toEqual({ images: ['https://cdn/pic.png'], audios: ['https://cdn/rain.mp3'] });
+    expect(vm.mentionTokens).toEqual({ img: '{{ref:images:1}}', snd: '{{ref:audios:1}}' });
+  });
+
+  it('sends nothing connected but not mentioned', () => {
+    const vm = buildAudioPanelViewModel({
+      ...BASE,
+      mode: 'sfx',
+      models: [POOLED],
+      nodes: board('pooled-sound'),
+      edges: EDGES,
+    });
+    expect(vm.referenceUrls).toEqual({ image: [], video: [], audio: [] });
+    expect(vm.mentionTokens).toEqual({});
+  });
+
+  it('has an empty pool and sends nothing under a model with no pool param', () => {
+    const vm = buildAudioPanelViewModel({
+      ...BASE,
+      mode: 'sfx',
+      models: [PLAIN],
+      nodes: board('plain-sound'),
+      edges: EDGES,
+      atMentionedSourceIds: MENTIONED,
+    });
+    expect(vm.pool).toEqual({});
+    expect(vm.referenceUrls).toEqual({ image: [], video: [], audio: [] });
+    expect(vm.mentionTokens).toEqual({});
   });
 });
