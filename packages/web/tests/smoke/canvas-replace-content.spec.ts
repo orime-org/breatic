@@ -198,6 +198,19 @@ test('Replace gives a text node another one\'s words, keeps its edge and @ chip,
   await expect(nodeEl(a)).toContainText('Old harbour words.');
 });
 
+test('a History panel open on the node lists the replacement without being reopened', async () => {
+  const a = await addNode('text', { x: 0, y: 0 }, 'Words before.');
+  const b = await addNode('text', { x: 0, y: 420 }, 'Words after.');
+  await pickFromMenu(a, 'node-menu-history');
+  const rows = page.getByTestId('node-history-row');
+  await expect(rows).toHaveCount(0, { timeout: 20_000 });
+
+  await replace(a, b);
+
+  await expect(rows).toHaveCount(2, { timeout: 20_000 });
+  await expect(rows.filter({ hasText: 'Words before.' })).toHaveCount(1);
+});
+
 test('Escape ends a Replace pick and leaves the node as it was', async () => {
   const a = await addNode('text', { x: 0, y: 0 }, 'Keep these words.');
   const b = await addNode('text', { x: 0, y: 420 }, 'Other words.');
