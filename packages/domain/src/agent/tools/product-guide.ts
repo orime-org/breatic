@@ -371,9 +371,20 @@ export function renderProductGuide(): string {
       "until they are charged (a grey bar while it loads, a dash when it " +
       "cannot be loaded); it only shows the balance, and topping up is not done here. The owner also has a " +
       "person icon with a plus, which opens " +
-      `${quoted(t("share.inviteSection"))}: type an address in ${quoted(t("share.invitePlaceholder"))}, pick ` +
-      `${quoted(t("share.role.view"))} or ${quoted(t("share.role.edit"))} and press ` +
-      `${quoted(t("share.inviteButton"))}; an address that is not one shows ${quoted(t("share.invalidEmail"))} ` +
+      `${quoted(t("share.inviteSection"))}: a box ${quoted(t("share.invitePlaceholder"))} with ` +
+      `${quoted(t("share.role.view"))} or ${quoted(t("share.role.edit"))} beside it, and under it every member of the ` +
+      "studio this project belongs to, with their name and email. Clicking a member ticks or unticks them, and several " +
+      "can be ticked to invite them together. Someone already on the project is marked as already in the project with " +
+      `their role, and someone already invited shows ` +
+      `${quoted(t("share.alreadyInvited"))}; neither can be ticked, and revoking an invitation makes that person tickable again. ` +
+      `Typing in the box narrows the list by name or email, showing ${quoted(t("share.noMatch"))} when nobody matches; a ` +
+      `studio with nobody else in it shows ${quoted(t("share.noOtherMembers"))}. To invite someone outside the studio, type ` +
+      "their full address: a row inviting that address appears on top, and the button sends to it whether or not its " +
+      "row is ticked. The button reads " +
+      `${quoted(t("share.inviteButton"))}, or ${quoted(t("share.inviteButtonCount", { count: 2 }))} with the number of people ` +
+      `it will invite; pressing it with only text that is not an address shows ${quoted(t("share.invalidEmail"))} ` +
+      "When every invitation goes out the popover closes; when some are refused it stays open, the refused people stay " +
+      "ticked with the reason under their row, and the others are sent. " +
       "Someone who already has an account receives an invitation in their bell and, when email is enabled, " +
       "by email. An unregistered address receives an email linking to registration; after that same address " +
       "is verified, its invitations appear in the new account's bell. Registration from the email pre-fills " +
