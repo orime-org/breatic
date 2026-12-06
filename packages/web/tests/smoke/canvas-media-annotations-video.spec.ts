@@ -245,9 +245,9 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
   }
 });
 
-// Design 4.1.1: annotations opened on a video at once after its upload, before its presentation is ready, then again
-// once it binds. Each time the node playing when they open stops, play and pause move only the dialog's video, and the
-// playhead lands on the note selected.
+// Design 4.1.1: annotations opened on a video at once after its upload, used before its presentation is ready and, in
+// the same dialog, once it binds, then opened again over the node playing it. Each time the node playing when they open
+// stops, play and pause move only the dialog's video, and the playhead shown lands on the note selected.
 test('before and after its presentation binds, a fresh video plays only in the dialog and goes to the note selected @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
   // The presentation is prepared by the ingest Worker after the upload, which the case waits for (up to 5 minutes).
   test.setTimeout(8 * 60_000);
@@ -276,6 +276,12 @@ test('before and after its presentation binds, a fresh video plays only in the d
      */
     const dialogTime = (): Promise<number> => dialog.locator('video').first().evaluate((el: HTMLVideoElement) => el.currentTime);
     /**
+     * The playhead the dialog shows, read from the strip's time label.
+     * @returns Seconds.
+     */
+    const shownTime = async (): Promise<number> =>
+      Number(/([\d.]+) s$/.exec((await dialog.getByTestId('video-playback-times').locator('span').nth(1).textContent()) ?? '')?.[1] ?? NaN);
+    /**
      * Plays the node on the canvas, then opens its annotations, which stop it.
      */
     const openWhilePlaying = async (): Promise<void> => {
@@ -297,6 +303,8 @@ test('before and after its presentation binds, a fresh video plays only in the d
       await expect.poll(dialogTime, { timeout: 30_000 }).toBeGreaterThan(from + 0.3);
       await play.click();
       await expect.poll(playing).toEqual([]);
+      // Stopped, the playhead shown is where the video stands.
+      await expect.poll(async () => Math.abs(await shownTime() - await dialogTime())).toBeLessThan(0.05);
     };
 
     await openWhilePlaying();
@@ -304,6 +312,7 @@ test('before and after its presentation binds, a fresh video plays only in the d
     await expect(pinTool).toHaveAttribute('aria-disabled', 'true');
     // Before the presentation binds: play and pause, a time point taken where the playhead stopped, then a select.
     await playThenPause();
+    const stoppedAt = await shownTime();
     await dialog.locator('header').click();
     await page.keyboard.press('i');
     await page.getByTestId('doc-comment-media-annotation-input').fill('fresh note');
@@ -312,20 +321,35 @@ test('before and after its presentation binds, a fresh video plays only in the d
     await expect(note).toBeVisible();
     const [, m, s] = /(\d):(\d\d\.\d\d)/.exec((await note.textContent()) ?? '')!;
     const noteAt = Number(m) * 60 + Number(s);
+    expect(Math.abs(noteAt - stoppedAt)).toBeLessThan(0.02);
+    /**
+     * The video and the playhead shown stand on the note.
+     */
+    const onNote = async (): Promise<void> => {
+      await expect.poll(async () => Math.abs(await dialogTime() - noteAt)).toBeLessThan(0.05);
+      await expect.poll(async () => Math.abs(await shownTime() - noteAt)).toBeLessThan(0.05);
+    };
     await playThenPause();
     await note.click();
-    await expect.poll(async () => Math.abs(await dialogTime() - noteAt)).toBeLessThan(0.05);
+    await onNote();
     await expect(pinTool).toHaveAttribute('aria-disabled', 'true');
 
-    // Once it binds, the same reach the presented picture, opened again over the node playing it.
+    // Once it binds, in the same dialog, the presented picture takes the place the original left, and the same reach it.
     await expect(pinTool).not.toHaveAttribute('aria-disabled', 'true', { timeout: 5 * 60_000 });
+    await onNote();
+    await playThenPause();
+    await note.click();
+    await onNote();
+    expect(await playing()).toEqual([]);
+
+    // Opened again over the node playing the presented picture.
     await dialog.locator('header').click();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await openWhilePlaying();
     await playThenPause();
     await note.click();
-    await expect.poll(async () => Math.abs(await dialogTime() - noteAt)).toBeLessThan(0.05);
+    await onNote();
     expect(await playing()).toEqual([]);
   } finally {
     await deleteSpace(page, c.spaceId);
