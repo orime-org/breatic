@@ -493,7 +493,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
       data-picked={picked || undefined}
       // Keys never reach the list, so cmdk's current row is not shown; the pointer's row is.
       className={open
-        ? 'flex-col items-stretch gap-1 cursor-pointer data-[selected=true]:bg-transparent hover:bg-accent data-[selected=true]:hover:bg-accent'
+        ? 'group/row flex-col items-stretch gap-1 cursor-pointer data-[selected=true]:bg-transparent hover:bg-accent data-[selected=true]:hover:bg-accent'
         : 'flex-col items-stretch gap-1 data-[disabled=true]:opacity-100'}
     >
       <div className='flex items-center gap-2'>
@@ -510,7 +510,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
           ) : (
             <>
               <div className='truncate text-sm font-semibold'>{name}</div>
-              <div className='truncate text-xs text-muted-foreground'>{email}</div>
+              <div className='truncate text-xs text-muted-foreground group-hover/row:text-row-foreground-muted'>{email}</div>
             </>
           )}
         </div>

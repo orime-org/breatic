@@ -326,6 +326,13 @@ describe('ShareDialog — Studio member list', () => {
     expect(screen.queryByTestId('share-candidates-no-match')).toBeNull();
   });
 
+  it('lifts the email of the hovered row to the hovered-row text colour', async () => {
+    setup();
+    const open = await screen.findByTestId('share-candidate-u-zhou');
+    expect(open.className).toContain('group/row');
+    expect(within(open).getByText('zhou@studio.test').className).toContain('group-hover/row:text-row-foreground-muted');
+  });
+
   it('writes a sign-up badge as one piece of text, so the spaces around the dot stay', async () => {
     vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([pending(null, 'later@outside.test', 'later@outside.test')]);
     setup();
