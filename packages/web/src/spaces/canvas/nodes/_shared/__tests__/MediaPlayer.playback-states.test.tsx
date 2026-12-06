@@ -149,6 +149,29 @@ describe('the player table: a renderer still loading or lost', () => {
     expect(next.played).not.toHaveBeenCalled();
   });
 
+  it('loading x render failure holds playing as no, so a later element does not start by itself', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    const view = render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    act(() => handle.current!.play());
+    const first = driver.sessions[0]!;
+    act(() => first.callbacks.error('media-load-failed'));
+    expect(pushed.at(-1)).toMatchObject({ playing: false });
+    view.rerender(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource('d'.repeat(64))} onPlayback={onPlayback} />);
+    const next = driver.sessions[1]!;
+    act(() => next.callbacks.ready(next.element, next.surface));
+    expect(next.played).not.toHaveBeenCalled();
+  });
+
+  it('loading x source gone hands the place a mount started with to the original', () => {
+    const start = { time: 20, playing: false, muted: true, volume: 0.5 };
+    const seek = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+    const view = render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} start={start} onPlayback={onPlayback} />);
+    view.rerender(<MediaPlayer modality='video' src={SRC} videoSource={null} start={start} onPlayback={onPlayback} />);
+    const original = view.container.querySelector<HTMLVideoElement>(`video[src="${SRC}"]`)!;
+    expect(seek.mock.contexts.includes(original) && seek.mock.calls.some(([time]) => time === 20)).toBe(true);
+    expect(original.muted).toBe(true);
+  });
+
   it('lost x eviction still rests the player, so pointing at it rebuilds a renderer', () => {
     render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
     const first = driver.sessions[0]!;
@@ -184,10 +207,25 @@ describe('the player table: commands from the host', () => {
     expect(first.seeks.at(-1)).toBe(6);
   });
 
-  it('has no media() for a host to hold an element by', () => {
+  it('a pause with no element takes back a held play, so the next element stays still', () => {
     const handle = React.createRef<MediaPlayerHandle>();
-    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} />);
-    expect('media' in handle.current!).toBe(false);
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    act(() => handle.current!.play());
+    act(() => handle.current!.pause());
+    expect(pushed.at(-1)).toMatchObject({ playing: false });
+    const first = driver.sessions[0]!;
+    act(() => first.callbacks.ready(first.element, first.surface));
+    expect(first.played).not.toHaveBeenCalled();
+  });
+
+  it('an element entering is pushed as it stands, never as the element before it', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    act(() => handle.current!.seek(7));
+    const from = pushed.length;
+    const first = driver.sessions[0]!;
+    act(() => first.callbacks.ready(first.element, first.surface));
+    expect(pushed.slice(from).map((state) => state.time)).not.toContain(0);
   });
 });
 
@@ -204,5 +242,21 @@ describe('the player table: a file change', () => {
     act(() => next.callbacks.ready(next.element, next.surface));
     expect(next.seeks.at(-1) ?? 0).toBe(0);
     expect(next.element.volume).toBe(0.4);
+  });
+
+  it('empties the place on a file change, so coming back to the first file starts it at 0', () => {
+    const view = render(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    const first = driver.sessions[0]!;
+    bindAt(first, 5, false);
+    act(() => first.callbacks.evicted?.(clear(first)));
+    const other = 'https://assets.example.test/other.webm';
+    view.rerender(<MediaPlayer modality='video' src={other} videoSource={{ ...alphaSource('c'.repeat(64)), canonicalURL: other }} onPlayback={onPlayback} />);
+    const shown = driver.sessions[1]!;
+    act(() => shown.callbacks.ready(shown.element, shown.surface));
+    view.rerender(<MediaPlayer modality='video' src={SRC} videoSource={alphaSource()} onPlayback={onPlayback} />);
+    fireEvent.pointerEnter(screen.getByTestId('media-player'));
+    const back = driver.sessions.at(-1)!;
+    act(() => back.callbacks.ready(back.element, back.surface));
+    expect(back.seeks.at(-1) ?? 0).toBe(0);
   });
 });

@@ -70,17 +70,6 @@ describe('canonical owned video in the existing player', () => {
     expect(onBinding.mock.calls.at(-1)![0].binding).toBeNull();
   });
 
-  // The original's element leaves the page when the presented version takes over, before that version binds: a host
-  // that read the element off the handle hears of it through a new handle.
-  it('hands out a new handle when its original element gives way to the presented version', () => {
-    const handles: (MediaPlayerHandle | null)[] = [];
-    const onHandle = (handle: MediaPlayerHandle | null): void => { handles.push(handle); };
-    const view = render(<MediaPlayer ref={onHandle} modality='video' src={source.canonicalURL} videoSource={null} />);
-    const first = handles.at(-1)!;
-    view.rerender(<MediaPlayer ref={onHandle} modality='video' src={source.canonicalURL} videoSource={source} />);
-    expect(handles.at(-1)).not.toBe(first);
-  });
-
   // Full screen left the player for the corner button (`MediaFullscreen`), which opens its own view of the source.
   it('keeps controls inside the canonical display box, never packed dimensions', () => {
     const onDimensions = vi.fn(); const onBinding = vi.fn();

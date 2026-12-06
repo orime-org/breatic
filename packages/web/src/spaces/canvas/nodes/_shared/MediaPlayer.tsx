@@ -273,14 +273,16 @@ export function MediaPlayer({
   const isVideo = modality === 'video';
   const ownsVideo = isVideo && videoSource != null;
   const key = videoSource ? runtimeSourceKeyOf(videoSource) : JSON.stringify([src, null]);
-  const wanted = React.useRef({ key, active, src, lands: true, awakeNow: true });
-  wanted.current = { ...wanted.current, key, active, src };
+  const wanted = React.useRef({ key, active, src });
+  wanted.current = { key, active, src };
   const consumers = React.useRef({ onVideoBinding, onPresentedFrame, onDimensions, onPlayback });
   consumers.current = { onVideoBinding, onPresentedFrame, onDimensions, onPlayback };
   // The host the erase selection is drawn into over the canonical display (inner#2048).
   const overlayHost = React.useRef<HTMLDivElement>(null);
   // Where the opening player stood (full screen over a node) reaches the first presented element the same way.
   const handoff = React.useRef<Handoff | null>(isVideo && start !== undefined ? { src, ...start } : null);
+  // A file change empties the place; the sound stays with the player (design 4.1.1 handoff table).
+  if (handoff.current !== null && handoff.current.src !== src) handoff.current = null;
   // The sound is the player's, kept across elements and files; a file change drops only the place.
   const sound = React.useRef({ volume: start?.volume ?? 1, muted: start?.muted ?? false });
   const [held, setHeld] = React.useState(0);
@@ -365,13 +367,14 @@ export function MediaPlayer({
   }, []);
   /**
    * Keeps where a bound element stood as it goes (design 4.1.1): only for this file, and playing only when the same
-   * file's picture is replaced; a release, a rest or a failure stops it.
+   * file's picture is replaced or lost; an eviction or a failure stops it. Where the next element lands decides the
+   * rest, in the effect that stops a place that may not play.
    * @param leaving - The element as it stood.
    * @throws {never} Never.
    */
   const acceptLeave = React.useCallback((leaving: MediaSurfaceLeaving): void => {
     if (leaving.canonicalURL !== wanted.current.src) return;
-    const keeps = leaving.cause === 'lost' || (leaving.cause === 'released' && wanted.current.lands);
+    const keeps = leaving.cause === 'lost' || leaving.cause === 'released';
     hold({ time: leaving.time, playing: keeps && leaving.playing, volume: leaving.volume, muted: leaving.muted });
   }, [hold]);
   const snapshot = notice?.key === key && active ? notice.value : null;
@@ -379,10 +382,21 @@ export function MediaPlayer({
   // A native element mounted with this player takes `start` in the commit of the click that opened it (Safari needs play
   // there); a presented element takes it through the waiting place.
   const p = useMediaPlayer(ref, duration, start, ownsVideo ? binding : undefined);
-  const startHandoff = React.useRef(handoff.current);
+  // Only a native element mounted with the player takes `start` there; a presented mount takes it through enter().
+  const startHandoff = React.useRef(ownsVideo ? null : handoff.current);
   // Whether the original played the last time it was shown; read once it has gone, after its transport paused it.
   const originalPlaying = React.useRef(false);
   if (isVideo && videoSource === null) originalPlaying.current = p.playing;
+  // Chromium keeps at most 16 live WebGL contexts per page, so an unused transparent node shows its cover instead of one,
+  // and a player whose renderer the page pool releases rests (on its cover, or the loading placeholder) until the user
+  // reaches it: restarting at once would release the next one, and a page of them would release each other forever.
+  const restsAtFirst = restsOnCover && videoSource?.presentation.playback.kind === 'alpha-packed' && poster !== undefined;
+  const [wake, setWake] = React.useState<{ key: string; awake: boolean } | null>(null);
+  const awake = wake?.key === key ? wake.awake : !restsAtFirst;
+  const reach = React.useCallback((): void => setWake({ key, awake: true }), [key]);
+  const rest = React.useCallback((): void => setWake({ key, awake: false }), [key]);
+  // A renderer that failed for good, not one whose context went and may come back (design 4.1.1 lost row).
+  const failed = snapshot?.status === 'failed' && snapshot.error !== 'webgl-context-lost';
   // A presented video is read and moved through its owned element; the native ref is the original's.
   // The element playing now: the presented version's binding, or the original's, or audio; none while one loads or rests.
   const element = binding?.element ?? (ownsVideo ? null : ref.current);
@@ -391,7 +405,7 @@ export function MediaPlayer({
      * Wakes a player resting after the page pool released it, so a waiting command reaches the next element.
      * @throws {never} Never.
      */
-    const wakeIfResting = (): void => { if (ownsVideo && !wanted.current.awakeNow) reachRef.current(); };
+    const wakeIfResting = (): void => { if (ownsVideo && !awake) reach(); };
     return {
       // Nothing bound: the place still waiting for this file is where this player stands.
       read: () => {
@@ -432,29 +446,14 @@ export function MediaPlayer({
         else { hold({ time: state.time, muted: state.muted, volume: state.volume }); wakeIfResting(); }
       },
     };
-  }, [binding, src, ownsVideo, hold]);
+  }, [binding, src, ownsVideo, hold, awake, reach]);
   const unavailable = ownsVideo && binding === null;
-  // Chromium keeps at most 16 live WebGL contexts per page, so an unused transparent node shows its cover instead of one,
-  // and a player whose renderer the page pool releases rests (on its cover, or the loading placeholder) until the user
-  // reaches it: restarting at once would release the next one, and a page of them would release each other forever.
-  const restsAtFirst = restsOnCover && videoSource?.presentation.playback.kind === 'alpha-packed' && poster !== undefined;
-  const [wake, setWake] = React.useState<{ key: string; awake: boolean } | null>(null);
-  const awake = wake?.key === key ? wake.awake : !restsAtFirst;
-  // Where a leaving element lands decides whether the place keeps playing: the next element of this file plays on only
-  // when it comes straight (loading again, or the original); a rest or an inactive surface stops it (design 4.1.1).
-  wanted.current = { ...wanted.current, lands: !ownsVideo || (active && awake), awakeNow: awake };
-  const reach = React.useCallback((): void => setWake({ key, awake: true }), [key]);
-  const reachRef = React.useRef(reach);
-  reachRef.current = reach;
-  const rest = React.useCallback((): void => {
-    setWake({ key, awake: false });
-    if (waitingFor(handoff.current, wanted.current.src)) hold({ playing: false });
-  }, [key, hold]);
   const displaysOriginal = isVideo && videoSource === null;
-  // A surface that stops being shown, or a player that falls asleep, keeps its place but does not play on by itself.
+  // The one rule for a place that may not play on (design 4.1.1): a surface not shown, a player asleep or a renderer that
+  // failed keeps its place but never starts by itself. It runs after every leave of the same commit has been held.
   React.useEffect(() => {
-    if (ownsVideo && !(active && awake) && waitingFor(handoff.current, src)?.playing) hold({ playing: false });
-  }, [ownsVideo, active, awake, src, hold]);
+    if (ownsVideo && (!(active && awake) || failed) && waitingFor(handoff.current, src)?.playing) hold({ playing: false });
+  }, [ownsVideo, active, awake, failed, src, hold]);
   // The original's element enters with the waiting place and leaves with its own (design 4.1.1 original row). A passive
   // effect: a presented surface that goes in the same commit reports where it stood from its own passive cleanup, which
   // React runs before this one.
@@ -468,13 +467,14 @@ export function MediaPlayer({
     return () => {
       if (wanted.current.src !== mountedFor) return;
       // The transport's own cleanup has paused the element by now; whether it played is the last state it showed.
-      hold({ time: el.currentTime, playing: wanted.current.lands && originalPlaying.current, volume: el.volume, muted: el.muted });
+      hold({ time: el.currentTime, playing: originalPlaying.current, volume: el.volume, muted: el.muted });
     };
   }, [displaysOriginal, src, enter, hold]);
   // Pushed whenever where the player stands, or the element under it, changes.
   React.useEffect(() => {
-    // The element's sound is the player's, whoever changed it (its own controls included).
-    if (element) sound.current = { volume: p.volume, muted: p.muted };
+    // The element's sound is the player's, whoever changed it (its own controls included). The element is read itself:
+    // the mirrored state lags one commit behind an element that just entered.
+    if (element) sound.current = { volume: element.volume, muted: element.muted };
     const push = consumers.current.onPlayback;
     if (!push) return;
     const pending = waitingFor(handoff.current, src);
@@ -485,12 +485,12 @@ export function MediaPlayer({
      * @returns Its media time, or undefined.
      */
     const frameTime = (): number | undefined => presented?.getPresentedFrame()?.mediaTime;
-    const time = el ? frameTime() ?? p.currentTime : pending?.time ?? 0;
+    const time = el ? frameTime() ?? el.currentTime : pending?.time ?? 0;
     push({
       time,
-      playing: el ? p.playing : pending?.playing ?? false,
-      volume: el ? p.volume : pending?.volume ?? sound.current.volume,
-      muted: el ? p.muted : pending?.muted ?? sound.current.muted,
+      playing: el ? !el.paused : pending?.playing ?? false,
+      volume: el ? el.volume : pending?.volume ?? sound.current.volume,
+      muted: el ? el.muted : pending?.muted ?? sound.current.muted,
       duration: p.duration,
       clock: { element: el, read: () => (el ? frameTime() ?? el.currentTime : waitingFor(handoff.current, src)?.time ?? 0) },
     });
