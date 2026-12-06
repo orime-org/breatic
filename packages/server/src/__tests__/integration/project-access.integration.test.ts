@@ -327,10 +327,11 @@ describe("loadForViewer — only members enter, and opening writes nothing (A4 A
     const studioId = await insertStudio(owner);
     await insertStudioMember(studioId, owner, "admin");
     const pid = await insertProject(studioId, owner);
-    const [{ slug }] = await sql<{ slug: string }[]>`SELECT slug FROM studios WHERE id = ${studioId}`;
+    const [studio] = await sql<{ slug: string }[]>`SELECT slug FROM studios WHERE id = ${studioId}`;
 
     const opened = await projectService.loadForViewer(pid, owner);
-    expect(opened.studioSlug).toBe(slug);
+    expect(studio?.slug).toMatch(/^pv-studio-/);
+    expect(opened.studioSlug).toBe(studio?.slug);
   });
 
   it("someone outside the studio gets 404, so existence is not leaked", async () => {
