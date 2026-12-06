@@ -498,8 +498,7 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.agent.role.storyboard_artist"))} and ${quoted(t("chat.agent.role.character"))}, each card ` +
       "with a line on what that role is good at. " +
       `${quoted(t("chat.agent.role.character"))} makes the Agent the actor for one character in the user's work: ` +
-      "the user writes the character's name into its text where it asks for it, and talks the part through with it " +
-      "the way a director does. " +
+      "the user writes the character's name into its text where it asks for it, and talks the part through with it. " +
       "Below the cards a box always shows the role's text: the picked template's full text in the interface " +
       "language, which the new Agent keeps as its own copy and which can be changed, added to or emptied before " +
       "creating. Someone who wants a role in their own words picks " +
