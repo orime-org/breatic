@@ -211,6 +211,22 @@ test('a History panel open on the node lists the replacement without being reope
   await expect(rows.filter({ hasText: 'Words before.' })).toHaveCount(1);
 });
 
+test('the node says Replacing until its new content lands', async () => {
+  const a = await addNode('text', { x: 0, y: 0 }, 'Words before.');
+  const b = await addNode('text', { x: 0, y: 420 }, 'Words after.');
+  // Held back so the in-flight state is on screen long enough to see.
+  await page.route('**/canvas/paste', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
+  await pickFromMenu(a, 'node-menu-replace');
+  await nodeEl(b).click();
+
+  await expect(nodeEl(a).getByTestId('node-replacing')).toHaveText('Replacing…');
+  await expect(nodeEl(a)).toContainText('Words after.', { timeout: 10_000 });
+  await expect(nodeEl(a).getByTestId('node-replacing')).toHaveCount(0);
+});
+
 test('Escape ends a Replace pick and leaves the node as it was', async () => {
   const a = await addNode('text', { x: 0, y: 0 }, 'Keep these words.');
   const b = await addNode('text', { x: 0, y: 420 }, 'Other words.');
