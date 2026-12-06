@@ -45,6 +45,18 @@ describe('canvas session store', () => {
     expect(store.getState().pickSession).toBeNull();
   });
 
+  it('holds each node a replacement is running for until that replacement ends (inner#2329)', () => {
+    const store = createCanvasSessionStore();
+
+    store.getState().startReplacing('a');
+    store.getState().startReplacing('a');
+    store.getState().endReplacing('a');
+    expect(store.getState().replacingNodeIds).toEqual(['a']);
+
+    store.getState().endReplacing('a');
+    expect(store.getState().replacingNodeIds).toEqual([]);
+  });
+
   it('lets the note tool and a pick claim the next click one at a time', () => {
     const store = createCanvasSessionStore();
 

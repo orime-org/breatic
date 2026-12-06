@@ -144,6 +144,22 @@ describe('a Replace pick', () => {
     expect(canvasSessions.of('s').getState().pickSession).toBeNull();
   });
 
+  it('shows the node being replaced until its replacement settles', async () => {
+    let settle!: () => void;
+    vi.mocked(replaceNodeContent).mockReturnValueOnce(new Promise<void>((resolve) => { settle = resolve; }));
+    pickOnA();
+
+    clickNode('b');
+
+    const row = screen.getByTestId('node-replacing');
+    expect(row).toHaveTextContent(en.canvas.replaceContent.pending);
+    expect(document.querySelector('.react-flow__node[data-id="a"]')).toContainElement(row);
+    await act(async () => {
+      settle();
+    });
+    expect(screen.queryByTestId('node-replacing')).toBeNull();
+  });
+
   it('ignores a click on a dimmed node and keeps picking', () => {
     pickOnA();
 
