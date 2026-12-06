@@ -110,6 +110,10 @@ describe('ShareDialog — Studio member list', () => {
     await user.click(row('u-invited'));
     expect(row('u-editor')).not.toHaveAttribute('data-picked');
     expect(screen.getByTestId('share-send-invite')).toBeDisabled();
+    // A picked person stays listed whatever is typed, so a search that matches neither shows whether they were picked.
+    await user.type(screen.getByTestId('share-invite-input'), 'zhou');
+    expect(screen.queryByTestId('share-candidate-u-editor')).toBeNull();
+    expect(screen.queryByTestId('share-candidate-u-invited')).toBeNull();
   });
 
   it('filters the list by name or address as the Owner types', async () => {
