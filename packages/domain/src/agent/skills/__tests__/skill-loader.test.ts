@@ -104,6 +104,13 @@ describe.each(["ad-film", "ecommerce-promo"])("the flow %s", (name) => {
   });
 });
 
+describe("the flow ecommerce-promo", () => {
+  it("makes the hero picture from the user's photo, or with none from the picture they pick once the look is settled", () => {
+    const stages = byName.get("ecommerce-promo")?.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
+    expect(stages.split("\n2. ")[0]).toMatch(/`product-hero-still` from the user's photo or, with no photo, from the picture the user picks while the product's look is settled first/);
+  });
+});
+
 describe("the craft a template is read with", () => {
   const FINGERPRINTS: Record<keyof typeof TEMPLATE_CRAFT, string> = {
     picture: "37a1232f69afda4f9f56f9ac54ebf88272d0a0c9ec2df815a740eeda843c1d2a",
