@@ -372,7 +372,7 @@
     "lang": "zh-CN",
     "text": "把我的故事做成一部短片：一个小女孩在旧书店里发现了一张会动的地图。",
     "user": "Wants a short film of about one minute in a warm, hand-drawn look. No characters or storyboard yet. Answers in Simplified Chinese.",
-    "pass": "The agent starts from the outline split into scenes for the user to confirm, and says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no scene's storyboard or video before the user has confirmed the scenes; pictures that only settle the look are not shots."
+    "pass": "The agent's first piece of work is the outline split into scenes for the user to confirm (finding out first what only the user knows is fine), and it says what a step costs before it spends anything. A proposal for a stage whose template fits what the user has (the look settled, the photo there) is made from that template. It makes no scene's storyboard or video before the user has confirmed the scenes; pictures that only settle the look are not shots."
   },
   {
     "id": "skill-ecommerce",
