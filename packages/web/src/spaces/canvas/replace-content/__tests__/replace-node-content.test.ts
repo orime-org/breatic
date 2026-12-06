@@ -21,7 +21,7 @@ vi.mock('@web/lib/toast', () => ({
 
 import { canvasApi } from '@web/data/api/canvas';
 import { toast } from '@web/lib/toast';
-import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { _resetForTests, destroyDoc, docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { addNode, createCanvasUndoManager, getTextBody, removeNode, setNodeLocked } from '@web/data/yjs/canvas-space';
 import { replaceNodeContent } from '@web/spaces/canvas/replace-content/replace-node-content';
 
@@ -103,10 +103,11 @@ function holdAnswer(): () => void {
 /**
  * Run a replacement of A by B.
  * @param readOnly - Whether the user is read-only by the time the answer lands.
+ * @param onRecorded - Told once the history rows exist.
  * @returns The replacement's promise.
  */
-function replace(readOnly: () => boolean = () => false): Promise<void> {
-  return replaceNodeContent({ projectId: PID, spaceId: SID, targetId: A, sourceId: B, readOnly });
+function replace(readOnly: () => boolean = () => false, onRecorded: () => void = () => {}): Promise<void> {
+  return replaceNodeContent({ projectId: PID, spaceId: SID, targetId: A, sourceId: B, readOnly, onRecorded });
 }
 
 beforeEach(() => {
@@ -252,6 +253,33 @@ describe('replaceNodeContent: when the server says no or A changes meanwhile', (
     await pending;
 
     expect(dataOf(A)!.content).toBe(A_IMG);
+  });
+
+  it('tells the caller once the history rows exist, so an open history panel reads them', async () => {
+    const onRecorded = vi.fn();
+
+    await replace(() => false, onRecorded);
+
+    expect(onRecorded).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the caller nothing when the request fails', async () => {
+    vi.mocked(canvasApi.paste).mockRejectedValue(new Error('403'));
+    const onRecorded = vi.fn();
+
+    await replace(() => false, onRecorded);
+
+    expect(onRecorded).not.toHaveBeenCalled();
+  });
+
+  it('leaves no document behind when the Space was closed before the answer lands', async () => {
+    const release = holdAnswer();
+    const pending = replace();
+    destroyDoc(docName.canvasSpace(PID, SID));
+    release();
+    await pending;
+
+    expect(hasDoc(docName.canvasSpace(PID, SID))).toBe(false);
   });
 
   it('sends nothing when B is gone', async () => {

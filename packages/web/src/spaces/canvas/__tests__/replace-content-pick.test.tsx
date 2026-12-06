@@ -139,7 +139,7 @@ describe('a Replace pick', () => {
     clickNode('b');
 
     expect(replaceNodeContent).toHaveBeenCalledWith(
-      expect.objectContaining({ projectId: 'p', spaceId: 's', targetId: 'a', sourceId: 'b' }),
+      expect.objectContaining({ projectId: 'p', spaceId: 's', targetId: 'a', sourceId: 'b', onRecorded: expect.any(Function) }),
     );
     expect(canvasSessions.of('s').getState().pickSession).toBeNull();
   });

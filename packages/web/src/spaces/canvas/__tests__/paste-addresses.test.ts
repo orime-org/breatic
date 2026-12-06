@@ -124,7 +124,7 @@ describe('historyItems', () => {
   });
 
   // inner#2329 design 7.5: every done result a copy carries can be restored from its history.
-  it('records each done result of a media copy after its content, and no failed one', () => {
+  it('records each done result of a media copy after its content, once each, and no failed one', () => {
     const items = historyItems([
       n('v', 'video', {
         content: SLOT_VID,
@@ -139,9 +139,9 @@ describe('historyItems', () => {
     ]);
     expect(items[0]).toEqual({ node_id: 'v', kind: 'media', content: SLOT_VID, coverUrl: SLOT_COVER });
     expect(items).toContainEqual({ node_id: 'v', kind: 'media', content: VID, coverUrl: COVER, width: 1280, height: 720, mimeType: 'video/mp4', size: 7, duration: 5 });
-    expect(items).toContainEqual({ node_id: 'v', kind: 'media', content: SLOT_VID, coverUrl: SLOT_COVER, width: 640, height: 360 });
     expect(items.every((item) => item.node_id === 'v' && item.kind === 'media')).toBe(true);
-    expect(items).toHaveLength(3);
+    // The result the node shows is its content, recorded once.
+    expect(items).toHaveLength(2);
   });
 });
 
