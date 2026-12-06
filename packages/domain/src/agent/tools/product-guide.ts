@@ -822,6 +822,15 @@ export function renderProductGuide(): string {
       "On a picture, video, sound or text node the rows are, top to bottom:",
     `- ${quoted(t("canvas.nodeMenu.generate"))}${generateNotOffered()} and ` +
       `${quoted(t("canvas.nodeMenu.upload"))}.`,
+    `- ${quoted(t("canvas.nodeMenu.replace"))}: puts the content of another node on the canvas into this one. A bar ` +
+      `at the top of the canvas says ${quoted(t("canvas.replaceContent.pickBanner"))}; nodes of the same kind that ` +
+      "hold something different stay bright and glow under the pointer, and every other node, this one included, " +
+      "fades. Clicking a bright one gives this node its content (on a picture, video or sound node, together with " +
+      "its row of results); this node keeps its name, place, links, group and the @ references to it, and the other " +
+      `node does not change. Esc or ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar cancels. The old ` +
+      "content and the new one both go into the node's history, from which the old one can be put back (its row is " +
+      `described further down this list). A locked node refuses it, and a replacement that does not go through says ` +
+      `${quoted(t("canvas.replaceContent.failed"))}`,
     `- On a picture node, ${quoted(t("canvas.nodeMenu.resetEmpty"))}: a panel under the node, headed ` +
       `${quoted(t("canvas.emptyImage.title"))}, has ${quoted(t("canvas.emptyImage.sections.ratio"))}, ` +
       `${quoted(t("canvas.emptyImage.sections.resolution"))} (width ${quoted(t("canvas.emptyImage.width"))} and ` +
@@ -836,7 +845,8 @@ export function renderProductGuide(): string {
       `an earlier one back, and a failed attempt shows ${quoted(t("canvas.history.failed"))}. The panel is headed ` +
       `${quoted(t("canvas.history.title"))} with the number of entries, closes with its X, and ends with ` +
       `${quoted(t("canvas.history.end"))} once everything is loaded. A pasted or duplicated picture, video or ` +
-      `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry, and a text ` +
+      `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry for it and one ` +
+      `for each other finished result in its row of results, and a text ` +
       `node with words in it with one ` +
       `${quoted(t("canvas.history.typeSnapshot"))} entry. A node with none shows ` +
       `${quoted(t("canvas.history.empty.title"))} and ${quoted(t("canvas.history.empty.hint"))} If it cannot ` +

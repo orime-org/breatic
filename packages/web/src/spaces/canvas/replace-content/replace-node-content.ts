@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as Y from 'yjs';
-import { nodeMediaOf, t } from '@breatic/shared';
+import { CANVAS_NODES_KEY, nodeMediaOf, t } from '@breatic/shared';
 
 import { canvasApi } from '@web/data/api/canvas';
 import { isNodeLocked, replaceTextBody, restoreNodeMedia, type SnapshotNode } from '@web/data/yjs/canvas-space';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { snapshotNodeData } from '@web/data/yjs/node-data-snapshot';
+import { checkAdd } from '@web/data/yjs/space-write';
 import { toast } from '@web/lib/toast';
 import { doneResultsOf } from '@web/spaces/canvas/node-clipboard';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
@@ -53,10 +54,11 @@ function snapshotOf(nodes: Y.Map<Y.Map<unknown>>, id: string): SnapshotNode | un
 export async function replaceNodeContent(input: ReplaceNodeContentInput): Promise<void> {
   const { projectId, spaceId, targetId, sourceId, readOnly, onRecorded } = input;
   const name = docName.canvasSpace(projectId, spaceId);
-  const nodes = getDoc(name).getMap<Y.Map<unknown>>('nodesMap');
+  const nodes = getDoc(name).getMap<Y.Map<unknown>>(CANVAS_NODES_KEY);
   const target = snapshotOf(nodes, targetId);
   const source = snapshotOf(nodes, sourceId);
-  if (target === undefined || source === undefined) return;
+  // Asked before the server is, as a paste asks, so a Space that cannot take the new content records no history for it.
+  if (target === undefined || source === undefined || !checkAdd(name).ok) return;
   const recorded = [target, { ...source, id: targetId }];
   try {
     await canvasApi.paste({ project_id: projectId, ...collectAddresses(recorded), history: historyItems(recorded) });
@@ -81,5 +83,7 @@ export async function replaceNodeContent(input: ReplaceNodeContentInput): Promis
     content: typeof source.data.content === 'string' ? source.data.content : '',
     media: nodeMediaOf(source.data),
     run: { results, resultIndex: selectedResult },
+    // Content, so it moves with the video it stands for (`sourceAnimation` in canvas-node.ts).
+    sourceAnimation: source.data.sourceAnimation ?? null,
   });
 }

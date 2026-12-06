@@ -1734,6 +1734,8 @@ export function setNodeExtractedText(
  *   cell (inner#2037), which come back as the node's strip with that cell marked. Anything else leaves no strip.
  * @param restored.run.results - The run's cells as the node carried them.
  * @param restored.run.resultIndex - The row's own cell among them.
+ * @param restored.sourceAnimation - For a replacement (inner#2329): the Motion link that belongs to the new content,
+ *   or null when it has none. Left out, the node's link is left as it is.
  */
 export function restoreNodeMedia(
   projectId: string,
@@ -1743,6 +1745,7 @@ export function restoreNodeMedia(
     content: string;
     media: NodeMediaFields;
     run?: { results?: unknown; resultIndex?: unknown };
+    sourceAnimation?: unknown;
   },
 ): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
@@ -1774,6 +1777,8 @@ export function restoreNodeMedia(
       data.delete('results');
       data.delete('selectedResult');
     }
+    if (restored.sourceAnimation === null) data.delete('sourceAnimation');
+    else if (restored.sourceAnimation !== undefined) data.set('sourceAnimation', restored.sourceAnimation);
   }, CONTENT_WRITE));
 }
 
