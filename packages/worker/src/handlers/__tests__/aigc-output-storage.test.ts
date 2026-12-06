@@ -22,6 +22,7 @@
  * shared ingest client and the real pull-loop router run on top of the doubles.
  */
 
+import { encodeTaskFailure } from "@breatic/shared";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import fc from "fast-check";
 import type * as coreModule from "@breatic/core";
@@ -690,6 +691,30 @@ describe("after the vendor answered done", () => {
     expect(h.world.row.errorMessage).toBe("no_result");
     expect(h.world.row.result?.runDone).toBeUndefined();
     expect(h.issueUploadGrant).not.toHaveBeenCalled();
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+  });
+});
+
+describe("a separation whose results are matched by track (inner#2082)", () => {
+  const NODES = ["node-1", "node-2", "node-3"];
+  const stems = { source: "mini_tool", toolId: "audio.separate", model: undefined, taskType: "audio", params: { audio: "https://cdn/in.mp3", split: "stems" }, targetNodeIds: NODES };
+
+  it("writes the tracks it answered and names the node whose track never came, without failing the run", async () => {
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "url", url: "https://vendor.example/s.mp3", label: "speaker" }, { kind: "url", url: "https://vendor.example/m.mp3", label: "bgm" }] });
+
+    const result = await pickup(jobOf(stems));
+
+    expect(result).not.toEqual({ returned: { failed: true, reason: "output_count_mismatch" } });
+    expect(h.world.row.result?.runDone).toMatchObject({ missing: [{ index: 1, reason: encodeTaskFailure("track_missing", { track: "sfx" }) }] });
+    expect(h.issueUploadGrant).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails the whole run with no charge when none of the tracks came", async () => {
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "url", url: "https://vendor.example/v.mp3", label: "vocals" }] });
+
+    const result = await pickup(jobOf(stems));
+
+    expect(result).toEqual({ returned: { failed: true, reason: "output_count_mismatch" } });
     expect(h.world.log).not.toContain("markCompletedAndBill");
   });
 });

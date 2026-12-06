@@ -45,7 +45,16 @@ import {
 } from '@web/spaces/canvas/generate/audio-slots';
 import { slotForPurpose, slotRefusalKey } from '@web/spaces/canvas/generate/slots';
 import { useEndPickWhenSlotGone } from '@web/spaces/canvas/generate/use-end-pick-when-slot-gone';
-import { NO_REFERENCE_KINDS } from '@web/spaces/canvas/generate/reference-urls';
+import {
+  mentionDurations,
+  mentionedReferenceUrls,
+  missingReferenceKind,
+  NO_REFERENCE_KINDS,
+  poolCounts,
+  poolKindOf,
+  poolParams,
+} from '@web/spaces/canvas/generate/reference-urls';
+import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
 import type { AudioSlot } from '@web/spaces/canvas/generate/audio-slots';
 import {
   AUDIO_MODE_OPTIONS,
@@ -217,6 +226,15 @@ function AudioGeneratePanelBody({
   // The press lives in the run-once registry, so a reopened panel still
   // shows it waiting (inner#1490).
   const isSubmitting = useGenerating(spaceId, nodeId);
+  // The ids the prompt `@`-mentions right now, as the image panel keeps them
+  // (inner#2082): the ref is read at click time so the submit sends exactly
+  // what the prompt says then; the state copy prices what the run sends.
+  const atMentionedRef = React.useRef<string[]>([]);
+  const [atMentioned, setAtMentioned] = React.useState<readonly string[]>([]);
+  const handleAtMentionsChange = React.useCallback((sourceIds: string[]) => {
+    atMentionedRef.current = sourceIds;
+    setAtMentioned((was) => (was.join('\n') === sourceIds.join('\n') ? was : sourceIds));
+  }, []);
 
   // Read during render: `getPromptFragment` is a synchronous document read with
   // no side effect, and null means the node has no seeded prompt for this mode — the panel
@@ -250,8 +268,8 @@ function AudioGeneratePanelBody({
   );
 
   const nodeVm = React.useMemo(
-    () => buildAudioPanelViewModel({ nodeId, nodes, models, mode }),
-    [nodeId, nodes, models, mode],
+    () => buildAudioPanelViewModel({ nodeId, nodes, edges, models, mode }),
+    [nodeId, nodes, edges, models, mode],
   );
   // With no voice held, the first voice of the model's list is the voice
   // (user 2026-09-29). Asked for only while it would be used.
@@ -340,9 +358,9 @@ function AudioGeneratePanelBody({
     const graph = readCanvasGraph(projectId, spaceId);
     return asContentView(graph.nodes.find((n) => n.id === nodeId)?.data);
   }, [projectId, spaceId, nodeId]);
-  const freshVm = React.useCallback(() => {
+  const freshVm = React.useCallback((atMentionedSourceIds?: ReadonlySet<string>) => {
     const graph = readCanvasGraph(projectId, spaceId);
-    const built = buildAudioPanelViewModel({ nodeId, nodes: graph.nodes, models, mode });
+    const built = buildAudioPanelViewModel({ nodeId, nodes: graph.nodes, edges: graph.edges, models, mode, atMentionedSourceIds });
     // The same default the render applied, read off the cache at click time.
     return withListDefaultVoice(
       built,
@@ -494,7 +512,19 @@ function AudioGeneratePanelBody({
 
   // The run as the click sends it: a model taking no prompt with these settings sends none, whatever the box
   // last held, and the lyrics go while the lyrics box is on the panel. Priced, and asked why no upstream here takes it (#1521), for the button and the click.
-  const estimateInput = audioEstimateInput({ ...vm, params }, slots, vm.promptRequired ? extractPromptText(promptText) : '', lyrics ? lyricsText : undefined);
+  // The references the prompt `@`-mentions, as the submit sends them, so the
+  // price and the reason no upstream takes the run (#1521) read the same run.
+  const mentionedUrls = React.useMemo(
+    () => mentionedReferenceUrls({ references, atMentioned: new Set(atMentioned), nodes }),
+    [references, atMentioned, nodes],
+  );
+  // And how long those run, as the video panel prices them: a price by the
+  // second reads each sent track, and picks its upstream by that price.
+  const mentionedDurations = React.useMemo(
+    () => mentionDurations(vm.pool, { references, atMentioned: new Set(atMentioned), nodes }),
+    [vm.pool, references, atMentioned, nodes],
+  );
+  const estimateInput = audioEstimateInput({ ...vm, params, referenceUrls: mentionedUrls, mentionDurations: mentionedDurations }, slots, vm.promptRequired ? extractPromptText(promptText) : '', lyrics ? lyricsText : undefined);
   const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   const onExecute = React.useCallback((): void => {
     // Every execute-critical value is read synchronously here, never from a
@@ -507,13 +537,15 @@ function AudioGeneratePanelBody({
       warnNodeGate(t(gateBlock.toastKey));
       return;
     }
-    const fresh = freshVm();
+    const fresh = freshVm(new Set(atMentionedRef.current));
     // Serialize at click time: a text chip substitutes its source node's
     // CURRENT words, and that node may have been edited since the last
-    // keystroke here.
+    // keystroke here; a media chip is written as the reference it sends.
     const freshPrompt = fresh.promptRequired
-      ? (promptEditorRef.current?.serializePrompt() ?? promptTextRef.current)
+      ? (promptEditorRef.current?.serializePrompt(fresh.mentionTokens) ?? promptTextRef.current)
       : '';
+    const pooled = poolParams(fresh.pool, fresh.referenceUrls);
+    const missing = audioMissing(fresh.modelEntry, mode, fresh.slotUrls, fresh.params, pooled);
     const freshLyrics = lyrics
       ? (lyricsEditorRef.current?.serializePrompt() ?? lyricsTextRef.current)
       : undefined;
@@ -532,7 +564,8 @@ function AudioGeneratePanelBody({
       speakersShort: fresh.speakersShort,
       linesEmpty: fresh.dialogueNames !== null && extractPromptText(freshPrompt).length === 0,
       ...tooShort(fresh.modelEntry, fresh.params),
-      missing: audioMissing(fresh.modelEntry, mode, fresh.slotUrls, fresh.params),
+      missing,
+      pools: poolCounts(fresh.pool, fresh.referenceUrls),
       lyricsRequired: lyrics,
       lyricsText: freshLyrics,
       inputRefusal: latestRefusal.current,
@@ -542,15 +575,25 @@ function AudioGeneratePanelBody({
       return;
     }
     if (verdict != null) {
-      const key = slotRefusalKey(
-        AUDIO_SLOTS,
-        audioSlotsForModel(fresh.modelEntry, mode, fresh.params),
-        verdict,
-      );
+      // Written out so the check that every id reaches a real message in all
+      // five catalogs can see it.
+      if (verdict.refusal === 'too-many-references') {
+        toast.warning(t('canvas.generatePanel.errorTooManyReferences', verdict.over));
+        return;
+      }
+      // An empty pool param is filled by `@`, not by a slot, as on the video panel.
+      const key =
+        poolKindOf(fresh.pool, verdict.slot) !== undefined
+          ? 'canvas.generatePanel.errorNoReferenceMention'
+          : slotRefusalKey(
+            AUDIO_SLOTS,
+            audioSlotsForModel(fresh.modelEntry, mode, fresh.params),
+            verdict,
+          );
       // `max` comes from the same value the gate judged by, so the sentence
       // can never name a limit other than the one that refused.
       const name = verdict.param === undefined ? '' : t(`canvas.generatePanel.param.${verdict.param}`);
-      if (key) toast.warning(t(key, { max: maxInputChars ?? 0, name }));
+      if (key) toast.warning(t(key, { max: maxInputChars ?? 0, name, kind: missingReferenceKind(fresh.pool, missing[0] ?? []) }));
       return;
     }
     // Unreachable past the gate above — `no-model` covers it — and stated so
@@ -585,6 +628,7 @@ function AudioGeneratePanelBody({
           // Only on a mode that collects them; absent leaves the field out of
           // the request rather than sending it empty.
           ...(freshLyrics !== undefined ? { lyricsText: freshLyrics } : {}),
+          poolParams: pooled,
         }),
     });
   }, [
@@ -651,6 +695,12 @@ function AudioGeneratePanelBody({
     [promptFullscreen, nodeName, t, closePromptFullscreen],
   );
   const mentionEmptyLabel = t('canvas.generatePanel.mentionEmpty');
+  // The model's pool says which `@` chips it uses (inner#2082); a model
+  // declaring none greys every media chip, as before.
+  const referenceKinds = useReferenceKinds(vm.pool);
+  // A media chip's words follow the pool, and a new record on every derive
+  // would rebuild the prompt slot each time the canvas moves.
+  const stableMentionTokens = useContentStable(vm.mentionTokens);
   // The speakers by name and voice, kept the same object while both are the same.
   const dialogueKey =
     vm.dialogueNames === null
@@ -675,15 +725,14 @@ function AudioGeneratePanelBody({
           fragment={fragment}
           placeholder={promptPlaceholder}
           onTextChange={onPromptChange}
-          // An audio node collects only text rows, and a text chip serializes
-          // into the prompt itself — no id ever becomes a model input here.
-          onAtMentionsChange={noop}
+          // A media chip becomes a model input under the model's pool param
+          // (inner#2082); a text chip serializes into the prompt itself.
+          onAtMentionsChange={handleAtMentionsChange}
           references={references}
-          // A media `@` chip is a model input on the other two panels; here
-          // no audio model declares a pool for one to travel in.
-          referenceKinds={NO_REFERENCE_KINDS}
+          referenceKinds={referenceKinds}
           mentionEmptyLabel={mentionEmptyLabel}
           caretProvider={caretProvider}
+          mentionTokens={stableMentionTokens}
           dialogue={dialogue}
           fullscreenLayer={promptLayer}
         />
@@ -695,7 +744,10 @@ function AudioGeneratePanelBody({
       fragment,
       promptPlaceholder,
       onPromptChange,
+      handleAtMentionsChange,
       references,
+      referenceKinds,
+      stableMentionTokens,
       mentionEmptyLabel,
       caretProvider,
       lyrics,
@@ -723,7 +775,9 @@ function AudioGeneratePanelBody({
           onAtMentionsChange={noop}
           // The same pool the style box reads: a song's words are often
           // already written in a text node on the canvas, and `@` is how they
-          // get in (user 2026-09-06).
+          // get in (user 2026-09-06). Media chips stay inert here even under a
+          // model with a pool: the lyrics are words to sing, and a picture or
+          // a track named inside them would reach the vendor as lyrics.
           references={references}
           referenceKinds={NO_REFERENCE_KINDS}
           mentionEmptyLabel={mentionEmptyLabel}
@@ -761,6 +815,7 @@ function AudioGeneratePanelBody({
       voiceSelectedId={vm.voiceSelectedId}
       voiceSelectedName={selectedVoice?.name ?? null}
       references={references}
+      referenceKinds={referenceKinds}
       referencePicking={referencePicking}
       slots={slots}
       slotUrls={stableSlotUrls}
@@ -781,7 +836,8 @@ function AudioGeneratePanelBody({
         speakersShort: vm.speakersShort,
         linesEmpty: vm.dialogueNames !== null && extractPromptText(promptText).length === 0,
         ...tooShort(vm.modelEntry, vm.params),
-        missing: audioMissing(vm.modelEntry, mode, vm.slotUrls, vm.params),
+        missing: audioMissing(vm.modelEntry, mode, vm.slotUrls, vm.params, poolParams(vm.pool, vm.referenceUrls)),
+        pools: poolCounts(vm.pool, vm.referenceUrls),
         lyricsRequired: lyrics,
         lyricsText,
         inputRefusal: refusalText,

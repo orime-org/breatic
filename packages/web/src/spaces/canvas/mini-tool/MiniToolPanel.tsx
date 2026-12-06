@@ -18,6 +18,7 @@ import {
   gridShapeOf,
   isModelTool,
   localParamLabelKey,
+  outputsOf,
   pickedCellsOf,
   UPRIGHT,
   type LocalToolSpec,
@@ -596,6 +597,15 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
               {t(spec.noteKey)}
             </p>
           )}
+          {/* A tool with ways to run says which nodes the picked one makes (inner#2082). */}
+          {isModelTool(spec) && spec.variant !== undefined ? (
+            <p data-testid='mini-tool-outputs-note' className='text-xs text-muted-foreground'>
+              {t('canvas.miniTool.panel.outputsNote', {
+                count: outputsOf(spec, params).length,
+                names: outputsOf(spec, params).map((output) => output.namePrefix).join(', '),
+              })}
+            </p>
+          ) : null}
           {promptFirst ? null : promptBox}
         </>}
       </div>

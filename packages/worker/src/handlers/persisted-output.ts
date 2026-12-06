@@ -119,6 +119,22 @@ export function nodeResultOf(output: PersistedOutput | undefined): NodeOutputRes
   };
 }
 
+/** A node a run made no output for, and why (inner#2082): its place in the run and the stored failure it settles with. */
+export interface MissingOutput {
+  index: number;
+  reason: string;
+}
+
+/**
+ * The nodes a run's stored result says it made no output for.
+ * @param result - The task's stored result.
+ * @returns Each such node's place and reason; empty when there is none.
+ */
+export function missingOf(result: unknown): MissingOutput[] {
+  const missing = typeof result === "object" && result !== null ? (result as { missing?: unknown }).missing : undefined;
+  return Array.isArray(missing) ? missing.filter((m): m is MissingOutput => typeof m?.index === "number" && typeof m?.reason === "string") : [];
+}
+
 /**
  * What each target node is told, read off the outputs this run produced.
  *
@@ -132,18 +148,25 @@ export function nodeResultOf(output: PersistedOutput | undefined): NodeOutputRes
  * @param outputs - What it produced, one per node.
  * @param cells - Every result of a run that asked for several (inner#2037): its one node is told the first that
  *   succeeded and carries them all.
+ * @param missing - The nodes the run made no output for, each failing with its own reason (inner#2082).
  * @returns One result per node, in the shape the event carries.
  */
 export function nodeResultsFrom(
   nodeIds: readonly string[],
   outputs: readonly PersistedOutput[],
   cells?: readonly StoredCell[],
-): Array<NodeOutputResult & { nodeId: string; cells?: StoredCell[] }> {
+  missing: readonly MissingOutput[] = [],
+): Array<NodeOutputResult & { nodeId: string; cells?: StoredCell[]; failure?: string }> {
   if (cells !== undefined) {
     const first = cells.find((cell) => cell.status === "done");
     return nodeIds.map((nodeId) => ({ nodeId, ...nodeResultOf(first?.output), cells: [...cells] }));
   }
-  return nodeIds.map((nodeId, i) => ({ nodeId, ...nodeResultOf(outputs[i]) }));
+  // The outputs fill the nodes in order around the ones the run left without one.
+  let next = 0;
+  return nodeIds.map((nodeId, i) => {
+    const left = missing.find((m) => m.index === i);
+    return left !== undefined ? { nodeId, ...nodeResultOf(undefined), failure: left.reason } : { nodeId, ...nodeResultOf(outputs[next++]) };
+  });
 }
 
 /**

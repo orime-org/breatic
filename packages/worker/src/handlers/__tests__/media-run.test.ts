@@ -354,7 +354,7 @@ describe("a synchronous step (inner#2160)", () => {
   it("is still handed to the sync place past the deadline, which alone knows whether its child already answered", async () => {
     const held = syncTicket(3);
     const { run, deps } = setup({ ticket: held, sendingAt: new Date() });
-    const answered = new MediaRunFailed(new Error("openrouter task failed: blocked"), [], "GPT Image 2.5");
+    const answered = new MediaRunFailed(new Error("openrouter task failed: blocked"), [], "GPT Image 2.6");
     const place = vi.fn(async () => Promise.reject(answered));
     deps.syncPlace = place;
 
@@ -464,6 +464,13 @@ describe("how a run ends", () => {
       reason,
       message: encodeTaskFailure("upstream_not_offered", { model: "Voice Model", upstream: "reseller" }),
     });
+  });
+
+  it("stores that the run's model left the catalog, naming no model (inner#2082)", async () => {
+    const reason = new NoUpstreamAvailable("old-model", [{ upstream: "reseller", kind: "model_withdrawn" }]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ reason, message: encodeTaskFailure("model_retired") });
   });
 
   it("names the upstream that ended the run, not a withdrawn one the run moved off (inner#2312)", async () => {

@@ -556,7 +556,7 @@ test('picking the photo paper diorama places the photo it asks for, wired, @\'d 
   await openGoal('posters');
   await page.getByTestId('generate-template-photo-paper-diorama').click();
 
-  await expect(page.getByTestId('generate-model-trigger')).toContainText('GPT Image 2.5', { timeout: 15_000 });
+  await expect(page.getByTestId('generate-model-trigger')).toContainText('GPT Image 2.6', { timeout: 15_000 });
   await expect(visibleSpace(page).locator('.react-flow__node')).toHaveCount(2, { timeout: 15_000 });
   expect(await graph()).toEqual({ names: ['Photo', 'image-template'], edges: ['Photo -> image-template'] });
   const prompt = page.getByTestId('generate-prompt-editor');

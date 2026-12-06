@@ -18,7 +18,17 @@
  * first of the model's own list instead, applied by {@link withListDefaultVoice}.
  */
 
-import { dialogueSideOf, dialogueSpeakers, OUTPUT_COUNT_TASK_TYPES, promptTaken, type ModelEntry, type OutputCount } from '@breatic/shared';
+import {
+  dialogueSideOf,
+  dialogueSpeakers,
+  OUTPUT_COUNT_TASK_TYPES,
+  promptTaken,
+  referenceKinds,
+  referencePool,
+  type ModelEntry,
+  type OutputCount,
+  type ReferencePool,
+} from '@breatic/shared';
 
 import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import { AUDIO_SLOTS } from '@web/spaces/canvas/generate/audio-slots';
@@ -38,6 +48,16 @@ import {
   voiceParamName,
 } from '@web/spaces/canvas/generate/voice-param';
 import { asContentView, type NodeRef } from '@web/data/yjs/node-view';
+import type { CanvasEdge } from '@web/data/yjs/canvas-space';
+import { deriveReferences } from '@web/spaces/canvas/generate/derive-references';
+import {
+  mentionTokens,
+  mentionedReferenceUrls,
+  NO_MENTION_TOKENS,
+  NO_REFERENCE_URLS,
+  type MentionTokens,
+  type ReferenceUrls,
+} from '@web/spaces/canvas/generate/reference-urls';
 import {
   isStandInOn,
   speakersShort,
@@ -95,7 +115,22 @@ export interface AudioPanelViewModel {
   slotThumbnails: AudioSlotUrls;
   /** How long each slot's track runs, where its pick recorded it (#2156). */
   slotDurations: Partial<Record<AudioSlot, number>>;
+  /**
+   * Where the active model's pool takes each kind in this mode, and how many
+   * (inner#2082); empty for a model that declares no pool param.
+   */
+  pool: ReferencePool;
+  /** The `@`-mentioned reference URLs, by kind, snapshotted for the execute payload. */
+  referenceUrls: ReferenceUrls;
+  /** How each mentioned picture or track is written into the prompt the model reads, by pool id. */
+  mentionTokens: MentionTokens;
 }
+
+/** Shared empty set for a prompt that mentions nothing (avoids a per-call allocation). */
+const EMPTY_SOURCE_IDS: ReadonlySet<string> = new Set();
+
+/** Empty text map: the pool reads only which sources are wired, never what a text node says. */
+const EMPTY_TEXT: ReadonlyMap<string, string> = new Map();
 
 /**
  * The speakers' names the lines offer, one per speaker row the settings show
@@ -136,15 +171,19 @@ function speakerVoices(model: ModelEntry | undefined, params: Readonly<Record<st
  * @param input - The node, the graph, the offered models and the active mode.
  * @param input.nodeId - The node the panel is open on.
  * @param input.nodes - Live canvas node views.
+ * @param input.edges - Live canvas edges (incoming = references).
  * @param input.models - The models this panel offers.
  * @param input.mode - The active generation mode.
+ * @param input.atMentionedSourceIds - Source node ids the prompt `@`-mentions; only these travel. Absent = none.
  * @returns The derived view model.
  */
 export function buildAudioPanelViewModel(input: {
   nodeId: string;
   nodes: ReadonlyArray<NodeRef>;
+  edges: ReadonlyArray<CanvasEdge>;
   models: ModelEntry[];
   mode: string;
+  atMentionedSourceIds?: ReadonlySet<string>;
 }): AudioPanelViewModel {
   const { nodeId, nodes, mode } = input;
   const content = asContentView(nodes.find((n) => n.id === nodeId)?.data);
@@ -171,6 +210,16 @@ export function buildAudioPanelViewModel(input: {
   const voiceChosen =
     voiceParam !== null && isVoiceChosen(storedRecord, voiceParam);
 
+  // The model's own pool says which kinds a run sends and under which param
+  // (inner#2082), as on the image panel; a model declaring none sends none.
+  const pool = referencePool(current, mode);
+  const mention = {
+    references: deriveReferences(nodeId, nodes, input.edges, EMPTY_TEXT),
+    atMentioned: input.atMentionedSourceIds ?? EMPTY_SOURCE_IDS,
+    nodes,
+  };
+  const sendsReferences = referenceKinds(pool).length > 0;
+
   return {
     model,
     modelEntry: current,
@@ -190,6 +239,9 @@ export function buildAudioPanelViewModel(input: {
     slotUrls: readSlotUrls(AUDIO_SLOTS, content),
     slotThumbnails: readSlotThumbnails(AUDIO_SLOTS, content),
     slotDurations: readSlotDurations(AUDIO_SLOTS, content),
+    pool,
+    referenceUrls: sendsReferences ? mentionedReferenceUrls(mention) : NO_REFERENCE_URLS,
+    mentionTokens: sendsReferences ? mentionTokens(pool, mention) : NO_MENTION_TOKENS,
   };
 }
 

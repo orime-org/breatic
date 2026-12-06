@@ -54,10 +54,17 @@ export type ModelControl =
       options: ParamOption[];
       /** The param a colour picked by hand is written to, as the last cell. */
       custom?: string;
-    };
+    }
+  /** A choice of language among many, as a searchable list naming each in the user's language (inner#2082). */
+  | { kind: 'languages'; name: string; options: LanguageOption[] };
+
+/** One option of a languages control: its BCP-47 tag names it in the user's language, its label when none can. */
+export interface LanguageOption extends ParamOption {
+  tag?: string;
+}
 
 /** How a mini-tool's registry asks a param to be drawn (inner#1304). */
-export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent';
+export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages';
 
 /**
  * How a pose on a sphere reads, azimuth then elevation then distance, each step
@@ -226,7 +233,22 @@ export function controlsForKeys(
     }
     if (name === custom) continue;
     const control = controlFor(name, spec);
-    if (control?.kind === 'choice' && display[name] === 'swatches') {
+    if (control?.kind === 'choice' && display[name] === 'languages') {
+      /**
+       * The language tag the catalog names one value by.
+       * @param value - One of the param's values.
+       * @returns Its tag, or undefined when it declares none.
+       */
+      const tagOf = (value: string | number): string | undefined => spec.value_locales?.[(spec.values ?? []).indexOf(value)];
+      controls.push({
+        kind: 'languages',
+        name,
+        options: control.options.map((option) => {
+          const tag = tagOf(option.value);
+          return tag === undefined ? option : { ...option, tag };
+        }),
+      });
+    } else if (control?.kind === 'choice' && display[name] === 'swatches') {
       controls.push({ kind: 'swatches', name, options: control.options, ...(custom !== undefined && { custom }) });
     } else if (control?.kind === 'range' && display[name] === 'percent') {
       // A 0–1 value read as a whole percentage, so it names no steps of its own.

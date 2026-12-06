@@ -70,6 +70,14 @@ const imagesSchema = z.looseObject({
 /** A speech answer asked for as a link. */
 const speechSchema = z.looseObject({ url: z.string().min(1) });
 
+/**
+ * A speech answer asked for separate tracks: each track as a link, or as base64 audio when no link could be issued
+ * (openrouter.ai/openapi.json, SpeechSeparatedTracksResponse).
+ */
+const tracksSchema = z.looseObject({
+  tracks: z.array(z.looseObject({ type: z.string().min(1), url: z.string().min(1).optional(), audio: z.string().min(1).optional(), media_type: z.string().min(1) })),
+});
+
 /** A streamed chat chunk carrying audio. */
 const audioChunkSchema = z.looseObject({
   choices: z.tuple([z.looseObject({ delta: z.looseObject({ audio: z.looseObject({ data: z.string() }) }) })], z.unknown()),
@@ -120,14 +128,20 @@ function imagesOf(text: string, named: string | undefined): Submitted | undefine
 }
 
 /**
- * A speech answer: its link, billed by the generation its header names.
+ * A speech answer: its link, or its separated tracks labelled by type, billed by the generation its header names.
  * @param text - The answer.
  * @param named - The generation its header names.
  * @returns What the call made, or undefined when the answer cannot be read.
  */
 function speechOf(text: string, named: string | undefined): Submitted | undefined {
-  const read = speechSchema.safeParse(parsed(text));
-  return read.success ? { predictionId: named, outputs: [read.data.url] } : undefined;
+  const body = parsed(text);
+  const read = speechSchema.safeParse(body);
+  if (read.success) return { predictionId: named, outputs: [read.data.url] };
+  const tracks = tracksSchema.safeParse(body);
+  if (!tracks.success) return undefined;
+  // A track with neither a link nor audio is no output, and the runner fails the step on it.
+  const outputs = tracks.data.tracks.map((t) => t.url ?? (t.audio && `data:${t.media_type};base64,${t.audio}`));
+  return { predictionId: named, outputs, labels: tracks.data.tracks.map((t) => t.type) };
 }
 
 /**

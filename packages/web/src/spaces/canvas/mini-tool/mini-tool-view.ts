@@ -172,6 +172,12 @@ export function resolvedParams(
     const value = param.key in draft ? draft[param.key] : (param.default ?? entry?.params[param.key]?.default);
     if (value !== undefined && value !== null) out[param.key] = value;
   }
+  // The way the user picked travels with the run, the default one until they pick (inner#2082).
+  const variant = spec.variant;
+  if (variant !== undefined) {
+    const picked = draft[variant.key];
+    out[variant.key] = variant.options.some((option) => option.value === picked) ? picked : variant.default;
+  }
   return out;
 }
 

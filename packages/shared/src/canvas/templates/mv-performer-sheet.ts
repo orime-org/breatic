@@ -9,7 +9,7 @@ export const MV_PERFORMER_SHEET: GenerationTemplate = {
   anchor: "result",
   nodes: [
     { key: "result", role: "generate", type: "image", mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { aspect_ratio: "16:9" } },
-    { key: "style", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.5-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
+    { key: "style", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.6-sunburst-text-to-image", params: { aspect_ratio: "16:9" } },
   ],
   edges: [{ from: "style", to: "result", into: "pool" }],
   inputs: [{ key: "performer", type: "image" }],

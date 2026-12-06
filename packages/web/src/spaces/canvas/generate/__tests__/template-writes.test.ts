@@ -80,8 +80,8 @@ describe('templateParams', () => {
   });
 
   it('keeps what the node remembers for other models', () => {
-    const out = templateParams(grid, { paramsByModel: { 'gpt-image-2.5-sunburst-edit': { quality: 'high' } } }, ULTRA);
-    expect(out['gpt-image-2.5-sunburst-edit']).toEqual({ quality: 'high' });
+    const out = templateParams(grid, { paramsByModel: { 'gpt-image-2.6-sunburst-edit': { quality: 'high' } } }, ULTRA);
+    expect(out['gpt-image-2.6-sunburst-edit']).toEqual({ quality: 'high' });
   });
 
   it('lays the template params over the template model’s record, resolved the way a model switch resolves it', () => {

@@ -688,7 +688,7 @@ describe("template tags are checked before the defaults are filled (design 6.7 s
   it("asks nothing of an upstream node and resource left behind once the agent changes the anchor's model and unwires them", () => {
     const shape = withoutEdge(agentShape(SHEET), "node:sketch", "node:sheet", SKETCH_FIRST);
     const anchor = shape.at.get("node:sheet") ?? -1;
-    const nodes = shape.sent.nodes.map((node, i) => (i === anchor ? ({ ...node, model: "gpt-image-2.5-sunburst-edit" }) : node));
+    const nodes = shape.sent.nodes.map((node, i) => (i === anchor ? ({ ...node, model: "gpt-image-2.6-sunburst-edit" }) : node));
     const answer = placedAnswer(answerFor({ ...shape.sent, nodes }, undefined, FIXTURES));
     expect(answer.nodes[shape.at.get("node:sketch") ?? -1]?.templateNode).toBeUndefined();
     expect(answer.nodes[shape.at.get("node:palette") ?? -1]?.templateNode).toBeUndefined();
@@ -721,7 +721,7 @@ describe("the consistency check (design 6.7 step 3)", () => {
   it("asks no template edge into a node whose model the agent changed", () => {
     const shape = withoutNode(agentShape(SHEET), "node:palette");
     const sketch = shape.at.get("node:sketch") ?? -1;
-    const nodes = shape.sent.nodes.map((node, i) => (i === sketch ? ({ ...node, model: "gpt-image-2.5-sunburst-edit" }) : node));
+    const nodes = shape.sent.nodes.map((node, i) => (i === sketch ? ({ ...node, model: "gpt-image-2.6-sunburst-edit" }) : node));
     expect(verdictFor({ ...shape.sent, nodes }, undefined, FIXTURES)).toEqual({ ok: true });
   });
 

@@ -4,13 +4,11 @@
 /**
  * A video and a picture wired into an audio node (inner#1825 §5): once the
  * canvas lets those edges be drawn, the audio panel's reference rail lists
- * them under the usability rules every panel follows. No audio model takes a
- * video or a picture into its reference pool (they reach a model through the
+ * them under the usability rules every panel follows. A model with no pool
+ * param takes neither into its reference pool (they reach it through the
  * slots), so both rows are dimmed and refuse to be inserted, and the `@` list
- * offers neither, while a wired text node stays offered.
- *
- * Characterisation: the audio panel already passes no reference kinds, and
- * this pins that the new edges change nothing about it.
+ * offers neither, while a wired text node stays offered. A model declaring a
+ * picture pool param (inner#2082) takes the picture through `@` and sends it.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -34,8 +32,20 @@ vi.mock('@web/components/ui/tooltip', () => ({
 vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: vi.fn(() => ({ provider: null, synced: false, status: 'connecting' as const, authFailedReason: null })),
 }));
+// Records each run the panel asks a price for, while the real hook still answers.
+const pricedRuns = vi.hoisted(() => [] as unknown[]);
+vi.mock('@web/spaces/canvas/generate/use-credit-estimate', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@web/spaces/canvas/generate/use-credit-estimate')>();
+  return {
+    ...real,
+    useRunCheck: (...args: Parameters<typeof real.useRunCheck>): ReturnType<typeof real.useRunCheck> => {
+      pricedRuns.push(args[1]);
+      return real.useRunCheck(...args);
+    },
+  };
+});
 
-import { modelsApi } from '@web/data/api';
+import { canvasApi, modelsApi } from '@web/data/api';
 import { addEdge, addNode, ensureTextBody, getPromptFragment } from '@web/data/yjs/canvas-space';
 import { _resetForTests } from '@web/data/yjs/manager';
 import type { AudioNodeView } from '@web/data/yjs/node-view';
@@ -59,7 +69,24 @@ const SFX = {
   providers: [],
 } as unknown as ModelEntry;
 
-const CATALOG = { image: [], video: [], audio: [SFX], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as unknown as ModelCatalog;
+/** A sound-effects model that takes connected pictures and sounds through the `@` pool (inner#2082). */
+const POOLED = {
+  ...SFX,
+  name: 'pooled-sound',
+  params: {
+    images: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'image', optional: true, mention: 'Picture {n}' },
+    audios: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'audio', optional: true, mention: 'Audio {n}' },
+  },
+} as unknown as ModelEntry;
+
+/**
+ * A catalog offering one sound model.
+ * @param model - The model.
+ * @returns The catalog.
+ */
+function catalogOf(model: ModelEntry): ModelCatalog {
+  return { image: [], video: [], audio: [model], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as unknown as ModelCatalog;
+}
 
 type BoardNodes = Parameters<typeof AudioGeneratePanelContainer>[0]['nodes'];
 
@@ -69,7 +96,7 @@ type BoardNodes = Parameters<typeof AudioGeneratePanelContainer>[0]['nodes'];
  * @param type - Its type.
  * @param data - Its data.
  */
-function seedWired(id: string, type: 'video' | 'image' | 'text', data: Record<string, unknown>): void {
+function seedWired(id: string, type: 'video' | 'image' | 'text' | 'audio', data: Record<string, unknown>): void {
   addNode('p', 's', {
     id,
     type,
@@ -79,28 +106,34 @@ function seedWired(id: string, type: 'video' | 'image' | 'text', data: Record<st
   addEdge('p', 's', { id: `e-${id}`, source: id, target: 'target' });
 }
 
-/** Mounts the audio panel on `target`, with a video, a picture and a text node wired into it. */
-async function openPanel(): Promise<void> {
-  vi.spyOn(modelsApi, 'list').mockResolvedValue(CATALOG);
+/**
+ * Mounts the audio panel on `target`, with a video, a picture and a text node wired into it.
+ * @param model - The sound model the node is set to.
+ * @param withSound - Whether a 5-second sound is wired in as well.
+ */
+async function openPanel(model: ModelEntry = SFX, withSound = false): Promise<void> {
+  vi.spyOn(modelsApi, 'list').mockResolvedValue(catalogOf(model));
   addNode('p', 's', {
     id: 'target',
     type: 'audio',
     position: { x: 0, y: 0 },
-    data: { name: 'Sound', createdAt: 1000, createdBy: 'u1', locked: false, state: 'idle', attachments: [], mode: 'sfx', model: 'sfx-model' },
+    data: { name: 'Sound', createdAt: 1000, createdBy: 'u1', locked: false, state: 'idle', attachments: [], mode: 'sfx', model: model.name },
   } as Parameters<typeof addNode>[2]);
   seedWired('vid', 'video', { name: 'Clip', content: 'https://cdn/clip.mp4', coverUrl: 'https://cdn/clip.jpg' });
   seedWired('img', 'image', { name: 'Mood', content: 'https://cdn/mood.png' });
   seedWired('txt', 'text', { name: 'Lines' });
+  if (withSound) seedWired('snd', 'audio', { name: 'Sample', content: 'https://cdn/sample.mp3', duration: 5 });
   const body = ensureTextBody('p', 's', 'txt');
   const paragraph = new Y.XmlElement('paragraph');
   paragraph.insert(0, [new Y.XmlText('rain on a tin roof')]);
   body?.insert(0, [paragraph]);
 
   const board: BoardNodes = [
-    { id: 'target', type: 'audio', data: { handling: false, mode: 'sfx', model: 'sfx-model' } as AudioNodeView },
+    { id: 'target', type: 'audio', data: { handling: false, mode: 'sfx', model: model.name } as AudioNodeView },
     { id: 'vid', type: 'video', data: { handling: false, name: 'Clip', content: 'https://cdn/clip.mp4', coverUrl: 'https://cdn/clip.jpg' } },
     { id: 'img', type: 'image', data: { handling: false, name: 'Mood', content: 'https://cdn/mood.png' } },
     { id: 'txt', type: 'text', data: { handling: false, name: 'Lines' } },
+    ...(withSound ? [{ id: 'snd', type: 'audio', data: { handling: false, name: 'Sample', content: 'https://cdn/sample.mp3', duration: 5 } }] : []),
   ] as BoardNodes;
   const canvas: CanvasContextValue = { projectId: 'p', spaceId: 's', readOnly: false, myRole: 'editor', caretProvider: null };
   render(
@@ -112,7 +145,7 @@ async function openPanel(): Promise<void> {
             spaceId='s'
             getLastWriteWasLocal={() => true}
             placeTemplate={() => ({ nodeIds: [], rects: [] })}
-            edges={['vid', 'img', 'txt'].map((id) => ({ id: `e-${id}`, source: id, target: 'target' }))}
+            edges={['vid', 'img', 'txt', ...(withSound ? ['snd'] : [])].map((id) => ({ id: `e-${id}`, source: id, target: 'target' }))}
             nodes={board}
           />
         </CanvasContext.Provider>
@@ -127,6 +160,7 @@ async function openPanel(): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pricedRuns.length = 0;
   _resetForTests();
   canvasSessions.of('s').setState({ panelHostId: null, panelKind: null, pickSession: null });
 });
@@ -159,5 +193,41 @@ describe('a video and a picture wired into an audio node (inner#1825 §5)', () =
     const offered = [...document.querySelectorAll('[data-testid^="reference-mention-option-"]')].map((el) => el.getAttribute('data-testid') ?? '');
     expect(offered.some((id) => id.includes('txt'))).toBe(true);
     expect(offered.filter((id) => id.includes('vid') || id.includes('img'))).toEqual([]);
+  });
+});
+
+describe('a model that takes pictures through the reference pool (inner#2082)', () => {
+  it('offers the wired picture and inserts it, while the clip it does not take stays dimmed', async () => {
+    await openPanel(POOLED);
+    expect(screen.getByTestId('generate-ref-insert-e-img')).not.toHaveClass('opacity-50');
+    expect(screen.getByTestId('generate-ref-insert-e-vid')).toHaveClass('opacity-50');
+    fireEvent.click(screen.getByTestId('generate-ref-insert-e-img'));
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(getPromptFragment('p', 's', 'target', 'sfx')?.toString() ?? '').toContain('sourceNodeId="img"');
+  });
+
+  it('sends the mentioned picture under its pool param, named in the prompt', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+    await openPanel(POOLED);
+    fireEvent.click(screen.getByTestId('generate-ref-insert-e-img'));
+    fireEvent.click(screen.getByTestId('generate-audio-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const params = create.mock.calls[0]?.[0]?.params as Record<string, unknown>;
+    expect(params.images).toEqual(['https://cdn/mood.png']);
+    expect(params.prompt).toContain('{{ref:images:1}}');
+    // Nothing was mentioned as a sound: the model's empty default rides, as on the image panel.
+    expect(params.audios).toBeNull();
+  });
+
+  it('prices the run with how long the mentioned sound runs', async () => {
+    // A price by the second reads each sent track's length; without it the
+    // estimate picks an upstream the run never goes to and no per-clip limit shows.
+    await openPanel(POOLED, true);
+    fireEvent.click(screen.getByTestId('generate-ref-insert-e-snd'));
+    await waitFor(() => {
+      const last = pricedRuns.at(-1) as { params: Record<string, unknown>; durations?: Record<string, number[]> };
+      expect(last.params.audios).toEqual(['https://cdn/sample.mp3']);
+      expect(last.durations?.audios).toEqual([5]);
+    });
   });
 });

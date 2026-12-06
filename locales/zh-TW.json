@@ -235,7 +235,7 @@
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的音訊。",
+      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
       "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
@@ -740,6 +740,8 @@
       "reference": "參考",
       "referenceTip": "從 Canvas 選圖作為參考",
       "referenceTipAudio": "從 Canvas 選文字作為參考",
+      "referenceTipAudioMedia": "從 Canvas 選文字、圖片或音訊作為參考",
+      "referenceTipAudioSound": "從 Canvas 選文字或音訊作為參考",
       "emptyImageReference": "尚未生成或上傳",
       "emptyTextReference": "暫無內容",
       "refuseInsertModeOff": "這一檔不使用參考素材",
@@ -958,13 +960,20 @@
         "texture_seed": "貼圖種子",
         "texture_alignment": "貼圖對齊",
         "orientation": "朝向",
-        "enable_image_autofix": "圖片自動修正"
+        "enable_image_autofix": "圖片自動修正",
+        "complexity": "構圖規劃",
+        "background_mode": "背景",
+        "instructions": "表達指示",
+        "glossaries": "術語表",
+        "split": "拆成"
       },
       "paramField": {
         "speaker": "名字",
         "voice": "音色",
         "text": "文字",
-        "pronunciation": "讀作"
+        "pronunciation": "讀作",
+        "source": "原詞",
+        "target": "譯為"
       },
       "storyboard": {
         "shots": "鏡頭",
@@ -1164,6 +1173,8 @@
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
         "upstream_not_offered": "這次執行用的上游在這裡已不再提供 {model}，請重新執行。",
         "tool_not_offered": "這個工具已不再提供。",
+        "model_retired": "這次執行用的模型已下架。",
+        "track_missing": "{track, select, speaker {這段音訊裡沒有對白。} sfx {這段音訊裡沒有音效。} bgm {這段音訊裡沒有音樂。} other {這段音訊裡沒有這類音軌。}}",
         "erase_rejected": "模型不接受這段區間或選區。換一個區間或選區後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",
@@ -1324,11 +1335,14 @@
         },
         "split": {
           "label": "分割"
+        },
+        "translate": {
+          "label": "影片翻譯"
         }
       },
       "audio": {
         "separate": {
-          "label": "人聲分離"
+          "label": "音軌分離"
         },
         "denoise": {
           "label": "降噪"
@@ -1462,13 +1476,14 @@
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能做的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的音訊。",
+        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
         "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再加一段才能執行。",
-        "joinTooMany": "最多 {n} 段"
+        "joinTooMany": "最多 {n} 段",
+        "outputsNote": "結果放進 {count} 個新節點：{names}"
       },
       "adjust": {
         "exposure": "曝光",
