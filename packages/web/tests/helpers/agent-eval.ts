@@ -14,7 +14,7 @@
  * share of its runs rather than on every one.
  */
 
-import { ASK_USER_OTHER_MAX_CHARS, GENERATION_TEMPLATES } from '@breatic/shared';
+import { ASK_USER_OTHER_MAX_CHARS, GENERATION_TEMPLATES, type AgentRoleTemplateKey } from '@breatic/shared';
 
 /** The normal quantile of a two-sided 95% interval. */
 const Z = 1.96;
@@ -70,7 +70,7 @@ export interface Scenario {
    * the template in this row's language; left out, the server gives the
    * General template in that language.
    */
-  readonly role?: 'general' | 'screenwriter' | 'director' | 'art_director' | 'storyboard_artist';
+  readonly role?: AgentRoleTemplateKey;
   /** What a run must do to pass, as the judge reads it. */
   readonly pass: string;
 }

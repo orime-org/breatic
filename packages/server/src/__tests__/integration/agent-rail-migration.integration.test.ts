@@ -301,7 +301,7 @@ describe("the Agent's columns after the migration", () => {
     for (const row of rows) expect(row).toEqual({ role_preset: "general", role_prompt: englishGeneral() });
   });
 
-  it("allow only the five templates, require both role columns, and take an emptied text", async () => {
+  it("allow only the role templates, require both role columns, and take an emptied text", async () => {
     const outcome = await beforeMigration(async (tx) => {
       const owner = await seedOwner(tx);
       const id = await seedConversation(tx, owner, 1);

@@ -14,7 +14,7 @@ import { z } from "zod";
 import { extractElementSchema } from "@shared/document-settings.js";
 
 /** A setting card an Agent proposes (inner#2322 design 4.2), by its kind. */
-export const settingCardSchema = z.discriminatedUnion("kind", [
+const settingCardSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("character"), item: extractElementSchema("character"), sourceSpaceId: z.string().min(1) }),
   z.object({ kind: z.literal("scene"), item: extractElementSchema("scene"), sourceSpaceId: z.string().min(1) }),
   z.object({ kind: z.literal("prop"), item: extractElementSchema("prop"), sourceSpaceId: z.string().min(1) }),

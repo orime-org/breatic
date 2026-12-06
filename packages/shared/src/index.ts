@@ -286,7 +286,6 @@ export {
   isReferenceMaterial,
   canvasProposalSchema,
   documentProposalSchema,
-  settingCardSchema,
   SCENE_GENERATION_ORIGINS,
   SCENE_TASK_NOTICES,
   sceneGenerationProposalSchema,

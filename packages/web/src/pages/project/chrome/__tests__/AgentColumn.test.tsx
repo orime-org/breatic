@@ -472,6 +472,24 @@ describe('the Agent icon rail in the column (inner#2250)', () => {
   });
 });
 
+describe('a new conversation with an Agent whose role came from a template (inner#2323)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetForTests();
+  });
+
+  it('greets with that template\'s line and suggestions', async () => {
+    opensWith([{ id: 'c-1', title: 'Ann', role: { template: 'character', prompt: 'You play Ann.' } } as never]);
+    renderColumn();
+
+    const empty = await screen.findByTestId('chat-empty');
+
+    expect(empty).toHaveTextContent(t('chat.empty.role.character.intro'));
+    expect(within(empty).getByTestId('chat-empty-qa-character-q1')).toHaveTextContent(t('chat.empty.role.character.quick.q1'));
+    expect(empty).not.toHaveTextContent(t('chat.empty.capabilities'));
+  });
+});
+
 describe('the role tag in the header (inner#2250)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
