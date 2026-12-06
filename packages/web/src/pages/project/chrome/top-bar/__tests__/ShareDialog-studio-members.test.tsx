@@ -1,0 +1,224 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The share popover lists the members of the Studio that houses the Project, so the Owner can pick several of them
+ * and invite them without typing addresses (inner#2290).
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type * as React from 'react';
+import type { PendingProjectInvitationSummary, StudioMemberSummary } from '@breatic/shared';
+
+import { ShareDialog } from '@web/pages/project/chrome/top-bar/ShareDialog';
+import { TooltipProvider } from '@web/components/ui/tooltip';
+import { useUIStore } from '@web/stores';
+import { ApiException } from '@web/data/api/types';
+import type { Member } from '@web/data/api/members';
+
+const PID = '11111111-1111-4111-8111-111111111111';
+const SLUG = 'lumen';
+
+vi.mock('@web/data/api/project-invitations', () => ({
+  projectInvitationsApi: {
+    inviteMember: vi.fn(),
+    listPending: vi.fn(),
+    revoke: vi.fn(),
+  },
+}));
+
+vi.mock('@web/data/api/studios', () => ({
+  studiosApi: { listMembers: vi.fn() },
+}));
+
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}));
+
+import { projectInvitationsApi } from '@web/data/api/project-invitations';
+import { studiosApi } from '@web/data/api/studios';
+import { toast } from 'sonner';
+
+function studioMember(userId: string, name: string, email: string): StudioMemberSummary {
+  return { userId, name, email, avatarUrl: null, role: 'guest', addedAt: '2026-12-01T00:00:00.000Z' };
+}
+
+const OWNER = studioMember('u-owner', 'Owner Person', 'owner@studio.test');
+const EDITOR = studioMember('u-editor', 'Lin Xiaoyu', 'lin@studio.test');
+const INVITED = studioMember('u-invited', 'Chen Wei', 'chen@studio.test');
+const ZHOU = studioMember('u-zhou', 'Zhou Ke', 'zhou@studio.test');
+const MAYA = studioMember('u-maya', 'Maya Patel', 'maya@studio.test');
+const TEAM = [OWNER, EDITOR, INVITED, ZHOU, MAYA];
+
+const MEMBERS: Member[] = [
+  { id: 'u-owner', userId: 'u-owner', name: 'Owner Person', email: 'owner@studio.test', role: 'owner' },
+  { id: 'u-editor', userId: 'u-editor', name: 'Lin Xiaoyu', email: 'lin@studio.test', role: 'editor' },
+];
+
+function pending(invitedUserId: string | null, name: string, email: string): PendingProjectInvitationSummary {
+  return {
+    invitationId: `inv-${email}`, invitedUserId, awaitingSignup: invitedUserId === null, name, email,
+    avatarUrl: null, role: 'viewer', invitedByName: 'Owner Person', expiresAt: '2026-12-13T00:00:00.000Z',
+  };
+}
+
+let client: QueryClient;
+
+function setup(studio: StudioMemberSummary[] = TEAM) {
+  vi.mocked(studiosApi.listMembers).mockResolvedValue({ members: studio, pendingInvitations: [] });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
+  useUIStore.setState({ shareOpen: true });
+  return render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <ShareDialog projectId={PID} currentUserRole='owner' studioSlug={SLUG} members={MEMBERS} />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const row = (key: string): HTMLElement => screen.getByTestId(`share-candidate-${key}`);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([pending('u-invited', 'Chen Wei', 'chen@studio.test')]);
+});
+
+describe('ShareDialog — Studio member list', () => {
+  it('lists every member of the Studio the Project lives in', async () => {
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    expect(studiosApi.listMembers).toHaveBeenCalledWith(SLUG);
+    for (const m of TEAM) {
+      expect(within(row(m.userId)).getByText(m.name)).toBeInTheDocument();
+      expect(within(row(m.userId)).getByText(m.email)).toBeInTheDocument();
+    }
+  });
+
+  it('marks Project members and invited people and does not let them be picked', async () => {
+    const user = userEvent.setup();
+    setup();
+    await waitFor(() => expect(row('u-invited')).toHaveAttribute('data-state', 'invited'));
+    expect(row('u-owner')).toHaveAttribute('data-state', 'member');
+    expect(row('u-editor')).toHaveAttribute('data-state', 'member');
+    expect(row('u-zhou')).toHaveAttribute('data-state', 'open');
+
+    await user.click(row('u-editor'));
+    await user.click(row('u-invited'));
+    expect(row('u-editor')).not.toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('share-send-invite')).toBeDisabled();
+  });
+
+  it('filters the list by name or address as the Owner types', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    await user.type(screen.getByTestId('share-invite-input'), 'maya');
+    expect(screen.queryByTestId('share-candidate-u-zhou')).toBeNull();
+    expect(row('u-maya')).toBeInTheDocument();
+
+    await user.clear(screen.getByTestId('share-invite-input'));
+    await user.type(screen.getByTestId('share-invite-input'), 'nobody-here');
+    expect(await screen.findByTestId('share-candidates-no-match')).toBeInTheDocument();
+  });
+
+  it('invites every picked person with the chosen role and closes when all succeed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValue({ ok: true, pendingSignup: false });
+    setup();
+    await user.click(await screen.findByTestId('share-candidate-u-zhou'));
+    await user.click(row('u-maya'));
+    expect(screen.getByTestId('share-send-invite')).toHaveTextContent('2');
+
+    await user.click(screen.getByTestId('share-send-invite'));
+    await waitFor(() => expect(projectInvitationsApi.inviteMember).toHaveBeenCalledTimes(2));
+    expect(projectInvitationsApi.inviteMember).toHaveBeenCalledWith(PID, { email: 'zhou@studio.test', role: 'viewer' });
+    expect(projectInvitationsApi.inviteMember).toHaveBeenCalledWith(PID, { email: 'maya@studio.test', role: 'viewer' });
+    await waitFor(() => expect(useUIStore.getState().shareOpen).toBe(false));
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('keeps the popover open after a partial failure, with the reason on the failed row', async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectInvitationsApi.inviteMember).mockImplementation(async (_pid, body) => {
+      if (body.email === 'maya@studio.test') {
+        throw new ApiException({ status: 409, code: 'CONFLICT', message: 'Collaborator limit reached', fromServer: true });
+      }
+      return { ok: true, pendingSignup: false };
+    });
+    setup();
+    await user.click(await screen.findByTestId('share-candidate-u-zhou'));
+    await user.click(row('u-maya'));
+    vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([
+      pending('u-invited', 'Chen Wei', 'chen@studio.test'),
+      pending('u-zhou', 'Zhou Ke', 'zhou@studio.test'),
+    ]);
+    await user.click(screen.getByTestId('share-send-invite'));
+
+    expect(await within(row('u-maya')).findByText('Collaborator limit reached')).toBeInTheDocument();
+    expect(useUIStore.getState().shareOpen).toBe(true);
+    expect(row('u-maya')).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(row('u-zhou')).toHaveAttribute('data-state', 'invited'));
+    expect(screen.getByTestId('share-send-invite')).toHaveTextContent('1');
+  });
+
+  it('sends to a complete address typed in the box, alone or together with picked people', async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValue({ ok: true, pendingSignup: false });
+    setup();
+    await user.click(await screen.findByTestId('share-candidate-u-zhou'));
+    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    expect(row('email:guest@outside.test')).toHaveAttribute('data-state', 'open');
+    expect(screen.getByTestId('share-send-invite')).toHaveTextContent('2');
+
+    await user.click(screen.getByTestId('share-send-invite'));
+    await waitFor(() => expect(projectInvitationsApi.inviteMember).toHaveBeenCalledTimes(2));
+    expect(projectInvitationsApi.inviteMember).toHaveBeenCalledWith(PID, { email: 'guest@outside.test', role: 'viewer' });
+  });
+
+  it('says there is nobody else when the Owner is the only Studio member, and still invites by address', async () => {
+    const user = userEvent.setup();
+    vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValue({ ok: true, pendingSignup: true });
+    setup([OWNER]);
+    expect(await screen.findByTestId('share-candidates-empty')).toBeInTheDocument();
+    await user.type(screen.getByTestId('share-invite-input'), 'friend@outside.test');
+    await user.click(screen.getByTestId('share-send-invite'));
+    await waitFor(() => expect(projectInvitationsApi.inviteMember).toHaveBeenCalledWith(PID, { email: 'friend@outside.test', role: 'viewer' }));
+  });
+
+  it('shows the error with a retry when the Studio member list cannot be read', async () => {
+    const user = userEvent.setup();
+    setup();
+    vi.mocked(studiosApi.listMembers).mockReset();
+    vi.mocked(studiosApi.listMembers).mockRejectedValueOnce(
+      new ApiException({ status: 503, code: 'UNAVAILABLE', message: 'Members unavailable', fromServer: true }),
+    );
+    await client.resetQueries({ queryKey: ['studio', SLUG, 'members'] });
+    expect(await screen.findByText('Members unavailable')).toBeInTheDocument();
+
+    vi.mocked(studiosApi.listMembers).mockResolvedValueOnce({ members: TEAM, pendingInvitations: [] });
+    await user.click(screen.getByTestId('share-candidates-retry'));
+    expect(await screen.findByTestId('share-candidate-u-zhou')).toBeInTheDocument();
+  });
+
+  it('re-reads the Project roster and pending invitations when it opens', async () => {
+    useUIStore.setState({ shareOpen: false });
+    vi.mocked(studiosApi.listMembers).mockResolvedValue({ members: TEAM, pendingInvitations: [] });
+    client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <ShareDialog projectId={PID} currentUserRole='owner' studioSlug={SLUG} members={MEMBERS} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+    expect(invalidate).not.toHaveBeenCalled();
+    useUIStore.setState({ shareOpen: true });
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['project-members', PID] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['project', PID, 'invitations'] });
+  });
+});
