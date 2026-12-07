@@ -246,7 +246,7 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
   });
 
   it('names a node to remove that has a task in flight', () => {
-    const photo = seed('image', { name: 'Photo', content: PHOTO_URL, handling: true });
+    const photo = seed('image', { name: 'Photo', content: PHOTO_URL, taskCounts: { running: 1, failed: 0 } });
     const remove = { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: { name: 'Photo', content: PHOTO_URL } } as Node;
 
     expect(editConflicts(proposalOf([remove]), canvasNow())).toEqual([{ nodeId: photo, name: 'Photo', reason: 'running' }]);
@@ -255,7 +255,8 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
   it('lets a node with a task in flight be changed, as an edit during a task is', () => {
     const hero = seedHero();
     const doc = getDoc(docName.canvasSpace(PID, SID));
-    doc.transact(() => canvasSpace.nodeDataMap(doc, hero)?.set('handling', true));
+    // A task in flight is what the node's counts say; the view derives `handling` from them.
+    doc.transact(() => canvasSpace.nodeDataMap(doc, hero)?.set('taskCounts', { running: 1, failed: 0 }));
 
     expect(editConflicts(proposalOf([promptChange(hero)]), canvasNow())).toEqual([]);
   });
@@ -273,7 +274,7 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
 
   it('names every node that conflicts, once each', () => {
     const hero = seedHero();
-    const photo = seed('image', { name: 'Photo', content: PHOTO_URL, handling: true });
+    const photo = seed('image', { name: 'Photo', content: PHOTO_URL, taskCounts: { running: 1, failed: 0 } });
     const proposal = proposalOf([
       promptChange(hero),
       { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: { name: 'Photo', content: PHOTO_URL } } as Node,
