@@ -578,7 +578,8 @@
         "text": "テキスト",
         "lyrics": "歌詞",
         "shot": "ショット {n}",
-        "line": "{n} 行目"
+        "multiShot": "ショット",
+        "shotSeconds": "ショット {n} · {before}秒 → {after}秒"
       }
     },
     "documentProposal": {

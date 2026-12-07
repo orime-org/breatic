@@ -10,7 +10,7 @@
  * display name.
  */
 
-import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun } from '@breatic/shared';
+import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun } from '@breatic/shared';
 import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
 
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
@@ -296,16 +296,18 @@ export function nameOf(
 /** A setting of a node already on the canvas a proposal changes, as one row of old and new (inner#2039). */
 export interface ChangedSetting {
   /** A setting by name, or a param; a slot's param carries the slot's own label. */
-  field: 'name' | 'mode' | 'model' | 'outputCount' | { param: string; labelKey?: string };
+  field: 'name' | 'mode' | 'model' | 'outputCount' | 'multiShot' | { param: string; labelKey?: string };
   before: string;
   after: string;
 }
 
 /** Words on a node already on the canvas a proposal rewrites, compared word by word. */
 export interface ChangedWords {
-  field: 'prompt' | 'text' | 'lyrics' | { shot: number } | { line: number };
+  field: 'prompt' | 'text' | 'lyrics' | { shot: number };
   before: string;
   after: string;
+  /** A shot's seconds before and after, when they change; null where the shot is new or dropped. */
+  seconds?: { before: number | null; after: number | null };
 }
 
 /** A node already on the canvas the proposal changes. */
@@ -410,14 +412,36 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[param]), after: after.join(', ') });
     }
     if (node.outputCount !== undefined && was?.outputCount !== node.outputCount) settings.push({ field: 'outputCount', before: shown(was?.outputCount), after: shown(node.outputCount) });
+    // One prompt or shots sent to a clip turn Multi-shot off or on.
+    const multiShot = node.shots !== undefined;
+    if (was?.multiShot !== undefined && (node.shots !== undefined || node.prompt !== undefined) && was.multiShot !== multiShot) {
+      settings.push({ field: 'multiShot', before: was.multiShot ? 'multi' : 'single', after: multiShot ? 'multi' : 'single' });
+    }
+    // Words replace the whole box of the mode the node ends on: a dialogue's notes go with its lines.
+    const box = was?.promptsByMode?.[node.mode ?? was.mode ?? ''] ?? '';
     if (node.prompt !== undefined) {
       const after = wordsOf(node.prompt, names);
       if (node.role === 'written') words.push({ field: 'text', before: before?.text ?? '', after });
-      // Switched to another mode, the words replace that mode's.
-      else words.push({ field: 'prompt', before: (node.mode !== undefined ? was?.promptsByMode?.[node.mode] : undefined) ?? was?.prompt ?? '', after });
+      else words.push({ field: 'prompt', before: box, after });
     }
-    node.shots?.forEach((shot, k) => words.push({ field: { shot: k + 1 }, before: was?.shots?.[k]?.prompt ?? '', after: wordsOf(shot.prompt, names) }));
-    node.lines?.forEach((line, k) => words.push({ field: { line: k + 1 }, before: was?.lines?.[k]?.prompt ?? '', after: wordsOf(line.prompt, names) }));
+    if (node.lines !== undefined) {
+      const speakers = (node.params?.speakers ?? was?.params?.speakers ?? []) as ReadonlyArray<{ speaker?: unknown }>;
+      const script = dialogueText(node.lines.map((line) => ({ speaker: line.speaker, text: wordsOf(line.prompt, names) })), speakers.map((one) => ({ speaker: String(one.speaker ?? '') })));
+      words.push({ field: 'prompt', before: box, after: script });
+    }
+    // The shots sent replace every shot held: one past the proposal's end is dropped.
+    const shotsHeld = node.shots === undefined ? [] : (was?.shots ?? []);
+    for (let k = 0; k < Math.max(node.shots?.length ?? 0, shotsHeld.length); k += 1) {
+      const sent = node.shots?.[k];
+      const held = shotsHeld[k];
+      const seconds = { before: held?.duration ?? null, after: sent?.duration ?? null };
+      words.push({
+        field: { shot: k + 1 },
+        before: held?.prompt ?? '',
+        after: sent === undefined ? '' : wordsOf(sent.prompt, names),
+        ...(held !== undefined && sent !== undefined && seconds.before !== seconds.after ? { seconds } : {}),
+      });
+    }
     const lyrics = lyricsInto(index);
     if (lyrics !== undefined) {
       const mode = node.mode ?? was?.mode ?? '';

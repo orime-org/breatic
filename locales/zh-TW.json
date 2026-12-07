@@ -578,7 +578,8 @@
         "text": "文字",
         "lyrics": "歌詞",
         "shot": "分鏡 {n}",
-        "line": "第 {n} 句"
+        "multiShot": "分鏡",
+        "shotSeconds": "分鏡 {n} · {before} 秒 → {after} 秒"
       }
     },
     "documentProposal": {

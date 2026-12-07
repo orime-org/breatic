@@ -578,7 +578,8 @@
         "text": "Text",
         "lyrics": "Lyrics",
         "shot": "Shot {n}",
-        "line": "Line {n}"
+        "multiShot": "Shots",
+        "shotSeconds": "Shot {n} · {before}s → {after}s"
       }
     },
     "documentProposal": {

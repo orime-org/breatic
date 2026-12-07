@@ -535,15 +535,22 @@ const NodeChanges = React.memo(function NodeChanges({
    * @param value - One of its values.
    * @returns The text.
    */
-  const valueOf = (setting: ChangedSetting, value: string): string => (setting.field === 'model' ? nameOf(catalog, value, undefined) ?? value : value);
+  const valueOf = (setting: ChangedSetting, value: string): string =>
+    setting.field === 'model'
+      ? nameOf(catalog, value, undefined) ?? value
+      : setting.field === 'multiShot' ? t(`canvas.generatePanel.storyboard.${value}`) : value;
   /**
-   * What rewritten words are called on the card.
-   * @param field - The words.
+   * What rewritten words are called on the card: a shot whose seconds change says so.
+   * @param root0 - The words.
+   * @param root0.field - Which words they are.
+   * @param root0.seconds - A shot's seconds before and after.
    * @returns Their label.
    */
-  const wordsLabel = (field: ChangedWords['field']): string => {
+  const wordsLabel = ({ field, seconds }: ChangedWords): string => {
     if (typeof field === 'string') return t(`chat.proposal.field.${field}`);
-    return 'shot' in field ? t('chat.proposal.field.shot', { n: field.shot }) : t('chat.proposal.field.line', { n: field.line });
+    return seconds?.before != null && seconds.after != null
+      ? t('chat.proposal.field.shotSeconds', { n: field.shot, before: seconds.before, after: seconds.after })
+      : t('chat.proposal.field.shot', { n: field.shot });
   };
   return (
     <div data-testid='proposal-change' className='flex flex-col gap-1.5 text-xs'>
@@ -562,7 +569,7 @@ const NodeChanges = React.memo(function NodeChanges({
       {edit.words.map((words, i) => (
         <div key={`words-${String(i)}`} className='flex flex-col gap-1'>
           {/* A lone prompt or body needs no name; anything else, or several, are named. */}
-          {edit.words.length > 1 || (words.field !== 'prompt' && words.field !== 'text') ? <span className='text-muted-foreground'>{wordsLabel(words.field)}</span> : null}
+          {edit.words.length > 1 || (words.field !== 'prompt' && words.field !== 'text') ? <span className='text-muted-foreground'>{wordsLabel(words)}</span> : null}
           <WordDiff before={words.before} after={words.after} testIdPrefix='proposal' />
         </div>
       ))}

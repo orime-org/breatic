@@ -578,7 +578,8 @@
         "text": "텍스트",
         "lyrics": "가사",
         "shot": "샷 {n}",
-        "line": "{n}번째 줄"
+        "multiShot": "샷",
+        "shotSeconds": "샷 {n} · {before}초 → {after}초"
       }
     },
     "documentProposal": {

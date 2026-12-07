@@ -872,7 +872,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         prompt: [{ text: 'a seaside town at night' }],
         before: {
           name: 'Hero',
-          generation: { mode: 'i2i', model: 'some-model', params: { aspect_ratio: '1:1', quality: 'high' }, prompt: 'a seaside town at morning' },
+          generation: { mode: 'i2i', model: 'some-model', params: { aspect_ratio: '1:1', quality: 'high' }, promptsByMode: { i2i: 'a seaside town at morning' } },
         },
       },
     ] as Node[],
@@ -905,7 +905,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         model: 'some-model',
         takesPrompt: true,
         prompt: [{ text: 'a host with short hair' }],
-        before: { generation: { mode: 'i2i', model: 'some-model', prompt: 'a host with long hair' } },
+        before: { generation: { mode: 'i2i', model: 'some-model', promptsByMode: { i2i: 'a host with long hair' } } },
       },
       { existing: 'n-clip', role: 'generate', type: 'video', name: 'Talking video', rerun: true, before: { generation: { mode: 'i2v', model: 'clip-model', params: {}, prompt: 'talks' } } },
     ] as Node[],
@@ -1146,6 +1146,62 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     const block = screen.getByTestId('proposal-change');
     expect(textsIn(block, 'proposal-removed')).toEqual(['red']);
     expect(textsIn(block, 'proposal-added')).toEqual(['blue']);
+  });
+
+  it('shows a clip taken off Multi-shot as a row, and the single prompt it kept aside as the words replaced', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [{
+        existing: 'n-clip', role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'some-model', takesPrompt: true,
+        prompt: [{ text: 'a dog runs' }],
+        before: { generation: { mode: 't2v', model: 'some-model', multiShot: true, promptsByMode: { t2v: 'a cat runs' } } },
+      }] as Node[],
+    } as CanvasProposal);
+
+    const rows = screen.getAllByTestId('proposal-change-row').map((row) => [
+      row.firstElementChild?.textContent,
+      row.querySelector('[data-testid="proposal-change-old"]')?.textContent,
+      row.querySelector('[data-testid="proposal-change-new"]')?.textContent,
+    ]);
+    expect(rows).toEqual([['Shots', 'Multi-shot', 'Single shot']]);
+    const block = screen.getByTestId('proposal-change');
+    expect(textsIn(block, 'proposal-removed')).toEqual(['cat']);
+    expect(textsIn(block, 'proposal-added')).toEqual(['dog']);
+  });
+
+  it('shows a shot the proposal drops, and a shot whose seconds change', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [{
+        existing: 'n-clip', role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'some-model', takesPrompt: true,
+        shots: [{ prompt: [{ text: 'in' }], duration: 5 }, { prompt: [{ text: 'out' }], duration: 10 }],
+        before: { generation: { mode: 't2v', model: 'some-model', multiShot: true, shots: [{ prompt: 'in', duration: 5 }, { prompt: 'out', duration: 5 }, { prompt: 'gone', duration: 5 }] } },
+      }] as Node[],
+    } as CanvasProposal);
+
+    const block = screen.getByTestId('proposal-change');
+    expect(block.textContent).toContain('Shot 2 · 5s → 10s');
+    expect(block.textContent).toContain('Shot 3');
+    expect(textsIn(block, 'proposal-removed')).toEqual(['gone']);
+  });
+
+  it('shows a dialogue\'s whole script, its notes included, against the lines that replace it', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [{
+        existing: 'n-talk', role: 'generate', type: 'audio', name: 'Talk', mode: 'tts', model: 'some-model', takesPrompt: true,
+        lines: [{ speaker: 1, prompt: [{ text: 'Hi.' }] }, { speaker: 2, prompt: [{ text: 'Hey.' }] }],
+        before: { generation: { mode: 'tts', model: 'some-model', params: { speakers: [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }] }, promptsByMode: { tts: '[calm]\nAva: Hi.\nLeo: Hello.' } } },
+      }] as Node[],
+    } as CanvasProposal);
+
+    const block = screen.getByTestId('proposal-change');
+    expect(textsIn(block, 'proposal-removed').join('')).toContain('[calm]');
+    expect(textsIn(block, 'proposal-removed').join('')).toContain('Hello');
+    expect(textsIn(block, 'proposal-added').join('')).toContain('Hey');
   });
 
   it('shows lyrics a lyrics edge writes into a song node as words against what its mode held', () => {
