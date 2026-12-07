@@ -25,7 +25,7 @@ import {
   type ParamOption,
 } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { paramValues } from '@breatic/shared';
-import { PARAMS_PILL_CLASS } from '@web/spaces/canvas/generate/generate-tools';
+import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate-tools';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { modelControls, optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
@@ -116,9 +116,11 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
     value: String(v),
     label: optionLabel({}, String(v)),
   }));
+  // A resolution reads as the model labels it (`4k` as `4K`); the value sent stays the catalog's.
+  const resolutionSpec = model.params[resolutionParam] ?? {};
   const resolutions: ParamOption[] = paramValues(model, resolutionParam).map((v) => ({
     value: String(v),
-    label: String(v),
+    label: optionLabel(resolutionSpec, String(v)),
   }));
   const hasShared = ratios.length + resolutions.length > 0;
   const hasOwn = modelControls(model, mode).length > 0;
@@ -126,7 +128,7 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
   // The pill reads in the popover's order, top to bottom.
   const label =
     [
-      value.resolution,
+      value.resolution === undefined ? undefined : optionLabel(resolutionSpec, value.resolution),
       value.aspect_ratio === undefined ? undefined : optionLabel({}, value.aspect_ratio),
       ...ownControlSummary(model, mode, value, (name) => t(`canvas.generatePanel.param.${name}`)),
       cameraSupported && cameraOn ? t('canvas.generatePanel.camera') : undefined,
@@ -143,25 +145,27 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
   );
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          type='button'
-          variant={null}
-          size={null}
-          data-testid='generate-ratio-trigger'
-          className={PARAMS_PILL_CLASS}
-        >
-          {/* truncate: catalog aspect_ratio/resolution values carry no length
-              cap at the sanitize boundary — unbounded, a verbose value would
-              stretch the panel footer row (same class as the ModelPicker
-              display_name fix). */}
-          <span className='truncate'>{label}</span>
-          <ChevronDown
-            className='h-3.5 w-3.5 shrink-0 opacity-60'
-            aria-hidden='true'
-          />
-        </Button>
-      </PopoverTrigger>
+      <ToolTip tip={label}>
+        <PopoverTrigger asChild>
+          <Button
+            type='button'
+            variant={null}
+            size={null}
+            data-testid='generate-ratio-trigger'
+            className={PARAMS_PILL_CLASS}
+          >
+            {/* truncate: catalog aspect_ratio/resolution values carry no length
+                cap at the sanitize boundary — unbounded, a verbose value would
+                stretch the panel footer row (same class as the ModelPicker
+                display_name fix). */}
+            <span className='truncate'>{label}</span>
+            <ChevronDown
+              className='h-3.5 w-3.5 shrink-0 opacity-60'
+              aria-hidden='true'
+            />
+          </Button>
+        </PopoverTrigger>
+      </ToolTip>
       <PopoverContent
         ref={firstPanelRef}
         side='top'

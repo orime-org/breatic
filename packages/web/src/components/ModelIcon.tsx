@@ -129,6 +129,10 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
   kling: (
     <><path d='M6.3 3.2c-1.4-.8-3.1.2-3.1 1.8v14c0 1.6 1.7 2.6 3.1 1.8l12.1-7c1.4-.8 1.4-2.8 0-3.6Z' /></>
   ),
+  // Three slanted bars, after the MAGI mark of Sand AI.
+  sandai: (
+    <><path d='M3 8.5 7 5.5v13l-4 3Z' /><path d='M9.5 4.5 14 1v17.5l-4.5 3.5Z' /><path d='M16.5 5.5 20.5 2.5v13l-4 3Z' /></>
+  ),
   // An open triangle, evoking Black Forest Labs.
   flux: (
     <><path fillRule='evenodd' d='M12 3 22 20.5H2Zm0 5.4-5.3 9.2h10.6Z' /></>

@@ -38,12 +38,12 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@breatic/domain", async (importOriginal) => ({
   ...(await importOriginal<typeof domainModule>()),
   // The catalog serves only models with a key set, and tests set none; this
-  // holds the one entry the enhance tool is pinned to, as its yaml declares it.
+  // holds the one entry the vocal separation tool is pinned to, with an output type declared for the case below.
   modelCatalog: {
     getModelCatalog: () => ({
       image: [],
       video: [],
-      audio: [{ name: "veed-clean-audio", output_type: "audio/wav" }],
+      audio: [{ name: "vocal-remover", output_type: "audio/wav" }],
       tts: [],
       three_d: [],
     }),
@@ -94,7 +94,7 @@ describe("outputKindOf — what a model run's output is stored as", () => {
   // A mini-tool's job carries no model: a model tool's comes from the
   // registry, which is what its run is pinned to.
   it("reads the declared output of the model a mini-tool is pinned to", () => {
-    expect(declaredOutputType(undefined, "audio.enhance")).toBe("audio/wav");
+    expect(declaredOutputType(undefined, "audio.separate")).toBe("audio/wav");
   });
 
   it("reads none for a container mini-tool or a model that declares nothing", () => {

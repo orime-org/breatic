@@ -10,7 +10,7 @@ The business core shared by server and worker. These rules apply when you change
 
 ### Upstream step repos are worker-only
 
-**`task/upstreamStep.repo.ts` (`task_upstream_steps`) and `task/upstreamClone.repo.ts` (`studio_upstream_clones`) are written only by worker, and read only by worker except where server ends a planned video tool run or an analysis outside the worker (a cancelled wait, an admission whose queueing failed): `inFlightObjectKeys` in `mini-tool/execution.service.ts` reads the task's steps to queue for reclaim the work objects of its container jobs with no result and the objects of its model steps that returned with no result, and `completeMiniToolConsumptionSet` in `mini-tool/consumption-producer.service.ts` reads them to close the run's consumption set.** The first holds a container mini-tool's `container_job` step, a planned run's job steps and the upstream calls of tasks from before provider, which the worker turns into a provider ticket on their next pickup; the second is the clone cache the worker writes from provider's answers and hands back on every plan.
+**`task/upstreamStep.repo.ts` (`task_upstream_steps`) and `task/upstreamClone.repo.ts` (`studio_upstream_clones`) are written only by worker, and read only by worker except where server ends a planned video tool run or an analysis outside the worker (a cancelled wait, an admission whose queueing failed): `inFlightObjectKeys` in `mini-tool/execution.service.ts` reads the task's steps to queue for reclaim the work objects of its container jobs with no result and the objects of its model steps that returned with no result, and `completeMiniToolConsumptionSet` in `mini-tool/consumption-producer.service.ts` reads them to close the run's consumption set.** The first holds a container mini-tool's `container_job` step, a planned run's job steps, the result steps of a canvas generation asking for several results (one per result, each with its own provider ticket) and the upstream calls of tasks from before provider, which the worker turns into a provider ticket on their next pickup; the second is the clone cache the worker writes from provider's answers and hands back on every plan.
 
 ## Credits
 
@@ -38,7 +38,7 @@ The business core shared by server and worker. These rules apply when you change
 
 ### Tools and generation templates
 
-**The agent works with two things: tools (one external action each, in `agent/tools/`) and generation templates (a fixed workflow of generate nodes, the files it brings, the text nodes of words it writes for the user to edit and the inputs the user supplies, one file each under `packages/shared/src/canvas/templates/`, registered in `generation-templates.ts`).** The agent helps the user work in their Spaces: it calls tools and proposes nodes, optionally starting from a template, and a proposal lands on the canvas only when the user clicks Use.
+**The agent works with two things: tools (one external action each, in `agent/tools/`) and generation templates (a fixed workflow of generate nodes, the files it brings, the text nodes of words it writes for the user to edit and the inputs the user supplies, one file each under `packages/shared/src/canvas/templates/`, registered in `generation-templates.ts`).** The agent helps the user work in their Spaces: it calls tools and proposes nodes, optionally starting from a template, and a proposal lands on the canvas only when the user presses Place or Run on its card.
 
 Check: is this one external action (a tool) or a fixed way of generating (a template)?
 

@@ -337,21 +337,20 @@ describe("a parameter declaration", () => {
     ).toThrow(/a-model.*image/s);
   });
 
-  it("lets a storyboard declare its shots and its tier (#2218)", () => {
+  it("lets a storyboard declare its shots written into the prompt, and nothing else (#2218)", () => {
+    const shots = {
+      fill: "storyboard",
+      type: "items",
+      max_items: 6,
+      fields: { prompt: { type: "text" }, duration: { values: [1, 2, 3] } },
+    };
     expect(() =>
-      assertParamDeclarations(
-        "video",
-        modelWith({
-          multi_prompt: {
-            fill: "storyboard",
-            type: "items",
-            max_items: 6,
-            fields: { prompt: { type: "text", max_chars: 512 }, duration: { values: [1, 2, 3] } },
-          },
-          shot_type: { fill: "storyboard", values: ["intelligence", "customize"] },
-        }),
-      ),
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, into_prompt: "Shot {n}: {prompt}" } })),
     ).not.toThrow();
+    expect(() => assertParamDeclarations("video", modelWith({ shots }))).toThrow(/a-model\.shots.*into_prompt/s);
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ tier: { fill: "storyboard", values: ["customize"] } })),
+    ).toThrow(/a-model\.tier.*type: items/s);
   });
 
   it("lets a list editor state a floor and name the param it stands in for", () => {
@@ -554,7 +553,7 @@ describe("a panel parameter's default", () => {
 
   it("lets a switch name false as the value that is sent as nothing", () => {
     const toggle = { fill: "panel", values: [true, false], default: false, absent_value: false };
-    expect(() => assertParamDeclarations("video", modelWith({ auto_shots: toggle }, "t2v"))).not.toThrow();
+    expect(() => assertParamDeclarations("video", modelWith({ camera_fixed: toggle }, "t2v"))).not.toThrow();
   });
 
   it("lets only a list of entries write them into the prompt, and only with a place for each one's text", () => {
@@ -580,15 +579,6 @@ describe("a panel parameter's default", () => {
         modelWith({ tone: { fill: "panel", values: ["a"], default: "a", into_prompt: "{prompt}" } }, "t2v"),
       ),
     ).toThrow(/a-model\.tone.*into_prompt/s);
-  });
-
-  it("lets only a true/false switch be the model's own auto multi-shot", () => {
-    expect(() =>
-      assertParamDeclarations("video", modelWith({ auto_shots: { fill: "panel", values: [true, false], default: false, label: "Auto multi-shot", shots_auto: true } }, "t2v")),
-    ).not.toThrow();
-    expect(() =>
-      assertParamDeclarations("video", modelWith({ tone: { fill: "panel", values: ["a", "b"], default: "a", label: "Tone", shots_auto: true } }, "t2v")),
-    ).toThrow(/a-model\.tone.*shots_auto/s);
   });
 });
 

@@ -25,7 +25,7 @@ export interface TemplateStyle {
 /** A set of styles a template can pick from. */
 export interface TemplateStyleSet {
   id: string;
-  /** Group headings in the menu, in order; a set without them lists its styles in one run. */
+  /** The category buttons on top of a style list, in order; a set without them lists its styles in one run. */
   categories?: readonly string[];
   /** In menu order within a category. */
   styles: readonly TemplateStyle[];
@@ -127,7 +127,7 @@ const FILM_STYLES: TemplateStyleSet = {
   id: 'film-styles',
   categories: Object.keys(FILM_STYLE_CATEGORIES),
   styles: inCategories(FILM_STYLE_CATEGORIES),
-  parts: ['still', 'shot', 'sound', 'subject'],
+  parts: ['still', 'subject'],
   thumbnails: true,
 };
 

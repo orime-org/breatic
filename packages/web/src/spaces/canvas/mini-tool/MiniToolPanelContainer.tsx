@@ -14,6 +14,7 @@ import {
   isModelTool,
   miniToolById,
   miniToolEstimateInput,
+  modelOf,
   tieredParamKeys,
   toolParamKeys,
   type MiniToolSlotValue,
@@ -207,8 +208,9 @@ function OpenMiniToolPanel({
   const sessionStore = useCanvasSessionStore();
 
   const { data: catalog, isError } = useQuery(modelCatalogQuery());
-  const entry =
-    isModelTool(spec) && catalog !== undefined ? catalogEntryOf(catalog, spec.run.model) : undefined;
+  // The way the user picked decides the model, and so the controls and the estimate (inner#2082).
+  const pickedModel = modelOf(spec, draft?.params ?? {});
+  const entry = pickedModel !== undefined && catalog !== undefined ? catalogEntryOf(catalog, pickedModel) : undefined;
   const modelMissing = isModelTool(spec) && (isError || (catalog !== undefined && entry === undefined));
   React.useEffect(() => {
     if (!modelMissing) return;
@@ -316,7 +318,12 @@ function OpenMiniToolPanel({
     const display = Object.fromEntries(
       isModelTool(spec) ? spec.params.flatMap((param) => (param.display === undefined ? [] : [[param.key, param.display]])) : [],
     );
-    return controlsForKeys(entry, toolParamKeys(spec).filter((key) => !tiered.has(key)), display);
+    const controls = controlsForKeys(entry, toolParamKeys(spec).filter((key) => !tiered.has(key)), display);
+    // A tool's ways to run come first, named as a model's values are (inner#2082).
+    const variant = isModelTool(spec) ? spec.variant : undefined;
+    return variant === undefined
+      ? controls
+      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: option.label })) }, ...controls];
   }, [entry, spec]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool
@@ -425,7 +432,7 @@ function OpenMiniToolPanel({
       const limit = sourceLimitOf(spec, entry, source)?.limit ?? 0;
       toast.warning(
         refusal === 'sourceTooLong'
-          ? t('canvas.miniTool.panel.sourceTooLong', { minutes: Math.round(limit / 60) })
+          ? t('canvas.miniTool.panel.sourceTooLong', { minutes: Math.round(limit / 60), kind: spec.source })
           : t('canvas.miniTool.panel.sourceTooLarge', { size: formatBytes(limit) }),
       );
       return;

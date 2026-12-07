@@ -55,7 +55,7 @@ const rule = (upstream: string, formula: string, extra: Record<string, unknown> 
 });
 
 /**
- * A model the deployment serves on WaveSpeed only; fal, which has no deployment key here, refuses a prompt over five
+ * A model the deployment serves on WaveSpeed only; OpenRouter, which has no deployment key here, refuses a prompt over five
  * characters.
  */
 const MIDJOURNEY = {
@@ -66,48 +66,25 @@ const MIDJOURNEY = {
   availability: {
     upstreams: [
       { upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' },
-      { upstream: 'fal', weight: 2, configured: false, envVar: 'FAL_KEY' },
+      { upstream: 'openrouter', weight: 2, configured: false, envVar: 'OPENROUTER_API_KEY' },
     ],
   },
   pricing_rules: {
     model: 'midjourney',
     upstreams: [
       rule('wavespeed', '{"total_price": base_price * 1.5}'),
-      rule('fal', '{"total_price": base_price}', {
+      rule('openrouter', '{"total_price": base_price}', {
         prompt_field: 'text',
-        rejects: [{ when: '$length(text) > 5', reason: 'fal text maxLength 5', limit: { field: 'prompt', measure: 'characters', max: 5 } }],
+        rejects: [{ when: '$length(text) > 5', reason: 'OpenRouter text maxLength 5', limit: { field: 'prompt', measure: 'characters', max: 5 } }],
       }),
     ],
   },
 } as unknown as ModelEntry;
 
-/** A model whose WaveSpeed run describes each element on a language model first, a call charged on our keys. */
-const DESCRIBING = {
-  ...MIDJOURNEY,
-  name: 'describing',
-  params: { elements: { type: 'list', default: null, accepts: 'image', optional: true } },
-  pricing_rules: {
-    model: 'describing',
-    upstreams: [
-      rule('wavespeed', '{"total_price": base_price}', {
-        steps: [{ kind: 'element', for_param: 'elements', per_item: true, describes: true }],
-      }),
-    ],
-  },
-} as unknown as ModelEntry;
-
-/** On the payer's WaveSpeed key. */
-const ON_WAVESPEED: KeyPlan['models'][string] = {
-  upstream: 'wavespeed',
-  availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' }] },
-};
-
-const WITH_ELEMENT = { params: { elements: ['https://a.example/e.png'] } };
-
-/** On the payer's fal key: fal is the one configured upstream. */
-const ON_FAL: KeyPlan['models'][string] = {
-  upstream: 'fal',
-  availability: { upstreams: [{ upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_KEY' }] },
+/** On the payer's OpenRouter key: OpenRouter is the one configured upstream. */
+const ON_OPENROUTER: KeyPlan['models'][string] = {
+  upstream: 'openrouter',
+  availability: { upstreams: [{ upstream: 'openrouter', weight: 2, configured: true, envVar: 'OPENROUTER_API_KEY' }] },
 };
 
 /**
@@ -151,7 +128,7 @@ describe('useRunCheck — the key plan (inner#1953)', () => {
   });
 
   it('says the run uses the viewer’s own key and no credits', async () => {
-    serve({ payer: 'self', llm: { usesAccountKey: false }, models: { midjourney: ON_FAL } });
+    serve({ payer: 'self', llm: { usesAccountKey: false }, models: { midjourney: ON_OPENROUTER } });
     const { result } = renderHook(() => useRunCheck(MIDJOURNEY, { params: {} }, 1, PROJECT), { wrapper: wrapper() });
 
     await waitFor(() => expect(result.current.creditText).toBe('Your key'));
@@ -159,46 +136,15 @@ describe('useRunCheck — the key plan (inner#1953)', () => {
   });
 
   it('says the run uses the Studio’s key and no credits when the key is the admin’s', async () => {
-    serve({ payer: 'admin', llm: { usesAccountKey: false }, models: { midjourney: ON_FAL } });
+    serve({ payer: 'admin', llm: { usesAccountKey: false }, models: { midjourney: ON_OPENROUTER } });
     const { result } = renderHook(() => useRunCheck(MIDJOURNEY, { params: {} }, 1, PROJECT), { wrapper: wrapper() });
 
     await waitFor(() => expect(result.current.creditText).toBe('Studio key'));
     expect(result.current.creditDetail).toBe('Uses the Studio\'s key, no credits');
   });
 
-  it('says the description of an element takes credits when the language model runs on our keys', async () => {
-    serve({ payer: 'self', llm: { usesAccountKey: false }, models: { describing: ON_WAVESPEED } });
-    const { result } = renderHook(() => useRunCheck(DESCRIBING, WITH_ELEMENT, 1, PROJECT), { wrapper: wrapper() });
-
-    // The line says credits are taken too, behind the credits star, so a charged run never reads like one that takes none.
-    await waitFor(() => expect(result.current.creditText).toBe('Your key'));
-    expect(result.current.creditAlso).toBe('credits');
-    expect(result.current.creditDetail).toBe('Uses your key; describing elements takes credits');
-  });
-
-  it('says the same of the Studio’s key when the key is the admin’s', async () => {
-    serve({ payer: 'admin', llm: { usesAccountKey: false }, models: { describing: ON_WAVESPEED } });
-    const { result } = renderHook(() => useRunCheck(DESCRIBING, WITH_ELEMENT, 1, PROJECT), { wrapper: wrapper() });
-
-    await waitFor(() => expect(result.current.creditText).toBe('Studio key'));
-    expect(result.current.creditAlso).toBe('credits');
-    expect(result.current.creditDetail).toBe('Uses the Studio\'s key; describing elements takes credits');
-  });
-
-  it('takes no credits when the payer’s OpenRouter key runs the description, or the run has no element', async () => {
-    serve({ payer: 'self', llm: { usesAccountKey: true }, models: { describing: ON_WAVESPEED } });
-    const onPayerLlm = renderHook(() => useRunCheck(DESCRIBING, WITH_ELEMENT, 1, PROJECT), { wrapper: wrapper() });
-    await waitFor(() => expect(onPayerLlm.result.current.creditText).toBe('Your key'));
-    expect(onPayerLlm.result.current.creditDetail).toBe('Uses your key, no credits');
-
-    serve({ payer: 'self', llm: { usesAccountKey: false }, models: { describing: ON_WAVESPEED } });
-    const noElement = renderHook(() => useRunCheck(DESCRIBING, { params: {} }, 1, PROJECT), { wrapper: wrapper() });
-    await waitFor(() => expect(noElement.result.current.creditText).toBe('Your key'));
-    expect(noElement.result.current.creditDetail).toBe('Uses your key, no credits');
-  });
-
   it('judges refusals on the payer’s upstream with the plan’s availability, even where the deployment has no key for it', async () => {
-    serve({ payer: 'self', llm: { usesAccountKey: false }, models: { midjourney: ON_FAL } });
+    serve({ payer: 'self', llm: { usesAccountKey: false }, models: { midjourney: ON_OPENROUTER } });
     const { result } = renderHook(() => useRunCheck(MIDJOURNEY, { params: {}, prompt: 'abcdef' }, 1, PROJECT), {
       wrapper: wrapper(),
     });

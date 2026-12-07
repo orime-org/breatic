@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type { CanvasPasteAnswer, CanvasPasteInput, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
+import type { CanvasPasteAnswer, CanvasPasteInput, CanvasRunCreateInput, NodeResultCell, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
 
 import { apiDelete, apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
 import { bodyOrTransfer } from '@web/data/upload/transfer-body';
@@ -100,6 +100,10 @@ export interface NodeHistoryEntry {
     /** What the run was charged. A generation has one; an upload does not. */
     credits?: number;
     filename?: string;
+    /** A run of several results' cells, on each of its generation rows; a restore brings them back (inner#2037). */
+    results?: NodeResultCell[];
+    /** This row's cell in `results`. */
+    resultIndex?: number;
     [k: string]: unknown;
   };
   /**
@@ -211,6 +215,18 @@ export const canvasApi = {
    */
   createTask(body: TaskCreateInput, key: string): Promise<CanvasTask> {
     return apiPost<CanvasTask>('/canvas/tasks', body, runOnceRequest(key));
+  },
+  /**
+   * Run every generation of a placed proposal card (inner#2193): the server admits each step with no upstream and
+   * runs the rest once the steps they wait on have results.
+   * @param body - The `POST /canvas/runs` request body.
+   * @param key - The press's `Idempotency-Key`; a re-send with it runs nothing new.
+   * @returns Each step's task.
+   * @throws {import('@web/data/api/types').ApiException} On 404 / 403 without edit access to the Project, 409 while the
+   *   same press is still in flight, 429 from the rate limit; a step refused for credits ends on its node, not as a 402.
+   */
+  createRun(body: CanvasRunCreateInput, key: string): Promise<{ steps: { node_id: string; task_id: string }[] }> {
+    return apiPost<{ steps: { node_id: string; task_id: string }[] }>('/canvas/runs', body, runOnceRequest(key));
   },
   /**
    * Start a run that reads one node's media into a text node the browser has

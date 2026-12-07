@@ -15,7 +15,7 @@
  * may be throttled, frozen or discarded by the browser, so what waits then is
  * answered once the tab is back; an answer or a list read already under way
  * when the tab goes hidden goes on. It learns of a paused turn two ways: that
- * message, and the paused conversations `GET /chat/running` lists (a turn
+ * message, and the paused conversations `GET /chat/agent-status` lists in `awaiting_read_ids` (a turn
  * paused at the old card before the server kept that list included), read
  * when the watcher opens, when the tab comes back into view or resumes from
  * frozen, and when the page comes back from the back/forward cache, each only
@@ -273,11 +273,11 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
 function answerListed(page: Opened): void {
   if (!tabVisible()) return;
   void chatApi
-    .running(page.projectId)
+    .agentStatus(page.projectId)
     .then((listed) => {
       if (opened !== page) return;
       markListUnread(false);
-      for (const id of listed.awaiting_conversation_ids ?? []) void answer(page, id);
+      for (const id of listed.awaiting_read_ids) void answer(page, id);
     })
     .catch((err: unknown) => {
       if (opened !== page) return;

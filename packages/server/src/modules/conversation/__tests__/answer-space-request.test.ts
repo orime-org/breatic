@@ -24,7 +24,7 @@ vi.mock("@server/modules/conversation/conversation-message.repo.js", () => ({
     return { kind: "answered", turnIndex: 4 };
   }),
 }));
-vi.mock("@server/modules/conversation/conversation.repo.js", () => ({}));
+vi.mock("@server/modules/conversation/conversation-delete.service.js", () => ({}));
 vi.mock("@server/modules/project/project.service.js", () => ({}));
 
 const conversationService = await import("@server/modules/conversation/conversation.service.js");

@@ -243,11 +243,13 @@ export type {
   ProposalNodeType,
   CanvasProposal,
   DocumentProposal,
+  ProposedSettingCard,
   SceneGenerationOrigin,
   SceneTaskNotice,
   SceneGenerationProposal,
   ProposalRefused,
   ProposalAnswer,
+  ProposalPrice,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -284,6 +286,7 @@ export {
   insertRefusal,
   isReferenceMaterial,
   canvasProposalSchema,
+  proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
   SCENE_TASK_NOTICES,
@@ -403,17 +406,28 @@ export {
   chatOpenSchema,
   chatEarlierMessagesQuerySchema,
   chatCreateConversationSchema,
-  chatRenameConversationSchema,
+  chatUpdateConversationSchema,
+  chatMoveConversationSchema,
+  chatAgentStatusAnswerSchema,
   chatSetModelSchema,
   CHAT_MESSAGE_MAX_CHARS,
   AGENT_INSTRUCTIONS_MAX_CHARS,
   agentInstructionsQuerySchema,
   agentInstructionsSaveSchema,
-  chatRunningQuerySchema,
+  chatAgentStatusQuerySchema,
   CONVERSATION_TITLE_MAX_CHARS,
   PROJECT_NAME_MAX_CHARS,
   projectNameSchema,
   sceneGenerationBodySchema,
+  AGENT_AVATAR_COLORS,
+  AGENT_ROLE_TEMPLATE_KEYS,
+  agentAvatarColorAbove,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
+  AGENT_AVATAR_EMOJI_MAX_CHARS,
+  agentAvatarEmojiSchema,
+  agentAvatarSchema,
+  agentRoleSchema,
+  agentProfileSchema,
 } from "@shared/schemas/index.js";
 
 export type {
@@ -449,11 +463,12 @@ export type {
   PaginationInput,
   ChatConversationsQueryInput,
   ChatCreateConversationInput,
-  ChatRenameConversationInput,
+  ChatUpdateConversationInput,
+  ChatMoveConversationInput,
   ChatSetModelInput,
   AgentInstructionsSaveInput,
   AgentInstructionsView,
-  ChatRunningAnswer,
+  ChatAgentStatusAnswer,
   ChatPendingItem,
   ChatSendAnswer,
   ChatSyncAnswer,
@@ -461,6 +476,11 @@ export type {
   ChatQueueRemoveAnswer,
   SceneGenerationAnswer,
   SceneGenerationBody,
+  AgentAvatarColor,
+  AgentRoleTemplateKey,
+  AgentAvatar,
+  AgentRole,
+  AgentProfile,
 } from "@shared/schemas/index.js";
 
 export {
@@ -769,13 +789,15 @@ export {
 export { appliesInMode, paramsForMode } from "@shared/param-modes.js";
 export {
   effectiveShots,
-  storyboardSend,
+  storyboardPrompt,
   storyboardSpec,
 } from "@shared/storyboard.js";
-export type { ShotsChoice, StoryboardSend, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
+export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
+export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, type OutputCount } from "@shared/output-count.js";
+export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the
@@ -1004,6 +1026,7 @@ export {
   readTaskFailure,
   type AccountKeyFailureKind,
   type AccountKeyFailureReason,
+  type TaskFailureDetail,
   type TaskFailureReason,
 } from "@shared/types/task-failure.js";
 // Which media the understanding endpoint takes. Both ends ask it: the browser
@@ -1070,6 +1093,7 @@ export {
 export {
   NODE_MEDIA_KEYS,
   nodeMediaEntries,
+  nodeMediaOf,
   writeNodeMedia,
   type NodeMediaFields,
 } from "@shared/canvas/node-media.js";
@@ -1540,3 +1564,5 @@ export type {
 export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
 
 export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";
+
+export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type CanvasRunCreateInput } from "@shared/canvas/run-plan.js";

@@ -15,14 +15,13 @@ import { resolve } from "node:path";
 export default defineConfig({
   test: {
     exclude: [...configDefaults.exclude, "src/**/*.integration.test.ts"],
-    // One process for this package instead of one per file — rationale and
-    // measurements in packages/web/vitest.config.mts, where the effect was
-    // largest.
+    // A fresh fork per file: one shared process keeps every earlier file's
+    // module copies after the registry reset, and its heap ran out (inner#2293).
     pool: "forks",
     maxWorkers: 1,
-    isolate: false,
+    isolate: true,
     testTimeout: 15_000,
-    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "./vitest.setup.ts"],
+    setupFiles: ["../../scripts/vitest-fast-check.mjs", "./vitest.setup.ts"],
   },
   resolve: {
     alias: {

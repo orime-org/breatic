@@ -14,6 +14,7 @@ import {
   MessageCircle,
   MessageSquarePlus,
   Pencil,
+  Replace,
   ScanText,
   Sparkles,
   Trash2,
@@ -114,6 +115,12 @@ interface NodeContextMenuProps {
    * read-only viewer passes none, so the block hides.
    */
   onUpload?: () => void;
+  /**
+   * Start picking a node of the same kind on the canvas whose content replaces
+   * this node's (inner#2329). Passed for node kinds that keep a history, the
+   * one the old content comes back from; when absent the item does not render.
+   */
+  onReplace?: () => void;
   /**
    * Open the Generate panel for this node. Passed for content nodes of a
    * modality that generates (`canGenerate`); when absent the Generate item
@@ -241,6 +248,7 @@ interface NodeContextMenuProps {
  * @param root0.onRename - Enter inline rename.
  * @param root0.onDelete - Delete the node / group.
  * @param root0.onUpload - Fill / replace the node's content via the file picker (node target only).
+ * @param root0.onReplace - Replace the node's content with a node picked on the canvas.
  * @param root0.onGenerate - Open the Generate panel (content nodes that support it, e.g. image).
  * @param root0.onResetImage - Reset an image node to a fresh blank image (image nodes only).
  * @param root0.onOpenHistory - Open the node-history panel (content nodes only).
@@ -276,6 +284,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onRename,
   onDelete,
   onUpload,
+  onReplace,
   onGenerate,
   onResetImage,
   onOpenHistory,
@@ -346,6 +355,12 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
               <Upload className='mr-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.nodeMenu.upload')}
             </DropdownMenuItem>
+            {onReplace ? (
+              <DropdownMenuItem data-testid='node-menu-replace' onSelect={onReplace}>
+                <Replace className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.nodeMenu.replace')}
+              </DropdownMenuItem>
+            ) : null}
             {onResetImage ? (
               <DropdownMenuItem
                 data-testid='node-menu-reset-image'

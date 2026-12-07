@@ -34,7 +34,7 @@ import {
   type RequestBounds,
   type Submitted,
 } from "@provider/media/adapter.js";
-import type { MediaWarning, StepKind } from "@provider/media/runner.js";
+import type { MediaWarning } from "@provider/media/runner.js";
 
 /** One of OpenRouter's generation APIs. */
 type Api = NonNullable<MediaBinding["api"]>;
@@ -69,6 +69,14 @@ const imagesSchema = z.looseObject({
 
 /** A speech answer asked for as a link. */
 const speechSchema = z.looseObject({ url: z.string().min(1) });
+
+/**
+ * A speech answer asked for separate tracks: each track as a link, or as base64 audio when no link could be issued
+ * (openrouter.ai/openapi.json, SpeechSeparatedTracksResponse).
+ */
+const tracksSchema = z.looseObject({
+  tracks: z.array(z.looseObject({ type: z.string().min(1), url: z.string().min(1).optional(), audio: z.string().min(1).optional(), media_type: z.string().min(1) })),
+});
 
 /** A streamed chat chunk carrying audio. */
 const audioChunkSchema = z.looseObject({
@@ -120,14 +128,20 @@ function imagesOf(text: string, named: string | undefined): Submitted | undefine
 }
 
 /**
- * A speech answer: its link, billed by the generation its header names.
+ * A speech answer: its link, or its separated tracks labelled by type, billed by the generation its header names.
  * @param text - The answer.
  * @param named - The generation its header names.
  * @returns What the call made, or undefined when the answer cannot be read.
  */
 function speechOf(text: string, named: string | undefined): Submitted | undefined {
-  const read = speechSchema.safeParse(parsed(text));
-  return read.success ? { predictionId: named, outputs: [read.data.url] } : undefined;
+  const body = parsed(text);
+  const read = speechSchema.safeParse(body);
+  if (read.success) return { predictionId: named, outputs: [read.data.url] };
+  const tracks = tracksSchema.safeParse(body);
+  if (!tracks.success) return undefined;
+  // A track with neither a link nor audio is no output, and the runner fails the step on it.
+  const outputs = tracks.data.tracks.map((t) => t.url ?? (t.audio && `data:${t.media_type};base64,${t.audio}`));
+  return { predictionId: named, outputs, labels: tracks.data.tracks.map((t) => t.type) };
 }
 
 /**
@@ -233,13 +247,12 @@ async function atOnce(reach: Reach, url: string, request: Record<string, unknown
  * @param endpoint - The model's OpenRouter slug.
  * @param body - The body the binding wrote.
  * @param bounds - The deadline, signal and media limit.
- * @param _kind - The step's kind; OpenRouter bindings have only the model's own call.
  * @param binding - The binding, whose `api` picks the API.
  * @returns The job id, or what the call made.
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
  * @throws {NoAnswer} With a BilledAnswerLost cause carrying one missing cost, when a 2xx answer cannot be read and names nothing to bill by.
  */
-async function submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, _kind: StepKind, binding: MediaBinding): Promise<Submitted> {
+async function submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, binding: MediaBinding): Promise<Submitted> {
   // The configuration load refuses an OpenRouter binding without api.
   const api = binding.api!;
   const url = `${reach.decl.base_url}/${PATHS[api]}`;

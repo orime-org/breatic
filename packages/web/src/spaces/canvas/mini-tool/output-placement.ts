@@ -46,7 +46,7 @@ export interface PlacedOutput {
  * @param size - The picture's pixels, when known.
  * @returns The node's height in flow coordinates.
  */
-function nodeHeight(size: OutputSize | undefined): number {
+export function nodeHeight(size: OutputSize | undefined): number {
   if (!size || size.width <= 0 || size.height <= 0) return EMPTY_NODE_SIZE.height;
   return Math.max(mediaNodeHeight(size.width, size.height), PLANNED_BODY_MIN_PX + MEDIA_FRAME_PX);
 }

@@ -65,7 +65,7 @@ import {
   uploadStatusService,
 } from "@breatic/domain";
 import { DeadlinePassed, encodeTransferBody, signSessionToken, t } from "@breatic/shared";
-import { accountStorageUsage } from "@server/modules/asset/assetUsage.service.js";
+import { accountStorageUsage } from "@breatic/domain";
 import { closeFinishQueue, finishJob, runQueuedFinish } from "@server/__tests__/helpers/queued-finish.js";
 import {
   grantRow,

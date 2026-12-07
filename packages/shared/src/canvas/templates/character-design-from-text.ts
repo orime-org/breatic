@@ -21,7 +21,7 @@ export const CHARACTER_DESIGN_FROM_TEXT: GenerationTemplate = {
       role: "generate",
       type: "image",
       mode: "t2i",
-      model: "gpt-image-2.5-sunburst-text-to-image",
+      model: "gpt-image-2.6-sunburst-text-to-image",
       params: { aspect_ratio: "3:4" },
     },
   ],

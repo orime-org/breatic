@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How a Kling storyboard's shot durations move when the user edits it.
+ * How a storyboard's shot durations move when the user edits it.
  *
- * The upstream fails any run whose shot durations do not add up to the
- * top-level duration (probed 2026-09-30), so every single-user edit keeps
- * "each shot at least 1 second and the sum equals the total" whenever there
- * are no more shots than seconds.
+ * Each shot's seconds are written into the prompt as its place on the run's
+ * timeline, so every single-user edit keeps "each shot at least 1 second and
+ * the sum equals the total" whenever there are no more shots than seconds.
  */
 
 import { describe, it, expect } from "vitest";

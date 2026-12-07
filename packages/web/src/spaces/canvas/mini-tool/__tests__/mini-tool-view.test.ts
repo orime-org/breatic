@@ -63,6 +63,12 @@ describe('resolvedParams', () => {
     });
   });
 
+  // inner#2082: the way the user picked travels with the run, the default one until they pick.
+  it('keeps the way a tool with a choice runs, its default until the user picks', () => {
+    expect(resolvedParams(tool('audio.separate'), entry({}), {})).toEqual({ split: 'vocals' });
+    expect(resolvedParams(tool('audio.separate'), entry({}), { split: 'stems' })).toEqual({ split: 'stems' });
+  });
+
   it('keeps only the keys a tool lists', () => {
     const pinned = entry({ target_resolution: { description: '', default: '1080p', fill: 'tool' } });
     expect(resolvedParams(tool('video.upscale'), pinned, { stray: 1 })).toEqual({ target_resolution: '1080p' });
@@ -192,18 +198,17 @@ describe('miniToolRefusal', () => {
 
   // inner#1305 §7.3: the pinned model's own ceilings on the source, said on the press.
   describe('a source past the model\'s ceilings', () => {
-    const enhance = entry({
+    const separate = entry({
       audio: { description: '', default: null, fill: 'tool', accepts: 'audio', max_total_duration: 1800, max_bytes: 536_870_912 },
-      strength: { description: '', default: 0.85, min: 0, max: 1, step: 0.05, fill: 'tool' },
     });
     const run = (source: { duration?: number; sizeBytes?: number }) =>
-      miniToolRefusal({ spec: tool('audio.enhance'), entry: enhance, prompt: '', slots: {}, sourceShown: true, exporting: false, source });
+      miniToolRefusal({ spec: tool('audio.separate'), entry: separate, prompt: '', slots: {}, sourceShown: true, exporting: false, source });
 
     it('refuses a source longer or larger than the model takes, naming the ceiling', () => {
       expect(run({ duration: 1801, sizeBytes: 10 })).toBe('sourceTooLong');
       expect(run({ duration: 60, sizeBytes: 536_870_913 })).toBe('sourceTooLarge');
-      expect(sourceLimitOf(tool('audio.enhance'), enhance, { duration: 1801 })).toEqual({ kind: 'duration', limit: 1800 });
-      expect(sourceLimitOf(tool('audio.enhance'), enhance, { sizeBytes: 536_870_913 })).toEqual({ kind: 'bytes', limit: 536_870_912 });
+      expect(sourceLimitOf(tool('audio.separate'), separate, { duration: 1801 })).toEqual({ kind: 'duration', limit: 1800 });
+      expect(sourceLimitOf(tool('audio.separate'), separate, { sizeBytes: 536_870_913 })).toEqual({ kind: 'bytes', limit: 536_870_912 });
     });
 
     it('lets a source at the ceilings, or of unknown length and size, run', () => {

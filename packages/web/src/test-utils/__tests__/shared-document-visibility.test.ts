@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Every file in this package runs in one process and shares one jsdom
- * document (vitest.config.mts). A test that steers the tab's visibility puts
- * its own `visibilityState` and `hidden` on that document; left standing at
- * hidden, it hands every later file a hidden tab, and code that syncs only a
- * visible tab (`chatLive`) never syncs (inner#2168). vitest.setup.ts takes
- * them back after every test, so a test can end any way it likes.
+ * The tests of one file share one jsdom document. A test that steers the
+ * tab's visibility puts its own `visibilityState` and `hidden` on that
+ * document; left standing at hidden, it hands every later test of the file a
+ * hidden tab, and code that syncs only a visible tab (`chatLive`) never syncs
+ * (inner#2168). vitest.setup.ts takes them back after every test, so a test
+ * can end any way it likes.
  *
  * The cases run in order: the first leaves the tab hidden, the second reads
- * what the next test, or the next file, would see.
+ * what the next test would see.
  */
 import { describe, expect, it } from 'vitest';
 

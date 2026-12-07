@@ -167,7 +167,7 @@ describe("a multi-node template's full text", () => {
     expect(said).toContain('"design" into "result" by "pool"');
     expect(said).toContain('{"ref": <index of the node wired in for node "design">}');
     expect(said).toContain('"kind":"note"');
-    expect(said).toContain('"design": generate image, t2i, gpt-image-2.5-sunburst-text-to-image');
+    expect(said).toContain('"design": generate image, t2i, gpt-image-2.6-sunburst-text-to-image');
   });
 });
 
@@ -207,7 +207,7 @@ describe("a template with a shot list (inner#1816)", () => {
       "A template node with shots is written out shot by shot: send it shots and no prompt, their durations adding up to the node's duration: " +
         "the one you write in its params, else the template's while the node keeps the template's mode and model; " +
         "on another mode or model, write one. " +
-        "On a mode or model that takes no shots, or with params letting the model plan its own shots, send a prompt instead, the template's shots written as one.",
+        "On a mode or model that takes no shots, send a prompt instead, the template's shots written as one.",
     );
     expect(said).not.toContain("multi_shot");
     expect(said).not.toContain("the template's while the node keeps the template's mode and model, otherwise one you set in its params");
@@ -389,9 +389,16 @@ describe("get_generation_template, optional inputs (inner#1811, CAP-9)", () => {
     expect(describeTemplate(byId("food-money-shot"))).not.toContain("optional");
   });
 
-  it("tells the agent an optional input's node is placed empty when the user has none for it, without asking them", async () => {
-    expect(await read("product-ad-15s")).toContain(
-      "An optional input's node is placed empty when the user has no material for it; do not ask them for it.",
+  // inner#2193: a required input the user has not given yet is asked for before anything is proposed; an optional one
+  // is named in the same question as one the work goes ahead without.
+  it("tells the agent to ask for a required input's material before proposing, and to name the optional ones as not needed", async () => {
+    const text = await read("product-ad-15s");
+    expect(text).toContain(
+      "A required input with no material for it (nothing attached in the chat, nothing on the canvas) is asked for before you propose: say what you need and which step uses it, and propose once the user has given it.",
     );
+    expect(text).toContain(
+      "When you ask, name the optional inputs too and say the work goes ahead without them; an optional input the user has no material for is placed as an empty node.",
+    );
+    expect(text).not.toContain("do not ask them for it");
   });
 });

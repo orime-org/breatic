@@ -150,16 +150,15 @@ function videoModel(name: string, storyboard: boolean): ModelEntry {
       duration: { description: '', default: 5, values: [3, 5], fill: 'panel' },
       ...(storyboard
         ? {
-          multi_prompt: {
+          shots: {
             description: '',
             default: null,
             type: 'items',
-            max_items: 6,
             modes: ['t2v'],
+            into_prompt: 'Shot {n} [{start}-{end}s]: {prompt}',
             fill: 'storyboard',
             fields: { prompt: { type: 'text' }, duration: { values: [1, 2, 3, 4, 5] } },
           },
-          shot_type: { description: '', default: null, values: ['customize'], modes: ['t2v'], fill: 'storyboard' },
         }
         : {}),
     },

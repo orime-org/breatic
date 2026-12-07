@@ -11,7 +11,7 @@
 import * as repo from "@domain/node-history/node-history.repo.js";
 import { NotFoundError } from "@breatic/core";
 import { t } from "@breatic/shared";
-import type { NodeHistoryEntity, NodeMediaNumbers } from "@breatic/shared";
+import type { NodeHistoryEntity, NodeMediaNumbers, NodeResultCell } from "@breatic/shared";
 
 /**
  * Record a successful AIGC generation.
@@ -25,6 +25,7 @@ import type { NodeHistoryEntity, NodeMediaNumbers } from "@breatic/shared";
  * @param opts.content - Reference to the generated content (e.g. asset URL).
  * @param opts.thumbnailUrl - Thumbnail URL for previews, if available.
  * @param opts.taskId - ID of the task that produced this result.
+ * @param opts.resultIndex - The result's place in its run; 0 for a run of one result.
  * @param opts.metadata - Generation metadata.
  * @param opts.metadata.model - Model identifier that produced the result.
  * @param opts.metadata.credits - Credits charged for the generation. Not the
@@ -32,6 +33,9 @@ import type { NodeHistoryEntity, NodeMediaNumbers } from "@breatic/shared";
  * @param opts.metadata.billing - Set while the task waits on its cost (inner#1743).
  * @param opts.metadata.durationMs - How long the run took from its first start, in milliseconds.
  * @param opts.metadata.params - Provider/tool parameters used for the generation.
+ * @param opts.metadata.results - A run of several results' cells as the node carries them, which a restore of this
+ *   row writes back (inner#2037); absent for a run of one result.
+ * @param opts.metadata.resultIndex - This row's cell in `results`.
  * @param opts.media - The media numbers the result landed on the node with
  *   (#2184).
  * @returns The row holding this result — new, or the one already there for
@@ -44,12 +48,16 @@ export async function recordGenerationSuccess(opts: {
   content: string;
   thumbnailUrl?: string;
   taskId: string;
+  /** The result's place in its run (inner#2037); 0 for a run of one result. */
+  resultIndex?: number;
   metadata: {
     model?: string;
     credits?: number;
     billing?: "pending";
     durationMs?: number;
     params?: Record<string, unknown>;
+    results?: NodeResultCell[];
+    resultIndex?: number;
   };
   media: NodeMediaNumbers;
 }): Promise<NodeHistoryEntity> {
@@ -60,6 +68,7 @@ export async function recordGenerationSuccess(opts: {
     content: opts.content,
     thumbnailUrl: opts.thumbnailUrl,
     taskId: opts.taskId,
+    resultIndex: opts.resultIndex,
     metadata: opts.metadata,
     media: opts.media,
   });
@@ -68,10 +77,13 @@ export async function recordGenerationSuccess(opts: {
 /**
  * Write the credits a task waiting on its cost was billed on its generation rows (inner#1743).
  * @param taskId - The task.
- * @param credits - What it was billed.
+ * @param credits - What it was billed, or, with `resultIndex`, what that one result was billed.
+ * @param resultIndex - The one result's place in its run (inner#2037); every row of the task when absent.
+ * @param nodeId - The one node whose rows these are, on a mini-tool run writing several (inner#2082); every node's when
+ *   absent.
  */
-export async function updateGenerationCredits(taskId: string, credits: number): Promise<void> {
-  await repo.updateGenerationCredits(taskId, credits);
+export async function updateGenerationCredits(taskId: string, credits: number, resultIndex?: number, nodeId?: string): Promise<void> {
+  await repo.updateGenerationCredits(taskId, credits, resultIndex, nodeId);
 }
 
 /**

@@ -158,6 +158,7 @@ interface UserRow {
   locale: string;
   email_verified: boolean;
   google_id: string | null;
+  terms_version: string | null;
 }
 
 /**
@@ -167,7 +168,7 @@ interface UserRow {
  */
 async function userOf(email: string): Promise<UserRow | undefined> {
   const [row] = await sql<UserRow[]>`
-    SELECT id, influencer_code, locale, email_verified, google_id FROM users WHERE email = ${email} AND deleted_at IS NULL`;
+    SELECT id, influencer_code, locale, email_verified, google_id, terms_version FROM users WHERE email = ${email} AND deleted_at IS NULL`;
   return row;
 }
 
@@ -336,6 +337,7 @@ describe("GET /api/v1/auth/google/callback", () => {
     const row = (await userOf(who.email))!;
     expect(row.influencer_code).toBe(ALICE_CODE);
     expect(row.google_id).toBe(who.sub);
+    expect(row.terms_version).toBe("2026-11-23");
 
     const me = await app.request(`${ALICE}/api/v1/auth/me`, { headers: { Cookie: session.split(";")[0]! } });
     expect(me.status).toBe(200);

@@ -18,6 +18,7 @@ import {
   NOBODY,
 } from '@web/spaces/canvas/nodes/_shared/node-occupants-context';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
+import { NodeResultStripHost } from '@web/spaces/canvas/nodes/_shared/NodeResultStripHost';
 import { NodeBusyContext } from '@web/spaces/canvas/nodes/_shared/node-peer-activity-context';
 import { useDevicePixelRatio } from '@web/lib/device-pixel-ratio';
 import { usePreviewWidth } from '@web/lib/preview-src';
@@ -235,6 +236,7 @@ function makeFlowNode(
                     onRename={onRename}
                     onActivate={onActivate}
                   />
+                  {type === 'image' || type === 'video' || type === 'audio' ? <NodeResultStripHost nodeId={props.id} medium={type} data={data} shown={cellMeetsTargetSize(zoom)} /> : null}
                   {/* The resize controls render AFTER the body for the same reason
                 the connection handles below do: absolutely-positioned siblings
                 paint in DOM order, and a Group's body fills the whole rect. An

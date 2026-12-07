@@ -98,7 +98,7 @@ describe('an explicit Agent comment View', () => {
 
   /** Renders the production pickup and its actual display consumer. */
   function Body(): React.JSX.Element {
-    const landed = useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME);
+    const landed = useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' });
     return <DocumentEditor handle={handle} myRole='editor' landed={landed} />;
   }
 
@@ -135,7 +135,7 @@ describe('an explicit Agent comment View', () => {
       lossy: false,
     };
     await act(async () => {
-      await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }));
+      await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
     });
     const at = landedAt(handle, proposal);
     expect(at?.how).toBe('comment');

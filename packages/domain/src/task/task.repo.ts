@@ -9,7 +9,7 @@
 
 import { and, eq, gt, lt, asc, desc, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db, withActorAdmission, tryLockActorAccess, lockActorAccess, type DbTx } from "@breatic/core";
-import { tasks } from "@breatic/core";
+import { nodeTasks, tasks } from "@breatic/core";
 import { redactText, type GenerationSource, type TaskEntity } from "@breatic/shared";
 import type { MiniToolMedium } from "@breatic/shared/mini-tools";
 import type { DueMiniToolSettlement, DueMiniToolSettlementPage, MiniToolSettlement, MiniToolSettlementClaim, MiniToolSettlementCursor } from "@domain/mini-tool/consumption.types.js";
@@ -250,7 +250,7 @@ export interface AnalysisTaskRow {
   acceptedAt: string;
   /** What the analysis was charged once billed, null before. */
   billedCredits: number | null;
-  /** The payer's media key row its model calls go out on (inner#2048 §12.4); null on our keys. */
+  /** The payer's media key row its model calls go out on (inner#2048); null on our keys. */
   keyId: string | null;
 }
 
@@ -337,7 +337,7 @@ export async function storeMiniToolAnalysisTransition(id: string, update: {
  * @param data.spaceId - The canvas Space holding its source node.
  * @param data.params - The frozen analysis and backend execution inputs.
  * @param data.model - The served model, when this analysis calls one.
- * @param data.keyId - The payer's media key row its model steps go out on (inner#2048 §12.4); null on our keys.
+ * @param data.keyId - The payer's media key row its model steps go out on (inner#2048); null on our keys.
  * @param data.admittedAccessVersion - The original authenticated access epoch, never inferred from current state.
  * @param tx - The admission transaction that also writes the analysis pin, if any.
  * @returns Whether this caller inserted the task.
@@ -510,7 +510,7 @@ export async function storeMiniToolExecutionRecord(id: string, record: Record<st
  * @param data.model - The internally selected model.
  * @param data.params - The complete immutable execution namespace.
  * @param data.result - Initial public output slots, when the lane initializes them at admission.
- * @param data.keyId - The payer's media key row the run's model steps go out on (inner#2048 §12.4); null on our keys.
+ * @param data.keyId - The payer's media key row the run's model steps go out on (inner#2048); null on our keys.
  * @param data.admittedAccessVersion - The original authenticated access epoch, never inferred from current state.
  * @param transaction - Retry arbitration transaction, when present.
  * @returns Whether this caller inserted the durable winner.
@@ -529,7 +529,7 @@ export async function claimMiniToolExecutionTask(data: {
 }
 
 /**
- * The planned video tool runs, or the video analyses, the sweep looks at (frames-split §7.19; inner#2048 §12.4): every
+ * The planned video tool runs, or the video analyses, the sweep looks at (inner#2048): every
  * running one, and every pending one that never waited for a running slot and was created longer ago than the grace window,
  * oldest first. A run's or an analysis's job id is its task id.
  * @param limit - How many of each at most.
@@ -596,7 +596,7 @@ export async function softDeleteTask(id: string): Promise<void> {
  *   Worker writes to `project-{projectId}/canvas-{spaceId}` (v10 multi-doc layout). Plain
  *   UUID, no FK in PG — Spaces live in the Yjs `meta` doc.
  * @param data.taskType - Task type discriminator (e.g. AIGC mini-tool / generation kind).
- * @param data.mode - Required (spec §10.13 + §10.15). `"append"` for new-sibling flows,
+ * @param data.mode - Required. `"append"` for new-sibling flows,
  *   `"overwrite"` for in-place replacement (caller must hold the canvas-node Redis lock
  *   before reaching here).
  * @param data.params - Provider/tool parameters for the task.
@@ -605,6 +605,7 @@ export async function softDeleteTask(id: string): Promise<void> {
  * @param data.id - The row's id, when the caller held credits under it first.
  * @param data.keyId - The account key row the media runs on; null or absent on our keys.
  * @param data.llmKeyId - The account key row of a language-model step inside the task; null or absent on our keys.
+ * @param data.waitsOn - The tasks a proposal card's run step waits on; none when absent.
  * @param tx - Optional transaction shared with activity admission.
  * @returns The created `TaskEntity`.
  */
@@ -634,6 +635,8 @@ export async function createTask(data: {
   keyId?: string | null;
   /** The account key row of a language-model step inside the task; null or absent on our keys. */
   llmKeyId?: string | null;
+  /** The tasks a proposal card's run step waits on (inner#2193); none for every other task. */
+  waitsOn?: string[];
 }, tx?: DbTx): Promise<TaskEntity> {
   return withActorAdmission(data.userId, async (admissionTx, identity) => {
     const rows = await (tx ?? admissionTx)
@@ -651,6 +654,7 @@ export async function createTask(data: {
         source: data.source ?? "task",
         keyId: data.keyId ?? null,
         llmKeyId: data.llmKeyId ?? null,
+        waitsOn: data.waitsOn ?? [],
       })
       .returning();
     return toEntity(rows[0]!);
@@ -667,7 +671,7 @@ export async function createTask(data: {
  * @param options.creditsUsed - Credits consumed by the task.
  * @param options.durationMs - Wall-clock duration of the task in milliseconds.
  * @param options.settles - Whether this failure is the last word on the task: `result.settledAt` is merged into the
- *   result it already holds in the same write (inner#2072 design 4.7), which the worker's re-entry guard reads.
+ *   result it already holds in the same write (inner#2072), which the worker's re-entry guard reads.
  * @returns True when the row was written; false for a task waiting on its cost, which no status write touches.
  */
 export async function updateTaskStatus(
@@ -901,7 +905,7 @@ export async function updateCostWait(id: string, result: Record<string, unknown>
 
 /**
  * Merge fields into a task's result, keeping every field it already holds: a model run's vendor-returned fact and
- * its output grants (inner#2072 design F7).
+ * its output grants (inner#2072).
  * @param id - The task.
  * @param fields - The fields to set.
  * @returns True when the row was written.
@@ -912,6 +916,59 @@ export async function mergeResult(id: string, fields: Record<string, unknown>): 
     .set({ result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${JSON.stringify(fields)}::jsonb`, updatedAt: new Date() })
     .where(eq(tasks.id, id))
     .returning({ id: tasks.id });
+  return rows.length > 0;
+}
+
+/**
+ * CAS: turn the handover a pickup holds into the vendor-returned fact once every output's instance exists (inner#2287):
+ * `pendingRun` becomes `runDone` + `outputGrants` and is removed, only while it is still the one this pickup saw.
+ * @param id - The task.
+ * @param pendingRun - The `pendingRun` this pickup wrote or read.
+ * @returns True when this call turned it.
+ */
+export async function promotePendingRun(id: string, pendingRun: object): Promise<boolean> {
+  const rows = await db
+    .update(tasks)
+    .set({
+      result: sql`(${tasks.result} - 'pendingRun') || jsonb_build_object('runDone', ${tasks.result}->'pendingRun'->'runDone', 'outputGrants', ${tasks.result}->'pendingRun'->'outputGrants')`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(tasks.id, id), sql`${tasks.result}->'pendingRun' = ${JSON.stringify(pendingRun)}::jsonb`))
+    .returning({ id: tasks.id });
+  return rows.length > 0;
+}
+
+/**
+ * CAS: drop a handover whose inline bytes were lost so the run is sent again (inner#2287), counting the resend when a
+ * new provider-sync child must carry it; only while `pendingRun` is still the one this pickup read.
+ * @param id - The task.
+ * @param pendingRun - The `pendingRun` this pickup read.
+ * @param countSyncResend - Whether to add one to `syncResends`.
+ * @returns True when this call dropped it.
+ */
+export async function dropPendingRun(id: string, pendingRun: object, countSyncResend: boolean): Promise<boolean> {
+  const added = countSyncResend
+    ? sql`jsonb_build_object('syncResends', coalesce((${tasks.result}->>'syncResends')::int, 0) + 1)`
+    : sql`'{}'::jsonb`;
+  const rows = await db
+    .update(tasks)
+    .set({ result: sql`(${tasks.result} - 'pendingRun') || ${added}`, updatedAt: new Date() })
+    .where(and(eq(tasks.id, id), sql`${tasks.result}->'pendingRun' = ${JSON.stringify(pendingRun)}::jsonb`))
+    .returning({ id: tasks.id });
+  return rows.length > 0;
+}
+
+/**
+ * Whether a task still holds this handover.
+ * @param id - The task.
+ * @param pendingRun - The `pendingRun` a pickup wrote.
+ * @returns True while the row holds exactly it.
+ */
+export async function holdsPendingRun(id: string, pendingRun: object): Promise<boolean> {
+  const rows = await db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.id, id), sql`${tasks.result}->'pendingRun' = ${JSON.stringify(pendingRun)}::jsonb`));
   return rows.length > 0;
 }
 
@@ -932,7 +989,7 @@ export async function markBilled(id: string, credits: number, tx: DbTx): Promise
   return rows.length > 0;
 }
 
-// ─── The running-task gate (inner#1968, design 3.9) ─────────────────────────
+// ─── The running-task gate (inner#1968) ─────────────────────────
 
 /** A task as the running-task gate judges it. */
 export interface GateTaskRow {
@@ -945,7 +1002,7 @@ export interface GateTaskRow {
   createdAt: string;
   startedAt: Date | null;
   admittedAccessVersion: number;
-  /** Whether a video mini-tool run's settlement period is open, which releases its credit hold (frames-split §7.19). */
+  /** Whether a video mini-tool run's settlement period is open, which releases its credit hold. */
   settling: boolean;
 }
 
@@ -1157,5 +1214,79 @@ export async function listAccountCancellationCandidates(userId: string, cutoffVe
   const rows = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.userId, userId),
     lt(tasks.admittedAccessVersion, cutoffVersion), inArray(tasks.status, ["pending", "cancelled"]),
     afterId === undefined ? undefined : gt(tasks.id, afterId))).orderBy(asc(tasks.id)).limit(limit);
+  return rows.map((row) => row.id);
+}
+
+// ─── Proposal card run steps (inner#2193) ──────────────────────────────────
+
+/** A run step's task row with what its admission reads. */
+export interface RunStepRow {
+  task: TaskEntity;
+  /** The access epoch the request that ran the card was admitted under. */
+  admittedAccessVersion: number;
+  /** The tasks it still waits on; empty once admitted, and for a step that never waited. */
+  waitsOn: string[];
+}
+
+/**
+ * Read a run step's task row; inside an admission's transaction the row is locked for it.
+ * @param id - The task.
+ * @param tx - The admission's transaction, which locks the row.
+ * @returns The row, or null when there is none.
+ * @throws {Error} When the database read fails.
+ */
+export async function readRunStep(id: string, tx?: DbTx): Promise<RunStepRow | null> {
+  const read = (tx ?? db).select().from(tasks).where(eq(tasks.id, id));
+  const [row] = tx === undefined ? await read : await read.for("update");
+  return row === undefined ? null : { task: toEntity(row), admittedAccessVersion: row.admittedAccessVersion, waitsOn: row.waitsOn };
+}
+
+/**
+ * Write what a step is admitted with: its params as it runs, the key rows it runs on, and nothing left to wait on.
+ * @param id - The task, locked by the caller.
+ * @param fields - Its params and key rows.
+ * @param fields.params - The params it runs with.
+ * @param fields.keyId - The media's key row, or null on our keys.
+ * @param fields.llmKeyId - A language-model step's key row, or null.
+ * @param tx - The admission's transaction.
+ * @returns Nothing.
+ * @throws {Error} When the database write fails.
+ */
+export async function admitRunStep(
+  id: string,
+  fields: { params: Record<string, unknown>; keyId: string | null; llmKeyId: string | null },
+  tx: DbTx,
+): Promise<void> {
+  await tx.update(tasks)
+    .set({ params: fields.params, keyId: fields.keyId, llmKeyId: fields.llmKeyId, waitsOn: [], updatedAt: sql`now()` })
+    .where(eq(tasks.id, id));
+}
+
+/**
+ * The pending steps that wait on a task.
+ * @param upstreamId - The task they wait on.
+ * @returns Each one's id and what it waits on.
+ * @throws {Error} When the database read fails.
+ */
+export async function listWaitingOn(upstreamId: string): Promise<Array<{ id: string; waitsOn: string[] }>> {
+  return db.select({ id: tasks.id, waitsOn: tasks.waitsOn }).from(tasks)
+    .where(and(eq(tasks.status, "pending"), sql`${tasks.waitsOn} @> array[${upstreamId}]::uuid[]`));
+}
+
+/**
+ * Pending steps every one of whose upstream steps has ended on its node, the oldest first.
+ * @param limit - How many at most.
+ * @returns Their ids.
+ * @throws {Error} When the database read fails.
+ */
+export async function listReleasableRunSteps(limit: number): Promise<string[]> {
+  const rows = await db.select({ id: tasks.id }).from(tasks)
+    .where(and(
+      eq(tasks.status, "pending"),
+      sql`cardinality(${tasks.waitsOn}) > 0`,
+      sql`not exists (select 1 from ${nodeTasks} where ${nodeTasks.taskId} = any(${tasks.waitsOn}) and ${nodeTasks.nodeId} is not null and ${nodeTasks.status} = 'running')`,
+    ))
+    .orderBy(asc(tasks.createdAt))
+    .limit(limit);
   return rows.map((row) => row.id);
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { useQuery } from '@tanstack/react-query';
+import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
 import { toast } from '@web/lib/toast';
 
@@ -12,6 +13,7 @@ import {
   removeEdge,
   setNodeMode,
   setNodeModel,
+  setNodeOutputCount,
   setNodeParams,
   type CanvasEdge,
 } from '@web/data/yjs/canvas-space';
@@ -70,8 +72,9 @@ import {
   useEndFullscreenEditor,
 } from '@web/spaces/canvas/generate/PromptEditor';
 import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
-import { buildGenerateTaskPayload, imageEstimateInput } from '@web/spaces/canvas/generate/task-payload';
-import { mentionedReferenceUrls, poolCounts, poolKindOf, poolParams } from '@web/spaces/canvas/generate/reference-urls';
+import { imageEstimateInput } from '@web/spaces/canvas/generate/task-payload';
+import { imageTaskRequest } from '@web/spaces/canvas/generate/node-task-request';
+import { mentionedReferenceUrls, poolCounts, poolKindOf } from '@web/spaces/canvas/generate/reference-urls';
 import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
@@ -270,7 +273,7 @@ function GeneratePanelBody({
     [vm.references, atMentioned, nodes],
   );
   const estimateInput = imageEstimateInput({ ...vm, referenceUrls: mentionedUrls }, vm.promptRequired ? extractPromptText(promptText) : '');
-  const { creditText, creditDetail, creditAlso, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   // Stable model-list identity for the memo'd pickers: the vm rebuilds on
   // EVERY canvas graph mutation (nodes/edges deps), and its freshly-filtered
   // models array would defeat ModelPicker's React.memo each frame of any node
@@ -449,6 +452,11 @@ function GeneratePanelBody({
     [projectId, spaceId, nodeId, freshVm, freshContent],
   );
 
+  const onChangeOutputCount = React.useCallback(
+    (count: OutputCount): void => setNodeOutputCount(projectId, spaceId, nodeId, count),
+    [projectId, spaceId, nodeId],
+  );
+
   // The Reference button is a TOGGLE (G, user 2026-07-12): start the
   // pick when this node isn't already in that pick, else exit it. The flag is
   // read reactively so the button highlights while active and un-highlights when
@@ -592,17 +600,8 @@ function GeneratePanelBody({
       spaceId,
       nodeId,
       panelKind: 'generate',
-      buildPayload: () =>
-        buildGenerateTaskPayload({
-          nodeId,
-          projectId,
-          spaceId,
-          model: fresh.model,
-          params: fresh.params,
-          generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
-          promptText: freshPrompt,
-          poolParams: poolParams(fresh.pool, fresh.referenceUrls),
-        }),
+      // The same build a proposal card's run makes for this node (inner#2193).
+      buildPayload: () => imageTaskRequest({ projectId, spaceId, nodeId }, fresh, freshPrompt),
     });
   }, [
     nodeId,
@@ -709,7 +708,6 @@ function GeneratePanelBody({
       referenceKinds={referenceKinds}
       creditText={creditText}
       creditDetail={creditDetail}
-      creditAlso={creditAlso}
       executeRefusal={executeRefusal}
       promptSlot={promptSlot}
       onExit={closeActivePanel}
@@ -717,6 +715,8 @@ function GeneratePanelBody({
       onSelectModel={onSelectModel}
       onToggleMode={onToggleMode}
       onChangeParams={onChangeParams}
+      outputCount={vm.outputCount}
+      onChangeOutputCount={onChangeOutputCount}
       onAddReference={onAddReference}
       referencePicking={referencePicking}
       onRemoveReference={onRemoveReference}

@@ -1,0 +1,32 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Seedance 2.0 Fast on WaveSpeed (inner#2037): the bodies. Their prices are in
+ * `config/__tests__/wavespeed-readme-prices.test.ts`.
+ */
+
+import { describe, expect, it } from "vitest";
+import { bodyOf } from "./wavespeed-run.js";
+
+const IMAGE = "https://cdn.example/image/cat.png";
+const CLIP = "https://cdn.example/video/clip.mp4";
+
+describe("Seedance 2.0 Fast bodies", () => {
+  it("sends text to video at 480p by default, with sound", () => {
+    expect(bodyOf("seedance-2.0-fast-text-to-video", {})).toEqual({
+      prompt: "a cat", aspect_ratio: "16:9", duration: 5, generate_audio: true, resolution: "480p",
+    });
+  });
+
+  it("sends references under WaveSpeed's reference fields and names them in the prompt", () => {
+    const body = bodyOf("seedance-2.0-fast-text-to-video", { images: [IMAGE], videos: [CLIP], audios: [CLIP] }, "{{ref:images:1}} in {{ref:videos:1}}");
+    expect(body).toMatchObject({ reference_images: [IMAGE], reference_videos: [CLIP], reference_audios: [CLIP], prompt: "@image1 in @video1" });
+  });
+
+  it("sends image to video its first and last frame, and no aspect ratio when it follows the frame", () => {
+    const body = bodyOf("seedance-2.0-fast-image-to-video", { image: IMAGE, end_image: IMAGE });
+    expect(body).toMatchObject({ image: IMAGE, last_image: IMAGE, resolution: "480p" });
+    expect(body).not.toHaveProperty("aspect_ratio");
+  });
+});

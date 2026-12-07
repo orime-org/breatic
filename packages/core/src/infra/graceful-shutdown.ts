@@ -13,6 +13,8 @@ export interface GracefulShutdownDeps {
   drains: ReadonlyArray<() => Promise<unknown>>;
   /** Overall deadline (ms); resolves once drained OR the deadline hits. */
   deadlineMs: number;
+  /** Run once when the deadline hits before the drains settle, and awaited before returning. */
+  atDeadline?: () => Promise<void>;
 }
 
 /**
@@ -30,7 +32,7 @@ export interface GracefulShutdownDeps {
  * quit) can't hold the process past the window; concurrent best-effort drains
  * mean one throwing / hanging teardown never aborts the others or the shutdown.
  * @param deps - Listen-socket release, the concurrent drains, and the deadline.
- * @returns Resolves once every drain settles or the deadline elapses.
+ * @returns Resolves once every drain settles, or once `atDeadline` settles after the deadline elapses.
  */
 export async function runGracefulShutdown(
   deps: GracefulShutdownDeps,
@@ -44,10 +46,11 @@ export async function runGracefulShutdown(
   const drain = Promise.allSettled(
     deps.drains.map((d) => Promise.resolve().then(d)),
   );
-  await Promise.race([
-    drain,
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, deps.deadlineMs).unref();
+  const drained = await Promise.race([
+    drain.then(() => true),
+    new Promise<false>((resolve) => {
+      setTimeout(() => resolve(false), deps.deadlineMs).unref();
     }),
   ]);
+  if (!drained) await deps.atDeadline?.();
 }

@@ -86,7 +86,7 @@ const RELIGHT = {
   },
 };
 const RESTYLE = {
-  name: "gpt-image-2.5-sunburst-edit",
+  name: "gpt-image-2.6-sunburst-edit",
   takes_prompt: true,
   params: {
     images: { ...LIST_IMAGES, max_items: 4 },
@@ -97,15 +97,12 @@ const QUICK_EDIT = { name: "nano-banana-2-quick-edit", takes_prompt: true, param
 const VOCALS = {
   name: "vocal-remover",
   takes_prompt: false,
-  params: { audio: { fill: "tool", accepts: "audio" } },
+  params: { audio: { fill: "tool", accepts: "audio", max_total_duration: 1800, max_bytes: 536_870_912 } },
 };
-const ENHANCE = {
-  name: "veed-clean-audio",
+const STEMS = {
+  name: "seed-audio-1.5-stem-separation",
   takes_prompt: false,
-  params: {
-    audio: { fill: "tool", accepts: "audio", max_total_duration: 1800, max_bytes: 536_870_912 },
-    strength: { fill: "tool", min: 0, max: 1, step: 0.05, default: 0.85 },
-  },
+  params: { audio: { fill: "tool", accepts: "audio" } },
 };
 const OUR_AUDIO = "https://assets.example.com/a/abc.m4a";
 
@@ -139,7 +136,7 @@ describe("POST /mini-tools", () => {
     vi.mocked(modelCatalog.getModelCatalog).mockReturnValue({
       image: [CRYSTAL, GENFILL, SEEDREAM, RELIGHT, RESTYLE, QUICK_EDIT],
       video: [],
-      audio: [VOCALS, ENHANCE],
+      audio: [VOCALS, STEMS],
       tts: [],
       three_d: [],
     } as never);
@@ -182,17 +179,17 @@ describe("POST /mini-tools", () => {
 
   // inner#1305 §7.2: the model's own ceilings, held against what the ledger
   // measured rather than what the request claims.
-  it("refuses an enhance source the ledger measured past the model's length or size", async () => {
+  it("refuses an audio source the ledger measured past the model's length or size", async () => {
     for (const measured of [
       { durationSeconds: 1801, sizeBytes: 1_000 },
       { durationSeconds: 60, sizeBytes: 536_870_913 },
     ]) {
       vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(measured as never);
       const res = await post({
-        tool: "audio.enhance",
-        node_ids: [NODE_A],
+        tool: "audio.separate",
+        node_ids: [NODE_A, NODE_B],
         source: { url: OUR_AUDIO, duration: 10 },
-        params: { strength: 0.85 },
+        params: {},
       });
       expect(res.status, JSON.stringify(measured)).toBe(400);
     }
@@ -200,18 +197,33 @@ describe("POST /mini-tools", () => {
     expect(mocks.taskService.create).not.toHaveBeenCalled();
   });
 
-  it("runs enhance within the ceilings, or when the ledger has not measured the source", async () => {
+  it("runs an audio tool within the ceilings, or when the ledger has not measured the source", async () => {
     for (const measured of [{ durationSeconds: 1800, sizeBytes: 536_870_912 }, null]) {
       vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(measured as never);
       const res = await post({
-        tool: "audio.enhance",
-        node_ids: [NODE_A],
+        tool: "audio.separate",
+        node_ids: [NODE_A, NODE_B],
         source: { url: OUR_AUDIO, duration: 10 },
-        params: { strength: 0.85 },
+        params: {},
       });
       expect(res.status, JSON.stringify(measured)).toBe(201);
     }
-    expect(mocks.taskService.create.mock.calls[0]?.[6]).toBe("veed-clean-audio");
+    expect(mocks.taskService.create.mock.calls[0]?.[6]).toBe("vocal-remover");
+  });
+
+  // inner#2082: the way the user picked runs its own model, and the task keeps the pick so the worker reads its results.
+  it("runs the separate tool on the model of the split the user picked, keeping the pick on the task", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(null);
+    const res = await post({
+      tool: "audio.separate",
+      node_ids: [NODE_A, NODE_B, "55555555-5555-4555-8555-555555555555"],
+      source: { url: OUR_AUDIO, duration: 10 },
+      params: { split: "stems" },
+    });
+    expect(res.status).toBe(201);
+    const call = mocks.taskService.create.mock.calls[0]!;
+    expect(call[6]).toBe("seed-audio-1.5-stem-separation");
+    expect(call[5]).toMatchObject({ split: "stems", audio: OUR_AUDIO });
   });
 
   it("opens a mini_tool row on the new node and queues the run on the pinned model", async () => {

@@ -118,6 +118,7 @@ const BASE = {
   promptFragment: null,
   lyricsFragment: null,
   references: [],
+  referenceKinds: [],
   params: {},
   referencePicking: false,
   onAddReference: (): void => {},
@@ -133,6 +134,8 @@ const BASE = {
   onExit: (): void => {},
   catalogModels: [],
   onPickTemplate: (): void => {},
+  outputCount: undefined,
+  onChangeOutputCount: (): void => {},
   onExecute: (): void => {},
 };
 

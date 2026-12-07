@@ -15,9 +15,9 @@ import { requireAuth, type AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { runOnce } from "@server/middleware/run-once.js";
 import { validate } from "@breatic/core";
-import { mediaRunKeys } from "@server/modules/task/run-keys.js";
+import { mediaRunKeys } from "@breatic/domain";
 import { idempotencyKeyHeaderSchema } from "@server/routes/schemas.js";
-import { holdRun, sceneGenerationService, sceneTasksService } from "@server/modules";
+import { admitSceneGeneration, sceneGenerationService, sceneTasksService } from "@server/modules";
 
 const threeDTasks = new Hono<{ Variables: AuthVariables }>();
 const spaceParams = z.object({ projectId: z.uuid(), spaceId: z.uuid() });
@@ -35,13 +35,13 @@ threeDTasks.post(
     const { projectId, spaceId } = c.req.valid("param");
     const body = c.req.valid("json");
     const userId = c.get("user").id;
-    const held = await holdRun({
+    const held = await admitSceneGeneration({
       projectId,
       userId,
       accessVersion: c.get("accountIdentity").accessVersion,
       // inner#1953: the keys of whoever pays for the Studio, settled once the model takes the run; the task records their rows.
-      check: () => sceneGenerationService.checkSubmission(projectId, body, (model, params) => mediaRunKeys(projectId, model, params)),
-      credits: (checked) => sceneGenerationService.estimateOf(checked, projectId, userId),
+      check: () => sceneGenerationService.checkSubmission(projectId, body, (model) => mediaRunKeys(projectId, model)),
+      credits: (checked) => sceneGenerationService.estimateOf(checked),
     });
     const answer = await sceneGenerationService.startSceneGeneration(userId, projectId, spaceId, body, held);
     return c.json({ data: answer }, 201);

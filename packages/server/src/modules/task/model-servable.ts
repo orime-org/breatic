@@ -6,10 +6,9 @@
  * listed whatever this deployment has configured, so the refusal names what is missing for whoever deploys it.
  */
 
-import { AppError, logger, ValidationError } from "@breatic/core";
-import { inputRefusalFor, llmServability, servability, type Servability } from "@breatic/domain";
+import { logger } from "@breatic/core";
+import { inputRefusalError, inputRefusalFor, llmServability, servability, unservableError, type Servability } from "@breatic/domain";
 import type { KeySet, Route } from "@breatic/provider";
-import { inputRefusalText, t } from "@breatic/shared";
 import type { EstimateInput } from "@breatic/shared/pricing";
 
 /**
@@ -47,10 +46,7 @@ export function assertLlmServable(model: string, use: "call" | "understand", rou
  */
 function refuseUnservable(served: Servability, displayName: string): void {
   if (served.servable) return;
-  if (served.reason === "unbound") {
-    throw new ValidationError(t("server.model.upstream_not_bound", { model: displayName, upstream: served.upstream }));
-  }
-  throw new AppError(503, t("server.model.not_configured", { model: displayName, envVars: served.envVars.join(", ") }));
+  throw unservableError(served, displayName);
 }
 
 /**
@@ -76,5 +72,5 @@ export async function assertTakesInput(
   const refusal = await inputRefusalFor(model, input, route, keys);
   if (refusal === null) return;
   logger.warn({ ...context, model, reason: "input_refused", refusal }, "execute_gate_rejected");
-  throw new ValidationError(inputRefusalText(refusal, displayName));
+  throw inputRefusalError(refusal, displayName);
 }

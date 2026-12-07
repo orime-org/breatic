@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The card that turns an agent's proposal into one press (#229).
+ * The card that turns an agent's proposal into nodes on a canvas (#229), with a
+ * Place and a Run button (inner#2193).
  *
  * The user it exists for does not know the canvas, so the card has to answer
  * everything before the press: what gets built and what is left for them
- * afterwards. Pressing posts the group to the canvas, which is
- * the only thing with a viewport to place it in -- and when no canvas is open
- * there is nobody holding that mailbox, which the user has to be told rather
- * than left pressing a button that does nothing.
+ * afterwards. Either button first asks which canvas, then posts the group to
+ * that canvas, which is the only thing with a viewport to place it in; Run then
+ * hands every generation to the server to be run in order.
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -20,13 +20,31 @@ import type { CanvasProposal, GenerationTemplate, ModelCatalog, ProposalNode } f
 import { setLocaleMessages, t, templateGuideNode } from '@breatic/shared';
 import en from '@locales/en.json';
 
+import { formatCredits } from '@breatic/shared';
+
+import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { ProposalCard } from '@web/pages/project/chat/ProposalCard';
+import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
+import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
+import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 
 const listModels = vi.fn();
+const createRun = vi.fn();
 vi.mock('@web/data/api', () => ({
   modelsApi: { list: () => listModels() },
+  canvasApi: { createRun: (...args: unknown[]) => createRun(...args) },
+}));
+
+const listVoices = vi.fn();
+vi.mock('@web/data/api/voices', () => ({
+  voicesApi: { list: (...args: unknown[]) => listVoices(...args) },
+}));
+
+const runStepsFor = vi.fn();
+vi.mock('@web/spaces/canvas/generate/node-task-request', () => ({
+  runStepsFor: (...args: unknown[]) => runStepsFor(...args),
 }));
 
 const warn = vi.fn();
@@ -104,21 +122,35 @@ const CATALOG = {
   credit_multiplier: 1,
 } as unknown as ModelCatalog;
 
+/** The Project's Spaces the card offers: two canvases and a Document. */
+const SPACES: ProjectSpace[] = [
+  { id: 'c1', name: 'Storyboard', type: 'canvas', createdAt: 10 },
+  { id: 'doc', name: 'Script', type: 'document', createdAt: 5 },
+  { id: 'c2', name: 'Voice', type: 'canvas', createdAt: 20 },
+];
+
+/** What a card is given beside its proposal. */
+interface CardProps {
+  activeSpaceId?: string | null;
+  spaces?: ProjectSpace[];
+}
+
 /**
- * Render a card with a canvas listening or not.
- * @param listening - Whether a canvas is holding the mailbox.
+ * Render a card.
  * @param proposal - The group the card draws.
+ * @param props - The Spaces around it.
  * @returns The query client, so a test can wait for the catalog to land.
  */
-function renderCard(listening = true, proposal: CanvasProposal = PAIR): QueryClient {
-  useCanvasStore.setState({
-    pendingNodeCreate: null,
-    canvasListening: listening,
-  });
+function renderCard(proposal: CanvasProposal = PAIR, props: CardProps = {}): QueryClient {
+  useCanvasStore.setState({ pendingProposalPlacement: null });
+  useSpaceOpenRequestStore.setState({ state: { status: 'none' } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const surroundings = { projectId: 'p1', spaces: props.spaces ?? SPACES, activeSpaceId: props.activeSpaceId === undefined ? 'c2' : props.activeSpaceId };
   render(
     <QueryClientProvider client={client}>
-      <ProposalCard proposal={proposal} />
+      <ProposalSurroundingsContext.Provider value={surroundings}>
+        <ProposalCard proposal={proposal} toolCallId='call-1' />
+      </ProposalSurroundingsContext.Provider>
     </QueryClientProvider>,
   );
   return client;
@@ -128,6 +160,9 @@ afterEach(() => {
   setLocaleMessages('en', en as Record<string, unknown>);
   cleanup();
   listModels.mockReset();
+  createRun.mockReset();
+  runStepsFor.mockReset();
+  listVoices.mockReset();
   warn.mockReset();
   fail.mockReset();
 });
@@ -155,11 +190,11 @@ describe('what the card says before it is pressed', () => {
     // do, and an arrow there tells the user to connect something that
     // cannot be connected.
     listModels.mockResolvedValue(CATALOG);
-    renderCard(true, PAIR);
+    renderCard(PAIR);
     expect(screen.getAllByTestId('proposal-arrow')).toHaveLength(1);
 
     cleanup();
-    renderCard(true, SLOTTED);
+    renderCard(SLOTTED);
     expect(screen.queryByTestId('proposal-arrow')).toBeNull();
   });
 
@@ -173,31 +208,30 @@ describe('what the card says before it is pressed', () => {
   });
 
   it('tells the user where the prompt the agent wrote is found', () => {
-    // The prompt lives in the generation panel, and a user new to the canvas
-    // does not know a right-click opens it (#289).
+    // The prompt shows in the node's generation panel (#289).
     listModels.mockResolvedValue(CATALOG);
     renderCard();
 
     expect(
-      screen.getByText('Prompt ready. Right-click the node and choose Generate to open the generation panel and see it.'),
+      screen.getByText('Prompt ready. It shows in the node\'s generation panel.'),
     ).toBeTruthy();
   });
 
   it('says the settings are ready where the model draws no prompt box', () => {
     listModels.mockResolvedValue(CATALOG);
-    renderCard(true, {
+    renderCard({
       ...PAIR,
       nodes: PAIR.nodes.map((n) => (n.role === 'generate' ? { ...n, takesPrompt: false } : n)),
     });
 
     expect(
-      screen.getByText('Settings ready. Right-click the node and choose Generate to open the generation panel and see them.'),
+      screen.getByText('Settings ready. They show in the node\'s generation panel.'),
     ).toBeTruthy();
   });
 
-  it('shows neither a price nor a run time', async () => {
-    // The catalog says this model runs for 12 seconds; the card leaves that,
-    // and the credits, to the generation panel.
+  it('shows no run time', async () => {
+    // The catalog says this model runs for 12 seconds; the card leaves that to
+    // the generation panel.
     listModels.mockResolvedValue(CATALOG);
     const client = renderCard();
 
@@ -255,7 +289,7 @@ describe('a flow that is more than one thing', () => {
     // The user judges this version here. Given a title they would have to
     // place it, read it, and undo a node they never wanted.
     listModels.mockResolvedValue(CATALOG);
-    renderCard(true, COPY);
+    renderCard(COPY);
 
     expect(screen.getByTestId('proposal-card')).toBeTruthy();
     expect(screen.getByTestId('proposal-words').textContent).toBe(
@@ -269,7 +303,7 @@ describe('a flow that is more than one thing', () => {
     // instruction against whichever text they guess it is about.
     listModels.mockResolvedValue(CATALOG);
     const second = COPY.nodes[0] as ProposalNode;
-    renderCard(true, {
+    renderCard({
       ...COPY,
       nodes: [...COPY.nodes, { ...second, name: 'Your subtitle' }],
       groupName: 'Kettle listing',
@@ -281,7 +315,7 @@ describe('a flow that is more than one thing', () => {
 
   it('draws nothing about a model the catalog does not carry', () => {
     listModels.mockResolvedValue(CATALOG);
-    renderCard(true, {
+    renderCard({
       ...PAIR,
       nodes: PAIR.nodes.map((n) =>
         n.role === 'generate' ? { ...n, model: 'no-such-model' } : n,
@@ -303,7 +337,7 @@ describe('a flow that is more than one thing', () => {
       ],
       edges: [],
     };
-    const client = renderCard(true, two);
+    const client = renderCard(two);
     await waitFor(() => expect(client.getQueryData(['models'])).toBeTruthy());
 
     expect(screen.queryByText(/Keeps the shape/)).toBeNull();
@@ -314,7 +348,7 @@ describe('a flow that is more than one thing', () => {
     // cannot tell which of the two it is about; a proposal of one node needs
     // no header, because there is nothing to tell it apart from.
     listModels.mockResolvedValue(CATALOG);
-    renderCard(true, PAIR);
+    renderCard(PAIR);
 
     const group = screen.getAllByTestId('proposal-todo-group')[0];
     expect(group?.textContent).toContain('On white');
@@ -329,7 +363,7 @@ describe('a flow that is more than one thing', () => {
       takesPrompt: true,
       prompt: [{ text: 'white ground' }],
     });
-    renderCard(true, {
+    renderCard({
       ...PAIR,
       nodes: [PAIR.nodes[0]!, same('Front'), same('At 45'), same('Overhead')],
       edges: [{ fromIndex: 0, toIndex: 1 }, { fromIndex: 0, toIndex: 2 }, { fromIndex: 0, toIndex: 3 }],
@@ -357,7 +391,7 @@ describe('a flow that is more than one thing', () => {
       nodes: [same('Front'), same('At 45'), same('Overhead')],
       edges: [],
     };
-    renderCard(true, three);
+    renderCard(three);
 
     expect(screen.getByText('Front · At 45 · Overhead')).toBeTruthy();
   });
@@ -381,7 +415,7 @@ describe('a flow that is more than one thing', () => {
       ],
       edges: [{ fromIndex: 1, toIndex: 2 }],
     };
-    renderCard(true, mixed);
+    renderCard(mixed);
 
     expect(screen.getAllByTestId('proposal-divider')).toHaveLength(1);
     const groups = screen.getAllByTestId('proposal-todo-group');
@@ -396,136 +430,344 @@ describe('a flow that is more than one thing', () => {
   });
 });
 
-describe('pressing it', () => {
-  /**
-   * The answer the canvas gives the press that posted what the mailbox holds.
-   * @returns The press's own reply.
-   * @throws {Error} When the mailbox holds no proposal.
-   */
-  function postedSettle(): (outcome: ProposalOutcome) => void {
-    const posted = useCanvasStore.getState().pendingNodeCreate;
-    if (posted === null || typeof posted === 'string') throw new Error('no proposal posted');
-    return posted.settle;
-  }
-
-  it('posts the whole group for the canvas to place, with its own reply', async () => {
+describe('choosing a canvas', () => {
+  it('lists the open canvas first and marked, the other canvases, then New canvas', async () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard();
-
-    await userEvent.click(screen.getByTestId('proposal-use'));
-
-    const posted = useCanvasStore.getState().pendingNodeCreate;
-    expect(posted).toEqual({ proposal: PAIR, settle: expect.any(Function) });
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    const rows = await screen.findAllByTestId(/^proposal-canvas-/);
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['proposal-canvas-c2', 'proposal-canvas-c1', 'proposal-canvas-new']);
+    expect(rows[0]!.textContent).toContain(t('chat.proposal.currentCanvas'));
+    expect(rows[2]!.textContent).toBe(t('chat.proposal.newCanvas'));
   });
 
-  it('holds the button while the canvas builds, and lets go when it answers', async () => {
+  it('offers only New canvas in a Project without a canvas, and opens the menu all the same', async () => {
     listModels.mockResolvedValue(CATALOG);
-    renderCard();
-
-    await userEvent.click(screen.getByTestId('proposal-use'));
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-use').disabled).toBe(true);
-
-    const settle = postedSettle();
-    act(() => settle('placed'));
-
-    await waitFor(() =>
-      expect(screen.getByTestId<HTMLButtonElement>('proposal-use').disabled).toBe(false),
-    );
-    expect(fail).not.toHaveBeenCalled();
-  });
-
-  it('waits for its own answer while another card\'s arrives first (inner#2171 implementation round 1)', async () => {
-    listModels.mockResolvedValue(CATALOG);
-    const other: CanvasProposal = { ...PAIR, title: 'Other' } as CanvasProposal;
-    useCanvasStore.setState({ pendingNodeCreate: null, canvasListening: true });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <div data-testid='card-a'><ProposalCard proposal={PAIR} /></div>
-        <div data-testid='card-b'><ProposalCard proposal={other} /></div>
-      </QueryClientProvider>,
-    );
-    const [a, b] = screen.getAllByTestId<HTMLButtonElement>('proposal-use');
-    await userEvent.click(a!);
-    const settleA = postedSettle();
-    await userEvent.click(b!);
-    const settleB = postedSettle();
-
-    act(() => settleB('placed'));
-    await waitFor(() => expect(b!.disabled).toBe(false));
-    expect(a!.disabled).toBe(true);
-
-    act(() => settleA('failed'));
-    await waitFor(() => expect(a!.disabled).toBe(false));
-    expect(fail).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets go and says the failure once when the chat rebuilt its proposal while it waited (inner#2171 implementation round 2)', async () => {
-    listModels.mockResolvedValue(CATALOG);
-    useCanvasStore.setState({ pendingNodeCreate: null, canvasListening: true });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const view = render(<QueryClientProvider client={client}><ProposalCard proposal={PAIR} /></QueryClientProvider>);
-    await userEvent.click(screen.getByTestId('proposal-use'));
-    const settle = postedSettle();
-
-    view.rerender(<QueryClientProvider client={client}><ProposalCard proposal={structuredClone(PAIR)} /></QueryClientProvider>);
-    act(() => settle('failed'));
-
-    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-use').disabled).toBe(false));
-    expect(fail).toHaveBeenCalledTimes(1);
-    expect(fail).toHaveBeenCalledWith(t('chat.proposal.failed'));
-  });
-
-  it('says a failure that arrives after the card is gone, once (inner#2171 implementation round 2)', async () => {
-    listModels.mockResolvedValue(CATALOG);
-    renderCard();
-    await userEvent.click(screen.getByTestId('proposal-use'));
-    const settle = postedSettle();
-    cleanup();
-
-    act(() => settle('failed'));
-
-    expect(fail).toHaveBeenCalledTimes(1);
-    expect(fail).toHaveBeenCalledWith(t('chat.proposal.failed'));
-  });
-
-  it('says so in a toast when the canvas could not build it, and can be pressed again', async () => {
-    listModels.mockResolvedValue(CATALOG);
-    renderCard();
-
-    await userEvent.click(screen.getByTestId('proposal-use'));
-    const settle = postedSettle();
-    act(() => settle('failed'));
-
-    await waitFor(() => expect(fail).toHaveBeenCalledWith(t('chat.proposal.failed')));
-    expect(screen.queryByTestId('proposal-failed')).toBeNull();
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-use').disabled).toBe(false);
-  });
-
-  it('tells the user to open a canvas when none is listening, and posts nothing', async () => {
-    listModels.mockResolvedValue(CATALOG);
-    renderCard(false);
-
-    await userEvent.click(screen.getByTestId('proposal-use'));
-
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(useCanvasStore.getState().pendingNodeCreate).toBeNull();
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-use').disabled).toBe(false);
+    renderCard(PAIR, { spaces: [SPACES[1]!], activeSpaceId: 'doc' });
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    const rows = await screen.findAllByTestId(/^proposal-canvas-/);
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['proposal-canvas-new']);
   });
 });
 
-describe('the Use button', () => {
-  it('is the land button a Document proposal card uses, in the same row', () => {
+describe('Place', () => {
+  /**
+   * The reply the canvas answers the posted placement on.
+   * @returns The settle callback.
+   * @throws {Error} When nothing was posted.
+   */
+  function postedSettle(): (outcome: ProposalOutcome) => void {
+    const posted = useCanvasStore.getState().pendingProposalPlacement;
+    if (posted === null) throw new Error('no proposal posted');
+    return posted.settle;
+  }
+
+  it('opens the canvas picked and posts the group to that canvas', async () => {
+    listModels.mockResolvedValue(CATALOG);
     renderCard();
-    const use = screen.getByTestId('proposal-use');
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    expect(useSpaceOpenRequestStore.getState().state).toEqual({ status: 'requesting', request: { type: 'canvas', spaceId: 'c1' } });
+    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: PAIR, kind: 'place', settle: expect.any(Function) });
+  });
+
+  it('asks for a new canvas and leaves the group for it', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-new'));
+    expect(useSpaceOpenRequestStore.getState().state).toEqual({ status: 'requesting', request: { type: 'canvas', fresh: true } });
+    expect(useCanvasStore.getState().pendingProposalPlacement?.spaceId).toBeNull();
+  });
+
+  it('holds the button while the canvas builds, runs nothing, and can be pressed again', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    expect(screen.getByTestId('proposal-place').getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(true);
+    act(() => postedSettle()({ placed: ['n1', 'n2'] }));
+    await waitFor(() => expect(screen.getByTestId('proposal-place').getAttribute('aria-busy')).toBeNull());
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false);
+    expect(createRun).not.toHaveBeenCalled();
+    expect(runStepsFor).not.toHaveBeenCalled();
+  });
+
+  it('leaves a refused new canvas to the page\'s own toast, and frees its button', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-new'));
+    // The routing asks the page for a canvas, and the page reports the create failed (it toasts why itself).
+    act(() => {
+      useSpaceOpenRequestStore.getState().dispatch({ type: 'target_missing' });
+      useSpaceOpenRequestStore.getState().dispatch({ type: 'create_failed' });
+    });
+    await waitFor(() => expect(screen.getByTestId('proposal-place').getAttribute('aria-busy')).toBeNull());
+    expect(fail).not.toHaveBeenCalled();
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+  });
+
+  it('says so when the canvas it picked is gone before it opened, as no page toast does', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    act(() => { useSpaceOpenRequestStore.getState().dispatch({ type: 'target_gone' }); });
+    await waitFor(() => expect(fail).toHaveBeenCalledWith(t('chat.proposal.failed')));
+  });
+
+  it('says so in a toast when the canvas could not build it', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    act(() => postedSettle()('failed'));
+    await waitFor(() => expect(fail).toHaveBeenCalledWith(t('chat.proposal.failed')));
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+  });
+
+  it('says a failure that arrives after the card is gone, once', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    const settle = postedSettle();
+    cleanup();
+    act(() => settle('failed'));
+    expect(fail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Run', () => {
+  const STEPS = [{ step: 1, node_id: 'n2', request: { task_type: 'image' } }];
+
+  /**
+   * Press Run, pick a canvas, and let the canvas place the group.
+   * @param canvas - The canvas row to pick.
+   * @returns Nothing.
+   */
+  async function runOn(canvas: string): Promise<void> {
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    await userEvent.click(await screen.findByTestId(`proposal-canvas-${canvas}`));
+    const posted = useCanvasStore.getState().pendingProposalPlacement;
+    if (posted === null) throw new Error('no proposal posted');
+    act(() => posted.settle({ placed: ['n1', 'n2'] }));
+  }
+
+  it('places the group, then hands every generation on it to the server once', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    createRun.mockResolvedValue({ steps: [] });
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(runStepsFor).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', spaceId: 'c1', proposal: PAIR, nodeIds: ['n1', 'n2'], catalog: expect.anything() }));
+    expect(createRun).toHaveBeenCalledWith({ project_id: 'p1', space_id: 'c1', steps: STEPS }, expect.any(String));
+  });
+
+  it('runs a voice-over node with no voice picked in the first listed voice, as its panel would', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    listVoices.mockResolvedValue({ voices: [{ id: 'Alex', name: 'Alex' }] });
+    // The real builder asks for the voice an audio node with none picked runs.
+    runStepsFor.mockImplementation((input: { firstVoiceOf: (model: string) => { id: string } | null | undefined }) => [
+      { step: 1, node_id: 'n2', request: { task_type: 'audio', params: { voice_id: input.firstVoiceOf('tts-model')?.id } } },
+    ]);
+    createRun.mockResolvedValue({ steps: [] });
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(createRun).toHaveBeenCalledWith(expect.objectContaining({ steps: [expect.objectContaining({ request: { task_type: 'audio', params: { voice_id: 'Alex' } } })] }), expect.any(String));
+    expect(listVoices).toHaveBeenCalledWith('tts-model', { query: '' });
+  });
+
+  it('can be run again once a run is over, on another canvas, as a new run', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    createRun.mockResolvedValue({ steps: [] });
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false));
+    await runOn('c2');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(2));
+    expect(createRun.mock.calls[1]?.[0]).toMatchObject({ space_id: 'c2' });
+    expect(createRun.mock.calls[0]?.[1]).not.toBe(createRun.mock.calls[1]?.[1]);
+    expect(screen.getByTestId('proposal-run').textContent).toBe(t('chat.proposal.run'));
+  });
+
+  it('holds the button while a run is on its way, so a second press sends nothing', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    let finish: ((value: unknown) => void) | undefined;
+    createRun.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderCard();
+    await runOn('c1');
+    // The pressed button waits visibly; the other is out of reach meanwhile.
+    expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(true);
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    expect(screen.queryByTestId('proposal-canvas-c1')).toBeNull();
+    act(() => finish?.({ steps: [] }));
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false));
+    expect(createRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('still shows the run on its way after the card is drawn again, so a second press sends nothing', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    let finish: ((value: unknown) => void) | undefined;
+    createRun.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    // The Agent column collapses and opens again: the card is a new component.
+    cleanup();
+    renderCard();
+    expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBe('true');
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    expect(screen.queryByTestId('proposal-canvas-c1')).toBeNull();
+    act(() => finish?.({ steps: [] }));
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false));
+    expect(createRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('frees Run when the Project is left before the canvas took the group, so it can be pressed again on return', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBe('true');
+    // Leaving the Project resets its stores before any canvas took the placement.
+    act(() => {
+      useCanvasStore.getState().reset();
+      useSpaceOpenRequestStore.getState().dispatch({ type: 'reset' });
+    });
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').getAttribute('aria-busy')).not.toBe('true'));
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+    expect(createRun).not.toHaveBeenCalled();
+  });
+
+  it('frees its buttons when the press is let go with no answer, as when the account changes', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    let finish: ((value: unknown) => void) | undefined;
+    createRun.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    act(() => resetRunOnceForTests());
+    act(() => finish?.({ steps: [] }));
+    await waitFor(() => expect(screen.getByTestId('proposal-run').getAttribute('aria-busy')).toBeNull());
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+  });
+
+  it('says so in a toast when the server refused the run, and can be pressed again', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    createRun.mockRejectedValue(Object.assign(new Error('nope'), { status: 500 }));
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false);
+  });
+});
+
+describe('a press another press overtakes', () => {
+  it('posts which button it came from, so a Run opens no panel on the canvas', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-run'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    expect(useCanvasStore.getState().pendingProposalPlacement?.kind).toBe('run');
+  });
+
+  it('is told it failed, and frees its buttons, when a later press replaces its waiting group', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: 'c2', proposal: PAIR, kind: 'place', settle: vi.fn() }));
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+  });
+
+  it('drops its group, and never hands it to another request\u2019s canvas, when that request overtakes its own', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await userEvent.click(screen.getByTestId('proposal-place'));
+    await userEvent.click(await screen.findByTestId('proposal-canvas-new'));
+    const mine = useCanvasStore.getState().pendingProposalPlacement;
+    // Another page action asks for another Space before the new canvas is made.
+    act(() => { useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'web_animation', spaceId: 'motion-1' } }); });
+    act(() => { useSpaceOpenRequestStore.getState().dispatch({ type: 'target_exists', spaceId: 'motion-1' }); });
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(mine).not.toBeNull();
+    expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+  });
+});
+
+describe('the total next to Run', () => {
+  it('sums each generation the answer priced', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }, { index: 2, estimate: { credits: 3, bound: 'exact' } }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').textContent).toContain(formatCredits(7.5, 'en-US'));
+  });
+
+  it('says at least when one generation has no price on this deployment, as the Agent says it', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }, { index: 2 }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.totalAtLeast', { credits: formatCredits(4.5, 'en-US') }));
+  });
+
+  it('says about when every run is in the sum but one may cost less and another more, as the Agent says it', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 10, bound: 'at_most' } }, { index: 2, estimate: { credits: 4, bound: 'at_least' } }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.total', { credits: formatCredits(14, 'en-US') }));
+  });
+
+  it('names the runs left out of a sum that may also cost less, as the Agent says it', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 10, bound: 'at_most' } }, { index: 2 }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').textContent).toBe(t('chat.proposal.totalLeftOut', { credits: formatCredits(10, 'en-US'), count: 1 }));
+  });
+
+  it('reads as one line: the total, then Run, then Place', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }] } as CanvasProposal;
+    renderCard(priced);
+    const total = screen.getByTestId('proposal-total');
+    const run = screen.getByTestId('proposal-run');
+    const place = screen.getByTestId('proposal-place');
+    expect(total.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(run.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('marks the total with the credits star every other cost beside a run button carries', () => {
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }] } as CanvasProposal;
+    renderCard(priced);
+    expect(screen.getByTestId('proposal-total').querySelector('svg.lucide-star')).not.toBeNull();
+  });
+
+  it('is left out when nothing was priced', () => {
+    renderCard();
+    expect(screen.queryByTestId('proposal-total')).toBeNull();
+  });
+});
+
+describe('the two buttons', () => {
+  it('are the land buttons a Document proposal card uses, in the same row', () => {
+    renderCard();
+    const place = screen.getByTestId('proposal-place');
+    const run = screen.getByTestId('proposal-run');
     render(
       <ProposalActions>
         <ProposalAction>shared</ProposalAction>
       </ProposalActions>,
     );
     const shared = screen.getByText('shared').closest('button')!;
-    expect(use.className).toBe(shared.className);
-    expect(use.parentElement!.className).toBe(shared.parentElement!.className);
+    expect(place.className).toBe(shared.className);
+    expect(place.parentElement).toBe(run.parentElement);
   });
 });
 
@@ -563,7 +805,7 @@ describe('a proposal made from a template (inner#1345)', () => {
     listModels.mockResolvedValue(CATALOG);
     const guide = templateGuideNode(STEPPED, 1);
     if (!guide) throw new Error('a template with steps has a guide');
-    renderCard(true, { ...PAIR, nodes: [...PAIR.nodes, guide], groupName: 'Stepped' });
+    renderCard({ ...PAIR, nodes: [...PAIR.nodes, guide], groupName: 'Stepped' });
 
     expect(screen.getAllByTestId('proposal-words-name').map((el) => el.textContent)).toEqual(['Stepped fixture']);
     const words = screen.getByTestId('proposal-words').textContent ?? '';
@@ -579,7 +821,7 @@ describe('a proposal made from a template (inner#1345)', () => {
     const guide = templateGuideNode(STEPPED, 1);
     if (!guide) throw new Error('a template with steps has a guide');
     const copy: ProposalNode = { role: 'written', type: 'text', name: 'Your copy', prompt: [{ text: 'Buy it now' }] };
-    renderCard(true, { ...PAIR, nodes: [...PAIR.nodes, copy, guide], groupName: 'Stepped' });
+    renderCard({ ...PAIR, nodes: [...PAIR.nodes, copy, guide], groupName: 'Stepped' });
 
     const todo = screen.getAllByTestId('proposal-todo-group').at(-1)!;
     const [copyWords, guideWords] = screen.getAllByTestId('proposal-words');
@@ -597,7 +839,7 @@ describe('a proposal made from a template (inner#1345)', () => {
       name: 'Style',
       resource: 'templates/fixture-stepped/style.png',
     } as ProposalNode;
-    renderCard(true, {
+    renderCard({
       ...PAIR,
       nodes: [resource, PAIR.nodes[1] as ProposalNode],
     });

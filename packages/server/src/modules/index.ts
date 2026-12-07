@@ -17,11 +17,10 @@
 export * as membershipService from "@server/modules/account/membership.service.js";
 export * as enterpriseMembershipService from "@server/modules/enterprise-membership/enterprise-membership.service.js";
 export * as assetUploadService from "@server/modules/asset/assetUpload.service.js";
-export * as assetUsageService from "@server/modules/asset/assetUsage.service.js";
 export * as pasteAssetsService from "@server/modules/asset/pasteAssets.service.js";
 export * as sceneTasksService from "@server/modules/asset/scene-tasks.service.js";
 export * as sceneGenerationService from "@server/modules/asset/scene-generation.service.js";
-export { holdRun } from "@server/modules/task/generation-task.js";
+export { admitSceneGeneration } from "@server/modules/task/generation-task.js";
 export * as transferReferenceService from "@server/modules/asset/transfer-reference.service.js";
 export * as authService from "@server/modules/auth/auth.service.js";
 export * as googleLoginService from "@server/modules/auth/google-login.service.js";
@@ -55,6 +54,7 @@ export * as documentVersionService from "@server/modules/document-version/docume
 export * as maintenanceService from "@server/modules/maintenance/maintenance.service.js";
 
 export * as creditGrantService from "@server/modules/credit-grant/credit-grant.service.js";
+export * as creditLotInvalidationService from "@server/modules/credit-lot-invalidation/credit-lot-invalidation.service.js";
 export * as influencerService from "@server/modules/influencer/influencer.service.js";
 
 export * as byokService from "@server/modules/byok/byok.service.js";

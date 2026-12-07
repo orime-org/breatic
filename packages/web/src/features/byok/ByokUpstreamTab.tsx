@@ -445,7 +445,7 @@ function UpstreamDetail({
 
 /**
  * A saved key: its hint, whether it connected, when it was checked, its balance or why it failed, what it has spent
- * where its upstream says (OpenRouter), and whether it can read the actual costs of its calls.
+ * where its upstream says (OpenRouter).
  * @param props - The key.
  * @param props.saved - The saved key.
  * @param props.keyLimit - Whether its balance is what is left of the key's own limit.
@@ -454,10 +454,7 @@ function UpstreamDetail({
 function SavedKeyState({ saved, keyLimit }: { saved: ByokSavedKey; keyLimit: boolean }): React.JSX.Element {
   const t = useTranslation();
   const checked = checkedText(saved.lastCheckedAt, t);
-  const costsUnreadable = saved.costsReadable === false;
-  // A key that reads neither says so once, with what to do.
-  const bothUnreadable = saved.lastConnected && saved.lastBalanceState === 'forbidden' && costsUnreadable;
-  const balance = !saved.lastConnected ? null : bothUnreadable ? t('byok.balanceAndCostsUnreadable') : balanceText(saved, keyLimit, t);
+  const balance = !saved.lastConnected ? null : balanceText(saved, keyLimit, t);
   // The upstream states spending in US dollars (OpenRouter's GET /key).
   const usage = !saved.lastConnected || saved.lastUsageTotal === null || saved.lastUsageMonth === null
     ? null
@@ -479,7 +476,6 @@ function SavedKeyState({ saved, keyLimit }: { saved: ByokSavedKey; keyLimit: boo
       </div>
       {balance === null ? null : <p className='text-xs text-muted-foreground'>{balance}</p>}
       {usage === null ? null : <p className='text-xs text-muted-foreground'>{usage}</p>}
-      {costsUnreadable && !bothUnreadable ? <p className='text-xs text-muted-foreground'>{t('byok.costsUnreadable')}</p> : null}
       {saved.lastConnected ? null : <p className='text-xs text-status-error-foreground'>{failureText(saved.lastFailure, t)}</p>}
     </div>
   );

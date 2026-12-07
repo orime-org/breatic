@@ -55,6 +55,27 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { video: "v" }, durations: { video: [5] }, usd: 0.05 },
     { input: { video: "v" }, durations: { video: [5.000001] }, usd: 0.06 },
   ],
+  // Seed Audio 1.5 (inner#2082): text to audio on the length chosen, rounded up, at least 10 s; video to audio and
+  // dubbing on the input video's seconds, rounded up, at most 360 billed.
+  "bytedance/seed-audio-1.5/text-to-audio": [
+    { input: { duration: 1 }, usd: 0.06 },
+    { input: { duration: 10 }, usd: 0.06 },
+    { input: { duration: 30 }, usd: 0.18 },
+    { input: { duration: 59.5 }, usd: 0.36 },
+    { input: { duration: 360 }, usd: 2.16 },
+  ],
+  "bytedance/seed-audio-1.5/video-to-audio": [
+    { input: { video: "v" }, durations: { video: [10] }, usd: 0.36 },
+    { input: { video: "v" }, durations: { video: [29.4] }, usd: 1.08 },
+    { input: { video: "v" }, durations: { video: [60] }, usd: 2.16 },
+    { input: { video: "v" }, durations: { video: [400] }, usd: 12.96 },
+  ],
+  "bytedance/seed-audio-1.5/video-dubbing": [
+    { input: { video: "v", language: "ja" }, durations: { video: [10] }, usd: 0.24 },
+    { input: { video: "v", language: "ja" }, durations: { video: [29.4] }, usd: 0.72 },
+    { input: { video: "v", language: "ja" }, durations: { video: [60] }, usd: 1.44 },
+    { input: { video: "v", language: "ja" }, durations: { video: [400] }, usd: 8.64 },
+  ],
   "alibaba/happyhorse-1.1/reference-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.7 },
     { input: { resolution: "1080p", duration: 5 }, usd: 0.945 },
@@ -113,6 +134,100 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k", duration: 5 }, usd: 9 },
     { input: { resolution: "720p", duration: 30 }, usd: 10.8 },
   ],
+  // inner#2037: Seedance 2.0 Fast's and Seedance 2.5 Flash motion control's list prices, from WaveSpeed's /model/price
+  // for the same runs, with clips uploaded to WaveSpeed (2026-11-30 and 2026-12-01). A reference clip counts at least
+  // 2 seconds and the clips' total rounds up to a whole second: a 7.29 s clip bills 8, three 1 s clips bill 6.
+  "bytedance/seedance-2.0-fast/text-to-video": [
+    ...([
+      ["480p", 5, 0.5],
+      ["720p", 5, 1],
+      ["720p", 10, 2],
+      ["1080p", 5, 2.5],
+      ["4k", 5, 5],
+    ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration, reference_videos: [] }, usd })),
+    ...([
+      ["480p", 5, [5], 0.65],
+      ["480p", 4, [5], 0.585],
+      ["480p", 6, [5], 0.715],
+      ["480p", 7, [5], 0.78],
+      ["480p", 8, [5], 0.91],
+      ["480p", 9, [5], 0.975],
+      ["480p", 10, [5], 1.105],
+      ["480p", 15, [5], 1.625],
+      ["480p", 4, [10], 0.91],
+      ["480p", 5, [10], 0.975],
+      ["480p", 10, [10], 1.3],
+      ["480p", 13, [10], 1.495],
+      ["480p", 15, [10], 1.625],
+      ["480p", 5, [5, 5], 0.975],
+      ["480p", 5, [5, 10], 1.3],
+      ["720p", 5, [5], 1.3],
+      ["720p", 7, [5], 1.56],
+      ["1080p", 5, [5], 3.25],
+      ["4k", 5, [5], 6.5],
+      ["480p", 10, [7.291667], 1.17],
+      ["480p", 4, [1, 1, 1], 0.65],
+      ["480p", 4, [1], 0.455],
+    ] as const).map(([resolution, duration, clips, usd]) => ({
+      input: { resolution, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
+      usd,
+    })),
+    // Reference images and audio cost nothing.
+    { input: { resolution: "480p", duration: 5, reference_images: urls(1), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 0.5 },
+  ],
+  "bytedance/seedance-2.0-fast/image-to-video": [{ input: { resolution: "480p", duration: 4 }, usd: 0.4 }],
+  // inner#2037: Seedance 2.5 Flash's list prices, from WaveSpeed's pages for both endpoints: output only $0.12 a second
+  // at 480p, $0.075 a second of reference input plus output with reference videos, 720p, 1080p and 4k at 2, 5 and 10
+  // times. A reference clip counts at least 2 seconds, the clips' total rounds up to a whole second and stops at 30, and
+  // the billed input is never less than two thirds of the output, rounded up.
+  "bytedance/seedance-2.5-flash/text-to-video": [
+    ...([
+      ["480p", 5, 0.6],
+      ["720p", 5, 1.2],
+      ["1080p", 5, 3],
+      ["4k", 5, 6],
+      ["480p", 10, 1.2],
+      ["720p", 10, 2.4],
+      ["480p", 30, 3.6],
+      ["4k", 30, 36],
+    ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration, reference_videos: [] }, usd })),
+    ...([
+      ["480p", 5, [5], 0.75],
+      ["480p", 5, [10], 1.125],
+      ["720p", 5, [5], 1.5],
+      ["720p", 5, [10], 2.25],
+      ["1080p", 5, [5], 3.75],
+      ["1080p", 5, [10], 5.625],
+      ["4k", 5, [5], 7.5],
+      ["4k", 5, [10], 11.25],
+      ["480p", 5, [1], 0.675],
+      ["480p", 5, [7.2], 0.975],
+      ["480p", 5, [20, 20], 2.625],
+    ] as const).map(([resolution, duration, clips, usd]) => ({
+      input: { resolution, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
+      usd,
+    })),
+    // Reference images and audio cost nothing.
+    { input: { resolution: "480p", duration: 5, reference_images: urls(1), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 0.6 },
+  ],
+  "bytedance/seedance-2.5-flash/image-to-video": ([
+    ["480p", 5, 0.6],
+    ["720p", 5, 1.2],
+    ["1080p", 5, 3],
+    ["4k", 5, 6],
+    ["480p", 10, 1.2],
+    ["720p", 30, 7.2],
+  ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration }, usd })),
+  // A driving video under 4 seconds bills 4 and one over 30 bills 30.
+  "bytedance/seedance-2.5-flash/motion-control": [
+    { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.5 },
+    { input: { resolution: "480p", video: "v" }, durations: { video: [10] }, usd: 1.5 },
+    { input: { resolution: "1080p", video: "v" }, durations: { video: [5] }, usd: 3.75 },
+    { input: { resolution: "720p", video: "v" }, durations: { video: [2] }, usd: 1.2 },
+    { input: { resolution: "720p", video: "v" }, durations: { video: [45] }, usd: 9 },
+  ],
   "bytedance/seedance-2.5/talking-avatar": [
     { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 2.2 },
     { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 4.4 },
@@ -166,12 +281,58 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "8k" }, usd: 0.18 },
   ],
   "inworld/realtime-tts-2": [{ input: { text: text(1000) }, usd: 0.05 }],
-  "kwaivgi/kling-v3.0-4k/text-to-video": [{ input: { duration: 5 }, usd: 2.1 }],
-  "kwaivgi/kling-v3.0-pro/motion-control": [
-    { input: { video: "v" }, durations: { video: [2] }, usd: 0.504 },
-    { input: { video: "v" }, durations: { video: [10] }, usd: 1.68 },
+  // inner#2037: Kling 4.0's list prices, from WaveSpeed's /model/price for the same runs, with clips uploaded to
+  // WaveSpeed (2026-11-30 and 2026-12-01). Reference video seconds round up to a whole second: 7.42 s and 7.29 s bill 8.
+  // inner#2082: Kling 4.0 Flash, 720p only, per output second; any reference video moves it to the higher rate.
+  "kwaivgi/kling-v4.0-flash/text-to-video": [
+    { input: { duration: 5 }, usd: 0.47 },
+    { input: { duration: 3 }, usd: 0.282 },
   ],
-  "kwaivgi/kling-video-o3-4k/image-to-video": [{ input: { duration: 10 }, usd: 4.2 }],
+  "kwaivgi/kling-v4.0-flash/image-to-video": [{ input: { duration: 5 }, usd: 0.47 }],
+  "kwaivgi/kling-v4.0-flash/reference-to-video": [
+    { input: { duration: 3 }, usd: 0.282 },
+    { input: { duration: 5, videos: [] }, usd: 0.47 },
+    { input: { duration: 20, images: urls(2) }, usd: 1.88 },
+    { input: { duration: 3, videos: urls(1) }, usd: 0.378 },
+    { input: { duration: 5, videos: urls(1) }, usd: 0.63 },
+    { input: { duration: 20, videos: urls(5) }, usd: 2.52 },
+  ],
+  "kwaivgi/kling-v4.0/text-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
+    { input: { resolution: "720p", duration: 10 }, usd: 1.57 },
+    { input: { resolution: "720p", duration: 3 }, usd: 0.471 },
+    { input: { resolution: "1080p", duration: 5 }, usd: 1.175 },
+    { input: { resolution: "4k", duration: 5 }, usd: 2.745 },
+    { input: { resolution: "1080p", duration: 5, dynamic_range: "hdr" }, usd: 1.41 },
+    { input: { resolution: "4k", duration: 5, dynamic_range: "hdr" }, usd: 3.135 },
+  ],
+  "kwaivgi/kling-v4.0/image-to-video": [{ input: { resolution: "1080p", duration: 5, dynamic_range: "hdr" }, usd: 1.41 }],
+  "kwaivgi/kling-v4.0/reference-to-video": [
+    { input: { resolution: "720p", duration: 5, videos: [] }, usd: 0.785 },
+    ...([
+      ["720p", "sdr", 5, [5], 0.94],
+      ["720p", "sdr", 5, [10], 1.41],
+      ["720p", "sdr", 10, [5], 1.88],
+      ["720p", "sdr", 5, [5, 5], 1.41],
+      ["720p", "sdr", 5, [5, 5, 5], 1.88],
+      ["720p", "sdr", 5, [5, 10], 1.88],
+      ["720p", "sdr", 3, [10], 1.222],
+      ["720p", "sdr", 3, [5], 0.752],
+      ["720p", "sdr", 4, [5], 0.846],
+      ["720p", "sdr", 12, [10], 2.256],
+      ["1080p", "sdr", 5, [5], 1.41],
+      ["4k", "sdr", 5, [5], 3.29],
+      ["1080p", "hdr", 5, [5], 1.645],
+      ["1080p", "hdr", 7, [10], 2.726],
+      ["720p", "sdr", 5, [7.416667], 1.222],
+      ["720p", "sdr", 5, [7.291667], 1.222],
+      ["720p", "sdr", 5, [1], 0.94],
+    ] as const).map(([resolution, dynamic_range, duration, clips, usd]) => ({
+      input: { resolution, dynamic_range, duration, videos: urls(clips.length) },
+      durations: { videos: clips },
+      usd,
+    })),
+  ],
   "meta/muse-image/edit": [{ input: {}, usd: 0.011 }],
   "minimax/h3/image-to-video": [
     { input: { resolution: "768p", duration: 5 }, usd: 0.5 },
@@ -196,15 +357,26 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "mirelo-ai/sfx-1.6/text-to-audio": [{ input: { duration: 30, num_samples: 1 }, usd: 0.6 }],
   "mureka-ai/mureka-v9.5/generate-bgm": [{ input: {}, usd: 0.225 }],
   "mureka-ai/mureka-v9.5/generate-song": [{ input: {}, usd: 0.225 }],
-  "openai/gpt-image-2.5-sunburst/edit": [
-    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.039 },
-    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.195 },
+  "openai/gpt-image-2.6-sunburst/edit": [
+    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.065 },
+    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.165 },
+    { input: { quality: "max", resolution: "4k", images: urls(1) }, usd: 0.865 },
   ],
-  "openai/gpt-image-2.5-sunburst/text-to-image": [
-    { input: { quality: "medium", resolution: "1k" }, usd: 0.024 },
-    { input: { quality: "max", resolution: "4k" }, usd: 1.0 },
+  "openai/gpt-image-2.6-sunburst/text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: 0.05 },
+    { input: { quality: "max", resolution: "4k" }, usd: 0.85 },
+    { input: { quality: "low", resolution: "2k" }, usd: 0.06 },
   ],
-  "recraft-ai/recraft-v4.1-pro/text-to-vector": [{ input: {}, usd: 0.36 }],
+  "openai/gpt-image-2.6-flare/edit": [
+    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.065 },
+    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.165 },
+    { input: { quality: "max", resolution: "4k", images: urls(1) }, usd: 0.865 },
+  ],
+  "openai/gpt-image-2.6-flare/text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: 0.05 },
+    { input: { quality: "max", resolution: "4k" }, usd: 0.85 },
+    { input: { quality: "low", resolution: "2k" }, usd: 0.06 },
+  ],
   "wavespeed-ai/krea-v2-large/text-to-image": [
     { input: {}, usd: 0.06 },
     { input: { reference: urls(3) }, usd: 0.065 },
@@ -252,6 +424,17 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { target_resolution: "4k", video: "v" }, durations: { video: [5] }, usd: 0.3 },
   ],
   "wavespeed-ai/wan-2.2/animate-2": [{ input: { resolution: "720p", video: "v" }, durations: { video: [10] }, usd: 0.8 }],
+  // inner#2082: MAGI-2 bills the selected seconds; audio and references add nothing.
+  "sand-ai/magi-2/text-to-video": [
+    { input: { duration: 5 }, usd: 0.4 },
+    { input: { duration: 10 }, usd: 0.8 },
+    { input: { duration: 30, generate_audio: false }, usd: 2.4 },
+  ],
+  "sand-ai/magi-2/image-to-video": [{ input: { duration: 5 }, usd: 0.4 }, { input: { duration: 30 }, usd: 2.4 }],
+  "sand-ai/magi-2/reference-to-video": [
+    { input: { duration: 5, images: urls(3) }, usd: 0.4 },
+    { input: { duration: 10, videos: urls(2), audios: urls(1) }, durations: { videos: [10, 10], audios: [5] }, usd: 0.8 },
+  ],
   "x-ai/grok-imagine-image-v2.0/text-to-image": [{ input: {}, usd: 0.08 }, { input: { resolution: "1k" }, usd: 0.06 }],
   // inner#1691: Tripo H3.1's price table, a geometry-only base plus texture by quality and add-ons.
   "tripo3d/h3.1/text-to-3d": [
@@ -283,8 +466,8 @@ function wavespeedEndpoints(): Map<string, { base_price: number; formula: string
   return byEndpoint;
 }
 
-// recraft-v4-style-text-to-image and veed-clean-audio are served off WaveSpeed (OFF_WAVESPEED), so their readme
-// examples are not WaveSpeed's to price.
+// recraft-v4-style-text-to-image is served off WaveSpeed (OFF_WAVESPEED), so its readme examples are not WaveSpeed's
+// to price.
 describe("WaveSpeed pricing contracts in the shipped configuration", () => {
   const endpoints = wavespeedEndpoints();
 

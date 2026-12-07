@@ -222,11 +222,20 @@ describe("what the guide says", () => {
     expect(text).toMatch(/round button with an upward arrow/i);
   });
 
-  it("says a proposal needs a canvas open, and that pressing without one shows a message", () => {
-    // The card itself carries no such text: pressing its button raises a toast.
-    const text = renderProductGuide();
-    expect(text).toMatch(/pressing it shows the message "[^"]+" and places nothing/);
-    expect(text).toContain(t("chat.proposal.needCanvas"));
+  // inner#2193: either button asks which canvas, and Run runs the group in order.
+  it("says each button asks which canvas, with the canvas in front first and a new one last", () => {
+    const proposals = section("Proposal cards");
+    expect(proposals).toContain(t("chat.proposal.pickCanvas"));
+    expect(proposals).toContain(t("chat.proposal.currentCanvas"));
+    expect(proposals).toContain(t("chat.proposal.newCanvas"));
+  });
+
+  it("says Run generates the group in order on the server, and what a node waiting or skipped shows", () => {
+    const proposals = section("Proposal cards");
+    expect(proposals).toMatch(/carries on when the user closes the page/);
+    expect(proposals).toContain(t("canvas.task.waitUpstream"));
+    expect(proposals).toContain(t("canvas.task.failure.upstream_failed"));
+    expect(proposals).toMatch(/pressing it again runs and charges the group again/);
   });
 
   it("says a placed proposal arrives with its mode, model and prompt written", () => {
@@ -239,7 +248,8 @@ describe("what the guide says", () => {
 
   it("says a proposal is grouped only when it places two or more nodes", () => {
     expect(section("Proposal cards")).toMatch(/grouped when there are two or more/i);
-    expect(section("Proposal cards")).toMatch(/shows no credits and no run time/);
+    // inner#2193: the card shows what Run costs, and still no run time.
+    expect(section("Proposal cards")).toMatch(/shows no run time/);
     expect(section("Proposal cards")).not.toMatch(/a clock|a star/);
   });
 
@@ -368,13 +378,16 @@ describe("what the guide says", () => {
     expect(doc).not.toMatch(/marked not open yet\)/);
   });
 
-  it("walks through the Shots pill, and says each mode keeps its own prompt (inner#2192)", () => {
+  it("walks through the Shots row in the settings pill, and says each mode keeps its own prompt (inner#2192, inner#2037)", () => {
     const panel = section("Inside the generation panel");
-    expect(panel).toMatch(/- Shots, a pill right of the settings pill in the video panel, shown where the model takes shots in the mode/);
+    expect(panel).toMatch(/- Shots, the "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
+    expect(panel).toMatch(/the settings pill adds the picked one's name \(16:9 · 720p · 8s · Multi-shot\)/);
+    expect(panel).not.toMatch(/Shots pill/);
     expect(panel).toMatch(/never in first-last frame, image animation or talking head/);
     expect(panel).toMatch(/"Multi-shot" \(Write each shot yourself\): the prompt box gives way to one card per shot/);
     expect(panel).toMatch(/picking it with no shots lays out two/);
-    expect(panel).toMatch(/"Auto multi-shot" \(The model plans the shots\) keeps the prompt box, and the model splits the prompt into shots itself/);
+    expect(panel).toMatch(/It offers "Single shot" and "Multi-shot", with Multi-shot's description under the row while it is picked/);
+    expect(panel).not.toMatch(/Auto multi-shot/);
     expect(renderProductGuide()).not.toMatch(/Multi-Shot/);
     expect(panel).toMatch(/Under the cards, in the middle, is "Add shot"/);
     expect(panel).toMatch(/The shots' seconds keep adding up to the video's length/);
@@ -445,11 +458,9 @@ describe("what the guide says", () => {
       "chrome.tooltip.agentShow",
       "chrome.tooltip.revealActiveTab",
       "chrome.tooltip.newSpace",
-      "chrome.tooltip.openHistory",
-      "chrome.tooltip.newConversation",
       "spaces.tab.closeAria",
       "chat.composer.attach",
-      "chat.conversation.rowActions",
+      "chat.agent.more",
       "viewportToolbar.fitAria",
       "viewportToolbar.zoomResetAria",
     ]) {
@@ -565,12 +576,15 @@ describe("what the guide says", () => {
     expect(doc).toMatch(/Shift\+Enter there starts a new block below/);
   });
 
-  it("says a sound panel can mention only connected text", () => {
+  // inner#2082: the prompt box takes the pool's kinds, the lyrics box text only.
+  it("says a sound panel mentions connected text, and pictures and sounds on a model that takes them", () => {
     const audio = webSource("spaces/canvas/generate/AudioGeneratePanelContainer.tsx");
     expect(audio).toContain("referenceKinds={NO_REFERENCE_KINDS}");
-    // Every editor the sound panel draws takes no reference kinds.
-    expect(audio).not.toMatch(/referenceKinds=\{(?!NO_REFERENCE_KINDS\})/);
-    expect(section("Inside the generation panel")).toMatch(/Here only a connected text node can be mentioned/);
+    expect(audio).toContain("useReferenceKinds(vm.pool)");
+    expect(section("Inside the generation panel")).toMatch(/on a model that takes reference pictures or sounds a\s+connected one of the kinds it takes as well/);
+    // Per mode (inner#2082): the Video to Audio pool takes sounds only.
+    expect(section("Inside the generation panel")).toMatch(/Seed Audio 1\.5 in Text to Speech takes connected pictures and sounds, and Seed Audio 1\.5 Video to Audio takes connected sounds only/);
+    expect(section("Inside the generation panel")).toMatch(/The lyrics box mentions text only/);
   });
 
   it("says the X on a connected node's chip deletes the connection", () => {
@@ -665,7 +679,7 @@ describe("what the guide says", () => {
   it("says the template list opens on creative goals, each opening its templates, in the panel's order for each node type", () => {
     const generating = section("Generating");
     const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
-    expect(list).toMatch(/a list under that heading of creative goals; pointing at a goal opens the templates for it/);
+    expect(list).toMatch(/a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, opens them/);
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
     const video = list.slice(list.indexOf("A video node"), list.indexOf("A sound node"));
     // inner#1825: sound nodes have templates of their own, listed like the others.
@@ -673,12 +687,35 @@ describe("what the guide says", () => {
     for (const [type, text] of [["image", picture], ["video", video], ["audio", sound]] as const) {
       const rows = templateGoalsFor(type).flatMap(({ goal, templates }) => [
         [`canvas.template.goal.${goal}`],
-        ...templates.map((template) => [`canvas.template.${template.id}.name`]),
+        ...templates.map((template) => [`canvas.template.${template.id}.${templates.length === 1 ? 'description' : 'name'}`]),
       ]);
       expectRowsInOrder(text, rows);
     }
     expect(sound).not.toMatch(new RegExp(`^A sound node shows "${t("canvas.template.empty")}"`));
     expect(list).not.toMatch(/video and sound nodes list none/);
+  });
+
+  it("says a goal with one template is that template itself, its line under the goal's name, its styles opened straight away (inner#2274)", () => {
+    const generating = section("Generating");
+    const list = generating.slice(generating.indexOf(`"${t("canvas.template.title")}"`));
+    expect(list).toMatch(/a goal holding one is that template itself, its line under the goal's name: clicking it applies the template/);
+    expect(list).toMatch(/when the template has styles, pointing at it opens them/);
+    const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
+    expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}" ("${t("canvas.template.film-style-still.description")}")`);
+    expect(picture).not.toContain(`"${t("canvas.template.film-style-still.name")}"`);
+    const others = list.slice(list.indexOf("A video node"));
+    expect(others).not.toContain(`"${t("canvas.template.goal.film-styles")}"`);
+  });
+
+  it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
+    const generating = section("Generating");
+    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to Text to Image and draws from the prompt's words alone, with no picture of the user's/i);
+  });
+
+  it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {
+    const generating = section("Generating");
+    expect(generating).toContain(`"${t("canvas.template.styleRemove.film-styles")}" for a film style and "${t("canvas.template.styleRemove.impact-accents")}" for an impact accent`);
+    expect(generating).not.toMatch(/every node that template set up together/);
   });
 
   it("lists the sound goal under the sound node and, for the foley template, under the video node (inner#1825)", () => {
@@ -689,7 +726,7 @@ describe("what the guide says", () => {
     const sound = list.slice(list.indexOf("A sound node"));
     expect(sound).toContain(`"${t("canvas.template.goal.sound")}"`);
     expect(video).toContain(`"${t("canvas.template.goal.sound")}"`);
-    expect(video).toContain(`"${t("canvas.template.clip-ambience-foley.name")}"`);
+    expect(video).toContain(`"${t("canvas.template.clip-ambience-foley.description")}"`);
   });
 
   it("says a template may place generations upstream to run first, wired and @'d, and nodes it places to take what it needs reuse a picture already connected, even one the node itself does not use", () => {

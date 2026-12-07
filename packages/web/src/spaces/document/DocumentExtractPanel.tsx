@@ -33,7 +33,7 @@ import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
 import { Suggestion } from '@web/spaces/document/DocumentSettingCards';
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
-import { chosenStyle, type DocumentStyles } from '@web/spaces/document/use-document-styles';
+import { cardStyleFor, chosenStyle, type DocumentStyles } from '@web/spaces/document/use-document-styles';
 
 interface DocumentExtractPanelProps {
   readonly extract: DocumentExtract;
@@ -68,9 +68,8 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
   const streaming = state === 'streaming';
   const picked = entries.filter((entry) => entry.checked).length;
   const style = chosenStyle(styles, session.styleId);
-  // A film style's words come from the language pack: the insert waits for
-  // them, and cannot go on without them (design 6.2).
-  const styleWords = style !== undefined && style.stored.presetId !== null ? styles.words : 'ready';
+  const written = cardStyleFor(styles, session.styleId);
+  const styleWords = typeof written === 'string' ? written : 'ready';
 
   return (
     // A dialog closes on Escape (the WAI-ARIA dialog pattern), as the AI

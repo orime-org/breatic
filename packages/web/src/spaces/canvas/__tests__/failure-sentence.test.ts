@@ -89,14 +89,14 @@ describe('a model run refused here', () => {
     setLocale('en');
     const t = renderHook(() => useTranslation()).result.current;
     expect(failureSentence(encodeTaskFailure('input_refused', { model: 'Gemini 3.8 Flash TTS' }), t))
-      .toBe('Gemini 3.8 Flash TTS can’t take this run as set up. Change the settings or pick another model.');
+      .toBe('Gemini\u00a03.8\u00a0Flash\u00a0TTS can’t take this run as set up. Change the settings or pick another model.');
   });
 
   it('names the variables a deployment is missing', () => {
     setLocale('en');
     const t = renderHook(() => useTranslation()).result.current;
-    expect(failureSentence(encodeTaskFailure('model_not_configured', { model: 'Voice Model', envVars: ['WAVESPEED_API_KEY', 'FAL_KEY'] }), t))
-      .toBe('Voice Model is not set up on this deployment: it needs WAVESPEED_API_KEY, FAL_KEY.');
+    expect(failureSentence(encodeTaskFailure('model_not_configured', { model: 'Voice Model', envVars: ['WAVESPEED_API_KEY', 'OPENROUTER_API_KEY'] }), t))
+      .toBe('Voice\u00a0Model is not set up on this deployment: it needs WAVESPEED_API_KEY, OPENROUTER_API_KEY.');
   });
 });
 
@@ -196,5 +196,49 @@ describe('a run on an account key that failed', () => {
     setLocale('en');
     const t = renderHook(() => useTranslation()).result.current;
     expect(failureSentence(noBalance, t)).toBe('The wavespeed key is out of balance. Top up at wavespeed.');
+  });
+});
+
+describe('a run whose upstream no longer runs its model here (inner#2312)', () => {
+  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const)('names the model and never the upstream id the page cannot name (%s)', (locale) => {
+    setLocale(locale);
+    const t = renderHook(() => useTranslation()).result.current;
+    const sentence = failureSentence(encodeTaskFailure('upstream_not_offered', { model: 'Nano Banana 2', upstream: 'sandbase' }), t);
+    expect(sentence).toContain('Nano\u00a0Banana\u00a02');
+    expect(sentence).not.toMatch(/sandbase|\{|\}/i);
+  });
+});
+
+describe('a run whose model left the catalog (inner#2082)', () => {
+  it('says the model was retired, without asking for another run', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('model_retired'), t)).toBe('这次运行用的模型已下架。');
+  });
+
+  it.each(['en', 'zh-TW', 'ja', 'ko'] as const)('has its own sentence (%s)', (locale) => {
+    setLocale(locale);
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('model_retired'), t)).not.toMatch(/model_retired|\{|\}/);
+  });
+});
+
+describe('a separation answered without one of its tracks (inner#2082)', () => {
+  it('names the kind of track the source lacks', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'bgm' }), t)).toBe('这段音频里没有音乐。');
+    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'speaker' }), t)).toBe('这段音频里没有对白。');
+    expect(failureSentence(encodeTaskFailure('track_missing'), t)).toBe('这段音频里没有这类音轨。');
+  });
+});
+
+describe('the model a failure sentence names', () => {
+  it('keeps the model name on one line, its spaces unbreakable', () => {
+    setLocale('zh-CN');
+    const t = renderHook(() => useTranslation()).result.current;
+    const sentence = failureSentence(encodeTaskFailure('upstream_not_offered', { model: 'Mirelo SFX 1.6', upstream: 'sandbase' }), t);
+    expect(sentence).toContain('Mirelo\u00a0SFX\u00a01.6');
+    expect(sentence).not.toContain('Mirelo SFX');
   });
 });

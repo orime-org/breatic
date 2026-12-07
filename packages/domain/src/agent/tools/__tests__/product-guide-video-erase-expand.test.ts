@@ -155,9 +155,9 @@ describe("remove background in the guide (§12.6)", () => {
 });
 
 describe("the payer-key estimate on the video tools (§12.6)", () => {
-  it("has the Processing sentences in the catalog, apart from the describing ones", () => {
-    expect(t("canvas.generatePanel.usesOwnKeyProcessing")).not.toBe(t("canvas.generatePanel.usesOwnKeyDescribing"));
-    expect(t("canvas.generatePanel.usesStudioKeyProcessing")).not.toBe(t("canvas.generatePanel.usesStudioKeyDescribing"));
+  it("has the Processing sentences in the catalog, apart from the plain key ones", () => {
+    expect(t("canvas.generatePanel.usesOwnKeyProcessing")).not.toBe(t("canvas.generatePanel.usesOwnKey"));
+    expect(t("canvas.generatePanel.usesStudioKeyProcessing")).not.toBe(t("canvas.generatePanel.usesStudioKey"));
   });
 
   it("quotes both Processing sentences in the key estimate paragraph", () => {

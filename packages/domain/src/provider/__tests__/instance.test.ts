@@ -16,7 +16,7 @@ beforeAll(() => {
 describe("the provider instance of this process", () => {
   it("reads the shipped configuration whole, every media modality included", () => {
     const config = readProviderConfig();
-    expect(Object.keys(config.upstreams)).toEqual(expect.arrayContaining(["wavespeed", "fal", "sandbase", "openrouter"]));
+    expect(Object.keys(config.upstreams)).toEqual(expect.arrayContaining(["wavespeed", "openrouter"]));
     expect(Object.keys(config.media.models)).toContain("mureka-v9.5-generate-song");
     expect(config.llm?.routes.length).toBeGreaterThan(0);
   });

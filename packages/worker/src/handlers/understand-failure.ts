@@ -203,12 +203,26 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   account_key_failed: false,
   account_key_missing: false,
   upstream_unavailable: false,
+  upstream_not_offered: false,
+  tool_not_offered: false,
+  model_retired: false,
+  track_missing: false,
   // About an erase, expand or tracking run's range, selection or frames, never the file (inner#2048).
   erase_rejected: false,
   erase_mismatch: false,
   expand_rejected: false,
   tracking_empty: false,
   tracking_rejected: false,
+  // About a proposal card's run step and why it never ran, never the file (inner#2193).
+  upstream_failed: false,
+  missing_source: false,
+  prompt_not_taken: false,
+  too_many_inputs: false,
+  param_too_short: false,
+  storage_full: false,
+  spend_cap_reached: false,
+  account_inactive: false,
+  no_access: false,
 };
 
 /**

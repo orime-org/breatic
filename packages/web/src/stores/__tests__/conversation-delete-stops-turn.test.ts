@@ -23,7 +23,7 @@ const PROJECT = 'p-1';
 const RUNNING = 'c-1';
 
 /** What a sync answers when nothing holds the conversation. */
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 let wire: RunWire;
 

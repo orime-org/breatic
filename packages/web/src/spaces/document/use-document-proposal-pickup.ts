@@ -35,6 +35,7 @@ import {
 import type { ProposalLocation } from '@web/spaces/document/document-proposal-location';
 import { pendingFor, useDocumentProposals, type PendingDocumentProposal } from '@web/stores/document-proposals';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
+import { NO_CARD_STYLE, type CardStyleState } from '@web/spaces/document/use-document-styles';
 
 /** The execution holding this handle's serial queue. */
 interface PickupOwner {
@@ -49,6 +50,7 @@ interface PickupOwner {
  * @param writeAccess - What the connection said about writing.
  * @param unbuildable - Whether this document's editor cannot be built.
  * @param name - The canonical document connection and cache name.
+ * @param cardStyle - The style a proposed setting card is written with: the Project's default, or where its words are.
  * @returns Where the latest landing is in the body, if any.
  */
 export function useDocumentProposalPickup(
@@ -57,10 +59,16 @@ export function useDocumentProposalPickup(
   writeAccess: WriteAccess,
   unbuildable: boolean,
   name: string,
+  cardStyle: CardStyleState,
 ): ProposalLocation | null {
   const pending = useDocumentProposals((s) => s.pending);
   const [landed, setLanded] = React.useState<ProposalLocation | null>(null);
   const busy = React.useRef<PickupOwner | null>(null);
+  // Read at the press, so a style changed meanwhile is the one written.
+  const style = React.useRef(cardStyle);
+  style.current = cardStyle;
+  // A card waiting on the style's words is taken up again once they are in.
+  const styleWords = typeof cardStyle === 'string' ? cardStyle : 'ready';
   const context = React.useRef({ handle, name, spaceId, unbuildable });
   context.current = { handle, name, spaceId, unbuildable };
 
@@ -155,6 +163,16 @@ export function useDocumentProposalPickup(
             continue;
           }
 
+          // A setting card is written with the default style's words, as an
+          // extract is (DocumentExtractPanel): it waits while they load, and
+          // fails when they could not be read.
+          const cardStyleNow = style.current;
+          if (next.action === 'write' && next.proposal.card !== undefined && typeof cardStyleNow === 'string') {
+            if (cardStyleNow === 'loading') break;
+            report(id, 'stylesFailed');
+            continue;
+          }
+
           /**
            * Reads commit-time admission from current connection facts.
            * @returns Admission for this exact pending request.
@@ -164,9 +182,11 @@ export function useDocumentProposalPickup(
             return { available: true, writeAccess: readDocConnection(name)!.writeAccess };
           };
 
+          // Only a setting card reads the style; past the check above, one has its words.
+          const cardStyleWritten = typeof cardStyleNow === 'string' ? NO_CARD_STYLE : cardStyleNow;
           const result = next.action === 'view'
             ? { outcome: landedAt(handle, next.proposal) === null ? 'gone' : 'applied' } as const
-            : await landProposal(handle, next.proposal, next.action, readAdmission).catch(
+            : await landProposal(handle, next.proposal, next.action, readAdmission, cardStyleWritten).catch(
               () => ({ outcome: 'failed' }) as const,
             );
           if (!canComplete(next)) continue;
@@ -182,7 +202,7 @@ export function useDocumentProposalPickup(
         if (busy.current === owner) busy.current = null;
       }
     })();
-  }, [handle, name, pending, spaceId, unbuildable, writeAccess]);
+  }, [handle, name, pending, spaceId, styleWords, unbuildable, writeAccess]);
 
   return landed;
 }

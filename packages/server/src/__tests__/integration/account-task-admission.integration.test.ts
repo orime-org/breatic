@@ -10,7 +10,7 @@ import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { initCore, loadLocales, getStreamRedis, getNodeTaskConfig, taskEventsStreamKey } from "@breatic/core";
 import { runningSlotService, timelineExecutionRepo, nodeTaskService, taskService, creditLotService, uploadGrantService } from "@breatic/domain";
-import { holdRowedRun, holdRun, openGenerationTasks } from "@server/modules/task/generation-task.js";
+import { admitSceneGeneration, holdRowedRun, openGenerationTasks } from "@server/modules/task/generation-task.js";
 import { seedExecution } from "@domain/mini-tool/__tests__/execution-lifecycle-fixtures.js";
 import { seedDesignatedLot } from "./studio-credit-fixtures.js";
 import { waitUntilBlockedOn } from "./lock-probe.js";
@@ -217,7 +217,7 @@ describe("HTTP task admission order and destination race", () => {
     const f = await actor();
     await sql`update users set frozen_at=now(),freeze_reason='test',access_version=1 where id=${f.userId}`;
     const opts = { ...f, accessVersion: 0, check: async () => "checked", credits: async () => null };
-    await expect(holdRun(opts)).rejects.toMatchObject({ code: "account_frozen" });
+    await expect(admitSceneGeneration(opts)).rejects.toMatchObject({ code: "account_frozen" });
   });
 
   it("does not open destination rows after an earlier cancellation committed", async () => {

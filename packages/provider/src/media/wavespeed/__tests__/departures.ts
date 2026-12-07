@@ -5,19 +5,22 @@ import { isPresent } from "../../../pricing/estimate.js";
 
 /** Where the WaveSpeed bindings depart from what the code before provider sent, for the fixture tests that compare the two. */
 
-/** Models WaveSpeed no longer serves (absent from `/api/v3/models`, rechecked on 2026-11-02): they carry no WaveSpeed binding. */
-export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["veed-clean-audio", "recraft-v4-style-text-to-image"]);
+/**
+ * Models WaveSpeed does not serve (absent from `/api/v3/models`, rechecked on 2026-11-02; Seed Audio 1.5's stem
+ * separation and Seed TTS 3.0 were never there, inner#2082): they carry no WaveSpeed binding.
+ */
+export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0"]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
  * name WaveSpeed's schema gives it (WaveSpeed takes both and echoes the schema's name,
- * probed 2026-11-01), or a field left out because WaveSpeed's schema has none and it
- * ignores the field (inner#1872, inner#1873).
+ * probed 2026-11-01), a field left out because WaveSpeed's schema has none and it
+ * ignores the field (inner#1872, inner#1873), or a field WaveSpeed gained since, fixed to the value the run had before.
  */
-export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; prompt?: (prompt: string) => string }>> = {
+export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; add?: Record<string, unknown>; prompt?: (prompt: string) => string }>> = {
   // WaveSpeed's prompt description names reference videos <VIDEO_REF_0>, ... from 0; the prompt before provider wrote "the reference video 1".
   "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/the reference video (\d+)/g, (_m, n: string) => `<VIDEO_REF_${Number(n) - 1}>`) },
   "flux-3-start-end-to-video": { rename: { start_image: "image", end_image: "last_image" } },
@@ -49,6 +52,34 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   // Models added after the freeze (inner#1809); the transparency toggle's body is checked in `seedream-v5.5.test.ts`.
   "seedream-v5.5-text-to-image": ["aspect_ratio", "resolution", "transparency"],
   "seedream-v5.5-edit": ["aspect_ratio", "images", "resolution", "transparency"],
+  // Kling 4.0, Seedance 2.0 Fast and Seedance 2.5 Flash motion control, added after the freeze (inner#2037); their bodies
+  // and prices are checked in `kling-v4.0.test.ts`, `seedance-2.0-fast.test.ts` and `seedance-2.5-flash-motion-control.test.ts`.
+  "kling-v4.0-text-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range"],
+  "kling-v4.0-image-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "image", "end_image"],
+  "kling-v4.0-reference-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "keep_original_sound", "audios", "images", "videos"],
+  "seedance-2.0-fast-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
+  "seedance-2.0-fast-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image", "resolution"],
+  "seedance-2.5-flash-motion-control": ["image", "video", "resolution", "keep_original_sound"],
+  // Seedance 2.5 Flash, added after the freeze (inner#2037); its bodies are checked in `seedance-2.5-flash.test.ts`.
+  "seedance-2.5-flash-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
+  "seedance-2.5-flash-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
+  // GPT Image 2.6, added after the freeze (inner#2082); its bodies are checked in `gpt-image-2.6.test.ts`.
+  "gpt-image-2.6-sunburst-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
+  "gpt-image-2.6-flare-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
+  // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082); their bodies are checked in `kling-v4.0-flash.test.ts`
+  // and `magi-2.test.ts`.
+  "kling-v4.0-flash-text-to-video": ["aspect_ratio", "duration"],
+  "kling-v4.0-flash-image-to-video": ["aspect_ratio", "duration", "image"],
+  "kling-v4.0-flash-reference-to-video": ["aspect_ratio", "duration", "keep_original_sound", "images", "videos"],
+  "magi-2-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
+  "magi-2-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
+  "magi-2-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
+  // Seed Audio 1.5, added after the freeze (inner#2082); its bodies are checked in `seed-audio-1.5.test.ts`.
+  "seed-audio-1.5": ["duration", "speed"],
+  "seed-audio-1.5-video-to-audio": ["video", "audios"],
+  "seed-audio-1.5-video-dubbing": ["video", "language", "glossaries"],
   // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
   "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
@@ -57,11 +88,11 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Values of ours WaveSpeed cannot serve, by model and param: those it refuses with a 400, and
- * a true for a switch it has no field for (probed 2026-11-01; inner#1872, inner#1873). Its
- * bindings keep them out (`supported`, or `drops: [false]`), so a run holding one is never sent to WaveSpeed.
+ * Values of ours that only fal served (WaveSpeed refuses them with a 400, or has no field for a switch turned on, probed
+ * 2026-11-01; inner#1872, inner#1873). They left the catalog with fal (inner#2312), so the frozen cases holding one no
+ * longer run.
  */
-export const REFUSED: Readonly<Record<string, Readonly<Record<string, readonly unknown[]>>>> = {
+export const LEFT_CATALOG: Readonly<Record<string, Readonly<Record<string, readonly unknown[]>>>> = {
   "nano-banana-2-relight": { output_format: ["webp"] },
   "nano-banana-2-quick-edit": { output_format: ["webp"] },
   "muse-image-edit": { aspect_ratio: ["9:21"] },
@@ -70,16 +101,6 @@ export const REFUSED: Readonly<Record<string, Readonly<Record<string, readonly u
 
 /** A run as the predicates below read it: our params and the known clip lengths. */
 type Run = { params: Readonly<Record<string, unknown>>; prompt?: string; durations?: Readonly<Record<string, readonly number[]>> };
-
-/**
- * Whether a run's shots add up to other than its duration.
- * @param run - The run.
- * @returns True when they do.
- */
-const shotsOffTotal = (run: Run): boolean => {
-  const shots = run.params.multi_prompt;
-  return Array.isArray(shots) && shots.reduce((sum: number, shot: { duration: number }) => sum + shot.duration, 0) !== run.params.duration;
-};
 
 /**
  * Whether a Tripo run holds an input pair Tripo refuses with error 1004: texture quality fast on a texture version
@@ -100,8 +121,6 @@ const TEN_PERCENT_OFF = 0.9;
 export const REPRICED: Readonly<Record<string, (run: Run) => number>> = {
   // https://wavespeed.ai/models/x-ai/grok-imagine-image-v2.0/text-to-image: medium quality, "1k ... $0.06", "2k ... $0.08".
   "grok-imagine-image-v2.0-text-to-image": (r) => (r.params.resolution === "1k" ? 0.06 : 0.08),
-  // https://wavespeed.ai/models/recraft-ai/recraft-v4.1-pro/text-to-vector: "Each generated vector image costs $0.36".
-  "recraft-v4.1-pro-text-to-vector": () => 0.36,
   // https://wavespeed.ai/models/mirelo-ai/sfx-1.6/text-to-audio: "$0.02 per generated second per sample".
   "sfx-1.6-text-to-audio": (r) => 0.02 * Number(r.params.duration) * Number(r.params.num_samples),
   // https://wavespeed.ai/models/google/nano-banana-2/edit: 0.5k $0.045, 1k $0.07, 2k $0.105, 4k $0.14, at 10% off.
@@ -135,9 +154,6 @@ export const OUTSIDE_VENDOR: Readonly<Record<string, (run: Run) => boolean>> = {
   // Mureka's upload: reference "[30,30] seconds", melody "[5,60] seconds"; melody_id "does not support combination with other control options".
   "mureka-v9.5-generate-song": (r) => (r.durations?.song ?? []).some((s) => s < 30) || (r.durations?.melody ?? []).some((s) => s < 5)
     || (isPresent(r.params.melody) && (isPresent(r.params.song) || isPresent(r.params.vocal) || (r.prompt ?? "") !== "")),
-  // Kling: "sum of all shot durations must equal the total video duration".
-  "kling-v3.0-4k-text-to-video": shotsOffTotal,
-  "kling-video-o3-4k-image-to-video": shotsOffTotal,
   // MiniMax: "Audio duration: at least 10 seconds, no longer than 5 minutes".
   "minimax-voice-clone": (r) => (r.durations?.audio ?? []).some((s) => s < 10 || s > 300),
   // Tripo: "Any other texture version returns `1004`"; generate_parts with "`texture=true` or `pbr=true` ... is rejected with error code `1004`".
@@ -147,13 +163,13 @@ export const OUTSIDE_VENDOR: Readonly<Record<string, (run: Run) => boolean>> = {
 };
 
 /**
- * Whether a run holds a value WaveSpeed cannot serve for this model.
+ * Whether a run holds a value that left the catalog with fal.
  * @param model - The model.
  * @param input - The run's params.
- * @returns True when WaveSpeed refuses the run.
+ * @returns True when it does.
  */
-export function holdsRefused(model: string, input: Run): boolean {
-  return Object.entries(REFUSED[model] ?? {}).some(([param, values]) => values.includes(input.params[param]));
+export function holdsLeftValue(model: string, input: Run): boolean {
+  return Object.entries(LEFT_CATALOG[model] ?? {}).some(([param, values]) => values.includes(input.params[param]));
 }
 
 /**

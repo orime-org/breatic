@@ -11,6 +11,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Voice } from '@breatic/shared';
 
 import { voicesApi } from '@web/data/api/voices';
+import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
 
 /**
  * Where a model's first listed voice is cached.
@@ -40,4 +41,30 @@ export function firstVoiceQuery(
       return first;
     },
   };
+}
+
+/**
+ * Build something that reads each model's first voice, fetching the lists the cache does not hold yet and building
+ * again: what a node hands the agent and what Run sends both name the voice its panel would. A list that cannot be
+ * read leaves that voice out, as it does in the panel.
+ * @param queryClient - Holds each model's first voice.
+ * @param build - Builds the result from a reader of first voices.
+ * @returns What `build` returns once every first voice it asked for was tried.
+ */
+export async function withFirstVoices<T>(queryClient: QueryClient, build: (firstVoiceOf: FirstVoiceOf) => T): Promise<T> {
+  const unknown = new Set<string>();
+  /**
+   * A model's first voice as the cache holds it now.
+   * @param model - The model.
+   * @returns The voice, null for an empty list, undefined when not cached yet.
+   */
+  const firstVoiceOf: FirstVoiceOf = (model) => {
+    const first = queryClient.getQueryData<Voice | null>(firstVoiceKey(model));
+    if (first === undefined) unknown.add(model);
+    return first;
+  };
+  const built = build(firstVoiceOf);
+  if (unknown.size === 0) return built;
+  await Promise.allSettled([...unknown].map((model) => queryClient.fetchQuery(firstVoiceQuery(queryClient, model))));
+  return build(firstVoiceOf);
 }

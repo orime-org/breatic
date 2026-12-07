@@ -1,0 +1,11 @@
+{
+  "source": "https://openrouter.ai/api/v1/models/bytedance-seed/seed-audio-1-5/endpoints",
+  "price": {
+    "provider_slug": "seed",
+    "pricing": {
+      "prompt": "0",
+      "completion": "0.0025",
+      "discount": 0
+    }
+  }
+}

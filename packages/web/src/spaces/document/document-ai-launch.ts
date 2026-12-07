@@ -163,8 +163,21 @@ interface ContextBlock {
  */
 function clipAround(text: string, budget: number, centre: number): string {
   if (text.length <= budget) return text;
-  const start = Math.min(Math.max(0, Math.round(centre - budget / 2)), text.length - budget);
-  return text.slice(start, start + budget);
+  let start = Math.min(Math.max(0, Math.round(centre - budget / 2)), text.length - budget);
+  let end = start + budget;
+  // Neither edge splits a character in two: the request refuses half of one.
+  if (isLowSurrogate(text.charCodeAt(start))) start += 1;
+  if (isLowSurrogate(text.charCodeAt(end))) end -= 1;
+  return text.slice(start, end);
+}
+
+/**
+ * Whether a UTF-16 code unit is the second half of a character.
+ * @param unit - The code unit.
+ * @returns True for a low surrogate.
+ */
+function isLowSurrogate(unit: number): boolean {
+  return unit >= 0xdc00 && unit <= 0xdfff;
 }
 
 /**

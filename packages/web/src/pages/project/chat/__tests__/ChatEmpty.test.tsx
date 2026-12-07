@@ -123,3 +123,62 @@ describe('the quick actions while the panel is on its way elsewhere', () => {
     expect(picked).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the empty page of each role (inner#2323)', () => {
+  beforeEach(() => {
+    useCurrentUserStore.getState().clear();
+  });
+
+  it('shows the general line and suggestions for a General Agent, as for one with no role', () => {
+    render(<ChatEmpty template='general' />);
+    expect(screen.getByTestId('chat-empty')).toHaveTextContent('I can find material');
+    expect(screen.getAllByTestId(/^chat-empty-qa-/)).toHaveLength(5);
+  });
+
+  it.each([
+    [
+      'screenwriter',
+      'I write the story: structure, characters, dialogue and script format',
+      ['Turn this idea into a three-minute short film script', 'Help me sort out this story\'s structure', 'Write a character biography for the lead', 'Make character cards for everyone in the script'],
+    ],
+    [
+      'director',
+      'I hold the whole together: style, pacing, performance and what each shot is for',
+      ['Set the overall style and pacing for this piece', 'Break the script into scenes and say what each is for', 'How should the actor play this scene', 'Turn the script into shot cards'],
+    ],
+    [
+      'art_director',
+      'I set the look: style, palette, places, wardrobe and props',
+      ['Give me a few visual directions for this story', 'Make a style sheet: palette, light, materials', 'Make scene cards for the main places', 'Make prop cards for the props in the script'],
+    ],
+    [
+      'storyboard_artist',
+      'I break it into shots: shot list, sizes, angles, movement and timing',
+      ['Break this script into a shot list', 'Turn the shot list into shot cards', 'Draw the storyboard for scene 1', 'Check whether these shots cut together'],
+    ],
+    [
+      'character',
+      'I play a character in your story: how I read the part, my look, my shots and my card',
+      ['Tell me how you read this character', 'Which Space describes your look', 'Make your character card', 'How will you play scene 1'],
+    ],
+  ] as const)('shows the %s line and its own four suggestions, in order', (role, line, suggestions) => {
+    render(<ChatEmpty template={role} />);
+    expect(screen.getByTestId('chat-empty')).toHaveTextContent(line);
+    expect(screen.getByTestId('chat-empty')).not.toHaveTextContent('I can find material');
+    expect(screen.getAllByTestId(/^chat-empty-qa-/).map((b) => b.textContent)).toEqual([...suggestions]);
+  });
+
+  it('hands a role\'s suggestion to the composer like any other', async () => {
+    const picked = vi.fn();
+    render(<ChatEmpty template='character' onQuickAction={picked} />);
+
+    await userEvent.click(screen.getByText('Make your character card'));
+
+    expect(picked).toHaveBeenCalledWith('Make your character card');
+  });
+
+  it('keeps the greeting whatever the role', () => {
+    render(<ChatEmpty template='director' />);
+    expect(screen.getByTestId('chat-empty')).toHaveTextContent('Hi!');
+  });
+});

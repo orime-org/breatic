@@ -39,13 +39,12 @@ import { buildBody } from "@provider/media/body.js";
 
 /**
  * How the upstream says a cloned id it once gave is gone, by clone kind (the
- * error text probed 2026-09-28 for voice, 2026-09-29 for element). Mureka
+ * error text probed 2026-09-28 for voice). Mureka
  * answers an unknown vocal with the words it uses for any refused input, so
  * vocal has no rule.
  */
 const GONE: Readonly<Partial<Record<string, (message: string, id: string) => boolean>>> = {
   voice: minimaxVoiceGone,
-  element: (message, id) => /Element id not found: (\S+)/.exec(message)?.[1] === id,
 };
 
 /** A submit answer, as far as it is read. */
@@ -192,7 +191,7 @@ function upload(purpose: string): StepCodec {
   };
 }
 
-/** WaveSpeed's extra steps: Mureka uploads and vocal clones, MiniMax voice clones and speech, Kling elements, the Tripo rig. */
+/** WaveSpeed's extra steps: Mureka uploads and vocal clones, MiniMax voice clones and speech, the Tripo rig. */
 const STEPS: MediaAdapter["steps"] = {
   upload_reference: upload("reference"),
   upload_melody: upload("melody"),
@@ -212,13 +211,6 @@ const STEPS: MediaAdapter["steps"] = {
     // The generated model goes to the rig by its address, asking for VRM bone names (inner#1692).
     body: (context) => ({ model: context.generated(), rig_type: "auto", spec: "vrm", out_format: "glb" }),
     output: (outputs) => ({ urls: [outputUrls(outputs)[0]!] }),
-  },
-  element: {
-    body: (context) => {
-      const image = context.source();
-      return { name: `Element ${(context.itemIndex ?? 0) + 1}`, description: context.description ?? "", image, element_refer_list: [image] };
-    },
-    output: (outputs, context) => ({ index: context.itemIndex ?? 0, elementId: outputField(outputs, "element_id") }),
   },
 };
 

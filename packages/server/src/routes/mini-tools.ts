@@ -12,8 +12,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
-import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
+import { tasksQueue } from "@breatic/domain";
+import { admitGeneration } from "@breatic/domain";
 import { ConflictError, currentConsent, defaultJobOpts, logger, validate } from "@breatic/core";
 import { Hono } from "hono";
 import { acceptMiniToolExecution, quoteMiniToolExecution } from "@breatic/domain";
@@ -100,7 +100,7 @@ miniTools.post(
     projectId: body.project_id,
     userId: user.id,
     accessVersion: c.get("accountIdentity").accessVersion,
-    credits: () => creditsToHold(run.keys, body.project_id, user.id, () => Promise.resolve(run.credits)),
+    credits: () => creditsToHold(run.keys, () => Promise.resolve(run.credits)),
     create: () => admitGeneration(
       user.id, body.project_id, body.space_id, taskType, "append", run.params, run.model, "mini_tool", taskId,
       run.keys === undefined ? undefined : taskKeyRows(run.keys),

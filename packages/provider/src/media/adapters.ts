@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { MediaAdapter } from "@provider/media/adapter.js";
-import { falAdapter } from "@provider/media/fal/adapter.js";
 import { openRouterAdapter } from "@provider/media/openrouter/adapter.js";
-import { sandbaseAdapter } from "@provider/media/sandbase/adapter.js";
 import { wavespeedAdapter } from "@provider/media/wavespeed/adapter.js";
 
 /** Every media upstream kind provider speaks to, by the kind the configuration names. */
-const ADAPTERS: Readonly<Record<string, MediaAdapter>> = { wavespeed: wavespeedAdapter, fal: falAdapter, sandbase: sandbaseAdapter, openrouter: openRouterAdapter };
+const ADAPTERS: Readonly<Record<string, MediaAdapter>> = { wavespeed: wavespeedAdapter, openrouter: openRouterAdapter };
 
 /**
  * The adapter for upstreams of a kind, if provider has one.

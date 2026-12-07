@@ -16,10 +16,12 @@
  */
 
 import type { getStreamRedis } from "@breatic/core";
-import type { NodeTaskCountsEvent, NodeTaskResult } from "@breatic/shared";
+import type { NodeResultCell, NodeTaskCountsEvent, NodeTaskResult } from "@breatic/shared";
 import * as repo from "@domain/node-task/node-task.repo.js";
 import * as service from "@domain/node-task/node-task.service.js";
 import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
+import { releaseAfterEnd } from "@domain/task/run-step.service.js";
+import type { LogLine } from "@domain/log-line.js";
 
 /**
  * Move one node's row to a terminal state and publish that node's counts.
@@ -37,7 +39,10 @@ import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
  * @param opts.errorMessage - What the list shows for a failure.
  * @param opts.result - The content fields, on the transition into `done`.
  * @param opts.resultOrigin - Immutable planned media identity, preserved on a landed replay.
- * @returns The original node verdict after publication, or null when this run opened no row.
+ * @param opts.results - Every result of a run that asked for several (inner#2037), in cell order; `result` is the first
+ *   that succeeded.
+ * @returns The original node verdict after publication, and what releasing the steps waiting on this run could not do,
+ *   for the caller to log; null when this run opened no row.
  * @throws {Error} When persistence, recounting or stream publication fails.
  */
 export async function settleTaskForNode(
@@ -51,8 +56,9 @@ export async function settleTaskForNode(
     errorMessage?: string;
     result?: NodeTaskResult;
     resultOrigin?: NodeTaskCountsEvent["resultOrigin"];
+    results?: NodeResultCell[];
   },
-): Promise<{ landed: boolean } | null> {
+): Promise<{ landed: boolean; releaseFailures: LogLine[] } | null> {
   const row = await repo.findByTaskAndNode(opts.taskId, opts.nodeId);
   if (row === null) return null;
 
@@ -77,6 +83,10 @@ export async function settleTaskForNode(
     // finished it, and choosing between the two is not ours to do.
     settled.landed ? opts.result : undefined,
     origin[0],
+    settled.landed && opts.result !== undefined ? opts.results : undefined,
   );
-  return { landed: settled.landed };
+  // The worker's fast path for a proposal card's run (inner#2193): the steps waiting on this task are released once
+  // every step they wait on has ended. A release that fails, and every end the worker does not settle here, is left to
+  // the run-step sweep, so it never fails the settle.
+  return { landed: settled.landed, releaseFailures: await releaseAfterEnd(opts.taskId) };
 }

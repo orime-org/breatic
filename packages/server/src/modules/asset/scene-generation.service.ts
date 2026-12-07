@@ -4,9 +4,9 @@
 /**
  * Submitting a 3D generation from a 3D Space (inner#1691 design 4.2).
  *
- * Steps 1 to 5 are the Canvas generation's (`holdRun`): editor
- * access, this submission's checks ({@link checkSubmission}), and its
- * estimate ({@link estimateOf}) held under the new task's id. Then
+ * Steps 1 to 5 follow `admitSceneGeneration`: editor access, this
+ * submission's checks ({@link checkSubmission}), and its estimate
+ * ({@link estimateOf}) held under the new task's id. Then
  * the task, its Space-level row and the job, in that order, following
  * `startRowedRun`: a failure before the row exists releases the hold and is
  * the answer; a failure once the row exists settles the row `failed` with the
@@ -34,11 +34,11 @@ import {
 } from "@breatic/shared";
 import { assertStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 import { assertServable, assertTakesInput } from "@server/modules/task/model-servable.js";
-import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
+import { admitGeneration } from "@breatic/domain";
 import { accountKeys, creditsToHold, runRoute, taskKeyRows, type RunKeys } from "@server/modules/task/run-keys.js";
-import { recordJobId, settleUnqueuedRun } from "@server/modules/task/generation-task.js";
+import { logLines } from "@server/utils/log-lines.js";
 import { publishSpaceTasksQuietly } from "@server/modules/task/publish-counts.js";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
+import { failureLines, recordJobId, settleUnqueuedRun, tasksQueue } from "@breatic/domain";
 
 /**
  * A value as a refusal names it.
@@ -156,8 +156,8 @@ export interface CheckedSubmission {
  * to an image of the project.
  * @param projectId - The project.
  * @param submission - What is asked for.
- * @param keysFor - Settles the keys of whoever pays for the Studio (inner#1953) for the model and params the checked
- *   run resolved, called only once the model is known to take the submission; our keys when absent.
+ * @param keysFor - Settles the keys of whoever pays for the Studio (inner#1953) for the model the checked run
+ *   resolved, called only once the model is known to take the submission; our keys when absent.
  * @returns The resolved run and its views.
  * @throws {ValidationError} 422 naming the rule broken, or the view slot that does not resolve.
  * @throws {AppError} 503 when no upstream here can serve the model, naming the variables it needs.
@@ -165,7 +165,7 @@ export interface CheckedSubmission {
 export async function checkSubmission(
   projectId: string,
   submission: SceneGenerationBody,
-  keysFor?: (model: string, params: Readonly<Record<string, unknown>>) => Promise<RunKeys>,
+  keysFor?: (model: string) => Promise<RunKeys>,
 ): Promise<CheckedSubmission> {
   const views = submission.image_asset_ids ?? [];
   const plan = planSceneGeneration({
@@ -176,7 +176,7 @@ export async function checkSubmission(
     imageCount: views.length,
   });
   if (!plan.ok) throw new ValidationError(problemMessage(plan.problem));
-  const keys = keysFor === undefined ? undefined : await keysFor(plan.entry.name, plan.params);
+  const keys = keysFor === undefined ? undefined : await keysFor(plan.entry.name);
   const route = keys === undefined ? undefined : runRoute(keys, undefined);
   const onAccount = keys === undefined ? undefined : accountKeys(keys.media);
   // A model no upstream here can serve is refused before anything is held or queued.
@@ -188,14 +188,12 @@ export async function checkSubmission(
 /**
  * What a checked submission is held for: the estimate of the settings it sends; nothing when the payer's own key pays.
  * @param checked - The checked submission.
- * @param projectId - The project; its Studio pays.
- * @param userId - Who submits it.
  * @returns The credits, or null to hold nothing.
  * @throws {Error} When the model's pricing formula does not produce a finite price.
  */
-export async function estimateOf(checked: CheckedSubmission, projectId: string, userId: string): Promise<number | null> {
+export async function estimateOf(checked: CheckedSubmission): Promise<number | null> {
   const { plan, keys } = checked;
-  return creditsToHold(keys, projectId, userId, () => estimateTaskCredits(plan.entry.name, { params: plan.params, prompt: plan.prompt ?? undefined }));
+  return creditsToHold(keys, () => estimateTaskCredits(plan.entry.name, { params: plan.params, prompt: plan.prompt ?? undefined }));
 }
 
 /**
@@ -265,15 +263,10 @@ export async function startSceneGeneration(
     queued = { rowId, jobId: job.id };
   } catch (err) {
     const opened = rowId;
-    await settleUnqueuedRun(
-      taskId,
-      projectId,
-      "internal",
-      async () => {
-        if (opened !== undefined) await sceneTaskService.settleById(opened, { outcome: "failed", errorMessage: "internal" });
-      },
-      "scene_generation",
-    );
+    const unsettled = await settleUnqueuedRun(taskId, "internal", async () => {
+      if (opened !== undefined) await sceneTaskService.settleById(opened, { outcome: "failed", errorMessage: "internal" });
+    });
+    logLines(failureLines("scene_generation_run_settle_failed", unsettled), { taskId, projectId });
     logger.error({ err, taskId, projectId, spaceId, model: plan.entry.name }, "scene_generation_run_failed");
     // An open row is the answer: it holds the cause and the list shows it.
     if (opened === undefined) throw err;
@@ -281,7 +274,7 @@ export async function startSceneGeneration(
     return { task_id: taskId, row_id: opened, status: "failed" };
   }
 
-  await recordJobId(taskId, queued.jobId, projectId, "scene_generation");
+  logLines(await recordJobId(taskId, queued.jobId, "scene_generation_job_id_not_recorded"), { taskId, jobId: queued.jobId, projectId });
   await publishSpaceTasksQuietly(projectId, spaceId);
   return { task_id: taskId, row_id: queued.rowId, status: "pending" };
 }

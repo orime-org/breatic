@@ -12,7 +12,7 @@ export default defineConfig({
     // Global setup paths are resolved before Vite aliases. Reuse the shared
     // implementation by its actual path without adding a circular package edge.
     globalSetup: [resolve(__dirname, "../integration-tests/src/test-utils/containers.ts")],
-    setupFiles: [resolve(__dirname, "../integration-tests/src/test-utils/env.ts")],
+    setupFiles: ["../../scripts/vitest-fast-check.mjs", resolve(__dirname, "../integration-tests/src/test-utils/env.ts")],
     // One file at a time; with `isolate` at its default, vitest 4 gives each file its own fork.
     pool: "forks",
     fileParallelism: false,

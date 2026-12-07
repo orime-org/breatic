@@ -37,6 +37,8 @@ import type {
   CanvasNodeFields,
   NodeTaskCounts,
   NodeType,
+  NodeResultCell,
+  OutputCount,
 } from '@breatic/shared';
 import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
 import { withCurrentModelNames } from '@breatic/shared';
@@ -197,7 +199,17 @@ interface ContentNodeViewBase extends NodeViewCommon {
 // `useTextBody`.
 export type TextNodeView = ContentNodeViewBase;
 
-export interface ImageNodeView extends ContentNodeViewBase {
+/** What a picture, video or sound node keeps of its runs that asked for several results (inner#2037). */
+export interface RunResultsView {
+  /** How many results the panel's next run asks for. */
+  outputCount?: OutputCount;
+  /** Every result of the last such run, in cell order. */
+  results?: NodeResultCell[];
+  /** The cell the node shows. */
+  selectedResult?: number;
+}
+
+export interface ImageNodeView extends ContentNodeViewBase, RunResultsView {
   /** Image asset URL. */
   content?: string;
   /**
@@ -210,14 +222,14 @@ export interface ImageNodeView extends ContentNodeViewBase {
   height?: number;
 }
 
-export interface AudioNodeView extends ContentNodeViewBase {
+export interface AudioNodeView extends ContentNodeViewBase, RunResultsView {
   /** Audio asset URL. */
   content?: string;
   /** Duration in seconds. */
   duration?: number;
 }
 
-export interface VideoNodeView extends ContentNodeViewBase {
+export interface VideoNodeView extends ContentNodeViewBase, RunResultsView {
   /** Video asset URL. */
   content?: string;
   /** Poster / first-frame thumbnail URL. */
@@ -339,6 +351,43 @@ export function deriveHandling(
 }
 
 /**
+ * A node's stored results when every cell is one the canvas can draw: a done cell with a content address, a failed
+ * cell with its reason (inner#2037). The view, the clipboard and a split all read the field through this one guard.
+ * @param value - The stored `results` field.
+ * @returns The cells, or undefined when the field is not an array of valid cells.
+ */
+export function validResultCells(value: unknown): NodeResultCell[] | undefined {
+  return Array.isArray(value) && value.every(isResultCell) ? value : undefined;
+}
+
+/**
+ * Whether a stored value is a result cell the canvas can draw.
+ * @param cell - One stored cell.
+ * @returns True for a done cell holding a content string or a failed cell holding a reason string.
+ */
+function isResultCell(cell: unknown): cell is NodeResultCell {
+  if (typeof cell !== 'object' || cell === null) return false;
+  const { status, result, reason } = cell as { status?: unknown; result?: unknown; reason?: unknown };
+  if (status === 'failed') return typeof reason === 'string';
+  return status === 'done' && typeof result === 'object' && result !== null && typeof (result as { content?: unknown }).content === 'string';
+}
+
+/**
+ * The run fields a picture, video or sound node carries to its strip and its panel (inner#2037).
+ * @param data - The node's wire data.
+ * @returns The fields it holds.
+ */
+function runResultsOf(data: CanvasNodeFields['data']): RunResultsView {
+  // A stored run the canvas cannot draw cell by cell is no run of results at all, and nothing points into it.
+  const results = validResultCells(data.results);
+  return {
+    ...(data.outputCount !== undefined && { outputCount: data.outputCount }),
+    ...(results !== undefined && { results }),
+    ...(results !== undefined && data.selectedResult !== undefined && { selectedResult: data.selectedResult }),
+  };
+}
+
+/**
  * Projects a wire `CanvasNodeFields` into the narrowed view its
  * component renders. Every known `type` maps to a view; returns `null`
  * only for a dirty / unknown `type` — the caller treats `null` as "skip
@@ -401,11 +450,12 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
           content: data.content,
           width: data.mediaWidth,
           height: data.mediaHeight,
+          ...runResultsOf(data),
           ...contentCommon,
         },
       };
     case 'audio':
-      return { type: 'audio', data: { content: data.content, duration: data.duration, ...contentCommon } };
+      return { type: 'audio', data: { content: data.content, duration: data.duration, ...runResultsOf(data), ...contentCommon } };
     case 'video':
       return {
         type: 'video',
@@ -416,6 +466,7 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
           width: data.mediaWidth,
           height: data.mediaHeight,
           ...(data.sourceAnimation === undefined ? {} : { sourceAnimation: data.sourceAnimation }),
+          ...runResultsOf(data),
           ...contentCommon,
         },
       };

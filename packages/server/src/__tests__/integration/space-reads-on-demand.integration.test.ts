@@ -8,7 +8,7 @@
  * A turn that calls `request_space_content` still stops there and resumes
  * when the page sends what it read, but the page now answers by itself: the
  * server keeps, per user and project, the conversations paused at a read, so
- * a page opened later finds them in `GET /chat/running`. A read answer has no
+ * a page opened later finds them in `GET /chat/agent-status`. A read answer has no
  * "declined" any more, and what one call reads is held to one total. A read
  * document's blocks ride beside the answer and are stored apart from what
  * the model reads, so a document proposal can be checked against the blocks
@@ -265,25 +265,25 @@ function readAnswer(toolCallId: string, spaces: unknown[] = [READ_DOC]): Record<
 }
 
 /**
- * What `GET /chat/running` answers for A in the chat's project.
+ * What `GET /chat/agent-status` answers for A in the chat's project.
  * @param chat - Whose and which project.
  * @returns The answer's data.
  */
-async function running(chat: Chat): Promise<{ conversation_ids: string[]; awaiting_conversation_ids?: string[] }> {
-  const res = await app.request(`/api/v1/chat/running?project_id=${chat.projectId}`, { headers: { Cookie: chat.a.cookie } });
+async function running(chat: Chat): Promise<{ running_ids: string[]; awaiting_read_ids: string[] }> {
+  const res = await app.request(`/api/v1/chat/agent-status?project_id=${chat.projectId}`, { headers: { Cookie: chat.a.cookie } });
   expect(res.status).toBe(200);
-  return ((await res.json()) as { data: { conversation_ids: string[]; awaiting_conversation_ids?: string[] } }).data;
+  return ((await res.json()) as { data: { running_ids: string[]; awaiting_read_ids: string[] } }).data;
 }
 
 describe("the conversations paused at a read", () => {
-  it("are answered by GET /chat/running once the turn stopped at the read, and not as running", async () => {
+  it("are answered by GET /chat/agent-status once the turn stopped at the read, and not as running", async () => {
     const chat = await readRequestedIn("await-1");
     await untilIdle(chat.conversationId);
 
     const answer = await running(chat);
 
-    expect(answer.awaiting_conversation_ids).toEqual([chat.conversationId]);
-    expect(answer.conversation_ids).not.toContain(chat.conversationId);
+    expect(answer.awaiting_read_ids).toEqual([chat.conversationId]);
+    expect(answer.running_ids).not.toContain(chat.conversationId);
   });
 
   it("let go of a conversation once the page's answer resumes its turn", async () => {
@@ -292,7 +292,7 @@ describe("the conversations paused at a read", () => {
     expect(resumed.status).toBe(200);
     await untilIdle(chat.conversationId);
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([]);
   });
 
   it("let go of a conversation once a new message closes the read", async () => {
@@ -301,13 +301,13 @@ describe("the conversations paused at a read", () => {
     expect(next.status).toBe(200);
     await untilIdle(chat.conversationId);
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([]);
   });
 
   it("let go of a conversation once its answer is taken, though the resumed run is refused for credits", async () => {
     const chat = await readRequestedIn("await-credits");
     await untilIdle(chat.conversationId);
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([chat.conversationId]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([chat.conversationId]);
     credits.refuse = true;
     try {
       const resumed = await post(chat, { message: "", shared_spaces: readAnswer("await-credits") });
@@ -317,7 +317,7 @@ describe("the conversations paused at a read", () => {
       credits.refuse = false;
     }
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([]);
   });
 
   it("let go of a conversation deleted while its run settles awaiting a read", async () => {
@@ -328,7 +328,7 @@ describe("the conversations paused at a read", () => {
     const key = `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${chat.a.id}:${chat.projectId}`;
     expect(await getRedis().smembers(key)).toEqual([chat.conversationId]);
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([]);
     expect(await getRedis().smembers(key)).toEqual([]);
   });
 
@@ -344,7 +344,7 @@ describe("the conversations paused at a read", () => {
     const key = `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${chat.a.id}:${chat.projectId}`;
     expect(await getRedis().smembers(key)).toEqual([chat.conversationId]);
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([]);
     expect(await getRedis().smembers(key)).toEqual([]);
   });
 });
@@ -357,13 +357,13 @@ describe("a read paused before the list of paused reads was kept", () => {
    */
   const listKey = (chat: Chat): string => `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${chat.a.id}:${chat.projectId}`;
 
-  it("is listed by GET /chat/running from the call its turn waits on, and kept on the list from then on", async () => {
+  it("is listed by GET /chat/agent-status from the call its turn waits on, and kept on the list from then on", async () => {
     const chat = await readRequestedIn("old-read");
     await untilIdle(chat.conversationId);
     // Paused at the old card: the turn waits on the call, and no list holds it.
     await getRedis().srem(listKey(chat), chat.conversationId);
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([chat.conversationId]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([chat.conversationId]);
     expect(await getRedis().smembers(listKey(chat))).toEqual([chat.conversationId]);
   });
 
@@ -376,7 +376,7 @@ describe("a read paused before the list of paused reads was kept", () => {
     await untilIdle(chat.conversationId);
     expect(awaitingCallIdOf(await getRedis().get(keysOf(chat.conversationId).awaiting))).toBe("old-ask");
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([]);
     expect(await getRedis().smembers(listKey(chat))).toEqual([]);
   });
 
@@ -386,7 +386,7 @@ describe("a read paused before the list of paused reads was kept", () => {
     await getRedis().srem(listKey(chat), chat.conversationId);
     await sql`UPDATE conversations SET deleted_at = now() WHERE id = ${chat.conversationId}`;
 
-    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect((await running(chat)).awaiting_read_ids).toEqual([]);
     expect(await getRedis().smembers(listKey(chat))).toEqual([]);
   });
 });

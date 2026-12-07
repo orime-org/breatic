@@ -7,9 +7,10 @@ import { apiGet } from '@web/data/api/request';
 
 export const modelsApi = {
   /**
-   * Fetch the full AIGC model catalog, grouped by modality. The backend
-   * filters by configured API keys; the frontend caches this at startup and
-   * reads it to render the Generate panel's model picker + param form.
+   * Fetch the full AIGC model catalog, grouped by modality. Every model is
+   * listed whatever keys this deployment has, each with the availability of
+   * its upstreams; the frontend caches this at startup and reads it to render
+   * the Generate panel's model picker + param form.
    *
    * Trust boundary: the catalog is untrusted external input, so the whole
    * response is run through `sanitizeModelCatalog` once here — a

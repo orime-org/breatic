@@ -31,12 +31,10 @@ describe('useGestureRelease', () => {
     vi.useFakeTimers();
   });
 
-  // The whole web suite runs in ONE process (`maxWorkers: 1`), so a fake clock
-  // left standing is the clock every later file gets. React's scheduler then
-  // never advances, nothing flushes, and every render in the run after this
-  // file produces an empty body -- which is what CI showed: 68 files failing
-  // on `Unable to find an element` against `<body><div /></body>`. Locally the
-  // same suite was green, because the file order put this one last.
+  // A fake clock left standing is the clock every later test of the file
+  // gets: React's scheduler then never advances, nothing flushes, and every
+  // render produces an empty body (`Unable to find an element` against
+  // `<body><div /></body>`).
   afterEach(() => {
     vi.useRealTimers();
   });

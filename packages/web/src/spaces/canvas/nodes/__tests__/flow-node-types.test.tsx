@@ -408,8 +408,8 @@ function StoreGrabber(): null {
  * @param zoom - Canvas zoom to put in the xyflow store; its default when absent.
  * @returns Nothing; assert against the screen.
  */
-function renderImage(data: Record<string, unknown>, zoom?: number, selected = false): void {
-  const Image = FLOW_NODE_TYPES.image;
+function renderImage(data: Record<string, unknown>, zoom?: number, selected = false, type: 'image' | 'audio' = 'image'): void {
+  const Image = FLOW_NODE_TYPES[type];
   render(
     // The app hangs one tooltip provider at its root; the counts column
     // reaches for it to hang each count's tip.
@@ -419,7 +419,7 @@ function renderImage(data: Record<string, unknown>, zoom?: number, selected = fa
         <CanvasActionsContext.Provider value={{ renameNode: vi.fn(), deleteEdge: () => undefined,
           deleteNode: () => undefined, activateNodeUpload: () => undefined, commitGroupResize: () => undefined,
           reportGroupResize: () => undefined, beginGroupResize: () => undefined, }}>
-          <Image {...({ id: 'n1', type: 'image', data, selected } as unknown as NodeProps)} />
+          <Image {...({ id: 'n1', type, data, selected } as unknown as NodeProps)} />
         </CanvasActionsContext.Provider>
       </ReactFlowProvider>
     </TooltipProvider>,
@@ -444,6 +444,41 @@ const ONE_OF_EACH = {
 // board zoomed out is exactly when that matters, so the canvas taking the
 // cells below the size a target may be governs the three finished states and
 // leaves the running one alone (user 2026-09-13).
+/** Two results of a run that asked for several, the first on the node. */
+const TWO_RESULTS = {
+  handling: false,
+  name: 'N',
+  content: 'https://cdn.invalid/a.png',
+  results: [
+    { status: 'done', result: { content: 'https://cdn.invalid/a.png', coverUrl: null, width: 8, height: 8, duration: null, mimeType: 'image/png', size: 1 } },
+    { status: 'done', result: { content: 'https://cdn.invalid/b.png', coverUrl: null, width: 8, height: 8, duration: null, mimeType: 'image/png', size: 1 } },
+  ],
+  selectedResult: 0,
+};
+
+// The result row's squares are click targets like the finished counts, so the
+// same rule takes them away once the canvas makes them too small to hit.
+describe('the result row as the canvas zooms out', () => {
+  afterEach(() => {
+    storeApi = null;
+  });
+
+  it('draws the row while a cell still measures the target minimum', () => {
+    renderImage(TWO_RESULTS, CELL_AT_MIN_TARGET);
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+  });
+
+  it('draws no row once a cell is under the target minimum', () => {
+    renderImage(TWO_RESULTS, CELL_AT_MIN_TARGET - 0.001);
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
+  });
+
+  it('hangs the row under a sound node too, for music and sound effects', () => {
+    renderImage({ ...TWO_RESULTS, content: 'https://cdn.invalid/a.mp3' }, CELL_AT_MIN_TARGET, false, 'audio');
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+  });
+});
+
 describe('which counts survive the canvas zooming out', () => {
   afterEach(() => {
     storeApi = null;

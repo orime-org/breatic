@@ -51,6 +51,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'qwen',
       'recraft',
       'rife',
+      'sandai',
       'seedream',
       'sonilo',
       'sourceful',

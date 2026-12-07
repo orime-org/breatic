@@ -1030,6 +1030,7 @@ function ProjectWorkspace({
               credits={credits}
               onRename={(next) => renameMutation.mutate(next)}
               members={members}
+              studioSlug={project.studioSlug}
               currentUserId={userId}
               onlineUserIds={onlineUserIds}
               followTargets={followTargets}

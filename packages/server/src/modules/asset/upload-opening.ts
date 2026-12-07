@@ -121,10 +121,11 @@ export async function openUpload(
     if (recordUserAction) {
       await accountActivityRepo.recordActivity({ userId: grant.actingUserId, projectId: projectId ?? null, kind: "project_action" }, tx);
     }
-    // A cover or an avatar: the target waits for this upload, and a cover's
-    // edit is recorded here because its registration later records none.
+    // A cover or an avatar (a studio's or an Agent's): the target waits for
+    // this upload, and a cover's edit is recorded here because its
+    // registration later records none.
     const { landing } = grant.context;
-    if (landing?.kind === "project_cover" || landing?.kind === "studio_avatar") {
+    if (landing != null) {
       await uploadLandingService.markPendingPicture(landing, key, tx);
       if (landing.kind === "project_cover") {
         await accountActivityRepo.recordActivity({ userId: landing.userId, projectId: landing.projectId, kind: "project_edit" }, tx);

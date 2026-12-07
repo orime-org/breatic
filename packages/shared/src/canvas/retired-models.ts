@@ -12,6 +12,12 @@
 /** A retired model name to the name of its replacement; never a chain. */
 export const RETIRED_MODELS: Readonly<Record<string, string>> = {
   "gemini-3.1-flash-text-to-speech": "gemini-3.8-flash-text-to-speech",
+  "gpt-image-2.5-sunburst-text-to-image": "gpt-image-2.6-sunburst-text-to-image",
+  "gpt-image-2.5-sunburst-edit": "gpt-image-2.6-sunburst-edit",
+  "kling-v3.0-4k-text-to-video": "kling-v4.0-text-to-video",
+  "kling-video-o3-4k-image-to-video": "kling-v4.0-image-to-video",
+  "kling-v3-pro-motion": "seedance-2.5-flash-motion-control",
+  "recraft-v4.1-pro-text-to-vector": "gpt-image-2.6-sunburst-text-to-image",
 };
 
 /** The fields of a canvas node's data that name a model. */

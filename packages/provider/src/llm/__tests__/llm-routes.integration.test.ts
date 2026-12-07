@@ -286,6 +286,27 @@ describe("the system prompt in parts", () => {
   });
 });
 
+describe("an Agent's role in the system prompt", () => {
+  const PARTS = { base: "persona", project: "project memory", role: "the Agent's role", conversation: "this conversation's memory", projectInstructions: "the Project's instructions" };
+  const ONE_HOUR = { type: "ephemeral", ttl: "1h" };
+
+  it("sends the role after the project's memory and before the conversation's when the prompt goes in parts", async () => {
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, PARTS)).body.system).toEqual([
+      { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
+      { type: "text", text: PARTS.project, cache_control: ONE_HOUR },
+      { type: "text", text: PARTS.role },
+      { type: "text", text: PARTS.conversation },
+      { type: "text", text: PARTS.projectInstructions },
+    ]);
+  });
+
+  it("sends the role in the same place when the prompt goes whole", async () => {
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", OFF, PARTS)).body.system).toEqual([
+      { type: "text", text: [PARTS.base, PARTS.project, PARTS.role, PARTS.conversation, PARTS.projectInstructions].join("\n\n") },
+    ]);
+  });
+});
+
 describe("the temperature a call asks for", () => {
   const AT_ZERO: CallWants = { thinking: false, cache: false, temperature: 0 };
 

@@ -5,7 +5,7 @@ import { noUpstreamLiteral } from "../no-upstream-literal";
 
 const ruleTester = new RuleTester();
 
-const options = [{ hosts: ["openrouter.ai", "fal.run", "api.wavespeed.ai"], names: ["openrouter", "wavespeed", "OPENROUTER_API_KEY"] }] as const;
+const options = [{ hosts: ["openrouter.ai", "reseller.ai", "api.wavespeed.ai"], names: ["openrouter", "wavespeed", "OPENROUTER_API_KEY"] }] as const;
 
 /**
  * A case reporting one upstream name.
@@ -55,9 +55,9 @@ ruleTester.run("no-upstream-literal", noUpstreamLiteral, {
       errors: [{ messageId: "upstreamHost", data: { host: "openrouter.ai" } }],
     },
     {
-      code: "const url = `https://queue.fal.run/${model}`;",
+      code: "const url = `https://api.reseller.ai/v1/run/${model}`;",
       options,
-      errors: [{ messageId: "upstreamHost", data: { host: "fal.run" } }],
+      errors: [{ messageId: "upstreamHost", data: { host: "reseller.ai" } }],
     },
   ],
 });

@@ -38,7 +38,8 @@ import postgres from "postgres";
 import fc from "fast-check";
 import { initCore } from "@breatic/core";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo } from "@breatic/domain";
+import { softDeleteConversation } from "@server/modules/conversation/conversation-delete.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 
 try {
@@ -100,8 +101,14 @@ async function seedProject(): Promise<{ userId: string; projectId: string }> {
  * @returns The created conversation.
  */
 async function seedConversation(userId: string, projectId: string) {
-  const conv = await conversationRepo.createConversation(userId, "deepseek/deepseek-v4.1-flash-1017");
-  await conversationRepo.setProjectId(conv.id, projectId);
+  const conv = await conversationRepo.createConversation({
+    userId: userId,
+    projectId: projectId,
+    agentModel: "deepseek/deepseek-v4.1-flash-1017",
+    sortOrder: 0,
+    avatarColor: "red",
+    role: { template: "general", prompt: "" },
+  });
   return { ...conv, projectId };
 }
 
@@ -214,7 +221,7 @@ describe("messages", () => {
     const conv = await seedConversation(userId, projectId);
     await messageRepo.addMessage(conv.id, { role: "user", parts: [{ type: "text", text: "one" }] });
 
-    await conversationRepo.softDeleteConversation(conv.id);
+    await softDeleteConversation(conv.id);
 
     expect((await messageRepo.getMessages(conv.id)).messages).toEqual([]);
 
@@ -246,7 +253,7 @@ describe("deleting a conversation while it is still being written to", () => {
 
       await Promise.allSettled([
         messageRepo.addMessage(conv.id, { role: "assistant", parts: [{ type: "text", text: "still writing" }], turnIndex: asked }),
-        conversationRepo.softDeleteConversation(conv.id),
+        softDeleteConversation(conv.id),
       ]);
 
       const stranded = await sql<{ n: string }[]>`
@@ -336,7 +343,7 @@ describe("a message survives the round trip through parts", () => {
         // The row's own id comes back, which is what a client keys on.
         expect(stored!.id).toMatch(/^[0-9a-f-]{36}$/);
 
-        await conversationRepo.softDeleteConversation(conv.id);
+        await softDeleteConversation(conv.id);
       }),
       { numRuns: 25 },
     );

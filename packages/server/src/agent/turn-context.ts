@@ -12,7 +12,7 @@
  */
 
 import { agentInstructionsService, conversationService, memoryService } from "@server/modules";
-import type { MemoryContext } from "@breatic/shared";
+import type { AgentRole, MemoryContext } from "@breatic/shared";
 import type { ReplayRow } from "@server/agent/history-replay.js";
 
 /** Everything a turn reads before its first token. */
@@ -23,6 +23,10 @@ export interface TurnContext {
   history: ReplayRow[];
   /** The Project's instructions as stored, read with the memory (#1400). */
   projectInstructions: string | undefined;
+  /** The role this conversation's Agent works in (inner#2250); none when the conversation is gone. */
+  role: AgentRole | undefined;
+  /** The Agent's name in the user's Agent column (inner#2322): null when it has none, undefined when the conversation is gone. */
+  agentName: string | null | undefined;
   /**
    * How far the conversation is already folded into memory.
    *
@@ -39,7 +43,8 @@ export interface TurnContext {
  * @param conversationId - The conversation, already checked as this user's.
  * @param projectId - The project it belongs to.
  * @param runningTurn - The turn being run, left out of the history it builds
- * @returns The memory, the history, the watermark the turn runs against and the Project's instructions.
+ * @returns The memory, the history, the watermark the turn runs against, the
+ *   Project's instructions, and the Agent's role and name.
  */
 export async function buildTurnContext(
   userId: string,
@@ -77,6 +82,8 @@ export async function buildTurnContext(
     memoryContext,
     history,
     projectInstructions,
+    role: conversation?.role,
+    agentName: conversation?.title,
     watermark: conversation?.lastConsolidatedTurn ?? 0,
   };
 }

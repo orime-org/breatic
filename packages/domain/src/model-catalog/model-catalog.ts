@@ -44,8 +44,8 @@ import type {
   RemoteParamSource,
   SourceGroup,
 } from "@breatic/shared";
-import { checkParamCombination, extractPromptText, fitsSomeMode, promptTaken, resolveParams } from "@breatic/shared";
-import { creditEstimateOf, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
+import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, promptTaken, resolveParams } from "@breatic/shared";
+import { creditEstimateOf, estimateForResults, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
 import type { KeySet, RejectedInput, Route } from "@breatic/provider";
 import { provider } from "@domain/provider/instance.js";
 
@@ -70,7 +70,7 @@ export interface FullParamSpec {
   description?: string;
   values?: unknown[];
   /** The fields of one entry of a list param (`type: items`). */
-  fields?: Record<string, { type?: string; values?: unknown[]; max_chars?: number }>;
+  fields?: Record<string, { type?: string; values?: unknown[] }>;
   default?: unknown;
   min?: number;
   max?: number;
@@ -81,8 +81,6 @@ export interface FullParamSpec {
   absent_value?: string | number | boolean;
   /** The template each entry of a list is written into the prompt with. */
   into_prompt?: string;
-  /** A switch that lets the model plan its own shots, drawn in the Shots control. */
-  shots_auto?: boolean;
   /** How the param's value reaches the run. */
   fill?: string;
   /** What has to hold before this param counts; dropped from the run otherwise. */
@@ -382,8 +380,10 @@ export async function estimateTaskCredits(
   route?: Route,
   keys?: KeySet,
 ): Promise<number> {
-  const estimate = model ? await estimateModelCredits(model, input, route, keys) : undefined;
-  return Math.max(estimate?.credits ?? 0, MIN_TASK_CREDIT_COST);
+  const { outputCount = 1, ...one } = input;
+  const estimate = model ? await estimateModelCredits(model, one, route, keys) : undefined;
+  // Every result is its own request, so each holds what a run of one holds.
+  return ceilToCreditCent(Math.max(estimate?.credits ?? 0, MIN_TASK_CREDIT_COST) * outputCount);
 }
 
 /**
@@ -408,7 +408,7 @@ export async function estimateModelCredits(
   const entry = findCatalogEntry(model);
   if (entry === undefined) return undefined;
   const prepared = prepareRunParams(entry, { ...input, params: resolveParams(entry, input.params) });
-  return creditEstimateOf(await provider().estimate(model, prepared, route, keys), env.CREDIT_MULTIPLIER);
+  return estimateForResults(creditEstimateOf(await provider().estimate(model, prepared, route, keys), env.CREDIT_MULTIPLIER), input.outputCount);
 }
 
 /**

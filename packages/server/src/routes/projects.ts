@@ -233,10 +233,11 @@ projects.get("/:id", async (c) => {
   const id = c.req.param("id");
   // A malformed resource key cannot identify a project; never send it to a UUID column.
   if (!z.string().uuid().safeParse(id).success) throw new NotFoundError(t("server.error.not_found"));
-  const { project, myRole, canManageMeta, canRestore, canLeave } = await projectService.loadForViewer(id, user.id);
+  const { project, studioSlug, myRole, canManageMeta, canRestore, canLeave } = await projectService.loadForViewer(id, user.id);
   const detail: ProjectDetail = {
     id: project.id,
     studioId: project.studioId,
+    studioSlug,
     createdByUserId: project.createdByUserId,
     name: project.name,
     description: project.description,

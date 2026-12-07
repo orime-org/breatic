@@ -14,7 +14,7 @@
  */
 import type { Tool } from "ai";
 import { getAgentConfig } from "@breatic/core";
-import type { MemoryContext } from "@breatic/shared";
+import type { AgentRole, MemoryContext } from "@breatic/shared";
 import { instructionsForAgentMemory, type Instructions } from "@domain/agent/instructions.js";
 import { provider } from "@domain/provider/instance.js";
 import type { AgentPicturePolicy } from "@domain/agent/project-agent-request.js";
@@ -40,6 +40,10 @@ export interface AgentConfigRequest {
   memoryContext?: MemoryContext;
   /** The Project's instructions as stored, when it has any (#1400). */
   projectInstructions?: string;
+  /** The role this conversation's Agent works in, when it has one (inner#2250). */
+  role?: AgentRole;
+  /** The Agent's name in the user's Agent column, null when it has none (inner#2322). */
+  agentName?: string | null;
   /**
    * The model this turn is answered by, as the route resolved it from the
    * user's pick (#1363); `default_model` when the caller names none.
@@ -86,7 +90,7 @@ export interface ResolvedAgentConfig {
 export async function buildAgentConfig(
   request: AgentConfigRequest,
 ): Promise<ResolvedAgentConfig> {
-  const { basePrompt, memoryContext, projectInstructions, toolContext } = request;
+  const { basePrompt, memoryContext, projectInstructions, role, agentName, toolContext } = request;
   const config = getAgentConfig();
   const modelId = request.modelId ?? config.default_model;
   const { pictures: seesPictures, contextWindow: resolvedWindow } = await provider().llm.capabilities(
@@ -108,7 +112,7 @@ export async function buildAgentConfig(
   const toolNames = [...BASELINE_TOOLS, ...CANVAS_TOOLS];
   return {
     modelId,
-    instructions: instructionsForAgentMemory(basePrompt, memoryContext, projectInstructions),
+    instructions: instructionsForAgentMemory(basePrompt, memoryContext, projectInstructions, role, agentName),
     tools: buildToolSet(toolNames, { ...toolContext, mediaUrlAllowed: toolContext?.mediaUrlAllowed ?? (() => false), seesPictures }),
     seesPictures,
     picturePolicy,

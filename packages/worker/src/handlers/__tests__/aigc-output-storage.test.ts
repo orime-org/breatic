@@ -2,24 +2,27 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A model run's outputs after the vendor answered done (inner#2072 design 4.7, F3, F7, F9; acceptance items 5, 7, 12).
+ * A model run's outputs after the vendor answered done (inner#2072).
  *
  * The run itself stays in the worker: `runModelTask` is the boundary here and answers what provider would. Once it
- * answers done, the dispatcher writes the vendor-returned fact (`result.runDone`) and clears the send mark, opens one
- * upload grant per output the task writes (`result.outputGrants`), hands a link output to an ft_ instance and inline
- * bytes to the ingest upload and an up_ instance, both naming this job as their waiter, and sleeps until its final
- * check. The pull loop registers each instance's message and promotes the job; a pickup that finds every grant
+ * answers done, the dispatcher opens one upload grant per output the task writes and holds them with the answer
+ * (`result.pendingRun`, inner#2287), hands a link output to an ft_ instance and inline bytes to the ingest upload and an
+ * up_ instance, both naming this job as their waiter, then turns the handover into the vendor-returned fact
+ * (`result.runDone` and `result.outputGrants`), records the provider result, clears the send mark and sleeps until its
+ * final check. The pull loop registers each instance's message and promotes the job; a pickup that finds every grant
  * registered bills from the fact and delivers; a voided grant fails the task with no charge; an unregistered link
  * grant gets its ft_ instance created again under the same key; inline bytes whose up_ never got created are lost
  * with the process, so the grant is voided. Whatever wakes the task, and however often, it is charged once.
  *
  * Everything around the dispatcher is a stateful double rather than a script: one task row, the upload grants, the
  * ledger, and the ingest Worker answered over `fetch` (as `url-ingest-worker.integration.test.ts` doubles it). The
- * task row's double merges any write that carries `runDone` or `outputGrants` into `result`, so these cases pin the
- * fields the design names, not the name of the repository function that writes them. The real domain code, the real
+ * task row's double merges any write that carries `runDone`, `outputGrants` or `pendingRun` into `result`, so these
+ * cases pin the fields the design names, not the name of the repository function that writes them; the handover's
+ * conditional writes keep their real guard (the row must still hold the handover the pickup names). The real domain code, the real
  * shared ingest client and the real pull-loop router run on top of the doubles.
  */
 
+import { encodeTaskFailure } from "@breatic/shared";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import fc from "fast-check";
 import type * as coreModule from "@breatic/core";
@@ -53,14 +56,17 @@ const h = vi.hoisted(() => {
     assetSeq: 0,
     /** Charge requests the completion recorded, and which of them were settled. */
     requests: [] as { id: string; amount: number; settled: boolean }[],
+    /** When set, a write of `pendingRun` throws, as a lost database connection would (inner#2287). */
+    failPendingRunWrite: false,
   };
   /** Merge what a write names into the row's result. */
   const mergeResult = (name: string, args: unknown[]): void => {
     for (const arg of args) {
       if (typeof arg !== "object" || arg === null || Array.isArray(arg)) continue;
       const fields = arg as Record<string, unknown>;
-      const named = Object.keys(fields).filter((k) => k === "runDone" || k === "outputGrants");
+      const named = Object.keys(fields).filter((k) => k === "runDone" || k === "outputGrants" || k === "pendingRun");
       if (named.length > 0) {
+        if (world.failPendingRunWrite && named.includes("pendingRun")) throw new Error("connection terminated while writing pendingRun");
         world.row.result = { ...(world.row.result ?? {}), ...Object.fromEntries(named.map((k) => [k, fields[k]])) };
         for (const k of named) world.log.push(`write:${k}`);
         return;
@@ -145,7 +151,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
   };
 });
 
-// The task row: its known writes keep their real guards; any other write is the result's jsonb merge (design F7).
+// The task row: its known writes keep their real guards; any other write is the result's jsonb merge (inner#2072).
 vi.mock("@domain/task/task.service.js", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
   const row = (): Record<string, unknown> & { result: Record<string, unknown> | null } => h.world.row;
@@ -187,9 +193,31 @@ vi.mock("@domain/task/task.service.js", async (importOriginal) => {
 });
 vi.mock("@domain/task/task.repo.js", async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>();
+  const { isDeepStrictEqual } = await import("node:util");
   const row = (): Record<string, unknown> & { result: Record<string, unknown> | null } => h.world.row;
+  /** Whether the row holds exactly this handover, compared as the jsonb it is stored as. */
+  const holds = (pendingRun: Record<string, unknown>): boolean =>
+    row().result?.pendingRun !== undefined && isDeepStrictEqual(JSON.parse(JSON.stringify(row().result!.pendingRun)), JSON.parse(JSON.stringify(pendingRun)));
   const known: Record<string, (...args: never[]) => Promise<unknown>> = {
     getTaskById: async () => h.snapshot(),
+    getProviderTicket: async () => ({ ticket: null, sendingAt: null }),
+    holdsPendingRun: async (_id: string, pendingRun: Record<string, unknown>) => holds(pendingRun),
+    promotePendingRun: async (_id: string, pendingRun: Record<string, unknown>) => {
+      if (!holds(pendingRun)) return false;
+      const { pendingRun: held, ...rest } = row().result!;
+      const { runDone, outputGrants } = held as { runDone: unknown; outputGrants: unknown };
+      row().result = { ...rest, runDone, outputGrants };
+      h.world.log.push("write:runDone");
+      return true;
+    },
+    dropPendingRun: async (_id: string, pendingRun: Record<string, unknown>, countSyncResend: boolean) => {
+      if (!holds(pendingRun)) return false;
+      const { pendingRun: _held, ...rest } = row().result!;
+      const resends = typeof rest.syncResends === "number" ? rest.syncResends : 0;
+      row().result = { ...rest, ...(countSyncResend && { syncResends: resends + 1 }) };
+      h.world.log.push("drop:pendingRun");
+      return true;
+    },
     clearSending: async () => void h.world.log.push("clearSending"),
     markSending: async () => void h.world.log.push("markSending"),
     recordAttemptError: async (_id: string, error: string) => (row().errorMessage = error, true),
@@ -214,7 +242,7 @@ vi.mock("@domain/task/task.repo.js", async (importOriginal) => {
   });
 });
 
-// The upload grants (design F9).
+// The upload grants (inner#2072).
 vi.mock("@domain/asset/upload-grant.service.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   issueUploadGrant: h.issueUploadGrant,
@@ -351,7 +379,11 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 import { DelayedError, type Job } from "bullmq";
 import { verifyUploadTicket, workflowInstanceId, type UploadTicketPayload } from "@breatic/shared";
 
-import { runTask } from "@worker/handlers/dispatch.js";
+import { runTask, type RunDone } from "@worker/handlers/dispatch.js";
+import { settleHandoverOutputs, type OutputGrant } from "@worker/handlers/aigc/store-outputs.js";
+import { runProviderSync, type ProviderSyncDeps } from "@worker/handlers/provider-sync.js";
+import type { ProviderSyncJobData } from "@worker/handlers/provider-sync-wait.js";
+import type { MediaAnswer, MediaTicket } from "@breatic/provider/media";
 import { routeCompletion } from "@worker/completions/route-completion.js";
 
 /** One request the ingest double received. */
@@ -410,6 +442,7 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
     if (ingest.ft === "unavailable") return unavailable();
     if (ticket === null) return new Response("bad ticket", { status: 401 });
     ingest.created.set(ticket.storageKey, { prefix: "ft", waiter: body.waiter, contentType: ticket.contentType });
+    h.world.log.push("create:ft");
     return json({});
   }
   if (method === "POST" && url.pathname === "/uploads") {
@@ -430,6 +463,7 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
     const upload = ingest.uploads.get(complete[1]!);
     if (upload === undefined) return new Response("no upload", { status: 409 });
     ingest.created.set(upload.storageKey, { prefix: "up", waiter: body.waiter, contentType: upload.contentType });
+    h.world.log.push("create:up");
     return json({}, 202);
   }
   const instance = /^\/workflows\/((?:ft|up)_[0-9a-f]+)$/.exec(url.pathname);
@@ -528,11 +562,11 @@ async function messageFor(storageKey: string, outcome: "done" | "refused" = "don
 /** The keys of the grants opened so far, in the order they were opened. */
 const grantKeys = (): string[] => [...h.world.grants.keys()];
 
-/** What the vendor answers by default: one link, a known cost, served by fal. */
+/** What the vendor answers by default: one link, a known cost, served by the reseller. */
 const DONE = {
   outputs: [{ kind: "url", url: VENDOR_URL }],
   costs: [{ state: "known", usd: 2, source: "billing" }],
-  servedBy: "fal",
+  servedBy: "reseller",
   passedOverCosts: [],
 };
 
@@ -560,6 +594,7 @@ beforeEach(() => {
   h.world.grantSeq = 0;
   h.world.assetSeq = 0;
   h.world.requests.length = 0;
+  h.world.failPendingRunWrite = false;
   ingest.asked.length = 0;
   ingest.created.clear();
   ingest.uploads.clear();
@@ -605,11 +640,11 @@ afterEach(() => {
 });
 
 describe("after the vendor answered done", () => {
-  it("writes the vendor-returned fact before clearing the send mark and before opening any output grant", async () => {
+  it("holds the answer with its grants, creates the instance, then writes the vendor-returned fact before recording the provider result and clearing the send mark", async () => {
     h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
     h.runModelTask.mockResolvedValue({
       ...DONE,
-      costs: [{ state: "known", usd: 2, source: "billing", payer: "account" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-77" } }],
+      costs: [{ state: "known", usd: 2, source: "billing", payer: "account" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-77" } }],
       passedOverCosts: [{ state: "known", usd: 0.25, source: "billing" }],
       notice: "rig_failed",
     });
@@ -618,22 +653,25 @@ describe("after the vendor answered done", () => {
 
     const runDone = h.world.row.result?.runDone as Record<string, unknown> | undefined;
     expect(runDone).toBeDefined();
-    expect(runDone).toMatchObject({ servedBy: "fal", notice: "rig_failed", model: "nano-banana-2" });
+    expect(runDone).toMatchObject({ servedBy: "reseller", notice: "rig_failed", model: "nano-banana-2" });
     const written = JSON.stringify(runDone);
     // The costs, the cost given up, the lookup still pending, the account's key row and each output's link.
     expect(written).toContain("p-77");
     expect(written).toContain("0.25");
     expect(written).toContain("55555555-5555-4555-8555-555555555555");
     expect(written).toContain(VENDOR_URL);
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    // inner#2287: grants opened → answer held as pendingRun → instance created → vendor-returned fact → provider result
+    // recorded → send mark cleared.
     const log = h.world.log;
-    expect(log.indexOf("write:runDone")).toBeGreaterThanOrEqual(0);
-    expect(log.indexOf("write:runDone")).toBeLessThan(log.indexOf("clearSending"));
-    expect(log.indexOf("clearSending")).toBeLessThan(log.indexOf("issueUploadGrant"));
+    const order = ["issueUploadGrant", "write:pendingRun", "create:ft", "write:runDone", "recordProviderResult", "clearSending"].map((entry) => log.indexOf(entry));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it("keeps only a marker for an output answered as inline bytes in the fact, never the bytes", async () => {
     const bytes = new TextEncoder().encode("INLINE-PIXELS-0123456789");
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "wavespeed" });
 
     await pickup();
 
@@ -653,6 +691,30 @@ describe("after the vendor answered done", () => {
     expect(h.world.row.errorMessage).toBe("no_result");
     expect(h.world.row.result?.runDone).toBeUndefined();
     expect(h.issueUploadGrant).not.toHaveBeenCalled();
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+  });
+});
+
+describe("a separation whose results are matched by track (inner#2082)", () => {
+  const NODES = ["node-1", "node-2", "node-3"];
+  const stems = { source: "mini_tool", toolId: "audio.separate", model: undefined, taskType: "audio", params: { audio: "https://cdn/in.mp3", split: "stems" }, targetNodeIds: NODES };
+
+  it("writes the tracks it answered and names the node whose track never came, without failing the run", async () => {
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "url", url: "https://vendor.example/s.mp3", label: "speaker" }, { kind: "url", url: "https://vendor.example/m.mp3", label: "bgm" }] });
+
+    const result = await pickup(jobOf(stems));
+
+    expect(result).not.toEqual({ returned: { failed: true, reason: "output_count_mismatch" } });
+    expect(h.world.row.result?.runDone).toMatchObject({ missing: [{ index: 1, reason: encodeTaskFailure("track_missing", { track: "sfx" }) }] });
+    expect(h.issueUploadGrant).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails the whole run with no charge when none of the tracks came", async () => {
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "url", url: "https://vendor.example/v.mp3", label: "vocals" }] });
+
+    const result = await pickup(jobOf(stems));
+
+    expect(result).toEqual({ returned: { failed: true, reason: "output_count_mismatch" } });
     expect(h.world.log).not.toContain("markCompletedAndBill");
   });
 });
@@ -679,13 +741,16 @@ describe("opening the output grants", () => {
     expect(ingest.asked.filter((a) => a.path === "/workflows/ft").map((a) => a.body.url)).toEqual([VENDOR_URL]);
   });
 
-  it("settles a grant that cannot be opened as a Stage 2 failure after the fact, with no charge and no rethrow", async () => {
+  it("settles a grant that cannot be opened as a Stage 2 failure before the answer is held, with no charge and no rethrow", async () => {
     h.issueUploadGrant.mockRejectedValue(new Error("grant insert failed"));
 
     const result = await pickup();
 
     expect("returned" in result && result.returned).toMatchObject({ failed: true });
-    expect(h.world.row.result?.runDone).toBeDefined();
+    // inner#2287: grants are opened before the answer is held, so nothing of it was written; the settled failure is
+    // what keeps a redelivery from asking the vendor again.
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    expect(h.world.row.result).not.toHaveProperty("runDone");
     expect(h.world.row.status).toBe("failed");
     expect(typeof h.world.row.result?.settledAt).toBe("string");
     expect(h.world.log).not.toContain("markCompletedAndBill");
@@ -715,7 +780,7 @@ describe("handing each output to storage", () => {
 
   it("writes inline bytes into the grant through the ingest upload and finishes them in an up_ instance that wakes this job", async () => {
     const bytes = new TextEncoder().encode("inline-png-bytes");
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes, contentType: "image/png" }], servedBy: "wavespeed" });
 
     const result = await pickup();
 
@@ -762,7 +827,7 @@ describe("handing each output to storage", () => {
 
   it("voids the grant and fails the task with no charge when the inline bytes cannot be handed over", async () => {
     ingest.parts = "unavailable";
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
 
     const result = await pickup();
 
@@ -806,11 +871,11 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.row.billedCredits).toBe(0);
     expect(h.world.requests).toEqual([]);
     expect(h.createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: "task:task-1", feature: "canvas_generation", keyId: "55555555-5555-4555-8555-555555555555" }));
-    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "fal" }));
+    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "reseller" }));
   });
 
   it("waits on a cost the vendor has not billed yet once every output is registered, instead of billing", async () => {
-    h.runModelTask.mockResolvedValue({ ...DONE, costs: [{ state: "known", usd: 0.5, source: "reported" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-1" } }] });
+    h.runModelTask.mockResolvedValue({ ...DONE, costs: [{ state: "known", usd: 0.5, source: "reported" }, { state: "pending", lookup: { upstream: "reseller", predictionId: "p-1" } }] });
     await pickup();
     await messageFor(grantKeys()[0]!);
 
@@ -834,7 +899,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.runModelTask).toHaveBeenCalledOnce();
   });
 
-  // Design F9: a later pickup reads the instance first; one the Worker no longer holds is created again.
+  // A later pickup reads the instance first; one the Worker no longer holds is created again.
   it("creates the ft_ instance again under the same key on a pickup whose read finds none, and sleeps again", async () => {
     await pickup();
     const [key] = grantKeys();
@@ -851,7 +916,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.log).not.toContain("markCompletedAndBill");
   });
 
-  // Design F9: a running instance is the output on its way; creating it again could only fail, and a failure after
+  // A running instance is the output on its way; creating it again could only fail, and a failure after
   // the transport's three sends would void a healthy output.
   it("reads a running ft_ instance on a later pickup and keeps waiting, creating nothing however the create would answer", async () => {
     await pickup();
@@ -879,7 +944,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.log).not.toContain("markCompletedAndBill");
   });
 
-  // Design F3: the instance finished but its message was not registered yet; reading it at the deadline registers it.
+  // The instance finished but its message was not registered yet; reading it at the deadline registers it.
   it("registers an output whose instance completed when read at the deadline, then bills and delivers", async () => {
     await pickup();
     const [key] = grantKeys();
@@ -913,7 +978,7 @@ describe("each pickup after the outputs were handed over", () => {
     expect(ingest.asked.filter((a) => a.method === "POST" && a.path === "/workflows/ft")).toHaveLength(1);
   });
 
-  // Design 4.7 and F9: at the final check an unregistered grant's instance is read, and one that errored is never
+  // At the final check an unregistered grant's instance is read, and one that errored is never
   // restarted.
   it("voids an unregistered grant whose instance reads errored at the final check, failing the task in Stage 2 with no charge", async () => {
     await pickup();
@@ -934,11 +999,15 @@ describe("each pickup after the outputs were handed over", () => {
 
   it("voids an inline output's grant and fails the task when its up_ was never created, the bytes having been lost with the process", async () => {
     ingest.open = "hang";
-    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
     // The first pickup's process stops while it opens the upload: it never comes back.
     void pickup();
     await vi.waitFor(() => expect(ingest.asked.some((a) => a.path === "/uploads")).toBe(true));
     ingest.open = "ok";
+    // A row the previous release wrote: the vendor-returned fact and its grants, with no handover (inner#2287 keeps
+    // this path for rows written before it).
+    const { pendingRun, ...rest } = h.world.row.result!;
+    h.world.row.result = { ...rest, ...(pendingRun as Record<string, unknown>) };
 
     const result = await pickup(jobOf({}, 0));
 
@@ -949,16 +1018,14 @@ describe("each pickup after the outputs were handed over", () => {
   });
 
   it("opens the grants a crash left unopened after the fact was written, then hands the output to storage", async () => {
-    // The first pickup's process stops while it opens the grant: it never comes back.
-    h.issueUploadGrant.mockImplementationOnce(() => (h.world.log.push("issueUploadGrant"), new Promise(() => undefined)));
-    void pickup();
-    await vi.waitFor(() => expect(h.world.log).toContain("issueUploadGrant"));
-    expect(h.world.row.result?.runDone).toBeDefined();
-    expect(h.world.row.result?.outputGrants).toBeUndefined();
+    // A row the previous release wrote: it wrote the vendor-returned fact first, and its process stopped before it
+    // opened the grants (inner#2287 keeps this path for rows written before it).
+    const runDone: RunDone = { outputs: [{ url: VENDOR_URL }], model: "nano-banana-2", servedBy: "reseller", credits: 2, pending: [], passedOverCosts: [] };
+    h.world.row.result = { runDone };
 
     const result = await pickup();
 
-    expect(h.runModelTask).toHaveBeenCalledOnce();
+    expect(h.runModelTask).not.toHaveBeenCalled();
     expect(h.world.row.result?.outputGrants).toHaveLength(1);
     expect(ingest.asked.filter((a) => a.path === "/workflows/ft")).toHaveLength(1);
     expect(result).toEqual({ slept: DEADLINE - LEAD });
@@ -981,7 +1048,7 @@ describe("re-entry order", () => {
   /** One thing that reaches the task after the vendor answered. */
   type Event = "timer" | "redelivery" | "message" | "duplicate";
 
-  // Acceptance 12: redeliveries, duplicate messages and messages arriving before or after any pickup never charge twice.
+  // Redeliveries, duplicate messages and messages arriving before or after any pickup never charge twice.
   it("charges once and asks the vendor once, whatever wakes the task, in whatever order and however often", async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(fc.constantFrom<Event>("timer", "redelivery", "message", "duplicate"), { maxLength: 8 }), async (events) => {
@@ -1016,5 +1083,129 @@ describe("re-entry order", () => {
       }),
       { numRuns: 25 },
     );
+  });
+});
+
+/** The ft_ creates the ingest double received. */
+const ftCreates = (): Asked[] => ingest.asked.filter((a) => a.method === "POST" && a.path === "/workflows/ft");
+
+// inner#2287: settling a handover only reads where each output stands; it never creates an instance. A link output's
+// missing instance is created by the store that follows, a missing inline output's bytes are gone.
+describe("settling a handover a pickup left", () => {
+  it("keeps a link output whose instance is missing without creating it", async () => {
+    await pickup();
+    const grants = h.world.row.result?.outputGrants as OutputGrant[];
+    const [key] = grantKeys();
+    ingest.created.clear();
+
+    const reach = await settleHandoverOutputs({
+      taskId: "task-1",
+      projectId: "proj-1",
+      userId: "user-1",
+      deadlineAt: DEADLINE,
+      waiter: { queue: "tasks", jobId: "job-1" },
+      outputs: [{ url: VENDOR_URL }],
+      kinds: [],
+      grants,
+      recordGrants: async () => undefined,
+    });
+
+    expect(reach).toBe("kept");
+    expect(ftCreates().map((a) => a.ticket?.storageKey)).toEqual([key]);
+    expect(ingest.created.size).toBe(0);
+    expect(h.world.grants.get(key!)!.voidedAt).toBeNull();
+  });
+
+  it("answers bytesLost for an inline output whose instance is missing, creating nothing", async () => {
+    h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "wavespeed" });
+    await pickup();
+    const grants = h.world.row.result?.outputGrants as OutputGrant[];
+    ingest.created.clear();
+    const asked = ingest.asked.length;
+
+    const reach = await settleHandoverOutputs({
+      taskId: "task-1",
+      projectId: "proj-1",
+      userId: "user-1",
+      deadlineAt: DEADLINE,
+      waiter: { queue: "tasks", jobId: "job-1" },
+      outputs: [{ inline: true, contentType: "image/png" }],
+      kinds: [],
+      grants,
+      recordGrants: async () => undefined,
+    });
+
+    expect(reach).toBe("bytesLost");
+    expect(ingest.asked.slice(asked).filter((a) => a.method !== "GET")).toEqual([]);
+    expect(ingest.created.size).toBe(0);
+  });
+});
+
+// inner#2287: the handover exists only once pendingRun is written; a write that fails is storing that failed, settled
+// as a Stage 2 failure with no charge, never a handover another pickup took over.
+describe("a handover whose pendingRun cannot be written", () => {
+  it("settles the task failed in Stage 2 with no charge on the tasks job, creating no instance", async () => {
+    h.world.failPendingRunWrite = true;
+
+    const result = await pickup();
+
+    expect(result).not.toEqual({ returned: { superseded: true } });
+    expect("returned" in result && result.returned).toMatchObject({ failed: true, reason: "persist_failed" });
+    expect(h.world.row.status).toBe("failed");
+    expect(typeof h.world.row.result?.settledAt).toBe("string");
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    expect(h.world.row.result).not.toHaveProperty("runDone");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.requests).toEqual([]);
+    expect(h.runModelTask).toHaveBeenCalledOnce();
+    expect(h.issueUploadGrant).toHaveBeenCalledOnce();
+    expect(ftCreates()).toEqual([]);
+  });
+
+  it("settles the task failed in Stage 2 with no charge on the provider-sync child, so its tasks job finds a settled failure", async () => {
+    h.world.failPendingRunWrite = true;
+    const ticket = { version: 1, model: "nano-banana-2", phase: "send", steps: [{ kind: "generate", status: "pending" }], syncSend: true } as unknown as MediaTicket;
+    const answer = { state: "done", outputs: [{ kind: "url", url: VENDOR_URL }], costs: [{ state: "known", usd: 2, source: "billing" }], servedBy: "openrouter", passedOverCosts: [], clones: [], retiredClones: [], warnings: [] } as unknown as MediaAnswer;
+    const send = vi.fn(async () => answer);
+    const deps = {
+      runner: { plan: vi.fn(), send, poll: vi.fn(), recover: vi.fn(), ticketFromLegacy: vi.fn(), abandon: vi.fn() },
+      tickets: {
+        getProviderTicket: async () => ({ ticket, sendingAt: null }),
+        storeTicket: vi.fn(async () => true),
+        markSending: vi.fn(async () => undefined),
+        clearSending: vi.fn(async () => undefined),
+      },
+      clones: { liveClonesFor: vi.fn(), recordClone: vi.fn(async () => true), retireClone: vi.fn() },
+      keysOf: vi.fn(async () => undefined),
+    } as unknown as ProviderSyncDeps;
+    const data: ProviderSyncJobData = {
+      taskId: "task-1",
+      parentJobId: "job-1",
+      task: (jobOf().data as Record<string, unknown>),
+      version: 1,
+      model: "nano-banana-2",
+      displayName: "Nano Banana 2",
+      deadlineAt: DEADLINE,
+      lastAttempt: false,
+      outputCount: 1,
+      feature: "canvas_generation",
+      studioId: null,
+      cloneOwner: null,
+      keyId: null,
+      llmKeyId: null,
+    } as unknown as ProviderSyncJobData;
+
+    await runProviderSync({ id: "provider-sync-task-1-1-0", data, attemptsMade: 0 } as unknown as Job<ProviderSyncJobData>, deps);
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(h.issueUploadGrant).toHaveBeenCalledOnce();
+    // Settled: the tasks job's re-entry replays the failure instead of finding a run with neither answer nor handover.
+    expect(h.world.row.status).toBe("failed");
+    expect(typeof h.world.row.result?.settledAt).toBe("string");
+    expect(h.world.row.result).not.toHaveProperty("pendingRun");
+    expect(h.world.row.result).not.toHaveProperty("runDone");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.requests).toEqual([]);
+    expect(ftCreates()).toEqual([]);
   });
 });

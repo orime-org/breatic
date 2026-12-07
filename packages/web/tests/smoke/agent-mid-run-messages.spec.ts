@@ -13,7 +13,7 @@
  */
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
-import { startNewConversation } from '../helpers/conversation';
+import { currentAgent, openAgent, railItem, startNewConversation } from '../helpers/conversation';
 import { openSmokeProject } from '../helpers/project';
 import { projectIdOf } from '../helpers/tab-restore';
 
@@ -92,30 +92,6 @@ async function placeOf(page: Page, words: string): Promise<{ user: number; first
 }
 
 /**
- * The conversation on screen, read off the list, which is then closed.
- * @param page - The page.
- * @returns Its id.
- */
-async function currentConversation(page: Page): Promise<string> {
-  await page.getByTestId('open-conversation-history').click();
-  const current = page.getByTestId('conversation-history-list').locator('[data-testid^="conversation-open-"][aria-current]');
-  await expect(current).toHaveCount(1, { timeout: 15_000 });
-  const id = ((await current.getAttribute('data-testid')) ?? '').replace('conversation-open-', '');
-  await page.keyboard.press('Escape');
-  return id;
-}
-
-/**
- * Open a conversation from the list.
- * @param page - The page, on the project.
- * @param id - The conversation.
- */
-async function openConversation(page: Page, id: string): Promise<void> {
-  await page.getByTestId('open-conversation-history').click();
-  await page.getByTestId(`conversation-open-${id}`).click();
-}
-
-/**
  * The waiting area's messages, by what they say.
  * @param page - The page.
  * @returns Each waiting message's words.
@@ -128,7 +104,7 @@ test('a message sent while the reply runs waits above the box, then is read in t
   test.setTimeout(RUN_MS + 60_000);
   await openSmokeProject(page);
   await startNewConversation(page);
-  const id = await currentConversation(page);
+  const id = await currentAgent(page);
   await send(page, STORY);
   await replyWriting(page);
 
@@ -158,7 +134,7 @@ test('a reload while the reply runs attaches to it again, the message it read st
   test.setTimeout(RUN_MS + 90_000);
   await openSmokeProject(page);
   await startNewConversation(page);
-  const id = await currentConversation(page);
+  const id = await currentAgent(page);
   await send(page, STORY);
   await replyWriting(page);
   const second = 'Make the lighthouse red and white.';
@@ -187,11 +163,11 @@ test('two pages on one conversation show the same reply and the message one of t
   try {
     await openSmokeProject(a);
     await startNewConversation(a);
-    const id = await currentConversation(a);
+    const id = await currentAgent(a);
     // Open on the other page first: a run on a fast model can be over before
     // a page opened afterwards gets there.
     await openSmokeProject(b);
-    await openConversation(b, id);
+    await openAgent(b, id);
     await send(a, STORY);
     await replyWriting(a);
     // The other page finds the run at its next sync and attaches to it.
@@ -219,7 +195,7 @@ test('a stop with two messages waiting stops the reply, and a new run answers th
   test.setTimeout(2 * RUN_MS);
   await openSmokeProject(page);
   await startNewConversation(page);
-  const id = await currentConversation(page);
+  const id = await currentAgent(page);
   await send(page, STORY);
   await replyWriting(page);
   const two = 'Say one word: two.';
@@ -247,23 +223,22 @@ test('switching away mid-reply leaves the run going and marked, and coming back 
   test.setTimeout(RUN_MS + 60_000);
   await openSmokeProject(page);
   await startNewConversation(page);
-  const id = await currentConversation(page);
+  const id = await currentAgent(page);
   await send(page, STORY);
   await replyWriting(page);
   const sofar = (await page.locator('[data-testid="message-bubble"][data-role="assistant"]').last().innerText()).length;
 
   await startNewConversation(page);
-  await page.getByTestId('open-conversation-history').click();
-  await expect(page.getByTestId(`conversation-running-${id}`)).toBeVisible({ timeout: 15_000 });
-  await page.getByTestId(`conversation-open-${id}`).click();
+  const running = railItem(page, id).locator('[data-testid="status-mark"][data-mark="running"]');
+  await expect(running).toBeVisible({ timeout: 15_000 });
+  await openAgent(page, id);
 
   await expect
     .poll(async () => (await page.locator('[data-testid="message-bubble"][data-role="assistant"]').last().innerText().catch(() => '')).length, { timeout: 60_000 })
     .toBeGreaterThan(sofar);
   await runOver(page, id);
   await expect(page.getByTestId('message-bubble-interrupted')).toHaveCount(0);
-  await page.getByTestId('open-conversation-history').click();
-  await expect(page.getByTestId(`conversation-running-${id}`)).toHaveCount(0, { timeout: 15_000 });
+  await expect(running).toHaveCount(0, { timeout: 15_000 });
 });
 
 test('closing the page mid-reply does not stop it, and opening it again shows the reply (SM-06) @needs-model', async ({ browser }) => {
@@ -273,7 +248,7 @@ test('closing the page mid-reply does not stop it, and opening it again shows th
   try {
     await openSmokeProject(first);
     await startNewConversation(first);
-    id = await currentConversation(first);
+    id = await currentAgent(first);
     await send(first, STORY);
     await replyWriting(first);
   } finally {
@@ -283,7 +258,7 @@ test('closing the page mid-reply does not stop it, and opening it again shows th
   const again = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   try {
     await openSmokeProject(again);
-    await openConversation(again, id);
+    await openAgent(again, id);
     await expect(again.locator('[data-testid="message-bubble"][data-role="assistant"]')).toHaveCount(1, { timeout: 30_000 });
     await runOver(again, id);
     await expect(again.getByTestId('message-bubble-interrupted')).toHaveCount(0);

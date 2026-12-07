@@ -41,7 +41,7 @@ import { NewSpaceDialog } from '@web/pages/project/chrome/tab-bar/NewSpaceDialog
 import { SpaceDrawer } from '@web/pages/project/chrome/tab-bar/SpaceDrawer';
 import { ProjectActivityButton } from '@web/pages/project/chrome/tab-bar/ProjectActivityButton';
 import { SpaceTab } from '@web/pages/project/chrome/tab-bar/SpaceTab';
-import { resolveTabDrop } from '@web/pages/project/chrome/tab-bar/tab-drop';
+import { resolveListDrop } from '@web/lib/list-drop';
 import {
   edgeLanding,
   endsAfter,
@@ -321,12 +321,12 @@ export function SpaceTabBar({
   const onDragEnd = React.useCallback(
     (event: DragEndEvent): void => {
       const over = event.over;
-      const drop = resolveTabDrop(
+      const drop = resolveListDrop(
         tabIds,
         String(event.active.id),
         over ? String(over.id) : null,
       );
-      if (drop) onReorder?.(drop.spaceId, drop.beforeSpaceId);
+      if (drop) onReorder?.(drop.id, drop.beforeId);
     },
     [tabIds, onReorder],
   );

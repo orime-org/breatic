@@ -3,9 +3,9 @@
 
 /**
  * Refuses a JSON body holding text the database cannot store (NUL, a lone
- * surrogate) on a signed internal listener: every internal endpoint writes
- * what it is sent, and Postgres would otherwise fail the write with a 500.
- * The product's and the billing service's internal listeners both mount it.
+ * surrogate) on a signed internal listener: Postgres would otherwise fail the
+ * write with a 500. The billing service's internal listener mounts it; the
+ * product's own routes refuse the same text in `validate()`.
  */
 
 import type { MiddlewareHandler } from "hono";

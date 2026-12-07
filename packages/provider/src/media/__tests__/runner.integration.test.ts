@@ -76,7 +76,8 @@ afterEach(async () => {
 });
 
 /**
- * The configuration of these cases: two WaveSpeed-kind upstreams on the fakes.
+ * The configuration of these cases: two WaveSpeed-kind upstreams on the fakes, and an OpenRouter-kind one that binds
+ * the model WaveSpeed does not.
  * @returns The raw configuration.
  */
 function config(): ProviderConfigInput {
@@ -84,12 +85,12 @@ function config(): ProviderConfigInput {
     upstreams: {
       ws_a: { kind: "wavespeed", base_url: a.url, key_env: "WS_A_KEY", concurrency: 1 },
       ws_b: { kind: "wavespeed", base_url: b.url, key_env: "WS_B_KEY" },
-      fal_c: { kind: "fal", base_url: b.url, billing_url: `${b.url}/v1`, key_env: "FAL_C_KEY" },
+      or_c: { kind: "openrouter", base_url: b.url, key_env: "OR_C_KEY" },
     },
     media: {
       models: {
         seedance: { upstreams: seedance() },
-        "fal-only": { upstreams: [{ upstream: "fal_c", weight: 1, model_id: "fal-ai/x", prompt_field: "prompt", params: { duration: { field: "duration" } }, output_field: "video", pricing }] },
+        "off-wavespeed": { upstreams: [{ upstream: "or_c", weight: 1, model_id: "vendor/x", api: "video", prompt_field: "prompt", params: { duration: { field: "duration" } }, pricing }] },
         // ws_a takes only 5 s runs now; a run it took before the provider layer may have been 10 s.
         "seedance-limited": { upstreams: seedance().map((b) => (b.upstream === "ws_a" ? { ...b, params: { ...b.params, duration: { field: "duration", supported: [5] } } } : b)) },
         "voice-clone": { upstreams: voiceClone },
@@ -239,8 +240,9 @@ describe("plan", () => {
     expect(submits(b.seen)).toHaveLength(1);
   });
 
-  it("throws UpstreamRequestRejected for an upstream the model is not bound to", async () => {
-    await expect(runner().plan("voice-clone", video, { mode: "upstream", upstream: "ws_b" }, options())).rejects.toThrow(UpstreamRequestRejected);
+  it("refuses a route naming an upstream the model is not bound to as not offered (inner#2312)", async () => {
+    const failed = expectState(await runner().plan("voice-clone", video, { mode: "upstream", upstream: "ws_b" }, options()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "ws_b", kind: "not_offered" }]);
   });
 });
 
@@ -569,12 +571,15 @@ describe("WaveSpeed answers at the edges of their shapes", () => {
     expect(await r.send(stored(planned.ticket), live()).catch((e: unknown) => e)).toBeInstanceOf(NoAnswer);
   });
 
-  it("refuses a ticket on an upstream the configuration no longer binds the model to", async () => {
+  it("moves a ticket off an upstream the configuration no longer binds the model to, before sending it there (inner#2312)", async () => {
     const planned = expectState(await runner().plan("seedance", video, DEFAULT, options()), "send");
+    expect(planned.ticket.upstream).toBe("ws_a");
     const raw = config();
     raw.media.models.seedance = { upstreams: seedance().filter((b) => b.upstream !== "ws_a") };
     const later = createMediaRunner(createProvider({ config: raw, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
-    await expect(later.send(stored(planned.ticket), live())).rejects.toThrow("seedance is not bound to ws_a");
+    const moved = expectState(await later.send(stored(planned.ticket), live()), "send");
+    expect(moved.ticket.upstream).not.toBe("ws_a");
+    expect(a.seen).toHaveLength(0);
   });
 
   it("throws a submit error of no known kind as it is, moving to no other upstream", async () => {
@@ -714,7 +719,7 @@ describe("ticketFromLegacy", () => {
     const r = runner();
     a.answer(() => result("p-old", "processing"));
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
     };
     const answer = expectState(await r.ticketFromLegacy("seedance", video, DEFAULT, options(), legacy), "running");
     await r.poll(stored(answer.ticket), live());
@@ -725,7 +730,7 @@ describe("ticketFromLegacy", () => {
     const r = runner();
     a.answer(() => result("p-old", "processing"));
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "submitted" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
     };
     const answer = expectState(await r.ticketFromLegacy("seedance-limited", { ...video, params: { ...video.params, duration: 10 } }, DEFAULT, options(), legacy), "running");
     await r.poll(stored(answer.ticket), live());
@@ -743,8 +748,8 @@ describe("ticketFromLegacy", () => {
   });
 
   it("fails a legacy run of a model with no WaveSpeed binding with a typed reason", async () => {
-    const r = runner({ WS_A_KEY: "key-a", WS_B_KEY: "key-b", FAL_C_KEY: "key-c" });
-    const answer = expectState(await r.ticketFromLegacy("fal-only", video, DEFAULT, options(), { providerTaskId: "p-old" }), "failed");
+    const r = runner({ WS_A_KEY: "key-a", WS_B_KEY: "key-b", OR_C_KEY: "key-c" });
+    const answer = expectState(await r.ticketFromLegacy("off-wavespeed", video, DEFAULT, options(), { providerTaskId: "p-old" }), "failed");
     expect(answer.reason).toBeInstanceOf(NoUpstreamAvailable);
     expect(answer.costs).toEqual([]);
     expect(b.seen).toHaveLength(0);
@@ -766,8 +771,8 @@ describe("ticketFromLegacy", () => {
     });
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const speech = { prompt: "hello there", params: { audio: "https://cdn.example/a.mp3" } };
@@ -847,6 +852,8 @@ describe("the outputs of a finished run", () => {
   it.each([
     ["a url with a comma", "https://out.example/a,b.png", { kind: "url", url: "https://out.example/a,b.png" }],
     ["a data URI without a type, as text", "data:,hi", { kind: "bytes", bytes: new Uint8Array([104, 105]), contentType: "text/plain" }],
+    // Each %XX is one byte, not UTF-8; a stray "%" stays as it is.
+    ["a percent-encoded data URI, byte for byte", "data:image/jpeg,%FF%D8%FF%E0A%", { kind: "bytes", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 65, 37]), contentType: "image/jpeg" }],
   ])("delivers %s", async (_label, url, output) => {
     const r = runner();
     a.answer(({ method, path }) => {
@@ -1024,7 +1031,7 @@ describe("ticketFromLegacy — the rows a run before the provider layer stored",
       if (path === "/predictions/p-voc/result") return result("p-voc", "completed", [{ vocal_id: "voc-1" }]);
       return result("p-song", "processing");
     });
-    const row = (position: number, kind: "upload_reference" | "upload_melody" | "vocal" | "generate", endpoint: string) => ({ position, kind, endpoint, itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 });
+    const row = (position: number, kind: "upload_reference" | "upload_melody" | "vocal" | "generate", endpoint: string) => ({ position, kind, endpoint, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 });
     const legacy = {
       steps: [
         row(0, "upload_reference", "mureka-ai/create-upload-id"),
@@ -1150,7 +1157,7 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
 
   it("answers failed with the upstream's own words for a step that already failed", async () => {
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "failed" as const, predictionId: "p1", output: { error: "content policy" }, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "failed" as const, predictionId: "p1", output: { error: "content policy" }, inlineCostUsd: 0 }],
     };
     const failed = expectState(await runner().ticketFromLegacy("seedance", video, DEFAULT, options(), legacy), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
@@ -1162,8 +1169,8 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
     a.answer(() => result("p-voice", "processing"));
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "submitted" as const, predictionId: "p-voice", output: {}, inlineCostUsd: 0 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "submitted" as const, predictionId: "p-voice", output: {}, inlineCostUsd: 0 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const cached: MediaClone[] = [{ upstream: "ws_a", kind: "voice", sourceKey: "sha-a", upstreamId: "voice-on-a" }];
@@ -1177,8 +1184,8 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
     a.answer(({ method }) => (method === "POST" ? accepted("p-speak") : result("p-speak", "processing")));
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const cached: MediaClone[] = [{ upstream: "ws_a", kind: "voice", sourceKey: "sha-a", upstreamId: "voice-on-a" }];
@@ -1195,7 +1202,7 @@ describe("ticketFromLegacy — what earlier pickups left", () => {
     const r = runner();
     a.answer(({ path }) => (path === "/billings/search" ? billing([{ type: "deduct", price: 0.1 }]) : undefined));
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "done" as const, predictionId: "p1", output, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "done" as const, predictionId: "p1", output, inlineCostUsd: 0 }],
     };
     let answer = await r.ticketFromLegacy("seedance", video, DEFAULT, options(), legacy);
     if (answer.state === "running") answer = await r.poll(stored(answer.ticket), live());
@@ -1553,7 +1560,7 @@ describe("ticketFromLegacy at the edges of what the worker stored", () => {
 
   it("fails a legacy run whose failed step stored no words, naming the step", async () => {
     const legacy = {
-      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "failed" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", status: "failed" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
     };
     const answer = expectState(await runner().ticketFromLegacy("seedance", video, DEFAULT, options(), legacy), "failed");
     expect(answer.reason).toBeInstanceOf(UpstreamTaskFailed);
@@ -1561,29 +1568,3 @@ describe("ticketFromLegacy at the edges of what the worker stored", () => {
   });
 });
 
-describe("a SandBase speech that first completes without its output", () => {
-  it("keeps waiting on it while the clone before it stays done, and delivers it once the output is stored", async () => {
-    const raw = config();
-    raw.upstreams.sandbase = { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 60_000 };
-    raw.media.models["sb-voice"] = { upstreams: [{ ...voiceClone[0]!, upstream: "sandbase" }] };
-    const provider = createProvider({ config: raw, keyOf: (name) => ({ SANDBASE_API_KEY: "key-sb" })[name], llmMaxRetries: 2, cleanText: (t) => t });
-    const r = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
-    let asked = 0;
-    b.answer(({ method, path, body }) => {
-      if (path.endsWith("/cost")) return { status: 200, body: { settled: true, cost: 0.1 } };
-      if (method === "POST") {
-        return (body as { model: string }).model === "minimax/voice-clone"
-          ? { status: 200, body: { id: "s-voice", status: "completed", outputs: [{ url: "https://out.example/voice.json", custom_voice_id: "V1" }] } }
-          : { status: 200, body: { id: "s-speak", status: "running" } };
-      }
-      return ++asked === 1 ? { status: 200, body: { id: "s-speak", status: "completed", outputs: [] } } : { status: 200, body: { id: "s-speak", status: "completed", outputs: [{ url: "https://out.example/s.mp3" }] } };
-    });
-    const planned = expectState(await r.plan("sb-voice", { prompt: "hello", params: { audio: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
-    const toSpeak = expectState(await r.send(stored(planned.ticket), live()), "send");
-    const speaking = expectState(await r.send(stored(toSpeak.ticket), live()), "running");
-    const empty = expectState(await r.poll(stored(speaking.ticket), live()), "running");
-    const done = expectState(await r.poll(stored(empty.ticket), live()), "done");
-    expect(done.outputs).toEqual([{ kind: "url", url: "https://out.example/s.mp3" }]);
-    expect(done.costs).toEqual([expect.objectContaining({ state: "known", usd: 0.1 }), expect.objectContaining({ state: "known", usd: 0.1 })]);
-  });
-});

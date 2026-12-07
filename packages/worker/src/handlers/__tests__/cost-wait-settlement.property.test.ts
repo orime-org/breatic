@@ -79,6 +79,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real job name the worker routes run steps by.
+  RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   taskService: {
     getByIdInternal: vi.fn(async () => ({ ...h.state.row, userId: "user-1", startedAt: new Date(h.state.now - 4_000), providerResultUrl: null })),
@@ -231,14 +233,14 @@ describe("settling a generation that waited on its cost", () => {
           h.state.feedCredits = [];
           h.state.crashes = new Set(crashes);
           h.state.now = NOW;
-          const lookups = answers.map((_, i) => ({ upstream: "fal", predictionId: `p-${i}` }));
+          const lookups = answers.map((_, i) => ({ upstream: "wavespeed", predictionId: `p-${i}` }));
           h.runModelTask.mockResolvedValue({
             outputs: [{ kind: "url", url: URL }],
             costs: [
               ...known.map((value) => ({ state: "known", usd: value, source: "reported" })),
               ...lookups.map((lookup) => ({ state: "pending", lookup })),
             ],
-            servedBy: "fal",
+            servedBy: "wavespeed",
             passedOverCosts: [],
           });
           h.lookup.mockImplementation(async (lookup: { predictionId: string }) => {

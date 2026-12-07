@@ -22,7 +22,7 @@ import { useRunningTurns } from '@web/stores/running-turns';
 import { BEAT, replyEnds, replyOpens, settle, stubRunWire, type RunWire, storesWhatIsDrawn } from '@web/test-utils/chat-run-wire';
 
 /** What a sync answers when nothing holds the conversation. */
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 /** What a sync answers while a run holds it. */
 const RUNNING: ChatSyncAnswer = { ...IDLE, running: true };

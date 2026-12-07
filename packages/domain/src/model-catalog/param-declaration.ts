@@ -78,9 +78,6 @@ const declarationSchema = z.object({
   // A list the endpoint has no field for: each entry is written into the
   // prompt with this template.
   into_prompt: z.string().optional(),
-  // A switch that lets the model plan its own shots (Kling's auto_shots), drawn
-  // in the Shots control beside writing the shots one by one.
-  shots_auto: z.boolean().optional(),
   // How a value reads on screen, when its own spelling is not that sentence
   // (`left_right` reads "Left first"): a value of a choice or a step of a
   // range. English and never localized, like the model's own description.
@@ -156,7 +153,6 @@ const DECLARATION_KEYS: ReadonlySet<string> = new Set([
   "remote_source",
   "absent_value",
   "into_prompt",
-  "shots_auto",
   "label",
   "value_labels",
   "value_locales",
@@ -361,9 +357,10 @@ function faultsOn(
     }
   }
 
-  // The Shots control reads this switch as on or off.
-  if (declared.shots_auto === true && !(declared.values?.length === 2 && declared.values.includes(true) && declared.values.includes(false))) {
-    faults.push("shots_auto marks a switch, so it needs values: [true, false]");
+  // A run writes a node's shots into the prompt; a storyboard param with no
+  // template for that would reach the run as nothing.
+  if (declared.fill === "storyboard" && (declared.type !== "items" || declared.into_prompt === undefined)) {
+    faults.push("fill: storyboard writes the shots into the prompt, so it needs type: items and into_prompt");
   }
 
   // One tag per value: the panel pairs them by position, so a short list

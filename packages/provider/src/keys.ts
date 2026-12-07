@@ -10,7 +10,7 @@
 
 import { createHash } from "node:crypto";
 import type { ProviderConfig } from "@provider/config/schema.js";
-import { paidBy, type Cost, type CostLookup, type Payer, type RunPart } from "@provider/cost.js";
+import { paidBy, type Cost, type CostLookup, type Payer } from "@provider/cost.js";
 import { AccountKeyFailure, NoUpstreamAvailable, UpstreamRequestRejected } from "@provider/errors.js";
 import { accountFailureOf, type Failure, type Turned } from "@provider/routing/decide.js";
 
@@ -235,40 +235,34 @@ export function llmFailureOn(keys: KeySet, model: string, upstream: string, clas
   };
 }
 
-/** Whose keys each part of a media run ran on, as its ticket records them; absent means the deployment's. */
+/** Whose keys a media run's steps ran on, as its ticket records it; absent means the deployment's. */
 export interface TicketOwners {
-  /** The media steps'. */
   keysOwner?: Payer;
-  /** The description step's (an understand call inside the run). */
-  llmKeysOwner?: Payer;
 }
 
 /**
- * The owners a new ticket records.
+ * The owner a new ticket records.
  * @param keys - The media steps' set.
- * @param llmKeys - The description step's set.
- * @returns The fields, each left out for the deployment's.
+ * @returns The field, left out for the deployment's.
  */
-export function ticketOwners(keys: KeySet, llmKeys: KeySet): TicketOwners {
+export function ticketOwners(keys: KeySet): TicketOwners {
   const media = ownerRecord(keys);
-  const llm = ownerRecord(llmKeys);
-  return { ...(media === undefined ? {} : { keysOwner: media }), ...(llm === undefined ? {} : { llmKeysOwner: llm }) };
+  return media === undefined ? {} : { keysOwner: media };
 }
 
 /**
- * The payer a media run's costs of one part are marked with: none on a run wholly on the deployment's keys, else the
- * part's owner, the deployment's included, with the part itself (a pending cost's lookup too), so the caller can split
- * the run's costs by payer and ask and record each with that part's key, whichever upstream billed it.
+ * The payer a media run's costs are marked with: none on the deployment's keys; on an account's, the account,
+ * with the part they paid for (`media`, a pending cost's lookup too), so the caller looks a cost up with the media
+ * key even when the run's upstream is the one an account's language-model calls run on.
  * @param owners - The ticket's owners.
- * @param part - The media steps' costs or the description's.
  * @returns The marking.
  */
-export function paidInRun(owners: TicketOwners, part: RunPart): (cost: Cost) => Cost {
-  if (owners.keysOwner === undefined && owners.llmKeysOwner === undefined) return paidBy(undefined);
-  const paid = paidBy((part === "media" ? owners.keysOwner : owners.llmKeysOwner) ?? "deployment");
+export function paidInRun(owners: TicketOwners): (cost: Cost) => Cost {
+  if (owners.keysOwner === undefined) return paidBy(undefined);
+  const paid = paidBy(owners.keysOwner);
   return (cost) => {
     const marked = paid(cost);
-    return marked.state === "pending" ? { ...marked, lookup: { ...marked.lookup, part }, part } : { ...marked, part };
+    return marked.state === "pending" ? { ...marked, lookup: { ...marked.lookup, part: "media" }, part: "media" } : { ...marked, part: "media" };
   };
 }
 

@@ -103,7 +103,8 @@ export type MiniToolIcon =
   | "Waves"
   | "Mic"
   | "Music2"
-  | "Sparkles";
+  | "Sparkles"
+  | "Languages";
 
 /**
  * One choice of an enum param. It reads as its `label` when it has one — the
@@ -244,7 +245,26 @@ export interface MiniToolModelParam {
    * params so marked, the azimuth first; `percent` a 0–1 range read as a
    * whole percentage.
    */
-  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent";
+  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages";
+}
+
+/** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */
+export interface MiniToolVariantOption {
+  readonly value: string;
+  /** The option's name, the same words in every language, as a model param's value names are. */
+  readonly label: string;
+  readonly model: string;
+  readonly outputs: readonly MiniToolOutput[];
+}
+
+/**
+ * The ways a model tool offers, picked in the panel and sent under `key` among the run's params. The tool's own
+ * `run.model` and `outputs` are the default option's.
+ */
+export interface MiniToolVariant {
+  readonly key: string;
+  readonly default: string;
+  readonly options: readonly MiniToolVariantOption[];
 }
 
 /** A second piece of media the tool reads, picked from the canvas. */
@@ -276,6 +296,11 @@ export interface MiniToolOutput {
   readonly namePrefix: string;
   /** A video stored as WebM rather than MP4: a transparent split output, VP9 with alpha (§93 D5-12). */
   readonly container?: "webm";
+  /**
+   * The label the upstream gives this result (an OpenRouter separated track's type): the run's outputs are matched to
+   * result nodes by it, and a node whose label the answer lacks fails on its own (inner#2082).
+   */
+  readonly track?: string;
 }
 
 /**
@@ -387,6 +412,8 @@ interface VariableOutputs {
 export interface ModelToolSpec extends MiniToolBase, FixedOutputs {
   readonly run: { readonly kind: "model"; readonly model: string };
   readonly params: readonly MiniToolModelParam[];
+  /** Present on a tool whose user picks how it runs; read through `modelRunOf`. */
+  readonly variant?: MiniToolVariant | undefined;
 }
 
 /** The run and params of a tool run in the browser or in the container. */

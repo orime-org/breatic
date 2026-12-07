@@ -42,6 +42,7 @@ import type {
 } from "@breatic/shared";
 import type { AdsConversionJob } from "@core/ads/ads-types.js";
 import type { CreditGrantResult, CreditGrantWrite } from "@core/credit/credit-grant-contract.js";
+import type { CreditLotInvalidationResult, CreditLotInvalidationWrite } from "@core/credit/credit-lot-invalidation-contract.js";
 import type { EnterpriseCreditPurchaseResult, EnterpriseCreditPurchaseWrite } from "@core/credit/enterprise-credit-purchase-contract.js";
 import type { EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@core/auth/enterprise-membership-contract.js";
 import type { AccountManagementWrite, AccountManagementDecision, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
@@ -526,12 +527,35 @@ export const conversations = pgTable(
     // The Agent model this conversation is answered by (0114, #1363). Null
     // for a conversation from before the picker until its next message.
     agentModel: varchar("agent_model", { length: 100 }),
+    // The conversation as an Agent on the icon rail (0157, inner#2250). The
+    // CHECKs on the role and the colour live in the migration, as elsewhere.
+    avatarEmoji: varchar("avatar_emoji", { length: 16 }),
+    // An uploaded picture, which wins over the emoji.
+    avatarAssetId: uuid("avatar_asset_id").references(() => studioAssets.id, { onDelete: "restrict" }),
+    // The storage key of an upload on its way; its registration lands only
+    // while this still matches, as `studios.avatar_pending_key` does.
+    avatarPendingKey: text("avatar_pending_key"),
+    // The role template this Agent's role was copied from (one of
+    // `AGENT_ROLE_TEMPLATE_KEYS`; a label only), and the role text it holds,
+    // which the user may rewrite or empty. No defaults: every insert names both.
+    rolePreset: varchar("role_preset", { length: 32 }).notNull(),
+    rolePrompt: text("role_prompt").notNull(),
+    // The default avatar's palette hue, picked at creation to differ from the
+    // Agent below it and kept, like a picture.
+    avatarColor: varchar("avatar_color", { length: 16 }).default("red").notNull(),
+    // The user's own order within a project, smallest on top.
+    sortOrder: integer("sort_order").default(0).notNull(),
+    // The newest turn the user has seen; a newer answered turn is a new result.
+    readTurnIndex: integer("read_turn_index").default(0).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("conversations_user_id_idx").on(table.userId),
     index("conversations_project_id_idx").on(table.projectId),
+    index("conversations_user_project_sort_idx")
+      .on(table.userId, table.projectId, table.sortOrder)
+      .where(sql`${table.deletedAt} IS NULL`),
   ],
 );
 
@@ -866,11 +890,17 @@ export const tasks = pgTable(
     slotCheckedAt: timestamp("slot_checked_at", { withTimezone: true }),
     /** The running-task limit the gate used at that judgement. */
     slotWaitLimit: integer("slot_wait_limit"),
+    /**
+     * The tasks a step of a proposal card's run waits on, whose results it takes (inner#2193, 0158); empty for every
+     * other task, and emptied in the transaction that admits the step.
+     */
+    waitsOn: uuid("waits_on").array().default(sql`'{}'::uuid[]`).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("tasks_user_id_idx").on(table.userId),
+    index("tasks_waits_on_idx").using("gin", table.waitsOn),
     index("tasks_user_running_idx")
       .on(table.userId, table.startedAt)
       .where(sql`${table.status} = 'running'`),
@@ -899,7 +929,8 @@ export const tasks = pgTable(
 
 /**
  * The upstream calls one task makes, in order (#2156): a Mureka upload, a
- * cloned voice, vocal or element, then the model's own call, and after it the
+ * cloned voice or vocal, then the model's own call (one result step per
+ * result when a canvas generation asks for several, inner#2037), and after it the
  * speech for Voice Cloning or the rig for a 3D generation asked to rig a skeleton. Written by the worker on the task's first run
  * and advanced only by its step executor, so a redelivered job resumes from
  * the first step that is not done and never submits a step twice.
@@ -919,14 +950,14 @@ export const taskUpstreamSteps = pgTable(
     kind: varchar("kind", { length: 24 }).notNull(),
     /** The WaveSpeed model path the step posts to. */
     endpoint: varchar("endpoint", { length: 200 }).notNull(),
-    /** Which item of a list param the step serves (one element per image). */
+    /** A container job step's place in the step list; null on other steps (older element rows hold the item they served). */
     itemIndex: integer("item_index"),
     status: varchar("status", { length: 16 }).default("pending").notNull(),
     /** The WaveSpeed prediction id, stored before the first question about it. */
     predictionId: text("prediction_id"),
-    /** What the step answered: an upload id, a clone id, an output url, a description. */
+    /** What the step answered: an upload id, a clone id, an output url; a result step's ticket and its cell's outcome. */
     output: jsonb("output").$type<Record<string, unknown>>(),
-    /** What the step cost outside its prediction, in USD (the understand call of an element). */
+    /** What the step cost outside its prediction, in USD. */
     inlineCostUsd: doublePrecision("inline_cost_usd").default(0).notNull(),
     ...timestamps,
   },
@@ -936,7 +967,7 @@ export const taskUpstreamSteps = pgTable(
 // ── Studio upstream clones ───────────────────────────────────────────
 
 /**
- * The voices, vocals and elements a studio has had cloned upstream, by the
+ * The voices and vocals a studio has had cloned upstream, by the
  * source they were cloned from (#2156): the first run on a source clones it,
  * every later run reuses the id. Read and written only by the worker.
  *
@@ -954,7 +985,7 @@ export const studioUpstreamClones = pgTable(
     /** The upstream that made the clone; a source has at most one live clone on each. */
     upstream: text("upstream").notNull(),
     kind: varchar("kind", { length: 16 }).notNull(),
-    /** The source asset's sha256; an element adds its name after a colon. */
+    /** The source asset's sha256 (older element rows add a name after a colon). */
     sourceKey: text("source_key").notNull(),
     upstreamId: text("upstream_id").notNull(),
     /** Whose upstream account holds the clone: `deployment` for our keys, else the `account_provider_keys` row it was made with (0131, inner#1953). */
@@ -1025,6 +1056,12 @@ export const nodeHistory = pgTable(
     durationSeconds: numeric("duration_seconds", { precision: 12, scale: 3, mode: "number" }),
     mimeType: varchar("mime_type", { length: 100 }),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
+    /**
+     * The result's place in its run (inner#2037): a run asking for several
+     * results records one success row per result on the same node. Zero for a
+     * run of one and for every row other than a generation's.
+     */
+    resultIndex: smallint("result_index").default(0).notNull(),
 
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -1039,12 +1076,12 @@ export const nodeHistory = pgTable(
       table.nodeId,
       table.createdAt,
     ),
-    // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id)
-    // WHERE entry_type='generation' AND status='success' AND deleted_at IS
-    // NULL lives in migration 0036 (Drizzle's builder does not emit partial
-    // unique indexes — same note as project_activities / project_invitations).
-    // Double-live executions and a billed-redelivery re-record of one task
-    // collapse to one row through it.
+    // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id,
+    // result_index) WHERE entry_type='generation' AND status='success' AND
+    // deleted_at IS NULL lives in migration 0154 (Drizzle's builder does not
+    // emit partial unique indexes — same note as project_activities /
+    // project_invitations). Double-live executions and a billed-redelivery
+    // re-record of one result collapse to one row through it.
     //
     // Content uniqueness (#2186): a partial UNIQUE (project_id, node_id,
     // md5(content)) WHERE status='success' AND content IS NOT NULL AND
@@ -1270,6 +1307,18 @@ export const creditGrantOperations = pgTable("credit_grant_operations", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+/** Original invalidation decisions retain their keys even for absent logical lots. */
+export const creditLotInvalidationOperations = pgTable("credit_lot_invalidation_operations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  lotId: uuid("lot_id").notNull(),
+  requestedBy: uuid("requested_by").notNull(),
+  requestBody: jsonb("request_body").$type<CreditLotInvalidationWrite>().notNull(),
+  result: jsonb("result").$type<CreditLotInvalidationResult>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 /** Original enterprise purchase decisions retain keys after membership changes. */
 export const enterpriseCreditPurchaseOperations = pgTable("enterprise_credit_purchase_operations", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -1317,8 +1366,6 @@ export const accountProviderKeys = pgTable(
     lastBalanceCurrency: varchar("last_balance_currency", { length: 8 }),
     lastBalanceState: text("last_balance_state").$type<"known" | "unsupported" | "forbidden" | "no_cap">(),
     lastFailure: text("last_failure"),
-    /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
-    lastCostsReadable: boolean("last_costs_readable"),
     /** What the key has spent in USD, in all and this month, where its upstream states it (OpenRouter); null otherwise (0149). */
     lastUsageTotal: numeric("last_usage_total"),
     lastUsageMonth: numeric("last_usage_month"),
@@ -1586,7 +1633,7 @@ export const creditLots = pgTable(
       { onDelete: "restrict" },
     ),
     // One of `active` / `depleted` / `refund_pending` / `refunding` /
-    // `refunded`. CHECK in 0061.
+    // `refunded` / `invalidated`. CHECK widened in 0155.
     lifecycle: varchar("lifecycle", { length: 16 }).notNull(),
     refundAttempts: integer("refund_attempts").default(0).notNull(),
     /**
@@ -3053,8 +3100,8 @@ export const studioAssets = pgTable(
      * 'ai' (worker-generated) | 'upload' (user upload) | 'cover' (#1826 §4.5:
      * a video's first-class cover asset — a normal row that counts toward
      * storage, kind judged from the cover itself) | 'project_cover' /
-     * 'studio_avatar' (a picture uploaded to be a project's cover or a
-     * studio's avatar) | 'agent' (a link the chat agent saved for the user,
+     * 'studio_avatar' / 'conversation_avatar' (a picture uploaded to be a
+     * project's cover, a studio's avatar or an Agent's avatar, inner#2250) | 'agent' (a link the chat agent saved for the user,
      * inner#1315; usually a picture, but the row keeps whatever uploadable
      * type the link held). A dedup hit keeps the first uploader's value, so this
      * does not say what a row is used as. varchar, no schema change.
@@ -3273,8 +3320,8 @@ export const uploadGrants = pgTable(
     /**
      * What the asset this grant produces is, in the ledger's own values (see
      * `studio_assets.source`). Null means an ordinary upload; a browser-issued
-     * grant carries `project_cover` or `studio_avatar` when it was asked for
-     * one of those pictures.
+     * grant carries `project_cover`, `studio_avatar` or `conversation_avatar`
+     * when it was asked for one of those pictures.
      *
      * Deliberately not named `source`: that column above is a different
      * vocabulary (it holds `mini_tool`, read by node_history and the activity

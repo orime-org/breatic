@@ -39,11 +39,12 @@ import { HTTPException } from "hono/http-exception";
 import { REQUEST_SHAPE_REASON, t } from "@breatic/shared";
 import { AppError, SpendCapReachedError, TooManyRequestsError } from "@core/app-errors.js";
 import { AccountAccessError } from "@core/auth/account-access.js";
-import { RequestShapeError } from "@core/http/validate.js";
+import { RequestShapeError, UnstorableTextError } from "@core/http/validate.js";
 
 /** What the error handler tells its service to log; core itself never logs. */
 export type ErrorHandlerEvent =
   | { kind: "auth_rejected"; status: number; name: string; path: string }
+  | { kind: "unstorable_text"; path: string; userId?: string }
   | { kind: "unhandled"; err: unknown; status?: number };
 
 /**
@@ -71,6 +72,10 @@ export function createErrorHandler(deps: { report: (event: ErrorHandlerEvent) =>
       // 409 / validation) are normal business outcomes, not logged here.
       if (err.statusCode === 401 || err.statusCode === 403) {
         deps.report({ kind: "auth_rejected", status: err.statusCode, name: err.name, path: c.req.path });
+      }
+      if (err instanceof UnstorableTextError) {
+        const userId = (c.var as { user?: { id?: string } }).user?.id;
+        deps.report({ kind: "unstorable_text", path: c.req.path, ...(userId === undefined ? {} : { userId }) });
       }
       if (err instanceof TooManyRequestsError) {
         return c.json(

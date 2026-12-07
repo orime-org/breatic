@@ -278,11 +278,11 @@ test('a read still waiting when the Project page opens again is read and answere
   };
   await page.route('**/chat/open', (route) => withStored(route, (json) => (json.data as { current: Record<string, unknown> }).current));
   await page.route(`**/chat/conversations/${conversationId}`, (route) => withStored(route, (json) => json.data as Record<string, unknown>));
-  await page.route('**/chat/running?*', (route) =>
+  await page.route('**/chat/agent-status?*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ data: { conversation_ids: [], awaiting_conversation_ids: sent.length < 2 ? [conversationId] : [] } }),
+      body: JSON.stringify({ data: { running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: sent.length < 2 ? [conversationId] : [] } }),
     }),
   );
 

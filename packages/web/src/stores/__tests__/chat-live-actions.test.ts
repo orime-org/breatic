@@ -24,7 +24,7 @@ import { chatAttachments } from '@web/stores/chat-attachments';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { replyOpens, settle, stubRunWire, type RunWire, storesWhatIsDrawn } from '@web/test-utils/chat-run-wire';
 
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 /** A paused reply holding a questionnaire that waits. */
 const PAUSED: StoredUiMessage = {

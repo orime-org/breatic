@@ -30,6 +30,8 @@ interface PriceFact {
 /** One run of a formula: the fields it reads and what OpenRouter's stated price makes of them. */
 interface PriceCase {
   readonly input: Readonly<Record<string, unknown>>;
+  /** Clip lengths in seconds by upstream field, for a formula priced on its sources. */
+  readonly durations?: Readonly<Record<string, readonly number[]>>;
   readonly usd: (fact: PriceFact) => number;
 }
 
@@ -58,6 +60,16 @@ const line = (billable: string, variant?: string) => (fact: PriceFact): number =
  * @returns Its price.
  */
 const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_skus![sku]);
+
+/**
+ * A GPT Image 2.6 run on OpenRouter: OpenAI's own price for the image (as WaveSpeed lists it before its discount, since
+ * OpenAI states its tokens per image only in a calculator), held to OpenRouter's output-image token price against
+ * OpenAI's $30 a million, so a change of OpenRouter's rate fails here.
+ * @param usd - OpenAI's price of the run at $30 a million output tokens.
+ * @returns The run's price under OpenRouter's stated rate.
+ */
+const gptImage = (usd: number) => (fact: PriceFact): number => (usd * line("output_image")(fact)) / 0.00003;
+
 const urls = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${i}`);
 
 const nanoBanana2: readonly PriceCase[] = Object.entries(FLASH_IMAGE_TOKENS).map(([resolution, tokens]) => ({ input: { resolution }, usd: (f) => tokens * line("output_image")(f) }));
@@ -65,6 +77,22 @@ const nanoBanana2: readonly PriceCase[] = Object.entries(FLASH_IMAGE_TOKENS).map
 const TTS_TOKENS_PER_SECOND = 25;
 /** Output video tokens a second: width * height * 24 / 1024, as OpenRouter states for Seedance 2.0. */
 const seedanceTokens = (width: number, height: number): number => (width * height * 24) / 1024;
+/**
+ * A case for every ratio at every resolution of a Seedance model on OpenRouter, each priced at the output size given.
+ * @param sizes - Width and height of the output, by resolution and ratio.
+ * @param seconds - The run's length.
+ * @returns The cases.
+ */
+const seedanceGrid = (sizes: Readonly<Record<string, Readonly<Record<string, readonly [number, number]>>>>, seconds: number): PriceCase[] =>
+  Object.entries(sizes).flatMap(([resolution, byRatio]) => Object.entries(byRatio).map(([ratio, [width, height]]) => ({
+    input: { resolution, aspect_ratio: ratio, duration: seconds },
+    usd: (f: PriceFact) => seconds * seedanceTokens(width, height) * sku("video_tokens")(f),
+  })));
+/** Seedance 2.0 Fast's output size on OpenRouter by resolution and ratio (supported_sizes). */
+const FAST_SIZES = {
+  "480p": { "16:9": [854, 480], "4:3": [640, 480], "1:1": [480, 480], "3:4": [480, 640], "9:16": [480, 854], "21:9": [1120, 480] },
+  "720p": { "16:9": [1280, 720], "4:3": [960, 720], "1:1": [720, 720], "3:4": [720, 960], "9:16": [720, 1280], "21:9": [1680, 720] },
+} as const;
 const seedream = (images: number): readonly PriceCase[] => [
   { input: { resolution: "1k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
   { input: { resolution: "1.5k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
@@ -86,7 +114,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "nano-banana-2": nanoBanana2,
   "nano-banana-2-relight": nanoBanana2,
   "nano-banana-2-quick-edit": nanoBanana2,
-  "recraft-v4.1-pro-text-to-vector": [{ input: {}, usd: line("output_image") }],
   "riverflow-2.0-pro-text-to-image": [
     { input: { resolution: "1k" }, usd: line("output_image") },
     { input: { resolution: "2k" }, usd: line("output_image", "2k") },
@@ -115,12 +142,33 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", duration: 5 }, usd: (f) => (5 * sku("cents_per_second_output_720p")(f)) / 100 },
     { input: { resolution: "1080p", duration: 20 }, usd: (f) => (20 * sku("cents_per_second_output_1080p")(f)) / 100 },
   ],
+  // Seed Audio 1.5 is priced per second of output audio (its endpoint's completion price), estimated on the length
+  // chosen, or on the sources' seconds where there is none; Seed TTS 3.0 per input character (its prompt price).
+  "seed-audio-1.5": [{ input: { duration: 30 }, usd: (f) => 30 * Number((f.pricing as Record<string, string>).completion) }],
+  "seed-audio-1.5-video-to-audio": [{ input: { input_references: ["v", "a"] }, durations: { input_references: [10, 5] }, usd: (f) => 15 * Number((f.pricing as Record<string, string>).completion) }],
+  "seed-audio-1.5-stem-separation": [{ input: { input_references: ["a"] }, durations: { input_references: [60] }, usd: (f) => 60 * Number((f.pricing as Record<string, string>).completion) }],
+  "seed-tts-3.0": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
   "elevenlabs-v3": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
+  "gpt-image-2.6-sunburst-text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: gptImage(0.05) },
+    { input: { quality: "max", resolution: "1k" }, usd: gptImage(0.25) },
+  ],
+  "gpt-image-2.6-sunburst-edit": [
+    { input: { quality: "medium", resolution: "1k", input_references: ["a"] }, usd: gptImage(0.065) },
+    { input: { quality: "high", resolution: "1k", input_references: ["a", "b", "c"] }, usd: gptImage(0.105) },
+  ],
+  "gpt-image-2.6-flare-text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: gptImage(0.05) },
+    { input: { quality: "max", resolution: "1k" }, usd: gptImage(0.25) },
+  ],
+  "gpt-image-2.6-flare-edit": [
+    { input: { quality: "medium", resolution: "1k", input_references: ["a"] }, usd: gptImage(0.065) },
+    { input: { quality: "high", resolution: "1k", input_references: ["a", "b", "c"] }, usd: gptImage(0.105) },
+  ],
   "seedream-v5.5-text-to-image": seedream(0),
   "seedream-v5.5-edit": seedream(2),
   "seedance-2.5-text-to-video": [
-    // A real 480p 16:9 run of 4 s was billed for 864x480 (inner#2160).
-    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(864, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
     { input: { resolution: "720p", aspect_ratio: "21:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(1470, 630) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", aspect_ratio: "1:1", duration: 10 }, usd: (f) => 10 * seedanceTokens(1080, 1080) * sku("video_tokens_1080p")(f) },
     { input: { resolution: "1080p", aspect_ratio: "9:16", duration: 30 }, usd: (f) => 30 * seedanceTokens(1080, 1920) * sku("video_tokens_1080p")(f) },
@@ -130,6 +178,23 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "480p", duration: 4 }, usd: (f) => 4 * (428544 * 24 / 1024) * sku("video_tokens")(f) },
     { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * (927408 * 24 / 1024) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(2520, 1080) * sku("video_tokens_1080p")(f) },
+  ],
+  // Seedance 2.5 Flash and 2.0 Fast at the size OpenRouter lists for each resolution and ratio (supported_sizes), inner#2037.
+  "seedance-2.5-flash-text-to-video": seedanceGrid({
+    "480p": { "16:9": [854, 480], "4:3": [752, 560], "1:1": [640, 640], "3:4": [560, 752], "9:16": [480, 854], "21:9": [992, 432] },
+    "720p": { "16:9": [1280, 720], "4:3": [1112, 834], "1:1": [960, 960], "3:4": [834, 1112], "9:16": [720, 1280], "21:9": [1470, 630] },
+  }, 5),
+  "seedance-2.5-flash-image-to-video": [
+    // The image decides the shape; the estimate takes the largest size OpenRouter lists for the resolution, an upper bound.
+    { input: { resolution: "480p", duration: 5 }, usd: (f) => 5 * seedanceTokens(992, 432) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", duration: 12 }, usd: (f) => 12 * seedanceTokens(1112, 834) * sku("video_tokens")(f) },
+  ],
+  "seedance-2.0-fast-text-to-video": seedanceGrid(FAST_SIZES, 4),
+  "seedance-2.0-fast-image-to-video": [
+    // A ratio the user picks is priced at its size; one that follows the image at the largest size of the resolution.
+    ...seedanceGrid(FAST_SIZES, 6),
+    { input: { resolution: "480p", duration: 5 }, usd: (f) => 5 * seedanceTokens(1120, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", duration: 10 }, usd: (f) => 10 * seedanceTokens(1680, 720) * sku("video_tokens")(f) },
   ],
   "gemini-3.8-flash-text-to-speech": [
     // 126 ASCII characters read as 10 seconds of audio (a real run read 48 in 3.8 s) and 31.5 input tokens (four characters a token)...
@@ -172,7 +237,7 @@ describe("OpenRouter's prices in the shipped configuration", () => {
       const fact = factOf(binding);
       const { base_price, formula, discount_rate } = binding.pricing as { base_price: number; formula: string; discount_rate: number };
       for (const c of CASES[model] ?? []) {
-        const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, {});
+        const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
         expect(usd, JSON.stringify(c.input)).toBeCloseTo(c.usd(fact), 9);
       }
     });
@@ -204,7 +269,7 @@ describe("a run with a value OpenRouter cannot take", () => {
     const aria = run({ prompt: line1000, params: { voice_id: "Aria" } });
     expect(await rejectedInput(rules, "openrouter", aria)).toBeDefined();
     expect((await orderByPrice(rules, availability, aria)).map((e) => e.upstream)).not.toContain("openrouter");
-    expect((await estimateCost(rules, availability, aria, { mode: "default" }))?.upstream).toBe("fal");
+    expect((await estimateCost(rules, availability, aria, { mode: "default" }))?.upstream).toBe("wavespeed");
   });
 
   it("leaves OpenRouter out of a Gemini Omni reference run that carries reference videos", async () => {
@@ -214,5 +279,41 @@ describe("a run with a value OpenRouter cannot take", () => {
     expect((await orderByPrice(rules, availability, run({ prompt: "a fox", params }))).map((e) => e.upstream)).toContain("openrouter");
     const withVideo = run({ prompt: "a fox", params: { ...params, videos: ["v0"] }, durations: { videos: [2] } });
     expect((await orderByPrice(rules, availability, withVideo)).map((e) => e.upstream)).not.toContain("openrouter");
+  });
+});
+
+describe("the default route of a Seedance run, now that OpenRouter serves Seedance 2.5 Flash and 2.0 Fast (inner#2037)", () => {
+  const run = (params: Record<string, unknown>): EstimateInput => ({ params, prompt: "a fox", durations: {}, placeholders: [], durationsMissing: [] });
+  /**
+   * Each upstream's estimate of a run, cheapest first, OpenRouter's top-up fee in its own.
+   * @param model - The model.
+   * @param params - The run's params.
+   * @returns Upstream and price.
+   */
+  const order = async (model: string, params: Record<string, unknown>): Promise<[string, number][]> =>
+    (await orderByPrice(provider.pricingRules(model), provider.availability(model), run(params))).map((e) => [e.upstream, e.usd]);
+  const fee = 1 + (config.upstreams.openrouter?.top_up_fee ?? 0);
+
+  it("opens a 5 s 480p 16:9 Seedance 2.5 Flash text run on OpenRouter, below WaveSpeed's $0.54", async () => {
+    const params = { aspect_ratio: "16:9", duration: 5, generate_audio: true, resolution: "480p" };
+    const priced = await order("seedance-2.5-flash-text-to-video", params);
+    expect(priced.map(([u]) => u)).toEqual(["openrouter", "wavespeed"]);
+    expect(priced[0]![1]).toBeCloseTo(0.33626 * fee, 4);
+    expect(priced[1]![1]).toBeCloseTo(0.54, 6);
+    expect((await estimateCost(provider.pricingRules("seedance-2.5-flash-text-to-video"), provider.availability("seedance-2.5-flash-text-to-video"), run(params), { mode: "default" }))?.upstream).toBe("openrouter");
+  });
+
+  it("opens a 1080p Seedance 2.5 Flash text run on WaveSpeed, the one upstream that renders it", async () => {
+    const params = { aspect_ratio: "16:9", duration: 5, generate_audio: true, resolution: "1080p" };
+    expect(await order("seedance-2.5-flash-text-to-video", params)).toEqual([["wavespeed", expect.closeTo(2.7, 6)]]);
+    expect((await estimateCost(provider.pricingRules("seedance-2.5-flash-text-to-video"), provider.availability("seedance-2.5-flash-text-to-video"), run(params), { mode: "default" }))?.upstream).toBe("wavespeed");
+  });
+
+  it("prices a 4 s 480p 16:9 Seedance 2.0 Fast text run on OpenRouter at $0.2152 before the fee, below WaveSpeed's $0.32", async () => {
+    const params = { aspect_ratio: "16:9", duration: 4, generate_audio: true, resolution: "480p" };
+    const priced = await order("seedance-2.0-fast-text-to-video", params);
+    expect(priced.map(([u]) => u)).toEqual(["openrouter", "wavespeed"]);
+    expect(priced[0]![1] / fee).toBeCloseTo(0.2152, 4);
+    expect(priced[1]![1]).toBeCloseTo(0.32, 6);
   });
 });

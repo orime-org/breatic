@@ -547,3 +547,21 @@ describe('NodeContextMenu — open source animation (#1490)', () => {
   });
 });
 
+
+describe('NodeContextMenu — Replace (inner#2329)', () => {
+  it('offers Replace right after Upload when the node takes one, and runs it', () => {
+    const onReplace = vi.fn();
+    setup({ target: 'node', onUpload: () => {}, onOpenHistory: () => {}, onReplace });
+    const item = screen.getByTestId('node-menu-replace');
+    expect(item).toHaveTextContent('Replace');
+    const items = screen.getAllByRole('menuitem').map((element) => element.getAttribute('data-testid'));
+    expect(items.indexOf('node-menu-replace')).toBe(items.indexOf('node-menu-upload') + 1);
+    fireEvent.click(item);
+    expect(onReplace).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Replace out for a node without it', () => {
+    setup({ target: 'node', onUpload: () => {} });
+    expect(screen.queryByTestId('node-menu-replace')).not.toBeInTheDocument();
+  });
+});

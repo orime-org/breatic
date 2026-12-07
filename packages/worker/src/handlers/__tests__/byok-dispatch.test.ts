@@ -108,6 +108,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real job name the worker routes run steps by.
+  RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   // The real judgement: the case below is about the ending it gives.
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   buildAgentConfig: vi.fn(),
@@ -120,7 +122,15 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, recordAttemptError: h.recordAttemptError, mergeResult: vi.fn() },
+  taskRepo: {
+    clearSending: vi.fn(),
+    updateCostWait: h.updateCostWait,
+    recordAttemptError: h.recordAttemptError,
+    mergeResult: vi.fn(),
+    // The row keeps no result here, so it always still holds the handover this pickup wrote.
+    promotePendingRun: vi.fn(async () => true),
+    holdsPendingRun: vi.fn(async () => true),
+  },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   // No source is a stored long media file here.
@@ -210,7 +220,7 @@ beforeEach(() => {
     assetId: "asset-image", fileUrl, kind: "image", coverUrl: null, width: null, height: null, durationSeconds: null, mimeType: "image/png", sizeBytes: 10,
   }));
   h.settleCharge.mockResolvedValue({ billed: true, charged: "0", shortfall: "0.000000", studioId: "studio-1", lotIds: [] });
-  h.keysById.mockImplementation(async (id: string | null) => (id === LLM_KEY_ID ? { keys: LLM_KEYS } : id === null ? null : { keys: { owner: "account", keyOf: () => "acct-fal" } }));
+  h.keysById.mockImplementation(async (id: string | null) => (id === LLM_KEY_ID ? { keys: LLM_KEYS } : id === null ? null : { keys: { owner: "account", keyOf: () => "acct-reseller" } }));
   h.createUsageRecorder.mockImplementation((options: Record<string, unknown>) => ({
     operation: { operationKey: options.operationKey, feature: options.feature, actorUserId: options.actorUserId, projectId: options.projectId },
     recordServiceCall: vi.fn(),
@@ -227,21 +237,21 @@ const OUR_COST = { state: "known", usd: 0.5, source: "reported", payer: "deploym
 
 describe("a model generation on an account's key", () => {
   it("hands the run the key row ids the task holds, and no key", async () => {
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "fal", passedOverCosts: [] });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "wavespeed", passedOverCosts: [] });
     await runTask(jobOf({}), "lock-token");
 
     expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ keyId: MEDIA_KEY_ID, llmKeyId: LLM_KEY_ID }));
   });
 
   it("charges nothing for what the account's key paid, and records it as usage with 0 credits", async () => {
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "fal", passedOverCosts: [] });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST], servedBy: "wavespeed", passedOverCosts: [] });
     await runTask(jobOf({}), "lock-token");
 
     expect(h.markCompletedAndBill.mock.calls[0]![2]).toBe(0);
     expect(chargeArg()?.amount ?? 0).toBe(0);
     expect(h.settleCharge).not.toHaveBeenCalled();
     expect(h.createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: "task:task-1", feature: "canvas_generation", keyId: MEDIA_KEY_ID }));
-    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "fal", cost: ACCOUNT_COST }));
+    expect(h.recordModelCall).toHaveBeenCalledWith(expect.objectContaining({ upstream: "wavespeed", cost: ACCOUNT_COST }));
   });
 
   it("charges only what our key paid in the same run", async () => {
@@ -263,11 +273,11 @@ describe("a model generation on an account's key", () => {
       settleForCharge: async () => ({ credits: 0, writeFailures: [] }),
     }));
     const DESCRIPTION = { state: "known", usd: 0.01, source: "reported", payer: "account", upstream: "openrouter" };
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST, DESCRIPTION], servedBy: "fal", passedOverCosts: [] });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [ACCOUNT_COST, DESCRIPTION], servedBy: "wavespeed", passedOverCosts: [] });
 
     await runTask(jobOf({}), "lock-token");
 
-    expect(rows[MEDIA_KEY_ID]).toEqual([expect.objectContaining({ upstream: "fal", cost: ACCOUNT_COST })]);
+    expect(rows[MEDIA_KEY_ID]).toEqual([expect.objectContaining({ upstream: "wavespeed", cost: ACCOUNT_COST })]);
     expect(rows[LLM_KEY_ID]).toEqual([expect.objectContaining({ upstream: "openrouter", cost: DESCRIPTION })]);
   });
 
@@ -293,7 +303,7 @@ describe("a model generation on an account's key", () => {
   });
 
   it.each([
-    ["account_key_failed", { reason: "no_balance", upstream: "fal" }],
+    ["account_key_failed", { reason: "no_balance", upstream: "wavespeed" }],
     ["account_key_missing", {}],
   ])("settles a %s at once on a first attempt, with the key's own code, and runs no retry", async (kind, extra) => {
     h.runModelTask.mockRejectedValue(new Error("the run failed", { cause: Object.assign(new Error(kind), { kind, ...extra }) }));
@@ -309,7 +319,7 @@ describe("a model generation on an account's key", () => {
   });
 });
 
-// inner#2160 design 4.1: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
+// inner#2160: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
 describe("a model run waiting on its synchronous send's provider-sync job", () => {
   it("hands the run its tasks job and lock token", async () => {
     h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [], servedBy: "openrouter", passedOverCosts: [] });
@@ -317,7 +327,7 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
 
     await runTask(job, "lock-token");
 
-    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ sync: { job, token: "lock-token" } }));
+    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ sync: { job, token: "lock-token", resends: 0 } }));
   });
 
   it("lets BullMQ's wait for children through untouched: nothing is failed, logged as failed or delayed", async () => {
@@ -332,7 +342,7 @@ describe("a model run waiting on its synchronous send's provider-sync job", () =
   });
 });
 
-// inner#2072 design 4.13: one call point judges a failure of the payer's own key for every lane. A reading or a
+// inner#2072: one call point judges a failure of the payer's own key for every lane. A reading or a
 // transcription relies only on the transport's own sends and settles at once whatever the failure; a generation and
 // a model mini-tool keep main's `keyFailure.lasting`, a passing one (a 429, a 5xx, the upstream unreachable) going
 // back to the queue on the same key (inner#2177).

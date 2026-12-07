@@ -109,9 +109,10 @@ function consentCookie(categories: string[], source = "banner"): string {
  * Sign up by email through the app.
  * @param cookie - The browser's cookie header, if any.
  * @param gpc - Whether the browser sends `Sec-GPC: 1`.
+ * @param attribution - The campaign source the page sends.
  * @returns The new account's id.
  */
-async function register(cookie?: string, gpc = false): Promise<string> {
+async function register(cookie?: string, gpc = false, attribution: unknown = ATTRIBUTION): Promise<string> {
   const res = await app.request("/api/v1/auth/register", {
     method: "POST",
     headers: {
@@ -122,7 +123,7 @@ async function register(cookie?: string, gpc = false): Promise<string> {
     body: JSON.stringify({
       email: `signup-analytics-${crypto.randomUUID()}@example.test`,
       password: "password1234",
-      attribution: ATTRIBUTION,
+      attribution,
     }),
   });
   expect(res.status).toBe(201);
@@ -156,6 +157,12 @@ describe("sign-up analytics", () => {
         event_properties: { method: "email" },
       }),
     ]);
+  });
+
+  it("signs up from a campaign link carrying a NUL, and keeps the source without it", async () => {
+    const touch = { utm_source: "goo\u0000gle", at: AT };
+    const id = await register(consentCookie(["necessary", "analytics"]), false, { first: touch, last: touch });
+    expect(await storedAttribution(id)).toEqual({ first: { utm_source: "google", at: AT }, last: { utm_source: "google", at: AT } });
   });
 
   it("keeps nothing and reports nothing without a consent cookie", async () => {
@@ -249,6 +256,27 @@ describe("the full-page Google sign-in", () => {
     expect(sent.map((e) => [e.event_type, e.user_id, e.event_properties])).toEqual([
       ["signup_completed", row!.id, { method: "google" }],
     ]);
+  });
+
+  it("signs up from a campaign link whose escaped source runs past 8192 characters, and keeps it cut to size", async () => {
+    // Each U+0001 is six characters once the page JSON-encodes the source.
+    const long = "\u0001".repeat(500);
+    const touch = { utm_source: long, utm_medium: long, utm_campaign: long, utm_term: long, at: AT };
+    const email = `signup-analytics-route-${crypto.randomUUID()}@gmail.com`;
+
+    const first = await signInWithGoogle(
+      app,
+      { origin: SITE, cookie: consentCookie(["necessary", "analytics"]) },
+      { sub: crypto.randomUUID(), email },
+      { attribution: { first: touch, last: touch } },
+    );
+
+    expect(first.location.searchParams.get("google")).toBe("created");
+    const [row] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email} AND deleted_at IS NULL`;
+    created.push(row!.id);
+    const kept = "\u0001".repeat(200);
+    const cut = { utm_source: kept, utm_medium: kept, utm_campaign: kept, utm_term: kept, at: AT };
+    expect(await storedAttribution(row!.id)).toEqual({ first: cut, last: cut });
   });
 
   it("keeps nothing and reports nothing when the begin request carried no consent, even if the callback carries one", async () => {

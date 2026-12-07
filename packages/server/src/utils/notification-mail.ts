@@ -21,7 +21,7 @@
 import { getDecisionWindowDays } from "@server/config/limits.js";
 import { renderMail, type MailMessage, type RenderedMail } from "@breatic/domain";
 import { runWithLocale } from "@breatic/core";
-import { t, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@breatic/shared";
+import { t, formatCredits, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@breatic/shared";
 import type { MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 /**
@@ -331,40 +331,49 @@ export function buildMembershipEndedMail(
   });
 }
 
-/** What the storage-full email needs. */
-interface StorageQuotaExceededMailInput {
-  /** The recipient's language. */
-  locale: string;
-  /** Where to send it — the admin of the studio the write was aimed at. */
-  recipientEmail: string;
-  /** The studio that write was aimed at, for "where did this happen". */
-  studioName: string;
-  /** Whether the admin is on an enterprise agreement, whose storage only we can change (inner#1968). */
-  enterprise: boolean;
+/** Where credits that did not come from an online purchase came from. */
+export type CreditArrivalSource = "trial" | "compensation" | "gift" | "enterprise";
+
+/** What the credit-arrival email says, in amounts as the credit ledger stores them. */
+export interface CreditArrival {
+  source: CreditArrivalSource;
+  /** Everything credited. */
+  credits: string;
+  /** The part of it that paid off an outstanding balance. */
+  repaidCredits: string;
+  /** What is left to spend. */
+  availableCredits: string;
+  /** The Studio the credits are assigned to; null when they are assigned to none yet. */
+  studioName: string | null;
 }
 
 /**
- * Build the storage-full email (#89).
+ * Build the credit-arrival email (inner#2318).
  *
- * A notice, not a request: nothing is waiting to be answered, so no action
- * link and no deadline.
- *
- * Says the ACCOUNT is full, not the studio, and the difference is about WHEN
- * it is read. The sentence on the operator's screen names the studio because
- * they are looking at it right then; this arrives by mail and may be opened
- * hours later, by somebody who administers several studios — naming one of
- * them would send them to look at whichever studio happened to trigger it,
- * which may hold hardly anything.
- * @param input - The recipient's language and email, and the studio the refused write was aimed at.
+ * A notice, not a request, so it has no action link: the credits are already
+ * on the account, recorded by the grant itself.
+ * @param input - The recipient's language and address, and what arrived.
  * @returns The laid-out mail (to / subject / html / text) for `sendMail`.
  */
-export function buildStorageQuotaExceededMail(
-  input: StorageQuotaExceededMailInput,
+export function buildCreditArrivalMail(
+  input: CreditArrival & { locale: string; recipientEmail: string },
 ): Promise<RenderedMail> {
+  /**
+   * An amount written the way the recipient's locale writes credits.
+   * @param value - The amount as the credit ledger stores it.
+   * @returns The amount as text.
+   */
+  const amount = (value: string): string => formatCredits(value, input.locale);
+  const credits = amount(input.credits);
+  const repaid: MailMessage[] = /^0(?:\.0+)?$/.test(input.repaidCredits) ? [] : [
+    { key: "server.mail.credit_arrival.repaid", params: { repaid: amount(input.repaidCredits), available: amount(input.availableCredits) } },
+  ];
+  const studio: MailMessage = input.studioName === null
+    ? { key: "server.mail.credit_arrival.unassigned" }
+    : { key: "server.mail.credit_arrival.studio", params: { studio: input.studioName } };
   return renderMail(input.locale, {
     to: input.recipientEmail,
-    subject: { key: "server.mail.storage_full.subject" },
-    body: [{ key: "server.mail.storage_full.lead", params: { studio: input.studioName } }],
-    note: { key: input.enterprise ? "server.mail.storage_full.footer_enterprise" : "server.mail.storage_full.footer" },
+    subject: { key: "server.mail.credit_arrival.subject", params: { credits } },
+    body: [{ key: `server.mail.credit_arrival.lead_${input.source}`, params: { credits } }, ...repaid, studio],
   });
 }

@@ -2,29 +2,31 @@
   "nodes": [
     {
       "role": "generate",
-      "type": "audio",
-      "name": "Bed",
+      "type": "image",
+      "name": "Still",
       "prompt": [
         {
-          "text": "A 30-second music bed with no lyrics, mood: bright and playful."
+          "text": "A lighthouse on a cliff at dawn, waves breaking below."
         },
         {
           "style": {
-            "template": "style-sound-bed",
+            "template": "film-style-still",
             "set": "film-styles",
             "style": "impasto-oil",
-            "part": "sound"
+            "part": "still"
           },
-          "text": "\nA lush, sweeping 1930s string orchestra at a slow, broad tempo, with French horns, harp arpeggios and the warm grain of an old recording. A solo violin carries a yearning theme over sustained low strings, swelling toward a big romantic climax."
+          "text": "\nImpasto oil painting laid with a palette knife, in a hot three-strip-era palette. A sunset glow burns from wine through red and orange to gold across roughly half the frame; red-brown takes about a quarter, and large warm near-black silhouettes the rest. Long horizontal knife slabs band the brightest open areas, shorter strokes follow form elsewhere, with calm thin areas between; ridges lit from upper left, paint thickest in the highlights, linen weave showing where thin. Strong backlight with gold rims. Epic-poster composition: big dark shapes set low against the glowing light, the focal form kept a readable warm mid-tone, never a silhouette. Avoid: same-size tiled strokes, muddy browns, smooth gradients."
         }
       ],
-      "mode": "t2m",
-      "model": "lyria-3-pro-music",
-      "params": {},
+      "mode": "t2i",
+      "model": "gpt-image-2.6-sunburst-text-to-image",
+      "params": {
+        "aspect_ratio": "16:9"
+      },
       "takesPrompt": true
     }
   ],
   "edges": [],
-  "rationale": "A styled music bed.",
+  "rationale": "A styled still.",
   "placed": true
 }

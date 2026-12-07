@@ -21,6 +21,25 @@
 
 import { afterAll, vi } from 'vitest';
 
-afterAll(() => {
+/**
+ * Resets the module registry after a test file, mocked modules included.
+ * `vi.resetModules()` leaves a module's fetched metadata in place, and the
+ * module runner reads a `vi.mock` factory from that metadata before it looks
+ * at the current file's mocks: a later file that mocked the same module its
+ * own way would get the earlier file's factory result. Invalidating such a
+ * module makes the next import fetch it again under the next file's mocks.
+ * @returns {void}
+ * @throws {Error} When the vitest worker state is not there to reset.
+ */
+export function resetModulesBetweenFiles() {
   vi.resetModules();
+  const modules = globalThis.__vitest_worker__?.evaluatedModules;
+  if (modules === undefined) throw new Error('no vitest worker state to reset');
+  for (const node of modules.idToModuleMap.values()) {
+    if (node.meta !== undefined && 'mockedModule' in node.meta) modules.invalidateModule(node);
+  }
+}
+
+afterAll(() => {
+  resetModulesBetweenFiles();
 });

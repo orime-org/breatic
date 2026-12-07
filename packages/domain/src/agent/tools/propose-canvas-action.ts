@@ -53,9 +53,10 @@ import {
   type PromptSegment,
   type ProposalAnswer,
   type ProposalNode,
+  type ProposalPrice,
 } from "@breatic/shared";
 
-import { payerKeyWords, renderPrice, studioToolContextSchema, sumEstimates, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { PAYER_KEY_WORDS, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
 import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
@@ -77,9 +78,9 @@ import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, REQUEST_SPACE_CONTENT, SAVE
 import { materialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
 import { estimateModelCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
 import type { KeyPurpose } from "@domain/provider/account-keys.service.js";
-import { resolveKeys, runDescribesInput, type ResolvedKeys } from "@domain/provider/provider-keys.js";
+import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import type { KeySet } from "@breatic/provider";
-import type { CreditEstimate } from "@breatic/shared/pricing";
+import { sumEstimates, type CreditEstimate } from "@breatic/shared/pricing";
 
 export type { MaterialFacts, MaterialTable } from "@domain/asset/material-facts.js";
 
@@ -355,8 +356,7 @@ function judgeSent(sent: z.infer<typeof inputSchema>, materials: MaterialTable, 
  * @param sent - What the model sent.
  * @param materials - The registration behind each material address it names.
  * @param templates - The template registry the tags are read against.
- * @param keysFor - The keys and route the Studio's payer runs a model or the language model on (inner#1953); ours when
- *   not given.
+ * @param keysFor - The keys and route the Studio's payer runs a model on (inner#1953); ours when not given.
  * @returns The answer the card and the canvas read.
  * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
  */
@@ -368,8 +368,6 @@ export async function checkedAnswerFor(
 ): Promise<ProposalAnswer> {
   const judged = judgeSent(sent, materials, templates);
   const onPayerKey = new Set<string>();
-  // A run on the payer's key still pays credits for describing its inputs while the language model runs on ours.
-  const describedOnCredits = new Set<number>();
   if ("proposal" in judged) {
     for (const [index, node] of judged.proposal.nodes.entries()) {
       if (node.role !== "generate") continue;
@@ -377,16 +375,35 @@ export async function checkedAnswerFor(
       if (run === undefined) continue;
       const resolved = await keysFor({ kind: "media", model: run.model });
       if (resolved.keyId !== null) onPayerKey.add(run.model);
-      // What reaches the pool through an edge is sent as a param too (Kling O3's elements), so both checks read it.
+      // What reaches the pool through an edge is sent as a param too, so both checks read it.
       const sent = sentParams(judged.proposal, node, index, run.params);
-      if (resolved.keyId !== null && runDescribesInput(run.model, sent) && (await keysFor({ kind: "llm" })).keyId === null) describedOnCredits.add(index);
       const refusal = await inputRefusalFor(run.model, { params: sent, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
       if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
     }
   }
   const answer = answerFor(sent, materials, templates);
-  if (!answer.placed || onPayerKey.size === 0) return answer;
-  return { ...answer, onPayerKey: [...onPayerKey], ...(describedOnCredits.size === 0 ? {} : { describedOnCredits: [...describedOnCredits] }) };
+  if (!answer.placed) return answer;
+  const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey] };
+  return { ...keyed, prices: await pricesOf(keyed) };
+}
+
+/**
+ * What running each generate node of a placed proposal costs at the params it was sent with and for the results it
+ * asks for, by its index. A run on the payer's own key is left out; a run the catalog does not price comes with no
+ * estimate, so a total says at least.
+ * @param answer - The placed proposal.
+ * @returns The estimates.
+ */
+async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>): Promise<ProposalPrice[]> {
+  const onPayerKey = new Set(answer.onPayerKey ?? []);
+  return Promise.all(
+    answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []))
+      .filter(({ model }) => !onPayerKey.has(model))
+      .map(async ({ node, index, model }): Promise<ProposalPrice> => {
+        const estimate = await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node), outputCount: node.outputCount });
+        return estimate === undefined ? { index } : { index, estimate };
+      }),
+  );
 }
 
 /** The keys and route one model of a proposal runs on; a null key row is ours. */
@@ -532,7 +549,7 @@ export function answerFor(
   const edges = orderInputEdges(resolved.edges, instances);
   // The same resolution the check just judged against, so what the canvas
   // places is the thing that was judged. Asked again over there the catalog
-  // could be absent -- the user may press Use before it loads. Each node
+  // could be absent -- the user may press Place or Run before it loads. Each node
   // holding material carries the numbers its registration holds, so it lands
   // the way an upload would.
   return {
@@ -567,20 +584,16 @@ export function answerFor(
 export async function renderProposalForModel(answer: ProposalAnswer): Promise<string> {
   if (!answer.placed) return `That proposal was refused, so nothing is on screen. ${answer.reason}`;
   const onPayerKey = new Set(answer.onPayerKey ?? []);
-  const describedOnCredits = new Set(answer.describedOnCredits ?? []);
   const generations = answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []));
-  const priced = await Promise.all(
-    generations.filter(({ model }) => !onPayerKey.has(model)).map(async ({ node, index, model }) => ({
-      index,
-      price: await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node) }),
-    })),
-  );
+  // The figures the card shows, when the answer carries them; an answer built without them is priced here the same way.
+  const carried = answer.prices ?? (await pricesOf(answer));
   const lines = generations.map(({ node, index, model }) => {
-    if (onPayerKey.has(model)) return `- "${node.name}": ${payerKeyWords(describedOnCredits.has(index))}`;
-    const price = priced.find((one) => one.index === index)?.price;
+    if (onPayerKey.has(model)) return `- "${node.name}": ${PAYER_KEY_WORDS}`;
+    const price = carried.find((one) => one.index === index)?.estimate;
     return `- "${node.name}": ${price === undefined ? "no price on this deployment" : renderPrice(price, "at its params")}`;
   });
-  return ["The proposal is on screen as a card. The user decides whether to place it.", ...(lines.length === 0 ? [] : ["Running its generations costs:", ...lines]), ...totalLine(priced.map(({ price }) => price))].join("\n");
+  // The total the card shows: a run whose cost is not in it makes it at least.
+  return ["The proposal is on screen as a card. The user decides whether to place it.", ...(lines.length === 0 ? [] : ["Running its generations costs:", ...lines]), ...totalLine(carried.map((one) => one.estimate))].join("\n");
 }
 
 /**
@@ -722,8 +735,9 @@ export function makeProposeCanvasAction(
   description:
     "The canvas is where models are run and where the pieces of one job are " +
     "laid out in relation to each other. Propose the canvas nodes for what " +
-    "the user asked for, as a card they place with one press, and the " +
-    "nodes are there, configured and wired. Something has to generate here: " +
+    "the user asked for, as a card. The card has two buttons: Place puts the nodes on a canvas the user picks, " +
+    "and Run puts them there and then generates every generation on it in upstream-to-downstream order. " +
+    "Either way the nodes are there, configured and wired. Something has to generate here: " +
     "asked for words and nothing else, write them in your reply instead, " +
     "where they read them and take them. Copy that is one part of a job the " +
     "canvas is doing goes with the rest, held with it in one group, rather " +
@@ -745,7 +759,12 @@ export function makeProposeCanvasAction(
     "propose only a mode and model they returned. Fill in every setting you " +
     "can judge; the rest is theirs to run. Takes go out at the lowest value of every setting that sets the price. " +
     "The answer says what running each " +
-    "generation costs at the params you sent, and the total; say it in your reply. " +
+    "generation costs at the params you sent, and the total; say it in your reply, and when every input has its " +
+    "material, say they can press Run to have it all generated: Run feeds each result into the nodes that take " +
+    "it, so after Run there is nothing for them to pick or press, and generating node by node is what follows Place. " +
+    "An input the work cannot go without that has no material yet (nothing attached in the chat, nothing on the " +
+    "canvas, or the user says they have it but has not sent it) is asked for before you propose; when you ask, " +
+    "also name the inputs the work can go ahead without and say they are not needed. Propose once they have given it. " +
     "A picked take is brought to full quality by an i2i generation with that take " +
     "as its material. Clips for a timeline are made here, as a video, picture or sound on a canvas. " +
     "Say in your reply, in numbered " +

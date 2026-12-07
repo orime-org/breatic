@@ -25,7 +25,7 @@ describe("the top-up fee an upstream's credits carry", () => {
 
   it("is nothing on an upstream that declares none", () => {
     const config = parseProviderConfig(shipped());
-    for (const upstream of ["wavespeed", "fal", "sandbase"]) expect(feeOf(config, upstream, "deployment"), upstream).toBe(0);
+    for (const upstream of ["wavespeed", "anthropic", "google", "openai", "deepseek"]) expect(feeOf(config, upstream, "deployment"), upstream).toBe(0);
   });
 
   it("is nothing on an account's own key, which never buys our credits", () => {
