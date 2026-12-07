@@ -52,7 +52,7 @@ vi.mock("@worker/handlers/media-run.js", () => ({ runMedia: h.runMedia }));
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({
   rewrittenPrompt: h.rewrittenPrompt,
   REWRITTEN_MODELS: new Set(["nano-banana-2"]),
-  REWRITE_MODEL: "deepseek/deepseek-chat",
+  REWRITE_MODEL: "deepseek/deepseek-v4.1-flash-1017",
 }));
 vi.mock("@worker/handlers/model-params.js", () => ({
   validateModelParams: (_m: string, model: string, params: Record<string, unknown>): [string, Record<string, unknown>] => [model, params],
@@ -135,7 +135,7 @@ describe("the keys a model run uses", () => {
 
     expect((await run.input({})).prompt).toBe("{}");
     expect(h.createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: "task:task-1", feature: "canvas_generation", actorUserId: "user-1", keyId: LLM_KEY_ID }));
-    expect(h.watchModelCalls).toHaveBeenCalledWith(expect.anything(), { model: "deepseek/deepseek-chat", description: "Task: prompt rewrite", keyId: LLM_KEY_ID }, pending, { name: "the-llm" });
+    expect(h.watchModelCalls).toHaveBeenCalledWith(expect.anything(), { model: "deepseek/deepseek-v4.1-flash-1017", description: "Task: prompt rewrite", keyId: LLM_KEY_ID }, pending, { name: "the-llm" });
     expect(h.callEnded).toHaveBeenCalledWith(ended);
     expect(h.handOff).toHaveBeenCalled();
     expect(settle).toHaveBeenCalled();
