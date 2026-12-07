@@ -65,6 +65,10 @@ describe.each(skills.filter((skill) => skill.kind === "flow").map((skill) => [sk
     const named = new Set([...skill.body.matchAll(/`([a-z0-9-]+)`/g)].map((found) => found[1]));
     expect(named).toEqual(new Set(skill.templates));
   });
+
+  it.each(["What only the user knows", "Parts and templates", "Where it goes wrong", "Picking up"])("has a section headed %s", (heading) => {
+    expect(skill.body.split("\n")).toContain(`## ${heading}`);
+  });
 });
 
 describe("the craft a template is read with", () => {

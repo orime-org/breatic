@@ -42,7 +42,7 @@ export interface Skill {
   asks: readonly string[];
   /** Where it also fits when the user has not asked for it. */
   offerWhen: readonly string[];
-  /** The templates a flow's stages use, by id. */
+  /** The templates a flow names for its parts, by id. */
   templates: readonly string[];
   /** Where third-party knowledge in it came from. */
   sources: readonly SkillSource[];
