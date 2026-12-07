@@ -5,7 +5,7 @@ license: LicenseRef-Breatic-Source-Available-2.0
 metadata:
   kind: method
   asks: "write me a prompt; how should I describe this shot; make my prompt better"
-  offer-when: "a stage of a flow writes prompts for pictures, video or sound"
+  offer-when: "work on a whole piece writes prompts for pictures, video or sound"
 ---
 
 # Writing prompts

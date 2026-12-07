@@ -35,18 +35,13 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
   const byName = new Map(skills.map((skill) => [skill.name, skill]));
   return tool({
     description:
-      "Read a skill: the way a kind of work is done here. A flow gives a whole piece's recommended stages, the templates " +
-      "each stage uses and where the user confirms before the next; a method gives the craft of one kind of step. Read the " +
-      "one that fits before planning that work, and a reference it names when a stage calls for it. Before a flow's " +
-      "first stage is proposed, its route is laid out whole: the stages the user asks for and the earlier stages they are " +
-      "built on, no others, a result the user has brought needing none of the stages it is built on; each stage " +
-      "on it has its template picked for what the user has and wants and read with get_generation_template. An earlier stage then plans to what the later templates take (their " +
-      "inputs, their parts and lengths) and does not make what they draw themselves, and what they need from the user is " +
-      "known from the start. A stage made with a template is proposed from it (propose_canvas_action's template), and " +
-      "what the user confirmed goes in as its input or into its pool. A stage is done when every piece planned for it " +
-      "(each scene, video, shot or picture) has a result, and the work goes on from the first piece on the route still " +
-      "missing. A skill's stages are a recommendation: the " +
-      "working rules and the Project Instructions come first, and what the user has and asks for decides where to start. " +
+      "Read a skill: how a kind of work is usually done here, for reference. A flow describes how a whole piece of its " +
+      "kind is usually made and why, what only the user knows, which templates fit each part and where the work tends " +
+      "to go wrong; a method gives the craft of one kind of step. Read the one that fits before planning that work, and a " +
+      "reference it names when the work calls for it. What it describes is weighed against what the user has, wants and " +
+      "is in a hurry for; the order it gives is the usual one. A template it names is read with " +
+      "get_generation_template before it is proposed, and a part made with a template is proposed from it " +
+      "(propose_canvas_action's template). The working rules and the Project Instructions come first. " +
       `Skills: ${skills.map(indexLine).join(" | ")}`,
     metadata: { runningLine: "chat.tool.readingSkill" },
     inputSchema: z.object({

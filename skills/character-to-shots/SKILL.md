@@ -10,18 +10,34 @@ metadata:
 
 # Character to shots
 
-## Where to start
+## How it is usually made
 
-Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together. A result the user brings stands as they wrote it: it is not written again or put to them to confirm, and what it leaves open is filled in by the stage that uses it next.
+A sequence works only when the character looks the same in every shot, so the character usually comes first and the shots after. The character is fixed as one sheet that every later shot uses as its reference. The shots are then planned as a short list before any video is made: a list is cheap to change and a video is not. A design, a sheet or a shot list the user brings is used as it is, and what it leaves open is filled in as the work goes on.
 
-## Stages
+## What only the user knows
 
-1. **The character sheet.** With only a description, the look is settled first. From a picture, the user's own or the one they pick while the look is settled, the sheet is made with `character-bible`; from a look settled in words alone, with `character-design-from-text`. Checkpoint: the user confirms the sheet; every later stage is built on it.
-2. **The shots planned.** Built on the confirmed sheet, or on the user's one photo when they skip the sheet: the shots the user wants, five or six for a sequence, written as a shot list with the script-to-storyboard skill, in the lengths and shots per video of the next stage's templates. Checkpoint: the user confirms the shot list.
-3. **The shots made.** `identity-locked-sequence` for continuous shots of the character, built on the confirmed shot list and sheet; `character-showcase-orbit` for a turn around them, built on the sheet alone; `single-view-refs-scene` when the user skipped the sheet, built on the shot list and their one photo. When the shots are built on the sheet, a shot on the confirmed list that needs the outfit or the face in more detail gets a `costume-sheet` or `expression-sheet` built on the confirmed sheet, which joins the confirmed sheet in the pool of the video that shot is in; the confirmed sheet stays that video's reference.
+Who the character is (their age, their role, their world), whether a picture of them already exists, and what the shots are for: a showcase, a short scene, a turn around the character.
+
+## Parts and templates
+
+| Part | Template | Fits when |
+|---|---|---|
+| The sheet | `character-bible` | there is a picture of the character, the user's own or one they picked |
+| The sheet | `character-design-from-text` | the look is settled in words alone |
+| A detail sheet | `costume-sheet`, `expression-sheet` | a shot needs the outfit or the face in more detail; it joins the sheet in that video's reference pool |
+| The shots | `identity-locked-sequence` | continuous shots of the character |
+| The shots | `character-showcase-orbit` | a turn around the character |
+| The shots | `single-view-refs-scene` | there is one photo of the character and no sheet |
+
+What each template needs and draws is in its own definition, read with get_generation_template; the shot list is written in the lengths and shots per video of the template that makes the shots.
+
+## Where it goes wrong
+
+- The character drifts from shot to shot when a shot is made without the sheet, or the user's one photo, as its reference.
+- `character-design-from-text` draws from words, so a look still open is settled before it is used.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: a confirmed sheet, a shot list or shots already there show how far each stage has come. Continue from the first piece on the route laid out earlier still missing, and build on what is there; a stage the user confirmed is not made again.
+Read the canvas with request_space_content and look back over the conversation to see what is already made and what the user has settled. Carry on from there and build on it; what the user has settled is not made again.
 
-Prompts are written with the writing-prompts skill; its character reference keeps the character the same in every shot.
+Shots are planned with the script-to-storyboard skill and prompts written with the writing-prompts skill; its character reference keeps the character the same in every shot.

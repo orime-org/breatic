@@ -10,20 +10,36 @@ metadata:
 
 # Ad film
 
-## Where to start
+## How an ad is usually made
 
-Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together. A result the user brings stands as they wrote it: it is not written again or put to them to confirm, and what it leaves open is filled in by the stage that uses it next.
+An ad stands on one selling point the viewer can see, so it usually starts from the brief (the product, who it is for, where it runs and for how long) and a short script: the hook in the first seconds, the selling point shown, the call to action. The look is settled close to the script, since it has to fit what the ad says. The script is broken into a timed storyboard in the parts and length of the film's template, and the film is made from the storyboard and a hero picture of the product; music and voice are fitted to the cut last. A script, a storyboard or a picture the user brings is used as written, and what it leaves open is filled in as the work goes on.
 
-## Stages
+## What only the user knows
 
-1. **The brief, the script and the look.** Built on the facts the user gives about the product (what it does, its specs), the selling point shown standing on one of them: the product, who it is for, where it plays and how long it runs, written into a short script: the hook, the selling point shown, the call to action, written in the reply; it goes on the canvas as a written text node with the first nodes that use it. In the same step the look is settled on key frames of the script. Checkpoint: the script and the key frames are put to the user in the same reply, which says the script goes on as written unless the user changes it; the user's answer picks the look and confirms the script with any change it carries.
-2. **The storyboard.** Built on the confirmed script and the picked look: the script broken into a timed shot list with the script-to-storyboard skill, in the parts and length of the film's template. Checkpoint: the user confirms the storyboard.
-3. **The hero picture.** Made from the user's photo with `product-hero-still`, in the picked look. Checkpoint: the user picks the hero picture.
-4. **The film.** Built on the confirmed script, storyboard and hero picture, with the template that fits the ad's shape: `product-ad-15s` for a vertical 15-second ad, `product-commercial-shotlist` for a premium product film, `launch-story-3-beat` for a problem-and-reveal story, `brand-origin-film` for a brand story, `promo-film-assembled` for a 60-second film made to one score.
-5. **Music and voice.** Built on the film, or on its length and parts as the user gives them: `underscore-bgm` for music under a film that has none of its own, and `voice-line` for a voice-over the film does not already speak.
+The product's facts (what it does, its specs, its colours), who the ad is for, the platform and the length, and whether photos of the product exist.
+
+## Parts and templates
+
+| Part | Template | Fits when |
+|---|---|---|
+| The hero picture | `product-hero-still` | made from the user's photo of the product |
+| The film | `product-ad-15s` | a vertical 15-second ad |
+| The film | `product-commercial-shotlist` | a premium product film |
+| The film | `launch-story-3-beat` | a problem-and-reveal story |
+| The film | `brand-origin-film` | a brand story |
+| The film | `promo-film-assembled` | a 60-second film made to one score |
+| Music | `underscore-bgm` | music under a film that has none of its own |
+| Voice | `voice-line` | a voice-over the film does not already speak |
+
+What each template needs and draws is in its own definition, read with get_generation_template; the film's template sets the parts and lengths the storyboard is written in.
+
+## Where it goes wrong
+
+- A selling point stands only on a fact the user has given. A spec, a feature or a claim the user has not stated is never written into the script.
+- The product drifts from shot to shot when the shots are not made from the same hero picture or photo.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: a script, a storyboard, a hero picture or the film already there show how far each stage has come. Continue from the first piece on the route laid out earlier still missing; a stage the user confirmed is not made again.
+Read the canvas with request_space_content and look back over the conversation to see what is already made and what the user has settled. Carry on from there and build on it; what the user has settled is not made again.
 
-Prompts are written with the writing-prompts skill.
+The storyboard is written with the script-to-storyboard skill and prompts with the writing-prompts skill.

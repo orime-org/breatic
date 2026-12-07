@@ -5,7 +5,7 @@ license: LicenseRef-Breatic-Source-Available-2.0
 metadata:
   kind: method
   asks: "turn my script into a storyboard; break this story into shots; make a shot list"
-  offer-when: "a stage of a flow turns a script into shots"
+  offer-when: "work on a whole piece turns a script into shots"
 ---
 
 # Script to storyboard
@@ -15,4 +15,4 @@ metadata:
 3. For each shot write: its number, the framing (wide, medium, close-up, insert), the camera, what is seen happening, the line or sound, and its length.
 4. Each shot follows the video and picture craft of the writing-prompts skill (video.md, picture.md): its camera move, its timing, and the features that keep a character and a place the same.
 
-The shot list is written in the reply for the user to read and confirm before anything is generated, and goes on the canvas as a written text node with the shots it drives.
+A shot list is cheap to change and a video is not, so the list is written in the reply where the user can read it, and goes on the canvas as a written text node with the shots it drives.

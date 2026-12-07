@@ -4,9 +4,9 @@
 /**
  * The skills the agent reads on demand (inner#2139): one agentskills.io
  * `SKILL.md` per directory under the repository's `skills/`, with an optional
- * one-level `references/` of markdown files. A skill is a way of working the
- * agent follows: a creation flow's recommended stages, the templates each uses
- * and where the user confirms, or a method such as writing prompts. Judgement
+ * one-level `references/` of markdown files. A skill is a reference the agent
+ * weighs against the user's situation: how a kind of piece is usually made and
+ * which templates fit each part, or a method such as writing prompts. Judgement
  * (what to ask, how many takes, when to offer) stays in the system prompt's
  * co-creation rules.
  */

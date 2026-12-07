@@ -10,19 +10,35 @@ metadata:
 
 # Film
 
-## Where to start
+## How a short film is usually made
 
-Start at the first stage on the route whose result the user has not brought. When they want stages together, those with nothing left for them to pick are proposed together. A result the user brings stands as they wrote it: it is not written again or put to them to confirm, and what it leaves open is filled in by the stage that uses it next.
+A film usually starts from its story: a few lines, then split into scenes, each with its place, its time and what changes in it. One look is settled for the whole film, close to the story, so every scene shares it. The characters and the places are drawn in that look before the scenes, because every scene uses them as references. Each scene is then broken into shots and made, and the score is fitted to the film's parts last. A story, scenes or pictures the user brings are used as they are, and what they leave open is filled in as the work goes on.
 
-## Stages
+## What only the user knows
 
-1. **The outline and the look.** The story in a few lines, then split into scenes, each with its place, time and what changes in it, written in the reply. In the same step the look is settled on key frames of the scenes, one look across the film. Checkpoint: the scenes and the key frames are put to the user in the same reply, which says the scenes go on as written unless the user changes them; the user's answer picks the look and confirms the scenes with any change it carries.
-2. **The characters and the places.** Built on the confirmed scenes and the picked look. A character from a picture, the user's own or the one they pick while their look is settled, is kept with `character-bible`; one settled in words alone is drawn with `character-design-from-text`; the places are drawn with `scene-plate`. Checkpoint: the user confirms the characters and the places.
-3. **The scenes.** Built on the confirmed scenes, characters and places: each scene's shots planned with the script-to-storyboard skill; the confirmed scenes go on the canvas as written text nodes with the shots that use them. `storyboard-to-video` for a scene told from a storyboard, `cinematic-15s-arc` for one scene with its own rise, `trailer-beat-3-shot` for a trailer beat. Checkpoint, for `storyboard-to-video`: the user confirms the storyboard before the video is made.
-4. **The score.** Built on the scenes made, or on the film's length and parts as the user gives them: `section-mapped-score` for music in sections that follow the film's parts, when the shots carry no music of their own.
+The story, its length, the feel they want, and any characters or places they already have pictures of.
+
+## Parts and templates
+
+| Part | Template | Fits when |
+|---|---|---|
+| A character | `character-bible` | there is a picture of the character, the user's own or one they picked |
+| A character | `character-design-from-text` | the look is settled in words alone |
+| A place | `scene-plate` | a place the scenes return to |
+| A scene | `storyboard-to-video` | a scene told from its storyboard |
+| A scene | `cinematic-15s-arc` | one scene with its own rise |
+| A scene | `trailer-beat-3-shot` | a trailer beat |
+| The score | `section-mapped-score` | music in sections that follow the film's parts, when the shots carry no music of their own |
+
+What each template needs and draws is in its own definition, read with get_generation_template.
+
+## Where it goes wrong
+
+- A character drifts from scene to scene when a scene is made without that character's picture.
+- A video costs far more than a storyboard, so the storyboard is the cheap place to change a scene before `storyboard-to-video` makes it.
 
 ## Picking up
 
-Before continuing, read the canvas the earlier stages were placed on with request_space_content and look back over the conversation: an outline, the characters and places, or scenes already there show how far each stage has come. Continue from the first piece on the route laid out earlier still missing; a stage the user confirmed is not made again.
+Read the canvas with request_space_content and look back over the conversation to see what is already made and what the user has settled. Carry on from there and build on it; what the user has settled is not made again.
 
-Prompts are written with the writing-prompts skill.
+Each scene's shots are planned with the script-to-storyboard skill and prompts written with the writing-prompts skill.
