@@ -971,6 +971,14 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     expect(screen.queryByTestId('proposal-run')).toBeNull();
   });
 
+  it('offers only Apply when nothing on the card generates, as a text node rewritten', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(REWORD);
+
+    expect(screen.getByTestId('proposal-apply').textContent).toBe('Apply');
+    expect(screen.queryByTestId('proposal-apply-run')).toBeNull();
+  });
+
   it('keeps Place and Run, and no canvas line, on a card that only places new nodes', () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard(PAIR);

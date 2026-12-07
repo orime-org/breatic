@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, LocateFixed, Plus } from 'lucide-react';
 import * as React from 'react';
 
-import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
+import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, runsOnRun, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
 import { sumEstimates } from '@breatic/shared/pricing';
 
 import { Button } from '@web/components/ui/button';
@@ -238,6 +238,8 @@ export const ProposalCard = React.memo(function ProposalCard({
   // A proposal on nodes already on a canvas goes to that canvas, with no menu (inner#2039).
   const boundTo = proposal.spaceId;
   const edits = React.useMemo(() => editsOf(proposal), [proposal]);
+  // Apply and run is offered only when the card has something to generate, as Run sends what runsOnRun picks.
+  const generates = React.useMemo(() => proposal.nodes.some(runsOnRun), [proposal]);
   const applyPress = React.useCallback((kind: PressKind): void => {
     if (boundTo !== undefined) press(kind, { spaceId: boundTo });
   }, [boundTo, press]);
@@ -427,7 +429,7 @@ export const ProposalCard = React.memo(function ProposalCard({
         lead={total === null ? null : <CreditLine text={total} testId='proposal-total' className='items-start whitespace-normal [&>svg]:mt-px [&>svg]:shrink-0' />}
       >
         {/* Run follows the total it spends, so the line reads as one sentence. */}
-        {boundTo === undefined ? withMenu('run', t('chat.proposal.run')) : (
+        {boundTo === undefined ? withMenu('run', t('chat.proposal.run')) : generates && (
           <ProposalAction data-testid='proposal-apply-run' loading={waiting === 'run'} disabled={waiting !== null && waiting !== 'run'} onClick={() => applyPress('run')}>
             {t('chat.proposal.applyAndRun')}
           </ProposalAction>
