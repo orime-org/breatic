@@ -40,4 +40,4 @@ What each template needs and draws is in its own definition, read with get_gener
 
 Read the canvas with request_space_content and look back over the conversation to see what is already made and what the user has settled. Carry on from there and build on it; what the user has settled is not made again.
 
-Shots are planned with the script-to-storyboard skill and prompts written with the writing-prompts skill; its character reference keeps the character the same in every shot.
+Shots are planned with the script-to-storyboard skill and prompts written with the writing-prompts skill: picture.md's identifying features, repeated word for word, keep the character the same in every shot, and character.md keeps the reference's rendering.

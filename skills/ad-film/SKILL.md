@@ -12,7 +12,7 @@ metadata:
 
 ## How an ad is usually made
 
-An ad stands on one selling point the viewer can see, so it usually starts from the brief (the product, who it is for, where it runs and for how long) and a short script: the hook in the first seconds, the selling point shown, the call to action. The look is settled close to the script, since it has to fit what the ad says. The script is broken into a timed storyboard in the parts and length of the film's template, and the film is made from the storyboard and a hero picture of the product; music and voice are fitted to the cut last. A script, a storyboard or a picture the user brings is used as written, and what it leaves open is filled in as the work goes on.
+An ad stands on one selling point the viewer can see, so it usually starts from the brief (the product, who it is for, where it runs and for how long) and a short script: the hook in the first seconds, the selling point shown, the call to action. The look is settled close to the script, since it has to fit what the ad says. The script goes on the canvas as a written text node with the first nodes that use it, where picking up finds it later. The script is broken into a timed storyboard in the parts and length of the film's template, and the film is made from the storyboard and a hero picture of the product. Music and voice are usually fitted to the cut last; `launch-story-3-beat` and `promo-film-assembled` are cut to a score made first, which the film plays as its soundtrack. A script, a storyboard or a picture the user brings is used as written, and what it leaves open is filled in as the work goes on.
 
 ## What only the user knows
 
@@ -26,7 +26,7 @@ The product's facts (what it does, its specs, its colours), who the ad is for, t
 | The film | `product-ad-15s` | a vertical 15-second ad |
 | The film | `product-commercial-shotlist` | a premium product film |
 | The film | `launch-story-3-beat` | a problem-and-reveal story |
-| The film | `brand-origin-film` | a brand story |
+| The film | `brand-origin-film` | a brand story, from a picture of the maker and one of the product |
 | The film | `promo-film-assembled` | a 60-second film made to one score |
 | Music | `underscore-bgm` | music under a film that has none of its own |
 | Voice | `voice-line` | a voice-over the film does not already speak |

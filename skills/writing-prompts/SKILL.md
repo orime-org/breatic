@@ -14,7 +14,7 @@ A prompt says what the model should make, in words the model can act on. The cra
 
 | Reference | For |
 |---|---|
-| picture.md | a picture, and the picture a video starts from |
+| picture.md | a picture or a video: what each reference is for, identifying features, light |
 | video.md | a video: its first frame, its timecodes, its camera and its sound |
 | audio.md | music, a voice or sound effects |
 | character.md | a character drawn from a reference |

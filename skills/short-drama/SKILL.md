@@ -12,7 +12,7 @@ metadata:
 
 ## How a short drama is usually made
 
-A vertical short drama holds its viewer with a hook in the first seconds and a reversal at the end of each episode, so the premise usually comes first: who the characters are, what they want, the hook and the reversal. The script follows it: each episode as scenes of about 15 seconds, every line written as it is said. The look is settled early, so the cast and the places are drawn in it. Each character then gets one picture that every scene uses, the places are drawn, and the scenes are made in vertical 9:16. A premise or a script the user brings is used as written, and what it leaves open is filled in as the work goes on.
+A vertical short drama holds its viewer with a hook in the first seconds and a reversal at the end of each episode, so the premise usually comes first: who the characters are, what they want, the hook and the reversal. The script follows it: each episode as scenes of about 15 seconds, every line written as it is said. The premise and the script go on the canvas as written text nodes with the first nodes that use them, where picking up finds them later; `short-drama-episode` wires its script into every scene. The look is settled early, so the cast and the places are drawn in it. Each character then gets one picture that every scene uses, the places are drawn, and the scenes are made in vertical 9:16. A premise or a script the user brings is used as written, and what it leaves open is filled in as the work goes on.
 
 ## What only the user knows
 
@@ -26,7 +26,7 @@ A character with no picture has their look settled, and the picture the user pic
 |---|---|---|
 | The places | `scene-plate` | a place the scenes return to |
 | A whole episode | `short-drama-episode` | an episode of three scenes |
-| The hook | `short-drama-reversal` | the scene that turns the story |
+| An opening hook | `short-drama-reversal` | an opening between two characters, from a picture of each: the premise, rising tension and one reversal in one 15-second shot |
 | One line close up | `emotional-dialogue-timeline` | a line said close up, with its feeling |
 | Dialogue as sound | `two-voice-dialogue` | the lines alone, to place under scenes |
 

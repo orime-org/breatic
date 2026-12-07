@@ -12,7 +12,7 @@ metadata:
 
 ## How a product promotion is usually made
 
-A shop's promotion rests on two or three selling points and one hero picture of the product; the short videos and the detail pictures for the product page are made from them, so the product looks the same everywhere. The selling points come from the product's facts. The hero picture comes from the user's photo or, with no photo, from a picture the user picks once the product's look is worked out. Which videos are made depends on the platform it sells on. Selling points or pictures the user brings are used as they are.
+A shop's promotion rests on two or three selling points and one hero picture of the product; the short videos and the detail pictures for the product page are made from them, so the product looks the same everywhere. The selling points come from the product's facts. The hero picture comes from the user's photo or, with no photo, from a picture the user picks once the product's look is worked out. The selling points go on the canvas as a written text node with the first nodes that use them, where picking up finds them later. Which videos are made depends on the platform it sells on. Selling points or pictures the user brings are used as they are.
 
 ## What only the user knows
 
@@ -24,9 +24,9 @@ The product's facts (what it does, its specs, its colours), the platform it sell
 |---|---|---|
 | The hero picture | `product-hero-still` | from the user's photo, or from the picture they picked |
 | A video | `product-ad-15s` | a vertical ad |
-| A video | `ugc-creator-review` | a creator talking about the product |
+| A video | `ugc-creator-review` | a creator talking about the product, from a photo of the creator and one of the product |
 | A video | `unboxing-ad` | an unboxing |
-| A video | `livestream-pitch` | a live selling clip |
+| A video | `livestream-pitch` | a live selling clip, from a photo of the host and one of the product |
 | A video | `product-turntable-360` | a turn around the product, from the user's photos of its sides |
 | A video | `variant-carousel-ad` | its colours or styles, from the user's photo of each |
 
