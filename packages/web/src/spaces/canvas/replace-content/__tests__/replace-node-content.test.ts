@@ -238,6 +238,16 @@ describe('replaceNodeContent: when the server says no or A changes meanwhile', (
     addNode(PID, SID, fields(B, 'image', { content: B_IMG }));
   });
 
+  it('replaces A while one of its own tasks is still running', async () => {
+    addNode(PID, SID, fields(A, 'image', { content: A_IMG, taskCounts: { running: 1, done: 0, failed: 0, expired: 0 } }));
+    addNode(PID, SID, fields(B, 'image', { content: B_IMG }));
+
+    await replace();
+
+    expect(dataOf(A)?.content).toBe(B_IMG);
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
   it('says it failed and leaves A as it was when the request fails', async () => {
     vi.mocked(canvasApi.paste).mockRejectedValue(new Error('403'));
 

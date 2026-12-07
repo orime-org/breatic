@@ -99,6 +99,19 @@ describe('the Replace menu item', () => {
     expect(screen.getByText(en.canvas.replaceContent.pickBanner)).toBeInTheDocument();
   });
 
+  it('starts a Replace pick on a node with a task still running', () => {
+    mockUseCanvasSpace.mockReturnValue(mockSpace([image('a', 0, { handling: true }), ...BOARD.slice(1)]));
+    renderSpace();
+
+    openMenu('a');
+    act(() => {
+      fireEvent.click(screen.getByTestId('node-menu-replace'));
+    });
+
+    expect(canvasSessions.of('s').getState().pickSession).toEqual({ nodeId: 'a', purpose: 'replaceContent' });
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
   it('warns and starts nothing on a locked node', () => {
     mockUseCanvasSpace.mockReturnValue(mockSpace(BOARD));
     vi.spyOn(canvasSpace, 'isNodeLocked').mockImplementation((_p, _s, id) => id === 'a');
