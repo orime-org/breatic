@@ -38,6 +38,7 @@ import {
   type NodeEdit,
 } from '@web/pages/project/chat/proposal-card';
 import { WordDiff, wordChanges } from '@web/pages/project/chat/WordDiff';
+import { paramLabelKey } from '@web/spaces/canvas/generate/model-controls';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useCanvasStore, type ProposalOutcome, type ProposalPlacement } from '@web/stores';
@@ -521,7 +522,7 @@ const NodeChanges = React.memo(function NodeChanges({
    */
   const settingLabel = (field: ChangedSetting['field']): string => {
     if (typeof field !== 'string') {
-      const key = `canvas.generatePanel.param.${field.param}`;
+      const key = paramLabelKey(field.param);
       const label = t(key);
       return label === key ? field.param : label;
     }

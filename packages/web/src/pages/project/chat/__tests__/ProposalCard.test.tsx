@@ -1032,6 +1032,14 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     expect(rows).toEqual([['Hero', 'Hero night'], ['1:1', '16:9']]);
   });
 
+  it('names each setting as its generation panel does, the ratio included', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+
+    const rows = screen.getAllByTestId('proposal-change-row').map((row) => row.firstElementChild?.textContent);
+    expect(rows).toEqual([t('chat.proposal.field.name'), t('canvas.generatePanel.ratio')]);
+  });
+
   it('shows the prompt as a word diff, the removed words struck and the new ones added', () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard(EDIT);
