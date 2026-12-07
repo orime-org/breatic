@@ -557,6 +557,23 @@ export function checkBlanks(proposal: CanvasProposal): ProposalVerdict {
 }
 
 /**
+ * Judge a generation already on the canvas whose wiring the proposal leaves as
+ * it is (inner#2039): its mode, model and settings against the catalog. What
+ * reaches it is what its own edges on the canvas bring, which the proposal
+ * does not list, so its wiring is not judged here.
+ * @param proposal - The whole proposal, for naming the node.
+ * @param node - The node, its changes laid over what was read.
+ * @param index - Where it sits.
+ * @returns Whether it stands.
+ * @throws {never} Never.
+ */
+export function checkGenerateSettings(proposal: CanvasProposal, node: ProposalNode, index: number): ProposalVerdict {
+  const resolved = resolveModel(node, index);
+  if ("refusal" in resolved) return resolved;
+  return checkSettings(node, resolved.chosen, nodeLabel(proposal.nodes, index));
+}
+
+/**
  * Judge one generation node against the catalog and its own group.
  * @param proposal - The whole proposal, for reading the group around it.
  * @param node - The node being judged.

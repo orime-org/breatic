@@ -189,9 +189,10 @@ export function refAsSent(index: number): string {
  * @returns The label.
  * @throws {never} Never.
  */
-export function nodeLabel(nodes: readonly { name: string }[], at: number): NodeLabel {
+export function nodeLabel(nodes: readonly { name?: string; existing?: string }[], at: number): NodeLabel {
   const node = nodes[at];
-  return `node ${String(at)} (${node === undefined ? "not in the group" : `"${node.name}"`})` as NodeLabel;
+  if (node === undefined) return `node ${String(at)} (not in the group)` as NodeLabel;
+  return `node ${String(at)} (${node.name === undefined ? `the canvas node ${node.existing ?? "unnamed"}` : `"${node.name}"`})` as NodeLabel;
 }
 
 /**

@@ -104,14 +104,34 @@ const proposalNode = z
       .trim()
       .min(1)
       .max(MAX_NODE_NAME_LEN)
-      .describe("What the user sees on the node"),
+      .optional()
+      .describe("What the user sees on the node. On a node with existing, only to rename it"),
+    existing: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The id of a node on the canvas (space_id) this index stands for, as the canvas was read. The fields you give " +
+          "are what it changes to, the fields you leave out stay as they are; a node given only role, type and existing " +
+          "is used as it is: edges, refs and fills reach it by its index like any node, and a node holding a picture or " +
+          "clip on the canvas is used this way rather than copied by its address",
+      ),
+    rerun: z
+      .literal(true)
+      .optional()
+      .describe("On a generate node with existing: generate it again on Run with nothing changed, such as a node downstream of one you change"),
+    remove: z
+      .literal(true)
+      .optional()
+      .describe("On a node with existing: delete it from the canvas, with its edges; give nothing else on it"),
     // The address save_image takes, so a picture found on the web and told
     // to be saved first can always be.
     material: userUrlSchema
       .optional()
       .describe(
         `role source only: the address of material in the user's storage -- a file uploaded in the chat, ` +
-          `a picture saved with ${SAVE_IMAGE}, or a picture or clip already on the canvas. Leave it out for an empty node`,
+          `or a picture saved with ${SAVE_IMAGE}. A picture or clip already on the canvas is not copied here: name its node with existing. ` +
+          "Leave it out for an empty node",
       ),
     template: z
       .union([
@@ -198,7 +218,11 @@ const proposalNode = z
           "name to their indices. No edge and no note for these; the reference pool is never filled here",
       ),
   })
-  .strict();
+  .strict()
+  .refine((node) => node.existing !== undefined || node.name !== undefined, {
+    message: "A new node needs a name; only a node with existing may leave it out",
+    path: ["name"],
+  });
 
 /**
  * What the tool accepts before any of the checks below run.
@@ -247,6 +271,15 @@ export const inputSchema = z
       .min(1)
       .max(MAX_NODE_NAME_LEN)
       .optional()
-      .describe("What the group is for; needed once there are two nodes"),
+      .describe("What the group is for; needed once there are two new nodes"),
+    space_id: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The canvas the nodes with existing are on, by its Space id; read it first. Only with existing nodes"),
+    removeEdges: z
+      .array(z.object({ fromIndex: z.number().int(), toIndex: z.number().int() }).strict())
+      .optional()
+      .describe("Edges on the canvas to delete, between two nodes with existing, by their indices here"),
   })
   .strict();
