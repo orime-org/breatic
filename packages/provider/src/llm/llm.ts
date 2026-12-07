@@ -235,11 +235,10 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @param upstream - The upstream the call goes to.
    * @param modelId - Our model id.
    * @param chosen - The caller's mode.
-   * @param pinned - Whether the call is held to the model's backend pin: an understand call is, a prepared call never.
    * @returns The options, or undefined.
    */
-  const routingFor = (upstream: string, modelId: string, chosen: Route, pinned: boolean): VendorOptions | undefined =>
-    vendorOf(kindOf(upstream)).routing?.(config.llm, modelId, chosen.mode === "cheapest", pinned);
+  const routingFor = (upstream: string, modelId: string, chosen: Route): VendorOptions | undefined =>
+    vendorOf(kindOf(upstream)).routing?.(config.llm, modelId, chosen.mode === "cheapest");
 
   /**
    * What a call sends each upstream of its plan, keyed by the SDK name each reads.
@@ -253,8 +252,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
     const merged: Record<string, VendorOptions> = {};
     for (const { upstream } of plan.order) {
       const vendor = vendorOf(kindOf(upstream));
-      // A prepared call is never pinned to a backend: the pin is understand's alone.
-      const provider = routingFor(upstream, modelId, chosen, false);
+      const provider = routingFor(upstream, modelId, chosen);
       merged[vendor.sdkName] = { ...optionsFor(vendor, modelId, wants), ...(provider === undefined ? {} : { provider }) };
     }
     return merged;
@@ -597,8 +595,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             answering = c.upstream;
             const decl = config.upstreams[c.upstream]!;
             const adapter = understandAdapterOf(decl.kind);
-            // Held to the model's backend pin, which is understand's alone, and in cheapest mode sorted by price as a prepared call is.
-            const provider = routingFor(c.upstream, request.model, chosen, true);
+            const provider = routingFor(c.upstream, request.model, chosen);
             let answered;
             try {
               answered = await adapter.ask({
@@ -684,7 +681,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
           const prices = vendorOf(decl.kind).costs === undefined ? config.llm.prices[modelId] : undefined;
           // The Worker reads no configuration: the fee its charges are rated with travels with the plan.
           const fee = feeOf(config, upstream, onAccount ? "account" : "deployment");
-          const provider = routingFor(upstream, modelId, chosen, false);
+          const provider = routingFor(upstream, modelId, chosen);
           return {
             upstream,
             kind: decl.kind,

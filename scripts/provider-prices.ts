@@ -38,9 +38,8 @@
  * `config/provider/llm.yaml`, OpenRouter's token prices for every model with a
  * direct price there: the cheapest standard-tier endpoint OpenRouter lists for
  * the model (its public endpoints list, no key) at the model's levels
- * (`openRouterLevels`), among its pinned providers when pinned (the endpoints
- * an understand call is held to; a prepared call is not pinned, so it costs
- * that or less), otherwise the one a cheapest LLM call tries first, so such a
+ * (`openRouterLevels`), or among its pinned providers at any level when pinned
+ * (the endpoints its every call is held to), the one a cheapest LLM call tries first, so such a
  * call ranks OpenRouter beside the direct upstream. Beside them it writes `openrouter_states_quantization`, the
  * models one of whose endpoints states a level, priced or not, and stamps
  * `openrouter_prices_at` with the moment they were read; it names each
@@ -481,8 +480,8 @@ async function syncOpenRouterMedia(upstream: string, list: typeof bindings): Pro
  * Write OpenRouter's token prices into `openrouter_prices` of `config/provider/llm.yaml`, for every model
  * of its `prices` and in their order, keeping the file's comments; a model given no price is a problem.
  * OpenRouter's id for a model is `vendor_ids[model].openrouter` when set, else ours; its price is its cheapest
- * standard-tier endpoint's, among its `openrouter_backends` pin's providers when it is pinned, at the model's levels
- * (`openRouterLevels`). It lists in `openrouter_states_quantization` every model one of whose endpoints states a level,
+ * standard-tier endpoint's at the model's levels (`openRouterLevels`), or among its `openrouter_backends` pin's providers
+ * at any level when it is pinned. It lists in `openrouter_states_quantization` every model one of whose endpoints states a level,
  * priced or not, stamps `openrouter_prices_at` with the moment the prices were read, and prints a notice for each
  * model whose direct price changes later.
  * @throws {ProviderConfigError} When `llm.yaml` is not a valid LLM configuration.

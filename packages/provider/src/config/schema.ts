@@ -195,6 +195,7 @@ const llmSchema = z.strictObject({
   routes: z.array(llmRouteSchema),
   understand_routes: z.array(llmRouteSchema).optional(),
   vendor_ids: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  /** The OpenRouter backends every call of a model is held to, by our model id: its `provider.only` and `allow_fallbacks`. */
   openrouter_backends: z.record(z.string(), z.strictObject({ only: z.array(z.string()), allow_fallbacks: z.boolean() })).optional(),
   /** OpenRouter provider slugs every call of a model skips, by our model id: backends measured to serve it broken. */
   openrouter_ignore: z.record(z.string(), z.array(z.string().min(1))).optional(),
@@ -210,15 +211,15 @@ const llmSchema = z.strictObject({
   ).optional(),
   /**
    * OpenRouter's token prices in USD per million tokens, by our model id, as `pnpm provider:prices` writes them: its
-   * cheapest standard-tier endpoint at the model's levels (`openRouterLevels`). A model none of whose endpoints there
-   * has a fixed price has none.
+   * cheapest standard-tier endpoint at the model's levels (`openRouterLevels`), or among its pinned backends
+   * (`openrouter_backends`) at any level. A model none of whose endpoints there has a fixed price has none.
    */
   openrouter_prices: z.record(z.string(), llmPriceSchema).optional(),
   /**
    * Our models one of whose OpenRouter endpoints states a quantization level other than `unknown`, as
    * `pnpm provider:prices` writes them, priced or not: a fact about the model's endpoints, kept apart from its price so
    * it holds for a model that cannot be priced. Such a model's cheapest calls take `openrouter_quantizations` without
-   * `unknown` (`openRouterLevels`).
+   * `unknown` (`openRouterLevels`), unless it is pinned.
    */
   openrouter_states_quantization: z.array(z.string()).optional(),
   /**
