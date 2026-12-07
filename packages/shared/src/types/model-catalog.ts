@@ -211,6 +211,8 @@ export interface ParamDescriptor {
  */
 export interface ModelAvailability {
   upstreams: { upstream: string; weight: number; configured: boolean; envVar: string; fee?: number }[];
+  /** The deployment's own gateway, when every run on its keys goes there alone (inner#2339). */
+  exclusive?: string;
 }
 
 /** A kind of node a source slot takes. */
@@ -250,6 +252,11 @@ export interface ModelEntry {
   params: Record<string, ParamDescriptor>;
   /** Which upstreams can serve the model here; a model none can serve is still listed. */
   availability: ModelAvailability;
+  /**
+   * Every upstream the model is bound to, the ones a user's own key can run it on (the BYOK dialog lists them), apart
+   * from where the deployment's own keys run it.
+   */
+  bound_upstreams?: string[];
   /**
    * The model's pricing on each upstream, opaque here: the panel, the proposal card and the balance gate estimate a
    * run with it through `@breatic/provider/pricing` (`parsePricingRules`, `estimateCost`).
@@ -567,6 +574,7 @@ const SAFE_DESCRIPTOR: z.infer<typeof paramDescriptorSchema> = {
 
 const modelAvailabilitySchema = z.object({
   upstreams: z.array(z.object({ upstream: z.string(), weight: z.number(), configured: z.boolean(), envVar: z.string(), fee: z.number().nonnegative().optional() })),
+  exclusive: z.string().optional(),
 });
 
 const modelEntrySchema = z.object({
@@ -599,6 +607,8 @@ const modelEntrySchema = z.object({
     }),
   // A malformed availability degrades to none configured: the panel then names no upstream it cannot vouch for.
   availability: modelAvailabilitySchema.catch({ upstreams: [] }),
+  // Read by the BYOK dialog; a malformed list names no upstream.
+  bound_upstreams: z.array(z.string()).optional().catch(undefined),
   // Read by `parsePricingRules` where an estimate is made; one that does not parse states no price.
   pricing_rules: z.unknown().optional(),
   // Whether the model consumes the user's text (#1966). The backend refuses to

@@ -16,7 +16,7 @@ import type * as Shared from "@breatic/shared";
 import { checkProposal } from "@domain/agent/tools/propose-canvas-action.js";
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
 } from "@domain/model-catalog/__tests__/catalog-env.js";
@@ -37,7 +37,7 @@ vi.mock("@breatic/shared", async (importOriginal) => {
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {

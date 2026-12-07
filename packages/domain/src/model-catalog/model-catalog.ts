@@ -46,7 +46,7 @@ import type {
 } from "@breatic/shared";
 import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, promptTaken, resolveParams } from "@breatic/shared";
 import { creditEstimateOf, estimateForResults, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
-import type { KeySet, RejectedInput, Route } from "@breatic/provider";
+import type { Availability, KeySet, RejectedInput, Route } from "@breatic/provider";
 import { provider } from "@domain/provider/instance.js";
 
 /** Root directory for model YAML configs. */
@@ -279,6 +279,8 @@ function projectModelEntry(m: FullModelEntry, modality: Modality): ModelEntry {
       }),
     ),
     availability: provider().availability(m.name),
+    // What a user's own key can run the model on, apart from where our keys run it (inner#2339).
+    bound_upstreams: (provider().config.models[m.name] ?? []).map((b) => b.upstream),
     pricing_rules: provider().pricingRules(m.name),
     // #1966: declared per model in yaml, never derived. The loader has
     // already refused any modality where a model omits it, so the wire
@@ -309,14 +311,42 @@ let _cache: ModelCatalog | null = null;
 /**
  * Load the full model catalog from YAML configs.
  *
- * Results are cached after first load. Every model is listed, one no upstream can serve here included: its
+ * The list is cached after first load; each model's availability and pricing are read from provider every time. Every model is listed, one no upstream can serve here included: its
  * availability names the environment variables its keys are missing from, and a run of it is refused before it is
  * queued, saying which (inner#1743). Availability asks only whether the variable is non-empty, never whether the
  * key works.
  * @returns Complete model catalog grouped by modality
  */
 export function getModelCatalog(): ModelCatalog {
-  if (_cache) return _cache;
+  _cache ??= buildModelCatalog();
+  return withCurrentRouting(_cache);
+}
+
+/**
+ * The catalog with each model's availability and pricing read from provider now: the exclusive gateway's prices change
+ * as it publishes them (inner#2339), so the cached list keeps everything but these two.
+ * @param catalog - The cached catalog.
+ * @returns The catalog to hand out.
+ */
+function withCurrentRouting(catalog: ModelCatalog): ModelCatalog {
+  /**
+   * Entries with their availability and pricing as provider answers now.
+   * @param entries - The cached entries of one modality.
+   * @returns The entries to hand out.
+   */
+  const current = (entries: ModelEntry[]): ModelEntry[] => entries.map((entry) => ({
+    ...entry,
+    availability: provider().availability(entry.name),
+    pricing_rules: provider().pricingRules(entry.name),
+  }));
+  return { ...catalog, image: current(catalog.image), video: current(catalog.video), audio: current(catalog.audio), tts: current(catalog.tts), three_d: current(catalog.three_d) };
+}
+
+/**
+ * Read every modality's yaml into the catalog.
+ * @returns The catalog.
+ */
+function buildModelCatalog(): ModelCatalog {
 
   const catalog: Record<Modality, ModelEntry[]> = {
     image: [],
@@ -339,9 +369,7 @@ export function getModelCatalog(): ModelCatalog {
 
   const total = MODALITIES.reduce((sum, m) => sum + catalog[m].length, 0);
 
-  const built: ModelCatalog = { ...catalog, total, credit_multiplier: env.CREDIT_MULTIPLIER };
-  _cache = built;
-  return built;
+  return { ...catalog, total, credit_multiplier: env.CREDIT_MULTIPLIER };
 }
 
 /**
@@ -445,7 +473,7 @@ export type Servability =
  * @returns Servable, or why not.
  */
 export function servability(model: string, route: Route = { mode: "default" }, keys?: KeySet): Servability {
-  return servabilityOn(provider().availability(model, keys).upstreams, route);
+  return servabilityOn(provider().availability(model, keys), route);
 }
 
 /**
@@ -458,16 +486,19 @@ export function servability(model: string, route: Route = { mode: "default" }, k
  * @returns Servable, or why not.
  */
 export function llmServability(model: string, use: "call" | "understand", route: Route = { mode: "default" }, keys?: KeySet): Servability {
-  return servabilityOn(provider().llm.availability(model, use, keys).upstreams, route);
+  return servabilityOn(provider().llm.availability(model, use, keys), route);
 }
 
 /**
- * Whether a route can be served by the upstreams a model is offered on.
- * @param upstreams - Each upstream, and whether its key is set.
- * @param route - How the run chooses its upstream.
+ * Whether a route can be served by the upstreams a model is offered on. On the exclusive gateway a route naming another
+ * upstream is served there as the default route is (inner#2339).
+ * @param availability - Each upstream, whether its key is set, and the exclusive one when there is one.
+ * @param given - How the run chooses its upstream.
  * @returns Servable, or why not.
  */
-function servabilityOn(upstreams: readonly { upstream: string; configured: boolean; envVar: string }[], route: Route): Servability {
+function servabilityOn(availability: Availability, given: Route): Servability {
+  const { upstreams } = availability;
+  const route: Route = availability.exclusive === undefined ? given : { mode: "default" };
   const pool = route.mode === "upstream" ? upstreams.filter((u) => u.upstream === route.upstream) : upstreams;
   if (route.mode === "upstream" && pool.length === 0) return { servable: false, reason: "unbound", upstream: route.upstream };
   if (pool.some((u) => u.configured)) return { servable: true };

@@ -80,7 +80,7 @@ export async function useFixtureCatalog(fixture: FixtureCatalog): Promise<void> 
   vi.resetModules();
   vi.doMock("node:fs", async (importOriginal) => fsDouble(await importOriginal<typeof NodeFs>()));
   const env = await import("./catalog-env.js");
-  env.useEnvWithKeys(env.allProviderKeyNames());
+  env.useEnvWithKeys(env.directProviderKeyNames());
   // A fixture's models are bound nowhere in provider's configuration: they are served here by one configured
   // upstream and priced at nothing, which is what the questions these fixtures ask need of them.
   const { initProvider, provider } = await import("../../provider/instance.js");

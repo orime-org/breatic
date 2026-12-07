@@ -53,7 +53,8 @@ type Translate = ReturnType<typeof useTranslation>;
  * @returns Them, in catalog order.
  */
 function runsOn(entries: ModelEntry[], upstream: string): ModelEntry[] {
-  return entries.filter((entry) => entry.availability.upstreams.some((u) => u.upstream === upstream));
+  // The upstreams a model is bound to, apart from where the deployment's own keys run it (inner#2339).
+  return entries.filter((entry) => (entry.bound_upstreams ?? []).includes(upstream));
 }
 
 /**

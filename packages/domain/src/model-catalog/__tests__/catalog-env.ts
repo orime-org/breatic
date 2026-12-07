@@ -42,6 +42,15 @@ export function allProviderKeyNames(): string[] {
 }
 
 /**
+ * The key variable of every upstream a direct deployment reaches: all of them but the exclusive gateway's, whose key
+ * sends every run to the gateway alone (inner#2339). A case about the gateway names its key itself.
+ * @returns Every non-exclusive upstream's `key_env`, once each.
+ */
+export function directProviderKeyNames(): string[] {
+  return [...new Set(Object.values(providerConfig().upstreams).filter((upstream) => upstream.exclusive !== true).map((upstream) => upstream.key_env))];
+}
+
+/**
  * 只让这些 provider 配着 key，其余全部清空，然后清掉目录缓存。
  *
  * 传空数组就是「一个 key 都没配」。其余环境变量原样保留，因为 core 的 schema
@@ -79,7 +88,7 @@ function rebuildProvider(): void {
  * @throws {Error} 配齐 key 后目录仍为空（yaml 读取或 key 名解析出了问题）。
  */
 export function useFullCatalog(): void {
-  const keys = allProviderKeyNames();
+  const keys = directProviderKeyNames();
   useEnvWithKeys(keys);
   if (getModelCatalog().total === 0) {
     throw new Error(
