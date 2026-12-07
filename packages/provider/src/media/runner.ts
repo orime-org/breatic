@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { candidateOf, candidatesOf, type MediaBinding } from "@provider/config/schema.js";
+import { bindingOn, candidateOf, candidatesOf, exclusiveOn, type MediaBinding } from "@provider/config/schema.js";
 import { feeOf, termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost } from "@provider/cost.js";
 import { costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
@@ -415,7 +415,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @throws {Error} When the model is not bound there.
    */
   const bindingOf = (ticket: Pick<Ticket, "model" | "upstream">): MediaBinding => {
-    const binding = config.models[ticket.model]?.find((b) => b.upstream === ticket.upstream);
+    const binding = bindingOn(config, ticket.model, ticket.upstream);
     // Every entry reads a ticket through withdrawn(), which moves it off or ends it on an upstream that no longer runs
     // its model, and route() orders only bound upstreams, so no input reaches this.
     /* v8 ignore next -- @preserve */
@@ -673,9 +673,12 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @returns The answer.
    */
   const failed = (ticket: Ticket, reason: Error, warnings: MediaWarning[] = []): MediaAnswer => {
-    const retired = reason instanceof UpstreamTaskFailed
+    // A clone is gone when the upstream fails the task over it, or (the gateway, whose references are checked when a task
+    // is taken) refuses the task over it.
+    const said = reason instanceof UpstreamTaskFailed ? reason.upstreamError : reason instanceof UpstreamRequestRejected ? reason.message : undefined;
+    const retired = said !== undefined
       ? carried(ticket).cached.flatMap(({ kind, id }) => {
-        if (!adapterFor(ticket.upstream).gone(kind, reason.upstreamError, id)) return [];
+        if (!adapterFor(ticket.upstream).gone(kind, said, id)) return [];
         return ticket.clones.filter((c) => c.upstream === ticket.upstream && c.kind === kind && c.upstreamId === id);
       })
       : [];
@@ -800,7 +803,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * Order a model's upstreams for a run.
    * @param model - The model.
    * @param input - The run.
-   * @param chosen - The caller's mode.
+   * @param given - The caller's mode; a pin is served as the default route on the exclusive upstream.
    * @param planOptions - The task's source keys, live clones and known clip lengths (by our param name).
    * @param keys - The key set the media steps run on.
    * @returns The plan.
@@ -809,7 +812,9 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @throws {AccountKeyFailure} When an account's set holds a key for none of the model's upstreams.
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
-  const route = async (model: string, input: MediaInput, chosen: Route, planOptions: PlanOptions, keys: KeySet): Promise<RoutePlan> => {
+  const route = async (model: string, input: MediaInput, given: Route, planOptions: PlanOptions, keys: KeySet): Promise<RoutePlan> => {
+    // On the exclusive upstream a run pinned to another upstream is served as the default route is (inner#2339).
+    const chosen: Route = exclusiveOn(config, keys) === undefined ? given : { mode: "default" };
     if (chosen.mode === "upstream" && !bound(model, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
     const rules = provider.pricingRules(model);
     const { durations } = planOptions;
@@ -902,7 +907,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param upstream - The upstream.
    * @returns Whether it is bound there.
    */
-  const bound = (model: string, upstream: string): boolean => config.models[model]?.some((b) => b.upstream === upstream) ?? false;
+  const bound = (model: string, upstream: string): boolean => bindingOn(config, model, upstream) !== undefined;
 
   /**
    * Read the caller's ticket. Upstreams that stopped running its model after the ticket was planned (inner#2312) are
@@ -1061,7 +1066,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       }
       let output: StepOutput;
       try {
-        output = outputOf(ticket, at.step, asked.outputs, at.step.predictionId);
+        output = outputOf(ticket, at.step, asked.outputs, at.step.predictionId, asked.labels);
       } catch (error) {
         return endStep(ticket, at.index, bounds, error as Error);
       }

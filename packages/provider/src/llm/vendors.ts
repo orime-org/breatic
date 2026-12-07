@@ -16,6 +16,7 @@ import { deepseek } from "@provider/llm/upstreams/deepseek.js";
 import { google } from "@provider/llm/upstreams/google.js";
 import { openai } from "@provider/llm/upstreams/openai.js";
 import { openrouter } from "@provider/llm/upstreams/openrouter.js";
+import { orime } from "@provider/llm/upstreams/orime.js";
 
 export { isClaude, messageOf, type ModelV4, type Refusal, type ReportedCosts, type Vendor, type VendorOptions } from "@provider/llm/upstreams/common.js";
 
@@ -43,7 +44,7 @@ export function inBandBodyOf(error: unknown): unknown {
 }
 
 /** Every LLM adapter, by the upstream kind it speaks to. */
-const VENDORS: Readonly<Record<string, Vendor>> = { anthropic, google, openai, deepseek, openrouter };
+const VENDORS: Readonly<Record<string, Vendor>> = { anthropic, google, openai, deepseek, openrouter, orime };
 
 /**
  * The vendor of an upstream kind.

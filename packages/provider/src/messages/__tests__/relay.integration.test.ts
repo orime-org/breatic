@@ -678,3 +678,30 @@ describe("relayMessages: every billed call reaches the caller once, rated once (
     );
   });
 });
+
+describe("relayMessages: the gateway as an upstream (inner#2339)", () => {
+  /**
+   * The gateway's candidate, served here by the OpenRouter fake under the gateway's path.
+   * @returns The candidate.
+   */
+  const gateway = (): MessagesCandidate => ({ upstream: "orime", kind: "orime", baseUrl: `${fakes.openrouter.url}/v1`, vendorModel: "deepseek/deepseek-v4-pro", keyEnv: "ORIME_API_KEY" });
+
+  it("sends the gateway's Messages endpoint the gateway's key and no OpenRouter routing field", async () => {
+    fakes.openrouter.answer(() => stream(COMPLETE));
+    const { response, started } = await relay({ model: "deepseek/deepseek-v4-pro", candidates: [gateway()] }, BODY, { keys: { orime: "og-key" } });
+    expect(response.status).toBe(200);
+    expect(started.map((s) => s.upstream)).toEqual(["orime"]);
+    const seen = fakes.openrouter.seen.filter((s) => s.method === "POST");
+    expect(seen.map((s) => s.path)).toEqual(["/v1/messages"]);
+    expect(seen[0]!.headers["authorization"]).toBe("Bearer og-key");
+    expect(received(fakes.openrouter)).not.toHaveProperty("provider");
+  });
+
+  it("reads the gateway's answer that it has no such model as the model not found, and moves on", async () => {
+    fakes.openrouter.answer(() => ({ status: 404, body: { error: { code: 404, message: "Model `deepseek/deepseek-v4-pro` does not exist" } } }));
+    fakes.anthropic.answer(() => stream(COMPLETE));
+    const { started } = await relay({ model: "m", candidates: [gateway(), candidates().anthropic] }, BODY, { keys: { orime: "og-key", anthropic: "an-key" } });
+    expect(fakes.openrouter.seen.filter((s) => s.method === "POST").map((s) => s.path)).toEqual(["/v1/messages"]);
+    expect(started[0]!.upstream).toBe("anthropic");
+  });
+});

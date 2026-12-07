@@ -18,7 +18,7 @@ import { asWritten, cacheControl, isClaude, type ReportedCosts, type Vendor, typ
 import { openRouterRefusal } from "@provider/llm/upstreams/openrouter.messages.js";
 
 /** The decisions endpoint's model (JEV), pinned to one version. */
-const JEV_MODEL = "typesafe/jev-1.13";
+export const JEV_MODEL = "typesafe/jev-1.13";
 /** The decisions endpoint, beside the API base. */
 const JEV_PATH = "../alpha/decisions";
 

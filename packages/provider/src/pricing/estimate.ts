@@ -142,6 +142,11 @@ export interface Estimate {
  */
 export interface Availability {
   upstreams: { upstream: string; weight: number; configured: boolean; envVar: string; fee?: number }[];
+  /**
+   * The exclusive upstream every call on these keys goes to alone (inner#2339): a route that names another upstream is
+   * served there as the default route is.
+   */
+  exclusive?: string;
 }
 
 /**
@@ -642,12 +647,13 @@ async function unwrittenBelow(rules: PricingRules, input: EstimateInput, order: 
  * the cheapest one does (inner#2160), the cheapest after each upstream's fee and equal prices by weight. With the
  * prompt not written yet, an upstream priced by it below that known price makes the estimate its lower bound.
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured, and the fee each carries.
+ * @param availability - Which upstreams are configured, the fee each carries, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param route - The caller's mode.
+ * @param given - The caller's mode; a pin is served as the default route on the exclusive gateway.
  * @returns The estimate, or null when the route reaches no configured upstream that can take the run and price it.
  */
-export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<Estimate | null> {
+export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<Estimate | null> {
+  const route = routeOn(availability, given);
   if (route.mode !== "upstream") {
     const order = await orderByPrice(rules, availability, input);
     const [head] = order;
@@ -665,15 +671,26 @@ export async function estimateCost(rules: PricingRules, availability: Availabili
 /**
  * Why no configured upstream the route may use takes a run: the refusal of the first of them in weight order (every
  * configured upstream on the default and cheapest routes, which try the same ones by price; only the named one on an
- * upstream route), the one whose limit the user meets first. A refusal reads no price, so no fee enters it.
+ * upstream route), the one whose limit the user meets first. A refusal reads no price, so no fee enters it. On the
+ * exclusive gateway with no price of its own yet, the vendor's limits alone.
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured.
+ * @param availability - Which upstreams are configured, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param route - The caller's mode.
+ * @param given - The caller's mode; a pin is served as the default route on the exclusive gateway.
  * @returns The refusal, or null when one of them takes the run, none is configured (which servability answers), or
  *   none of the configured ones has pricing for the model.
  */
-export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<RejectedInput | null> {
+export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<RejectedInput | null> {
+  const route = routeOn(availability, given);
+  const { exclusive } = availability;
+  // The exclusive gateway applies each reseller's limits itself; before it has published a price for the model, the
+  // vendor's own limits are still ours to state.
+  if (exclusive !== undefined && ruleOf(rules, exclusive) === undefined) {
+    const ours = runIn(input);
+    if (input.prompt !== "") ours.fields.prompt = input.prompt;
+    const hit = await firstHeld(rules.rejects ?? [], ours);
+    return hit === undefined ? null : sized(hit, input.prompt);
+  }
   const pool = routePool(availability, route);
   let first: RejectedInput | null = null;
   for (const { upstream } of pool) {
@@ -683,4 +700,15 @@ export async function inputRefusal(rules: PricingRules, availability: Availabili
     first ??= read.rejected;
   }
   return first;
+}
+
+/**
+ * The route a run is priced and checked on: on the exclusive gateway a route naming another upstream is served as the
+ * default route is, as the run itself is (inner#2339).
+ * @param availability - Which upstreams are configured, and the exclusive one when there is one.
+ * @param route - The caller's mode.
+ * @returns The route.
+ */
+function routeOn(availability: Availability, route: Route): Route {
+  return availability.exclusive === undefined || route.mode !== "upstream" ? route : { mode: "default" };
 }

@@ -5,6 +5,7 @@ import {
   assertBindsCatalog,
   candidatesOf,
   droppedValues,
+  exclusiveOn,
   parseProviderConfig,
   type CatalogShape,
   type ProviderConfig,
@@ -63,8 +64,13 @@ export interface Provider {
    * @throws {ProviderConfigError} Listing every mismatch.
    */
   assertBindsCatalog(catalog: CatalogShape): void;
-  /** A model's pricing on each upstream, for the browser to estimate with. */
+  /**
+   * A model's pricing on each upstream, for the browser to estimate with: the exclusive gateway's once it has published
+   * one (inner#2339), beside each reseller's, which an account's own keys are priced by.
+   */
   pricingRules(model: string): PricingRules;
+  /** Read the exclusive gateway's prices now, when the deployment holds its key; never throws (inner#2339). */
+  refreshPrices(): Promise<void>;
   /** The model vendor's input limits that state their count and hold now, in the order its rejects list them. */
   inputLimits(model: string): InputLimit[];
   /** The estimate of the upstream the route would choose on the key set; null when it reaches none. */
@@ -111,11 +117,36 @@ export function createProvider(options: ProviderOptions): Provider {
    */
   const availability = (model: string, keys?: KeySet): Availability => {
     const used = keys ?? deploymentKeys;
+    const exclusive = exclusiveOn(config, used);
     return {
       upstreams: candidatesOf(config, model, used).map(({ upstream, weight, configured, envVar }) => {
         const fee = feeOf(config, upstream, used.owner);
         return { upstream, weight, configured, envVar, ...(fee > 0 ? { fee } : {}) };
       }),
+      ...(exclusive === undefined ? {} : { exclusive }),
+    };
+  };
+  const exclusive = exclusiveOn(config, deploymentKeys);
+  const prices = exclusive === undefined ? undefined : mediaAdapter(config.upstreams[exclusive]!.kind)?.prices?.(config, exclusive, deploymentKeys);
+  /**
+   * The exclusive gateway's pricing of a model: its own rule and each step model's, with our params passed through.
+   * @param model - Our model id, one the gateway binds.
+   * @returns The entry, or undefined before the gateway has published a price for the model.
+   */
+  const gatewayPricingOf = (model: string): UpstreamPricing | undefined => {
+    const binding = exclusive === undefined || !Object.hasOwn(config.exclusive!.bindings, model) ? undefined : config.exclusive!.bindings[model]!;
+    const pricing = binding === undefined ? undefined : prices?.ruleOf(model);
+    if (binding === undefined || pricing === undefined) return undefined;
+    return {
+      upstream: binding.upstream,
+      prompt_field: "prompt",
+      fields: {},
+      pricing,
+      steps: (binding.extra_steps ?? []).map((step) => {
+        const rule = prices?.ruleOf(step.endpoint);
+        return { kind: step.kind, ...(step.for_param === undefined ? {} : { for_param: step.for_param }), ...(rule === undefined ? {} : { pricing: rule }) };
+      }),
+      ...(binding.reused_by === undefined ? {} : { reused_by: binding.reused_by }),
     };
   };
   /**
@@ -124,17 +155,21 @@ export function createProvider(options: ProviderOptions): Provider {
    * @returns The rules.
    */
   // The model name may come from a request: read only the records' own keys, never an Object.prototype member.
-  const pricingRules = (model: string): PricingRules => ({
-    model,
-    ...(Object.hasOwn(config.rejects, model) ? { rejects: config.rejects[model] } : {}),
-    upstreams: Object.hasOwn(config.models, model) ? config.models[model]!.map(pricingOf) : [],
-  });
+  const pricingRules = (model: string): PricingRules => {
+    const gateway = gatewayPricingOf(model);
+    return {
+      model,
+      ...(Object.hasOwn(config.rejects, model) ? { rejects: config.rejects[model] } : {}),
+      upstreams: [...(Object.hasOwn(config.models, model) ? config.models[model]!.map(pricingOf) : []), ...(gateway === undefined ? [] : [gateway])],
+    };
+  };
   return {
     config,
     deploymentKeys,
     availability,
     assertBindsCatalog: (catalog) => assertBindsCatalog(config, catalog),
     pricingRules,
+    refreshPrices: () => prices?.refresh() ?? Promise.resolve(),
     inputLimits: (model) => (config.rejects[model] ?? []).flatMap((reject) => (reject.limit === undefined || !inForce(reject) ? [] : [reject.limit])),
     estimate: (model, input, route, keys) => estimateCost(pricingRules(model), availability(model, keys), input, route),
     refusal: (model, input, route, keys) => inputRefusal(pricingRules(model), availability(model, keys), input, route),

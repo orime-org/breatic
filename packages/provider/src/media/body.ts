@@ -115,12 +115,19 @@ function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
  * `unset` when the binding names one), the prompt under
  * `prompt_field` when there is one and the prompt is not empty, or, when the binding has a dialogue rule and the run
  * names its speakers, the prompt as that rule's turns instead; and the binding's fixed
- * fields, written at their dotted paths as params are.
+ * fields, written at their dotted paths as params are. A passthrough binding sends our present params and the prompt
+ * under our own names.
  * @param binding - The model's binding.
  * @param input - Our prepared params and prompt.
  * @returns The body.
  */
 export function buildBody(binding: MediaBinding, input: MediaInput): Record<string, unknown> {
+  // A binding generated for the exclusive gateway sends our params and prompt as they are: the gateway writes each
+  // upstream's fields itself, from the same bindings.
+  if (binding.passthrough === true) {
+    const passed = Object.fromEntries(Object.entries(input.params).filter(([, value]) => isPresent(value)));
+    return { ...(input.prompt === "" ? {} : { prompt: input.prompt }), ...passed };
+  }
   const body: Record<string, unknown> = {};
   for (const [param, bound] of Object.entries(binding.params ?? {})) {
     const value = input.params[param];

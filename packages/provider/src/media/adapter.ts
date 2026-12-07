@@ -7,13 +7,15 @@
  * the upstream's kind (`mediaAdapter` or `adapterOf` in `media/adapters.ts`).
  */
 
-import type { MediaBinding, UpstreamDecl } from "@provider/config/schema.js";
+import type { MediaBinding, ProviderConfig, UpstreamDecl } from "@provider/config/schema.js";
 import { termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost, type Payer, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, isSuccess, send, type ReadOptions } from "@provider/http/request.js";
+import type { KeySet } from "@provider/keys.js";
 import type { MediaWarning, StepKind } from "@provider/media/runner.js";
+import type { PricingRule } from "@provider/pricing/estimate.js";
 
 /** One upstream as a call reaches it. */
 export interface Reach {
@@ -54,7 +56,8 @@ export interface Submitted {
 /** What one question about a prediction answered. */
 export type Asked =
   | { state: "running" }
-  | { state: "done"; outputs: unknown[] }
+  /** `labels` names each output, in their order, when the upstream names them (a separated track's type). */
+  | { state: "done"; outputs: unknown[]; labels?: string[] }
   /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would; `detail` is the upstream's own error fields (such as its code and error), kept as it answered. */
   | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
 
@@ -133,6 +136,24 @@ export interface MediaAdapter {
   gone(kind: string, message: string, id: string): boolean;
   /** The extra step kinds this upstream speaks, and how. */
   steps: Partial<Record<Exclude<StepKind, "generate">, StepCodec>>;
+  /**
+   * The model each kind of extra step runs as, for an upstream whose bindings are generated rather than written (the
+   * exclusive gateway's): a generated binding's step is sent there.
+   */
+  stepModels?: Partial<Record<Exclude<StepKind, "generate" | "voice">, string>>;
+  /**
+   * The prices the upstream publishes in our pricing rule format, read on the deployment's keys (the exclusive
+   * gateway's): its bindings are generated, so it carries no price in the configuration.
+   */
+  prices?: (config: ProviderConfig, upstream: string, keys: KeySet) => PublishedPrices;
+}
+
+/** The pricing rules an upstream publishes, as provider holds them. */
+export interface PublishedPrices {
+  /** A model's rule, by our model id or a step model's; reading one starts a read of the list when it is due. */
+  ruleOf(model: string): PricingRule | undefined;
+  /** Read the list now, or wait for the read under way; never throws. */
+  refresh(): Promise<void>;
 }
 
 /** The largest JSON answer read from a media upstream. */

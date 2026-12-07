@@ -7,14 +7,14 @@
  */
 
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { shipped, type CatalogModel } from "../../config/__tests__/shipped.js";
+import { directKeys, shipped, type CatalogModel } from "../../config/__tests__/shipped.js";
 import { rejectedInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { createMediaRunner } from "../runner.js";
 import { driven, fakeUpstream, type Reply } from "./fake-upstream.js";
 
 const config = shipped();
-const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 
 /**
  * Whether the model has a mode no source group asks material of: a binding that takes no material runs the model there.
@@ -96,7 +96,7 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
       upstreams: { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url } },
       media: { models: { ...config.media.models, [model]: { ...config.media.models[model]!, upstreams: [{ ...binding, weight: 0 }] } } },
     };
-    const runner = createMediaRunner(createProvider({ config: only, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+    const runner = createMediaRunner(createProvider({ config: only, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
     const planned = await runner.plan(model, run, { mode: "upstream", upstream: binding.upstream }, { idempotencyKey: "Sample", sourceKeys: {}, clones: [], durations: {} });
     const { answer } = await driven(runner, planned, {
       bounds: () => ({ deadlineAt: Date.now() + 10_000 }),

@@ -8,7 +8,7 @@ import { OFF_WAVESPEED } from "../../media/wavespeed/__tests__/departures.js";
 import { createProvider } from "../../provider.js";
 import { assess, type UpstreamPricing } from "../../pricing/estimate.js";
 import { assertBindsCatalog, parseProviderConfig } from "../schema.js";
-import { catalog, ROOT, shipped, yaml } from "./shipped.js";
+import { catalog, ROOT, shipped, yaml, directKeys } from "./shipped.js";
 
 describe("the shipped provider configuration", () => {
   it("keeps the default agent model off OpenRouter's OpenInference backend, which answered it with looping output (inner#2217)", () => {
@@ -27,7 +27,7 @@ describe("the shipped provider configuration", () => {
   });
 
   it("offers only values some bound upstream takes: each value of a param that lists its values passes some binding's limits (inner#2312)", () => {
-    const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
     const unserved = catalog().models.flatMap((model) => {
       const upstreams = provider.pricingRules(model.name).upstreams;
       if (upstreams.length === 0) return [];
@@ -149,7 +149,7 @@ describe("the shipped provider configuration", () => {
     });
 
     it.each(TRIPO)("%s takes a run asking for a skeleton on WaveSpeed, its one upstream", async (model) => {
-      const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+      const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
       const rules = provider.pricingRules(model);
       const run = (rig: boolean) => ({ params: { rig_skeleton: rig }, prompt: "a knight", durations: {}, placeholders: [], durationsMissing: [] });
       expect((rules.upstreams as UpstreamPricing[]).map((u) => u.upstream)).toEqual(["wavespeed"]);
