@@ -144,8 +144,6 @@ export {
   canvasProposalSchema,
   runsOnRun,
   GENERATION_SETTINGS,
-  RECORDED_GENERATION_FIELDS,
-  EMPTY_RECORDED_FIELDS,
   proposalPriceSchema,
   feedsOf,
   layersOf,

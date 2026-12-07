@@ -247,11 +247,26 @@ describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
     expect(nodeFieldsOf(entryOf(clip)).generation).toMatchObject({
       mode: 't2v',
       model: 'kling',
+      multiShot: true,
       shots: [
         { prompt: 'a paper boat', duration: 3 },
         { prompt: 'a lighthouse', duration: 2 },
       ],
     });
+  });
+
+  it('gives a clip on Single shot the shots it keeps aside, and says it is on Single shot', () => {
+    const clip = seed('video', { name: 'Clip' });
+    canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+    canvasSpace.setNodeModel(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+    canvasSpace.setNodeShots(PID, SID, clip, true);
+    const [first] = setStoryboardShots(PID, SID, clip, [3]);
+    fill(first, paragraph('a paper boat'));
+    canvasSpace.setNodeShots(PID, SID, clip, false);
+
+    const generation = nodeFieldsOf(entryOf(clip)).generation;
+    expect(generation).toMatchObject({ multiShot: false, heldShots: [{ prompt: 'a paper boat', duration: 3 }] });
+    expect(generation?.shots).toBeUndefined();
   });
 
   it('gives a dialogue its lines, each naming its speaker by number with no name in the words', () => {

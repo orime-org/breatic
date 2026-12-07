@@ -21,6 +21,7 @@ import type { CanvasProposal, ModelCatalog, ModelEntry } from '@breatic/shared';
 
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { createEmptyNode, type CreatableNodeType } from '@web/spaces/canvas/node-factory';
 
@@ -74,9 +75,30 @@ const GEMINI = {
   pricing_rules: undefined,
 } as unknown as ModelEntry;
 
+/** A clip model taking shots in text to video. */
+const KLING = {
+  ...GEMINI,
+  name: 'kling',
+  display_name: 'kling',
+  modality: 'video',
+  mode: ['t2v'],
+  params: {
+    duration: { description: '', default: 5, values: [3, 5], fill: 'panel' },
+    shots: {
+      description: '',
+      default: null,
+      type: 'items',
+      modes: ['t2v'],
+      into_prompt: 'Shot {n} [{start}-{end}s]: {prompt}',
+      fill: 'storyboard',
+      fields: { prompt: { type: 'text' }, duration: { values: [1, 2, 3, 4, 5] } },
+    },
+  },
+} as unknown as ModelEntry;
+
 const CATALOG = {
   image: [picture('paint', ['1:1', '16:9']), picture('paint2', ['1:1', '4:3'])],
-  video: [], audio: [GEMINI], tts: [], three_d: [], total: 3, credit_multiplier: 1,
+  video: [KLING], audio: [GEMINI], tts: [], three_d: [], total: 4, credit_multiplier: 1,
 } as unknown as ModelCatalog;
 
 const PHOTO_URL = 'https://ours.example/image/photo.png';
@@ -167,7 +189,7 @@ function promptChange(id: string): Node {
     type: 'image',
     name: 'Hero',
     prompt: [{ text: 'a seaside town, night' }],
-    before: { generation: { mode: 't2i', model: 'paint', prompt: PROMPT } },
+    before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: PROMPT } } },
   } as Node;
 }
 
@@ -246,7 +268,7 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     canvasSpace.setNodeModel(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
     const proposal = proposalOf([{
       existing: blank, role: 'generate', type: 'image', name: 'Blank', prompt: [{ text: 'a cat' }], outputCount: 2,
-      before: { generation: { mode: 't2i', model: 'paint', prompt: '', outputCount: null } },
+      before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: '' }, outputCount: null } },
     } as Node]);
     expect(editConflicts(proposal, canvasNow())).toEqual([]);
 
@@ -292,6 +314,39 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
 
     canvasSpace.setNodeSlotValue(PID, SID, hero, 'styleImageUrls', [PHOTO_URL]);
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
+  });
+
+  it('names a clip one prompt is sent to when it was switched off Multi-shot since it was read', () => {
+    const clip = seed('video', { name: 'Clip' });
+    canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+    canvasSpace.setNodeModel(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+    canvasSpace.setNodeShots(PID, SID, clip, true);
+    setStoryboardShots(PID, SID, clip, [3]);
+    const proposal = proposalOf([{
+      existing: clip, role: 'generate', type: 'video', name: 'Clip', prompt: [{ text: 'a dog runs' }],
+      before: { generation: { mode: 't2v', model: 'kling', multiShot: true, promptsByMode: { t2v: '' } } },
+    } as Node]);
+    expect(editConflicts(proposal, canvasNow())).toEqual([]);
+
+    canvasSpace.setNodeShots(PID, SID, clip, false);
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: clip, name: 'Clip', reason: 'changed' }]);
+  });
+
+  it('checks the shots sent to a clip on Single shot against the shots it keeps aside', () => {
+    const clip = seed('video', { name: 'Clip' });
+    canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+    canvasSpace.setNodeModel(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+    canvasSpace.setNodeShots(PID, SID, clip, true);
+    setStoryboardShots(PID, SID, clip, [3]);
+    canvasSpace.setNodeShots(PID, SID, clip, false);
+    const proposal = proposalOf([{
+      existing: clip, role: 'generate', type: 'video', name: 'Clip', shots: [{ prompt: [{ text: 'in' }], duration: 3 }],
+      before: { generation: { mode: 't2v', model: 'kling', multiShot: false, shots: [{ prompt: '', duration: 3 }] } },
+    } as Node]);
+    expect(editConflicts(proposal, canvasNow())).toEqual([]);
+
+    setStoryboardShots(PID, SID, clip, [3, 2]);
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: clip, name: 'Clip', reason: 'changed' }]);
   });
 
   it('says a node was switched to another model since it was read', () => {

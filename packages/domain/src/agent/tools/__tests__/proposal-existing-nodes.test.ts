@@ -60,7 +60,7 @@ afterAll(() => {
 });
 
 /** The hero's generation settings as the canvas held them when read. */
-const HERO_GEN = { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k", aspect_ratio: "1:1" }, prompt: "A hero on a cliff.", outputCount: 1 };
+const HERO_GEN = { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k", aspect_ratio: "1:1" }, prompt: "A hero on a cliff.", outputCount: 1, promptsByMode: { t2i: "A hero on a cliff." } };
 /** The poster's. */
 const POSTER_GEN = { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" }, prompt: "A poster of the hero.", outputCount: 1 };
 
@@ -383,9 +383,9 @@ describe("the generation settings an existing node ends with (design 5.3 row 8)"
 });
 
 describe("what an existing node held when read, in the answer (design 5.2 before)", () => {
-  it("is the old prompt, with the mode and model, when the prompt changes", async () => {
+  it("is the words of the prompt box the new prompt goes into, with the mode and model, when the prompt changes", async () => {
     const answer = await placed(propose(onCanvas([at("n-hero", { prompt: NEW_PROMPT })])));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", prompt: "A hero on a cliff." } });
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", promptsByMode: { t2i: "A hero on a cliff." } } });
   });
 
   it("is the old name alone when only the name changes", async () => {
@@ -435,12 +435,14 @@ describe("what an existing node held when read, in the answer (design 5.2 before
 
   it("lists exactly the fields changed, and the mode and model whenever a generation setting changes", async () => {
     const changes = { name: "Hero at dawn", prompt: NEW_PROMPT, outputCount: 2, params: { resolution: "2k" } };
-    const old = { prompt: HERO_GEN.prompt, outputCount: HERO_GEN.outputCount, params: { resolution: "0.5k" } };
+    const old = { promptsByMode: { t2i: HERO_GEN.prompt }, outputCount: HERO_GEN.outputCount, params: { resolution: "0.5k" } };
+    /** The field a change is recorded under: words under the box they go into. */
+    const recordedAs = { prompt: "promptsByMode", outputCount: "outputCount", params: "params" } as const;
     await fc.assert(
       fc.asyncProperty(fc.record({ name: fc.boolean(), prompt: fc.boolean(), outputCount: fc.boolean(), params: fc.boolean() }), async (picked) => {
         const keys = (Object.keys(picked) as Array<keyof typeof picked>).filter((key) => picked[key]);
         const answer = await placed(propose(onCanvas([at("n-hero", Object.fromEntries(keys.map((key) => [key, changes[key]]))), CAT])));
-        const settings = keys.filter((key): key is keyof typeof old => key !== "name");
+        const settings = keys.flatMap((key) => (key === "name" ? [] : [recordedAs[key]]));
         const expected =
           keys.length === 0
             ? undefined
@@ -489,7 +491,7 @@ describe("a field empty or in another mode when read (implementation adversary r
 
   it("records an empty prompt and no count as what they changed from", async () => {
     const answer = await placed(propose(onCanvas([{ role: "generate", type: "image", existing: "n-blank", prompt: NEW_PROMPT, outputCount: 2 }]), [BLANKS]));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", prompt: "", outputCount: null } });
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", promptsByMode: { t2i: "" }, outputCount: null } });
   });
 
   it("records what a slot held when fills replace it, from the slot itself", async () => {
@@ -574,6 +576,76 @@ describe("a clip switched between one prompt and shots (implementation adversary
     };
     const answer = await propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", prompt: [{ text: "A hero walks." }] }]), [CLIPS]);
     expect(answer.placed ? "" : answer.reason).not.toContain("main prompt");
+  });
+});
+
+describe("words recorded from the box they replace (implementation adversary round 2, B)", () => {
+  /** A text-to-video model that takes shots. */
+  const shotModel = (): string => {
+    const reachable = modelsForMode("video", "t2v");
+    const found = reachable.available ? reachable.models.find((m) => m.storyboard !== undefined) : undefined;
+    if (found === undefined) throw new Error("no text-to-video model with shots in the catalog");
+    return found.name;
+  };
+  const SHOTS = [{ prompt: "In.", duration: 3 }, { prompt: "Out.", duration: 2 }];
+
+  /**
+   * The canvas with one clip read as given.
+   * @param generation - The clip's generation as read.
+   * @returns The canvas.
+   */
+  const withClip = (generation: Record<string, unknown>): ReadCanvas => ({
+    ...CANVAS,
+    nodes: [...CANVAS.nodes, { id: "n-clip", type: "video", name: "Clip", locked: false, generation: generation as never, partial: false, cut: [] }],
+  });
+
+  it("records the single prompt a multi-shot clip keeps hidden, and that it was on Multi-shot, when one prompt is sent", async () => {
+    const model = shotModel();
+    const canvas = withClip({ mode: "t2v", model, params: {}, shots: SHOTS, multiShot: true, promptsByMode: { t2v: "A cat walks." } });
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", prompt: [{ text: "A dog runs." }] }]), [canvas]));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2v", model, multiShot: true, promptsByMode: { t2v: "A cat walks." } } });
+  });
+
+  it("records the shots a single-shot clip keeps hidden, and that it was on Single shot, when shots are sent", async () => {
+    const model = shotModel();
+    const canvas = withClip({ mode: "t2v", model, params: {}, prompt: "A cat walks.", multiShot: false, heldShots: SHOTS, promptsByMode: { t2v: "A cat walks." } });
+    const answer = await placed(propose(onCanvas([{
+      role: "generate", type: "video", existing: "n-clip",
+      shots: [{ prompt: [{ text: "A dog runs in." }], duration: 3 }, { prompt: [{ text: "A dog runs out." }], duration: 2 }],
+    }]), [canvas]));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2v", model, multiShot: false, shots: SHOTS } });
+  });
+
+  it("records a dialogue's whole script, its notes included, and its speakers, when lines are sent", async () => {
+    const duo = "gemini-3.8-flash-text-to-speech";
+    const pair = [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }];
+    const script = "[calm, slow]\nAva: Hi.\nLeo: Hello.";
+    const canvas: ReadCanvas = {
+      ...CANVAS,
+      nodes: [...CANVAS.nodes, {
+        id: "n-talk", type: "audio", name: "Talk", locked: false,
+        generation: { mode: "tts", model: duo, params: { speakers: pair }, lines: [{ speaker: 1, prompt: "Hi." }, { speaker: 2, prompt: "Hello." }], promptsByMode: { tts: script } },
+        partial: false, cut: [],
+      }],
+    };
+    const answer = await placed(propose(onCanvas([{
+      role: "generate", type: "audio", existing: "n-talk",
+      lines: [{ speaker: 1, prompt: [{ text: "Hi." }] }, { speaker: 2, prompt: [{ text: "Hey." }] }],
+    }]), [canvas]));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "tts", model: duo, params: { speakers: pair }, promptsByMode: { tts: script } } });
+  });
+
+  it("records only the words the run sends for a node run again, not another mode's", async () => {
+    const canvas: ReadCanvas = {
+      ...CANVAS,
+      nodes: [...CANVAS.nodes, {
+        id: "n-modes", type: "image", name: "Modes", locked: false, content: HERO,
+        generation: { ...HERO_GEN, promptsByMode: { t2i: "A hero on a cliff.", i2i: "Keep the red roof." }, lyricsByMode: { i2i: "La." } },
+        partial: false, cut: [],
+      }],
+    };
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "image", existing: "n-modes", rerun: true }]), [canvas]));
+    expect(beforeOf(answer, 0)).toEqual({ generation: HERO_GEN });
   });
 });
 

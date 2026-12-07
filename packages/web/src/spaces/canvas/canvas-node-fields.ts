@@ -68,15 +68,19 @@ function generationOf(entry: PickSnapshot['nodes'][number]): ReadGeneration | un
   const said = wordsOf(recordOf(data.prompts)[mode]);
   const speakers = Array.isArray(record.speakers) ? record.speakers : [];
   const dialogue = isStandInOn(record) && speakers.length > 0;
-  const shots = data.multiShot === true && Array.isArray(data.shots)
+  const stored = Array.isArray(data.shots)
     ? data.shots.map((shot) => ({ prompt: String(recordOf(shot).prompt ?? ''), duration: Number(recordOf(shot).duration) }))
-    : undefined;
+    : [];
+  const multiShot = data.multiShot === true;
+  const shots = multiShot && Array.isArray(data.shots) ? stored : undefined;
   return {
     mode,
     model,
     params: recordOf(current.params) as ReadGeneration['params'],
     ...(shots !== undefined ? { shots } : dialogue ? { lines: said === undefined ? [] : linesOf(said, speakers) } : said === undefined ? {} : { prompt: said }),
     ...(typeof data.outputCount === 'number' ? { outputCount: data.outputCount } : {}),
+    // Words sent to a clip turn Multi-shot on or off, and replace the shots it keeps aside on Single shot.
+    ...(entry.type === 'video' ? { multiShot, ...(multiShot || stored.length === 0 ? {} : { heldShots: stored }) } : {}),
     ...wordsByMode('promptsByMode', data.prompts),
     ...wordsByMode('lyricsByMode', data.lyrics),
     ...slotsHeld(String(entry.type), mode, data),

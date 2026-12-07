@@ -18,7 +18,12 @@ export const readGenerationSchema = z.object({
   model: z.string(),
   params: z.record(z.string(), z.json()),
   prompt: z.string().optional(),
+  /** The shots it runs, when it is on Multi-shot. */
   shots: z.array(z.object({ prompt: z.string(), duration: z.number() })).optional(),
+  /** Whether a clip is on Multi-shot; only a video carries it. */
+  multiShot: z.boolean().optional(),
+  /** The shots a clip on Single shot keeps for when Multi-shot is turned on again. */
+  heldShots: z.array(z.object({ prompt: z.string(), duration: z.number() })).optional(),
   lines: z.array(z.object({ speaker: z.number(), prompt: z.string() })).optional(),
   /** How many results it asks for; null records that the node sets no count. */
   outputCount: z.number().nullable().optional(),

@@ -258,7 +258,7 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     land(result.current, proposalOf([{
       existing: clip, role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'paint', takesPrompt: true,
       prompt: [{ text: 'a hero walks' }],
-      before: { generation: { mode: 't2v', model: 'paint', prompt: '' } },
+      before: { generation: { mode: 't2v', model: 'paint', multiShot: true, promptsByMode: { t2v: '' } } },
     } as Node]));
 
     expect((viewOf(clip) as { multiShot?: boolean }).multiShot).toBe(false);

@@ -237,7 +237,7 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     const proposal = {
       nodes: [
         { existing: renamed, role: 'generate', type: 'image', name: 'Red fox', before: { name: 'Fox' } },
-        { existing: changed, role: 'generate', type: 'image', name: 'Owl', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a snowy owl' }], before: { generation: { mode: 't2i', model: 'paint', prompt: 'an owl' } } },
+        { existing: changed, role: 'generate', type: 'image', name: 'Owl', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a snowy owl' }], before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: 'an owl' } } } },
         { existing: rerun, role: 'generate', type: 'image', name: 'Bear', rerun: true, before: { generation: { mode: 't2i', model: 'paint', params: { aspect_ratio: '1:1' }, prompt: 'a bear' } } },
         { role: 'generate', type: 'image', name: 'Deer', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a deer' }] },
       ] as Node[],
@@ -288,7 +288,7 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     canvasSpace.addEdge('p', 's', { id: `${fox}->${head.id}`, source: fox, target: head.id });
     const proposal = {
       nodes: [
-        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { generation: { mode: 't2i', model: 'paint', prompt: 'a red fox' } } },
+        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: 'a red fox' } } } },
         { existing: head.id, role: 'generate', type: 'video', name: 'Head', rerun: true, before: { generation: { mode: 'talking_head', model: 'talk', params: {} } } },
       ] as Node[],
       edges: [],
@@ -315,7 +315,7 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     canvasSpace.setNodeModel('p', 's', head.id, 'talking_head', 'talk', { talk: {} });
     const proposal = {
       nodes: [
-        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { generation: { mode: 't2i', model: 'paint', prompt: 'a red fox' } } },
+        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: 'a red fox' } } } },
         { existing: head.id, role: 'generate', type: 'video', name: 'Head', rerun: true, before: { generation: { mode: 'talking_head', model: 'talk', params: {} } } },
       ] as Node[],
       edges: [],

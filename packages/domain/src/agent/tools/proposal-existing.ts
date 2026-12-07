@@ -18,16 +18,15 @@
  * shows and the press lands.
  */
 import {
-  EMPTY_RECORDED_FIELDS,
   GENERATION_SETTINGS,
   PANEL_EDITOR_PARAM,
-  RECORDED_GENERATION_FIELDS,
   markedSegments,
   runsOnRun,
   type ProposalBefore,
   type ProposalNode,
   type ReadCanvas,
   type ReadCanvasNode,
+  type ReadGeneration,
 } from "@breatic/shared";
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
@@ -190,6 +189,27 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
 }
 
 /**
+ * A read generation as a run of it sends it: the words of other modes and the
+ * shots kept aside on Single shot are not part of the run.
+ * @param generation - The generation read.
+ * @returns What the run sends.
+ * @throws {never} Never.
+ */
+function runsAs(generation: ReadGeneration): ReadGeneration {
+  const { promptsByMode, lyricsByMode, heldShots: _held, ...run } = generation;
+  /**
+   * Words by mode, the run's own mode alone.
+   * @param words - Each mode's words.
+   * @returns The run's mode's, or undefined when it holds none.
+   */
+  const own = (words: Record<string, string> | undefined): Record<string, string> | undefined =>
+    words?.[run.mode] === undefined ? undefined : { [run.mode]: words[run.mode] ?? "" };
+  const prompts = own(promptsByMode);
+  const lyrics = own(lyricsByMode);
+  return { ...run, ...(prompts === undefined ? {} : { promptsByMode: prompts }), ...(lyrics === undefined ? {} : { lyricsByMode: lyrics }) };
+}
+
+/**
  * What an existing node changes from: the fields the proposal changes, with
  * the mode and model whenever a generation setting changes; the whole
  * generation for a node run again; every field for a node removed.
@@ -213,24 +233,27 @@ function beforeOf(node: SentNode, read: ReadCanvasNode, into: readonly string[])
   if (read.type === "text") {
     if (node.prompt !== undefined) before.text = read.text ?? "";
   } else if (read.generation !== undefined && node.rerun === true) {
-    before.generation = read.generation;
+    before.generation = runsAs(read.generation);
   } else if (read.generation !== undefined && changesSettings(node)) {
     const generation = read.generation;
     // A field read empty is recorded empty, so a press still sees someone fill it since.
-    const params = Object.keys(node.params ?? {});
+    const params = [...Object.keys(node.params ?? {}), ...(node.lines !== undefined && generation.params.speakers !== undefined ? ["speakers"] : [])];
     // Fills and edges into a slot replace what it holds.
     const slots = [...new Set([...Object.keys(node.fills ?? {}), ...into.filter((param) => param !== PANEL_EDITOR_PARAM)])];
-    // Words go into the mode the node ends on: switched to another, they replace that mode's words.
-    const otherMode = node.mode !== undefined && node.mode !== generation.mode ? node.mode : undefined;
-    const replacesWords = node.prompt !== undefined || node.lines !== undefined;
-    const recorded = RECORDED_GENERATION_FIELDS.filter((key) => node[key] !== undefined && !(otherMode !== undefined && (key === "prompt" || key === "lines")));
+    // Words replace the whole box of the mode the node ends on, a dialogue's notes included.
+    const box = node.mode ?? generation.mode;
+    const writesBox = node.prompt !== undefined || node.lines !== undefined;
+    // One prompt or shots sent to a clip turn Multi-shot off or on.
+    const switchesShots = read.type === "video" && (node.prompt !== undefined || node.shots !== undefined);
     before.generation = {
       mode: generation.mode,
       model: generation.model,
       ...(params.length === 0 ? {} : { params: Object.fromEntries(params.map((key) => [key, generation.params[key] ?? null])) }),
       ...(slots.length === 0 ? {} : { slots: Object.fromEntries(slots.map((key) => [key, generation.slots?.[key] ?? null])) }),
-      ...Object.fromEntries(recorded.map((key) => [key, generation[key] ?? EMPTY_RECORDED_FIELDS[key]])),
-      ...(otherMode !== undefined && replacesWords ? { promptsByMode: { [otherMode]: generation.promptsByMode?.[otherMode] ?? "" } } : {}),
+      ...(writesBox ? { promptsByMode: { [box]: generation.promptsByMode?.[box] ?? "" } } : {}),
+      ...(switchesShots ? { multiShot: generation.multiShot ?? false } : {}),
+      ...(node.shots === undefined ? {} : { shots: generation.shots ?? generation.heldShots ?? [] }),
+      ...(node.outputCount === undefined ? {} : { outputCount: generation.outputCount ?? null }),
     };
   }
   if (read.generation !== undefined && node.rerun !== true && into.includes(PANEL_EDITOR_PARAM)) {

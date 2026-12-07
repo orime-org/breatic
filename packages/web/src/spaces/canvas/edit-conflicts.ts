@@ -10,7 +10,7 @@
  * and nothing is written.
  */
 
-import { EMPTY_RECORDED_FIELDS, RECORDED_GENERATION_FIELDS, type CanvasProposal, type ProposalBefore } from '@breatic/shared';
+import type { CanvasProposal, ProposalBefore } from '@breatic/shared';
 
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { snapshotOfPick, type NodeReaders } from '@web/spaces/canvas/attach-nodes';
@@ -76,7 +76,16 @@ function driftOf(before: ProposalBefore, now: NodeFields): EditConflictReason | 
   const params = was.params ?? {};
   if (Object.entries(params).some(([key, value]) => !same(value, is?.params[key]))) return 'changed';
   if (Object.entries(was.slots ?? {}).some(([key, value]) => !same(value, is?.slots?.[key]))) return 'changed';
-  if (RECORDED_GENERATION_FIELDS.some((key) => was[key] !== undefined && !same(was[key] ?? EMPTY_RECORDED_FIELDS[key], is?.[key] ?? EMPTY_RECORDED_FIELDS[key]))) return 'changed';
+  // Each field recorded, against the node now read the same way: a field it no longer holds reads empty, and
+  // shots sent to a clip on Single shot replace the shots it keeps aside.
+  const recorded: Array<[unknown, unknown]> = [
+    [was.prompt, is?.prompt ?? ''],
+    [was.lines, is?.lines ?? []],
+    [was.shots, is?.shots ?? is?.heldShots ?? []],
+    [was.multiShot, is?.multiShot ?? false],
+    [was.outputCount, is?.outputCount ?? null],
+  ];
+  if (recorded.some(([read, now]) => read !== undefined && !same(read, now))) return 'changed';
   /**
    * Whether words recorded by mode (a mode the proposal writes into, lyrics it replaces) changed since.
    * @param key - The per-mode field.
