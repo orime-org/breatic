@@ -83,6 +83,7 @@ const agentConfigSchema = z.object({
     .refine((models) => new Set(models.map((m) => m.id)).size === models.length, "a model is listed twice")
     .default([
       { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash" },
+      { id: "minimax/minimax-m4", name: "MiniMax M4" },
       { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" },
       { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5" },
     ]),

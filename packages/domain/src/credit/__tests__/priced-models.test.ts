@@ -12,8 +12,8 @@ describe("the models the agent's own paths run on (#1363)", () => {
     expect(agentModelIds().sort()).toEqual(
       [...new Set([...config.chat_models.map((m) => m.id), config.consolidation_model])].sort(),
     );
-    // The shipped picker lists three models, and consolidation runs on one of
+    // The shipped picker lists four models, and consolidation runs on one of
     // them, so a list that dropped the picker would come out shorter.
-    expect(agentModelIds()).toHaveLength(3);
+    expect(agentModelIds()).toHaveLength(4);
   });
 });

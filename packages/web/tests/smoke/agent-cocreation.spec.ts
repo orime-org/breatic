@@ -25,7 +25,8 @@
  *   pnpm --filter @breatic/web exec playwright test --project=smoke --workers=1 tests/smoke/agent-cocreation.spec.ts
  * It needs OPENROUTER_API_KEY for the simulated user and the judge, read from
  * the environment or from the repository's `.env`. EVAL_ONLY (scenario ids,
- * comma-separated) and EVAL_RUNS narrow a run.
+ * comma-separated) and EVAL_RUNS narrow a run. EVAL_MODEL runs every row on
+ * another model from the picker, for a comparison on the same rows and runs.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -91,8 +92,8 @@ const ONLY = (process.env.EVAL_ONLY ?? '').split(',').filter((id) => id !== '');
 const UNKNOWN_IDS = ONLY.filter((id) => !ALL_SCENARIOS.some((one) => one.id === id));
 const SCENARIOS = ALL_SCENARIOS.filter((one) => ONLY.length === 0 || ONLY.includes(one.id));
 const RUNS = Number(process.env.EVAL_RUNS ?? '5');
-/** The model a conversation runs on when it names none: the deployment's default. */
-const DEFAULT_MODEL = undefined;
+/** The model every row runs on: EVAL_MODEL, else none named, which is the deployment's default. */
+const DEFAULT_MODEL = process.env.EVAL_MODEL;
 /** The model the rows marked `compare` run on as well. */
 const COMPARE_MODEL = process.env.EVAL_COMPARE_MODEL ?? 'anthropic/claude-sonnet-5.5';
 /** The simulated user and the judge: a model neither run under test uses. */
