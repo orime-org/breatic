@@ -145,7 +145,7 @@ export function selectionSeek(anchor: MediaAnnotationAnchor, grid: BrowserFrameG
 
 /**
  * The selection the dialog acts on: none once the selected annotation is no longer shown (hidden as resolved,
- * deleted, or written on another picture), as DD §7.2 has a deleted thread leave nothing selected.
+ * deleted, or written on another picture), as inner#2222 DD §7.2 has a deleted thread leave nothing selected.
  * @param shown - The annotations shown.
  * @param selectedId - The one picked last, or null.
  * @returns It while shown, else null.

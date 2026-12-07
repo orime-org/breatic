@@ -141,7 +141,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
     return next;
   }), []);
   const draftTime = draft === null ? null : timeLabel(draft.anchor.time);
-  // A note selected anywhere (its pin, its mark, a send) is brought into the list with its card (DD §7.2).
+  // A note selected anywhere (its pin, its mark, a send) is brought into the list with its card (inner#2222 DD §7.2).
   const viewport = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const scroller = viewport.current;

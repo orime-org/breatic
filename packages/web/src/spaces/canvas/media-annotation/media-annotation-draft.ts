@@ -52,7 +52,7 @@ export type MediaAnnotationDraftEffect =
   | { type: 'confirm_discard' }
   | { type: 'write'; anchor: MediaAnnotationAnchor; text: string }
   | { type: 'toast_failed'; reason: string }
-  /** Let go of the selected annotation (DD §7.2). */
+  /** Let go of the selected annotation (inner#2222 DD §7.2). */
   | { type: 'deselect' };
 
 /** A transition's outcome. */
@@ -138,7 +138,7 @@ const AUTHORING: ReadonlySet<MediaAnnotationDraftEvent['type']> = new Set(['star
  */
 export function transitionMediaAnnotationDraft(state: MediaAnnotationDraftState, event: MediaAnnotationDraftEvent): MediaAnnotationDraftTransition {
   const next = advance(state, event);
-  // Writing a new annotation lets go of the selected one (DD §7.2), also when an empty draft was already open.
+  // Writing a new annotation lets go of the selected one (inner#2222 DD §7.2), also when an empty draft was already open.
   return next.state.status === 'writing' && AUTHORING.has(event.type) ? { ...next, effects: [...next.effects, { type: 'deselect' }] } : next;
 }
 

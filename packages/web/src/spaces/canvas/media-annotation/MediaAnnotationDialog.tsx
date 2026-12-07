@@ -160,7 +160,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const doc = React.useMemo(() => getDoc(docName.canvasSpace(projectId, spaceId)), [projectId, spaceId]);
   const readWho = React.useCallback(() => ({ role: myRole, viewerId }), [myRole, viewerId]);
   const store = useMediaAnnotationStore(doc, node.id, readWho);
-  // A locked node takes no change, its annotations included (node-gate.ts); the dialog reads only (DD 7.1 drop).
+  // A locked node takes no change, its annotations included (node-gate.ts); the dialog reads only (inner#2222 DD §7.1 drop).
   const locked = evaluateNodeGate({ locked: node.data.locked === true }) !== null;
   const canWrite = !readOnly && !locked && store !== null && content !== undefined;
   const threads = useThreads(store);
@@ -235,7 +235,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const transportRef = React.useRef(transport);
   transportRef.current = transport;
 
-  // The annotation being written (DD §7.1).
+  // The annotation being written (inner#2222 DD §7.1).
   const [draft, setDraft] = React.useState(MEDIA_ANNOTATION_DRAFT_IDLE);
   const draftRef = React.useRef(draft);
   const [discardAsked, setDiscardAsked] = React.useState(false);
@@ -273,7 +273,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     setDiscardAsked(false);
     if (closeAfterDiscard.current) onClose();
   }, [onClose]);
-  // The draft belongs to the picture it was started on, and to someone who may write. It goes without asking (DD 7.1),
+  // The draft belongs to the picture it was started on, and to someone who may write. It goes without asking (inner#2222 DD §7.1),
   // so a discard question already open ends with it.
   React.useEffect(() => {
     const held = draftRef.current;
@@ -325,7 +325,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     if (at !== undefined) seekTo(at);
   }, [selectedId, listed, timed, grid, seekTo]);
   useSeekSelectionOnBind(pictureBound, listed.find((entry) => entry.id === selectedId)?.anchor ?? null, grid, seekTo);
-  // Playing or moving the playhead lets go of the selection (DD §7.2).
+  // Playing or moving the playhead lets go of the selection (inner#2222 DD §7.2).
   const togglePlay = React.useCallback((): void => {
     setPickedId(null);
     transportRef.current.toggle();
@@ -384,7 +384,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     }
   };
 
-  // The draft follows the frame on screen once the playhead comes to rest (DD §7.1): a point taken from the playhead,
+  // The draft follows the frame on screen once the playhead comes to rest (inner#2222 DD §7.1): a point taken from the playhead,
   // and the frame of what is on the picture. A range set with I, O or a drag stays.
   React.useEffect(() => {
     if (draftRef.current.status !== 'writing' || transport.playing) return;
@@ -569,7 +569,7 @@ interface TimeMarksProps {
   part: 'shapes' | 'tabs';
   /** Whether the track shows a video's frames, which a range's wash would hide in; its range is then a bar in the row above. */
   film: boolean;
-  /** The point being written, in seconds; drawn on the track as a selected point (DD §7.1 writing). */
+  /** The point being written, in seconds; drawn on the track as a selected point (inner#2222 DD §7.1 writing). */
   pending?: number;
 }
 

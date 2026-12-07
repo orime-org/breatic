@@ -74,7 +74,7 @@ describe('MediaAnnotationDialog before its picture is bound', () => {
   });
 });
 
-// DD 7.1 writing: the strip shows the point being written, which I fixes where the playhead was.
+// inner#2222 DD §7.1 writing: the strip shows the point being written, which I fixes where the playhead was.
 describe('MediaAnnotationDialog writing a point', () => {
   it('draws the point set with I on the strip', () => {
     stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
@@ -87,7 +87,7 @@ describe('MediaAnnotationDialog writing a point', () => {
   });
 });
 
-// DD 7.1 drop: a lock freezes every change to the node (node-gate.ts), so the dialog turns read-only and the draft goes
+// inner#2222 DD §7.1 drop: a lock freezes every change to the node (node-gate.ts), so the dialog turns read-only and the draft goes
 // without a question.
 describe('MediaAnnotationDialog on a node that gets locked', () => {
   it('drops the point being written without asking and stops taking new ones', () => {

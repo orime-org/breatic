@@ -217,7 +217,7 @@ describe('transitionMediaAnnotationDraft: the selected annotation', () => {
   const lettingGo = (state: MediaAnnotationDraftState, event: MediaAnnotationDraftEvent): boolean =>
     step(state, event).effects.some((effect) => effect.type === 'deselect');
 
-  // DD §7.2: writing a new annotation lets go of the selected one, also when an empty draft was already open.
+  // inner#2222 DD §7.2: writing a new annotation lets go of the selected one, also when an empty draft was already open.
   it.each([start, range, click, draw, type])('lets go of it when the user adds to a new annotation ($type)', (event) => {
     for (const state of [IDLE, writing(''), writing('a')]) expect(lettingGo(state, event)).toBe(true);
   });
