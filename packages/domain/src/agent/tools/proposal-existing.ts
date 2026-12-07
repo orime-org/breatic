@@ -168,16 +168,20 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
   const model = node.model ?? generation.model;
   const params = node.model !== undefined && node.model !== generation.model ? (node.params ?? {}) : { ...ownParamsRead(read), ...node.params };
   // The words go out one way: words sent replace the words read, whichever of prompt, shots or lines they are.
+  // With none sent the run sends what the node holds: its words read, or on another mode that mode's box; a clip
+  // keeps its shots whichever mode it is on.
   const sendsWords = node.prompt !== undefined || node.shots !== undefined || node.lines !== undefined;
-  const keepsRead = node.mode === undefined && !sendsWords;
-  const prompt = node.prompt ?? (keepsRead && generation.prompt !== undefined ? markedSegments(generation.prompt) : undefined);
-  const shots = node.shots ?? (keepsRead ? generation.shots?.map((shot) => ({ prompt: markedSegments(shot.prompt), duration: shot.duration })) : undefined);
+  const mode = node.mode ?? generation.mode;
+  const keepsRead = !sendsWords && mode === generation.mode;
+  const otherBox = !sendsWords && mode !== generation.mode && generation.shots === undefined ? generation.promptsByMode?.[mode] : undefined;
+  const prompt = node.prompt ?? (keepsRead && generation.prompt !== undefined ? markedSegments(generation.prompt) : otherBox === undefined ? undefined : markedSegments(otherBox));
+  const shots = node.shots ?? (sendsWords ? undefined : generation.shots?.map((shot) => ({ prompt: markedSegments(shot.prompt), duration: shot.duration })));
   const lines = node.lines ?? (keepsRead ? generation.lines?.map((line) => ({ speaker: line.speaker, prompt: markedSegments(line.prompt) })) : undefined);
   const outputCount = node.outputCount ?? generation.outputCount;
   return {
     ...base,
     role: "generate",
-    mode: node.mode ?? generation.mode,
+    mode,
     model,
     params,
     ...(prompt === undefined ? {} : { prompt }),

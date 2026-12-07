@@ -649,6 +649,45 @@ describe("words recorded from the box they replace (implementation adversary rou
   });
 });
 
+describe("a node sent with its mode and no words (implementation adversary round 3, C)", () => {
+  const duo = "gemini-3.8-flash-text-to-speech";
+  const script = "A long reading of the opening chapter. ".repeat(20);
+  /** A speech node holding a script in its box. */
+  const SPEECH: ReadCanvas = {
+    ...CANVAS,
+    nodes: [...CANVAS.nodes, {
+      id: "n-read", type: "audio", name: "Reading", locked: false,
+      generation: { mode: "tts", model: duo, params: {}, prompt: script, promptsByMode: { tts: script } },
+      partial: false, cut: [],
+    }],
+  };
+
+  it("is judged and priced with the words its box holds, which the run sends", async () => {
+    const withWords = await estimateModelCredits(duo, { params: {}, prompt: script });
+    // Guards the case: priced with no words, the figure would differ.
+    const withNone = await estimateModelCredits(duo, { params: {}, prompt: "" });
+    expect(withWords).not.toEqual(withNone);
+
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-read", mode: "tts" }]), [SPEECH]));
+    expect(answer.prices).toEqual([{ index: 0, estimate: withWords }]);
+  });
+
+  it("is judged on another mode with the words that mode's box holds", async () => {
+    const canvas: ReadCanvas = {
+      ...CANVAS,
+      nodes: [...CANVAS.nodes, {
+        id: "n-modes", type: "image", name: "Modes", locked: false, content: HERO,
+        generation: { ...HERO_GEN, promptsByMode: { t2i: "A hero on a cliff.", i2i: "Keep the red roof." } },
+        partial: false, cut: [],
+      }],
+    };
+    await placed(propose(onCanvas([
+      at("n-photo"),
+      { role: "generate", type: "image", existing: "n-modes", mode: "i2i", model: "nano-banana-pro-edit-ultra", fills: { style_images: [0] } },
+    ]), [canvas]));
+  });
+});
+
 describe("a new node drawing on an existing generation (implementation adversary round 1, E2 and E3)", () => {
   /** A generation never run, and an edit taking style pictures. */
   const DRAWN: ReadCanvas = {
