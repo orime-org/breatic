@@ -30,7 +30,7 @@
 import { createHash } from "node:crypto";
 import { asSchema } from "ai";
 import type { ModelMessage } from "ai";
-import { ASK_USER, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
+import { ASK_USER, PROPOSE_CANVAS_ACTION, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
 import type { AgentPicture, AgentPicturePolicy, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { z } from "zod";
 import { readCanvasSchema, type ChatAttachedChip, type MessageData, type ReadCanvas } from "@breatic/shared";
@@ -428,20 +428,68 @@ export function canvasReadsOfChips(chips: readonly ChatAttachedChip[]): ReadCanv
   });
 }
 
+/** What of a canvas proposal's answer says which nodes of the canvas it changes. */
+const proposalAnswer = z.object({
+  spaceId: z.string(),
+  nodes: z.array(z.object({ existing: z.string().optional(), before: z.unknown().optional() })),
+});
+
 /**
- * The canvas reads a stored message carries (inner#2039): a reply's Space
- * reads, or the read record of each piece of a canvas a user message attached.
- * @param row - A stored message.
- * @returns Its reads, in order.
+ * Canvases as read, without the nodes a canvas proposal changes, and the
+ * edges at them (inner#2039): the conversation cannot see whether the user
+ * pressed the card, so what it read of them no longer holds, and the next
+ * proposal on one of them has it read again.
+ * @param canvases - The canvases as read so far.
+ * @param answer - What the proposal tool answered.
+ * @returns The canvases.
  * @throws {never} Never.
  */
-function canvasReadsOf(row: ReplayRow): ReadCanvas[] {
-  if (row.role === "assistant") {
-    // Only this field is read: a row whose other fields would not parse still holds what was read.
-    const kept = replyForModel.pick({ readCanvases: true }).safeParse(row.forModel);
-    return kept.success ? Object.values(kept.data.readCanvases ?? {}).flat() : [];
+export function withoutProposed(canvases: readonly ReadCanvas[], answer: unknown): ReadCanvas[] {
+  const parsed = proposalAnswer.safeParse(answer);
+  if (!parsed.success) return [...canvases];
+  const changed = new Set(parsed.data.nodes.flatMap((node) => (node.existing !== undefined && node.before !== undefined ? [node.existing] : [])));
+  if (changed.size === 0) return [...canvases];
+  return canvases.map((canvas) =>
+    canvas.spaceId !== parsed.data.spaceId
+      ? canvas
+      : {
+          ...canvas,
+          nodes: canvas.nodes.filter((node) => !changed.has(node.id)),
+          edges: canvas.edges.filter((edge) => !changed.has(edge.source) && !changed.has(edge.target)),
+        });
+}
+
+/** One thing a stored message did to the canvases as read: read some, or proposed changing some nodes. */
+type CanvasEvent = { reads: ReadCanvas[] } | { proposed: unknown };
+
+/**
+ * What a stored message did to the canvases as read, in the order it did it
+ * (inner#2039): a reply's Space reads and canvas proposals, or the read
+ * record of each piece of a canvas a user message attached.
+ * @param row - A stored message.
+ * @returns Its events, in order.
+ * @throws {never} Never.
+ */
+function canvasEventsOf(row: ReplayRow): CanvasEvent[] {
+  if (row.role !== "assistant") {
+    return [{ reads: canvasReadsOfChips((row.parts ?? []).flatMap((part) => (part.type === "attachment" ? [part.chip] : []))) }];
   }
-  return canvasReadsOfChips((row.parts ?? []).flatMap((part) => (part.type === "attachment" ? [part.chip] : [])));
+  // Only this field is read: a row whose other fields would not parse still holds what was read.
+  const kept = replyForModel.pick({ readCanvases: true }).safeParse(row.forModel);
+  const reads = new Map(Object.entries(kept.success ? (kept.data.readCanvases ?? {}) : {}));
+  const events: CanvasEvent[] = [];
+  for (const part of row.parts ?? []) {
+    if (part.type !== "tool") continue;
+    const read = reads.get(part.toolCallId);
+    if (read !== undefined) {
+      events.push({ reads: read });
+      reads.delete(part.toolCallId);
+    } else if (part.toolName === PROPOSE_CANVAS_ACTION && part.status === "success") {
+      events.push({ proposed: part.output });
+    }
+  }
+  // A read whose call the parts do not show still counts.
+  return [{ reads: [...reads.values()].flat() }, ...events];
 }
 
 /**
@@ -473,5 +521,8 @@ export function withCanvasReads(known: readonly ReadCanvas[], reads: readonly Re
  * @throws {never} Never.
  */
 export function readCanvasesOf(rows: readonly ReplayRow[]): ReadCanvas[] {
-  return withCanvasReads([], rows.flatMap(canvasReadsOf));
+  return rows.flatMap(canvasEventsOf).reduce<ReadCanvas[]>(
+    (canvases, event) => ("reads" in event ? withCanvasReads(canvases, event.reads) : withoutProposed(canvases, event.proposed)),
+    [],
+  );
 }

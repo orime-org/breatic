@@ -9,7 +9,7 @@
 
 import { describe, it, expect } from "vitest";
 import { turnToolsContext } from "@server/agent/turn-tools-context.js";
-import { readCanvasesOf, readDocumentsOf, type ReplayRow } from "@server/agent/history-replay.js";
+import { readCanvasesOf, readDocumentsOf, withoutProposed, type ReplayRow } from "@server/agent/history-replay.js";
 
 const usage = { recordServiceCall: () => undefined, recordModelCall: () => undefined } as never;
 const saveToStorage = async () => ({ url: "u", mimeType: "image/png", width: 1, height: 1 });
@@ -229,5 +229,49 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
     const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1")], edges: [] };
     expect(readCanvasesOf([user, reply({})])).toEqual([]);
     expect(readCanvasesOf([broken, reply({ r2: [cast] })])).toEqual([cast]);
+  });
+
+  /**
+   * A reply row that proposed changes on a canvas, after reading it.
+   * @param spaceId - The canvas.
+   * @param nodes - The proposal's nodes: which existing node each is, and what it changes from.
+   * @param readCanvases - The canvases the reply read before proposing, by read call.
+   * @returns The row.
+   */
+  function proposedOn(spaceId: string, nodes: Array<{ existing?: string; before?: Record<string, unknown> }>, readCanvases: Record<string, Canvas[]> = {}): ReplayRow {
+    const reads = Object.keys(readCanvases).map((id) => ({ type: "tool", toolCallId: id, toolName: "request_space_content", input: {}, status: "success", output: {} }));
+    const proposal = { type: "tool", toolCallId: "p1", toolName: "propose_canvas_action", input: {}, status: "success", output: { placed: true, spaceId, nodes, edges: [] } };
+    return { role: "assistant", content: "", parts: [...reads, proposal], forModel: { messages: [], readCanvases } } as unknown as ReplayRow;
+  }
+
+  it("forgets a node a later proposal changes, and the edges at it, so the next proposal on it reads it again", () => {
+    const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [{ source: "a", target: "b" }] };
+    expect(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a", before: { name: "a" } }])])).toEqual([
+      { spaceId: "c1", spaceName: "Cast", nodes: [node("b", "2")], edges: [] },
+    ]);
+  });
+
+  it("keeps a node a proposal only refers to, a node of another canvas and a read made after the proposal", () => {
+    const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [] };
+    expect(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a" }]), proposedOn("c2", [{ existing: "b", before: {} }])])).toEqual([cast]);
+    const again: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "3")], edges: [] };
+    expect(sorted(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a", before: {} }]), attached(again)]))).toEqual(
+      sorted([{ spaceId: "c1", spaceName: "Cast", nodes: [node("a", "3"), node("b", "2")], edges: [] }]),
+    );
+  });
+
+  it("forgets a node a reply changed after it read it in the same reply", () => {
+    const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1")], edges: [] };
+    expect(readCanvasesOf([proposedOn("c1", [{ existing: "a", before: {} }], { r1: [cast] })])).toEqual([
+      { spaceId: "c1", spaceName: "Cast", nodes: [], edges: [] },
+    ]);
+  });
+
+  it("forgets, within a turn, the nodes an answer of the proposal tool changes", () => {
+    const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [] };
+    expect(withoutProposed([cast] as never, { placed: true, spaceId: "c1", nodes: [{ existing: "b", before: {} }, { name: "new" }], edges: [] })).toEqual([
+      { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1")], edges: [] },
+    ]);
+    expect(withoutProposed([cast] as never, "not an answer")).toEqual([cast]);
   });
 });

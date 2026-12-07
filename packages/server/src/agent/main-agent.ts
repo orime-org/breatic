@@ -25,6 +25,7 @@ import {
   instructionsForAgentMemory,
   projectAgentRequest,
   pictureMiddleware,
+  PROPOSE_CANVAS_ACTION,
 } from "@breatic/domain";
 import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { buildSystemPrompt } from "@server/agent/context.js";
@@ -56,7 +57,7 @@ import { claimFirstMilestone, currentConsent, getContext, serverAnalyticsWanted,
 import { logger } from "@breatic/core";
 import { readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
 import { keyFailureFrame } from "@server/agent/key-failure-frame.js";
-import { canvasReadsOfChips, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads } from "@server/agent/history-replay.js";
+import { canvasReadsOfChips, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads, withoutProposed } from "@server/agent/history-replay.js";
 import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
@@ -1275,6 +1276,11 @@ export class MainAgent {
           }
           // A page this turn found or read may be read later in the same turn.
           pageLinks?.addToolResult(toolCall.toolName, toolOutput.output);
+          // A node a proposal changes is read again before the next proposal on it (inner#2039).
+          if (toolCall.toolName === PROPOSE_CANVAS_ACTION) {
+            toolSpace.readCanvases = withoutProposed(toolSpace.readCanvases, toolOutput.output);
+            toolSpace.changed = true;
+          }
         },
         // Records nothing a failure itself: the same failure reaches the end of
         // the stream as an error chunk and is recorded there, alongside the
