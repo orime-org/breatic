@@ -339,6 +339,19 @@ export function notificationHeadline(
     return t('notifications.headline.storageQuotaExceeded');
   }
 
+  // An annotation notice (inner#2342) names who wrote and in which Space; the row itself opens the annotation.
+  if (n.type === 'annotation.mention' || n.type === 'annotation.reply') {
+    const writer = resolved.users[str(n.payload, 'fromUserId')];
+    const space = n.payload.space as { name?: unknown } | undefined;
+    const localized = t(`notifications.headline.${n.type === 'annotation.mention' ? 'annotationMention' : 'annotationReply'}`, {
+      actor: slotMarker('actor'),
+      space: typeof space?.name === 'string' ? space.name : '',
+    });
+    return renderSlottedText(localized, {
+      actor: actorNode(writer?.name ?? '', writer && !writer.deleted ? writer.slug : '', t),
+    });
+  }
+
   const parts = headlinePartsFor(n, resolved);
   if (!parts) return n.type;
 

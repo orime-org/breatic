@@ -4795,7 +4795,9 @@
       "storageQuotaExceeded": "ストレージがいっぱいです",
       "creditRefundCompleted": "{credits} クレジットの返金が完了しました",
       "creditRefundRejected": "{credits} クレジットの返金リクエストは承認されませんでした",
-      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました"
+      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました",
+      "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
+      "annotationReply": "{actor} さんが「{space}」の注釈に返信しました"
     },
     "actorFallback": "誰か",
     "subtitle": {
@@ -4812,7 +4814,8 @@
       "hours": "あと{count}時間で期限切れ",
       "days": "あと{count}日で期限切れ"
     },
-    "openDecision": "回答する"
+    "openDecision": "回答する",
+    "openAnnotation": "開く"
   },
   "connection": {
     "banner": {
@@ -5997,5 +6000,13 @@
     "progress": "{received} / {total}",
     "receivedOnly": "{received} ダウンロード済み",
     "close": "閉じる"
+  },
+  "annotation": {
+    "mention": {
+      "empty": "メンバーがいません",
+      "noticeFailed": "通知を送信できませんでした",
+      "spaceGone": "この Space は削除されました",
+      "threadGone": "この注釈は削除されました"
+    }
   }
 }

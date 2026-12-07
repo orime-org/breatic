@@ -10,6 +10,7 @@ import {
   isMediaAnnotationNodeType,
   MEDIA_ANNOTATION_THREADS_KEY,
   RETIRED_NODE_FIELDS,
+  mentionPlainText,
   type ModelCatalog,
   storedParagraphWords,
   templateStyleEdited,
@@ -194,7 +195,7 @@ export function nodeNameOf(type: string, data: { name?: unknown; content?: unkno
   const named = typeof data.name === 'string' ? data.name.trim() : '';
   if (named) return named;
   if (type === 'annotation' && typeof data.content === 'string') {
-    return clipAttachmentName(data.content.trim());
+    return clipAttachmentName(mentionPlainText(data.content).trim());
   }
   return type;
 }

@@ -19,7 +19,12 @@ export function commentBodyText(body: unknown): string {
       if (typeof content === 'string') return content;
       if (!Array.isArray(content)) return '';
       return content
-        .map((run: unknown) => (run as { text?: string }).text ?? '')
+        .map((run: unknown) => {
+          const { type, text, props } = run as { type?: unknown; text?: unknown; props?: { name?: unknown } };
+          // A mention (inner#2342) reads as the name it was written with.
+          if (type === 'mention') return typeof props?.name === 'string' ? `@${props.name}` : '';
+          return typeof text === 'string' ? text : '';
+        })
         .join('');
     })
     .filter((line) => line.length > 0)

@@ -10,7 +10,7 @@
  * settings it would run; only what it says is ever cut.
  */
 
-import { effectiveShots, storyboardSpec } from '@breatic/shared';
+import { effectiveShots, mentionPlainText, storyboardSpec } from '@breatic/shared';
 import type { CanvasNodeFields, ParamDescriptor } from '@breatic/shared';
 
 import type { NodeView } from '@web/data/yjs/node-view';
@@ -194,9 +194,10 @@ function keepByClass(
   for (const [key, inner] of Object.entries(value)) {
     const rule = rules[key];
     if (rule === undefined || rule === 'other') continue;
-    kept[key] = inner;
+    // A sticky's mentions (inner#2342) are handed over as the "@name" a person reads.
+    kept[key] = rule === 'content' && typeof inner === 'string' ? mentionPlainText(inner) : inner;
     if (rule !== 'content') continue;
-    if (typeof inner === 'string') texts.push({ path: [...at, key], text: inner });
+    if (typeof inner === 'string') texts.push({ path: [...at, key], text: mentionPlainText(inner) });
     // A list of things said, such as an annotation's replies: each one's words may be cut.
     else if (Array.isArray(inner)) {
       inner.forEach((item: unknown, i) => {
@@ -302,8 +303,9 @@ export function fitPartsOf(entry: Entry, descriptors: Readonly<Record<string, Pa
     } else {
       const cls = typeof rule === 'string' ? rule : (rule.byKind[kind] ?? rule.otherwise);
       if (cls === 'other') continue;
-      kept[key] = key === 'name' ? named.name : value;
-      if (cls === 'content' && typeof value === 'string') texts.push({ path: at, text: value });
+      const said = cls === 'content' && typeof value === 'string' ? mentionPlainText(value) : value;
+      kept[key] = key === 'name' ? named.name : said;
+      if (typeof said === 'string' && cls === 'content') texts.push({ path: at, text: said });
     }
   }
   const slim: Record<string, unknown> = { ...head, data: kept };

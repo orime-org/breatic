@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#2342: the annotation write box. Typing @ lists the Project's members, typing on filters them by name or handle,
+ * inner#2342: the annotation write box. Typing @ lists the Project's members, typing on filters them by name,
  * picking one puts a mention in; the box's value is its text with each mention written as `[@name](mention:id)`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,9 +19,9 @@ const LX = '22222222-2222-4222-8222-222222222222';
 const CHEN = '33333333-3333-4333-8333-333333333333';
 
 const MEMBERS: MentionMember[] = [
-  { id: LI, name: 'Li Yiming', handle: 'liyiming', avatarUrl: null },
-  { id: LX, name: 'Li Xiaohe', handle: 'lixh', avatarUrl: null },
-  { id: CHEN, name: 'Chen Mo', handle: 'chenmo', avatarUrl: null },
+  { id: LI, name: 'Li Yiming', avatarUrl: null },
+  { id: LX, name: 'Li Xiaohe', avatarUrl: null },
+  { id: CHEN, name: 'Chen Mo', avatarUrl: null },
 ];
 
 afterEach(() => {
@@ -86,7 +86,7 @@ function listed(): string[] {
 }
 
 describe('MentionTextBox', () => {
-  it('lists every member when @ is typed, and filters by name or handle', async () => {
+  it('lists every member when @ is typed, and filters by name', async () => {
     const { editor } = await mount();
     type(editor, '@');
     await waitFor(() => expect(listed()).toEqual(['Li Yiming', 'Li Xiaohe', 'Chen Mo']));
@@ -96,10 +96,14 @@ describe('MentionTextBox', () => {
     await waitFor(() => expect(listed()).toEqual(['Li Xiaohe']));
   });
 
-  it('says no member matches when none does', async () => {
-    const { editor } = await mount();
-    type(editor, '@xyz');
-    await waitFor(() => expect(document.querySelector('[data-testid="reference-mention-empty"]')).not.toBeNull());
+  it('shows no list once what follows the @ matches no member, as the shared @ list does', async () => {
+    const { editor, onSubmit } = await mount();
+    type(editor, '@li');
+    await waitFor(() => expect(listed()).toHaveLength(2));
+    type(editor, 'zz');
+    await waitFor(() => expect(listed()).toEqual([]));
+    press(editor, 'Enter');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   it('puts the picked member in as a mention and reports it in the value', async () => {

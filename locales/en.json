@@ -4795,7 +4795,9 @@
       "storageQuotaExceeded": "Your storage is full",
       "creditRefundCompleted": "Your refund for {credits} credits is complete",
       "creditRefundRejected": "Your refund request for {credits} credits was not approved",
-      "creditRefundRestored": "{credits} credits have been restored to your account"
+      "creditRefundRestored": "{credits} credits have been restored to your account",
+      "annotationMention": "{actor} mentioned you in “{space}”",
+      "annotationReply": "{actor} replied to an annotation in “{space}”"
     },
     "actorFallback": "Someone",
     "subtitle": {
@@ -4812,7 +4814,8 @@
       "hours": "expires in {count}h",
       "days": "expires in {count}d"
     },
-    "openDecision": "Answer"
+    "openDecision": "Answer",
+    "openAnnotation": "Open"
   },
   "connection": {
     "banner": {
@@ -5997,5 +6000,13 @@
     "progress": "{received} / {total}",
     "receivedOnly": "{received} downloaded",
     "close": "Close"
+  },
+  "annotation": {
+    "mention": {
+      "empty": "No members",
+      "noticeFailed": "Notice not sent",
+      "spaceGone": "This Space was deleted",
+      "threadGone": "This annotation was deleted"
+    }
   }
 }

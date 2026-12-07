@@ -14,10 +14,11 @@
  */
 
 import * as React from 'react';
-import Markdown from 'react-markdown';
+import Markdown, { defaultUrlTransform } from 'react-markdown';
 import type { Components, Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { MentionChip } from '@web/features/annotation-mentions/mention-names';
 import { keepUnsupportedAsTyped } from '@web/spaces/canvas/annotation/keep-unsupported-as-typed';
 
 /**
@@ -45,12 +46,31 @@ const COMPONENTS: Components = {
   // `node` is react-markdown's own prop — the mdast node behind this element.
   // Spread onto the anchor it reaches the DOM as `node="[object Object]"`,
   // which a real board showed and no unit assertion had been looking for.
-  a: ({ children, node: _node, ...props }) => (
-    <a {...props} target='_blank' rel='noopener noreferrer'>
-      {children}
-    </a>
-  ),
+  a: ({ children, node: _node, ...props }) => {
+    // A mention (inner#2342) is written as a link to `mention:<userId>`; it is drawn as the chip, never followed.
+    if (props.href?.startsWith(MENTION_SCHEME)) {
+      const written = typeof children === 'string' ? children.replace(/^@/, '') : '';
+      return <MentionChip userId={props.href.slice(MENTION_SCHEME.length)} name={written} />;
+    }
+    return (
+      <a {...props} target='_blank' rel='noopener noreferrer'>
+        {children}
+      </a>
+    );
+  },
 };
+
+const MENTION_SCHEME = 'mention:';
+
+/**
+ * Keeps a mention's `mention:` address, which the default transform would empty, and treats every other address as
+ * react-markdown does.
+ * @param url - The address.
+ * @returns The address to use.
+ */
+function keepMentions(url: string): string {
+  return url.startsWith(MENTION_SCHEME) ? url : defaultUrlTransform(url);
+}
 
 interface AnnotationBodyProps {
   /** The body, as the author typed it. */
@@ -76,6 +96,7 @@ export const AnnotationBody = React.memo(function AnnotationBody({
         remarkPlugins={PLUGINS}
         allowedElements={DRAWN_TAGS as unknown as string[]}
         components={COMPONENTS}
+        urlTransform={keepMentions}
       >
         {source}
       </Markdown>
