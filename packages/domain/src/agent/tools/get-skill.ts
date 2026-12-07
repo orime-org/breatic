@@ -38,8 +38,7 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
       "Read a skill: how a kind of work is usually done here, for reference. A flow describes how a whole piece of its " +
       "kind is usually made and why, what only the user knows, which templates fit each part and where the work tends " +
       "to go wrong; a method gives the craft of one kind of step. Read the one that fits before planning that work, and a " +
-      "reference it names when the work calls for it. What it describes is weighed against what the user has, wants and " +
-      "is in a hurry for; the order it gives is the usual one. A template it names is read with " +
+      "reference it names when the work calls for it. A template it names is read with " +
       "get_generation_template before it is proposed, and a part made with a template is proposed from it " +
       "(propose_canvas_action's template). The working rules and the Project Instructions come first. " +
       `Skills: ${skills.map(indexLine).join(" | ")}`,
