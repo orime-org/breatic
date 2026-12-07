@@ -127,7 +127,7 @@ async function cardFor(nodes: object[]): Promise<ReturnType<Page['getByTestId']>
 
 test('Apply renames the node in place, with no canvas menu and nothing new placed', async () => {
   await addText('n-notes', 'Notes', 0);
-  const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes' } }]);
+  const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }]);
 
   await expect(card.getByTestId('proposal-where')).toContainText(SPACE_NAME);
   await expect(card.getByTestId('proposal-change-old')).toHaveText('Notes');
@@ -142,7 +142,7 @@ test('Apply renames the node in place, with no canvas menu and nothing new place
 
 test('a node locked since the Agent read it stops Apply with a warning naming it, and nothing is written', async () => {
   await addText('n-notes', 'Notes', 0);
-  const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes' } }]);
+  const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }]);
   await lock('n-notes');
 
   await card.getByTestId('proposal-apply').click();
@@ -155,7 +155,7 @@ test('a node locked since the Agent read it stops Apply with a warning naming it
 test('Apply deletes the node it lists under Delete', async () => {
   await addText('n-keep', 'Keep', 0);
   await addText('n-drop', 'Old draft', 400);
-  const card = await cardFor([{ existing: 'n-drop', role: 'written', type: 'text', name: 'Old draft', remove: true, before: { name: 'Old draft' } }]);
+  const card = await cardFor([{ existing: 'n-drop', role: 'written', type: 'text', name: 'Old draft', remove: true, before: { name: 'Old draft', text: 'Notes for the shoot' } }]);
 
   await expect(card.getByTestId('proposal-delete-node')).toHaveText('Old draft');
   await card.getByTestId('proposal-apply').click();
@@ -165,7 +165,7 @@ test('Apply deletes the node it lists under Delete', async () => {
 
 test('Locate selects the node on its canvas and writes nothing', async () => {
   await addText('n-notes', 'Notes', 0);
-  const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes' } }]);
+  const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }]);
 
   await card.getByTestId('proposal-locate').click();
 

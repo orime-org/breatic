@@ -599,7 +599,7 @@ export function useNodeCreation(
               }
               const id = nodeIds[i];
               // A node already there takes a new name only when the proposal renames it.
-              if (named.has(i) && node.before?.name !== undefined) setNodeName(projectId, spaceId, id, node.name);
+              if (named.has(i) && node.before !== undefined && node.before.name !== node.name) setNodeName(projectId, spaceId, id, node.name);
               // Mode and model go together in one write, so a collaborator never
               // sees the proposed mode paired with whatever model the node
               // defaulted to. A source node carries neither. A node already on

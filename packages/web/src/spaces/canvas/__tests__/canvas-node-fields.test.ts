@@ -217,12 +217,22 @@ describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
     });
   });
 
-  it('gives what each slot of the mode holds by its param, as the node stores it, and leaves empty slots out', () => {
+  it('gives what each mode\'s slots hold by mode and param, as the node stores them, and leaves empty slots out', () => {
     const { picture } = seedPicture();
     expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toBeUndefined();
 
     canvasSpace.setNodeSlotValue(PID, SID, picture, 'styleImageUrls', [PHOTO_URL]);
-    expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toEqual({ style_images: [PHOTO_URL] });
+    expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toEqual({ t2i: { style_images: [PHOTO_URL] }, i2i: { style_images: [PHOTO_URL] } });
+  });
+
+  it('keeps apart two modes\' slots that share a param name', () => {
+    const clip = seed('video', { name: 'Clip', firstFrameUrl: PHOTO_URL, characterImageUrl: 'https://ours.example/image/face.png' });
+    canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+    canvasSpace.setNodeModel(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
+
+    const slots = nodeFieldsOf(entryOf(clip)).generation?.slots;
+    expect(slots?.i2v).toEqual({ image: PHOTO_URL });
+    expect(slots?.animate).toEqual({ image: 'https://ours.example/image/face.png' });
   });
 
   it('gives the result a generation node holds as its content', () => {

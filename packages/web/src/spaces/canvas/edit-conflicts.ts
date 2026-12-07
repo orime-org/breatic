@@ -59,41 +59,20 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Whether a node still reads what the proposal changes it from: its mode and
- * model, then every other field listed, a param by param.
- * @param before - What the Agent read.
- * @param now - What the node reads now.
- * @returns The reason it no longer does, or null.
+ * Whether a node still reads as the Agent read it, as a whole: any field
+ * changed since, one the proposal does not touch included, stops the press, as
+ * a write conditional on a resource's version is refused once it changed.
+ * Its lock is the gate's to judge.
+ * @param before - The node as the Agent read it.
+ * @param now - The node as it reads now.
+ * @returns Why it no longer does (another mode or model, or changed), or null.
  */
 function driftOf(before: ProposalBefore, now: NodeFields): EditConflictReason | null {
   const was = before.generation;
   const is = now.generation;
-  if (was !== undefined && ((was.mode !== undefined && was.mode !== is?.mode) || (was.model !== undefined && was.model !== is?.model))) return 'model';
-  if (before.name !== undefined && before.name !== now.name) return 'changed';
-  if (before.content !== undefined && before.content !== now.content) return 'changed';
-  if (before.text !== undefined && before.text !== (now.text ?? '')) return 'changed';
-  if (was === undefined) return null;
-  const params = was.params ?? {};
-  if (Object.entries(params).some(([key, value]) => !same(value, is?.params[key]))) return 'changed';
-  if (Object.entries(was.slots ?? {}).some(([key, value]) => !same(value, is?.slots?.[key]))) return 'changed';
-  // Each field recorded, against the node now read the same way: a field it no longer holds reads empty, and
-  // shots sent to a clip on Single shot replace the shots it keeps aside.
-  const recorded: Array<[unknown, unknown]> = [
-    [was.prompt, is?.prompt ?? ''],
-    [was.lines, is?.lines ?? []],
-    [was.shots, is?.shots ?? is?.heldShots ?? []],
-    [was.multiShot, is?.multiShot ?? false],
-    [was.outputCount, is?.outputCount ?? null],
-  ];
-  if (recorded.some(([read, now]) => read !== undefined && !same(read, now))) return 'changed';
-  /**
-   * Whether words recorded by mode (a mode the proposal writes into, lyrics it replaces) changed since.
-   * @param key - The per-mode field.
-   * @returns True when one did.
-   */
-  const byMode = (key: 'promptsByMode' | 'lyricsByMode'): boolean =>
-    Object.entries(was[key] ?? {}).some(([mode, words]) => words !== (is?.[key]?.[mode] ?? ''));
-  return byMode('promptsByMode') || byMode('lyricsByMode') ? 'changed' : null;
+  if (was !== undefined && (was.mode !== is?.mode || was.model !== is?.model)) return 'model';
+  const { id: _id, type: _type, locked: _locked, ...fields } = now;
+  return same(before, fields) ? null : 'changed';
 }
 
 /**

@@ -197,6 +197,20 @@ function beforeOf(answer: Extract<ProposalAnswer, { placed: true }>, index: numb
   return (answer.nodes[index] as Record<string, unknown> | undefined)?.before;
 }
 
+/**
+ * A node of a read canvas as a proposal's before carries it: everything read but how it reached the model.
+ * @param canvas - The canvas read.
+ * @param id - The node.
+ * @returns Its fields.
+ * @throws {Error} When the canvas has no such node.
+ */
+function recordOf(canvas: ReadCanvas, id: string): Record<string, unknown> {
+  const found = canvas.nodes.find((node) => node.id === id);
+  if (found === undefined) throw new Error(`no node ${id} in the fixture`);
+  const { id: _id, type: _type, locked: _locked, partial: _partial, cut: _cut, ...fields } = found;
+  return fields;
+}
+
 const NEW_PROMPT = [{ text: "A hero at dawn." }];
 
 describe("the canvas a proposal on existing nodes names (design 5.3 row 1)", () => {
@@ -259,7 +273,7 @@ describe("a field whose words reached the model cut short (design 5.3 row 4)", (
 
   it("does not stop a change to another field of the same node", async () => {
     const answer = await placed(propose(onCanvas([at("n-long", { params: { resolution: "2k" } })])));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" } } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-long"));
   });
 });
 
@@ -383,49 +397,49 @@ describe("the generation settings an existing node ends with (design 5.3 row 8)"
 });
 
 describe("what an existing node held when read, in the answer (design 5.2 before)", () => {
-  it("is the words of the prompt box the new prompt goes into, with the mode and model, when the prompt changes", async () => {
+  it("is the whole node as read when the prompt changes", async () => {
     const answer = await placed(propose(onCanvas([at("n-hero", { prompt: NEW_PROMPT })])));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", promptsByMode: { t2i: "A hero on a cliff." } } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-hero"));
   });
 
-  it("is the old name alone when only the name changes", async () => {
+  it("is the whole node as read when only the name changes", async () => {
     const answer = await placed(propose(onCanvas([at("n-hero", { name: "Hero at dawn" })])));
-    expect(beforeOf(answer, 0)).toEqual({ name: "Hero" });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-hero"));
   });
 
-  it("is the old value of each param the proposal sets, with the mode and model", async () => {
+  it("is the whole node as read when a param changes", async () => {
     const answer = await placed(propose(onCanvas([at("n-hero", { params: { resolution: "2k" } })])));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" } } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-hero"));
   });
 
-  it("is the old count, with the mode and model, when the count changes", async () => {
+  it("is the whole node as read when the count changes", async () => {
     const answer = await placed(propose(onCanvas([at("n-hero", { outputCount: 2 })])));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", outputCount: 1 } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-hero"));
   });
 
-  it("is the old mode and model when the model changes", async () => {
+  it("is the whole node as read when the model changes", async () => {
     const answer = await placed(propose(onCanvas([at("n-hero", { model: "gpt-image-2.6-sunburst-text-to-image" })])));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2" } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-hero"));
   });
 
-  it("is the whole generation read for a node run again", async () => {
+  it("is the whole node as read for a node run again", async () => {
     const answer = await placed(propose(onCanvas([at("n-hero", { rerun: true })])));
-    expect(beforeOf(answer, 0)).toEqual({ generation: HERO_GEN });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-hero"));
   });
 
-  it("is every field read for a generation removed", async () => {
+  it("is the whole node as read for a generation removed", async () => {
     const answer = await placed(propose(onCanvas([at("n-poster", { remove: true }), CAT])));
-    expect(beforeOf(answer, 0)).toEqual({ name: "Poster", content: POSTER, generation: POSTER_GEN });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-poster"));
   });
 
-  it("is every field read for a text node removed", async () => {
+  it("is the whole node as read for a text node removed", async () => {
     const answer = await placed(propose(onCanvas([at("n-note", { remove: true }), CAT])));
-    expect(beforeOf(answer, 0)).toEqual({ name: "Note", text: "Opening line." });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-note"));
   });
 
-  it("is the old body when a text node's words are rewritten", async () => {
+  it("is the whole node as read when a text node's words are rewritten", async () => {
     const answer = await placed(propose(onCanvas([at("n-note", { prompt: [{ text: "A new opening." }] }), CAT])));
-    expect(beforeOf(answer, 0)).toEqual({ text: "Opening line." });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(CANVAS, "n-note"));
   });
 
   it("is nothing for a node only referenced", async () => {
@@ -433,26 +447,13 @@ describe("what an existing node held when read, in the answer (design 5.2 before
     expect(beforeOf(answer, 0)).toBeUndefined();
   });
 
-  it("lists exactly the fields changed, and the mode and model whenever a generation setting changes", async () => {
+  it("is the whole node as read whenever the proposal changes anything on it", async () => {
     const changes = { name: "Hero at dawn", prompt: NEW_PROMPT, outputCount: 2, params: { resolution: "2k" } };
-    const old = { promptsByMode: { t2i: HERO_GEN.prompt }, outputCount: HERO_GEN.outputCount, params: { resolution: "0.5k" } };
-    /** The field a change is recorded under: words under the box they go into. */
-    const recordedAs = { prompt: "promptsByMode", outputCount: "outputCount", params: "params" } as const;
     await fc.assert(
       fc.asyncProperty(fc.record({ name: fc.boolean(), prompt: fc.boolean(), outputCount: fc.boolean(), params: fc.boolean() }), async (picked) => {
         const keys = (Object.keys(picked) as Array<keyof typeof picked>).filter((key) => picked[key]);
         const answer = await placed(propose(onCanvas([at("n-hero", Object.fromEntries(keys.map((key) => [key, changes[key]]))), CAT])));
-        const settings = keys.flatMap((key) => (key === "name" ? [] : [recordedAs[key]]));
-        const expected =
-          keys.length === 0
-            ? undefined
-            : {
-                ...(picked.name ? { name: "Hero" } : {}),
-                ...(settings.length === 0
-                  ? {}
-                  : { generation: { mode: "t2i", model: "nano-banana-2", ...Object.fromEntries(settings.map((key) => [key, old[key]])) } }),
-              };
-        expect(beforeOf(answer, 0)).toEqual(expected);
+        expect(beforeOf(answer, 0)).toEqual(keys.length === 0 ? undefined : recordOf(CANVAS, "n-hero"));
       }),
       { numRuns: 40 },
     );
@@ -472,7 +473,7 @@ describe("a field empty or in another mode when read (implementation adversary r
         name: "Styled",
         locked: false,
         content: POSTER,
-        generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { style_images: [STALE] }, prompt: "Keep the roof.", slots: { style_images: [STALE] } },
+        generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { style_images: [STALE] }, prompt: "Keep the roof.", slots: { i2i: { style_images: [STALE] } } },
         partial: false,
         cut: [],
       },
@@ -491,22 +492,22 @@ describe("a field empty or in another mode when read (implementation adversary r
 
   it("records an empty prompt and no count as what they changed from", async () => {
     const answer = await placed(propose(onCanvas([{ role: "generate", type: "image", existing: "n-blank", prompt: NEW_PROMPT, outputCount: 2 }]), [BLANKS]));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", promptsByMode: { t2i: "" }, outputCount: null } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(BLANKS, "n-blank"));
   });
 
   it("records what a slot held when fills replace it, from the slot itself", async () => {
     const answer = await placed(propose(onCanvas([at("n-photo"), { role: "generate", type: "image", existing: "n-styled", fills: { style_images: [0] } }]), [BLANKS]));
-    expect(beforeOf(answer, 1)).toEqual({ generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", slots: { style_images: [STALE] } } });
+    expect(beforeOf(answer, 1)).toEqual(recordOf(BLANKS, "n-styled"));
   });
 
   it("records a slot read empty as empty", async () => {
     const answer = await placed(propose(onCanvas([at("n-photo"), { role: "generate", type: "image", existing: "n-blank", mode: "i2i", model: "nano-banana-pro-edit-ultra", prompt: NEW_PROMPT, fills: { style_images: [0] } }]), [BLANKS]));
-    expect(beforeOf(answer, 1)).toMatchObject({ generation: { slots: { style_images: null } } });
+    expect(beforeOf(answer, 1)).toEqual(recordOf(BLANKS, "n-blank"));
   });
 
   it("records what a slot held when an edge from a step goes into it", async () => {
     const answer = await placed(propose(onCanvas([CAT, { role: "generate", type: "image", existing: "n-styled", prompt: [{ text: "A hero. " }, { slot: { kind: "note", label: "Pick Cat into Style" } }] }], { edges: [{ fromIndex: 0, toIndex: 1, into: "style_images" }] }), [BLANKS]));
-    expect(beforeOf(answer, 1)).toMatchObject({ generation: { slots: { style_images: [STALE] } } });
+    expect(beforeOf(answer, 1)).toEqual(recordOf(BLANKS, "n-styled"));
   });
 
   it("records the words of the mode it switches to, not the mode it leaves", async () => {
@@ -514,7 +515,7 @@ describe("a field empty or in another mode when read (implementation adversary r
       at("n-photo"),
       { role: "generate", type: "image", existing: "n-modes", mode: "i2i", model: "nano-banana-pro-edit-ultra", prompt: [{ text: "Restyle " }, { ref: 0 }] },
     ], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] }), [BLANKS]));
-    expect(beforeOf(answer, 1)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", promptsByMode: { i2i: "Keep the red roof." } } });
+    expect(beforeOf(answer, 1)).toEqual(recordOf(BLANKS, "n-modes"));
   });
 });
 
@@ -538,7 +539,7 @@ describe("a song node's lyrics written from a text node (implementation adversar
     const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, lyrics], {
       edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }],
     }), [SONG]));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode, model, lyricsByMode: { [mode]: "Old words." } } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(SONG, "n-song"));
   });
 });
 
@@ -603,7 +604,7 @@ describe("words recorded from the box they replace (implementation adversary rou
     const model = shotModel();
     const canvas = withClip({ mode: "t2v", model, params: {}, shots: SHOTS, multiShot: true, promptsByMode: { t2v: "A cat walks." } });
     const answer = await placed(propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", prompt: [{ text: "A dog runs." }] }]), [canvas]));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2v", model, multiShot: true, promptsByMode: { t2v: "A cat walks." } } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(canvas, "n-clip"));
   });
 
   it("records the shots a single-shot clip keeps hidden, and that it was on Single shot, when shots are sent", async () => {
@@ -613,7 +614,7 @@ describe("words recorded from the box they replace (implementation adversary rou
       role: "generate", type: "video", existing: "n-clip",
       shots: [{ prompt: [{ text: "A dog runs in." }], duration: 3 }, { prompt: [{ text: "A dog runs out." }], duration: 2 }],
     }]), [canvas]));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2v", model, multiShot: false, shots: SHOTS } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(canvas, "n-clip"));
   });
 
   it("records a dialogue's whole script, its notes included, and its speakers, when lines are sent", async () => {
@@ -632,10 +633,10 @@ describe("words recorded from the box they replace (implementation adversary rou
       role: "generate", type: "audio", existing: "n-talk",
       lines: [{ speaker: 1, prompt: [{ text: "Hi." }] }, { speaker: 2, prompt: [{ text: "Hey." }] }],
     }]), [canvas]));
-    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "tts", model: duo, params: { speakers: pair }, promptsByMode: { tts: script } } });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(canvas, "n-talk"));
   });
 
-  it("records only the words the run sends for a node run again, not another mode's", async () => {
+  it("records the whole node as read for a node run again, other modes' words included", async () => {
     const canvas: ReadCanvas = {
       ...CANVAS,
       nodes: [...CANVAS.nodes, {
@@ -645,7 +646,7 @@ describe("words recorded from the box they replace (implementation adversary rou
       }],
     };
     const answer = await placed(propose(onCanvas([{ role: "generate", type: "image", existing: "n-modes", rerun: true }]), [canvas]));
-    expect(beforeOf(answer, 0)).toEqual({ generation: HERO_GEN });
+    expect(beforeOf(answer, 0)).toEqual(recordOf(canvas, "n-modes"));
   });
 });
 

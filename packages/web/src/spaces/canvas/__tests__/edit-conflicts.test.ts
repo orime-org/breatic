@@ -22,6 +22,8 @@ import type { CanvasProposal, ModelCatalog, ModelEntry } from '@breatic/shared';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
+import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
+import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
 import { editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { createEmptyNode, type CreatableNodeType } from '@web/spaces/canvas/node-factory';
 
@@ -104,9 +106,6 @@ const CATALOG = {
 const PHOTO_URL = 'https://ours.example/image/photo.png';
 const PROMPT = 'a seaside town, morning';
 
-/** The generation fields of the picture as the Agent read them. */
-const READ_GENERATION = { mode: 't2i', model: 'paint', params: { aspect_ratio: '1:1' }, prompt: PROMPT, outputCount: 2 };
-
 /** A proposal node, with the fields this change adds to it. */
 type Node = CanvasProposal['nodes'][number];
 
@@ -178,19 +177,25 @@ function proposalOf(nodes: Node[], extra: Partial<CanvasProposal> = {}): CanvasP
 }
 
 /**
- * A proposal node changing `Hero`'s prompt, read with the prompt it had.
+ * A node as the Agent's read records it now, as a proposal on it carries it.
+ * @param id - The node.
+ * @returns Its fields.
+ */
+function readOf(id: string): NonNullable<Node['before']> {
+  const { graph, readers } = canvasNow();
+  const entry = snapshotOfPick(graph, [id], readers)?.nodes.find((one) => one.id === id);
+  if (!entry) throw new Error(`no snapshot entry for ${id}`);
+  const { id: _id, type: _type, locked: _locked, ...fields } = nodeFieldsOf(entry);
+  return fields;
+}
+
+/**
+ * A proposal node changing `Hero`'s prompt, carrying Hero as read now.
  * @param id - The node.
  * @returns The node.
  */
 function promptChange(id: string): Node {
-  return {
-    existing: id,
-    role: 'generate',
-    type: 'image',
-    name: 'Hero',
-    prompt: [{ text: 'a seaside town, night' }],
-    before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: PROMPT } } },
-  } as Node;
+  return { existing: id, role: 'generate', type: 'image', name: 'Hero', prompt: [{ text: 'a seaside town, night' }], before: readOf(id) } as Node;
 }
 
 beforeEach(() => {
@@ -232,7 +237,7 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
   it('names a locked node the proposal reruns', () => {
     const hero = seedHero();
     canvasSpace.setNodeLocked(PID, SID, hero, true);
-    const rerun = { existing: hero, role: 'generate', type: 'image', name: 'Hero', rerun: true, before: { generation: READ_GENERATION } } as Node;
+    const rerun = { existing: hero, role: 'generate', type: 'image', name: 'Hero', rerun: true, before: readOf(hero) } as Node;
 
     expect(editConflicts(proposalOf([rerun]), canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'locked' }]);
   });
@@ -266,86 +271,51 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     const blank = seed('image', { name: 'Blank' });
     canvasSpace.setNodeMode(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
     canvasSpace.setNodeModel(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
-    const proposal = proposalOf([{
-      existing: blank, role: 'generate', type: 'image', name: 'Blank', prompt: [{ text: 'a cat' }], outputCount: 2,
-      before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: '' }, outputCount: null } },
-    } as Node]);
+    const proposal = proposalOf([{ existing: blank, role: 'generate', type: 'image', name: 'Blank', outputCount: 2, before: readOf(blank) } as Node]);
     expect(editConflicts(proposal, canvasNow())).toEqual([]);
 
     writePrompt(blank, 'typed by someone');
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: blank, name: 'Blank', reason: 'changed' }]);
   });
 
-  it('names a node whose count was unset when read and is set now', () => {
-    const blank = seed('image', { name: 'Blank' });
-    canvasSpace.setNodeMode(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
-    canvasSpace.setNodeModel(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
-    const proposal = proposalOf([{
-      existing: blank, role: 'generate', type: 'image', name: 'Blank', outputCount: 2,
-      before: { generation: { mode: 't2i', model: 'paint', outputCount: null } },
-    } as Node]);
-    canvasSpace.setNodeOutputCount(PID, SID, blank, 4);
-    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: blank, name: 'Blank', reason: 'changed' }]);
+  it('names a node changed since it was read in a field the proposal does not touch, as a conditional write does', () => {
+    const hero = seedHero();
+    const proposal = proposalOf([promptChange(hero)]);
+    canvasSpace.setNodeOutputCount(PID, SID, hero, 4);
+
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
   });
 
-  it('checks the words of the mode a proposal switches to', () => {
+  it('names a node whose words of another mode changed since it was read', () => {
     const hero = seedHero();
+    const proposal = proposalOf([promptChange(hero)]);
     const other = canvasSpace.getPromptFragment(PID, SID, hero, 'i2i');
     if (!other) throw new Error('no i2i fragment');
-    const proposal = proposalOf([{
-      existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', prompt: [{ text: 'night' }],
-      before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { i2i: '' } } },
-    } as Node]);
-    expect(editConflicts(proposal, canvasNow())).toEqual([]);
-
     const block = new Y.XmlElement('paragraph');
     block.insert(0, [new Y.XmlText('keep the red roof')]);
     other.doc!.transact(() => other.insert(0, [block]));
+
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
   });
 
-  it('names a node whose slot a fill replaces when someone picked into the slot since it was read', () => {
+  it('names a node whose slot was empty when read and holds a pick now', () => {
     const hero = seedHero();
-    const proposal = proposalOf([{
-      existing: hero, role: 'generate', type: 'image', name: 'Hero', fills: { style_images: [1] },
-      before: { generation: { mode: 't2i', model: 'paint', slots: { style_images: null } } },
-    } as Node]);
-    expect(editConflicts(proposal, canvasNow())).toEqual([]);
-
+    const proposal = proposalOf([promptChange(hero)]);
     canvasSpace.setNodeSlotValue(PID, SID, hero, 'styleImageUrls', [PHOTO_URL]);
+
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
   });
 
-  it('names a clip one prompt is sent to when it was switched off Multi-shot since it was read', () => {
+  it('names a clip switched off Multi-shot since it was read', () => {
     const clip = seed('video', { name: 'Clip' });
     canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
     canvasSpace.setNodeModel(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
     canvasSpace.setNodeShots(PID, SID, clip, true);
     setStoryboardShots(PID, SID, clip, [3]);
-    const proposal = proposalOf([{
-      existing: clip, role: 'generate', type: 'video', name: 'Clip', prompt: [{ text: 'a dog runs' }],
-      before: { generation: { mode: 't2v', model: 'kling', multiShot: true, promptsByMode: { t2v: '' } } },
-    } as Node]);
+    const proposal = proposalOf([{ existing: clip, role: 'generate', type: 'video', name: 'Clip', prompt: [{ text: 'a dog runs' }], before: readOf(clip) } as Node]);
     expect(editConflicts(proposal, canvasNow())).toEqual([]);
 
     canvasSpace.setNodeShots(PID, SID, clip, false);
-    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: clip, name: 'Clip', reason: 'changed' }]);
-  });
-
-  it('checks the shots sent to a clip on Single shot against the shots it keeps aside', () => {
-    const clip = seed('video', { name: 'Clip' });
-    canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
-    canvasSpace.setNodeModel(PID, SID, clip, 't2v', 'kling', { kling: { duration: 5 } });
-    canvasSpace.setNodeShots(PID, SID, clip, true);
-    setStoryboardShots(PID, SID, clip, [3]);
-    canvasSpace.setNodeShots(PID, SID, clip, false);
-    const proposal = proposalOf([{
-      existing: clip, role: 'generate', type: 'video', name: 'Clip', shots: [{ prompt: [{ text: 'in' }], duration: 3 }],
-      before: { generation: { mode: 't2v', model: 'kling', multiShot: false, shots: [{ prompt: '', duration: 3 }] } },
-    } as Node]);
-    expect(editConflicts(proposal, canvasNow())).toEqual([]);
-
-    setStoryboardShots(PID, SID, clip, [3, 2]);
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: clip, name: 'Clip', reason: 'changed' }]);
   });
 
@@ -357,23 +327,24 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'model' }]);
   });
 
-  it('ignores a change to a field the proposal does not touch', () => {
+  it('lets a node through when only another node changed since the read', () => {
     const hero = seedHero();
+    const other = seed('image', { name: 'Other', content: PHOTO_URL });
     const proposal = proposalOf([promptChange(hero)]);
-    canvasSpace.setNodeOutputCount(PID, SID, hero, 4);
+    canvasSpace.setNodeName(PID, SID, other, 'Other (edited)');
 
     expect(editConflicts(proposal, canvasNow())).toEqual([]);
   });
 
   it('names a node to rerun whose settings changed since it was read', () => {
     const hero = seedHero();
-    const rerun = { existing: hero, role: 'generate', type: 'image', name: 'Hero', rerun: true, before: { generation: READ_GENERATION } } as Node;
+    const rerun = { existing: hero, role: 'generate', type: 'image', name: 'Hero', rerun: true, before: readOf(hero) } as Node;
     canvasSpace.setNodeModel(PID, SID, hero, 't2i', 'paint', { paint: { aspect_ratio: '16:9' } });
 
     expect(editConflicts(proposalOf([rerun]), canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
   });
 
-  it('reads a value stored back with its keys in another order as the same value', () => {
+  it('reads a record stored back with its keys in another order as the same record', () => {
     const pair = [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }];
     const talk = seed('audio', { name: 'Dialogue' });
     canvasSpace.setNodeMode(PID, SID, talk, 'tts', 'gemini', { gemini: { speakers: pair, _stand_in_on: true } });
@@ -384,26 +355,42 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     block.setAttribute('speaker', 1 as unknown as string);
     block.insert(0, [new Y.XmlText('Hi.')]);
     fragment.doc!.transact(() => fragment.insert(0, [block]));
-    // As a jsonb column hands the record back: each object's keys shortest first.
-    const rerun = {
-      existing: talk, role: 'generate', type: 'audio', name: 'Dialogue', rerun: true,
-      before: { generation: { mode: 'tts', model: 'gemini', params: { speakers: [{ voice: 'Kore', speaker: 'Ava' }, { voice: 'Puck', speaker: 'Leo' }] }, lines: [{ prompt: 'Hi.', speaker: 1 }] } },
-    } as Node;
+    /**
+     * A value with every object's keys reversed, as a jsonb column may hand it back.
+     * @param value - The value.
+     * @returns The same value, keys reordered.
+     */
+    const reordered = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(reordered)
+        : value !== null && typeof value === 'object'
+          ? Object.fromEntries(Object.entries(value).reverse().map(([key, held]) => [key, reordered(held)]))
+          : value;
+    const rerun = { existing: talk, role: 'generate', type: 'audio', name: 'Dialogue', rerun: true, before: reordered(readOf(talk)) } as Node;
 
     expect(editConflicts(proposalOf([rerun]), canvasNow())).toEqual([]);
   });
 
   it('names a node to remove that changed since it was read', () => {
     const photo = seed('image', { name: 'Photo', content: PHOTO_URL });
-    const remove = { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: { name: 'Photo', content: PHOTO_URL } } as Node;
+    const remove = { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: readOf(photo) } as Node;
     canvasSpace.setNodeName(PID, SID, photo, 'Photo (final)');
 
     expect(editConflicts(proposalOf([remove]), canvasNow())).toEqual([{ nodeId: photo, name: 'Photo', reason: 'changed' }]);
   });
 
+  it('names a node to remove that was empty when read and holds material now', () => {
+    const empty = seed('image', { name: 'Ref' });
+    const remove = { existing: empty, role: 'source', type: 'image', name: 'Ref', remove: true, before: readOf(empty) } as Node;
+    const doc = getDoc(docName.canvasSpace(PID, SID));
+    doc.transact(() => canvasSpace.nodeDataMap(doc, empty)?.set('content', PHOTO_URL));
+
+    expect(editConflicts(proposalOf([remove]), canvasNow())).toEqual([{ nodeId: empty, name: 'Ref', reason: 'changed' }]);
+  });
+
   it('names a node to remove that has a task in flight', () => {
     const photo = seed('image', { name: 'Photo', content: PHOTO_URL, taskCounts: { running: 1, failed: 0 } });
-    const remove = { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: { name: 'Photo', content: PHOTO_URL } } as Node;
+    const remove = { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: readOf(photo) } as Node;
 
     expect(editConflicts(proposalOf([remove]), canvasNow())).toEqual([{ nodeId: photo, name: 'Photo', reason: 'running' }]);
   });
@@ -433,7 +420,7 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     const photo = seed('image', { name: 'Photo', content: PHOTO_URL, taskCounts: { running: 1, failed: 0 } });
     const proposal = proposalOf([
       promptChange(hero),
-      { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: { name: 'Photo', content: PHOTO_URL } } as Node,
+      { existing: photo, role: 'source', type: 'image', name: 'Photo', remove: true, before: readOf(photo) } as Node,
     ]);
     canvasSpace.removeElements(PID, SID, [hero], []);
 
@@ -457,42 +444,9 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
 });
 
 describe('editConflicts against random edits (inner#2039 design 8, acceptance 3)', () => {
-  /** A field of the read picture the Agent could have listed in `before`. */
+  /** A field of the picture a collaborator could change after the read. */
   type Field = 'name' | 'prompt' | 'params' | 'outputCount' | 'model';
   const FIELDS: readonly Field[] = ['name', 'prompt', 'params', 'outputCount', 'model'];
-  /** The generation fields: listing any of them brings the read mode and model along (design 5.2). */
-  const GENERATION_FIELDS: readonly Field[] = ['prompt', 'params', 'outputCount', 'model'];
-
-  /**
-   * What the Agent read for the listed fields, as the proposal's `before` carries it.
-   * @param listed - The fields the proposal changes.
-   * @returns The `before`, or undefined for a node it only refers to.
-   */
-  function beforeOf(listed: ReadonlySet<Field>): Record<string, unknown> | undefined {
-    if (listed.size === 0) return undefined;
-    const generation: Record<string, unknown> = {};
-    if (GENERATION_FIELDS.some((field) => listed.has(field))) {
-      generation.mode = READ_GENERATION.mode;
-      generation.model = READ_GENERATION.model;
-    }
-    if (listed.has('prompt')) generation.prompt = READ_GENERATION.prompt;
-    if (listed.has('params')) generation.params = READ_GENERATION.params;
-    if (listed.has('outputCount')) generation.outputCount = READ_GENERATION.outputCount;
-    return {
-      ...(listed.has('name') ? { name: 'Hero' } : {}),
-      ...(Object.keys(generation).length > 0 ? { generation } : {}),
-    };
-  }
-
-  /**
-   * The fields of the read record one edit changes: a model switch changes
-   * the params in effect too.
-   * @param edit - The edit.
-   * @returns The fields.
-   */
-  function touched(edit: Field): Field[] {
-    return edit === 'model' ? ['model', 'params'] : [edit];
-  }
 
   /**
    * Make one edit a collaborator could make to the picture.
@@ -507,26 +461,22 @@ describe('editConflicts against random edits (inner#2039 design 8, acceptance 3)
     if (edit === 'model') canvasSpace.setNodeModel(PID, SID, id, 't2i', 'paint2', { paint: { aspect_ratio: '1:1' }, paint2: { aspect_ratio: '4:3' } });
   }
 
-  it('finds a conflict exactly when an edit touches a field listed in before', () => {
+  it('finds a conflict exactly when a node the proposal acts on changed in any field since the read', () => {
     fc.assert(
-      fc.property(fc.subarray([...FIELDS]), fc.subarray([...FIELDS]), (listedFields, edits) => {
+      fc.property(fc.boolean(), fc.subarray([...FIELDS]), (acts, edits) => {
         _resetForTests();
         space += 1;
         PID = `p-prop-${String(space)}`;
         SID = `s-prop-${String(space)}`;
         getDoc(docName.canvasSpace(PID, SID));
         const hero = seedHero();
-        const listed = new Set(listedFields);
-        const before = beforeOf(listed);
-        const node = { existing: hero, role: 'generate', type: 'image', name: 'Hero', ...(before === undefined ? {} : { before }) } as Node;
+        const node = acts ? promptChange(hero) : ({ existing: hero, role: 'source', type: 'image', name: 'Hero' } as Node);
         const proposal = proposalOf([node]);
         for (const edit of edits) apply(hero, edit);
 
-        const watched = new Set<Field>([...listed, ...(GENERATION_FIELDS.some((field) => listed.has(field)) ? (['model'] as Field[]) : [])]);
-        const expected = edits.some((edit) => touched(edit).some((field) => watched.has(field)));
         const conflicts = editConflicts(proposal, canvasNow());
-        expect(conflicts.length > 0).toBe(expected);
-        if (expected) expect(conflicts.map((one) => one.nodeId)).toEqual([hero]);
+        expect(conflicts.length > 0).toBe(acts && edits.length > 0);
+        if (conflicts.length > 0) expect(conflicts.map((one) => one.nodeId)).toEqual([hero]);
       }),
       { numRuns: 80 },
     );

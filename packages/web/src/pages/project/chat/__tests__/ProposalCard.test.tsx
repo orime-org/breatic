@@ -1098,7 +1098,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         {
           existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
           fills: { style_images: [0] },
-          before: { generation: { mode: 'i2i', model: 'some-model', slots: { style_images: ['https://ours.example/image/old-style.png'] } } },
+          before: { generation: { mode: 'i2i', model: 'some-model', slots: { i2i: { style_images: ['https://ours.example/image/old-style.png'] } } } },
         },
       ] as Node[],
     } as CanvasProposal);
@@ -1119,7 +1119,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         { role: 'generate', type: 'image', name: 'Cat', mode: 'i2i', model: 'some-model', takesPrompt: true, prompt: [{ text: 'a cat' }] },
         {
           existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true, rerun: true,
-          before: { generation: { mode: 'i2i', model: 'some-model', slots: { style_images: ['https://ours.example/image/old-style.png'] } } },
+          before: { generation: { mode: 'i2i', model: 'some-model', slots: { i2i: { style_images: ['https://ours.example/image/old-style.png'] } } } },
         },
       ] as Node[],
       edges: [{ fromIndex: 0, toIndex: 1, into: 'style_images' }],
@@ -1146,6 +1146,39 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     const block = screen.getByTestId('proposal-change');
     expect(textsIn(block, 'proposal-removed')).toEqual(['red']);
     expect(textsIn(block, 'proposal-added')).toEqual(['blue']);
+  });
+
+  it('shows what the slot of the mode the node switches to held, where modes share a param name', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [
+        { existing: 'n-photo', role: 'source', type: 'image', name: 'Photo' },
+        {
+          existing: 'n-clip', role: 'generate', type: 'video', name: 'Clip', mode: 'animate', model: 'some-model', takesPrompt: true,
+          fills: { image: [0] },
+          before: { name: 'Clip', generation: { mode: 'i2v', model: 'some-model', params: {}, slots: { i2v: { image: 'https://ours.example/image/frame.png' }, animate: { image: 'https://ours.example/image/face.png' } } } },
+        },
+      ] as Node[],
+    } as CanvasProposal);
+
+    const rows = screen.getAllByTestId('proposal-change-row').map((row) => row.querySelector('[data-testid="proposal-change-old"]')?.textContent);
+    expect(rows).toContain('face.png');
+    expect(rows).not.toContain('frame.png');
+  });
+
+  it('shows the shots a clip on Single shot keeps aside as the shots the sent ones replace', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [{
+        existing: 'n-clip', role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'some-model', takesPrompt: true,
+        shots: [{ prompt: [{ text: 'in' }], duration: 5 }],
+        before: { name: 'Clip', generation: { mode: 't2v', model: 'some-model', params: {}, multiShot: false, prompt: 'one', heldShots: [{ prompt: 'in', duration: 5 }, { prompt: 'kept', duration: 5 }] } },
+      }] as Node[],
+    } as CanvasProposal);
+
+    expect(textsIn(screen.getByTestId('proposal-change'), 'proposal-removed')).toEqual(['kept']);
   });
 
   it('shows a clip taken off Multi-shot as a row, and the single prompt it kept aside as the words replaced', () => {

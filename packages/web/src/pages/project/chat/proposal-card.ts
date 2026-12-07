@@ -407,9 +407,11 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       if (edge.toIndex !== index || edge.into === undefined || edge.into === 'pool' || edge.into === PANEL_EDITOR_PARAM) continue;
       slotsPut.set(edge.into, [...(slotsPut.get(edge.into) ?? []), `@${names[edge.fromIndex] ?? ''}`]);
     }
+    // Modes share param names for different slots: the slot is the one of the mode the node ends on.
+    const endsOn = node.mode ?? was?.mode ?? '';
     for (const [param, after] of slotsPut) {
-      const slot = slotForParam(node.type, node.mode ?? was?.mode ?? '', param);
-      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[param]), after: after.join(', ') });
+      const slot = slotForParam(node.type, endsOn, param);
+      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[endsOn]?.[param]), after: after.join(', ') });
     }
     if (node.outputCount !== undefined && was?.outputCount !== node.outputCount) settings.push({ field: 'outputCount', before: shown(was?.outputCount), after: shown(node.outputCount) });
     // One prompt or shots sent to a clip turn Multi-shot off or on.
@@ -418,7 +420,7 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       settings.push({ field: 'multiShot', before: was.multiShot ? 'multi' : 'single', after: multiShot ? 'multi' : 'single' });
     }
     // Words replace the whole box of the mode the node ends on: a dialogue's notes go with its lines.
-    const box = was?.promptsByMode?.[node.mode ?? was.mode ?? ''] ?? '';
+    const box = was?.promptsByMode?.[endsOn] ?? '';
     if (node.prompt !== undefined) {
       const after = wordsOf(node.prompt, names);
       if (node.role === 'written') words.push({ field: 'text', before: before?.text ?? '', after });
@@ -430,7 +432,7 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       words.push({ field: 'prompt', before: box, after: script });
     }
     // The shots sent replace every shot held: one past the proposal's end is dropped.
-    const shotsHeld = node.shots === undefined ? [] : (was?.shots ?? []);
+    const shotsHeld = node.shots === undefined ? [] : (was?.shots ?? was?.heldShots ?? []);
     for (let k = 0; k < Math.max(node.shots?.length ?? 0, shotsHeld.length); k += 1) {
       const sent = node.shots?.[k];
       const held = shotsHeld[k];

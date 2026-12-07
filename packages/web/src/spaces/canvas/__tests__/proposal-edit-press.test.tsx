@@ -145,7 +145,7 @@ afterEach(() => {
 describe('Apply on a card that changes a node already on the canvas (inner#2039 design 5.5)', () => {
   it('writes onto the node itself and places nothing new (acceptance 1)', async () => {
     const hero = seed('image', { name: 'Hero', content: PHOTO_URL });
-    mount(proposalOf([{ existing: hero, role: 'generate', type: 'image', name: 'Hero night', before: { name: 'Hero' } } as Node]));
+    mount(proposalOf([{ existing: hero, role: 'generate', type: 'image', name: 'Hero night', before: { name: 'Hero', content: PHOTO_URL } } as Node]));
 
     await pressApply();
 
@@ -161,7 +161,7 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     canvasSpace.setNodeLocked(PID, SID, hero, true);
     const doc = getDoc(NAME);
     const before = Y.encodeStateVector(doc);
-    mount(proposalOf([{ existing: hero, role: 'generate', type: 'image', name: 'Hero night', before: { name: 'Hero' } } as Node]));
+    mount(proposalOf([{ existing: hero, role: 'generate', type: 'image', name: 'Hero night', before: { name: 'Hero', content: PHOTO_URL } } as Node]));
 
     await pressApply();
 

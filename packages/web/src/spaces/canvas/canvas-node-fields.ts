@@ -9,7 +9,7 @@
  * press finds compare value for value.
  */
 
-import { extractPromptText, isStandInOn, type ReadCanvas, type ReadCanvasNode, type ReadGeneration } from '@breatic/shared';
+import { GENERATION_NODE_MODES, extractPromptText, isGenerationNodeType, isStandInOn, type ReadCanvas, type ReadCanvasNode, type ReadGeneration } from '@breatic/shared';
 
 import type { PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { slotsFor } from '@web/spaces/canvas/generate/proposal-fills';
@@ -83,24 +83,28 @@ function generationOf(entry: PickSnapshot['nodes'][number]): ReadGeneration | un
     ...(entry.type === 'video' ? { multiShot, ...(multiShot || stored.length === 0 ? {} : { heldShots: stored }) } : {}),
     ...wordsByMode('promptsByMode', data.prompts),
     ...wordsByMode('lyricsByMode', data.lyrics),
-    ...slotsHeld(String(entry.type), mode, data),
+    ...slotsHeld(String(entry.type), data),
   };
 }
 
 /**
- * What each slot of a mode holds, by the slot's param, as the node stores it;
- * a fill or an edge into a slot replaces it.
+ * What each mode's slots hold, by mode and then by the slot's param, as the
+ * node stores them: modes share param names for different slots (a video's
+ * `image` is its first frame in one mode and its character in another).
  * @param type - The node's type.
- * @param mode - The mode in effect.
  * @param data - The node's data as the snapshot carries it.
  * @returns The field, or nothing when every slot is empty.
  */
-function slotsHeld(type: string, mode: string, data: Record<string, unknown>): Pick<ReadGeneration, 'slots'> {
-  const held = Object.fromEntries(slotsFor(type, mode).flatMap((spec) => {
-    const value = data[spec.field];
-    return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0) ? [] : [[spec.param, value]];
+function slotsHeld(type: string, data: Record<string, unknown>): Pick<ReadGeneration, 'slots'> {
+  const modes = isGenerationNodeType(type) ? GENERATION_NODE_MODES[type] : [];
+  const byMode = Object.fromEntries(modes.flatMap((mode) => {
+    const held = Object.fromEntries(slotsFor(type, mode).flatMap((spec) => {
+      const value = data[spec.field];
+      return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0) ? [] : [[spec.param, value]];
+    }));
+    return Object.keys(held).length === 0 ? [] : [[mode, held]];
   }));
-  return Object.keys(held).length === 0 ? {} : { slots: held as NonNullable<ReadGeneration['slots']> };
+  return Object.keys(byMode).length === 0 ? {} : { slots: byMode as NonNullable<ReadGeneration['slots']> };
 }
 
 /**
