@@ -4,7 +4,7 @@
 /**
  * A media node's annotations (inner#2222 design §4): the picture, video or audio full screen with
  * its timeline, the threads written on what the node shows now, and the box the next one is written
- * in. Opened from the node's menu; viewers read, everyone else writes too.
+ * in. Opened from the node's menu or its annotation mark; viewers, and everyone on a locked node, read only.
  */
 
 import type { ThreadData } from '@blocknote/core/comments';

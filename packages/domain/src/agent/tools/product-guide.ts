@@ -839,11 +839,11 @@ export function renderProductGuide(): string {
       `the right with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
       "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
       `filmstrip under it; a sound shows its time large, with ${quoted(t("canvas.mediaAnnotation.audioHint"))} under it ` +
-      "for anyone but a viewer, and its waveform below. Each note with a time shows on that strip as a mark, a " +
+      "for anyone who can write there, and its waveform below. Each note with a time shows on that strip as a mark, a " +
       "range as a band (over a video's filmstrip, as a thin bar just above it), with a small tab at the top edge of the strip over where it starts that names the note on hover. " +
       "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
-      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. Anyone but a viewer writes in the box at the bottom of the list, " +
+      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
       "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +

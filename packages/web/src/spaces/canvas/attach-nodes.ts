@@ -269,7 +269,7 @@ export function snapshotOfPick(
     // A retired feature's fields stay in old documents but are never sent to a model.
     for (const key of RETIRED_NODE_FIELDS) delete data[key];
     // A media node's threads go over as its annotations, read and marked
-    // against the picture it shows now (inner#2222 design §4.1).
+    // against the picture it shows now (inner#2222 design §4.2).
     if (isMediaAnnotationNodeType(node.type)) {
       const content = typeof data.content === 'string' ? data.content : undefined;
       data.annotations = annotationsForAgent(data[MEDIA_ANNOTATION_THREADS_KEY], { kind: node.type, content });

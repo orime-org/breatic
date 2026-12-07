@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A media node's annotations as the Agent receives them (inner#2222 design §4.1): every live
+ * A media node's annotations as the Agent receives them (inner#2222 design §4.2): every live
  * thread with its words, replies, anchor and resolved state, and whether it was written on the
  * picture the node shows now. Nothing stored is filtered out; the Agent judges what to use.
  */

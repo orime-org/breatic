@@ -56,8 +56,8 @@ function useOpenAnnotationCount(doc: Y.Doc, nodeId: string, kind: MediaAnnotatio
 /**
  * A media node's annotation mark, opening its annotations when pressed (inner#2222). With open notes on what the node
  * shows it stays on screen with their count, so a node with notes is known at a glance; with none open it is a bare
- * icon that shows while the pointer is on the node, as the full-screen button does, so a member with no node menu still
- * has a way in. It is drawn on the same dark scrim as that button.
+ * icon that shows while the pointer is on the node, as the full-screen button does. Either way it opens the annotations
+ * straight from the node. It is drawn on the same dark scrim as that button.
  * @param root0 - Component props.
  * @param root0.kind - The node's type.
  * @param root0.content - What the node shows.
