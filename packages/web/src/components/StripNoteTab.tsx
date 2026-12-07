@@ -26,8 +26,8 @@ export interface StripNoteTabProps {
 }
 
 /**
- * A note's tab at the top edge of a strip: a 6x10 mark in a 24px-wide hit area above the track, naming its note on
- * hover and picking it on a press. The Motion seek bar and the annotation dialog's playback strip share it.
+ * A note's tab standing on the bottom of the row it is placed in: a 6x10 mark at the foot of a 24x24 hit area that
+ * grows up from it, off the track below (WCAG 2.2 SC 2.5.8), naming its note on hover and picking it on a press. The Motion seek bar and the annotation dialog's playback strip share it.
  * @param props - The note and where it sits.
  * @returns The tab.
  */
@@ -43,7 +43,7 @@ export function StripNoteTab(props: StripNoteTabProps): React.JSX.Element {
           aria-label={props.label}
           aria-pressed={props.selected}
           onClick={props.onPick}
-          className='absolute top-0 flex h-3 w-6 -translate-x-1/2 justify-center'
+          className='absolute bottom-0 flex h-6 w-6 -translate-x-1/2 items-end justify-center'
           style={{ left: props.left }}
         >
           <span className={cn(

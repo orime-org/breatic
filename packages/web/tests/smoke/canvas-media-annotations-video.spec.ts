@@ -11,11 +11,22 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { expect } from 'playwright/test';
+import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { deleteSpace } from '../helpers/space';
 import { ffmpeg, nodeOf, openCanvas, presented, upload } from '../helpers/video-canvas';
+
+/**
+ * A listed note's row, found by its words: an open note's row keeps only its number and time, its words being in the
+ * card under it, so the two are matched together.
+ * @param page - The page.
+ * @param words - What the note says.
+ * @returns The row.
+ */
+function noteRow(page: Page, words: string): Locator {
+  return page.locator('[data-media-annotation-id]').filter({ hasText: words }).locator('[data-testid^=media-annotation-item-]');
+}
 
 test('a pin on a video shows on its own frame, a range marks the strip, and a tall video fits @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
@@ -102,7 +113,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
     await page.getByTestId('doc-comment-media-annotation-input').fill('range with a pin');
     await page.getByTestId('doc-comment-media-annotation-save').click();
-    const ranged = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'range with a pin' });
+    const ranged = noteRow(page, 'range with a pin');
     await expect(ranged).toBeVisible();
 
     // Selecting it goes to the frame its pin is on, past the range's start; playing lets go of it, so its pin leaves
@@ -134,7 +145,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await page.getByTestId('media-annotation-play').click();
     await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(placedAt + 0.5);
     await page.getByTestId('doc-comment-media-annotation-save').click();
-    const sent = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'sent while playing' });
+    const sent = noteRow(page, 'sent while playing');
     await expect(sent).toBeVisible();
     expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
     const stoppedAt = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
@@ -183,7 +194,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await page.mouse.click(t.x + t.width * 0.5, t.y + t.height * 0.75);
     expect(Math.abs(await settled() - 2)).toBeLessThan(0.1);
     await expect(page.getByTestId('media-annotation-card')).toBeHidden();
-    const cut = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'cut this' });
+    const cut = noteRow(page, 'cut this');
     const cutId = (await cut.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
     const tab = marks.getByTestId(`media-annotation-mark-${cutId}`);
     expect((await tab.locator('span').boundingBox())!.height).toBeGreaterThan(5);
@@ -199,7 +210,7 @@ test('a pin on a video shows on its own frame, a range marks the strip, and a ta
     await expect(mark).toHaveCSS('outline-style', 'solid');
     expect(await tab.evaluate((el) => el.closest('[data-testid=video-playback-track]'))).toBeNull();
     const trackBox = (await track.boundingBox())!;
-    const logo = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'logo is late' });
+    const logo = noteRow(page, 'logo is late');
     const logoId = (await logo.getAttribute('data-testid'))!.replace('media-annotation-item-', '');
     const logoTab = marks.getByTestId(`media-annotation-mark-${logoId}`);
     await logoTab.click();
@@ -276,11 +287,13 @@ test('before and after its presentation binds, a fresh video plays only in the d
      */
     const dialogTime = (): Promise<number> => dialog.locator('video').first().evaluate((el: HTMLVideoElement) => el.currentTime);
     /**
-     * The playhead the dialog shows, read from the strip's time label.
+     * The playhead the dialog shows, read from the strip's time label (m:ss.cc, as the list writes times).
      * @returns Seconds.
      */
-    const shownTime = async (): Promise<number> =>
-      Number(/([\d.]+) s$/.exec((await dialog.getByTestId('video-playback-times').locator('span').nth(1).textContent()) ?? '')?.[1] ?? NaN);
+    const shownTime = async (): Promise<number> => {
+      const shown = /(\d+):(\d+\.\d+)$/.exec((await dialog.getByTestId('video-playback-times').locator('span').nth(1).textContent()) ?? '');
+      return shown === null ? NaN : Number(shown[1]) * 60 + Number(shown[2]);
+    };
     /**
      * Plays the node on the canvas, then opens its annotations, which stop it.
      */
@@ -317,7 +330,7 @@ test('before and after its presentation binds, a fresh video plays only in the d
     await page.keyboard.press('i');
     await page.getByTestId('doc-comment-media-annotation-input').fill('fresh note');
     await page.getByTestId('doc-comment-media-annotation-save').click();
-    const note = page.locator('[data-testid^=media-annotation-item-]').filter({ hasText: 'fresh note' });
+    const note = noteRow(page, 'fresh note');
     await expect(note).toBeVisible();
     const [, m, s] = /(\d):(\d\d\.\d\d)/.exec((await note.textContent()) ?? '')!;
     const noteAt = Number(m) * 60 + Number(s);

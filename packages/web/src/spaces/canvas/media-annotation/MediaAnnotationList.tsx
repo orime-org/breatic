@@ -49,7 +49,8 @@ interface ItemProps {
 }
 
 /**
- * One thread: its number, where it points, its first comment, who wrote it and how many replies.
+ * One thread: its number, where it points, its first comment, who wrote it and how many replies. The open thread's
+ * card right under it shows its words, author and replies, so its row keeps only where it points.
  * @param props - The thread.
  * @returns The item.
  */
@@ -58,8 +59,8 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
   const comments = item.thread.comments.filter((comment) => comment.deletedAt === undefined);
   const when = timeLabel(item.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : null);
   const details = [
-    author,
-    comments.length > 1 ? t('canvas.mediaAnnotation.replies', { count: comments.length - 1 }) : null,
+    active ? null : author,
+    !active && comments.length > 1 ? t('canvas.mediaAnnotation.replies', { count: comments.length - 1 }) : null,
     item.anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : null,
     item.anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : null,
   ].filter((part): part is string => part !== null).join(' · ');
@@ -73,14 +74,16 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
       data-testid={`media-annotation-item-${item.id}`}
       aria-current={active ? 'true' : undefined}
       onClick={() => onOpen(item.id)}
-      className={cn('group/row flex w-full gap-2 px-3 py-2 text-left hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}
+      className={cn('group/row flex w-full gap-2 whitespace-normal px-3 py-2 text-left hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}
     >
       <span className={cn('mt-0.5 w-4 shrink-0 text-2xs tabular-nums', secondary)}>{label}</span>
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
         {when !== null ? <span className={cn('text-2xs tabular-nums', secondary)}>{when}</span> : null}
-        <span className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>
-          {threadSummary(item.thread)}
-        </span>
+        {active ? null : (
+          <span className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>
+            {threadSummary(item.thread)}
+          </span>
+        )}
         {details !== '' ? <span className={cn('truncate text-2xs', secondary)}>{details}</span> : null}
       </span>
     </Button>

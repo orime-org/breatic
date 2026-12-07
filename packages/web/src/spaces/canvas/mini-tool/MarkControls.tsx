@@ -21,7 +21,8 @@ import type { StoreApi } from 'zustand/vanilla';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
-import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
+import { Slider } from '@web/components/ui/slider';
+import { useSliderGesture } from '@web/spaces/canvas/generate/use-slider-gesture';
 import { ICON_BUTTON, SWATCH, SWATCH_DOT, Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
 import { MARK_TOOLS, markCanClear, markCanRedo, markCanUndo, type MarkStoreState, type MarkTool } from '@web/stores/mark-draft';
@@ -39,7 +40,8 @@ const TOOL_ICONS: Readonly<Record<MarkTool, LucideIcon>> = {
 /**
  * The tools, undo, redo, clear, size and colour of a drawing (inner#1303
  * §6.2, drawn on media node annotations since inner#2222), laid out as a
- * drawing tool's are. A text being edited is left before a tool, undo, redo
+ * drawing tool's are, in one row so the picture beside them keeps its size
+ * when they appear. A text being edited is left before a tool, undo, redo
  * or clear acts, so what was typed is written back first.
  * @param root0 - Props.
  * @param root0.store - The drawing's store.
@@ -48,12 +50,10 @@ const TOOL_ICONS: Readonly<Record<MarkTool, LucideIcon>> = {
 export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): React.JSX.Element {
   const t = useTranslation();
   const mark = useStore(store, (s) => s.mark);
-  const onSize = React.useCallback(
-    (partial: Record<string, number>): void => {
-      if (partial.size !== undefined) store.getState().setMarkSize(partial.size);
-    },
-    [store],
-  );
+  const onSize = React.useCallback((size: number): void => store.getState().setMarkSize(size), [store]);
+  // The size reaches the drawing once a gesture ends, as a panel slider's value does (`ParamSliderRow.tsx`).
+  const size = useSliderGesture({ value: mark.size, onCommit: onSize });
+  const sizeLabel = t('canvas.miniTool.draw.size');
   /**
    * Run an action once any text being edited has been left.
    * @param act - The action.
@@ -67,7 +67,7 @@ export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): Re
         act();
       };
   return (
-    <div className='flex flex-col gap-2.5'>
+    <div className='flex flex-wrap items-center gap-1'>
       <div className='flex items-center gap-1'>
         {MARK_TOOLS.map((id) => {
           const Icon = TOOL_ICONS[id];
@@ -114,19 +114,23 @@ export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): Re
           </Tip>
         ))}
       </div>
-      <ParamSliderRow
-        name='size'
-        label={t('canvas.miniTool.draw.size')}
-        min={BRUSH_SIZE.min}
-        max={BRUSH_SIZE.max}
-        step={BRUSH_SIZE.step}
-        value={mark.size}
-        format={String}
-        onChange={onSize}
-        testIdPrefix='mini-tool-mark'
-        className={undefined}
-      />
-      <div className='flex items-center justify-between'>
+      <span aria-hidden='true' className='mx-1 h-4 w-px bg-border' />
+      <div data-testid='mini-tool-mark-size' className='flex items-center gap-2'>
+        <span className='text-xs font-medium text-muted-foreground'>{sizeLabel}</span>
+        <Slider
+          className='w-24 text-foreground'
+          data-testid='mini-tool-mark-size-slider'
+          aria-label={sizeLabel}
+          min={BRUSH_SIZE.min}
+          max={BRUSH_SIZE.max}
+          step={BRUSH_SIZE.step}
+          value={[size.shown ?? mark.size]}
+          {...size.handlers}
+        />
+        <span data-testid='mini-tool-mark-size-value' className='w-4 text-xs tabular-nums text-muted-foreground'>{size.shown ?? mark.size}</span>
+      </div>
+      <span aria-hidden='true' className='mx-1 h-4 w-px bg-border' />
+      <div className='flex items-center gap-2'>
         <span data-testid='mini-tool-mark-color-label' className='text-xs font-medium text-muted-foreground'>
           {t('canvas.miniTool.draw.color')}
         </span>

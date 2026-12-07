@@ -1936,10 +1936,11 @@ describe('annotation marks on the frame and the play bar', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Halfway note');
   });
 
-  it('gives a marker a hit area 24px wide around its 6x10 mark, above the track', async () => {
+  it('gives a marker a 24x24 hit area growing up from its 6x10 mark, on a row above the thumb', async () => {
     const { ids: [id] } = await onNewer([{ text: 'Halfway', executionId: NEWER, timeSeconds: 2 }]);
     const marker = await screen.findByTestId(`motion-marker-${id}`);
-    expect(marker).toHaveClass('w-6', 'top-0');
+    expect(marker).toHaveClass('w-6', 'h-6', 'bottom-0');
+    expect(marker.parentElement).toHaveClass('top-0', 'h-2.5');
     expect(marker.querySelector('span')).toHaveClass('h-2.5', 'w-1.5');
   });
 

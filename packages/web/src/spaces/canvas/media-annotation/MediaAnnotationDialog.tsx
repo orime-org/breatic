@@ -8,7 +8,7 @@
  */
 
 import type { ThreadData } from '@blocknote/core/comments';
-import { Pause, Pencil, Play } from 'lucide-react';
+import { MapPin, Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
 import type { MediaAnnotationNodeType, ProjectRole } from '@breatic/shared';
 
@@ -37,6 +37,7 @@ import {
   frameSeek,
   frameStartOf,
   listMediaAnnotations,
+  formatAnnotationTime,
   nudgeStep,
   openOnly,
   pictureToolBlockedKey,
@@ -68,6 +69,8 @@ import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } fro
  * frame a pin belongs to are rounded on it meanwhile.
  */
 const FPS_BEFORE_PRESENTATION = 30;
+/** A picture tool's button: a held tool keeps a fill and the active line, as the panel toggles do (`MiniToolPanel.tsx:942`). */
+const TOOL_CLASS = 'border border-transparent aria-disabled:opacity-50 aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong';
 
 export interface MediaAnnotationDialogProps {
   projectId: string;
@@ -89,6 +92,8 @@ interface MediaFacts {
   duration: number;
   width: number | undefined;
   height: number | undefined;
+  /** The file's size in bytes, which lets a sound with no waveform file yet be decoded in the browser. */
+  sizeBytes: number | undefined;
 }
 
 /**
@@ -98,7 +103,7 @@ interface MediaFacts {
  * @throws {never} Never.
  */
 function factsOf(node: CanvasNodeView): MediaFacts {
-  const data = node.data as { name?: unknown; content?: unknown; duration?: unknown; width?: unknown; height?: unknown };
+  const data = node.data as { name?: unknown; content?: unknown; duration?: unknown; width?: unknown; height?: unknown; size?: unknown };
   /**
    * A positive number, or nothing.
    * @param value - The stored value.
@@ -112,6 +117,7 @@ function factsOf(node: CanvasNodeView): MediaFacts {
     duration: num(data.duration) ?? 0,
     width: num(data.width),
     height: num(data.height),
+    sizeBytes: num(data.size),
   };
 }
 
@@ -446,19 +452,21 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         <div className='flex min-h-0 flex-1'>
           <div className='flex min-w-0 flex-1 flex-col bg-background'>
             {canWrite && kind !== 'audio' ? (
-              <div data-testid='media-annotation-tools' className='flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2'>
-                <div className='flex items-center gap-1'>
+              // One row as tall as the list's filter bar, the draw controls in it, so neither the rule under it nor the picture moves.
+              <div data-testid='media-annotation-tools' className='shrink-0 border-b border-border px-4'>
+                <div data-testid='media-annotation-tool-row' className='flex min-h-9 flex-wrap items-center gap-1 py-1'>
                   <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'}
-                    aria-disabled={pictureReady ? undefined : true} className='aria-disabled:opacity-50' onClick={() => pickTool('pin')}>
+                    aria-disabled={pictureReady ? undefined : true} className={TOOL_CLASS} onClick={() => pickTool('pin')}>
+                    <MapPin className='mr-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.pin')}
                   </Button>
                   <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'}
-                    aria-disabled={pictureReady ? undefined : true} className='aria-disabled:opacity-50' onClick={() => pickTool('draw')}>
+                    aria-disabled={pictureReady ? undefined : true} className={TOOL_CLASS} onClick={() => pickTool('draw')}>
                     <Pencil className='mr-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.draw')}
                   </Button>
+                  {tool === 'draw' ? <><span aria-hidden='true' className='mx-2 h-4 w-px bg-border' /><MarkControls store={drawing} /></> : null}
                 </div>
-                {tool === 'draw' ? <div className='max-w-md'><MarkControls store={drawing} /></div> : null}
               </div>
             ) : null}
             <div className='flex min-h-0 flex-1 items-center justify-center p-4 [container-type:size]'>
@@ -478,6 +486,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 onVideoBinding={onVideoBinding}
                 onPlayback={setPlayback}
                 onAudio={setAudioElement}
+                writable={canWrite}
                 onPlayer={setPlayer}
               />
             </div>
@@ -492,7 +501,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 <PlaybackStrip
                   background={kind === 'video'
                     ? <FilmStrip src={content} source={presentation.source} duration={duration} aspect={(facts.width ?? 16) / (facts.height ?? 9)} />
-                    : <AudioBandWaveform url={content} duration={duration} sizeBytes={undefined} />}
+                    : <AudioBandWaveform url={content} duration={duration} sizeBytes={facts.sizeBytes} />}
                   duration={duration}
                   presentedTime={transport.playhead}
                   liveClock={transport.liveClock}
@@ -501,9 +510,10 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   onRangeChange={canWrite ? onDragRange : undefined}
                   onDragRange={canWrite ? onDragRange : undefined}
                   rangeStep={nudgeStep(kind === 'video' ? 'video' : 'audio', fps)}
-                  marks={<TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='tabs' />}
+                  formatTime={formatAnnotationTime}
+                  marks={<TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='tabs' film={kind === 'video'} />}
                 >
-                  <TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='shapes' pending={draftPoint} />
+                  <TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='shapes' film={kind === 'video'} pending={draftPoint} />
                 </PlaybackStrip>
               </div>
             ) : null}
@@ -557,6 +567,8 @@ interface TimeMarksProps {
   onSelect: (threadId: string) => void;
   /** The shapes drawn on the track, or the tabs drawn in the row above it. */
   part: 'shapes' | 'tabs';
+  /** Whether the track shows a video's frames, which a range's wash would hide in; its range is then a bar in the row above. */
+  film: boolean;
   /** The point being written, in seconds; drawn on the track as a selected point (DD §7.1 writing). */
   pending?: number;
 }
@@ -578,6 +590,32 @@ function shapeClass(point: boolean, selected: boolean, resolved: boolean): strin
   );
 }
 
+/** How far apart overlapping range bars stand in the row above a filmstrip: a 4px bar and a 1px gap. */
+const RANGE_ROW_PX = 5;
+/** How many rows range bars are stacked in; a range past them shares the top one. */
+const RANGE_ROWS = 3;
+
+/**
+ * The row each range note's bar takes above a filmstrip, the lowest one free at its start, so overlapping ranges stand
+ * one above another.
+ * @param listed - The listed threads.
+ * @returns Each range note's row, by thread id.
+ * @throws {never} Never.
+ */
+function rangeRows(listed: readonly ListedMediaAnnotation<ThreadData>[]): ReadonlyMap<string, number> {
+  const ranges = listed.flatMap((item) => (item.anchor.time !== null && item.anchor.time.start !== item.anchor.time.end ? [{ id: item.id, ...item.anchor.time }] : []))
+    .sort((a, b) => a.start - b.start);
+  const ends: number[] = [];
+  const rows = new Map<string, number>();
+  for (const range of ranges) {
+    const free = ends.findIndex((end) => end <= range.start);
+    const row = free === -1 ? Math.min(ends.length, RANGE_ROWS - 1) : free;
+    ends[row] = Math.max(ends[row] ?? 0, range.end);
+    rows.set(range.id, row);
+  }
+  return rows;
+}
+
 /**
  * Every timed thread on the playback strip, at its share of the duration as the head is: on the track a point as a
  * line and a range as a band, which only show; above the track a tab over its start that names the note on hover and
@@ -585,7 +623,8 @@ function shapeClass(point: boolean, selected: boolean, resolved: boolean): strin
  * @param props - The threads, the strip's length and which part to draw.
  * @returns The shapes or the tabs.
  */
-const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, selectedId, onSelect, part, pending }: TimeMarksProps): React.JSX.Element {
+const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, selectedId, onSelect, part, film, pending }: TimeMarksProps): React.JSX.Element {
+  const barRows = part === 'tabs' && film ? rangeRows(listed) : null;
   return <>
     {part === 'shapes' && pending !== undefined && duration > 0
       ? <span data-testid='media-annotation-draft-mark' className={shapeClass(true, true, false)} style={{ left: `${(pending / duration) * 100}%` }} />
@@ -594,13 +633,21 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
       const time = item.anchor.time;
       if (time === null || duration <= 0) return [];
       const left = `${(time.start / duration) * 100}%`;
+      const point = time.start === time.end;
+      const width = `${((time.end - time.start) / duration) * 100}%`;
       if (part === 'shapes') {
-        const point = time.start === time.end;
+        if (!point && film) return [];
         const shape = shapeClass(point, item.id === selectedId, item.thread.resolved);
-        return [<span key={item.id} className={shape} style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }} />];
+        return [<span key={item.id} data-testid={`media-annotation-band-${item.id}`} className={shape} style={point ? { left } : { left, width }} />];
       }
       const named = `${labels.get(item.id) ?? ''} ${timeLabel(time) ?? ''}`;
+      const row = barRows?.get(item.id);
       return [
+        ...(row === undefined ? [] : [
+          <span key={`${item.id}-range`} data-testid={`media-annotation-range-${item.id}`}
+            className={cn('pointer-events-none absolute h-1 rounded-full', item.thread.resolved ? 'bg-muted-foreground' : 'bg-comment-outline')}
+            style={{ left, width, bottom: row * RANGE_ROW_PX }} />,
+        ]),
         <StripNoteTab
           key={item.id}
           testId={`media-annotation-mark-${item.id}`}
@@ -635,6 +682,8 @@ interface StageProps {
   onPlayback: (state: MediaPlaybackState) => void;
   /** Takes the audio element once it is mounted. */
   onAudio: (element: HTMLAudioElement | null) => void;
+  /** Whether the user may write notes, which a sound's stage tells how to start. */
+  writable: boolean;
   /** Takes the video player's handle once it is mounted. */
   onPlayer: (handle: MediaPlayerHandle | null) => void;
 }
@@ -707,6 +756,7 @@ function Stage(props: StageProps): React.JSX.Element {
         <audio ref={props.onAudio} src={facts.content} preload='metadata' onError={onLoadFailed} />
         {failed ? <p data-testid='media-annotation-load-failed' className='text-sm'>{t('common.mediaViewer.loadFailed')}</p>
           : <span className='text-3xl tabular-nums text-foreground'>{timeLabel({ start: shownTime, end: shownTime })}</span>}
+        {!failed && props.writable ? <p data-testid='media-annotation-audio-hint' className='text-xs'>{t('canvas.mediaAnnotation.audioHint')}</p> : null}
       </div>
     );
   }

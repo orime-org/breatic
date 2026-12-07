@@ -3463,7 +3463,8 @@
       "pin": "Pin",
       "hasPin": "Pinned",
       "hasDrawing": "Drawn on picture",
-      "draw": "Draw"
+      "draw": "Draw",
+      "audioHint": "Click the strip to jump, drag along it to mark a range"
     }
   },
   "auth": {

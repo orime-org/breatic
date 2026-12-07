@@ -94,7 +94,9 @@ test.afterEach(async () => {
  * @returns The list item.
  */
 function item(words: string): ReturnType<Page['locator']> {
-  return page.getByTestId('media-annotation-list').locator('[data-testid^=media-annotation-item-]').filter({ hasText: words });
+  // The open note's row keeps only its number and time, its words being in the card under it: match on the two together.
+  return page.getByTestId('media-annotation-list').locator('[data-media-annotation-id]').filter({ hasText: words })
+    .locator('[data-testid^=media-annotation-item-]');
 }
 
 /**

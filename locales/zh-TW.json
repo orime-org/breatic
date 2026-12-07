@@ -3463,7 +3463,8 @@
       "pin": "釘",
       "hasPin": "有位置",
       "hasDrawing": "有圖形",
-      "draw": "畫圖"
+      "draw": "畫圖",
+      "audioHint": "點時間條跳轉，在上面拖動標出時間段"
     }
   },
   "auth": {

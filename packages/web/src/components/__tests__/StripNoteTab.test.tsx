@@ -28,10 +28,11 @@ function tab(props: { selected?: boolean; resolved?: boolean } = {}): ReturnType
 }
 
 describe('StripNoteTab', () => {
-  it('draws a 6x10 mark in the comment colour inside a 24px hit area at the top of the strip', () => {
+  it('draws a 6x10 mark in the comment colour at the foot of a 24px hit area standing on its row', () => {
     tab();
     const button = screen.getByTestId('tab');
-    expect(button).toHaveClass('top-0', 'w-6', 'h-3');
+    // A 24x24 target (WCAG 2.2 SC 2.5.8) standing on the row's bottom, the mark at its foot, so it grows up off the strip.
+    expect(button).toHaveClass('bottom-0', 'w-6', 'h-6', 'items-end');
     expect(button.style.left).toBe('40%');
     expect(button.querySelector('span')).toHaveClass('h-2.5', 'w-1.5', 'bg-comment-outline');
   });

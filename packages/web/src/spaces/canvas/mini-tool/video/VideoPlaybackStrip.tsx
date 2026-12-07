@@ -37,6 +37,8 @@ export interface PlaybackStripProps {
   rangeStep?: number;
   /** Whether the range slider takes edits. */
   disabled?: boolean;
+  /** How the labels under the strip write a time; seconds (`secondsLabel`) when left out. */
+  formatTime?: (seconds: number) => string;
   /** Marks drawn on the strip above the filmstrip, such as split's cut handles. */
   children?: React.ReactNode;
   /**
@@ -158,6 +160,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   const [dragged, setDragged] = React.useState<{ start: number; end: number } | null>(null);
   React.useEffect(() => setDragged(null), [props.range?.start, props.range?.end]);
   const range = dragged ?? props.range;
+  const label = props.formatTime ?? secondsLabel;
   /**
    * The time under a pointer on the track as it is laid out on screen.
    * @param clientX - The pointer's x.
@@ -198,7 +201,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     }, { signal: listeners.signal });
   };
   return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
-    {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-3'>{props.marks}</div>}
+    {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-6'>{props.marks}</div>}
     <div ref={track} data-testid='video-playback-track' className='relative h-12 select-none overflow-hidden rounded-chrome border border-border bg-muted' onPointerDown={seekAt}>
       {background}
       {range === undefined ? null : <>
@@ -214,8 +217,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     {range === undefined || onRangeChange === undefined ? null : <Slider aria-label={rangeLabel} value={[range.start, range.end]} min={0} max={duration} step={props.rangeStep ?? 0.01} minStepsBetweenThumbs={1} disabled={props.disabled}
       onValueChange={([start, end]) => setDragged({ start: start!, end: end! })} onValueCommit={([start, end]) => { setDragged(null); onRangeChange({ start: start!, end: end! }); }} />}
     <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
-      {range !== undefined ? <span>{[rangeLabel, secondsLabel(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
-        : <><span>{secondsLabel(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${secondsLabel(presentedTime)}`}</span><span>{secondsLabel(duration)}</span></>}
+      {range !== undefined ? <span>{[rangeLabel, label(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
+        : <><span>{label(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${label(presentedTime)}`}</span><span>{label(duration)}</span></>}
     </div>
   </div>;
 }
