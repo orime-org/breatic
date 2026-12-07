@@ -564,6 +564,43 @@ describe("a clip switched between one prompt and shots (implementation adversary
   });
 });
 
+describe("a new node drawing on an existing generation (implementation adversary round 1, E2 and E3)", () => {
+  /** A generation never run, and an edit taking style pictures. */
+  const DRAWN: ReadCanvas = {
+    ...CANVAS,
+    nodes: [
+      ...CANVAS.nodes,
+      { id: "n-empty", type: "image", name: "Empty", locked: false, generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" }, prompt: "A hero." }, partial: false, cut: [] },
+      {
+        id: "n-styled", type: "image", name: "Styled", locked: false, content: POSTER,
+        generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: {}, prompt: "Keep the roof." },
+        partial: false, cut: [],
+      },
+    ],
+  };
+
+  /** The generation never run, as a proposal names it. */
+  const EMPTY = { role: "generate", type: "image", existing: "n-empty" };
+  /** A new edit @ing it, with the note an input empty until generated takes. */
+  const DRAWS_EMPTY = edit({ prompt: [{ slot: { kind: "note", label: "Generate Empty first" } }, { text: "Restyle " }, { ref: 0 }] });
+
+  it("is refused when the generation it draws on holds no result and does not run, naming it", async () => {
+    const reason = await refusal(propose(onCanvas([EMPTY, DRAWS_EMPTY], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] }), [DRAWN]));
+    expect(reason).toContain('"Empty"');
+    expect(reason).toContain("no result");
+  });
+
+  it("is taken when that generation runs too: its result is there for the new node on Run", async () => {
+    await placed(propose(onCanvas([{ ...EMPTY, rerun: true }, DRAWS_EMPTY], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] }), [DRAWN]));
+  });
+
+  it("is refused when an edge puts a new result into a slot of an existing node that does not run, naming it", async () => {
+    const reason = await refusal(propose(onCanvas([CAT, { role: "generate", type: "image", existing: "n-styled" }], { edges: [{ fromIndex: 0, toIndex: 1, into: "style_images" }] }), [DRAWN]));
+    expect(reason).toContain('"Styled"');
+    expect(reason).toContain("rerun");
+  });
+});
+
 describe("the prices of a proposal on existing nodes (design 5.3, prices)", () => {
   it("prices a node run again at the settings read", async () => {
     const read = await estimateModelCredits("nano-banana-2", { params: HERO_GEN.params, prompt: HERO_GEN.prompt, outputCount: HERO_GEN.outputCount });

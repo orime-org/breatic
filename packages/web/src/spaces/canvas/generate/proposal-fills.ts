@@ -32,15 +32,24 @@ import { slotsForMode } from '@web/spaces/canvas/generate/video-mode-options';
  * @throws {never} Never.
  */
 export function slotForParam(type: string, mode: string, param: string): SlotSpec | undefined {
-  const row: SlotSpec[] =
-    type === 'video'
-      ? [...slotsForMode(mode).map((slot) => VIDEO_SLOTS[slot]), STYLE_SLOT]
-      : type === 'audio'
-        ? audioModeOption(mode).slots.map((slot) => AUDIO_SLOTS[slot])
-        : type === 'image'
-          ? [STYLE_SLOT]
-          : [];
-  return row.find((spec) => spec.param === param);
+  return slotsFor(type, mode).find((spec) => spec.param === param);
+}
+
+/**
+ * Every slot a generation of this kind and mode draws.
+ * @param type - The generation node's modality.
+ * @param mode - The mode it is set to.
+ * @returns The slots, none for a kind that draws none.
+ * @throws {never} Never.
+ */
+export function slotsFor(type: string, mode: string): SlotSpec[] {
+  return type === 'video'
+    ? [...slotsForMode(mode).map((slot) => VIDEO_SLOTS[slot]), STYLE_SLOT]
+    : type === 'audio'
+      ? audioModeOption(mode).slots.map((slot) => AUDIO_SLOTS[slot])
+      : type === 'image'
+        ? [STYLE_SLOT]
+        : [];
 }
 
 /**

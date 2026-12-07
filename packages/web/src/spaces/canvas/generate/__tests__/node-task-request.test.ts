@@ -8,6 +8,7 @@ import { FROM_NODE_KEY, fromNodeIdsOf, type CanvasProposal, type ModelCatalog, t
 
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { runStepsFor, taskRequestForNode } from '@web/spaces/canvas/generate/node-task-request';
 import { useNodeCreation, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
@@ -273,6 +274,34 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     expect(step?.request.params.images).toEqual([{ [FROM_NODE_KEY]: fox }]);
     expect(fromNodeIdsOf(step!.request.params)).toEqual([fox]);
     expect(JSON.stringify(steps)).not.toContain('https://cdn/old-fox.png');
+  });
+
+  it('gives a rerun node whose slot holds an upstream step\'s old result that step\'s placeholder, not the old address', () => {
+    const fox = seedPicture('Fox', 't2i', 'paint', ['a red fox'], 'https://cdn/old-fox.png');
+    const spec = slotForParam('video', 'talking_head', 'image');
+    if (!spec) throw new Error('no image slot for talking_head');
+    const head = createEmptyNode('video', { x: 0, y: 0 }, 'u-9');
+    const picked = spec.storesCover ? { url: 'https://cdn/old-fox.png' } : 'https://cdn/old-fox.png';
+    canvasSpace.addNode('p', 's', { ...head, data: { ...head.data, name: 'Head', [spec.field]: picked } });
+    canvasSpace.setNodeMode('p', 's', head.id, 'talking_head', 'talk', { talk: {} });
+    canvasSpace.setNodeModel('p', 's', head.id, 'talking_head', 'talk', { talk: {} });
+    canvasSpace.addEdge('p', 's', { id: `${fox}->${head.id}`, source: fox, target: head.id });
+    const proposal = {
+      nodes: [
+        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { generation: { mode: 't2i', model: 'paint', prompt: 'a red fox' } } },
+        { existing: head.id, role: 'generate', type: 'video', name: 'Head', rerun: true, before: { generation: { mode: 'talking_head', model: 'talk', params: {} } } },
+      ] as Node[],
+      edges: [],
+      rationale: '',
+      spaceId: 's',
+      spaceName: 'Animals',
+    } as CanvasProposal;
+
+    const steps = runStepsFor({ projectId: 'p', spaceId: 's', proposal, nodeIds: [fox, head.id], catalog: CATALOG });
+
+    const step = steps.find((one) => one.node_id === head.id);
+    expect(fromNodeIdsOf(step!.request.params)).toEqual([fox]);
+    expect(JSON.stringify(step)).not.toContain('https://cdn/old-fox.png');
   });
 
   it('sends the same request for a node filled from material whether or not the material is wired to it (design 5.7)', () => {

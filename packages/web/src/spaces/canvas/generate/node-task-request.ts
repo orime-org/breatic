@@ -58,7 +58,7 @@ import {
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { filterAvailableModes, resolveAvailableMode } from '@web/spaces/canvas/generate/mode-selection';
 import { buildGeneratePanelViewModel, type GeneratePanelViewModel } from '@web/spaces/canvas/generate/panel-view-model';
-import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
+import { slotForParam, slotsFor } from '@web/spaces/canvas/generate/proposal-fills';
 import { NO_MENTION_TOKENS, poolParams } from '@web/spaces/canvas/generate/reference-urls';
 import { shotsOn, storyboardRun, totalOf, type StoryboardRun } from '@web/spaces/canvas/generate/storyboard-run';
 import { buildGenerateTaskPayload } from '@web/spaces/canvas/generate/task-payload';
@@ -340,6 +340,25 @@ export function taskRequestForNode(input: NodeTaskRequestInput): TaskCreateInput
 }
 
 /**
+ * A slot's value with every copy of a step's old result swapped for that step's marker.
+ * @param held - The slot's value: an address, `{url}`, or a list of them.
+ * @param markerOfOld - Each step's old result, with its marker.
+ * @returns The value, the same object when nothing in it was swapped.
+ */
+function swapOld(held: unknown, markerOfOld: ReadonlyMap<string, string>): unknown {
+  if (typeof held === 'string') return markerOfOld.get(held) ?? held;
+  if (Array.isArray(held)) {
+    const next = held.map((one) => swapOld(one, markerOfOld));
+    return next.some((one, i) => one !== held[i]) ? next : held;
+  }
+  if (typeof held === 'object' && held !== null && typeof (held as { url?: unknown }).url === 'string') {
+    const marker = markerOfOld.get((held as { url: string }).url);
+    return marker === undefined ? held : { url: marker };
+  }
+  return held;
+}
+
+/**
  * A node's stored address, when it holds one.
  * @param node - The node.
  * @returns Its content, or undefined.
@@ -383,12 +402,28 @@ function withMarkers(
   const steps = proposal.nodes.flatMap((_, i) => stepAt(i) ?? []);
   // Every step waits for what it makes, a node already on the canvas run
   // again included: its old result is not what its downstream is to take (inner#2039).
+  const markerOfOld = new Map<string, string>();
   for (const id of steps) {
     const node = byId.get(id);
     if (!node) continue;
     const marker = `${MARKER_PREFIX}${id}`;
     markers.set(marker, id);
+    const old = addressOf(node);
+    if (old !== undefined) markerOfOld.set(old, marker);
     byId.set(id, { ...node, data: { ...node.data, content: marker } } as NodeRef);
+  }
+  // A slot of a node already on the canvas holds a copy of what was picked into it; a copy of a step's old result
+  // takes that step's new one, as the marker in its content does.
+  for (const id of steps) {
+    const node = byId.get(id);
+    if (!node || markerOfOld.size === 0) continue;
+    const data = node.data as Record<string, unknown>;
+    const swapped = Object.fromEntries(slotsFor(node.type, asContentView(node.data)?.mode ?? '').flatMap((spec) => {
+      const held = data[spec.field];
+      const next = swapOld(held, markerOfOld);
+      return next === held ? [] : [[spec.field, next]];
+    }));
+    if (Object.keys(swapped).length > 0) byId.set(id, { ...node, data: { ...data, ...swapped } } as NodeRef);
   }
   for (const edge of proposal.edges) {
     const from = stepAt(edge.fromIndex);

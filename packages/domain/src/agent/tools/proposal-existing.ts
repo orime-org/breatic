@@ -408,6 +408,24 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     }
   }
 
+  // A generation on the canvas with no result has nothing for what draws on it until it runs.
+  const takenFrom = new Set([
+    ...sent.edges.map((edge) => edge.fromIndex),
+    ...sent.nodes.flatMap((node) => [...refsIn(node as ProposalNode), ...Object.values(node.fills ?? {}).flat()]),
+  ]);
+  for (const index of takenFrom) {
+    const read = readAt.get(index);
+    if (read?.generation !== undefined && read.content === undefined && !runs.has(index) && !removed.has(index)) {
+      return { reason: `${named(read)} is a generation that holds no result yet and does not run here, so what draws on it has nothing to take; mark it rerun to generate it first.` };
+    }
+  }
+  // A result goes into a slot when the node holding the slot runs; one already on the canvas that does not run keeps its slot as it is.
+  for (const edge of sent.edges) {
+    const read = readAt.get(edge.toIndex);
+    if (read === undefined || runs.has(edge.toIndex) || edge.into === undefined || edge.into === "pool" || edge.into === PANEL_EDITOR_PARAM) continue;
+    return { reason: `An edge puts node ${String(edge.fromIndex)} into the "${edge.into}" slot of ${named(read)}, which does not run here; a slot takes what feeds it when its node runs, so mark ${named(read)} rerun.` };
+  }
+
   for (const edge of sent.removeEdges ?? []) {
     const from = readAt.get(edge.fromIndex);
     const to = readAt.get(edge.toIndex);
