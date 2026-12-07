@@ -3,9 +3,12 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import * as Y from 'yjs';
 import { FROM_NODE_KEY, fromNodeIdsOf, type CanvasProposal, type ModelCatalog, type ModelEntry } from '@breatic/shared';
 
+import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { runStepsFor, taskRequestForNode } from '@web/spaces/canvas/generate/node-task-request';
 import { useNodeCreation, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -182,5 +185,120 @@ describe('runStepsFor', () => {
     for (const id of [portrait, voice]) {
       expect(fromNodeIdsOf(steps.find((one) => one.node_id === id)!.request.params)).toEqual([]);
     }
+  });
+});
+
+describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', () => {
+  /** A proposal node, with the fields this change adds to it. */
+  type Node = CanvasProposal['nodes'][number];
+
+  beforeEach(() => {
+    _resetForTests();
+    getDoc(docName.canvasSpace('p', 's'));
+    useCurrentUserStore.getState().setUser({ id: 'u-9', name: 'Ada', email: 'ada@example.com', personalStudio: null, membershipTier: 'base' });
+  });
+
+  /**
+   * A picture node on the canvas, on a model in a mode, prompting in words and chips.
+   * @param name - Its name.
+   * @param mode - Its mode.
+   * @param model - Its model.
+   * @param parts - Its prompt: words, or a chip of another node.
+   * @param content - The result it holds.
+   * @returns Its id.
+   */
+  function seedPicture(name: string, mode: string, model: string, parts: Array<string | { id: string; label: string }>, content?: string): string {
+    const node = createEmptyNode('image', { x: 0, y: 0 }, 'u-9');
+    canvasSpace.addNode('p', 's', { ...node, data: { ...node.data, name, ...(content === undefined ? {} : { content }) } });
+    canvasSpace.setNodeMode('p', 's', node.id, mode, model, { [model]: {} });
+    canvasSpace.setNodeModel('p', 's', node.id, mode, model, { [model]: {} });
+    const fragment = canvasSpace.getPromptFragment('p', 's', node.id, mode)!;
+    const block = new Y.XmlElement('paragraph');
+    block.insert(0, parts.map((part) => {
+      if (typeof part === 'string') return new Y.XmlText(part);
+      const chip = new Y.XmlElement('referenceMention');
+      chip.setAttribute('sourceNodeId', part.id);
+      chip.setAttribute('label', part.label);
+      chip.setAttribute('kind', 'image');
+      return chip;
+    }));
+    fragment.doc!.transact(() => {
+      fragment.delete(0, fragment.length);
+      fragment.insert(0, [block]);
+    });
+    return node.id;
+  }
+
+  it('makes a step only of a node that runs: new, changed in its generation, or rerun; never one only renamed', () => {
+    const renamed = seedPicture('Fox', 't2i', 'paint', ['a red fox']);
+    const changed = seedPicture('Owl', 't2i', 'paint', ['an owl']);
+    const rerun = seedPicture('Bear', 't2i', 'paint', ['a bear']);
+    const proposal = {
+      nodes: [
+        { existing: renamed, role: 'generate', type: 'image', name: 'Red fox', before: { name: 'Fox' } },
+        { existing: changed, role: 'generate', type: 'image', name: 'Owl', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a snowy owl' }], before: { generation: { mode: 't2i', model: 'paint', prompt: 'an owl' } } },
+        { existing: rerun, role: 'generate', type: 'image', name: 'Bear', rerun: true, before: { generation: { mode: 't2i', model: 'paint', params: { aspect_ratio: '1:1' }, prompt: 'a bear' } } },
+        { role: 'generate', type: 'image', name: 'Deer', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a deer' }] },
+      ] as Node[],
+      edges: [],
+      rationale: '',
+      spaceId: 's',
+      spaceName: 'Animals',
+    } as CanvasProposal;
+    const deer = seedPicture('Deer', 't2i', 'paint', ['a deer']);
+
+    const steps = runStepsFor({ projectId: 'p', spaceId: 's', proposal, nodeIds: [renamed, changed, rerun, deer], catalog: CATALOG });
+
+    expect(steps.map((one) => [one.step, one.node_id])).toEqual([[1, changed], [2, rerun], [3, deer]]);
+  });
+
+  it('gives a step downstream of a rerun node that already holds a result a placeholder, not the old address', () => {
+    const fox = seedPicture('Fox', 't2i', 'paint', ['a red fox'], 'https://cdn/old-fox.png');
+    const night = seedPicture('Night', 'i2i', 'edit', ['make it night ', { id: fox, label: 'Fox' }]);
+    canvasSpace.addEdge('p', 's', { id: `${fox}->${night}`, source: fox, target: night });
+    const proposal = {
+      nodes: [
+        { existing: fox, role: 'generate', type: 'image', name: 'Fox', rerun: true, before: { generation: { mode: 't2i', model: 'paint', prompt: 'a red fox' } } },
+        { existing: night, role: 'generate', type: 'image', name: 'Night', rerun: true, before: { generation: { mode: 'i2i', model: 'edit', prompt: 'make it night @Fox' } } },
+      ] as Node[],
+      edges: [],
+      rationale: '',
+      spaceId: 's',
+      spaceName: 'Animals',
+    } as CanvasProposal;
+
+    const steps = runStepsFor({ projectId: 'p', spaceId: 's', proposal, nodeIds: [fox, night], catalog: CATALOG });
+
+    const step = steps.find((one) => one.node_id === night);
+    expect(step?.request.params.images).toEqual([{ [FROM_NODE_KEY]: fox }]);
+    expect(fromNodeIdsOf(step!.request.params)).toEqual([fox]);
+    expect(JSON.stringify(steps)).not.toContain('https://cdn/old-fox.png');
+  });
+
+  it('sends the same request for a node filled from material whether or not the material is wired to it (design 5.7)', () => {
+    const { nodeIds } = placeAndRun({
+      nodes: [
+        {
+          role: 'source',
+          type: 'image',
+          name: 'Portrait',
+          material: 'https://cdn/face.png',
+          materialMedia: { coverUrl: null, width: 10, height: 10, duration: null, mimeType: 'image/png', size: 1 },
+        },
+        { role: 'generate', type: 'video', name: 'Talking head', mode: 'talking_head', model: 'talk', takesPrompt: false, fills: { image: [0] } },
+      ],
+      edges: [],
+      rationale: '',
+    });
+    const [portrait, head] = nodeIds;
+    const edge = canvasSpace.readCanvasGraph('p', 's').edges.find((one) => one.source === portrait && one.target === head);
+    expect(edge).toBeDefined();
+    const wired = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: head!, catalog: CATALOG });
+
+    canvasSpace.removeElements('p', 's', [], [edge!.id]);
+    const unwired = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: head!, catalog: CATALOG });
+
+    expect(wired).toEqual(unwired);
+    expect(wired.params.image).toBe('https://cdn/face.png');
   });
 });

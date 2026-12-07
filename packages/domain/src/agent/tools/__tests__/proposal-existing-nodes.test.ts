@@ -1,0 +1,501 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A canvas proposal on nodes already on the canvas (inner#2039 design 5.3).
+ *
+ * The tool is handed each canvas this conversation read (`readCanvases`), and
+ * checks every node a proposal names by id (`existing`) against that record:
+ * what was never read is turned away to be read first, what was read but does
+ * not hold is refused with the rule and the facts read, and what holds is
+ * answered with what the node held when it was read (`before`), the canvas it
+ * goes to, and a price for each node that runs when the user presses Run
+ * (`runsOnRun`). Every case goes through the tool's own `execute`, the way
+ * the SDK calls it, after the input schema the SDK holds it to.
+ */
+import fc from "fast-check";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { loadLocales } from "@breatic/core";
+import { setLocale, toolFailureOf, type ProposalAnswer, type ReadCanvas } from "@breatic/shared";
+
+import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
+import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
+import type { MaterialFacts } from "../propose-canvas-action.js";
+import { inputSchema } from "../proposal-input.js";
+
+const PHOTO = "https://resource.example/image/2026-12-07/1_photo.png";
+const HERO = "https://resource.example/image/2026-12-07/1_hero.png";
+const POSTER = "https://resource.example/image/2026-12-07/1_poster.png";
+const LOCKED = "https://resource.example/image/2026-12-07/1_locked.png";
+const SLIM = "https://resource.example/image/2026-12-07/1_slim.png";
+const LONG = "https://resource.example/image/2026-12-07/1_long.png";
+const STALE = "https://resource.example/image/2026-12-07/1_stale.png";
+
+/** The registration of every picture on the canvas, should the check ask the ledger about one. */
+const FACTS: ReadonlyMap<string, MaterialFacts> = new Map(
+  [PHOTO, HERO, POSTER, LOCKED, SLIM, LONG, STALE].map((url) => [
+    url,
+    { kind: "image", media: { coverUrl: null, width: 1024, height: 1024, duration: null, mimeType: "image/png", size: 1000 } } satisfies MaterialFacts,
+  ]),
+);
+const { materialFacts } = vi.hoisted(() => ({ materialFacts: vi.fn() }));
+vi.mock("@domain/asset/material-facts.js", () => ({ materialFacts }));
+
+const { makeProposeCanvasAction } = await import("../propose-canvas-action.js");
+
+beforeEach(() => {
+  loadLocales();
+  setLocale("en");
+  useFullCatalog();
+  materialFacts.mockImplementation(async (_studioId: string, urls: readonly string[]) => new Map(urls.flatMap((url) => {
+    const facts = FACTS.get(url);
+    return facts === undefined ? [] : [[url, facts] as const];
+  })));
+});
+
+afterAll(() => {
+  restoreProcessEnv();
+});
+
+/** The hero's generation settings as the canvas held them when read. */
+const HERO_GEN = { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k", aspect_ratio: "1:1" }, prompt: "A hero on a cliff.", outputCount: 1 };
+/** The poster's. */
+const POSTER_GEN = { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" }, prompt: "A poster of the hero.", outputCount: 1 };
+
+/** Canvas c1 as this conversation read it. */
+const CANVAS: ReadCanvas = {
+  spaceId: "c1",
+  spaceName: "Cast",
+  nodes: [
+    { id: "n-photo", type: "image", name: "Photo", locked: false, content: PHOTO, partial: false, cut: [] },
+    { id: "n-hero", type: "image", name: "Hero", locked: false, content: HERO, generation: HERO_GEN, partial: false, cut: [] },
+    { id: "n-poster", type: "image", name: "Poster", locked: false, content: POSTER, generation: POSTER_GEN, partial: false, cut: [] },
+    { id: "n-note", type: "text", name: "Note", locked: false, text: "Opening line.", partial: false, cut: [] },
+    { id: "n-locked", type: "image", name: "Locked", locked: true, content: LOCKED, generation: HERO_GEN, partial: false, cut: [] },
+    // Sent to the model as its id, type and name only; its fields are still recorded whole.
+    { id: "n-slim", type: "image", name: "Slim", locked: false, content: SLIM, generation: HERO_GEN, partial: true, cut: [] },
+    // Its prompt reached the model cut short.
+    { id: "n-long", type: "image", name: "Long", locked: false, content: LONG, generation: { ...HERO_GEN, prompt: "A very long prompt about a hero." }, partial: false, cut: ["prompt"] },
+    // Configured with a value its model no longer offers.
+    { id: "n-stale", type: "image", name: "Stale", locked: false, content: STALE, generation: { ...HERO_GEN, params: { resolution: "9k" } }, partial: false, cut: [] },
+  ],
+  edges: [{ source: "n-hero", target: "n-poster" }],
+};
+
+/**
+ * One node of the read canvas.
+ * @param id - Its id.
+ * @returns The node.
+ * @throws {Error} When the canvas has no such node.
+ */
+function readNode(id: string): ReadCanvas["nodes"][number] {
+  const found = CANVAS.nodes.find((node) => node.id === id);
+  if (found === undefined) throw new Error(`no node ${id} in the fixture`);
+  return found;
+}
+
+/**
+ * A proposal node standing for an existing node: its role and type as read,
+ * no name, and only the fields given.
+ * @param id - The node's id on the canvas.
+ * @param fields - What the proposal changes or marks.
+ * @returns The proposal node, as the model would send it.
+ */
+function at(id: string, fields: Record<string, unknown> = {}): Record<string, unknown> {
+  const read = readNode(id);
+  const role = read.type === "text" ? "written" : read.generation === undefined ? "source" : "generate";
+  return { role, type: read.type, existing: id, ...fields };
+}
+
+/** A new generation, so a proposal that otherwise only removes or rewrites words still generates something. */
+const CAT = { role: "generate", type: "image", name: "Cat", mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" }, prompt: [{ text: "A cat." }] };
+
+/**
+ * A new picture edit.
+ * @param fields - Its fills, prompt or anything else to add.
+ * @returns The node.
+ */
+function edit(fields: Record<string, unknown>): Record<string, unknown> {
+  return { role: "generate", type: "image", name: "Edit", mode: "i2i", model: "nano-banana-pro-edit-ultra", prompt: [{ text: "Edit it." }], ...fields };
+}
+
+/** A new edit drawing the node at index 0 from its pool, by an edge and a ref. */
+const RESTYLE_FIRST = edit({ prompt: [{ text: "Restyle " }, { ref: 0 }] });
+
+/**
+ * A proposal on canvas c1.
+ * @param nodes - Its nodes.
+ * @param extra - Edges, removeEdges, or a different space_id.
+ * @returns What the model would send.
+ */
+function onCanvas(nodes: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { space_id: "c1", nodes, edges: [], rationale: "r", groupName: "g", ...extra };
+}
+
+/**
+ * The tool's answer, as the SDK would reach it: the input held to the schema, then `execute` with the turn's context.
+ * @param sent - What the model sent.
+ * @param readCanvases - The canvases this conversation read.
+ * @returns The answer.
+ */
+async function propose(sent: Record<string, unknown>, readCanvases: ReadCanvas[] = [CANVAS]): Promise<ProposalAnswer> {
+  const execute = makeProposeCanvasAction().execute;
+  if (!execute) throw new Error("no execute");
+  const run = execute as unknown as (input: unknown, options: unknown) => Promise<ProposalAnswer>;
+  return Promise.resolve().then(() => run(inputSchema.parse(sent), { toolCallId: "t", messages: [], context: { studioId: "s1", readCanvases } }));
+}
+
+/**
+ * A placed answer.
+ * @param pending - The call.
+ * @returns The answer.
+ * @throws {Error} When the proposal is refused, with its reason.
+ */
+async function placed(pending: Promise<ProposalAnswer>): Promise<Extract<ProposalAnswer, { placed: true }>> {
+  const answer = await pending;
+  if (!answer.placed) throw new Error(`refused: ${answer.reason}`);
+  return answer;
+}
+
+/**
+ * Why an answer was refused.
+ * @param pending - The call.
+ * @returns The reason.
+ * @throws {Error} When the proposal is placed.
+ */
+async function refusal(pending: Promise<ProposalAnswer>): Promise<string> {
+  const answer = await pending;
+  if (answer.placed) throw new Error("expected a refusal, got a placed proposal");
+  return answer.reason;
+}
+
+/**
+ * What a failed call carries.
+ * @param pending - The call.
+ * @returns Its failure.
+ * @throws {Error} When the call succeeded.
+ */
+async function failureOf(pending: Promise<unknown>): Promise<ReturnType<typeof toolFailureOf>> {
+  const err = await pending.then(
+    () => {
+      throw new Error("expected the call to fail");
+    },
+    (e: unknown) => e,
+  );
+  return toolFailureOf(err);
+}
+
+/**
+ * The before an answer's node carries.
+ * @param answer - The placed answer.
+ * @param index - The node's index.
+ * @returns Its before.
+ */
+function beforeOf(answer: Extract<ProposalAnswer, { placed: true }>, index: number): unknown {
+  return (answer.nodes[index] as Record<string, unknown> | undefined)?.before;
+}
+
+const NEW_PROMPT = [{ text: "A hero at dawn." }];
+
+describe("the canvas a proposal on existing nodes names (design 5.3 row 1)", () => {
+  it("is turned away when this conversation has not read it, saying to read it first", async () => {
+    const failure = await failureOf(propose(onCanvas([at("n-hero", { prompt: NEW_PROMPT })], { space_id: "c9" })));
+    expect(failure).toMatchObject({ kind: "turned_away" });
+    expect(failure?.forModel).toContain("c9");
+    expect(failure?.forModel).toMatch(/read/i);
+  });
+
+  it("is turned away when the conversation has read no canvas at all", async () => {
+    const failure = await failureOf(propose(onCanvas([at("n-hero", { prompt: NEW_PROMPT })]), []));
+    expect(failure).toMatchObject({ kind: "turned_away" });
+    expect(failure?.forModel).toContain("c1");
+  });
+
+  it("is named in the answer by its id and name, and each node keeps the id it stands for", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { prompt: NEW_PROMPT })])));
+    expect((answer as Record<string, unknown>).spaceId).toBe("c1");
+    expect((answer as Record<string, unknown>).spaceName).toBe("Cast");
+    expect((answer.nodes[0] as Record<string, unknown> | undefined)?.existing).toBe("n-hero");
+  });
+});
+
+describe("a node the read of its canvas did not show (design 5.3 row 2)", () => {
+  it("is turned away, naming the node and saying to read it by node_ids", async () => {
+    const failure = await failureOf(propose(onCanvas([{ role: "generate", type: "image", existing: "n-gone", prompt: NEW_PROMPT }])));
+    expect(failure).toMatchObject({ kind: "turned_away" });
+    expect(failure?.forModel).toContain("n-gone");
+    expect(failure?.forModel).toContain("node_ids");
+  });
+});
+
+describe("a node read as its name alone (design 5.3 row 3)", () => {
+  it.each([
+    ["changed", [at("n-slim", { prompt: NEW_PROMPT })]],
+    ["run again", [at("n-slim", { rerun: true })]],
+    ["removed", [at("n-slim", { remove: true }), CAT]],
+  ])("is turned away when %s, to be read whole first", async (_what, nodes) => {
+    const failure = await failureOf(propose(onCanvas(nodes)));
+    expect(failure).toMatchObject({ kind: "turned_away" });
+    expect(failure?.forModel).toContain("n-slim");
+  });
+
+  it("is taken when only referenced", async () => {
+    const answer = await placed(propose(onCanvas([at("n-slim"), RESTYLE_FIRST], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] })));
+    expect((answer.nodes[0] as Record<string, unknown> | undefined)?.existing).toBe("n-slim");
+  });
+});
+
+describe("a field whose words reached the model cut short (design 5.3 row 4)", () => {
+  it("is turned away when the proposal replaces it, naming the node and the field", async () => {
+    const failure = await failureOf(propose(onCanvas([at("n-long", { prompt: NEW_PROMPT })])));
+    expect(failure).toMatchObject({ kind: "turned_away" });
+    expect(failure?.forModel).toContain("n-long");
+    expect(failure?.forModel).toContain("prompt");
+  });
+
+  it("does not stop a change to another field of the same node", async () => {
+    const answer = await placed(propose(onCanvas([at("n-long", { params: { resolution: "2k" } })])));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" } } });
+  });
+});
+
+describe("a proposal that does not hold against what was read (design 5.3 row 5)", () => {
+  it("is refused when a node's type is not the type read, saying the type read", async () => {
+    const reason = await refusal(propose(onCanvas([{ ...at("n-hero", { prompt: NEW_PROMPT }), type: "video" }])));
+    expect(reason).toContain("image");
+    expect(reason).toMatch(/n-hero|"Hero"/);
+  });
+
+  it("is refused when one id stands for two nodes", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-hero", { prompt: NEW_PROMPT }), at("n-hero", { name: "Hero again" })])));
+    expect(reason).toContain("n-hero");
+  });
+
+  it("is refused when a removed node carries a change too", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-poster", { remove: true, prompt: NEW_PROMPT }), CAT])));
+    expect(reason).toMatch(/remov/i);
+    expect(reason).toMatch(/n-poster|"Poster"/);
+  });
+
+  it("is refused when an edge of the proposal uses a removed node", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-photo", { remove: true }), RESTYLE_FIRST], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] })));
+    expect(reason).toMatch(/remov/i);
+    expect(reason).toMatch(/n-photo|"Photo"/);
+  });
+
+  it("is refused when a ref of the proposal uses a removed node", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-photo", { remove: true }), { ...CAT, prompt: [{ text: "A cat like " }, { ref: 0 }] }])));
+    expect(reason).toMatch(/remov/i);
+    expect(reason).toMatch(/n-photo|"Photo"/);
+  });
+
+  it("is refused when fills of the proposal use a removed node", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-photo", { remove: true }), edit({ fills: { style_images: [0] } })])));
+    expect(reason).toMatch(/remov/i);
+    expect(reason).toMatch(/n-photo|"Photo"/);
+  });
+
+  it("is refused when an edge it removes is not among the edges read", async () => {
+    // The read has Hero -> Poster; this asks for Poster -> Hero.
+    const reason = await refusal(propose(onCanvas([at("n-poster"), at("n-hero", { prompt: NEW_PROMPT })], { removeEdges: [{ fromIndex: 0, toIndex: 1 }] })));
+    expect(reason).toMatch(/n-poster|"Poster"/);
+    expect(reason).toMatch(/n-hero|"Hero"/);
+  });
+
+  it("is refused when an edge it removes ends at a new node", async () => {
+    const reason = await refusal(propose(onCanvas([CAT, at("n-hero", { prompt: NEW_PROMPT })], { removeEdges: [{ fromIndex: 0, toIndex: 1 }] })));
+    expect(reason).toMatch(/"Cat"|node 0/);
+  });
+
+  it("takes the removal of an edge the read shows, and answers with it", async () => {
+    const answer = await placed(propose(onCanvas([at("n-poster"), at("n-hero", { prompt: NEW_PROMPT })], { removeEdges: [{ fromIndex: 1, toIndex: 0 }] })));
+    expect((answer as Record<string, unknown>).removeEdges).toEqual([{ fromIndex: 1, toIndex: 0 }]);
+  });
+});
+
+describe("a node that runs on Run, taken into a slot (design 5.3 row 6)", () => {
+  it.each([
+    ["marked rerun", { rerun: true }],
+    ["with a changed prompt", { prompt: NEW_PROMPT }],
+  ])("is refused in fills when %s, saying it goes in by an edge with into", async (_what, fields) => {
+    const reason = await refusal(propose(onCanvas([at("n-hero", fields), edit({ fills: { style_images: [0] } })])));
+    expect(reason).toContain("fills");
+    expect(reason).toContain("into");
+    expect(reason).toMatch(/n-hero|"Hero"/);
+  });
+
+  it("is a new generation refused in fills as before", async () => {
+    const reason = await refusal(propose(onCanvas([CAT, edit({ fills: { style_images: [0] } })])));
+    expect(reason).toContain("fills");
+  });
+
+  it("is not an existing node only referenced: its result fills the slot (design 5.7)", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero"), edit({ fills: { style_images: [0] } })])));
+    expect(answer.nodes[1]?.fills).toEqual({ style_images: [0] });
+  });
+});
+
+describe("a node read as locked (design 5.3 row 7)", () => {
+  it.each([
+    ["changed", [at("n-locked", { prompt: NEW_PROMPT })]],
+    ["run again", [at("n-locked", { rerun: true })]],
+    ["removed", [at("n-locked", { remove: true }), CAT]],
+  ])("is refused when %s, saying it is locked", async (_what, nodes) => {
+    const reason = await refusal(propose(onCanvas(nodes)));
+    expect(reason).toMatch(/lock/i);
+    expect(reason).toMatch(/n-locked|"Locked"/);
+  });
+
+  it("is taken when only referenced: an edge from it is not held by the lock", async () => {
+    const answer = await placed(propose(onCanvas([at("n-locked"), RESTYLE_FIRST], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] })));
+    expect((answer.nodes[0] as Record<string, unknown> | undefined)?.existing).toBe("n-locked");
+  });
+});
+
+describe("the generation settings an existing node ends with (design 5.3 row 8)", () => {
+  it("are judged whole: a value read that the model no longer offers is refused with the new prompt", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-stale", { prompt: NEW_PROMPT })])));
+    expect(reason).toContain("\"9k\"");
+  });
+
+  it("refuse a param changed to a value the control does not offer", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-hero", { params: { resolution: "9k" } })])));
+    expect(reason).toContain("\"9k\"");
+  });
+
+  it("take a param changed to a value the control offers", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { params: { resolution: "2k" } })])));
+    expect((answer.nodes[0] as Record<string, unknown> | undefined)?.existing).toBe("n-hero");
+  });
+});
+
+describe("what an existing node held when read, in the answer (design 5.2 before)", () => {
+  it("is the old prompt, with the mode and model, when the prompt changes", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { prompt: NEW_PROMPT })])));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", prompt: "A hero on a cliff." } });
+  });
+
+  it("is the old name alone when only the name changes", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { name: "Hero at dawn" })])));
+    expect(beforeOf(answer, 0)).toEqual({ name: "Hero" });
+  });
+
+  it("is the old value of each param the proposal sets, with the mode and model", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { params: { resolution: "2k" } })])));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" } } });
+  });
+
+  it("is the old count, with the mode and model, when the count changes", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { outputCount: 2 })])));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", outputCount: 1 } });
+  });
+
+  it("is the old mode and model when the model changes", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { model: "gpt-image-2.6-sunburst-text-to-image" })])));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2" } });
+  });
+
+  it("is the whole generation read for a node run again", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { rerun: true })])));
+    expect(beforeOf(answer, 0)).toEqual({ generation: HERO_GEN });
+  });
+
+  it("is every field read for a generation removed", async () => {
+    const answer = await placed(propose(onCanvas([at("n-poster", { remove: true }), CAT])));
+    expect(beforeOf(answer, 0)).toEqual({ name: "Poster", content: POSTER, generation: POSTER_GEN });
+  });
+
+  it("is every field read for a text node removed", async () => {
+    const answer = await placed(propose(onCanvas([at("n-note", { remove: true }), CAT])));
+    expect(beforeOf(answer, 0)).toEqual({ name: "Note", text: "Opening line." });
+  });
+
+  it("is the old body when a text node's words are rewritten", async () => {
+    const answer = await placed(propose(onCanvas([at("n-note", { prompt: [{ text: "A new opening." }] }), CAT])));
+    expect(beforeOf(answer, 0)).toEqual({ text: "Opening line." });
+  });
+
+  it("is nothing for a node only referenced", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero"), edit({ fills: { style_images: [0] } })])));
+    expect(beforeOf(answer, 0)).toBeUndefined();
+  });
+
+  it("lists exactly the fields changed, and the mode and model whenever a generation setting changes", async () => {
+    const changes = { name: "Hero at dawn", prompt: NEW_PROMPT, outputCount: 2, params: { resolution: "2k" } };
+    const old = { prompt: HERO_GEN.prompt, outputCount: HERO_GEN.outputCount, params: { resolution: "0.5k" } };
+    await fc.assert(
+      fc.asyncProperty(fc.record({ name: fc.boolean(), prompt: fc.boolean(), outputCount: fc.boolean(), params: fc.boolean() }), async (picked) => {
+        const keys = (Object.keys(picked) as Array<keyof typeof picked>).filter((key) => picked[key]);
+        const answer = await placed(propose(onCanvas([at("n-hero", Object.fromEntries(keys.map((key) => [key, changes[key]]))), CAT])));
+        const settings = keys.filter((key): key is keyof typeof old => key !== "name");
+        const expected =
+          keys.length === 0
+            ? undefined
+            : {
+                ...(picked.name ? { name: "Hero" } : {}),
+                ...(settings.length === 0
+                  ? {}
+                  : { generation: { mode: "t2i", model: "nano-banana-2", ...Object.fromEntries(settings.map((key) => [key, old[key]])) } }),
+              };
+        expect(beforeOf(answer, 0)).toEqual(expected);
+      }),
+      { numRuns: 40 },
+    );
+  });
+});
+
+describe("the prices of a proposal on existing nodes (design 5.3, prices)", () => {
+  it("prices a node run again at the settings read", async () => {
+    const read = await estimateModelCredits("nano-banana-2", { params: HERO_GEN.params, prompt: HERO_GEN.prompt, outputCount: HERO_GEN.outputCount });
+    // Guards the case: priced at the model's defaults, the figure would differ.
+    const atDefaults = await estimateModelCredits("nano-banana-2", { params: {}, prompt: HERO_GEN.prompt });
+    expect(read).not.toEqual(atDefaults);
+
+    const answer = await placed(propose(onCanvas([at("n-hero", { rerun: true })])));
+    expect(answer.prices).toEqual([{ index: 0, estimate: read }]);
+  });
+
+  it("prices a changed node at what it ends with, and leaves out nodes renamed or only referenced", async () => {
+    const merged = await estimateModelCredits("nano-banana-2", { params: { resolution: "2k" }, prompt: POSTER_GEN.prompt, outputCount: POSTER_GEN.outputCount });
+    const answer = await placed(propose(onCanvas([at("n-hero", { name: "Hero at dawn" }), at("n-poster", { params: { resolution: "2k" } }), at("n-photo"), edit({ fills: { style_images: [2] } })])));
+    // The new edit is priced as any new generation is; only which nodes are priced is asked of it here.
+    expect(answer.prices?.map((price) => price.index)).toEqual([1, 3]);
+    expect(answer.prices?.[0]).toEqual({ index: 1, estimate: merged });
+  });
+});
+
+describe("a proposal whose only effects are on existing nodes (design 5.4, demo card 4)", () => {
+  it("is placed when it only removes a node and an edge, with nothing to price", async () => {
+    const answer = await placed(propose(onCanvas([at("n-note", { remove: true }), at("n-hero"), at("n-poster")], { removeEdges: [{ fromIndex: 1, toIndex: 2 }] })));
+    expect(answer.prices).toEqual([]);
+    expect((answer as Record<string, unknown>).removeEdges).toEqual([{ fromIndex: 1, toIndex: 2 }]);
+  });
+
+  it("is placed when it only renames a node, with nothing to price", async () => {
+    const answer = await placed(propose(onCanvas([at("n-hero", { name: "Hero at dawn" })])));
+    expect(answer.prices).toEqual([]);
+  });
+
+  it("is placed when it only rewrites a text node's body, with nothing to price", async () => {
+    const answer = await placed(propose(onCanvas([at("n-note", { prompt: [{ text: "A new opening." }] })])));
+    expect(answer.prices).toEqual([]);
+  });
+
+  it("is still refused when it names no existing node and nothing generates", async () => {
+    const words = { nodes: [{ role: "written", type: "text", name: "Note", prompt: [{ text: "Words." }] }], edges: [], rationale: "r" };
+    expect(await refusal(propose(words))).toMatch(/Nothing here generates/);
+  });
+});
+
+describe("space_id and existing nodes go together (design 5.2)", () => {
+  it("refuses a node with existing when the proposal names no canvas, naming space_id", async () => {
+    const reason = await refusal(propose({ nodes: [at("n-hero", { prompt: NEW_PROMPT })], edges: [], rationale: "r" }));
+    expect(reason).toContain("space_id");
+  });
+
+  it("refuses a space_id when no node of the proposal is on that canvas, naming space_id", async () => {
+    const reason = await refusal(propose(onCanvas([CAT])));
+    expect(reason).toContain("space_id");
+  });
+});

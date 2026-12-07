@@ -29,6 +29,7 @@ import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
+import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 
 const listModels = vi.fn();
 const createRun = vi.fn();
@@ -847,5 +848,246 @@ describe('a proposal made from a template (inner#1345)', () => {
     const chips = screen.getAllByTestId('proposal-chip');
     expect(chips.map((c) => c.textContent)).toEqual(['Style', 'On white']);
     expect(chips[0]?.className).not.toContain('border-dashed');
+  });
+});
+
+describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)', () => {
+  /** A proposal node, with the fields this change adds to it. */
+  type Node = CanvasProposal['nodes'][number];
+
+  /** `Hero`, made a night scene in wide: renamed, its ratio and prompt changed. */
+  const EDIT = {
+    nodes: [
+      {
+        existing: 'n-hero',
+        role: 'generate',
+        type: 'image',
+        name: 'Hero night',
+        mode: 'i2i',
+        model: 'some-model',
+        takesPrompt: true,
+        params: { aspect_ratio: '16:9' },
+        prompt: [{ text: 'a seaside town at night' }],
+        before: {
+          name: 'Hero',
+          generation: { mode: 'i2i', model: 'some-model', params: { aspect_ratio: '1:1', quality: 'high' }, prompt: 'a seaside town at morning' },
+        },
+      },
+    ] as Node[],
+    edges: [],
+    rationale: 'Make the hero shot a night scene',
+    spaceId: 'c1',
+    spaceName: 'Storyboard',
+  } as CanvasProposal;
+
+  /** A text node's words rewritten. */
+  const REWORD = {
+    nodes: [
+      { existing: 'n-script', role: 'written', type: 'text', name: 'Script', prompt: [{ text: 'Welcome to the party' }], before: { text: 'Welcome to the launch' } },
+    ] as Node[],
+    edges: [],
+    rationale: 'Make the line warmer',
+    spaceId: 'c1',
+    spaceName: 'Storyboard',
+  } as CanvasProposal;
+
+  /** An upstream node changed and the clip under it run again. */
+  const UPSTREAM = {
+    nodes: [
+      {
+        existing: 'n-person',
+        role: 'generate',
+        type: 'image',
+        name: 'Person',
+        mode: 'i2i',
+        model: 'some-model',
+        takesPrompt: true,
+        prompt: [{ text: 'a host with short hair' }],
+        before: { generation: { mode: 'i2i', model: 'some-model', prompt: 'a host with long hair' } },
+      },
+      { existing: 'n-clip', role: 'generate', type: 'video', name: 'Talking video', rerun: true, before: { generation: { mode: 'i2v', model: 'clip-model', params: {}, prompt: 'talks' } } },
+    ] as Node[],
+    edges: [{ fromIndex: 0, toIndex: 1 }],
+    rationale: 'Short hair, and the clip again',
+    spaceId: 'c1',
+    spaceName: 'Storyboard',
+  } as CanvasProposal;
+
+  /** A side branch taken out: two nodes and the edge into it. */
+  const PRUNE = {
+    nodes: [
+      { existing: 'n-sketch', role: 'source', type: 'image', name: 'Sketch' },
+      { existing: 'n-alt', role: 'generate', type: 'image', name: 'Alt layout', remove: true, before: { name: 'Alt layout' } },
+      { existing: 'n-alt2', role: 'generate', type: 'image', name: 'Alt colour', remove: true, before: { name: 'Alt colour' } },
+    ] as Node[],
+    edges: [],
+    removeEdges: [{ fromIndex: 0, toIndex: 1 }],
+    rationale: 'Take out the alternative branch',
+    spaceId: 'c1',
+    spaceName: 'Storyboard',
+  } as CanvasProposal;
+
+  /** A new picture made from a photo already on the canvas. */
+  const FROM_PHOTO = {
+    nodes: [
+      { existing: 'n-photo', role: 'source', type: 'image', name: 'Portrait' },
+      { role: 'generate', type: 'image', name: 'Watercolour', mode: 'i2i', model: 'some-model', takesPrompt: true, params: {}, prompt: [{ text: 'watercolour of ' }, { ref: 0 }] },
+    ] as Node[],
+    edges: [{ fromIndex: 0, toIndex: 1 }],
+    rationale: 'A watercolour of the portrait',
+    spaceId: 'c1',
+    spaceName: 'Storyboard',
+  } as CanvasProposal;
+
+  /**
+   * The texts of every element with a test id inside another.
+   * @param within - The container.
+   * @param id - The test id.
+   * @returns Their texts.
+   */
+  const textsIn = (within: HTMLElement, id: string): string[] =>
+    [...within.querySelectorAll(`[data-testid="${id}"]`)].map((el) => el.textContent ?? '');
+
+  afterEach(() => {
+    useCanvasRevealStore.setState({ request: null });
+  });
+
+  it('says which canvas it changes', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+
+    expect(screen.getByTestId('proposal-where').textContent).toContain('Storyboard');
+  });
+
+  it('offers Apply and Apply and run in place of Place and Run', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+
+    expect((en as { chat: { proposal: Record<string, string> } }).chat.proposal.apply).toBe('Apply');
+    expect((en as { chat: { proposal: Record<string, string> } }).chat.proposal.applyAndRun).toBe('Apply and run');
+    expect(screen.getByTestId('proposal-apply').textContent).toBe('Apply');
+    expect(screen.getByTestId('proposal-apply-run').textContent).toBe('Apply and run');
+    expect(screen.queryByTestId('proposal-place')).toBeNull();
+    expect(screen.queryByTestId('proposal-run')).toBeNull();
+  });
+
+  it('keeps Place and Run, and no canvas line, on a card that only places new nodes', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(PAIR);
+
+    expect(screen.getByTestId('proposal-place').textContent).toBe(t('chat.proposal.place'));
+    expect(screen.getByTestId('proposal-run').textContent).toBe(t('chat.proposal.run'));
+    expect(screen.queryByTestId('proposal-apply')).toBeNull();
+    expect(screen.queryByTestId('proposal-where')).toBeNull();
+  });
+
+  it('goes straight to its canvas on Apply, with no canvas menu, and posts the proposal there', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+
+    await userEvent.click(screen.getByTestId('proposal-apply'));
+
+    expect(screen.queryAllByTestId(/^proposal-canvas-/)).toHaveLength(0);
+    expect(useSpaceOpenRequestStore.getState().state).toEqual({ status: 'requesting', request: { type: 'canvas', spaceId: 'c1' } });
+    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: EDIT, kind: 'place', settle: expect.any(Function) });
+    expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('runs what changed once Apply and run has written it, on its own canvas', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    const steps = [{ step: 0, node_id: 'n-hero', request: { task_type: 'image' } }];
+    runStepsFor.mockReturnValue(steps);
+    createRun.mockResolvedValue({ steps: [] });
+    renderCard(EDIT);
+
+    await userEvent.click(screen.getByTestId('proposal-apply-run'));
+    expect(screen.queryAllByTestId(/^proposal-canvas-/)).toHaveLength(0);
+    const posted = useCanvasStore.getState().pendingProposalPlacement;
+    expect(posted).toMatchObject({ spaceId: 'c1', kind: 'run' });
+    act(() => posted!.settle({ placed: ['n-hero'] }));
+
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(runStepsFor).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', spaceId: 'c1', proposal: EDIT, nodeIds: ['n-hero'] }));
+    expect(createRun).toHaveBeenCalledWith({ project_id: 'p1', space_id: 'c1', steps }, expect.any(String));
+  });
+
+  it('lists only the settings that change, each as old then new', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+
+    const [block] = screen.getAllByTestId('proposal-change');
+    expect(screen.getAllByTestId('proposal-change')).toHaveLength(1);
+    const rows = [...block!.querySelectorAll('[data-testid="proposal-change-row"]')].map((row) => [
+      row.querySelector('[data-testid="proposal-change-old"]')?.textContent,
+      row.querySelector('[data-testid="proposal-change-new"]')?.textContent,
+    ]);
+    expect(rows).toEqual([['Hero', 'Hero night'], ['1:1', '16:9']]);
+  });
+
+  it('shows the prompt as a word diff, the removed words struck and the new ones added', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+
+    const block = screen.getByTestId('proposal-change');
+    expect(textsIn(block, 'proposal-removed')).toEqual(['morning']);
+    expect(textsIn(block, 'proposal-added')).toEqual(['night']);
+    expect(block.querySelector('[data-testid="proposal-removed"]')?.tagName).toBe('DEL');
+    expect(block.querySelector('[data-testid="proposal-added"]')?.tagName).toBe('INS');
+  });
+
+  it('shows a text node\'s new words as a word diff against its body', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(REWORD);
+
+    const block = screen.getByTestId('proposal-change');
+    expect(textsIn(block, 'proposal-removed')).toEqual(['launch']);
+    expect(textsIn(block, 'proposal-added')).toEqual(['party']);
+  });
+
+  it('locates a changed node: asks its canvas to show and select it', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+
+    const block = screen.getByTestId('proposal-change');
+    await userEvent.click(block.querySelector<HTMLElement>('[data-testid="proposal-locate"]')!);
+
+    expect(useCanvasRevealStore.getState().request).toEqual({ spaceId: 'c1', nodeId: 'n-hero' });
+    // Locating places nothing.
+    expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+  });
+
+  it('lists a node to run again on its own, with a locate button', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(UPSTREAM);
+
+    expect(screen.getAllByTestId('proposal-change')).toHaveLength(1);
+    const rerun = screen.getByTestId('proposal-rerun');
+    expect(textsIn(rerun, 'proposal-rerun-node')).toEqual(['Talking video']);
+    await userEvent.click(rerun.querySelector<HTMLElement>('[data-testid="proposal-locate"]')!);
+    expect(useCanvasRevealStore.getState().request).toEqual({ spaceId: 'c1', nodeId: 'n-clip' });
+  });
+
+  it('lists the nodes and edges it deletes in a block of their own, and strikes the deleted nodes\' chips', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(PRUNE);
+
+    const deleted = screen.getByTestId('proposal-delete');
+    expect(textsIn(deleted, 'proposal-delete-node')).toEqual(['Alt layout', 'Alt colour']);
+    expect(textsIn(deleted, 'proposal-delete-edge')).toEqual(['Sketch → Alt layout']);
+    expect(screen.queryByTestId('proposal-change')).toBeNull();
+    const chips = screen.getAllByTestId('proposal-chip');
+    const removed = chips.filter((chip) => chip.getAttribute('data-removed') === 'true').map((chip) => chip.textContent);
+    expect(removed).toEqual(['Alt layout', 'Alt colour']);
+  });
+
+  it('marks the chips of nodes already on the canvas, and not the new ones', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(FROM_PHOTO);
+
+    const chips = screen.getAllByTestId('proposal-chip');
+    expect(chips.map((chip) => [chip.getAttribute('data-existing') === 'true', chip.textContent?.includes('Watercolour') === true])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
   });
 });

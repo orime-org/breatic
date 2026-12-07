@@ -423,3 +423,55 @@ describe('a dialogue handed over (inner#1825)', () => {
     expect(handed({ speakers: PAIR, _stand_in_on: false })?.data).toMatchObject({ prompts: { tts: 'Hi.\nHello.\nBye.' } });
   });
 });
+
+describe('the read record a canvas attachment carries (inner#2039 design 5.1)', () => {
+  const SPACE = { id: 'c1', name: 'Board' };
+
+  /**
+   * The `read` key of the attachment a pick makes on a named canvas.
+   * @param picked - The ids picked.
+   * @returns The record, as the chip carries it.
+   */
+  function readOf(picked: string[]): Record<string, unknown> | undefined {
+    const item = itemForPick(GRAPH, picked, readers, SPACE);
+    return (item?.chip?.data_snapshot as { read?: Record<string, unknown> } | undefined)?.read;
+  }
+
+  it('names the canvas the nodes were picked on', () => {
+    expect(readOf(['t1'])).toMatchObject({ spaceId: 'c1', spaceName: 'Board' });
+  });
+
+  it('gives each picked node its fields, whole: none fitted to its name, no words cut', () => {
+    const read = readOf(['i1', 't1', 'v1']) as { nodes: Array<Record<string, unknown>> };
+
+    expect(read.nodes.map((n) => n.id)).toEqual(['i1', 't1', 'v1']);
+    expect(read.nodes[0]).toEqual({ id: 'i1', type: 'image', name: 'Cover', locked: false, content: 'https://cdn.example/c.png', partial: false, cut: [] });
+    expect(read.nodes[1]).toEqual({ id: 't1', type: 'text', name: 'Script', locked: false, text: 'Line one\nLine two', partial: false, cut: [] });
+    expect(read.nodes[2]).toMatchObject({
+      id: 'v1',
+      type: 'video',
+      name: 'Opening',
+      locked: false,
+      generation: { mode: 't2v', model: 'kling', params: { duration: 5 }, prompt: 'Use @Image 1 as the style' },
+      partial: false,
+      cut: [],
+    });
+  });
+
+  it('keeps the links between the picked nodes as source and target only', () => {
+    expect(readOf(['i1', 't1', 'v1'])).toMatchObject({ edges: [{ source: 'i1', target: 'v1' }] });
+    expect((readOf(['i1', 't1', 'v1']) as { edges: unknown[] }).edges).toEqual([{ source: 'i1', target: 'v1' }]);
+  });
+
+  it('leaves the nodes the Agent reads as they were', () => {
+    const withRead = itemForPick(GRAPH, ['i1', 'v1'], readers, SPACE)?.chip?.data_snapshot as Record<string, unknown>;
+    const without = itemForPick(GRAPH, ['i1', 'v1'], readers)?.chip?.data_snapshot as Record<string, unknown>;
+
+    expect(withRead.nodes).toEqual(without.nodes);
+    expect(withRead.edges).toEqual(without.edges);
+  });
+
+  it('carries no read record for nodes on no canvas, as a pasted clipboard has', () => {
+    expect(itemForPick(GRAPH, ['t1'], readers)?.chip?.data_snapshot).not.toHaveProperty('read');
+  });
+});

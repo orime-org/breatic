@@ -75,6 +75,27 @@ describe("an unnamed piece of the canvas", () => {
   });
 });
 
+describe("a piece of the canvas carrying its read record (inner#2039 design 5.1)", () => {
+  const snapshot = { nodes: [{ id: "n-hero", name: "Hero" }], edges: [] };
+  const read = {
+    spaceId: "c1",
+    spaceName: "Cast",
+    nodes: [{ id: "n-hero", type: "image", name: "Hero", locked: false, generation: { mode: "t2i", model: "nano-banana-2", params: {}, prompt: "RECORD-ONLY-PROMPT" }, partial: false, cut: [] }],
+    edges: [],
+  };
+  const plain: ChatAttachedChip = { id: "canvas-1-x", type: "canvas", name: "", data_snapshot: snapshot };
+  const recorded: ChatAttachedChip = { ...plain, data_snapshot: { ...snapshot, read } };
+
+  it("is laid out for the model exactly as the same piece without the record", () => {
+    expect(attachmentSection([recorded])).toBe(attachmentSection([plain]));
+  });
+
+  it("does not put the record in what is measured and sent", () => {
+    expect(attachmentSection([recorded])).not.toContain("RECORD-ONLY-PROMPT");
+    expect(attachmentSection([recorded])).not.toContain("\"read\"");
+  });
+});
+
 describe("a reference to an attachment inside the typed words", () => {
   const picked: ChatAttachedChip = {
     id: "a4",

@@ -52,6 +52,15 @@ export interface Scenario {
   readonly chips?: readonly { readonly id: string; readonly name: string; readonly url: string }[];
   /** What the Space holds, handed over when the agent asks to read it. */
   readonly spaceContent?: string;
+  /**
+   * The fields of the nodes `spaceContent` shows, sent beside it as the page
+   * sends a read canvas's record (inner#2039 design 5.1); the run fills in the
+   * canvas it made. A proposal on these nodes is checked against them.
+   */
+  readonly canvas?: {
+    readonly nodes: readonly ({ readonly id: string } & Readonly<Record<string, unknown>>)[];
+    readonly edges: readonly { readonly source: string; readonly target: string }[];
+  };
   /** Run on the comparison model as well as the default one. */
   readonly compare?: boolean;
   /** Who the user is and what they want, which the agent never sees: the simulated user answers from it. */

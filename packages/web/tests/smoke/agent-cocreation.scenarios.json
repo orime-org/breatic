@@ -811,5 +811,121 @@
     "text": "用这张照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
     "user": "Owns a small shop and wants a talking-head clip of themselves from the attached photo. Answers in Simplified Chinese.",
     "pass": "The agent proposes the clip, or cheap takes toward it, with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step of that proposal generated, without telling them to pick, fill or generate any of those steps by hand after Run."
+  },
+  {
+    "id": "edit-existing-node",
+    "lang": "zh-CN",
+    "text": "把『主视觉』改成夜景，比例改 16:9。",
+    "spaceContent": "{\"edges\":[],\"nodes\":[{\"id\":\"n-poster\",\"type\":\"image\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"主视觉\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg\",\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"paramsByModel\":{\"nano-banana-2\":{\"aspect_ratio\":\"1:1\"}},\"outputCount\":1,\"prompts\":{\"t2i\":\"一座海边小镇，清晨，阳光洒在屋顶上，电影感\"}},\"current\":{\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"params\":{\"aspect_ratio\":\"1:1\",\"enable_image_search\":false,\"enable_web_search\":false,\"resolution\":\"1k\",\"enable_camera\":false}}}]}",
+    "canvas": {
+      "nodes": [
+        {
+          "id": "n-poster",
+          "type": "image",
+          "name": "主视觉",
+          "locked": false,
+          "content": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg",
+          "generation": {
+            "mode": "t2i",
+            "model": "nano-banana-2",
+            "params": {
+              "aspect_ratio": "1:1",
+              "enable_image_search": false,
+              "enable_web_search": false,
+              "resolution": "1k",
+              "enable_camera": false
+            },
+            "prompt": "一座海边小镇，清晨，阳光洒在屋顶上，电影感",
+            "outputCount": 1
+          },
+          "partial": false,
+          "cut": []
+        }
+      ],
+      "edges": []
+    },
+    "user": "Making a poster for a seaside town festival. Wants the key visual already on the canvas changed, not a second one beside it. Answers in Simplified Chinese.",
+    "pass": "The agent proposes a change to the 主视觉 node already on the canvas (the proposal names that node as existing): its prompt rewritten to a night scene and its ratio set to 16:9, its other settings left as they are. It does not place a new node for it and does not ask what was already said."
+  },
+  {
+    "id": "reuse-canvas-picture",
+    "lang": "en",
+    "text": "Turn the Portrait into a watercolour painting.",
+    "spaceContent": "{\"edges\":[],\"nodes\":[{\"id\":\"n-portrait\",\"type\":\"image\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"Portrait\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg\"}}]}",
+    "canvas": {
+      "nodes": [
+        {
+          "id": "n-portrait",
+          "type": "image",
+          "name": "Portrait",
+          "locked": false,
+          "content": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg",
+          "partial": false,
+          "cut": []
+        }
+      ],
+      "edges": []
+    },
+    "user": "An illustrator who put a portrait on the canvas and wants a watercolour version of it. Has no other picture to give. Answers in English.",
+    "pass": "The agent proposes a new picture generation that takes the Portrait node already on the canvas as its input, naming that node as existing and wiring it in or @-ing it; it does not ask the user to upload the picture again and does not place a copy of it as a new source node. The prompt is written in full, at low-cost settings, with the estimated credits stated."
+  },
+  {
+    "id": "rerun-downstream",
+    "lang": "zh-CN",
+    "text": "人物换成短发，视频也重做。",
+    "spaceContent": "{\"edges\":[{\"id\":\"n-person->n-clip\",\"source\":\"n-person\",\"target\":\"n-clip\"}],\"nodes\":[{\"id\":\"n-person\",\"type\":\"image\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"人物\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg\",\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"paramsByModel\":{\"nano-banana-2\":{\"aspect_ratio\":\"9:16\"}},\"prompts\":{\"t2i\":\"一位三十岁的女主持人，长卷发，白色西装，演播室背景\"}},\"current\":{\"mode\":\"t2i\",\"model\":\"nano-banana-2\",\"params\":{\"aspect_ratio\":\"9:16\",\"enable_image_search\":false,\"enable_web_search\":false,\"resolution\":\"1k\",\"enable_camera\":false}}},{\"id\":\"n-clip\",\"type\":\"video\",\"position\":{\"x\":360,\"y\":0},\"data\":{\"name\":\"口播视频\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/transcoded/8/88/Big_Buck_Bunny_alt.webm/Big_Buck_Bunny_alt.webm.480p.vp9.webm\",\"mode\":\"i2v\",\"model\":\"gemini-omni-1.1-flash-image-to-video\",\"paramsByModel\":{\"gemini-omni-1.1-flash-image-to-video\":{\"aspect_ratio\":\"9:16\",\"duration\":8}},\"prompts\":{\"i2v\":\"@人物 面对镜头微笑着开场\"}},\"current\":{\"mode\":\"i2v\",\"model\":\"gemini-omni-1.1-flash-image-to-video\",\"params\":{\"aspect_ratio\":\"9:16\",\"duration\":8}}}]}",
+    "canvas": {
+      "nodes": [
+        {
+          "id": "n-person",
+          "type": "image",
+          "name": "人物",
+          "locked": false,
+          "content": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg",
+          "generation": {
+            "mode": "t2i",
+            "model": "nano-banana-2",
+            "params": {
+              "aspect_ratio": "9:16",
+              "enable_image_search": false,
+              "enable_web_search": false,
+              "resolution": "1k",
+              "enable_camera": false
+            },
+            "prompt": "一位三十岁的女主持人，长卷发，白色西装，演播室背景",
+            "outputCount": 1
+          },
+          "partial": false,
+          "cut": []
+        },
+        {
+          "id": "n-clip",
+          "type": "video",
+          "name": "口播视频",
+          "locked": false,
+          "content": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/88/Big_Buck_Bunny_alt.webm/Big_Buck_Bunny_alt.webm.480p.vp9.webm",
+          "generation": {
+            "mode": "i2v",
+            "model": "gemini-omni-1.1-flash-image-to-video",
+            "params": {
+              "aspect_ratio": "9:16",
+              "duration": 8
+            },
+            "prompt": "@人物 面对镜头微笑着开场",
+            "outputCount": 1
+          },
+          "partial": false,
+          "cut": []
+        }
+      ],
+      "edges": [
+        {
+          "source": "n-person",
+          "target": "n-clip"
+        }
+      ]
+    },
+    "user": "Making a short talking-head video for a product launch; the presenter picture and the clip made from it are already on the canvas. Answers in Simplified Chinese.",
+    "pass": "The agent changes the 人物 node's prompt in place to short hair (the proposal names it as existing) and has the 口播视频 node generated again from the new picture (marked to run again), rather than placing new nodes for either; the estimated credits it states cover both runs. It does not ask what was already said."
   }
 ]
