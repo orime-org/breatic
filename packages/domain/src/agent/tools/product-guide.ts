@@ -317,6 +317,10 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
 export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
+  // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
+  const sampleCanvas = "Board";
+  const sampleNode = "Hero";
+  const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
   return [
     "## The top bar",
     "Left to right: the brand mark, which opens our website in a new tab; an arrow with the word Studio, which " +
@@ -1712,7 +1716,7 @@ export function renderProductGuide(): string {
       "(when the Project already has as many Spaces as it can hold that row is dimmed and pressing it says so). " +
       "Picking one opens that canvas and places the nodes there, in the middle of the user's view or, when " +
       "something is already there, at the first spot to its right where they cover nothing already on the canvas, joined " +
-      "by the proposal's edges (a node filling a slot through fills gets no line) and grouped when there are two or more, as one step undo reverses; " +
+      "by the proposal's edges (a node filling a slot through fills is joined to it by a line too) and grouped when there are two or more, as one step undo reverses; " +
       "the view then moves to centre them, zooming out only as far as it takes to show all of them. The pressed " +
       "button shows it is waiting while this happens and the other cannot be pressed, and a short message says " +
       `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. Both can be pressed again: each press asks ` +
@@ -1737,6 +1741,31 @@ export function renderProductGuide(): string {
       `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
       "not need the failed one carry on. Each press of Run charges for the generations it runs, so pressing it again " +
       "runs and charges the group again.",
+    "A proposal that changes what is already on a canvas names that canvas under its summary, in a line such as " +
+      `${quoted(t("chat.proposal.where", { name: sampleCanvas }))}; the chips of nodes already there carry ` +
+      `${quoted(t("chat.proposal.existing"))}, and the chips of nodes it deletes are struck through. Each node it changes has a ` +
+      `block under its name with a ${quoted(t("chat.proposal.locate"))} button, which opens the canvas and selects that node: ` +
+      "each setting that changes shows its name, its old value struck through, an arrow and its new value " +
+      `(${quoted(t("chat.proposal.field.name"))}, ${quoted(t("chat.proposal.field.mode"))}, ${quoted(t("chat.proposal.field.model"))}, ` +
+      `${quoted(t("chat.proposal.field.outputCount"))}, or a setting under the name its generation panel gives it), and rewritten ` +
+      "words show word by word, the removed words struck through on red and the new ones on green, under " +
+      `${quoted(t("chat.proposal.field.prompt"))}, ${quoted(t("chat.proposal.field.text"))}, ${quoted(t("chat.proposal.field.shot", { n: 1 }))} ` +
+      `or ${quoted(t("chat.proposal.field.line", { n: 1 }))} when a node has more than one. Nodes generated again with nothing ` +
+      `changed are listed under ${quoted(t("chat.proposal.rerun"))}, each with its own ${quoted(t("chat.proposal.locate"))} button, and ` +
+      `the nodes and lines it deletes under ${quoted(t("chat.proposal.delete"))}, a line written as the two names with an arrow.`,
+    `Its buttons are ${quoted(t("chat.proposal.applyAndRun"))} then ${quoted(t("chat.proposal.apply"))}, and neither asks which ` +
+      "canvas: pressing one opens that canvas and, when every node the proposal changes is still as it was when the " +
+      "Agent read it, writes the changes onto those nodes, adds its new nodes there joined to them by lines, and " +
+      "deletes what it deletes along with every line to it, all as one step undo reverses. " +
+      `${quoted(t("chat.proposal.applyAndRun"))} then generates, in the order they feed each other, the new generating nodes, ` +
+      "the nodes whose generation settings change and the nodes listed to generate again, each in place: the new " +
+      "result is added to the node's results, and the earlier ones stay to switch back to. A node only renamed, or only " +
+      "used by the new nodes, is not generated. When a node it changes was deleted, locked, edited or moved to another " +
+      "model since the Agent read it, or a node it deletes is generating, nothing is written and a short message such as " +
+      `${quoted(t("chat.proposal.conflicted", { list: sampleConflict }))} says which; the other ` +
+      `reasons read ${quoted(t("chat.proposal.conflict.gone", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.type", { name: sampleNode }))}, ` +
+      `${quoted(t("chat.proposal.conflict.locked", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.running", { name: sampleNode }))} and ` +
+      `${quoted(t("chat.proposal.conflict.model", { name: sampleNode }))}. A node the proposal only uses is not held up by its lock.`,
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +
