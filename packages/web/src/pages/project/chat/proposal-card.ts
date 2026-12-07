@@ -10,8 +10,10 @@
  * display name.
  */
 
-import { TEMPLATE_GUIDE_KEY, currentModelName, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments } from '@breatic/shared';
+import { TEMPLATE_GUIDE_KEY, currentModelName, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun } from '@breatic/shared';
 import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
+
+import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
 
 /** What one node contributes to the little shape drawn on the card. */
 export interface ShapeChip {
@@ -293,7 +295,8 @@ export function nameOf(
 
 /** A setting of a node already on the canvas a proposal changes, as one row of old and new (inner#2039). */
 export interface ChangedSetting {
-  field: 'name' | 'mode' | 'model' | 'outputCount' | { param: string };
+  /** A setting by name, or a param; a slot's param carries the slot's own label. */
+  field: 'name' | 'mode' | 'model' | 'outputCount' | { param: string; labelKey?: string };
   before: string;
   after: string;
 }
@@ -332,6 +335,19 @@ export interface CanvasEdits {
 function shown(value: unknown): string {
   if (value === undefined || value === null || value === '') return '—';
   return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/**
+ * What a slot held, as the card shows it: each file by the last part of its address.
+ * @param value - The slot's value as read: an address, a list of them, or nothing.
+ * @returns The text; a dash for nothing.
+ */
+function shownSlot(value: unknown): string {
+  const addresses = (Array.isArray(value) ? value : [value]).flatMap((one) => {
+    const url = typeof one === 'string' ? one : typeof one === 'object' && one !== null && typeof (one as { url?: unknown }).url === 'string' ? (one as { url: string }).url : '';
+    return url === '' ? [] : [url.split('/').pop() ?? url];
+  });
+  return addresses.length === 0 ? '—' : addresses.join(', ');
 }
 
 /**
@@ -374,6 +390,10 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       const old = was?.params?.[param];
       if (shown(old) !== shown(value)) settings.push({ field: { param }, before: shown(old), after: shown(value) });
     }
+    for (const [param, indices] of Object.entries(node.fills ?? {})) {
+      const slot = slotForParam(node.type, node.mode ?? was?.mode ?? '', param);
+      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.params?.[param]), after: indices.map((at) => names[at] ?? '').join(', ') });
+    }
     if (node.outputCount !== undefined && was?.outputCount !== node.outputCount) settings.push({ field: 'outputCount', before: shown(was?.outputCount), after: shown(node.outputCount) });
     if (node.prompt !== undefined) {
       const after = wordsOf(node.prompt, names);
@@ -383,7 +403,8 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     node.shots?.forEach((shot, k) => words.push({ field: { shot: k + 1 }, before: was?.shots?.[k]?.prompt ?? '', after: wordsOf(shot.prompt, names) }));
     node.lines?.forEach((line, k) => words.push({ field: { line: k + 1 }, before: was?.lines?.[k]?.prompt ?? '', after: wordsOf(line.prompt, names) }));
     if (settings.length > 0 || words.length > 0) changes.push({ nodeId: node.existing, name: node.name, settings, words });
-    else if (node.rerun === true) reruns.push({ nodeId: node.existing, name: node.name });
+    // A node that runs with nothing shown changed is still generated again, so the card says so.
+    else if (runsOnRun(node)) reruns.push({ nodeId: node.existing, name: node.name });
   }
   return {
     changes,

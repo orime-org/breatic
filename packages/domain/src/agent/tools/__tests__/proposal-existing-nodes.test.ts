@@ -308,6 +308,14 @@ describe("a proposal that does not hold against what was read (design 5.3 row 5)
     expect(reason).toMatch(/"Cat"|node 0/);
   });
 
+  it("is refused when it marks to run again a node that generates nothing, naming it", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-photo", { rerun: true }), CAT])));
+    expect(reason).toContain('"Photo"');
+    expect(reason).toContain("rerun");
+    const text = await refusal(propose(onCanvas([at("n-note", { rerun: true }), CAT])));
+    expect(text).toContain('"Note"');
+  });
+
   it("takes the removal of an edge the read shows, and answers with it", async () => {
     const answer = await placed(propose(onCanvas([at("n-poster"), at("n-hero", { prompt: NEW_PROMPT })], { removeEdges: [{ fromIndex: 1, toIndex: 0 }] })));
     expect((answer as Record<string, unknown>).removeEdges).toEqual([{ fromIndex: 1, toIndex: 0 }]);

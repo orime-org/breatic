@@ -353,6 +353,9 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       return { reason: `${named(read)} is removed and changed in one node; a node removed carries nothing but remove.` };
     }
     if (node.type !== read.type) return { reason: `${named(read)} is ${read.type === "text" ? "a text" : `an ${read.type}`} node on the canvas, and the proposal sends it as ${node.type}.` };
+    if (node.rerun === true && (read.type === "text" || read.generation === undefined)) {
+      return { reason: `${named(read)} holds ${read.type === "text" ? "words" : "material"} and generates nothing on the canvas; rerun runs a generation again.` };
+    }
     const acts = changesAnything(node) || node.rerun === true || node.remove === true;
     if (read.partial && acts) {
       throw turnedAway(`${named(read)} reached you as its name alone, so what it holds was not read. Read it whole first (request_space_content with its id in node_ids), then propose on it.`);

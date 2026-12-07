@@ -30,6 +30,7 @@ import { ProposalAction, ProposalActions } from '@web/pages/project/chat/Proposa
 import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
+import { STYLE_SLOT } from '@web/spaces/canvas/generate/style-slot';
 
 const listModels = vi.fn();
 const createRun = vi.fn();
@@ -1070,6 +1071,43 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     expect(useCanvasRevealStore.getState().request).toEqual({ spaceId: 'c1', nodeId: 'n-hero' });
     // Locating places nothing.
     expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+  });
+
+  it('lists under Generate again an existing node that runs with nothing shown changed', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [{
+        existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
+        params: { aspect_ratio: '1:1' },
+        before: { generation: { mode: 'i2i', model: 'some-model', params: { aspect_ratio: '1:1' } } },
+      }] as Node[],
+    } as CanvasProposal);
+
+    expect(screen.queryByTestId('proposal-change')).toBeNull();
+    expect(textsIn(screen.getByTestId('proposal-rerun'), 'proposal-rerun-node')).toEqual(['Hero']);
+  });
+
+  it('shows a slot filled from another node as a row: what it held, then the node that fills it', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [
+        { existing: 'n-sketch', role: 'source', type: 'image', name: 'Sketch' },
+        {
+          existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
+          fills: { style_images: [0] },
+          before: { generation: { mode: 'i2i', model: 'some-model', params: { style_images: ['https://ours.example/image/old-style.png'] } } },
+        },
+      ] as Node[],
+    } as CanvasProposal);
+
+    const rows = screen.getAllByTestId('proposal-change-row').map((row) => [
+      row.querySelector('[data-testid="proposal-change-old"]')?.textContent,
+      row.querySelector('[data-testid="proposal-change-new"]')?.textContent,
+    ]);
+    expect(rows).toEqual([['old-style.png', 'Sketch']]);
+    expect(screen.getByTestId('proposal-change-row').firstElementChild?.textContent).toBe(t(STYLE_SLOT.labelKey));
   });
 
   it('lists a node to run again on its own, with a locate button', async () => {

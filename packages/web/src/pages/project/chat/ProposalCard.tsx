@@ -522,6 +522,7 @@ const NodeChanges = React.memo(function NodeChanges({
    */
   const settingLabel = (field: ChangedSetting['field']): string => {
     if (typeof field !== 'string') {
+      if (field.labelKey !== undefined) return t(field.labelKey);
       const key = paramLabelKey(field.param);
       const label = t(key);
       return label === key ? field.param : label;
