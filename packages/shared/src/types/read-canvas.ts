@@ -1,0 +1,65 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A canvas as the agent read it (inner#2039): the page sends it beside what
+ * the model reads, the server keeps it, and a canvas proposal on existing
+ * nodes is checked against it and carries the values it changes from.
+ */
+import { z } from "zod";
+
+/**
+ * What a generating node runs as it stands, as the agent read it: the current
+ * mode's model and params, and its words written as text with each @ as the
+ * node's name (`serializePromptFragment`).
+ */
+export const readGenerationSchema = z.object({
+  mode: z.string(),
+  model: z.string(),
+  params: z.record(z.string(), z.unknown()),
+  prompt: z.string().optional(),
+  shots: z.array(z.object({ prompt: z.string(), duration: z.number() })).optional(),
+  lines: z.array(z.object({ speaker: z.number(), prompt: z.string() })).optional(),
+  outputCount: z.number().optional(),
+});
+
+/** What a read generating node runs, as {@link readGenerationSchema} describes it. */
+export type ReadGeneration = z.infer<typeof readGenerationSchema>;
+
+/**
+ * One node of a read canvas (inner#2039): the fields a proposal on it may
+ * change, as the read showed them. `partial` says the model got its name
+ * alone, `cut` names the fields whose words reached the model cut short; the
+ * values here are whole either way.
+ */
+const readCanvasNodeSchema = z.object({
+  id: z.string().min(1),
+  type: z.string().min(1),
+  name: z.string(),
+  locked: z.boolean(),
+  /** The address of the material or result it holds. */
+  content: z.string().optional(),
+  /** A text node's words. */
+  text: z.string().optional(),
+  generation: readGenerationSchema.optional(),
+  partial: z.boolean(),
+  cut: z.array(z.string()),
+});
+
+/** One node of a read canvas, as {@link readCanvasNodeSchema} describes it. */
+export type ReadCanvasNode = z.infer<typeof readCanvasNodeSchema>;
+
+/**
+ * A canvas as one read in a conversation showed it (inner#2039): kept by the
+ * server beside what the model read, and what a canvas proposal on existing
+ * nodes is checked against, the way a read document's blocks are.
+ */
+export const readCanvasSchema = z.object({
+  spaceId: z.string().min(1),
+  spaceName: z.string(),
+  nodes: z.array(readCanvasNodeSchema),
+  edges: z.array(z.object({ source: z.string().min(1), target: z.string().min(1) })),
+});
+
+/** A read canvas, as {@link readCanvasSchema} describes it. */
+export type ReadCanvas = z.infer<typeof readCanvasSchema>;

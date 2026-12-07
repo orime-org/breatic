@@ -138,9 +138,11 @@ export type {
   ProposalRefused,
   ProposalAnswer,
   ProposalPrice,
+  ProposalBefore,
 } from "@shared/types/canvas-proposal.js";
 export {
   canvasProposalSchema,
+  runsOnRun,
   proposalPriceSchema,
   feedsOf,
   layersOf,
@@ -158,6 +160,9 @@ export {
   promptPlainText,
   promptTextOf,
 } from "@shared/types/canvas-proposal.js";
+
+export type { ReadCanvas, ReadCanvasNode, ReadGeneration } from "@shared/types/read-canvas.js";
+export { readCanvasSchema, readGenerationSchema } from "@shared/types/read-canvas.js";
 
 export type { DocumentProposal, ProposedSettingCard } from "@shared/types/document-proposal.js";
 export { documentProposalSchema, hasWords, occurrences } from "@shared/types/document-proposal.js";
