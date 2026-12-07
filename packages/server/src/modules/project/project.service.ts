@@ -240,10 +240,6 @@ async function studioProjectRoom(studioId: string, tx: DbTx): Promise<ProjectRoo
  * role can do. An earlier version of this comment justified it with "a studio's
  * credits are shared, so a guest must not spend them", which was never the
  * reason and is not one now (user 2026-08-13).
- *
- * Today only personal studios exist (single admin), so only `admin` is
- * exercised against real data; the `maintainer` branch activates with team
- * studios.
  * @param userId - Authenticated user UUID
  * @param studioId - The studio the project would be created in
  * @throws {ForbiddenError} if the caller is not an admin/maintainer of the studio
@@ -289,7 +285,7 @@ export async function get(projectId: string, userId: string): Promise<ProjectEnt
  *      `NotFoundError`, so existence is never leaked outside the studio.
  * @param projectId - Project UUID being opened
  * @param userId - Authenticated user UUID
- * @returns The project entity, the caller's stored role, and whether they may rename, restore and leave it
+ * @returns The project entity, its studio's slug, the caller's stored role, and whether they may rename, restore and leave it
  * @throws {ForbiddenError} when the caller is in the studio but not on the project
  * @throws {NotFoundError} when the caller is outside the studio, or the project
  *   is missing / soft-deleted
@@ -299,6 +295,7 @@ export async function loadForViewer(
   userId: string,
 ): Promise<{
   project: ProjectEntity;
+  studioSlug: string;
   myRole: ProjectRole;
   canManageMeta: boolean;
   canRestore: boolean;
@@ -310,13 +307,17 @@ export async function loadForViewer(
   if (access !== null) {
     const project = await projectRepo.getProjectById(projectId);
     if (!project) throw new NotFoundError(t("server.error.not_found"));
-    const studioRole = await studioAuthService.loadStudioRole(userId, project.studioId);
+    const [studioRole, studio] = await Promise.all([
+      studioAuthService.loadStudioRole(userId, project.studioId),
+      studioRepo.getById(project.studioId),
+    ]);
+    if (!studio) throw new NotFoundError(t("server.error.not_found"));
     const { canManageMeta, canRestore, canLeave } = projectPermissions({
       studioRole,
       projectRole: access.role,
       archived: access.archived,
     });
-    return { project, myRole: access.role, canManageMeta, canRestore, canLeave };
+    return { project, studioSlug: studio.slug, myRole: access.role, canManageMeta, canRestore, canLeave };
   }
 
   const project = await projectRepo.getProjectById(projectId);

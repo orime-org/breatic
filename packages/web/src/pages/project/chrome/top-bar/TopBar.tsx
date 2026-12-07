@@ -85,6 +85,8 @@ interface TopBarProps {
    * here would only move that decision up one layer.
    */
   members: ReadonlyArray<Member>;
+  /** The URL handle of the Studio that houses the project; the share popover lists its members. */
+  studioSlug: string;
   /** Current user's id, used by MembersStack to mark the "me" row. */
   currentUserId?: string;
   /** User ids online in this project, for the members list's online state and View (#920). */
@@ -118,7 +120,8 @@ interface TopBarProps {
  * @param root0.canLeave - Whether the members list ends with "Leave project".
  * @param root0.credits - What the credits pill reads out.
  * @param root0.onRename - Called with the new title when the user finishes editing the project name.
- * @param root0.members - The project's roster, forwarded to both member components.
+ * @param root0.members - The project's roster, forwarded to both member components and the share popover.
+ * @param root0.studioSlug - The housing Studio's URL handle, forwarded to the share popover.
  * @param root0.connectionStatus - Realtime status giving connection errors priority.
  * @param root0.currentUserId - Current user's id, used by MembersStack to mark the "me" row.
  * @param root0.onlineUserIds - User ids online in this project, forwarded to MembersStack.
@@ -136,6 +139,7 @@ export function TopBar({
   credits,
   onRename,
   members,
+  studioSlug,
   currentUserId,
   onlineUserIds,
   followTargets,
@@ -191,7 +195,7 @@ export function TopBar({
           {/* Share is an owner-only affordance (B model — hidden, not
               disabled, for non-owners). Backend `requireRole` enforces
               the real boundary; this hide is UX only. */}
-          {role === 'owner' ? <ShareDialog projectId={projectId} currentUserRole={role} /> : null}
+          {role === 'owner' ? <ShareDialog projectId={projectId} currentUserRole={role} studioSlug={studioSlug} members={members} /> : null}
           <HelpMenu />
           <BellMenu />
         </div>

@@ -322,6 +322,18 @@ describe("loadForViewer — only members enter, and opening writes nothing (A4 A
     expect(await projectMembersRepo.getRole(pid, member)).toBeNull();
   });
 
+  it("a member opening the project learns the slug of the studio it lives in", async () => {
+    const owner = await insertUser();
+    const studioId = await insertStudio(owner);
+    await insertStudioMember(studioId, owner, "admin");
+    const pid = await insertProject(studioId, owner);
+    const [studio] = await sql<{ slug: string }[]>`SELECT slug FROM studios WHERE id = ${studioId}`;
+
+    const opened = await projectService.loadForViewer(pid, owner);
+    expect(studio?.slug).toMatch(/^pv-studio-/);
+    expect(opened.studioSlug).toBe(studio?.slug);
+  });
+
   it("someone outside the studio gets 404, so existence is not leaked", async () => {
     const owner = await insertUser();
     const stranger = await insertUser();
