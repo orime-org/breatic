@@ -321,6 +321,45 @@ describe("the gateway as the exclusive media upstream (inner#2339)", () => {
     expect(speak).toEqual({ model: "minimax-speech-2.8-hd", input: { prompt: "hello", voice_id: "orf_000000000000000000000000000000aa" } });
   });
 
+  it("speaks with the voice reference the clone answers, after any preview the clone returns first", async () => {
+    gw.answer(({ method, path, body }) => {
+      const model = (body as { model?: string } | undefined)?.model;
+      if (method === "POST" && model === "clone") return queued("task_voice");
+      if (method === "POST" && model === "minimax-speech-2.8-hd") return queued("task_speak");
+      if (path === "/v1/tasks/task_voice") return task("task_voice", { status: "succeeded", outputs: [{ type: "file", url: "https://gw.test/files/task_voice/0", content_type: "audio/mpeg" }, { type: "value", value: "orf_000000000000000000000000000000aa" }] });
+      if (path === "/v1/tasks/task_speak") return task("task_speak", { status: "succeeded", outputs: [{ type: "file", url: "https://gw.test/speech.mp3", content_type: "audio/mpeg" }] });
+      return undefined;
+    });
+    const { run } = runner();
+    await driven(run, await plan(run, "clone", { prompt: "hello", params: { audio: "https://x.test/voice.mp3" } }), { bounds: live });
+    expect((tasksSent()[1] as { input: Record<string, unknown> }).input.voice_id).toBe("orf_000000000000000000000000000000aa");
+  });
+
+  it("fails a step whose task answers no reference", async () => {
+    gw.answer(({ method, path, body }) => {
+      const model = (body as { model?: string } | undefined)?.model;
+      if (method === "POST" && model === "clone") return queued("task_voice");
+      if (path === "/v1/tasks/task_voice") return task("task_voice", { status: "succeeded", outputs: [{ type: "file", url: "https://gw.test/files/task_voice/0", content_type: "audio/mpeg" }] });
+      return undefined;
+    });
+    const { run } = runner();
+    const { answer } = await driven(run, await plan(run, "clone", { prompt: "hello", params: { audio: "https://x.test/voice.mp3" } }), { bounds: live });
+    expect(answer.state).toBe("failed");
+    expect(tasksSent()).toHaveLength(1);
+  });
+
+  it("retires a cached voice the vendor no longer has, in the vendor's words the gateway passes on", async () => {
+    gw.answer(({ method, path }) => {
+      if (method === "POST") return queued("task_speak");
+      if (path === "/v1/tasks/task_speak") return task("task_speak", { status: "failed", error: "Voice ID does not exist" });
+      return undefined;
+    });
+    const { run } = runner();
+    const clone: MediaClone = { upstream: "orime", kind: "voice", sourceKey: "sha-voice", upstreamId: "orf_000000000000000000000000000000bb" };
+    const { answer } = await driven(run, await plan(run, "clone", { prompt: "hello", params: { audio: "https://x.test/voice.mp3" } }, { mode: "default" }, { sourceKeys: { "https://x.test/voice.mp3": "sha-voice" }, clones: [clone] }), { bounds: live });
+    expect(expectState(answer, "failed").retiredClones).toEqual([clone]);
+  });
+
   it("rigs a generated model through the gateway's rig model, by the model's link", async () => {
     gw.answer(({ method, path, body }) => {
       const model = (body as { model?: string } | undefined)?.model;

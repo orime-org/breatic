@@ -306,11 +306,13 @@ export function bearerHeaders(reach: Reach): Record<string, string> {
 }
 
 /**
- * Whether MiniMax's words say a voice id it once gave is gone (probed on WaveSpeed 2026-09-28); a
- * reseller passes MiniMax's error through.
+ * Whether a model vendor's words say a clone it once made is gone, by the clone's kind: every reseller and our gateway
+ * pass the vendor's error through. MiniMax's words for a voice were probed on WaveSpeed 2026-09-28; Mureka answers an
+ * unknown vocal with the words it uses for any refused input, so a vocal has no rule.
+ * @param kind - The clone's kind.
  * @param message - The upstream's words.
- * @returns True when the voice is gone.
+ * @returns True when the clone is gone.
  */
-export function minimaxVoiceGone(message: string): boolean {
-  return /Voice ID does not exist/.test(message);
+export function vendorCloneGone(kind: string, message: string): boolean {
+  return kind === "voice" && /Voice ID does not exist/.test(message);
 }

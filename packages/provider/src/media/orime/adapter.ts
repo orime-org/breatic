@@ -28,6 +28,7 @@ import {
   type RequestBounds,
   type StepCodec,
   type Submitted,
+  vendorCloneGone,
 } from "@provider/media/adapter.js";
 import { orimeRefusal } from "@provider/llm/upstreams/orime.messages.js";
 import { buildBody } from "@provider/media/body.js";
@@ -147,25 +148,30 @@ function refusal(error: HttpStatus): Refusal {
 }
 
 /**
- * Whether the gateway says a reference it once gave is gone or unknown: a clone it made is retired then.
- * @param _kind - The clone's kind.
+ * Whether a clone is gone: the gateway says a reference it once gave is gone or unknown, or the vendor behind it, whose
+ * words the gateway passes on, says the clone is gone.
+ * @param kind - The clone's kind.
  * @param message - The gateway's words, its error body among them.
- * @returns True when the reference is gone.
+ * @returns True when the clone should be retired.
  */
-function gone(_kind: string, message: string): boolean {
-  return /\bref_(?:gone|not_found)\b/.test(message);
+function gone(kind: string, message: string): boolean {
+  return /\bref_(?:gone|not_found)\b/.test(message) || vendorCloneGone(kind, message);
 }
 
+/** How the gateway writes a reference to a resource it registered. */
+const REFERENCE = /^orf_[0-9a-f]{32}$/;
+
 /**
- * The first output of a step as text: a reference the gateway made.
+ * The reference a step's task answered, wherever among its outputs the gateway put it (after the vendor's own outputs,
+ * such as a cloned voice's preview).
  * @param outputs - The task's outputs.
  * @returns The reference.
  * @throws {Error} When the task answered none.
  */
 function reference(outputs: readonly unknown[]): string {
-  const [first] = outputs;
-  if (typeof first !== "string" || first === "") throw new Error("The gateway answered no reference");
-  return first;
+  const found = outputs.find((output): output is string => typeof output === "string" && REFERENCE.test(output));
+  if (found === undefined) throw new Error("The gateway answered no reference");
+  return found;
 }
 
 /** A step that uploads its source and is read back as the reference the model's own call takes in the step's param. */
