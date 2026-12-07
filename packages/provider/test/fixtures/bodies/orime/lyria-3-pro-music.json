@@ -1,0 +1,18 @@
+{
+  "model": "lyria-3-pro-music",
+  "upstream": "orime",
+  "model_id": "lyria-3-pro-music",
+  "runs": [
+    {
+      "params": {},
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "lyria-3-pro-music",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

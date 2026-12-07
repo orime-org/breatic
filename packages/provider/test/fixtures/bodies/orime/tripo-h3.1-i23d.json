@@ -1,0 +1,96 @@
+{
+  "model": "tripo-h3.1-i23d",
+  "upstream": "orime",
+  "model_id": "tripo-h3.1-i23d",
+  "runs": [
+    {
+      "params": {
+        "image": "https://example.com/image.png",
+        "texture": true,
+        "pbr": true,
+        "texture_quality": "standard",
+        "texture_version": "v3.0",
+        "geometry_quality": "standard",
+        "smart_low_poly": false,
+        "generate_parts": false,
+        "auto_size": false,
+        "export_uv": true,
+        "rig_skeleton": false,
+        "texture_alignment": "original_image",
+        "orientation": "default",
+        "enable_image_autofix": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "tripo-h3.1-i23d",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "image": "https://example.com/image.png",
+          "texture": true,
+          "pbr": true,
+          "texture_quality": "standard",
+          "texture_version": "v3.0",
+          "geometry_quality": "standard",
+          "smart_low_poly": false,
+          "generate_parts": false,
+          "auto_size": false,
+          "export_uv": true,
+          "texture_alignment": "original_image",
+          "orientation": "default",
+          "enable_image_autofix": false
+        }
+      }
+    },
+    {
+      "params": {
+        "image": "https://example.com/image.png",
+        "texture": true,
+        "pbr": true,
+        "texture_quality": "standard",
+        "texture_version": "v3.0",
+        "geometry_quality": "standard",
+        "smart_low_poly": false,
+        "generate_parts": false,
+        "auto_size": false,
+        "export_uv": true,
+        "rig_skeleton": true,
+        "texture_alignment": "original_image",
+        "orientation": "default",
+        "enable_image_autofix": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "tripo-h3.1-i23d",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "image": "https://example.com/image.png",
+          "texture": true,
+          "pbr": true,
+          "texture_quality": "standard",
+          "texture_version": "v3.0",
+          "geometry_quality": "standard",
+          "smart_low_poly": false,
+          "generate_parts": false,
+          "auto_size": false,
+          "export_uv": true,
+          "texture_alignment": "original_image",
+          "orientation": "default",
+          "enable_image_autofix": false
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "rig",
+      "endpoint": "tripo-rig",
+      "body": {
+        "model": "tripo-rig",
+        "input": {
+          "model": "https://out.example/task"
+        }
+      },
+      "run": 1
+    }
+  ]
+}

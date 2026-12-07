@@ -1,0 +1,21 @@
+{
+  "model": "seed-audio-1.5-video-to-audio",
+  "upstream": "orime",
+  "model_id": "seed-audio-1.5-video-to-audio",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seed-audio-1.5-video-to-audio",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

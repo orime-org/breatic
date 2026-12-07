@@ -1,0 +1,21 @@
+{
+  "model": "bria-remove-background",
+  "upstream": "orime",
+  "model_id": "bria-remove-background",
+  "runs": [
+    {
+      "params": {
+        "image": "https://example.com/image.png"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "bria-remove-background",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "image": "https://example.com/image.png"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

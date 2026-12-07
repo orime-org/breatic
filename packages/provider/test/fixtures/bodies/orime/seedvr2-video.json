@@ -1,0 +1,23 @@
+{
+  "model": "seedvr2-video",
+  "upstream": "orime",
+  "model_id": "seedvr2-video",
+  "runs": [
+    {
+      "params": {
+        "target_resolution": "1080p",
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seedvr2-video",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "target_resolution": "1080p",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

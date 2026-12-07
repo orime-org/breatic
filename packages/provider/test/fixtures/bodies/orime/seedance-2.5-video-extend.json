@@ -1,0 +1,27 @@
+{
+  "model": "seedance-2.5-video-extend",
+  "upstream": "orime",
+  "model_id": "seedance-2.5-video-extend",
+  "runs": [
+    {
+      "params": {
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "720p",
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seedance-2.5-video-extend",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "duration": 5,
+          "generate_audio": true,
+          "resolution": "720p",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

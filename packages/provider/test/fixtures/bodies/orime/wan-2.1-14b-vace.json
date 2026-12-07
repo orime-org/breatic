@@ -1,0 +1,41 @@
+{
+  "model": "wan-2.1-14b-vace",
+  "upstream": "orime",
+  "model_id": "wan-2.1-14b-vace",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4",
+        "mask_video": "https://example.com/mask_video.mp4",
+        "image": "https://example.com/image.png",
+        "task": "inpainting",
+        "duration": 5,
+        "size": "832*480",
+        "num_inference_steps": 30,
+        "guidance_scale": 5,
+        "flow_shift": 16,
+        "context_scale": 1,
+        "seed": 0
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "wan-2.1-14b-vace",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4",
+          "mask_video": "https://example.com/mask_video.mp4",
+          "image": "https://example.com/image.png",
+          "task": "inpainting",
+          "duration": 5,
+          "size": "832*480",
+          "num_inference_steps": 30,
+          "guidance_scale": 5,
+          "flow_shift": 16,
+          "context_scale": 1,
+          "seed": 0
+        }
+      }
+    }
+  ],
+  "steps": []
+}

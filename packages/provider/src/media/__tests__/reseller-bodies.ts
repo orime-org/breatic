@@ -76,6 +76,34 @@ function openRouterAnswer({ method, path }: { method: string; path: string }): R
   return undefined;
 }
 
+/** A file our gateway's stand-in makes. */
+const GATEWAY_FILE = "https://out.example/task";
+
+/**
+ * Our gateway's answers: every task taken, each finished at no cost; a task of a step that registers a resource (an
+ * upload, a cloned vocal or voice) answers the reference the gateway gives it, any other task a file. It publishes no
+ * prices.
+ * @param model - Our model, whose own call is a voice clone when its binding reuses it.
+ * @param binding - The model's binding on the gateway.
+ * @returns The answer for each request.
+ */
+function gatewayAnswers(model: string, binding: MediaBinding): (req: { method: string; path: string; body: unknown }) => Reply | undefined {
+  const registers = new Set([...(binding.extra_steps ?? []).filter((s) => s.at === "before").map((s) => s.endpoint), ...(binding.reused_by === undefined ? [] : [model])]);
+  const tasks: string[] = [];
+  return ({ method, path, body }) => {
+    if (method === "GET" && path === "/pricing") return { status: 200, body: { version: "v", data: [] } };
+    if (method === "POST" && path === "/tasks") {
+      tasks.push(String((body as { model?: unknown }).model));
+      return { status: 202, body: { id: `task_${tasks.length}` } };
+    }
+    const asked = /^\/tasks\/task_(\d+)$/.exec(path);
+    if (method !== "GET" || asked === null) return undefined;
+    const reference = registers.has(tasks[Number(asked[1]) - 1]!);
+    const outputs = reference ? [{ type: "value", value: `orf_${asked[1]!.padStart(32, "0")}` }] : [{ type: "file", url: GATEWAY_FILE }];
+    return { status: 200, body: { status: "succeeded", outputs, cost_status: "settled", cost: 0 } };
+  };
+}
+
 /**
  * Run a sample through the runner against a loopback stand-in for the binding's upstream, the binding as the model's only
  * one, and record every request it sent.
@@ -89,14 +117,15 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
   const fake = await fakeUpstream();
   try {
     const pending: { kind: string }[] = [];
-    // OpenRouter is the only reseller the samples cover.
-    fake.answer(openRouterAnswer);
-    const only: ProviderConfigInput = {
-      ...config,
-      upstreams: { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url } },
-      media: { models: { ...config.media.models, [model]: { ...config.media.models[model]!, upstreams: [{ ...binding, weight: 0 }] } } },
-    };
-    const runner = createMediaRunner(createProvider({ config: only, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+    // The samples cover OpenRouter and our gateway, whose bindings are generated from the resellers' when its key is set.
+    const gateway = binding.passthrough === true;
+    fake.answer(gateway ? gatewayAnswers(model, binding) : openRouterAnswer);
+    const upstreams = { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url } };
+    const only: ProviderConfigInput = gateway
+      ? { ...config, upstreams }
+      : { ...config, upstreams, media: { models: { ...config.media.models, [model]: { ...config.media.models[model]!, upstreams: [{ ...binding, weight: 0 }] } } } };
+    const keyOf = gateway ? (name: string): string | undefined => (name === config.upstreams[binding.upstream]!.key_env ? "gateway" : directKeys(name)) : directKeys;
+    const runner = createMediaRunner(createProvider({ config: only, keyOf, llmMaxRetries: 0, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
     const planned = await runner.plan(model, run, { mode: "upstream", upstream: binding.upstream }, { idempotencyKey: "Sample", sourceKeys: {}, clones: [], durations: {} });
     const { answer } = await driven(runner, planned, {
       bounds: () => ({ deadlineAt: Date.now() + 10_000 }),

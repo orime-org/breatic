@@ -1,0 +1,26 @@
+{
+  "model": "wan-2.2-animate-2",
+  "upstream": "orime",
+  "model_id": "wan-2.2-animate-2",
+  "runs": [
+    {
+      "params": {
+        "image": "https://example.com/image.png",
+        "resolution": "480p",
+        "video": "https://example.com/video.mp4",
+        "motion_prompt": ""
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "wan-2.2-animate-2",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "image": "https://example.com/image.png",
+          "resolution": "480p",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

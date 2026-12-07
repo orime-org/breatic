@@ -1,0 +1,23 @@
+{
+  "model": "omnihuman-1.5",
+  "upstream": "orime",
+  "model_id": "omnihuman-1.5",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "image": "https://example.com/image.png"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "omnihuman-1.5",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3",
+          "image": "https://example.com/image.png"
+        }
+      }
+    }
+  ],
+  "steps": []
+}
