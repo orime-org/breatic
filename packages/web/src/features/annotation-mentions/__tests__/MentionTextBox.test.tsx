@@ -158,4 +158,43 @@ describe('MentionTextBox', () => {
     });
     expect(onChange).toHaveBeenLastCalledWith('abcde');
   });
+
+  it('keeps its editor while hidden and takes it down once the box leaves the page', async () => {
+    /**
+     * Shows the box, hidden or not, the way a Space switch does.
+     * @param root0 - The props.
+     * @param root0.mode - Whether the box is on screen.
+     * @returns The box.
+     */
+    function Host({ mode }: { mode: 'visible' | 'hidden' }): React.JSX.Element {
+      return (
+        <React.Activity mode={mode}>
+          <MentionTextBox value='kept' onChange={vi.fn()} onSubmit={vi.fn()} members={MEMBERS} placeholder='Write' />
+        </React.Activity>
+      );
+    }
+    const view = render(<Host mode='visible' />);
+    const editor = await waitFor(() => {
+      const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
+      if (!dom?.editor) throw new Error('editor not mounted');
+      return dom.editor;
+    });
+    view.rerender(<Host mode='hidden' />);
+    await act(() => new Promise((done) => setTimeout(done, 10)));
+    expect(editor.isDestroyed).toBe(false);
+    view.rerender(<Host mode='visible' />);
+    expect(mentionBoxTextOf(editor)).toBe('kept');
+    view.unmount();
+    await act(() => new Promise((done) => setTimeout(done, 10)));
+    expect(editor.isDestroyed).toBe(true);
+  });
 });
+
+/**
+ * The box's words, read off its editor.
+ * @param editor - The editor.
+ * @returns The words.
+ */
+function mentionBoxTextOf(editor: Editor): string {
+  return editor.state.doc.textContent;
+}

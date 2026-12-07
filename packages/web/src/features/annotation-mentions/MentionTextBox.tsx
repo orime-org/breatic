@@ -8,7 +8,7 @@
  * Enter sends and Shift+Enter starts a new line, as the plain box did; with the list open its keys come first. The
  * value is the box's text, each mention written as `[@name](mention:userId)`.
  */
-import { Extension, Node, type Editor } from '@tiptap/core';
+import { Extension, Node } from '@tiptap/core';
 import Document from '@tiptap/extension-document';
 import Paragraph from '@tiptap/extension-paragraph';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -16,7 +16,7 @@ import Text from '@tiptap/extension-text';
 import { UndoRedo } from '@tiptap/extensions';
 import { splitBlock } from '@tiptap/pm/commands';
 import { Plugin } from '@tiptap/pm/state';
-import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type ReactNodeViewProps } from '@tiptap/react';
+import { Editor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 import { Suggestion } from '@tiptap/suggestion';
 import * as React from 'react';
 
@@ -146,6 +146,7 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extens
     ),
     placement: 'bottom-start',
   });
+  let pressing = false;
   return Extension.create({
     name: 'annotationMentionBoxRules',
     priority: 150,
@@ -154,6 +155,19 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extens
         ...(allowMentions ? [Suggestion<MentionMember>({ editor: this.editor, ...suggestion }), createLocalUserInputTracker()] : []),
         new Plugin({
           props: {
+            handleDOMEvents: {
+              // Focus given back by script (a Space shown again) puts the caret where the box last had it at once;
+              // a press places it itself.
+              mousedown: (): boolean => {
+                pressing = true;
+                return false;
+              },
+              focus: (view): boolean => {
+                if (!pressing) view.focus();
+                pressing = false;
+                return false;
+              },
+            },
             // A paste past the cap keeps the longest start that fits, as the plain box's maxLength did.
             handlePaste: (view, _event, slice): boolean => {
               const max = live.current.maxLength;
@@ -210,8 +224,9 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
   const placeholderRef = React.useRef(placeholder);
   placeholderRef.current = placeholder;
 
-  const editor = useEditor({
-    immediatelyRender: true,
+  // Built once and kept while the box is on the page: hiding a Space cleans up effects as unmounting does, and the
+  // words, the caret and the undo history are on the editor (inner#1235 A13, as `PromptEditor` keeps its own).
+  const [editor] = React.useState(() => new Editor({
     extensions: [
       Document,
       Paragraph,
@@ -230,14 +245,24 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
         class: cn('whitespace-pre-wrap break-words outline-none [&_.is-editor-empty::before]:pointer-events-none [&_.is-editor-empty::before]:float-left [&_.is-editor-empty::before]:h-0 [&_.is-editor-empty::before]:text-muted-foreground [&_.is-editor-empty::before]:content-[attr(data-placeholder)]', className),
       },
     },
-    onUpdate: ({ editor: e }: { editor: Editor }) => {
+    onUpdate: ({ editor: e }) => {
       onChangeRef.current(mentionTextFromDoc(e.state.doc));
     },
-  });
+  }));
+  // Taken down once the box has left the page. A hidden Space keeps its elements on the page, so its box stays.
+  const shell = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const element = shell.current;
+    return () => {
+      window.setTimeout(() => {
+        if (element?.isConnected !== true && !editor.isDestroyed) editor.destroy();
+      }, 0);
+    };
+  }, [editor]);
 
   // The value changed from outside (a draft cleared after sending, an edit filled in): show it.
   React.useEffect(() => {
-    if (mentionTextFromDoc(editor.state.doc) === value) return;
+    if (editor.isDestroyed || mentionTextFromDoc(editor.state.doc) === value) return;
     editor.commands.setContent(docFromMentionText(value), { emitUpdate: false });
   }, [editor, value]);
 
@@ -265,7 +290,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
 
   return (
     <MentionRosterProvider members={members}>
-      <div role='presentation' onKeyDown={onClaimedEscape}>
+      <div ref={shell} role='presentation' onKeyDown={onClaimedEscape}>
         <EditorContent editor={editor} />
       </div>
     </MentionRosterProvider>
