@@ -16,7 +16,7 @@ import { z } from "zod";
 export const readGenerationSchema = z.object({
   mode: z.string(),
   model: z.string(),
-  params: z.record(z.string(), z.unknown()),
+  params: z.record(z.string(), z.json()),
   prompt: z.string().optional(),
   shots: z.array(z.object({ prompt: z.string(), duration: z.number() })).optional(),
   lines: z.array(z.object({ speaker: z.number(), prompt: z.string() })).optional(),

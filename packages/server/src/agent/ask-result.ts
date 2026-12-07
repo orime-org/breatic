@@ -81,16 +81,17 @@ export function turnedAwayForModel(calls: readonly TurnedAwayCall[]): ModelMessa
 }
 
 /**
- * The Spaces as the model reads them: a read document's blocks ride beside
- * its content for a proposal to be checked against (inner#2258), and the
- * model, which reads the content, is not sent them a second time.
+ * The Spaces as the model reads them: a read document's blocks (inner#2258)
+ * and a read canvas's node record (inner#2039) ride beside the content for a
+ * proposal to be checked against, and the model, which reads the content, is
+ * not sent them a second time.
  * @param spaces - The Spaces as the page read them.
- * @returns The same Spaces without their blocks.
+ * @returns The same Spaces without their blocks or canvas record.
  */
 export function spacesForModel(spaces: readonly SharedSpace[]): SharedSpace[] {
   return spaces.map((space) => {
-    if (!("blocks" in space)) return space;
-    const { blocks: _beside, ...read } = space;
+    if (!("blocks" in space) && !("canvas" in space)) return space;
+    const { blocks: _blocks, canvas: _canvas, ...read } = space as SharedSpace & { blocks?: unknown; canvas?: unknown };
     return read;
   });
 }

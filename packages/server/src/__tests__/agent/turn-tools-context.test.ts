@@ -93,7 +93,7 @@ describe("turnToolsContext for web_fetch (inner#1664)", () => {
   // Held in a variable, not written inline: the turn argument gains
   // `readPages` with the implementation, and an inline literal would not
   // compile against the argument as it is declared today.
-  const turn = { saveToStorage, studioId: "s1", readDocuments: [], records, memory, readPages, completionWaits };
+  const turn = { saveToStorage, studioId: "s1", readDocuments: [], readCanvases: [], records, memory, readPages, completionWaits };
   const context = turnToolsContext({ web_search: {}, web_fetch: {} }, usage, turn);
 
   it("hands web_fetch the turn's page read beside its usage recorder", () => {

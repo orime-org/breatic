@@ -42,7 +42,7 @@ import { getCompletionInbox } from "@server/modules/completion-inbox/completion-
 import { readPagesFor } from "@server/agent/read-pages.js";
 import { turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
-import type { ChatAttachedChip, ChatSpaceContext, ConsentSnapshot, MessagePart, ToolFailure } from "@breatic/shared";
+import type { ChatAttachedChip, ChatSpaceContext, ConsentSnapshot, MessagePart, ReadCanvas, ToolFailure } from "@breatic/shared";
 import { FAILURE_LINES, toolFailureOf, wireLineOf, wordsForTitle } from "@breatic/shared";
 import { continuationMessageForModel } from "@server/agent/user-turn.js";
 import type { PreparedPicture, UserTurn } from "@server/agent/user-turn.js";
@@ -56,7 +56,7 @@ import { claimFirstMilestone, currentConsent, getContext, serverAnalyticsWanted,
 import { logger } from "@breatic/core";
 import { readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
 import { keyFailureFrame } from "@server/agent/key-failure-frame.js";
-import { pictureFactsOfRows, prefixHash, readDocumentsOf, replayRows, stripThinking } from "@server/agent/history-replay.js";
+import { canvasReadsOfChips, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads } from "@server/agent/history-replay.js";
 import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
@@ -541,6 +541,9 @@ export class MainAgent {
       // Each document as the conversation last read it, read from the history
       // the turn is first assembled from (inner#2258).
       readDocuments: [] as ReadDocument[],
+      // Each canvas as the conversation last read it, the pieces of a canvas
+      // this turn's messages attached included (inner#2039).
+      readCanvases: [] as ReadCanvas[],
       spaces: (opening.kind === "message" ? opening.turn.spaces : opening.space.spaces) ?? [],
       changed: false,
     };
@@ -594,6 +597,11 @@ export class MainAgent {
         requestPictureFacts = [...requestPictureFacts, ...prepared.pictures];
         if (item.space.spaces !== undefined) {
           toolSpace.spaces = item.space.spaces;
+          toolSpace.changed = true;
+        }
+        const attachedReads = canvasReadsOfChips(item.chips);
+        if (attachedReads.length > 0) {
+          toolSpace.readCanvases = withCanvasReads(toolSpace.readCanvases, attachedReads);
           toolSpace.changed = true;
         }
         takenIn.push({ item, message: prepared.message, pictures: prepared.pictures, position: steps.length });
@@ -778,6 +786,9 @@ export class MainAgent {
       // in the turn takes no read away from it.
       if (firstAssembly) {
         toolSpace.readDocuments = readDocumentsOf(history);
+        // The running turn's own message is not in the history (see assemble).
+        const opened = opening.kind === "message" ? canvasReadsOfChips(opening.turn.chips) : [];
+        toolSpace.readCanvases = withCanvasReads(readCanvasesOf(history), opened);
         toolSpace.changed = true;
       }
       let userMessage: ModelMessage;
@@ -1052,6 +1063,7 @@ export class MainAgent {
           projectId,
           actorUserId: userId,
           readDocuments: toolSpace.readDocuments,
+          readCanvases: toolSpace.readCanvases,
           records: projectRecordsFor({ userId, projectId, conversationId, turnIndex, spaces: toolSpace.spaces }),
           memory: agentMemoryFor({ userId, projectId, conversationId }),
           readPages: readPagesFor({ userId, waits: getCompletionInbox() }),
