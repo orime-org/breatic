@@ -282,6 +282,18 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
   });
 
+  it('names a node whose slot a fill replaces when someone picked into the slot since it was read', () => {
+    const hero = seedHero();
+    const proposal = proposalOf([{
+      existing: hero, role: 'generate', type: 'image', name: 'Hero', fills: { style_images: [1] },
+      before: { generation: { mode: 't2i', model: 'paint', slots: { style_images: null } } },
+    } as Node]);
+    expect(editConflicts(proposal, canvasNow())).toEqual([]);
+
+    canvasSpace.setNodeSlotValue(PID, SID, hero, 'styleImageUrls', [PHOTO_URL]);
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
+  });
+
   it('says a node was switched to another model since it was read', () => {
     const hero = seedHero();
     const proposal = proposalOf([promptChange(hero)]);

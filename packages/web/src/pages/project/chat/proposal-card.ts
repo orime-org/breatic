@@ -399,9 +399,15 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       const old = was?.params?.[param];
       if (shown(old) !== shown(value)) settings.push({ field: { param }, before: shown(old), after: shown(value) });
     }
-    for (const [param, indices] of Object.entries(node.fills ?? {})) {
+    // A slot the proposal fills or wires a step into holds what it puts there and nothing else.
+    const slotsPut = new Map(Object.entries(node.fills ?? {}).map(([param, indices]) => [param, indices.map((at) => names[at] ?? '')]));
+    for (const edge of proposal.edges) {
+      if (edge.toIndex !== index || edge.into === undefined || edge.into === 'pool' || edge.into === PANEL_EDITOR_PARAM) continue;
+      slotsPut.set(edge.into, [...(slotsPut.get(edge.into) ?? []), `@${names[edge.fromIndex] ?? ''}`]);
+    }
+    for (const [param, after] of slotsPut) {
       const slot = slotForParam(node.type, node.mode ?? was?.mode ?? '', param);
-      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.params?.[param]), after: indices.map((at) => names[at] ?? '').join(', ') });
+      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[param]), after: after.join(', ') });
     }
     if (node.outputCount !== undefined && was?.outputCount !== node.outputCount) settings.push({ field: 'outputCount', before: shown(was?.outputCount), after: shown(node.outputCount) });
     if (node.prompt !== undefined) {

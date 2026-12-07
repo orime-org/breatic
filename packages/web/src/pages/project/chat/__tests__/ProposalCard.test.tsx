@@ -1098,7 +1098,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         {
           existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
           fills: { style_images: [0] },
-          before: { generation: { mode: 'i2i', model: 'some-model', params: { style_images: ['https://ours.example/image/old-style.png'] } } },
+          before: { generation: { mode: 'i2i', model: 'some-model', slots: { style_images: ['https://ours.example/image/old-style.png'] } } },
         },
       ] as Node[],
     } as CanvasProposal);
@@ -1109,6 +1109,27 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     ]);
     expect(rows).toEqual([['old-style.png', 'Sketch']]);
     expect(screen.getByTestId('proposal-change-row').firstElementChild?.textContent).toBe(t(STYLE_SLOT.labelKey));
+  });
+
+  it('shows a slot an edge from a step goes into as a row: what it held, then the step @\'d', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [
+        { role: 'generate', type: 'image', name: 'Cat', mode: 'i2i', model: 'some-model', takesPrompt: true, prompt: [{ text: 'a cat' }] },
+        {
+          existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true, rerun: true,
+          before: { generation: { mode: 'i2i', model: 'some-model', slots: { style_images: ['https://ours.example/image/old-style.png'] } } },
+        },
+      ] as Node[],
+      edges: [{ fromIndex: 0, toIndex: 1, into: 'style_images' }],
+    } as CanvasProposal);
+
+    const rows = screen.getAllByTestId('proposal-change-row').map((row) => [
+      row.querySelector('[data-testid="proposal-change-old"]')?.textContent,
+      row.querySelector('[data-testid="proposal-change-new"]')?.textContent,
+    ]);
+    expect(rows).toEqual([['old-style.png', '@Cat']]);
   });
 
   it('diffs the words against the mode the node switches to', () => {

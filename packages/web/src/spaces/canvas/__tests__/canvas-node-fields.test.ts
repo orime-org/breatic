@@ -217,6 +217,14 @@ describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
     });
   });
 
+  it('gives what each slot of the mode holds by its param, as the node stores it, and leaves empty slots out', () => {
+    const { picture } = seedPicture();
+    expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toBeUndefined();
+
+    canvasSpace.setNodeSlotValue(PID, SID, picture, 'styleImageUrls', [PHOTO_URL]);
+    expect(nodeFieldsOf(entryOf(picture)).generation?.slots).toEqual({ style_images: [PHOTO_URL] });
+  });
+
   it('gives the result a generation node holds as its content', () => {
     const { picture } = seedPicture();
     const held = seed('image', { name: 'Held', content: 'https://ours.example/image/result.png' });

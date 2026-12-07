@@ -12,6 +12,7 @@
 import { extractPromptText, isStandInOn, type ReadCanvas, type ReadCanvasNode, type ReadGeneration } from '@breatic/shared';
 
 import type { PickSnapshot } from '@web/spaces/canvas/attach-nodes';
+import { slotsFor } from '@web/spaces/canvas/generate/proposal-fills';
 
 /** A node's fields, without how the read handed them to the model. */
 export type NodeFields = Omit<ReadCanvasNode, 'partial' | 'cut'>;
@@ -78,7 +79,24 @@ function generationOf(entry: PickSnapshot['nodes'][number]): ReadGeneration | un
     ...(typeof data.outputCount === 'number' ? { outputCount: data.outputCount } : {}),
     ...wordsByMode('promptsByMode', data.prompts),
     ...wordsByMode('lyricsByMode', data.lyrics),
+    ...slotsHeld(String(entry.type), mode, data),
   };
+}
+
+/**
+ * What each slot of a mode holds, by the slot's param, as the node stores it;
+ * a fill or an edge into a slot replaces it.
+ * @param type - The node's type.
+ * @param mode - The mode in effect.
+ * @param data - The node's data as the snapshot carries it.
+ * @returns The field, or nothing when every slot is empty.
+ */
+function slotsHeld(type: string, mode: string, data: Record<string, unknown>): Pick<ReadGeneration, 'slots'> {
+  const held = Object.fromEntries(slotsFor(type, mode).flatMap((spec) => {
+    const value = data[spec.field];
+    return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0) ? [] : [[spec.param, value]];
+  }));
+  return Object.keys(held).length === 0 ? {} : { slots: held as NonNullable<ReadGeneration['slots']> };
 }
 
 /**

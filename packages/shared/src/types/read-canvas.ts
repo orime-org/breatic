@@ -26,6 +26,8 @@ export const readGenerationSchema = z.object({
   promptsByMode: z.record(z.string(), z.string()).optional(),
   /** Each mode's lyrics, for a song model's second editor. */
   lyricsByMode: z.record(z.string(), z.string()).optional(),
+  /** What each slot of its mode holds, by the slot's param, as the node stores it; an empty slot is left out. */
+  slots: z.record(z.string(), z.json()).optional(),
 });
 
 /** What a read generating node runs, as {@link readGenerationSchema} describes it. */

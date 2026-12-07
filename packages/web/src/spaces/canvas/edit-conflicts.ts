@@ -75,6 +75,7 @@ function driftOf(before: ProposalBefore, now: NodeFields): EditConflictReason | 
   if (was === undefined) return null;
   const params = was.params ?? {};
   if (Object.entries(params).some(([key, value]) => !same(value, is?.params[key]))) return 'changed';
+  if (Object.entries(was.slots ?? {}).some(([key, value]) => !same(value, is?.slots?.[key]))) return 'changed';
   if (RECORDED_GENERATION_FIELDS.some((key) => was[key] !== undefined && !same(was[key] ?? EMPTY_RECORDED_FIELDS[key], is?.[key] ?? EMPTY_RECORDED_FIELDS[key]))) return 'changed';
   /**
    * Whether words recorded by mode (a mode the proposal writes into, lyrics it replaces) changed since.

@@ -470,7 +470,7 @@ describe("a field empty or in another mode when read (implementation adversary r
         name: "Styled",
         locked: false,
         content: POSTER,
-        generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { style_images: [STALE] }, prompt: "Keep the roof." },
+        generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { style_images: [STALE] }, prompt: "Keep the roof.", slots: { style_images: [STALE] } },
         partial: false,
         cut: [],
       },
@@ -492,9 +492,19 @@ describe("a field empty or in another mode when read (implementation adversary r
     expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", prompt: "", outputCount: null } });
   });
 
-  it("records what a slot held when fills replace it", async () => {
+  it("records what a slot held when fills replace it, from the slot itself", async () => {
     const answer = await placed(propose(onCanvas([at("n-photo"), { role: "generate", type: "image", existing: "n-styled", fills: { style_images: [0] } }]), [BLANKS]));
-    expect(beforeOf(answer, 1)).toEqual({ generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { style_images: [STALE] } } });
+    expect(beforeOf(answer, 1)).toEqual({ generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", slots: { style_images: [STALE] } } });
+  });
+
+  it("records a slot read empty as empty", async () => {
+    const answer = await placed(propose(onCanvas([at("n-photo"), { role: "generate", type: "image", existing: "n-blank", mode: "i2i", model: "nano-banana-pro-edit-ultra", prompt: NEW_PROMPT, fills: { style_images: [0] } }]), [BLANKS]));
+    expect(beforeOf(answer, 1)).toMatchObject({ generation: { slots: { style_images: null } } });
+  });
+
+  it("records what a slot held when an edge from a step goes into it", async () => {
+    const answer = await placed(propose(onCanvas([CAT, { role: "generate", type: "image", existing: "n-styled", prompt: [{ text: "A hero. " }, { slot: { kind: "note", label: "Pick Cat into Style" } }] }], { edges: [{ fromIndex: 0, toIndex: 1, into: "style_images" }] }), [BLANKS]));
+    expect(beforeOf(answer, 1)).toMatchObject({ generation: { slots: { style_images: [STALE] } } });
   });
 
   it("records the words of the mode it switches to, not the mode it leaves", async () => {
