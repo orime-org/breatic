@@ -2,10 +2,37 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, expect, it } from "vitest";
+import { buildBody } from "../../media/body.js";
 import { parseProviderConfig, ProviderConfigError, type ProviderConfigInput } from "../schema.js";
-import { shipped } from "./shipped.js";
+import { catalog, shipped, type CatalogGate } from "./shipped.js";
 
 const pricing = { kind: "formula", base_price: 10_000, formula: "", discount_rate: 100 };
+
+/** The settings shared's prompt builders write into a model's prompt (`PROMPT_BUILDERS` in `packages/shared/src/send-params.ts`). */
+const PROMPT_BORNE: Readonly<Record<string, readonly string[]>> = {
+  "nano-banana-2": ["enable_camera", "camera", "lens", "focal_length", "aperture"],
+  "nano-banana-2-relight": ["light_azimuth", "light_elevation", "light_color", "light_color_hex", "light_intensity", "light_quality", "light_reference", "aspect_ratio"],
+};
+
+/**
+ * Whether the application never hands provider a param (shared's `paramsToSend`): a slot it folds into its pool, a shot
+ * the storyboard writes into the prompt, a setting a prompt builder writes into the prompt.
+ * @param model - Our model.
+ * @param name - The param.
+ * @param param - Its catalog entry.
+ * @param param.joins - The pool a slot joins.
+ * @param param.fill - What fills it.
+ * @returns True when it never arrives.
+ */
+const neverSent = (model: string, name: string, param: { joins?: string; fill?: string }): boolean =>
+  param.joins !== undefined || param.fill === "storyboard" || PROMPT_BORNE[model]?.includes(name) === true;
+
+/**
+ * The names a catalog condition reads.
+ * @param when - The condition.
+ * @returns Its switch and the params whose values it compares.
+ */
+const gateNames = (when: CatalogGate | undefined): string[] => (when === undefined ? [] : [...(when.flag_on === undefined ? [] : [when.flag_on]), ...Object.keys(when.equals ?? {})]);
 
 /**
  * A configuration with an exclusive gateway, a reseller with steps, and an LLM route.
@@ -159,5 +186,37 @@ describe("an exclusive upstream (inner#2339)", () => {
   it("binds every shipped media model on the gateway", () => {
     const { models, exclusive } = parseProviderConfig(shipped());
     expect(Object.keys(exclusive?.bindings ?? {}).sort()).toEqual(Object.keys(models).sort());
+  });
+
+  it("passes our params through, but for a switch that only asks for a step after the model, which the gateway's catalog leaves out", () => {
+    const { exclusive } = parseProviderConfig(shipped());
+    expect(buildBody(exclusive!.bindings["tripo-h3.1-t23d"]!, { params: { rig_skeleton: true, texture: true }, prompt: "a cat" })).toEqual({ prompt: "a cat", texture: true });
+  });
+
+  it("sends the gateway no param its catalog leaves out, unless the application never hands it over", () => {
+    // The gateway's catalog is generated from ours (its scripts/catalog-from-breatic.ts): a model's param is left out
+    // when a step after the model asks for it, or when every binding drops it whole and no condition, forced value or
+    // limit reads it. The gateway refuses a run carrying a param its catalog lacks.
+    const { models, rejects, exclusive } = parseProviderConfig(shipped());
+    const sent: string[] = [];
+    for (const model of catalog().models) {
+      const bindings = models[model.name];
+      if (bindings === undefined) continue;
+      const params = model.params as Record<string, { when?: CatalogGate; bounds?: { when: CatalogGate }[]; joins?: string; fill?: string }>;
+      const read = new Set([
+        ...Object.values(params).flatMap((p) => [...gateNames(p.when), ...(p.bounds ?? []).flatMap((b) => gateNames(b.when))]),
+        ...(model.forces ?? []).flatMap((f) => [...gateNames(f.when), ...Object.keys(f.set)]),
+        ...gateNames(model.prompt_when as CatalogGate | undefined),
+      ]);
+      const limits = [...(rejects[model.name] ?? []), ...bindings.flatMap((b) => b.rejects ?? [])].map((r) => r.when);
+      for (const name of Object.keys(params)) {
+        const after = bindings.some((b) => (b.extra_steps ?? []).some((s) => s.at === "after" && s.for_param === name));
+        const dead = bindings.every((b) => b.drops?.[name] === "*") && !read.has(name) && !limits.some((w) => new RegExp(`\\b${name}\\b`).test(w));
+        if (!after && !dead) continue;
+        const body = buildBody(exclusive!.bindings[model.name]!, { params: { [name]: "sample" }, prompt: "" });
+        if (name in body && !neverSent(model.name, name, params[name]!)) sent.push(`${model.name}.${name}`);
+      }
+    }
+    expect(sent).toEqual([]);
   });
 });

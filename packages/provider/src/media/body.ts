@@ -123,9 +123,11 @@ function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
  */
 export function buildBody(binding: MediaBinding, input: MediaInput): Record<string, unknown> {
   // A binding generated for the exclusive gateway sends our params and prompt as they are: the gateway writes each
-  // upstream's fields itself, from the same bindings.
+  // upstream's fields itself, from the same bindings. A switch that only asks for a step after the model (the Tripo rig)
+  // is ours to act on, and the gateway's catalog leaves it out.
   if (binding.passthrough === true) {
-    const passed = Object.fromEntries(Object.entries(input.params).filter(([, value]) => isPresent(value)));
+    const after = new Set((binding.extra_steps ?? []).flatMap((step) => (step.at === "after" && step.for_param !== undefined ? [step.for_param] : [])));
+    const passed = Object.fromEntries(Object.entries(input.params).filter(([name, value]) => isPresent(value) && !after.has(name)));
     return { ...(input.prompt === "" ? {} : { prompt: input.prompt }), ...passed };
   }
   const body: Record<string, unknown> = {};
