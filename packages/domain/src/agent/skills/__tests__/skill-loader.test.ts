@@ -59,57 +59,11 @@ describe.each(skills.map((skill) => [skill.name, skill] as const))("the skill %s
 });
 
 describe.each(skills.filter((skill) => skill.kind === "flow").map((skill) => [skill.name, skill] as const))("the flow %s", (_name, skill) => {
-  it("names templates that exist, the same ones in its header and its stages", () => {
+  it("names templates that exist, the same ones in its header and its body", () => {
     expect(skill.templates.length).toBeGreaterThan(0);
     for (const id of skill.templates) expect(templateIds.has(id), id).toBe(true);
     const named = new Set([...skill.body.matchAll(/`([a-z0-9-]+)`/g)].map((found) => found[1]));
     expect(named).toEqual(new Set(skill.templates));
-  });
-
-  it("says where to start from the user's material, the stages, and how to pick up again", () => {
-    expect(skill.body).toMatch(/^## Where to start$/m);
-    expect(skill.body).toMatch(/^## Stages$/m);
-    expect(skill.body).toMatch(/^## Picking up$/m);
-  });
-
-  it("starts and picks up along the route get_skill lays out, not down its list", () => {
-    const section = (title: string): string => skill.body.split(`## ${title}\n`)[1]?.split("\n## ")[0] ?? "";
-    expect(section("Where to start")).toMatch(/\bon the route\b/);
-    expect(section("Picking up")).toMatch(/\bfirst piece on the route\b/);
-    expect(section("Picking up")).not.toMatch(/\bmeans? that stage is done\b/);
-  });
-
-  it("uses a result the user brings as they wrote it, filling what it leaves open later", () => {
-    const start = skill.body.split("## Where to start\n")[1]?.split("\n## ")[0] ?? "";
-    expect(start).toMatch(/A result the user brings stands as they wrote it: it is not written again or put to them to confirm, and what it leaves open is filled in by the stage that uses it next\./);
-  });
-
-  it("gives the user something to see and pick in its first stage", () => {
-    const stages = skill.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
-    expect(stages.split("\n2. ")[0]).toMatch(/\bpicks?\b/);
-  });
-});
-
-describe.each(["ad-film", "ecommerce-promo", "film", "short-drama"])("the flow %s", (name) => {
-  it("puts its first words and the look to the user in one reply, whose answer confirms the words", () => {
-    const first = byName.get(name)?.body.split("## Stages\n")[1]?.split("\n## ")[0]?.split("\n2. ")[0] ?? "";
-    expect(first).toMatch(/In the same step the (look|hero picture) is (settled|made)\b/);
-    expect(first).toMatch(/Checkpoint: .+ are put to the user in the same reply, which says the .+ go(es)? on as written unless the user changes (it|them); the user's answer picks the .+ and confirms the .+ with any change it carries\.$/m);
-    expect(first).not.toMatch(/for the user to confirm/);
-  });
-});
-
-describe.each(["ad-film", "ecommerce-promo"])("the flow %s", (name) => {
-  it("builds what it says of the product only on the facts the user gives", () => {
-    const stages = byName.get(name)?.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
-    expect(stages.split("\n2. ")[0]).toMatch(/Built on the facts the user gives about the product \(what it does, its specs\)/);
-  });
-});
-
-describe("the flow ecommerce-promo", () => {
-  it("makes the hero picture from the user's photo, or with none from the picture they pick once the look is settled", () => {
-    const stages = byName.get("ecommerce-promo")?.body.split("## Stages\n")[1]?.split("\n## ")[0] ?? "";
-    expect(stages.split("\n2. ")[0]).toMatch(/`product-hero-still` from the user's photo or, with no photo, from the picture the user picks while the product's look is settled first/);
   });
 });
 

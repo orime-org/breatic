@@ -23,7 +23,7 @@ const flow: Skill = {
   offerWhen: ["they ask for one shot of a product they mean to advertise"],
   templates: ["product-ad-15s"],
   sources: [],
-  body: "## Where to start\n\nFrom what they have.\n\n## Stages\n\n1. product-ad-15s\n\n## Picking up\n\nRead the canvas.",
+  body: "## How an ad film is made\n\nA script first, then `product-ad-15s`.",
   references,
 };
 
