@@ -365,7 +365,7 @@ test('brings a note picked on the picture into the list, and keeps it while the 
   await expect(item('note 1')).toHaveAttribute('aria-current', 'true');
   await page.getByTestId('doc-comment-media-annotation-cancel').click();
   await page.getByTestId('media-annotation-discard').click();
-  await expect(box).toHaveValue('');
+  await expect(box).toHaveText('');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 

@@ -187,12 +187,20 @@ test('a rewrite reaches the other canvas, and it says it was edited', async ({ p
   const editing = page.getByTestId('annotation-sticky-body-input');
   await expect(editing).toBeVisible({ timeout: SETTLE_MS });
   // The box opens holding what the note says, and the caret sits after it so
-  // the next keystroke continues the line (user 2026-09-15). `focus()` leaves
-  // the selection where it is and a textarea starts at offset 0, so read this
-  // on a real browser — the caret was at the front of the words.
-  expect(await editing.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(
-    'the shot needs to be slower'.length,
-  );
+  // the next keystroke continues the line (user 2026-09-15). Read on a real
+  // browser, where the caret once sat at the front of the words.
+  await expect
+    .poll(() =>
+      editing.evaluate((el) => {
+        const caret = getSelection();
+        if (caret === null || caret.focusNode === null || !el.contains(caret.focusNode)) return -1;
+        const before = document.createRange();
+        before.selectNodeContents(el);
+        before.setEnd(caret.focusNode, caret.focusOffset);
+        return before.toString().length;
+      }),
+    )
+    .toBe('the shot needs to be slower'.length);
   await editing.fill('the shot needs to be slower and wider');
   await page.getByTestId('annotation-sticky-body-save').click();
 
@@ -218,7 +226,7 @@ test('the keyboard reaches the reply buttons, and a rewrite keeps its own', asyn
 
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('annotation-sticky-reply-cancel')).toBeFocused();
-  await expect(replyBox).toHaveValue('one more thing');
+  await expect(replyBox).toHaveText('one more thing');
 
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('annotation-sticky-reply-post')).toBeFocused();
@@ -227,7 +235,7 @@ test('the keyboard reaches the reply buttons, and a rewrite keeps its own', asyn
   await page.keyboard.press('Shift+Tab');
   await expect(page.getByTestId('annotation-sticky-reply-cancel')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(replyBox).toHaveValue('');
+  await expect(replyBox).toHaveText('');
   // Read off the sticky rather than the replies list: a note with no replies
   // draws no list at all, and `not.toContainText` on an element that is not
   // there fails for want of the element.
