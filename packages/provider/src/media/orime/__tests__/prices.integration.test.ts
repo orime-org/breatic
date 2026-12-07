@@ -7,6 +7,7 @@ import { createProvider, type Provider } from "../../../provider.js";
 import { accountKeys } from "../../../__tests__/keys-harness.js";
 import type { EstimateInput } from "../../../pricing/estimate.js";
 import { fakeUpstream, type FakeUpstream, type Reply } from "../../__tests__/fake-upstream.js";
+import { createMediaRunner } from "../../runner.js";
 
 /** How often the gateway's prices are read again here: short, so a case can wait it out. */
 const REFRESH_MS = 40;
@@ -56,6 +57,10 @@ function config(): ProviderConfigInput {
         image: { upstreams: [{ upstream: "wavespeed", weight: 1, model_id: "vendor/image", prompt_field: "prompt", pricing: ws(100_000) }] },
         unpriced: { upstreams: [{ upstream: "wavespeed", weight: 1, model_id: "vendor/unpriced", prompt_field: "prompt", pricing: ws(100_000) }] },
         broken: { upstreams: [{ upstream: "wavespeed", weight: 1, model_id: "vendor/broken", prompt_field: "prompt", pricing: ws(100_000) }] },
+        limited: {
+          rejects: [{ when: "$length(prompt) > 10", reason: "vendor prompt maxLength 10", source: "https://vendor.example" }],
+          upstreams: [{ upstream: "wavespeed", weight: 1, model_id: "vendor/limited", prompt_field: "prompt", pricing: ws(100_000) }],
+        },
         clone: {
           upstreams: [{
             upstream: "wavespeed",
@@ -94,6 +99,7 @@ function provider(keys: Record<string, string> = { ORIME_API_KEY: "og-key", WS_K
 
 const run = (params: Record<string, unknown> = {}): EstimateInput => ({ params, prompt: "a fox", durations: {}, placeholders: [], durationsMissing: [] });
 const DEFAULT = { mode: "default" } as const;
+const PLAN = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
 const pricingReads = (): { authorization: string | undefined; ifNoneMatch: string | undefined }[] =>
   gw.seen.filter((s) => s.method === "GET" && s.path === "/v1/pricing").map((s) => ({ authorization: s.authorization, ifNoneMatch: s.headers["if-none-match"] }));
 
@@ -218,5 +224,26 @@ describe("the gateway's own prices (inner#2339)", () => {
     const p = provider();
     await readsStarted(p, 2);
     expect(await p.estimate("image", run(), DEFAULT, accountKeys({ wavespeed: "user" }))).toMatchObject({ usd: 0.1, upstream: "wavespeed" });
+  });
+
+  it("lets a run out unpriced when the gateway's rule for it cannot be computed: a price is an estimate, never a refusal", async () => {
+    answersInTurn(published("v1", { image: { kind: "formula", base_price: 1, formula: '{"total_price": (', discount_rate: 100 } }));
+    const p = provider();
+    await readsStarted(p, 2);
+    expect(await p.estimate("image", run(), DEFAULT)).toBeNull();
+    expect(await p.refusal("image", run(), DEFAULT)).toBeNull();
+    const planned = await createMediaRunner(p, { mediaLimits: { maxMediaBytes: 1_000 }, pollIntervalMs: 0 }).plan("image", { params: {}, prompt: "a fox" }, DEFAULT, PLAN);
+    expect(planned).toMatchObject({ state: "send", ticket: { upstream: "orime" } });
+  });
+
+  it("refuses a run past the vendor's own limit, whatever the gateway publishes", async () => {
+    answersInTurn(published("v1", { limited: flat(40_000) }));
+    const p = provider();
+    await readsStarted(p, 2);
+    const long = { ...run(), prompt: "a fox in the snow" };
+    expect(await p.refusal("limited", long, DEFAULT)).toMatchObject({ reason: "vendor prompt maxLength 10" });
+    const planned = await createMediaRunner(p, { mediaLimits: { maxMediaBytes: 1_000 }, pollIntervalMs: 0 }).plan("limited", { params: {}, prompt: long.prompt }, DEFAULT, PLAN);
+    expect(planned.state).toBe("failed");
+    expect(await p.refusal("limited", run(), DEFAULT)).toBeNull();
   });
 });

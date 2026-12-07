@@ -11,7 +11,7 @@ import { billedCost, outputField, outputUrls, type MediaAdapter, type Reach, typ
 import { assertAccountReaches, keyFailureOf, keyFor, keyScope, paidInRun, recordedKeys, ticketOwners, triedOn, type KeySet, type TicketOwners } from "@provider/keys.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
-import { assess, cloneKeyOf, heldClone, isPresent, routeOn, stepRuns, stepSource, withFee, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
+import { assess, cloneKeyOf, heldClone, isPresent, routeOn, stepRuns, stepSource, vendorRefusal, withFee, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
 import type { Provider } from "@provider/provider.js";
 import { accountFailureOf, decide, passingStatus, type Failure } from "@provider/routing/decide.js";
 import { planRoute, type Candidate, type Route, type RoutePlan } from "@provider/routing/route.js";
@@ -814,7 +814,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    */
   const route = async (model: string, input: MediaInput, given: Route, planOptions: PlanOptions, keys: KeySet): Promise<RoutePlan> => {
     // On the exclusive upstream a run pinned to another upstream is served as the default route is (inner#2339).
-    const chosen = routeOn(exclusiveOn(config, keys), given);
+    const exclusive = exclusiveOn(config, keys);
+    const chosen = routeOn(exclusive, given);
     if (chosen.mode === "upstream" && !bound(model, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
     const rules = provider.pricingRules(model);
     const { durations } = planOptions;
@@ -825,6 +826,12 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     const reachable = candidatesOf(config, model, keys);
     assertAccountReaches(model, keys, reachable);
     const candidates = await Promise.all(reachable.map(async (c): Promise<Candidate> => {
+      // The exclusive gateway, the only candidate there, applies each reseller's limits itself: only the vendor's refuse
+      // the run, and a price of the gateway's that cannot be computed leaves it unpriced (inner#2339).
+      if (c.upstream === exclusive) {
+        const refused = await vendorRefusal(rules, run);
+        return refused === undefined ? c : { ...c, unsupported: refused };
+      }
       const read = await assess(rules, c.upstream, run);
       // The rules come from the same configuration as the candidates, so every candidate has one; undefined is for the type.
       /* v8 ignore next -- @preserve */

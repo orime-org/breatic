@@ -8,7 +8,7 @@
 
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
 import { directKeys, shipped, type CatalogModel } from "../../config/__tests__/shipped.js";
-import { rejectedInput } from "../../pricing/estimate.js";
+import { rejectedInput, vendorRefusal } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { createMediaRunner } from "../runner.js";
 import { driven, fakeUpstream, type Reply } from "./fake-upstream.js";
@@ -39,10 +39,13 @@ export interface SampleRun {
  * @param binding - The binding.
  * @param params - Our params.
  * @param prompt - The prompt.
- * @returns True when no limit, voice map or reject of the binding refuses them.
+ * @returns True when no limit, voice map or reject of the binding refuses them (on our gateway, no limit of the vendor).
  */
 export async function takes(model: string, binding: MediaBinding, params: Record<string, unknown>, prompt: string): Promise<boolean> {
-  return (await rejectedInput(provider.pricingRules(model), binding.upstream, { params, prompt, durations: {}, placeholders: [], durationsMissing: [] })) === undefined;
+  const run = { params, prompt, durations: {}, placeholders: [], durationsMissing: [] };
+  // Our gateway is refused a run by the model vendor's limits alone, as the runner refuses it there.
+  if (binding.passthrough === true) return (await vendorRefusal(provider.pricingRules(model), run)) === undefined;
+  return (await rejectedInput(provider.pricingRules(model), binding.upstream, run)) === undefined;
 }
 
 /** One request the runner sent for a sample run: the kind of step it served, the endpoint and the body as sent. */

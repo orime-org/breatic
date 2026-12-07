@@ -672,26 +672,17 @@ export async function estimateCost(rules: PricingRules, availability: Availabili
  * Why no configured upstream the route may use takes a run: the refusal of the first of them in weight order (every
  * configured upstream on the default and cheapest routes, which try the same ones by price; only the named one on an
  * upstream route), the one whose limit the user meets first. A refusal reads no price, so no fee enters it. On the
- * exclusive gateway with no price of its own yet, the vendor's limits alone.
+ * exclusive gateway, the vendor's limits alone (`vendorRefusal`).
  * @param rules - The model's pricing rules.
  * @param availability - Which upstreams are configured, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param given - The caller's mode; a pin is served as the default route on the exclusive gateway.
+ * @param given - The caller's mode.
  * @returns The refusal, or null when one of them takes the run, none is configured (which servability answers), or
  *   none of the configured ones has pricing for the model.
  */
 export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<RejectedInput | null> {
-  const route = routeOn(availability.exclusive, given);
-  const { exclusive } = availability;
-  // The exclusive gateway applies each reseller's limits itself; before it has published a price for the model, the
-  // vendor's own limits are still ours to state.
-  if (exclusive !== undefined && ruleOf(rules, exclusive) === undefined) {
-    const ours = runIn(input);
-    if (input.prompt !== "") ours.fields.prompt = input.prompt;
-    const hit = await firstHeld(rules.rejects ?? [], ours);
-    return hit === undefined ? null : sized(hit, input.prompt);
-  }
-  const pool = routePool(availability, route);
+  if (availability.exclusive !== undefined) return (await vendorRefusal(rules, input)) ?? null;
+  const pool = routePool(availability, given);
   let first: RejectedInput | null = null;
   for (const { upstream } of pool) {
     const read = await assess(rules, upstream, input);
@@ -700,6 +691,21 @@ export async function inputRefusal(rules: PricingRules, availability: Availabili
     first ??= read.rejected;
   }
   return first;
+}
+
+/**
+ * Why the model's vendor refuses a run, by its own limits alone (the model's `rejects`, read in our param names): what
+ * refuses a run on the exclusive gateway, which applies each reseller's limits itself and whose price for a run, if our
+ * evaluator cannot compute it, only leaves the run unpriced (inner#2339).
+ * @param rules - The model's pricing rules, whose `rejects` are the vendor's.
+ * @param input - The prepared run.
+ * @returns The first limit the run breaks, or undefined.
+ */
+export async function vendorRefusal(rules: PricingRules, input: EstimateInput): Promise<RejectedInput | undefined> {
+  const ours = runIn(input);
+  if (input.prompt !== "") ours.fields.prompt = input.prompt;
+  const hit = await firstHeld(rules.rejects ?? [], ours);
+  return hit === undefined ? undefined : sized(hit, input.prompt);
 }
 
 /**
