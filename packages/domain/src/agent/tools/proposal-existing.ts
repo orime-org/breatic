@@ -19,9 +19,10 @@
  */
 import {
   GENERATION_SETTINGS,
-  PANEL_EDITOR_PARAM,
   markedSegments,
   runsOnRun,
+  slotEdgesInto,
+  type CanvasProposal,
   type ProposalBefore,
   type ProposalNode,
   type ReadCanvas,
@@ -51,10 +52,11 @@ export interface ExistingView {
   /** Existing nodes Run generates. */
   runs: ReadonlySet<number>;
   /**
-   * An existing node as the answer carries it, from the node as resolved: its
-   * changes, what it changes from and what it stands for; undefined for a new node.
+   * An existing node as the answer carries it, from the node as resolved and the
+   * answer's routed edges: its changes, what it changes from and what it stands
+   * for; undefined for a new node.
    */
-  answerNode: (index: number, resolved: ProposalNode) => ProposalNode | undefined;
+  answerNode: (index: number, resolved: ProposalNode, edges: CanvasProposal["edges"]) => ProposalNode | undefined;
   /** The canvas the proposal goes to. */
   canvas: { spaceId: string; spaceName: string };
 }
@@ -413,9 +415,9 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     }
   }
   // A result goes into a slot when the node holding the slot runs; one already on the canvas that does not run keeps its slot as it is.
-  for (const edge of sent.edges) {
-    const read = readAt.get(edge.toIndex);
-    if (read === undefined || runs.has(edge.toIndex) || edge.into === undefined || edge.into === "pool" || edge.into === PANEL_EDITOR_PARAM) continue;
+  for (const [index, read] of readAt) {
+    const [edge] = runs.has(index) ? [] : slotEdgesInto(sent.edges, index);
+    if (edge === undefined) continue;
     return { reason: `An edge puts node ${String(edge.fromIndex)} into the "${edge.into}" slot of ${named(read)}, which does not run here; a slot takes what feeds it when its node runs, so mark ${named(read)} rerun.` };
   }
 
@@ -450,10 +452,10 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       removed,
       wordsRead,
       runs,
-      answerNode: (index, resolved) => {
+      answerNode: (index, resolved, edges) => {
         const read = readAt.get(index);
         const node = sent.nodes[index];
-        const writtenInto = sent.edges.some((edge) => edge.toIndex === index && edge.into !== undefined && edge.into !== "pool");
+        const writtenInto = edges.some((edge) => edge.toIndex === index && edge.into !== undefined && edge.into !== "pool");
         return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved, writtenInto);
       },
       canvas: { spaceId: canvas.spaceId, spaceName: canvas.spaceName },

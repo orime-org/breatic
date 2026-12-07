@@ -12,6 +12,7 @@ import {
   PANEL_EDITOR_PARAM,
   promptPlainText,
   proposalMarkSegments,
+  slotEdgesInto,
   type CanvasProposal,
   type ModelCatalog,
 } from '@breatic/shared';
@@ -55,7 +56,7 @@ import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import { catalogEntryOf } from '@breatic/shared/mini-tools';
 import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
-import { writeProposalFills } from '@web/spaces/canvas/generate/proposal-fills';
+import { writeProposalSlots } from '@web/spaces/canvas/generate/proposal-fills';
 import { computeDeletedAssetEntries, type AssetNodeLike } from '@web/spaces/canvas/canvas-upload';
 import { assetsApi } from '@web/data/api/assets';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
@@ -715,8 +716,7 @@ export function useNodeCreation(
               if (!fresh[i] && node.role !== 'generate') return;
               // A reused generation takes its fills too: a template input already
               // holding material lands in its slot this way (inner#1825 §4.1).
-              const slotsInto = proposal.edges.flatMap((edge) => (edge.toIndex === i && edge.into !== undefined && edge.into !== 'pool' && edge.into !== PANEL_EDITOR_PARAM ? [edge.into] : []));
-              writeProposalFills(projectId, spaceId, id, node, sources, slotsInto);
+              writeProposalSlots(projectId, spaceId, id, node, sources, slotEdgesInto(proposal.edges, i).map((edge) => edge.into));
               if (node.role === 'written') {
                 // A written node's words are its body, not a prompt: nothing
                 // generates there, and the body is what the user reads and edits.

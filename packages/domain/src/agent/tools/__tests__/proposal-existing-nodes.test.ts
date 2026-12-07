@@ -520,14 +520,19 @@ describe("a field empty or in another mode when read (implementation adversary r
 });
 
 describe("a song node's lyrics written from a text node (implementation adversary round 1, B3)", () => {
-  it("records the lyrics the node's mode held when a lyrics edge goes into it", async () => {
+  /**
+   * A canvas holding a song node on a model with a lyrics box.
+   * @returns The canvas.
+   * @throws {Error} When the catalog has no such model.
+   */
+  const songCanvas = (): ReadCanvas => {
     const [mode, model] = GENERATION_NODE_MODES.audio.flatMap((one) => {
       const reachable = modelsForMode("audio", one);
       const found = reachable.available ? reachable.models.find((m) => PANEL_EDITOR_PARAM in m.params) : undefined;
       return found === undefined ? [] : [[one, found.name] as const];
     })[0] ?? [];
     if (mode === undefined || model === undefined) throw new Error("no song model in the catalog");
-    const SONG: ReadCanvas = {
+    return {
       ...CANVAS,
       nodes: [...CANVAS.nodes, {
         id: "n-song", type: "audio", name: "Song", locked: false,
@@ -535,6 +540,10 @@ describe("a song node's lyrics written from a text node (implementation adversar
         partial: false, cut: [],
       }],
     };
+  };
+
+  it("records the lyrics the node's mode held when a lyrics edge goes into it", async () => {
+    const SONG = songCanvas();
     const lyrics = { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] };
     const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, lyrics], {
       edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }],

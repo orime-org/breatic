@@ -593,22 +593,23 @@ export function answerFor(
   // could be absent -- the user may press Place or Run before it loads. Each node
   // holding material carries the numbers its registration holds, so it lands
   // the way an upload would.
+  // Each edge names the way the check routed it, so landing, the card and what an existing node records read one
+  // answer and never resolve an edge left without into a second time.
+  const routed = edges.map((edge) => {
+    const chosen = edge.into === undefined ? chosenModelOf(resolved.nodes[edge.toIndex] as ProposalNode) : undefined;
+    const routing = chosen === undefined ? undefined : routeEdges({ ...resolved, edges: [edge] }, edge.toIndex, chosen);
+    const way = routing !== undefined && "routed" in routing ? routing.routed[0]?.entry.way : undefined;
+    return way === undefined ? edge : { ...edge, into: way.into };
+  });
   const onCanvas = existing.kept.size + existing.removed.size === 0 ? {} : { spaceId: existing.canvas.spaceId, spaceName: existing.canvas.spaceName, ...(removeEdges === undefined ? {} : { removeEdges }) };
   return {
     ...resolved,
     ...onCanvas,
     ...(groupName === undefined ? {} : { groupName }),
-    // Each edge names the way the check routed it, so landing reads one
-    // answer and never resolves an edge left without into a second time.
-    edges: edges.map((edge) => {
-      const chosen = edge.into === undefined ? chosenModelOf(resolved.nodes[edge.toIndex] as ProposalNode) : undefined;
-      const routing = chosen === undefined ? undefined : routeEdges({ ...resolved, edges: [edge] }, edge.toIndex, chosen);
-      const way = routing !== undefined && "routed" in routing ? routing.routed[0]?.entry.way : undefined;
-      return way === undefined ? edge : { ...edge, into: way.into };
-    }),
+    edges: routed,
     nodes: nodes.map((node, index) => {
       // A node already on the canvas is answered with what the proposal changes on it, and what that changes from.
-      const answered = existing.answerNode(index, node);
+      const answered = existing.answerNode(index, node, routed);
       if (answered !== undefined) return answered;
       const facts = node.material === undefined ? undefined : materials.get(node.material);
       return facts === undefined || facts === "missing" ? node : { ...node, materialMedia: facts.media };

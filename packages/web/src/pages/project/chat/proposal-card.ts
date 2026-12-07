@@ -10,7 +10,7 @@
  * display name.
  */
 
-import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun } from '@breatic/shared';
+import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun, slotEdgesInto } from '@breatic/shared';
 import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
 
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
@@ -403,10 +403,7 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     }
     // A slot the proposal fills or wires a step into holds what it puts there and nothing else.
     const slotsPut = new Map(Object.entries(node.fills ?? {}).map(([param, indices]) => [param, indices.map((at) => names[at] ?? '')]));
-    for (const edge of proposal.edges) {
-      if (edge.toIndex !== index || edge.into === undefined || edge.into === 'pool' || edge.into === PANEL_EDITOR_PARAM) continue;
-      slotsPut.set(edge.into, [...(slotsPut.get(edge.into) ?? []), `@${names[edge.fromIndex] ?? ''}`]);
-    }
+    for (const edge of slotEdgesInto(proposal.edges, index)) slotsPut.set(edge.into, [...(slotsPut.get(edge.into) ?? []), `@${names[edge.fromIndex] ?? ''}`]);
     // Modes share param names for different slots: the slot is the one of the mode the node ends on.
     const endsOn = node.mode ?? was?.mode ?? '';
     for (const [param, after] of slotsPut) {

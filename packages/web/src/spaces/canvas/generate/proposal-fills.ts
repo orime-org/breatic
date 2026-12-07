@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Filling a placed generation's slots from the proposal's material nodes
- * (inner#1315).
+ * Writing a placed generation's slots: the proposal's material nodes fill
+ * them (inner#1315), and a slot an edge from a step goes into starts empty
+ * for the run to fill (inner#2039).
  *
  * A fill names a slot by the param it travels as, and two slots can share a
  * param (a video's first frame and a talking head's portrait both send
@@ -70,13 +71,13 @@ export function slotsFor(type: string, mode: string): SlotSpec[] {
  * @param into - The slots edges of the proposal go into on this node.
  * @throws {never} Never.
  */
-export function writeProposalFills(
+export function writeProposalSlots(
   projectId: string,
   spaceId: string,
   nodeId: string,
   node: ProposalNode,
   sources: readonly ProposalNode[],
-  into: readonly string[] = [],
+  into: readonly string[],
 ): void {
   const mode = node.mode;
   if (!mode) return;

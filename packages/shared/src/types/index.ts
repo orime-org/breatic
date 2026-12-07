@@ -146,6 +146,7 @@ export {
   GENERATION_SETTINGS,
   proposalPriceSchema,
   feedsOf,
+  slotEdgesInto,
   layersOf,
   layoutFeedsOf,
   TEMPLATE_GUIDE_KEY,

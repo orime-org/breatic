@@ -18,6 +18,7 @@ import { t, tInEveryLocale } from "@shared/i18n/index.js";
 import { isGenerationNodeType, type GenerationNodeType } from "@shared/types/model-catalog.js";
 import type { TemplateStyleIdentity } from "@shared/canvas/template-styles.js";
 import { readGenerationSchema } from "@shared/types/read-canvas.js";
+import { PANEL_EDITOR_PARAM } from "@shared/types/generate-panel.js";
 
 /**
  * What a marked spot in the prompt asks of the user (inner#977): `asset`
@@ -554,6 +555,19 @@ export function feedsOf(proposal: CanvasProposal): Array<{ fromIndex: number; to
     Object.values(node.fills ?? {}).flatMap((indices) => indices.map((fromIndex) => ({ fromIndex, toIndex }))),
   );
   return [...proposal.edges.map(({ fromIndex, toIndex }) => ({ fromIndex, toIndex })), ...fills];
+}
+
+/**
+ * The edges of a proposal into one node that go into a slot: not its
+ * reference pool, not its lyrics box. Recording, the card and landing read
+ * the same edges, routed, so they agree on which slots a proposal replaces.
+ * @param edges - The proposal's edges.
+ * @param index - The node.
+ * @returns Those edges, in order.
+ * @throws {never} Never.
+ */
+export function slotEdgesInto<E extends { readonly toIndex: number; readonly into?: string }>(edges: readonly E[], index: number): Array<E & { into: string }> {
+  return edges.filter((edge): edge is E & { into: string } => edge.toIndex === index && edge.into !== undefined && edge.into !== "pool" && edge.into !== PANEL_EDITOR_PARAM);
 }
 
 /** The key a template's guide text node carries; no template node may use it. */

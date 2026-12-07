@@ -302,6 +302,7 @@ export {
   hasWords,
   occurrences,
   feedsOf,
+  slotEdgesInto,
   layersOf,
   layoutFeedsOf,
   TEMPLATE_GUIDE_KEY,
