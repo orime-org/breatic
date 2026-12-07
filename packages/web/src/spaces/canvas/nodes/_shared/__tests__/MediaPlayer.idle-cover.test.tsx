@@ -3,7 +3,8 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MediaPlayer } from '../MediaPlayer';
+import * as React from 'react';
+import { MediaPlayer, type MediaPlayerHandle } from '../MediaPlayer';
 import { videoSurfaceDemanded } from '../../VideoNode';
 import type { VideoPresentationSource, VideoRendererCallbacks } from '../../../video-presentation/types';
 import type * as RendererModule from '../../../video-presentation/create-video-renderer';
@@ -117,6 +118,24 @@ describe('a transparent video node at rest', () => {
     expect(coverImage()).not.toBeNull();
     fireEvent.pointerEnter(screen.getByTestId('media-player'));
     expect(driver.sessions).toHaveLength(2);
+  });
+
+  // Full screen over a node whose renderer the pool released while it was open: the node takes back where it ended.
+  it('takes a place applied while released and starts there when the user reaches it', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={CANONICAL} videoSource={alpha} poster={COVER} />);
+    const first = driver.sessions[0]!;
+    act(() => first.callbacks.ready(first.element, first.surface));
+    act(() => first.callbacks.evicted?.());
+    act(() => handle.current!.apply({ time: 9, playing: false, muted: true, volume: 0.3 }));
+    expect(handle.current!.read()).toEqual({ time: 9, playing: false, muted: true, volume: 0.3 });
+    fireEvent.pointerEnter(screen.getByTestId('media-player'));
+    const next = driver.sessions[1]!;
+    const seek = vi.spyOn(next.element, 'currentTime', 'set');
+    act(() => next.callbacks.ready(next.element, next.surface));
+    expect(seek).toHaveBeenCalledWith(9);
+    expect(next.element.volume).toBe(0.3);
+    expect(next.element.muted).toBe(true);
   });
 
   it('rests on the loading placeholder when a player with no cover (a Document video block) is released, and wakes on pointer enter', () => {

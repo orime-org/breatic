@@ -1511,6 +1511,9 @@ for (const theme of ['light', 'dark']) {
       expect((await target.boundingBox())!.width).toBeLessThanOrEqual(initial.width + 1);
       await clickAndSettle(page, page.locator(TOP).first());
       const video = media.getByTestId('media-element');
+      // The block plays its presentation once bound (frames-split §7.8), which takes over from the original element;
+      // the nodes are recorded after that, so only a resize could replace them.
+      await expect(video).toHaveAttribute('data-canonical-video-display', /^https?:\/\//, { timeout: 120_000 });
       await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(1);
       await video.evaluate((element: HTMLVideoElement) => {
         const player = element.closest('[data-testid="media-player"]')!;
@@ -1736,10 +1739,15 @@ for (const theme of ['light', 'dark']) {
         await page.locator('[data-testid^="space-tab-name-"]').filter({ hasText: /^Canvas$/ }).click();
         await expect(page.getByTestId('doc-media-video-panel')).toBeHidden();
         await expect.poll(() => playing!.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+        const left = await playing!.evaluate((element: HTMLVideoElement) => element.currentTime);
         await page.getByTestId(`space-tab-name-${String(spaceId)}`).click();
         await expect(entries.first()).toBeVisible();
         await expect(page.getByTestId('doc-media-video-panel')).toHaveCount(0);
-        expect(await target.locator('video').first().evaluate((element) => (window as unknown as { tableVideoNodes: { video: Element } }).tableVideoNodes.video === element)).toBe(true);
+        // A hidden Space lets its presentation go and binds a new one on return (frames-split §7.8); what the user
+        // sees is the video where it was left, still paused.
+        const back = target.locator('video').first();
+        await expect.poll(() => back.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+        await expect.poll(() => back.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeCloseTo(left, 1);
       }
     });
   }

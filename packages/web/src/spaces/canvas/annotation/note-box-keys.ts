@@ -94,3 +94,13 @@ export function useNoteBox(
     [],
   );
 }
+
+/**
+ * Leave Esc to a text box with words in it, which throws its words away (or asks to); the next Esc closes what
+ * holds the box. For a Radix overlay's `onEscapeKeyDown`.
+ * @param event - The key.
+ * @throws {never} Never.
+ */
+export function leaveWordsToTheBox(event: KeyboardEvent): void {
+  if (event.target instanceof HTMLTextAreaElement && event.target.value !== '') event.preventDefault();
+}

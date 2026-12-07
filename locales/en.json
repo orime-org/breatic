@@ -785,6 +785,7 @@
       "unlock": "Unlock node",
       "resetEmpty": "Reset to empty image",
       "history": "History",
+      "annotate": "Annotations",
       "snapshot": "Save snapshot",
       "download": "Download",
       "understand": "Understand",
@@ -3519,8 +3520,7 @@
         "nudgeFar": "Nudge further",
         "pan": "Pan",
         "zoom": "Zoom",
-        "brushSize": "Brush or mark size",
-        "deleteMark": "Delete selected mark",
+        "brushSize": "Brush size",
         "closePanel": "Close panel",
         "exitPick": "Stop picking",
         "cancelNote": "Cancel placing a note"
@@ -3551,6 +3551,26 @@
     },
     "toolsBar": {
       "more": "More"
+    },
+    "mediaAnnotation": {
+      "title": "Annotations · {name}",
+      "failed": "The annotation could not be saved.",
+      "placeholder": "What should change here",
+      "filterAll": "All",
+      "filterOpen": "Open",
+      "discardTitle": "Discard this annotation?",
+      "discard": "Discard",
+      "keepWriting": "Keep writing",
+      "none": "No annotations yet",
+      "noneOpen": "No open annotations",
+      "replies": "{count, plural, one {# reply} other {# replies}}",
+      "whole": "Whole",
+      "pin": "Pin",
+      "hasPin": "Pinned",
+      "hasDrawing": "Drawn on picture",
+      "draw": "Draw",
+      "audioHint": "Click the strip to jump, drag along it to mark a range",
+      "openCount": "{count, plural, one {# open annotation} other {# open annotations}}"
     }
   },
   "auth": {
@@ -4000,7 +4020,8 @@
         "resolve": "Resolve",
         "reopen": "Reopen",
         "deleteThread": "Delete",
-        "deleteReply": "Delete this reply"
+        "deleteReply": "Delete this reply",
+        "edit": "Edit this comment"
       },
       "schemaOutdated": {
         "headline": "Document editor updated",

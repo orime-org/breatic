@@ -41,6 +41,7 @@ import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
 import {
   canGenerate,
+  isMediaAnnotationNodeType,
   newId,
   type CanvasProposal,
   type ModelCatalog,
@@ -143,11 +144,9 @@ import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut
 import {
   brushSizeStep,
   historyAvailability,
-  routeDeleteCommand,
   routeHistoryCommand,
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
-import { steppedMarkSize } from '@web/stores/mark-draft';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
@@ -238,6 +237,7 @@ import {
 import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
+import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
 import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
@@ -1020,7 +1020,7 @@ function CanvasSpaceInner({
   // While a drawing tool is open the buttons act on the drawing (inner#1302 §6.3).
   React.useEffect(() => {
     const shown = historyAvailability(
-      miniToolDraft?.drawing ?? miniToolDraft?.mark ?? null,
+      miniToolDraft?.drawing ?? null,
       miniToolDraft?.exporting ?? false,
       canUndo,
       canRedo,
@@ -1065,18 +1065,10 @@ function CanvasSpaceInner({
       const session = sessionStore.getState();
       const step = brushSizeStep(event);
       const drawing = session.miniTool?.drawing;
-      const mark = session.miniTool?.mark;
-      if (step !== null && (drawing != null || mark != null)) {
+      if (step !== null && drawing != null) {
         event.preventDefault();
         if (session.miniTool?.exporting) return;
-        if (drawing != null) {
-          session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
-          return;
-        }
-        // Markup shares the brush's size keys (inner#1303 §6.2), stepping a
-        // selected object from its own size.
-        const size = steppedMarkSize(mark!, step);
-        if (size !== null) session.setMarkSize(size);
+        session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
         return;
       }
       const action = matchHistoryShortcut(event);
@@ -2259,6 +2251,16 @@ function CanvasSpaceInner({
     // Which mini-tools the Tools submenu lists (inner#888 §7.1).
     type: '',
   });
+  // The media node whose annotations are open (inner#2222); the dialog goes
+  // away with the node.
+  const annotatingId = useCanvasSession((s) => s.mediaAnnotationNodeId);
+  const setAnnotatingId = useCanvasSession((s) => s.setMediaAnnotationNode);
+  const annotatingNode = annotatingId === null ? undefined : nodes.find((n) => n.id === annotatingId && isMediaAnnotationNodeType(n.type));
+  const closeAnnotations = React.useCallback((): void => setAnnotatingId(null), [setAnnotatingId]);
+  // A node deleted while its annotations are open closes them for good: an undo that brings it back does not reopen them.
+  React.useEffect(() => {
+    if (annotatingId !== null && annotatingNode === undefined) setAnnotatingId(null);
+  }, [annotatingId, annotatingNode, setAnnotatingId]);
   const [selectionMenu, setSelectionMenu] = React.useState({
     open: false,
     x: 0,
@@ -2770,7 +2772,9 @@ function CanvasSpaceInner({
       // hijack it. Every other canvas surface suppresses it (R1).
       if (isEditableTarget(event.target as Element | null)) return;
       event.preventDefault();
-      if (readOnly) return;
+      // Someone who may only read gets a menu on a media node, holding its
+      // annotations (inner#2222), and none on any other.
+      if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;
       // Pick session gate (adversarial round-1): the node menu's Upload
       // silently no-ops behind the item-12 gate and its Delete would mutate
       // the pick surface — the pick owns node interactions until Exit.
@@ -3730,8 +3734,6 @@ function CanvasSpaceInner({
       if (isEditableTarget(event.target as Element | null)) return;
       event.preventDefault();
       if (event.repeat) return;
-      // Open markup takes the key for its own selected object or text first.
-      if (routeDeleteCommand(sessionStore.getState()) === 'mark') return;
       const { nodes, edges } = rfStoreApi.getState();
       void deleteElements({
         nodes: nodes.filter((node) => node.selected),
@@ -4039,11 +4041,10 @@ function CanvasSpaceInner({
     [readOnly, nodes, nodeMenu.nodeId],
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
-  // The role term above is what its three neighbours state, and what keeps it
-  // out of the set that reaches a viewer the moment #1958 lifts the early
-  // return in `onNodeContextMenu` — today that return is what keeps this menu
-  // shut for them. The browser makes the request itself so the file lands in
-  // its download list; nothing here learns how it went.
+  // The role term above is what its three neighbours state; a viewer's node
+  // menu is its read-only form, which holds Annotations alone (inner#2222).
+  // The browser makes the request itself so the file lands in its download
+  // list; nothing here learns how it went.
   const downloadFromMenu = React.useCallback((): void => {
     if (menuDownloadUrl !== null) downloadAsset(menuDownloadUrl);
   }, [menuDownloadUrl]);
@@ -4401,6 +4402,7 @@ function CanvasSpaceInner({
     response: videoResolved.query.data, readFailed: videoResolved.query.isError, retrying: videoRetrying, onRetry: retryVideoSource, previewSource: videoResolved.source,
   }), [videoResolved.query.data, videoResolved.query.isError, videoResolved.source, videoRetrying, retryVideoSource]);
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
+  const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId, setAnnotatingId]);
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
   const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
@@ -5337,10 +5339,12 @@ function CanvasSpaceInner({
             onToggleLock={onToggleNodeLock}
             onAddToAgent={addNodeToAgent}
             addToAgentDisabled={chatNavigating}
+            readOnly={readOnly}
+            onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
             // Upload fills / replaces the node's content (node-only; its presence
-            // also gates the Generate / Upload / Tools block). The menu only opens
-            // for editors (onNodeContextMenu returns early when read-only), and
-            // activateNodeUpload no-ops for read-only / pickerless modalities.
+            // also gates the Generate / Upload / Tools block). A viewer's menu
+            // holds Annotations alone (`readOnly`), and activateNodeUpload
+            // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from
             // `UPLOAD_ACCEPT`, so the picker never opens and the press answers
             // with nothing at all.
@@ -5462,6 +5466,17 @@ function CanvasSpaceInner({
             onOpenChange={onEdgeMenuOpenChange}
             onDelete={deleteEdgeFromMenu}
           />
+          {annotatingNode !== undefined ? (
+            <MediaAnnotationDialog
+              projectId={projectId}
+              spaceId={spaceId}
+              node={annotatingNode}
+              myRole={myRole}
+              viewerId={viewerId}
+              readOnly={readOnly}
+              onClose={closeAnnotations}
+            />
+          ) : null}
         </div>
       </PeerActivityContext.Provider>
     </CanvasActionsContext.Provider>

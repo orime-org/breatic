@@ -1083,6 +1083,7 @@
       "unlock": "解鎖節點",
       "resetEmpty": "重設為空白圖片",
       "history": "歷史記錄",
+      "annotate": "註解",
       "snapshot": "儲存快照",
       "download": "下載",
       "understand": "理解",
@@ -3519,8 +3520,7 @@
         "nudgeFar": "移得更遠",
         "pan": "平移",
         "zoom": "縮放",
-        "brushSize": "畫筆或備註大小",
-        "deleteMark": "刪除選取的備註",
+        "brushSize": "畫筆大小",
         "closePanel": "關閉面板",
         "exitPick": "退出選取",
         "cancelNote": "取消放置註解"
@@ -3551,6 +3551,26 @@
     },
     "toolsBar": {
       "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "註解 · {name}",
+      "failed": "註解未能儲存。",
+      "placeholder": "寫下要修改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解決",
+      "discardTitle": "捨棄這則註解？",
+      "discard": "捨棄",
+      "keepWriting": "繼續寫",
+      "none": "還沒有註解",
+      "noneOpen": "沒有未解決的註解",
+      "replies": "{count} 則回覆",
+      "whole": "整體",
+      "pin": "釘",
+      "hasPin": "有位置",
+      "hasDrawing": "有圖形",
+      "draw": "畫圖",
+      "audioHint": "點時間條跳轉，在上面拖動標出時間段",
+      "openCount": "{count} 則未解決的註解"
     }
   },
   "auth": {
@@ -4000,7 +4020,8 @@
         "resolve": "解決",
         "reopen": "重新開啟",
         "deleteThread": "刪除",
-        "deleteReply": "刪除這條回覆"
+        "deleteReply": "刪除這條回覆",
+        "edit": "編輯這條評論"
       },
       "schemaOutdated": {
         "headline": "Document 編輯器已更新",

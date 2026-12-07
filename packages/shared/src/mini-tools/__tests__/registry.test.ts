@@ -155,10 +155,11 @@ describe("MINI_TOOLS registry", () => {
     ]);
   });
 
-  it("marks a picture up in the browser, for people to read", () => {
+  // Retired by media node annotations (inner#2222); kept so old records find its name.
+  it("keeps the retired markup tool's entry for the records it left", () => {
     const mark = miniToolById("image.mark");
     expect(mark?.run.kind).toBe("browser");
-    expect(mark?.markup).toBe(true);
+    expect(mark?.retired).toBe(true);
     expect(mark?.params).toEqual([]);
     expect(mark && outputsOf(mark, {}).map((output) => output.namePrefix)).toEqual(["MARK"]);
   });
@@ -207,7 +208,8 @@ describe("MINI_TOOLS registry", () => {
 
 describe("miniToolsFor", () => {
   it("lists a modality's tools in registry order", () => {
-    expect(miniToolsFor("image").map((tool) => tool.id)).toEqual(BATCH_ONE.image);
+    // A retired tool stays declared and is offered by no node (inner#2222).
+    expect(miniToolsFor("image").map((tool) => tool.id)).toEqual(BATCH_ONE.image.filter((id) => miniToolById(id)?.retired !== true));
     expect(miniToolsFor("video").map((tool) => tool.id)).toEqual(BATCH_ONE.video);
     expect(miniToolsFor("audio").map((tool) => tool.id)).toEqual(BATCH_ONE.audio);
   });
@@ -248,7 +250,6 @@ describe("servedMiniToolsFor", () => {
       "image.crop",
       "image.rotate",
       "image.adjust",
-      "image.mark",
       "image.grid",
       "image.upscale",
     ]);
@@ -259,7 +260,6 @@ describe("servedMiniToolsFor", () => {
       "image.crop",
       "image.rotate",
       "image.adjust",
-      "image.mark",
       "image.grid",
     ]);
   });

@@ -3,14 +3,14 @@
 
 /**
  * Markup objects as Fabric draws them, and read back after the user moves or
- * resizes one (inner#1303 §6.2). One conversion serves the node's canvas and
- * the export, so the two draw alike; sizes are shares of the picture's
- * shorter side, so they come out the same at the node's size and the source's.
+ * resizes one (inner#1303 §6.2), for the annotation dialog's picture
+ * (inner#2222). Sizes are shares of the picture's shorter side, so a drawing
+ * keeps its look at whatever size the picture is shown.
  *
  * Loaded only with the markup canvas: Fabric is not part of the first page load.
  */
 
-import { Ellipse, FabricImage, IText, Path, Point, Rect, util, type FabricObject } from 'fabric';
+import { controlsUtils, Ellipse, IText, Path, Point, Rect, util, type FabricObject } from 'fabric';
 
 import type { MarkObject } from '@web/stores/mark-draft';
 
@@ -145,8 +145,10 @@ function arrowPath(a: [number, number], b: [number, number], stroke: number): st
 function tagged<T extends FabricObject>(shape: T, tags: MarkTags): T & MarkTags {
   shape.set(LOCKS);
   // The crop and expand frames' grips: a background dot ringed with the
-  // foreground, round because a markup object resizes freely. Fabric draws
-  // them on its canvas, so the tokens are read off the page.
+  // foreground, round where it resizes freely and square where it holds the
+  // ratio, as theirs are. A side changes one direction; a corner keeps the
+  // ratio (Fabric's `uniformScaling`). Fabric draws them on its canvas, so the
+  // tokens are read off the page.
   shape.set({
     cornerStyle: 'circle',
     cornerSize: HANDLE_PX,
@@ -155,6 +157,7 @@ function tagged<T extends FabricObject>(shape: T, tags: MarkTags): T & MarkTags 
     cornerStrokeColor: token('--color-foreground'),
     borderColor: token('--color-active-border'),
   });
+  for (const corner of ['tl', 'tr', 'bl', 'br']) shape.controls[corner]!.render = controlsUtils.renderSquareControl;
   shape.setControlVisible('mtr', false);
   // A text keeps its four corners only: its scale becomes its font size, which
   // has one value for both directions (inner#1303 §6.2).
@@ -166,23 +169,13 @@ function tagged<T extends FabricObject>(shape: T, tags: MarkTags): T & MarkTags 
 }
 
 /**
- * The picture under the objects in the export, laid from the top-left corner
- * the objects are measured from (Fabric's own default origin is the centre).
- * @param el - The loaded picture.
- * @returns The picture as a Fabric object.
- */
-export function markBackground(el: HTMLImageElement | HTMLVideoElement): FabricImage {
-  return new FabricImage(el, { left: 0, top: 0, originX: 'left', originY: 'top' });
-}
-
-/**
  * A markup text. Fabric drags a selection inside a text onto another text by
  * default, which the draft has no move for; and it puts its hidden text input
  * on the page body at the caret's place in the canvas's unzoomed pixels plus
  * the canvas's offset on screen, which is off the caret on a zoomed page (the
  * input method's candidates show away from it) and, past the window's edge,
  * scrolls the page when the input takes focus. Here the input sits in the
- * canvas's own box, which moves with the node, at the caret in the scene's
+ * canvas's own box, which moves with the picture, at the caret in the scene's
  * pixels, which are the box's.
  */
 class MarkText extends IText {

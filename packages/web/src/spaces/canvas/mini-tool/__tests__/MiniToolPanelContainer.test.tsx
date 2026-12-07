@@ -357,61 +357,6 @@ describe('MiniToolPanelContainer', () => {
     });
   });
 
-  describe('markup', () => {
-    const RECT = { id: 'r', kind: 'rect', color: '#FF3B30', size: 5, x: 0.1, y: 0.1, w: 0.2, h: 0.2 } as const;
-    const TEXT = { id: 't', kind: 'text', color: '#FF3B30', size: 5, x: 0.5, y: 0.5, text: 'look' } as const;
-
-    beforeEach(() => {
-      canvasSessions.of('').getState().openMiniTool('src', 'image.mark', { sourceContent: 'a.png', params: {} });
-    });
-
-    it('leaves the text being edited at the press and hands the run the objects as they then stand', () => {
-      const onRun = vi.fn(() => Promise.resolve());
-      const session = canvasSessions.of('').getState();
-      session.commitMark([RECT]);
-      session.setMarkEditingText('look');
-      // The canvas writes the text back when it leaves the edit.
-      session.registerMarkChannel({
-        exitEditing: () => {
-          canvasSessions.of('').getState().commitMark([RECT, TEXT]);
-          canvasSessions.of('').getState().setMarkEditingText(null);
-        },
-        discardSelection: () => undefined,
-      });
-      render(tree(source('a.png'), onRun));
-      fireEvent.click(screen.getByTestId('mini-tool-run'));
-      expect(onRun).toHaveBeenCalledWith(
-        'src',
-        expect.objectContaining({ id: 'image.mark' }),
-        expect.anything(),
-        { kind: 'mark', objects: [RECT, TEXT] },
-        { width: 1600, height: 1000 },
-      );
-    });
-
-    // A4, §6.6: the only text emptied in its edit leaves nothing; the press
-    // leaves the edit and finds nothing to run.
-    it('runs nothing when leaving the edit leaves the markup empty', () => {
-      const onRun = vi.fn(() => Promise.resolve());
-      const session = canvasSessions.of('').getState();
-      session.commitMark([TEXT]);
-      session.selectMark('t');
-      session.setMarkEditingText('look');
-      session.registerMarkChannel({
-        exitEditing: () => {
-          canvasSessions.of('').getState().commitMark([]);
-          canvasSessions.of('').getState().setMarkEditingText(null);
-        },
-        discardSelection: () => undefined,
-      });
-      render(tree(source('a.png'), onRun));
-      act(() => canvasSessions.of('').getState().setMarkEditingText(''));
-      expect(screen.getByTestId('mini-tool-run')).toBeDisabled();
-      fireEvent.click(screen.getByTestId('mini-tool-run'));
-      expect(onRun).not.toHaveBeenCalled();
-    });
-  });
-
   describe('expand', () => {
     // A 1600×1000 source: 1:1 wraps it at 1600×1600, 16:9 at 1778×1000.
     const GENFILL = { ...ERASER, name: 'bria-genfill', mode: ['expand'], max_output_side: 1700 } as unknown as ModelEntry;

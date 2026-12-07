@@ -36,7 +36,7 @@ import {
   type GenerationTemplate,
   type NodeType,
 } from "@breatic/shared";
-import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
+import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 
@@ -266,7 +266,7 @@ const BILLED_BY_RUN_TIME = "billed by how long it runs";
 function miniToolLines(): string[] {
   return MINI_TOOL_SOURCES.flatMap(([source, name]) => [
     `- ${name}:`,
-    ...MINI_TOOLS.filter((tool) => tool.source === source).map(
+    ...miniToolsFor(source).map(
       (tool) =>
         `  - ${quoted(t(tool.labelKey))}: ${tool.guide}${tool.run.kind === "container" ? ` (${BILLED_BY_RUN_TIME})` : ""}.`,
     ),
@@ -912,6 +912,36 @@ export function renderProductGuide(): string {
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
+    `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.annotate"))}, which everyone on the project ` +
+      "sees, viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
+      `screen, headed with the word for annotations and the node's name, and a list down ` +
+      `the right with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
+      "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
+      `filmstrip under it; a sound shows its time large, with ${quoted(t("canvas.mediaAnnotation.audioHint"))} under it ` +
+      "for anyone who can write there, and its waveform below. Each note with a time shows on that strip as a mark, a " +
+      "range as a band (over a video's filmstrip, as a thin bar just above it), with a small tab at the top edge of the strip over where it starts that names the note on hover. " +
+      "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
+      "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
+      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
+      `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
+      "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
+      "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +
+      "again puts it back. The left and right arrow keys move the playhead by one frame on a video and a " +
+      `hundredth of a second on a sound. On a picture or video, ${quoted(t("canvas.mediaAnnotation.pin"))} above ` +
+      `the picture places a numbered pin where the picture is pressed, and ${quoted(t("canvas.mediaAnnotation.draw"))} ` +
+      `offers ${quoted(t("canvas.miniTool.mark.select"))}, ${quoted(t("canvas.miniTool.mark.arrow"))}, ` +
+      `${quoted(t("canvas.miniTool.mark.rect"))}, ${quoted(t("canvas.miniTool.mark.ellipse"))}, ` +
+      `${quoted(t("canvas.miniTool.mark.line"))}, ${quoted(t("canvas.miniTool.mark.pen"))} and ` +
+      `${quoted(t("canvas.miniTool.mark.text"))} with a size slider and colour dots, plus undo, redo and clear, in the same row; ` +
+      "while drawing, Delete or Backspace deletes the selected shape and Cmd+Z or Ctrl+Z steps through the drawing. " +
+      "On a video a pin and drawing belong to the frame on screen when the note is sent and show only on that frame or while " +
+      "their note is selected. Notes belong to what the node shows: a node given a new picture, video or sound " +
+      "lists that one's notes, and the earlier ones come back when it is restored from History. Notes go with " +
+      "the node when it is deleted, come back when that is undone, and are not copied with it. A node with open notes on " +
+      "what it shows carries a small speech-bubble mark with their count at its top right, above the full-screen button " +
+      "on a picture or video; with none open the mark has no number and shows only while the pointer is on the node. " +
+      "Pressing it opens the annotations, so anyone on the project can reach them without the node menu. Closing with words " +
+      `not yet sent asks ${quoted(t("canvas.mediaAnnotation.discardTitle"))}`,
     `- ${quoted(t("canvas.contextMenu.copy"))} (Cmd/Ctrl+C) and ${quoted(t("canvas.contextMenu.duplicate"))} ` +
       "(Cmd/Ctrl+D), which places a copy slightly below and to the right, a step further while another node " +
       "already starts there. A copy, pasted or duplicated, carries the original's content but not its history, " +
@@ -1538,21 +1568,7 @@ export function renderProductGuide(): string {
       "the picture. A rectangle or ellipse fills on a mask and is an outline on a sketch; the eraser removes only " +
       "what was drawn. While the panel is open, Cmd+Z or Ctrl+Z and the undo and redo in the view bar step through " +
       "the drawing, and the arrow stays greyed out until something is drawn. " +
-      `${quoted(t("canvas.miniTool.image.mark.label"))} writes notes on the picture for people to read: its panel ` +
-      `starts with ${quoted(t("canvas.miniTool.mark.select"))}, ${quoted(t("canvas.miniTool.mark.arrow"))}, ` +
-      `${quoted(t("canvas.miniTool.mark.rect"))}, ${quoted(t("canvas.miniTool.mark.ellipse"))}, ` +
-      `${quoted(t("canvas.miniTool.mark.line"))}, ${quoted(t("canvas.miniTool.mark.pen"))} and ` +
-      `${quoted(t("canvas.miniTool.mark.text"))}, then undo, redo and clear, with the same size slider and colour ` +
-      "dots below. A shape or text drawn goes back to selecting; until the arrow is pressed, anything drawn can be " +
-      "selected, moved, resized, restyled or deleted with Delete or Backspace, which then deletes that object and " +
-      "not the node. Shapes, lines and pen strokes are picked by pressing on or right beside their line, and a " +
-      "press inside an outlined shape reaches what is under it, except that the selected one can be dragged from " +
-      "anywhere inside its frame, unless the press lands on something drawn above it, which is picked instead; a " +
-      "text is picked anywhere in its box. While the panel is open, Cmd+Z or Ctrl+Z and the view bar's undo and redo step through the " +
-      "markup as a whole, and the [ and ] keys step the size of the selected object, or of the next one drawn when " +
-      "none is selected; while a text is being typed, these keys act on the text itself. " +
-      "The arrow stays greyed out until something is drawn or written, and the result is a plain " +
-      `picture. ${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
+      `${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
       "picture: drag them out past its edges, and once the frame is larger the picture can be dragged inside it. " +
       `The panel's ${quoted(t("canvas.miniTool.param.aspect.label"))} offers Free, 1:1, 2:3, 3:2, 3:4, 4:3, ` +
       "9:16 and 16:9; picking a ratio reshapes the frame around the picture and puts the picture back where it " +
@@ -1610,13 +1626,12 @@ export function renderProductGuide(): string {
       "Once every clip's length is known, the bottom line starts with how long the joined result runs, which follows the crossfade. " +
       `With one clip the panel says ${quoted(t("canvas.miniTool.panel.joinNeedsClip"))} and the arrow stays greyed out. ` +
       `Opened on more clips than a join takes, it says how many it takes, such as ${quoted(t("canvas.miniTool.panel.joinTooMany", { n: joinCap }))}, under the row and again on pressing the arrow, until clips are taken out. The result is ` +
-      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust, markup and " +
+      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
       `grid split are free, ${quoted(t("canvas.miniTool.video.extract-frames.label"))} uses no credits and its bottom line shows ` +
       `${quoted(t("canvas.miniTool.panel.free"))}, the tools marked (${BILLED_BY_RUN_TIME}) in this section's list are billed that way, ` +
-      "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel; in " +
-      `${quoted(t("canvas.miniTool.image.mark.label"))}, Esc first leaves the text being typed, then lets go of ` +
-      "the selected object, and only then closes the panel. While a tool that draws on the picture itself is open " +
-      "(a crop box, an expand frame, the grid's lines and tiles, markup or a drawing), the " +
+      "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel. " +
+      "While a tool that draws on the picture itself is open " +
+      "(a crop box, an expand frame, the grid's lines and tiles or a drawing), the " +
       "arrow keys pressed on the node and Cmd or Ctrl with C, V or D do nothing, so the node stays put and the panel " +
       "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it. " +
       "Pressing the arrow puts the result in new nodes to " +

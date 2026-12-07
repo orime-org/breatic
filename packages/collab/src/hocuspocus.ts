@@ -98,6 +98,7 @@ import { getCollabConfig, getConnectionTimings, getReassemblyLimits } from "@col
 import { convertStoredTablesOnLoad, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 import { convertRetiredModelsOnLoad } from "@collab/services/retired-model-conversion.js";
 import { upgradeTemplateStylesOnLoad } from "@collab/services/template-style-upgrade.js";
+import { seedMediaAnnotationThreadsOnLoad } from "@collab/services/media-annotation-seed.js";
 import { convertStoredTimelineTransformsOnLoad } from "@collab/services/legacy-timeline-transform-conversion.js";
 import {
   acknowledge,
@@ -533,10 +534,13 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
       // A canvas node saved on a retired model is stored under its replacement
       // (#1521), and a prompt's style paragraph written before it carried its
       // record, or edited on a page that drops it, gets the record back
-      // (inner#2196); until they succeed web reads the old forms as before.
+      // (inner#2196), and an image, video or audio node saved before
+      // annotations gets its thread map (inner#2222); until they succeed web
+      // reads the old forms as before.
       if (parsed?.kind === "canvas") {
         await runOnLoad(convertRetiredModelsOnLoad, getCollabConfig().retired_model_migrate_lock_ms, "retired_model_migrated", "retired_model_migrate_failed");
         await runOnLoad(upgradeTemplateStylesOnLoad, getCollabConfig().template_style_upgrade_lock_ms, "template_style_upgraded", "template_style_upgrade_failed");
+        await runOnLoad(seedMediaAnnotationThreadsOnLoad, getCollabConfig().media_annotation_seed_lock_ms, "media_annotation_seeded", "media_annotation_seed_failed");
       }
 
       // The size record starts from the exact size, after the conversion

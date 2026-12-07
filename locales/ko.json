@@ -1083,6 +1083,7 @@
       "unlock": "노드 잠금 해제",
       "resetEmpty": "빈 이미지로 초기화",
       "history": "기록",
+      "annotate": "주석",
       "snapshot": "스냅샷 저장",
       "download": "다운로드",
       "understand": "내용 읽기",
@@ -3519,8 +3520,7 @@
         "nudgeFar": "더 멀리 이동",
         "pan": "화면 이동",
         "zoom": "확대/축소",
-        "brushSize": "브러시 또는 마크 크기",
-        "deleteMark": "선택한 마크 삭제",
+        "brushSize": "브러시 크기",
         "closePanel": "패널 닫기",
         "exitPick": "선택 모드 종료",
         "cancelNote": "주석 배치 취소"
@@ -3551,6 +3551,26 @@
     },
     "toolsBar": {
       "more": "더보기"
+    },
+    "mediaAnnotation": {
+      "title": "주석 · {name}",
+      "failed": "주석을 저장하지 못했습니다.",
+      "placeholder": "수정할 내용을 적으세요",
+      "filterAll": "전체",
+      "filterOpen": "미해결",
+      "discardTitle": "이 주석을 버릴까요?",
+      "discard": "버리기",
+      "keepWriting": "계속 쓰기",
+      "none": "아직 주석이 없습니다",
+      "noneOpen": "미해결 주석이 없습니다",
+      "replies": "답글 {count}개",
+      "whole": "전체",
+      "pin": "핀",
+      "hasPin": "위치 표시",
+      "hasDrawing": "도형 표시",
+      "draw": "그리기",
+      "audioHint": "스트립을 클릭해 이동하고, 드래그해 구간을 표시하세요",
+      "openCount": "미해결 주석 {count}개"
     }
   },
   "auth": {
@@ -4000,7 +4020,8 @@
         "resolve": "해결",
         "reopen": "다시 열기",
         "deleteThread": "삭제",
-        "deleteReply": "이 답글 삭제"
+        "deleteReply": "이 답글 삭제",
+        "edit": "이 댓글 수정"
       },
       "schemaOutdated": {
         "headline": "Document 편집기가 업데이트되었습니다",

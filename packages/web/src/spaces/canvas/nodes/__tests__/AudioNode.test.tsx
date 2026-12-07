@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 import { AudioNode } from '@web/spaces/canvas/nodes/AudioNode';
+import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
 
 describe('AudioNode', () => {
   it('renders placeholder when no url', () => {
@@ -13,7 +14,7 @@ describe('AudioNode', () => {
   });
 
   it('renders the media player audio element when url is present', () => {
-    render(
+    renderWithTooltips(
       <AudioNode
         data={{ content: 'https://e.com/a.mp3', handling: false }}
       />,

@@ -71,7 +71,7 @@ describe('CANVAS_SHORTCUT_GROUPS', () => {
       ['group', ['group', 'ungroup']],
       ['select', ['marquee', 'toggleSelect', 'nudge', 'nudgeFar']],
       ['view', ['pan', 'zoom']],
-      ['drawing', ['brushSize', 'deleteMark']],
+      ['drawing', ['brushSize']],
       ['exit', ['closePanel', 'exitPick', 'cancelNote']],
     ]);
   });
@@ -84,7 +84,7 @@ describe('CANVAS_SHORTCUT_GROUPS', () => {
       'undo', 'redo', 'copy', 'paste', 'duplicate', 'delete',
       'group', 'ungroup',
       'nudge', 'nudgeFar',
-      'brushSize', 'deleteMark',
+      'brushSize',
       'exitPick', 'cancelNote',
     ]);
   });

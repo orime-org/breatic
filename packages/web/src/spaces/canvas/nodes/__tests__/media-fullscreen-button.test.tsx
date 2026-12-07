@@ -80,7 +80,6 @@ describe.each(NODES)('$name node full-screen button', ({ Node, content }) => {
           sourceSize: null,
           drawing: null,
           expand: null,
-          mark: null,
           exporting: false,
         } satisfies MiniToolDraft,
       });

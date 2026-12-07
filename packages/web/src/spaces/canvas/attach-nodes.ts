@@ -7,6 +7,8 @@ import {
   dialogueSpeakers,
   dialogueText,
   isGenerationNodeType,
+  isMediaAnnotationNodeType,
+  MEDIA_ANNOTATION_THREADS_KEY,
   RETIRED_NODE_FIELDS,
   type ModelCatalog,
   storedParagraphWords,
@@ -25,6 +27,7 @@ import { clipAttachmentName, hashOf } from '@web/lib/attachment-naming';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
 import { toAbsolutePosition } from '@web/spaces/canvas/group-geometry';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
+import { annotationsForAgent } from '@web/spaces/canvas/media-annotation/media-annotation-agent';
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import {
   chipDisplayText,
@@ -265,6 +268,13 @@ export function snapshotOfPick(
     });
     // A retired feature's fields stay in old documents but are never sent to a model.
     for (const key of RETIRED_NODE_FIELDS) delete data[key];
+    // A media node's threads go over as its annotations, read and marked
+    // against the picture it shows now (inner#2222 design §4.2).
+    if (isMediaAnnotationNodeType(node.type)) {
+      const content = typeof data.content === 'string' ? data.content : undefined;
+      data.annotations = annotationsForAgent(data[MEDIA_ANNOTATION_THREADS_KEY], { kind: node.type, content });
+      delete data[MEDIA_ANNOTATION_THREADS_KEY];
+    }
     const current = isGenerationNodeType(node.type)
       ? currentGeneration(
         node.type,

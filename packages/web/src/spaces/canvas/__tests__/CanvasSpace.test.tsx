@@ -4073,18 +4073,18 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       // by the physical key, so this holds on every keyboard layout.
       describe('a tool layer open on a node', () => {
         /**
-         * Mount a selected node and open the markup tool on it.
+         * Mount a selected node and open the sketch tool, which draws on a layer over it.
          */
-        const mountWithMarkup = (): void => {
+        const mountWithToolLayer = (): void => {
           mountWithSelection();
           act(() => {
             canvasSessions.of('s').getState()
-              .openMiniTool('n1', 'image.mark', { sourceContent: 'https://cdn/a.png', params: {} });
+              .openMiniTool('n1', 'image.sketch', { sourceContent: 'https://cdn/a.png', params: {} });
           });
         };
 
         it('copy leaves the clipboard alone', () => {
-          mountWithMarkup();
+          mountWithToolLayer();
           expect(copyAndRead()).toBe('');
         });
 
@@ -4092,7 +4092,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
           ['the space', 'space'],
           ['the agent panel', 'agent'],
         ] as const)('paste with %s active creates no node and keeps the tool open', (_name, region) => {
-          mountWithMarkup();
+          mountWithToolLayer();
           useUIStore.setState({ activeRegion: region });
           const { addNode } = spyWrites();
           dispatchPaste('hello');
@@ -4110,7 +4110,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
             position: { x: 0, y: 0 },
             data: { name: 'N', createdAt: 1, createdBy: 'u', locked: false, attachments: [] },
           });
-          mountWithMarkup();
+          mountWithToolLayer();
           const event = new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true, cancelable: true });
           act(() => {
             keyTarget().dispatchEvent(event);

@@ -42,7 +42,6 @@ import { createEmptyNode, type CreatableNodeType } from '@web/spaces/canvas/node
 import { tooLargeMessage } from '@web/spaces/canvas/generate/execute-error-message';
 import { resolveUploadFailure } from '@web/spaces/canvas/upload-failure';
 import type { DrawOp } from '@web/stores/drawing-draft';
-import type { MarkObject } from '@web/stores/mark-draft';
 import { useUploadMarksStore, type UploadMarkMessage } from '@web/stores/upload-marks';
 
 /** The node a tool reads, as the canvas holds it. */
@@ -61,13 +60,12 @@ export interface MiniToolSourceNode {
 
 /**
  * What the user made on the node, copied out at the press (inner#1303 §5):
- * a drawing tool's strokes, an expand tool's frame with the source's pixel
- * size it was measured against, or markup's objects.
+ * a drawing tool's strokes, or an expand tool's frame with the source's
+ * pixel size it was measured against.
  */
 export type MiniToolCapture =
   | { kind: 'strokes'; ops: readonly DrawOp[] }
-  | { kind: 'expand'; frame: ExpandFrame; sourceSize: PixelSize }
-  | { kind: 'mark'; objects: readonly MarkObject[] };
+  | { kind: 'expand'; frame: ExpandFrame; sourceSize: PixelSize };
 
 /** The images an expand press uploads: the padded picture and the mask of its new area. */
 export interface ExpandExport {

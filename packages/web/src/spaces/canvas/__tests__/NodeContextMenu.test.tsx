@@ -111,6 +111,27 @@ describe('NodeContextMenu', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
+  // inner#2222: image, video and audio nodes open their annotations from here.
+  it('offers Annotations when a handler is supplied and opens them on selection', () => {
+    const onAnnotate = vi.fn();
+    setup({ target: 'node', onAnnotate });
+    fireEvent.click(screen.getByTestId('node-menu-annotate'));
+    expect(onAnnotate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Annotations out when no handler is supplied', () => {
+    setup({ target: 'node' });
+    expect(screen.queryByTestId('node-menu-annotate')).toBeNull();
+  });
+
+  // A viewer may read annotations and nothing else on a node.
+  it('shows a viewer only Annotations, without the lock', () => {
+    setup({ target: 'node', readOnly: true, onAnnotate: () => {} });
+    expect(screen.getByTestId('node-menu-annotate')).toBeInTheDocument();
+    expect(screen.queryByTestId('node-menu-lock-toggle')).toBeNull();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+  });
+
   it('omits action items whose handlers are not supplied (lock always present)', () => {
     setup({ target: 'node' });
     expect(screen.queryByTestId('node-menu-copy')).toBeNull();

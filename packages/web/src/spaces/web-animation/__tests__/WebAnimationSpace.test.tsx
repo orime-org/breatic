@@ -34,7 +34,7 @@ import { toast } from '@web/lib/toast';
 import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { placeVideoOnCanvas } from '@web/spaces/canvas/place-video-on-canvas';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { bodyText } from '@web/spaces/document/use-comment-cards';
+import { commentBodyText } from '@web/lib/comment-body-text';
 import { webAnimationAnnotationStore } from '@web/spaces/web-animation/annotation-thread-store';
 import { motionListQueryKey } from '@web/spaces/web-animation/use-motion-lists';
 import { WebAnimationSpace } from '@web/spaces/web-animation/WebAnimationSpace';
@@ -634,7 +634,7 @@ describe('opening an annotation', () => {
     await user.type(within(card).getByTestId('doc-comment-reply-input'), 'For the second');
     await user.click(within(card).getByTestId('doc-comment-reply-save'));
     const threads = [...webAnimationAnnotationStore({ doc: getDoc(docName.webAnimationSpace(PROJECT, SPACE)), readWho: () => ({ role: 'editor', viewerId: 'u1' }) }).getThreads().values()];
-    const bodies = (words: string): string[] => (threads.find((thread) => bodyText(thread.comments[0]!.body) === words)?.comments ?? []).map((comment) => bodyText(comment.body));
+    const bodies = (words: string): string[] => (threads.find((thread) => commentBodyText(thread.comments[0]!.body) === words)?.comments ?? []).map((comment) => commentBodyText(comment.body));
     await waitFor(() => expect(bodies('Second note')).toEqual(['Second note', 'For the second']));
     expect(bodies('First note')).toEqual(['First note']);
     await openFromPanel(user, 'First note');
@@ -977,7 +977,7 @@ describe('the result a modification started from', () => {
       { text: 'Earliest open note', executionId: OLDER, timeSeconds: 2 },
     ]);
     const store = webAnimationAnnotationStore({ doc: getDoc(docName.webAnimationSpace(PROJECT, SPACE)), readWho: () => ({ role: 'editor', viewerId: 'u1' }) });
-    const settled = [...store.getThreads().values()].find((thread) => bodyText(thread.comments[0]!.body) === 'Settled note')!;
+    const settled = [...store.getThreads().values()].find((thread) => commentBodyText(thread.comments[0]!.body) === 'Settled note')!;
     await store.resolveThread({ threadId: settled.id });
     const user = await onModification();
     await user.click(await screen.findByRole('button', { name: t('spaces.webAnimation.baseWithAnnotations', { base: 'Older logo', count: 2 }) }));
@@ -1936,10 +1936,11 @@ describe('annotation marks on the frame and the play bar', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Halfway note');
   });
 
-  it('gives a marker a hit area 24px wide around its 6x10 mark, above the track', async () => {
+  it('gives a marker a 24x24 hit area growing up from its 6x10 mark, on a row above the thumb', async () => {
     const { ids: [id] } = await onNewer([{ text: 'Halfway', executionId: NEWER, timeSeconds: 2 }]);
     const marker = await screen.findByTestId(`motion-marker-${id}`);
-    expect(marker).toHaveClass('w-6', 'top-0');
+    expect(marker).toHaveClass('w-6', 'h-6', 'bottom-0');
+    expect(marker.parentElement).toHaveClass('top-0', 'h-2.5');
     expect(marker.querySelector('span')).toHaveClass('h-2.5', 'w-1.5');
   });
 

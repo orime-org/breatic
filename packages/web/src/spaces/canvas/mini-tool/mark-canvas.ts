@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The markup canvas on the node (inner#1303 §6.2), as a controller over one
+ * The markup canvas over the annotation dialog's picture (inner#1303 §6.2, inner#2222), as a controller over one
  * Fabric canvas. The draft's object list is the only copy of what is drawn:
  * the user's gestures are written back to it, one step each, and a change
  * made elsewhere (undo, redo, clear, a source reset) is reconciled onto the
@@ -17,8 +17,7 @@ import { Canvas, IText, PencilBrush, type FabricObject, type Point } from 'fabri
 import { newId } from '@breatic/shared';
 
 import { fromFabric, markFontPx, markStrokePx, toFabric, type DrawBox, type MarkFabricObject } from '@web/spaces/canvas/mini-tool/mark-fabric';
-import type { CanvasSessionState } from '@web/stores/canvas-session';
-import type { MarkChannel, MarkDraft, MarkObject } from '@web/stores/mark-draft';
+import type { MarkChannel, MarkDraft, MarkHost, MarkObject } from '@web/stores/mark-draft';
 
 /** Below this drag, in screen pixels, a shape tool's press is a click and draws nothing. */
 export const MARK_MIN_DRAG_PX = 4;
@@ -92,13 +91,11 @@ export class MarkCanvasController {
 
   private box: DrawBox;
 
-  /** The canvas page's zoom, which the node is drawn at on screen. */
+  /** The zoom the picture is drawn at on screen. */
   private zoom: number;
 
-  private readonly read: () => CanvasSessionState;
-
-  /** The opening of the panel this canvas draws for; a later one has its own draft. */
-  private readonly opening: number;
+  /** The draft this canvas draws and writes. */
+  private readonly host: MarkHost;
 
   /** Set while this canvas changes itself to match the draft; no event is written back then. */
   private suppressed = false;
@@ -126,14 +123,13 @@ export class MarkCanvasController {
    * Build the canvas over an element.
    * @param el - The canvas element.
    * @param box - The picture's drawn size.
-   * @param session - Reads the canvas session.
-   * @param zoom - The canvas page's zoom.
+   * @param host - The draft it draws and writes.
+   * @param zoom - The zoom the picture is drawn at on screen.
    */
-  constructor(el: HTMLCanvasElement, box: DrawBox, session: () => CanvasSessionState, zoom: number) {
+  constructor(el: HTMLCanvasElement, box: DrawBox, host: MarkHost, zoom: number) {
     this.box = box;
     this.zoom = zoom;
-    this.read = session;
-    this.opening = session().panelSession;
+    this.host = host;
     this.canvas = new MarkCanvas(el, {
       width: box.width,
       height: box.height,
@@ -161,28 +157,25 @@ export class MarkCanvasController {
   }
 
   /**
-   * The canvas session, while the panel is still on the opening this canvas
-   * was built for. Every read of the draft and every write goes through it, so
-   * a canvas outliving its opening touches no later one.
-   * @returns The session, or null once the panel was closed or opened again.
+   * The draft's writer, while it still has a draft. Every write goes through
+   * it, so a canvas outliving its draft touches nothing.
+   * @returns The host, or null once its draft is gone.
    */
-  private live(): CanvasSessionState | null {
-    const session = this.read();
-    return session.panelSession === this.opening ? session : null;
+  private live(): MarkHost | null {
+    return this.host.draft() === null ? null : this.host;
   }
 
   /**
-   * The markup draft of the opening this canvas was built for.
-   * @returns It, or null when markup is not open or the panel was opened again since.
+   * The draft this canvas draws.
+   * @returns It, or null once it is gone.
    */
   private draft(): MarkDraft | null {
-    return this.live()?.miniTool?.mark ?? null;
+    return this.host.draft();
   }
 
   /** Clear the draft's selection, when it has one. */
   private unselect(): void {
-    const session = this.live();
-    if (session?.miniTool?.mark?.selectedId != null) session.selectMark(null);
+    if (this.host.draft()?.selectedId != null) this.host.selectMark(null);
   }
 
   /**
@@ -334,9 +327,8 @@ export class MarkCanvasController {
    * @param draft - The draft.
    */
   private applyTool(draft: MarkDraft): void {
-    const exporting = this.live()?.miniTool?.exporting ?? false;
-    this.canvas.isDrawingMode = draft.tool === 'pen' && !exporting;
-    this.canvas.skipTargetFind = draft.tool !== 'select' || exporting;
+    this.canvas.isDrawingMode = draft.tool === 'pen';
+    this.canvas.skipTargetFind = draft.tool !== 'select';
     const brush = this.canvas.freeDrawingBrush;
     if (brush !== undefined) {
       brush.color = draft.color;
@@ -399,11 +391,10 @@ export class MarkCanvasController {
   /**
    * Whether a press is one this canvas draws or selects with.
    * @param opt - The pointer event.
-   * @returns True for the left button while nothing is exporting.
+   * @returns True for the left button.
    */
   private usable(opt: PointerInfo): boolean {
-    const session = this.live();
-    return session !== null && !this.suppressed && (opt.e.button ?? 0) === 0 && !(session.miniTool?.exporting ?? false);
+    return this.live() !== null && !this.suppressed && (opt.e.button ?? 0) === 0;
   }
 
   /**

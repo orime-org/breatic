@@ -13,7 +13,9 @@ import {
   AUDIO_GENERATION_MODES,
   CANVAS_NODES_KEY,
   GENERATION_NODE_MODES,
+  MEDIA_ANNOTATION_THREADS_KEY,
   canGenerate,
+  isMediaAnnotationNodeType,
 } from '@breatic/shared';
 
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -691,6 +693,11 @@ function buildDataMap(
   // over the wire carrying `replies` — annotations are not creatable through
   // the clipboard, and every other birth path builds its data fresh.
   if (type === 'annotation') map.set('replies', new Y.Array<Y.Map<unknown>>());
+  // A media node's annotation threads (inner#2222), born with it for the same
+  // #1880 race: two people writing the first thread on a node with no map
+  // would each create one and the merge would keep one. Collab gives the map
+  // to nodes saved before it existed (`media-annotation-seed.ts`).
+  if (isMediaAnnotationNodeType(type)) map.set(MEDIA_ANNOTATION_THREADS_KEY, new Y.Map<unknown>());
   return map;
 }
 
