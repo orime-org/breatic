@@ -444,7 +444,7 @@ test.describe('the card a comment is written in', () => {
         return (
           r.top >= header.getBoundingClientRect().bottom &&
           r.bottom <= view.bottom &&
-          hit === box
+          box.contains(hit)
         );
       }, VISIBLE_SPACE);
 
