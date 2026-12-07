@@ -545,7 +545,7 @@ describe("a Document body upload (breatic#1574)", () => {
       size: 4096, client_hash: crypto.randomBytes(32).toString("hex"), node_id: crypto.randomUUID(), source: "mini_tool", tool_name: toolName,
     });
     expect((await ask("image.mark")).status).toBe(422);
-    expect((await ask("image.crop")).status).toBe(200);
+    expect((await ask("image.crop")).status).toBe(201);
   });
 
   it("refuses an upload id on a studio avatar", async () => {
