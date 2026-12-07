@@ -22,7 +22,7 @@ The product's facts (what it does, its specs, its colours), who the ad is for, t
 
 | Part | Template | Fits when |
 |---|---|---|
-| The hero picture | `product-hero-still` | made from the user's photo of the product |
+| The hero picture | `product-hero-still` | from the user's photo of the product, or from the picture they picked once the product's look is worked out |
 | The film | `product-ad-15s` | a vertical 15-second ad |
 | The film | `product-commercial-shotlist` | a premium product film |
 | The film | `launch-story-3-beat` | a problem-and-reveal story |

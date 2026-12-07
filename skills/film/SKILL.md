@@ -30,7 +30,7 @@ The story, its length, the feel they want, and any characters or places they alr
 | A trailer | `trailer-beat-3-shot` | a 21:9 trailer that promotes the film, under its own trailer score |
 | The score | `section-mapped-score` | music in sections that follow the film's parts, when the shots carry no music of their own |
 
-What each template needs and draws is in its own definition, read with get_generation_template.
+What each template needs and draws is in its own definition, read with get_generation_template; a scene's shot list is written in the shots and lengths of the template that makes it.
 
 ## Where it goes wrong
 

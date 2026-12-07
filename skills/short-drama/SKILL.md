@@ -25,12 +25,12 @@ A character with no picture has their look settled, and the picture the user pic
 | Part | Template | Fits when |
 |---|---|---|
 | The places | `scene-plate` | a place the scenes return to |
-| A whole episode | `short-drama-episode` | an episode of three scenes |
+| A whole episode | `short-drama-episode` | an episode played from one script, three scenes or more (more by copying the last scene) |
 | An opening hook | `short-drama-reversal` | an opening between two characters, from a picture of each: the premise, rising tension and one reversal in one 15-second shot |
 | One line close up | `emotional-dialogue-timeline` | a line said close up, with its feeling |
 | Dialogue as sound | `two-voice-dialogue` | the lines alone, to place under scenes |
 
-What each template needs and draws is in its own definition, read with get_generation_template.
+What each template needs and draws is in its own definition, read with get_generation_template; the script's scenes are written in the length of the template's scenes.
 
 ## Where it goes wrong
 
