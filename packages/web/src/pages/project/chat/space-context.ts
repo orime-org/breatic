@@ -27,6 +27,7 @@ import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nod
 import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
+import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 import type { FitInput } from '@web/pages/project/chat/canvas-fit';
 import { canvasGraphs } from '@web/stores/canvas-graph';
@@ -98,6 +99,7 @@ function selectedOn(spaceId: string, nodes: ReadonlyArray<{ id: string; parentId
  * @param queryClient - Holds each model's first voice.
  * @param catalog - The model catalog.
  * @param picked - Only these nodes, and a group's members with it; every node when absent.
+ * @param firstVoiceOf - Reads each model's first voice; the cached one when absent.
  * @returns The canvas, empty when none of the nodes can be handed over.
  */
 export function readCanvas(
@@ -106,13 +108,15 @@ export function readCanvas(
   queryClient: QueryClient,
   catalog: ModelCatalog,
   picked?: readonly string[],
+  firstVoiceOf?: FirstVoiceOf,
 ): FitInput {
   const nodes = readNodes(doc);
-  // A first voice that is not cached is left out: nothing is asked for here.
+  // The caller fetches the first voices it reads (`withFirstVoices`); without that reader, only cached ones are named.
+  const readers = pickReaders(queryClient, catalog, doc);
   const snapshot = snapshotOfPick(
     { nodes, edges: readEdges(doc) },
     picked ?? nodes.map((n) => n.id),
-    pickReaders(queryClient, catalog, doc),
+    firstVoiceOf === undefined ? readers : { ...readers, firstVoiceOf },
   );
   if (snapshot === null) return { nodes: [], edges: [] };
   const selected = selectedOn(spaceId, nodes);

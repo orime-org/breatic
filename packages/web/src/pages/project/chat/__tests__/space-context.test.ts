@@ -29,7 +29,7 @@ vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => 
   peekDocumentEditor: (name: string) => editors.get(name),
 }));
 
-const { addEdge, addNode } = await import('@web/data/yjs/canvas-space');
+const { addEdge, addNode, setNodeMode } = await import('@web/data/yjs/canvas-space');
 const { canvasGraphs } = await import('@web/stores/canvas-graph');
 const { _resetForTests, docName, getDoc } = await import('@web/data/yjs/manager');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
@@ -103,6 +103,25 @@ beforeEach(() => {
   _resetForTests();
   synced.clear();
   editors.clear();
+});
+
+describe('reading a canvas for the Agent with each first voice (implementation adversary round 1, G1)', () => {
+  it('names an audio node\'s first voice through the reader it is given, so the read and the press agree', () => {
+    const speech = {
+      name: 'speech', display_name: 'Speech', modality: 'audio', mode: ['tts'], description: '', guide: '', tier: 'optional',
+      generation_time: 10, takes_prompt: true, params: { voice_id: { description: '', default: null, remote_source: 'voices' } },
+      availability: { upstreams: [] },
+    };
+    const catalog = { ...CATALOG, audio: [speech], total: 1 } as unknown as ModelCatalog;
+    const name = openCanvas();
+    addNode(PID, canvas.id, { id: 'a1', type: 'audio', position: { x: 0, y: 0 }, data: { name: 'Voice', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] } });
+    setNodeMode(PID, canvas.id, 'a1', 'tts', 'speech', {});
+
+    const read = readCanvas(getDoc(name), canvas.id, warmClient(), catalog, undefined, () => ({ id: 'first' }));
+
+    const fitted = fitCanvasContent(read, 100_000, { id: canvas.id, name: canvas.name });
+    expect(fitted.canvas?.nodes[0]?.generation?.params).toMatchObject({ voice_id: 'first' });
+  });
 });
 
 afterEach(() => {

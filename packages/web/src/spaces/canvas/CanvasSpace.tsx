@@ -126,6 +126,7 @@ import {
 import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
+import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -2582,11 +2583,11 @@ function CanvasSpaceInner({
     }
     const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     /**
-     * Place a proposal whose material already has this Project's addresses.
+     * Check and write a proposal whose material already has this Project's addresses, in one tick.
      * @param proposal - The proposal.
      * @param models - The model catalog, which a proposal on nodes already here is checked with.
      */
-    const place = (proposal: CanvasProposal, models: ModelCatalog | undefined): void => {
+    const write = (proposal: CanvasProposal, models: ModelCatalog | undefined): void => {
       const center = screenToFlowPosition(middle);
       // Checked in the same tick as the write, so nothing changes between the two (inner#2039 design 5.5).
       if (proposal.spaceId !== undefined && models !== undefined) {
@@ -2643,6 +2644,29 @@ function CanvasSpaceInner({
     // The user's material joins this Project the way a paste does before the nodes are written (inner#2171 design
     // §5.2); the write itself stays one synchronous batch, so it runs once the answer is in.
     const name = docName.canvasSpace(projectId, spaceId);
+    /**
+     * Place a proposal: one on nodes already here is checked against them with each audio node's first voice as the
+     * Agent read it (`withFirstVoices`), fetched first, so the check and the write that follows run in one tick on the
+     * voices now cached.
+     * @param proposal - The proposal.
+     * @param models - The model catalog.
+     */
+    const place = (proposal: CanvasProposal, models: ModelCatalog | undefined): void => {
+      if (proposal.spaceId === undefined || models === undefined) {
+        write(proposal, models);
+        return;
+      }
+      const doc = getDoc(name);
+      void withFirstVoices(queryClient, (firstVoiceOf) =>
+        editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: { ...pickReaders(queryClient, models, doc), firstVoiceOf } }),
+      ).then(() => {
+        // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
+        if (!hasDoc(name)) { settle('failed'); return; }
+        write(proposal, models);
+      }, () => {
+        settle('failed');
+      });
+    };
     /**
      * Bring the proposal's material into this Project, then place it.
      * @param models - The model catalog, when there is one.

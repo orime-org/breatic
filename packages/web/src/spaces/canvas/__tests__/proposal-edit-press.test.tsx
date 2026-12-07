@@ -64,6 +64,7 @@ import { useSocket } from '@web/data/yjs/use-socket';
 import { useCanvasStore } from '@web/stores';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { voicesApi } from '@web/data/api/voices';
 
 const PID = 'p-edit';
 const SID = 's-edit';
@@ -170,6 +171,24 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     expect(Y.encodeStateVector(doc)).toEqual(before);
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
     expect(screen.getByTestId<HTMLButtonElement>('proposal-apply').disabled).toBe(false);
+  });
+
+  it('checks an audio node against its first voice even when no panel has read it yet (round 1, G1)', async () => {
+    const speech = {
+      name: 'speech', display_name: 'Speech', modality: 'audio', mode: ['tts'], description: '', guide: '', tier: 'optional',
+      generation_time: 10, takes_prompt: true, params: { voice_id: { description: '', default: null, remote_source: 'voices' } },
+      availability: { upstreams: [] },
+    };
+    vi.spyOn(modelsApi, 'list').mockResolvedValue({ image: [], video: [], audio: [speech], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as never);
+    vi.spyOn(voicesApi, 'list').mockResolvedValue({ voices: [{ id: 'first', name: 'First' }] } as never);
+    const voice = seed('audio', { name: 'Voice' });
+    canvasSpace.setNodeMode(PID, SID, voice, 'tts', 'speech', {});
+    mount(proposalOf([{ existing: voice, role: 'generate', type: 'audio', name: 'Voice over', before: { name: 'Voice', generation: { mode: 'tts', model: 'speech', params: { voice_id: 'first' } } } } as Node]));
+
+    await pressApply();
+
+    await waitFor(() => expect((canvasSpace.readCanvasGraph(PID, SID).nodes.find((n) => n.id === voice)?.data as { name?: string }).name).toBe('Voice over'));
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('lands a new node wired from a locked node it only refers to', async () => {
