@@ -904,7 +904,8 @@ export const canvasPasteSchema = z.object({
   /** Stored addresses that are not one half of a pair, each once. */
   urls: z.array(pasteAddressSchema).max(1000),
   pairs: z.array(pastePairSchema).max(1000),
-  history: z.array(pasteHistoryItemSchema).max(1000),
+  /** A copy records each result of its run, up to the largest output count (inner#2329). */
+  history: z.array(pasteHistoryItemSchema).max(1000 * Math.max(...OUTPUT_COUNTS)),
 });
 export type CanvasPasteInput = z.infer<typeof canvasPasteSchema>;
 

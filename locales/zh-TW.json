@@ -1077,6 +1077,7 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "上傳",
+      "replace": "替換",
       "tools": "工具",
       "lock": "鎖定節點",
       "unlock": "解鎖節點",
@@ -1087,6 +1088,11 @@
       "understand": "理解",
       "transcribe": "轉寫",
       "openSourceAnimation": "開啟來源動畫"
+    },
+    "replaceContent": {
+      "pickBanner": "點選一個同類節點，用它的內容替換",
+      "failed": "替換沒有完成，請重試",
+      "pending": "替換中…"
     },
     "edge": {
       "delete": "刪除連線"

@@ -403,22 +403,27 @@ function contentOf(data: Record<string, unknown>): Record<string, unknown> {
   // With nothing in the node, its media fields describe a result still to come
   // (inner#1303 §6.7), which is its run's, not content.
   if (typeof out.content !== 'string' || out.content === '') for (const key of NODE_MEDIA_KEYS) delete out[key];
-  // A failed result is the run's state, like `errorMessage`; the done ones are content (inner#2037). The selection
-  // keeps pointing at the result the node shows.
-  // Results the canvas cannot draw cell by cell go nowhere, nor does a selection into them.
-  const cells = validResultCells(out.results);
-  if (cells === undefined) {
-    delete out.results;
-    delete out.selectedResult;
-  } else {
-    const picked = typeof out.selectedResult === 'number' ? cells[out.selectedResult] : undefined;
-    const kept: NodeResultCell[] = cells.filter((cell) => cell.status === 'done');
-    out.results = kept;
-    const at = picked === undefined ? -1 : kept.indexOf(picked);
-    if (at >= 0) out.selectedResult = at;
-    else delete out.selectedResult;
-  }
-  return out;
+  const results = doneResultsOf(out);
+  delete out.results;
+  delete out.selectedResult;
+  return { ...out, ...results };
+}
+
+/**
+ * The results a node holds as content (inner#2037): the done cells, and the
+ * selection still pointing at the result the node shows. A failed result is
+ * the run's state, like `errorMessage`. Results the canvas cannot draw cell by
+ * cell are none, nor is a selection into them.
+ * @param data - The node's data.
+ * @returns The done cells and the selection among them, each when there is one.
+ */
+export function doneResultsOf(data: Record<string, unknown>): { results?: NodeResultCell[]; selectedResult?: number } {
+  const cells = validResultCells(data.results);
+  if (cells === undefined) return {};
+  const picked = typeof data.selectedResult === 'number' ? cells[data.selectedResult] : undefined;
+  const results: NodeResultCell[] = cells.filter((cell) => cell.status === 'done');
+  const at = picked === undefined ? -1 : results.indexOf(picked);
+  return at >= 0 ? { results, selectedResult: at } : { results };
 }
 
 /**

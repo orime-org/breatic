@@ -45,9 +45,11 @@ export function mockSpace(
  *
  * A re-render, not a remount, so local state inside `CanvasSpaceInner`
  * survives it.
+ * @param readOnly - Read on every render, so a re-render can take the user's
+ *   editing rights away.
  * @returns A re-render callback.
  */
-export function renderSpace(): () => void {
+export function renderSpace(readOnly: () => boolean = () => false): () => void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -56,7 +58,7 @@ export function renderSpace(): () => void {
   // never re-read the mocked space.
   const tree = (): React.ReactElement => (
     <QueryClientProvider client={client}>
-      <CanvasSpace projectId='p' spaceId='s' readOnly={false} />
+      <CanvasSpace projectId='p' spaceId='s' readOnly={readOnly()} />
     </QueryClientProvider>
   );
   const r = renderWithTooltips(tree());

@@ -1077,6 +1077,7 @@
     "nodeMenu": {
       "generate": "생성",
       "upload": "업로드",
+      "replace": "바꾸기",
       "tools": "도구",
       "lock": "노드 잠금",
       "unlock": "노드 잠금 해제",
@@ -1087,6 +1088,11 @@
       "understand": "내용 읽기",
       "transcribe": "받아쓰기",
       "openSourceAnimation": "원본 애니메이션 열기"
+    },
+    "replaceContent": {
+      "pickBanner": "같은 종류의 노드를 선택해 그 내용으로 바꾸기",
+      "failed": "바꾸지 못했습니다. 다시 시도하세요.",
+      "pending": "바꾸는 중…"
     },
     "edge": {
       "delete": "연결 삭제"

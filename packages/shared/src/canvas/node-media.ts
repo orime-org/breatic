@@ -57,6 +57,35 @@ export function nodeMediaEntries(media: NodeMediaFields): Array<[(typeof NODE_ME
 }
 
 /**
+ * The media fields a node's data holds, read back from the keys
+ * {@link nodeMediaEntries} writes them under.
+ * @param data - The node's data.
+ * @returns Each field, null when the node holds none of that type.
+ */
+export function nodeMediaOf(data: Readonly<Record<string, unknown>>): NodeMediaFields {
+  /**
+   * A text field.
+   * @param value - The stored value.
+   * @returns It, or null.
+   */
+  const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+  /**
+   * A number field.
+   * @param value - The stored value.
+   * @returns It, or null.
+   */
+  const num = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+  return {
+    coverUrl: text(data.coverUrl),
+    width: num(data.mediaWidth),
+    height: num(data.mediaHeight),
+    duration: num(data.duration),
+    mimeType: text(data.mimeType),
+    size: num(data.size),
+  };
+}
+
+/**
  * Write one optional field, or take it away when there is no value.
  * @param data - The node's data map.
  * @param key - The field.

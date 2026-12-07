@@ -1077,6 +1077,7 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "アップロード",
+      "replace": "置き換え",
       "tools": "ツール",
       "lock": "ノードをロック",
       "unlock": "ノードのロック解除",
@@ -1087,6 +1088,11 @@
       "understand": "内容を読み取る",
       "transcribe": "文字起こし",
       "openSourceAnimation": "元のアニメーションを開く"
+    },
+    "replaceContent": {
+      "pickBanner": "同じ種類のノードを選んで、その内容に置き換え",
+      "failed": "置き換えできませんでした。もう一度お試しください。",
+      "pending": "置き換え中…"
     },
     "edge": {
       "delete": "接続を削除"

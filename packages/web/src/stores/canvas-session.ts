@@ -110,6 +110,8 @@ export interface OpenAnnotationDraft {
  *   - `soundVideo` / `moodImage` — the picture a sound or a score follows,
  *     from a VIDEO node, and the picture music takes its mood from, from an
  *     IMAGE node (#2156).
+ *   - `replaceContent` — the node whose content is replaced; the click names
+ *     the node of the same kind whose content it takes (inner#2329).
  */
 export type PickPurpose =
   | 'reference'
@@ -129,6 +131,7 @@ export type PickPurpose =
   | 'soundVideo'
   | 'moodImage'
   | 'style'
+  | 'replaceContent'
   | 'miniToolSlot';
 
 /**
@@ -270,6 +273,15 @@ export interface CanvasSessionState {
    * session (continuous select) until Exit. Local UI only (never Yjs).
    */
   pickSession: PickSession | null;
+  /**
+   * The nodes a Replace is running for, once per replacement in flight (inner#2329): from the click on the
+   * source until the replacement settles. Local UI only (never Yjs).
+   */
+  replacingNodeIds: string[];
+  /** A replacement of this node has started. */
+  startReplacing: (nodeId: string) => void;
+  /** A replacement of this node has settled, written or not. */
+  endReplacing: (nodeId: string) => void;
   /**
    * The zoom the last canvas move ended at, or null before the first. A
    * drawing layer re-paints its bitmap at this zoom once a zoom has stopped.
@@ -472,6 +484,8 @@ export interface CanvasSessionState {
   startMoodImagePick: (nodeId: string) => void;
   /** Start picking style images for a node; `capacity` is the model's cap (inner#826). */
   startStylePick: (nodeId: string, capacity: number) => void;
+  /** Start picking the node whose content replaces this node's (inner#2329). */
+  startReplaceContentPick: (nodeId: string) => void;
   /** Exit the current pick session (after a node is picked, or on cancel). */
   endPick: () => void;
 }
@@ -614,6 +628,16 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         }),
       taskPanelStatus: null,
       pickSession: null,
+      replacingNodeIds: [],
+      startReplacing: (nodeId) =>
+        set((s) => {
+          s.replacingNodeIds.push(nodeId);
+        }),
+      endReplacing: (nodeId) =>
+        set((s) => {
+          const at = s.replacingNodeIds.indexOf(nodeId);
+          if (at >= 0) s.replacingNodeIds.splice(at, 1);
+        }),
       settledZoom: null,
       setSettledZoom: (zoom) =>
         set((s) => {
@@ -865,6 +889,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       startSoundVideoPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'soundVideo' })),
       startMoodImagePick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'moodImage' })),
       startStylePick: (nodeId, capacity) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'style', capacity })),
+      startReplaceContentPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'replaceContent' })),
       endPick: () =>
         set((s) => {
           s.pickSession = null;

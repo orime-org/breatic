@@ -3303,6 +3303,13 @@ describe('CanvasSpace (ReactFlow mount)', () => {
             position: { x: 0, y: 0 },
             data: { handling: false },
           },
+          // The node the pick runs for: a pick ends once its node is gone.
+          {
+            id: 'other',
+            type: 'image',
+            position: { x: 400, y: 0 },
+            data: { content: 'other.png', handling: false },
+          },
         ],
       }),
     );
@@ -3898,7 +3905,10 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       });
 
       it('escape does not end a pick session', () => {
-        mockUseCanvasSpace.mockReturnValue(mockSpace());
+        // The node the pick runs for is on the board: a pick ends once its node is gone.
+        mockUseCanvasSpace.mockReturnValue(
+          mockSpace({ nodes: [{ id: 'n1', type: 'image', position: { x: 0, y: 0 }, data: { handling: false } }] }),
+        );
         renderSpace();
         act(() => {
           canvasSessions.of('s').getState().startReferencePick('n1');
