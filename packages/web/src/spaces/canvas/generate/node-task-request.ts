@@ -412,15 +412,18 @@ function withMarkers(
     if (old !== undefined) markerOfOld.set(old, marker);
     byId.set(id, { ...node, data: { ...node.data, content: marker } } as NodeRef);
   }
-  // A slot of a node already on the canvas holds a copy of what was picked into it; a copy of a step's old result
-  // takes that step's new one, as the marker in its content does.
+  // A slot holds a copy of what was picked into it, which a pick keeps however its source changes. A copy of a
+  // step's old result that an edge from that step brings takes the step's new one, as the marker in its content does.
   for (const id of steps) {
     const node = byId.get(id);
     if (!node || markerOfOld.size === 0) continue;
+    const wiredFrom = new Set(graph.edges.flatMap((edge) => (edge.target === id ? [`${MARKER_PREFIX}${edge.source}`] : [])));
+    const reached = new Map([...markerOfOld].filter(([, marker]) => wiredFrom.has(marker)));
+    if (reached.size === 0) continue;
     const data = node.data as Record<string, unknown>;
     const swapped = Object.fromEntries(slotsFor(node.type, asContentView(node.data)?.mode ?? '').flatMap((spec) => {
       const held = data[spec.field];
-      const next = swapOld(held, markerOfOld);
+      const next = swapOld(held, reached);
       return next === held ? [] : [[spec.field, next]];
     }));
     if (Object.keys(swapped).length > 0) byId.set(id, { ...node, data: { ...data, ...swapped } } as NodeRef);

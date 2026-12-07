@@ -715,7 +715,8 @@ export function useNodeCreation(
               if (!fresh[i] && node.role !== 'generate') return;
               // A reused generation takes its fills too: a template input already
               // holding material lands in its slot this way (inner#1825 §4.1).
-              writeProposalFills(projectId, spaceId, id, node, sources);
+              const slotsInto = proposal.edges.flatMap((edge) => (edge.toIndex === i && edge.into !== undefined && edge.into !== 'pool' && edge.into !== PANEL_EDITOR_PARAM ? [edge.into] : []));
+              writeProposalFills(projectId, spaceId, id, node, sources, slotsInto);
               if (node.role === 'written') {
                 // A written node's words are its body, not a prompt: nothing
                 // generates there, and the body is what the user reads and edits.

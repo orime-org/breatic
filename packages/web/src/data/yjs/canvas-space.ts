@@ -1250,14 +1250,14 @@ export function setNodeShots(projectId: string, spaceId: string, nodeId: string,
  * @param spaceId - Canvas space containing the node.
  * @param nodeId - Id of the node whose slot to write.
  * @param key - The data-map key this slot owns.
- * @param value - The pick to store, or `null` to empty the slot.
+ * @param value - The pick to store, the whole list for a slot holding several, or `null` to empty the slot.
  */
 export function setNodeSlotValue(
   projectId: string,
   spaceId: string,
   nodeId: string,
   key: string,
-  value: string | Readonly<Record<string, string | number>> | null,
+  value: string | readonly string[] | Readonly<Record<string, string | number>> | null,
 ): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   const nodesMap = doc.getMap<Y.Map<unknown>>(NODES_KEY);

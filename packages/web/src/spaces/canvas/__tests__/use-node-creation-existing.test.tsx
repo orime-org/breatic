@@ -279,6 +279,33 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     expect(written).toContain('label="Verse"');
   });
 
+  it('replaces the pictures an existing node\'s style slot holds with the ones the proposal fills it with', () => {
+    const hero = seedHero();
+    canvasSpace.setNodeSlotValue(PID, SID, hero, 'styleImageUrls', [PORTRAIT]);
+    const photo = seed('image', { name: 'Photo', content: PHOTO_URL });
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    land(result.current, proposalOf([
+      { existing: photo, role: 'source', type: 'image', name: 'Photo' } as Node,
+      { existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 't2i', model: 'paint', takesPrompt: true, fills: { style_images: [0] } } as Node,
+    ]));
+
+    expect(viewOf(hero).styleImageUrls).toEqual([PHOTO_URL]);
+  });
+
+  it('empties an existing node\'s slot that an edge from a step goes into, as a new node\'s slot starts', () => {
+    const hero = seedHero();
+    canvasSpace.setNodeSlotValue(PID, SID, hero, 'styleImageUrls', [PORTRAIT]);
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    land(result.current, proposalOf([
+      { role: 'generate', type: 'image', name: 'Cat', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a cat' }] } as Node,
+      { existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 't2i', model: 'paint', takesPrompt: true, rerun: true } as Node,
+    ], { edges: [{ fromIndex: 0, toIndex: 1, into: 'style_images' }] }));
+
+    expect(viewOf(hero).styleImageUrls).toBeUndefined();
+  });
+
   it('renames a node and leaves its settings as they were when only the name is proposed', () => {
     const hero = seedHero();
     const { result } = renderHook(() => useNodeCreation(PID, SID));
