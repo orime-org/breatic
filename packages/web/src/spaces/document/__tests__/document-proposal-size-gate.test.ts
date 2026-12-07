@@ -119,7 +119,7 @@ function open(code: SizeCode): { handle: DocumentEditorHandle; doc: Y.Doc } {
  * @param handle - The document.
  */
 async function press(handle: DocumentEditorHandle): Promise<void> {
-  renderHook(() => useDocumentProposalPickup(SID, handle, 'granted', false, NAME));
+  renderHook(() => useDocumentProposalPickup(SID, handle, 'granted', false, NAME, { name: '', text: '' }));
   act(() => {
     useDocumentProposals.getState().start(insertProposal(), 'write');
   });
@@ -155,7 +155,7 @@ describe('RQ-05 a document proposal in a Space that cannot take an add', () => {
   ] as const)('RQ-05 [%s] lands as refused with the state\'s reason and writes nothing', async (code, reason) => {
     const { handle, doc } = open(code);
 
-    const captured = await captureWriteAsync(doc, () => landProposal(handle, insertProposal(), 'write', ADMITTED));
+    const captured = await captureWriteAsync(doc, () => landProposal(handle, insertProposal(), 'write', ADMITTED, { name: '', text: '' }));
 
     expect(captured.result).toEqual({ outcome: 'refused', refusal: { ok: false, reason } });
     expect(captured.shape).toBe('∅');

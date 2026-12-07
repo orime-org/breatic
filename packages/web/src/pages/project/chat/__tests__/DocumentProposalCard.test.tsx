@@ -8,11 +8,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { DocumentProposal } from '@breatic/shared';
 
+import { seedSpaceEntry } from '@web/data/yjs/__tests__/meta-doc-fixtures';
 import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCard';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useDocumentProposals } from '@web/stores/document-proposals';
@@ -470,5 +471,48 @@ describe('a landed card whose document changes', () => {
 
     expect(screen.queryByTestId('document-proposal-status')).toBeNull();
     expect((screen.getByRole('button', { name: 'Add comment' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('a setting card proposal (inner#2322 design 4.2)', () => {
+  const CARD = {
+    ...BASE,
+    kind: 'card',
+    blockId: null,
+    quote: undefined,
+    original: '',
+    blockType: null,
+    body: 'Character card: Forrest',
+    title: 'Forrest\'s card',
+    card: {
+      kind: 'character',
+      item: {
+        name: 'Forrest',
+        scenes: '1, 3, 7',
+        fields: { age: 'about 30', gender: 'male', identity: 'veteran', look: 'crew cut', outfit: 'light suit', personality: '' },
+        suggestions: [{ field: 'personality', value: 'simple, steadfast', basis: 'scenes 3 and 7' }],
+      },
+      sourceSpaceId: '55555555-5555-4555-8555-555555555555',
+    },
+  } as unknown as DocumentProposal;
+
+  it('draws the card it would insert: kind, source Space, scenes, name, filled fields and the suggestion for the empty one', () => {
+    seedSpaceEntry(PROJECT, { id: '55555555-5555-4555-8555-555555555555', name: 'Script', type: 'document', locked: false });
+    draw(CARD);
+
+    const preview = screen.getByTestId('doc-proposal-setting-card');
+    expect(preview).toHaveTextContent('Character');
+    expect(preview).toHaveTextContent('Script · scenes 1, 3, 7');
+    expect(preview).toHaveTextContent('Forrest');
+    expect(preview).toHaveTextContent('crew cut');
+    expect(preview).toHaveTextContent('Not filled');
+    expect(within(preview).getByText('simple, steadfast').tagName).toBe('STRONG');
+  });
+
+  it('offers to write it into the document, and no comment', () => {
+    draw(CARD);
+
+    expect(screen.getByRole('button', { name: 'Insert' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add comment' })).toBeNull();
   });
 });

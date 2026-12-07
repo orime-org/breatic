@@ -17,12 +17,13 @@
  *
  *   pnpm --filter @breatic/web test:smoke project-leave
  */
-import { expect, type Browser, type BrowserContext, type Page } from 'playwright/test';
+import { expect, type BrowserContext, type Page } from 'playwright/test';
 import { test, stateFile } from '../helpers/slot';
 
 import { credentialsFor } from '../helpers/credentials';
 import { dataOf } from '../helpers/api';
 import { smokeProjectId } from '../helpers/project';
+import { buildTeamScene, type TeamScene } from '../helpers/team-studio';
 
 interface Made {
   id: string;
@@ -72,47 +73,6 @@ async function letBIn(a: BrowserContext, b: BrowserContext, projectId: string): 
   await dataOf(await b.request.post('/api/v1/decisions/respond', { data: { token, action: 'confirm' } }), 'B joins');
 }
 
-/** A team studio run by A with B in it. */
-interface TeamScene {
-  a: BrowserContext;
-  b: BrowserContext;
-  studioId: string;
-  studioSlug: string;
-}
-
-/**
- * Build the team studio through the API.
- * @param browser - The test's browser.
- * @returns The two signed-in contexts and the studio.
- */
-async function buildTeamScene(browser: Browser): Promise<TeamScene> {
-  const a = await browser.newContext();
-  const b = await browser.newContext({ storageState: stateFile('B') });
-  const emailB = credentialsFor('B').email;
-  const stamp = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
-  const studioSlug = `leave-smoke-${stamp}`;
-  await dataOf(
-    await a.request.post('/api/v1/studios', { data: { name: `Leave smoke ${stamp}`, slug: studioSlug } }),
-    'create studio',
-  );
-  await dataOf(
-    await a.request.post(`/api/v1/studio/${studioSlug}/members`, { data: { email: emailB, role: 'maintainer' } }),
-    'invite B to the studio',
-  );
-  const studio = await dataOf<{ id: string }>(await a.request.get(`/api/v1/studio/${studioSlug}`), 'studio');
-  const bell = await dataOf<{ items: { type: string; payload: { shareToken?: string; studioId?: string } }[] }>(
-    await b.request.get('/api/v1/users/me/notifications'),
-    'B bell',
-  );
-  const token = bell.items.find(
-    (n) => n.type === 'studio.invite_request' && n.payload.studioId === studio.id,
-  )?.payload.shareToken;
-  expect(token, 'B got no studio invite').toBeDefined();
-  await dataOf(await b.request.post('/api/v1/decisions/respond', { data: { token, action: 'confirm' } }), 'B joins studio');
-
-  return { a, b, studioId: studio.id, studioSlug };
-}
-
 /**
  * A fresh project in the team studio that B edits.
  * @param scene - The team studio.
@@ -146,7 +106,7 @@ test.describe('in a team studio', () => {
   let scene: TeamScene;
 
   test.beforeAll(async ({ browser }) => {
-    scene = await buildTeamScene(browser);
+    scene = await buildTeamScene(browser, 'leave-smoke');
   });
 
   test.afterAll(async () => {

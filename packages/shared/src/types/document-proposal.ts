@@ -11,10 +11,22 @@
  */
 
 import { z } from "zod";
+import { extractElementSchema } from "@shared/document-settings.js";
+
+/** A setting card an Agent proposes (inner#2322 design 4.2), by its kind. */
+const settingCardSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("character"), item: extractElementSchema("character"), sourceSpaceId: z.string().min(1) }),
+  z.object({ kind: z.literal("scene"), item: extractElementSchema("scene"), sourceSpaceId: z.string().min(1) }),
+  z.object({ kind: z.literal("prop"), item: extractElementSchema("prop"), sourceSpaceId: z.string().min(1) }),
+  z.object({ kind: z.literal("shot"), item: extractElementSchema("shot"), sourceSpaceId: z.string().min(1) }),
+]);
+
+/** A setting card an Agent proposes. */
+export type ProposedSettingCard = z.infer<typeof settingCardSchema>;
 
 /**
  * A whole proposal. `blockId` is the block a comment or rewrite targets, and
- * the block an insert goes after (`null`: the end of the document). `original`
+ * the block an insert or a card goes after (`null`: the end of the document). `original`
  * is that block's plain text when the proposal was made, which the landing
  * compares against to tell the user the block has changed since.
  */
@@ -23,11 +35,11 @@ export const documentProposalSchema = z
     proposalId: z.string().uuid(),
     spaceId: z.string().uuid(),
     spaceName: z.string(),
-    kind: z.enum(["comment", "rewrite", "insert"]),
+    kind: z.enum(["comment", "rewrite", "insert", "card"]),
     blockId: z.string().min(1).nullable(),
     /** The words in the block a comment hangs on, as plain text. */
     quote: z.string().min(1).optional(),
-    /** The comment's words, or the Markdown a rewrite or insert lands. */
+    /** The comment's words, the Markdown a rewrite or insert lands, or a card's plain-text summary, which is not landed. */
     body: z.string().min(1),
     title: z.string(),
     /** The nearest heading at or above the block, empty when there is none. */
@@ -37,12 +49,21 @@ export const documentProposalSchema = z
     blockType: z.string().min(1).nullable(),
     /** Whether the block holds something a Markdown rewrite replaces. */
     lossy: z.boolean(),
+    /**
+     * A setting card's kind, the item it is made from in the shape the extract
+     * tool returns, and the Space its content came from (inner#2322 design 4.2).
+     */
+    card: settingCardSchema.optional(),
   })
   .refine((p) => (p.kind === "comment") === (p.quote !== undefined), {
     message: "a comment carries a quote and nothing else does",
     path: ["quote"],
   })
-  .refine((p) => p.kind === "insert" || p.blockId !== null, {
+  .refine((p) => (p.kind === "card") === (p.card !== undefined), {
+    message: "a card proposal carries its card and nothing else does",
+    path: ["card"],
+  })
+  .refine((p) => p.kind === "insert" || p.kind === "card" || p.blockId !== null, {
     message: "a comment or rewrite names its block",
     path: ["blockId"],
   });

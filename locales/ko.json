@@ -356,6 +356,53 @@
         "buildWorkflow": "Canvas에 캐릭터 삼면도를 생성하는 흐름을 만들어줘",
         "annotateDocument": "Document 수정안을 제안해줘",
         "writePrompt": "일러스트 생성 프롬프트를 써줘"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "이야기를 씁니다: 구조, 인물, 대사, 대본 형식",
+          "quick": {
+            "q1": "이 아이디어를 3분짜리 단편 영화 대본으로 써 줘",
+            "q2": "이 이야기의 구조를 정리해 줘",
+            "q3": "주인공의 인물 소개를 써 줘",
+            "q4": "대본 속 인물을 모두 캐릭터 카드로 만들어 줘"
+          }
+        },
+        "director": {
+          "intro": "전체를 잡습니다: 스타일, 템포, 연기, 샷마다의 의도",
+          "quick": {
+            "q1": "이 영상의 전체 스타일과 템포를 정해 줘",
+            "q2": "대본을 장면으로 나누고 장면마다 의도를 설명해 줘",
+            "q3": "이 장면은 배우가 어떻게 연기해야 할까",
+            "q4": "대본을 샷 카드로 만들어 줘"
+          }
+        },
+        "art_director": {
+          "intro": "비주얼을 정합니다: 화풍, 색, 장소, 의상과 소품",
+          "quick": {
+            "q1": "이 이야기의 비주얼 방향을 몇 가지 내 줘",
+            "q2": "스타일 시트를 만들어 줘: 팔레트, 조명, 질감",
+            "q3": "주요 장소를 장면 카드로 만들어 줘",
+            "q4": "대본 속 소품을 소품 카드로 만들어 줘"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "샷으로 나눕니다: 샷 리스트, 사이즈, 앵글, 카메라 움직임, 길이",
+          "quick": {
+            "q1": "이 대본을 샷 리스트로 나눠 줘",
+            "q2": "샷 리스트를 샷 카드로 만들어 줘",
+            "q3": "장면 1의 콘티를 그려 줘",
+            "q4": "이 샷들이 잘 이어지는지 확인해 줘"
+          }
+        },
+        "character": {
+          "intro": "당신 이야기 속 한 인물을 연기합니다: 역할 해석, 제 모습, 출연 샷, 캐릭터 카드",
+          "quick": {
+            "q1": "이 인물을 어떻게 이해하는지 말해 줘",
+            "q2": "네 모습은 어느 Space에 적혀 있어?",
+            "q3": "네 캐릭터 카드를 만들어 줘",
+            "q4": "장면 1은 어떻게 연기할 거야?"
+          }
+        }
       }
     },
     "history": {
@@ -599,22 +646,21 @@
         "screenwriter": "시나리오 작가",
         "director": "감독",
         "art_director": "미술",
-        "storyboard_artist": "스토리보드 작가"
+        "storyboard_artist": "스토리보드 작가",
+        "character": "배우"
       },
       "roleDesc": {
         "general": "무엇이든 돕고, 일반적인 제작 흐름으로 진행합니다",
         "screenwriter": "스토리, 구성, 인물, 대사, 대본 형식",
         "director": "전체 스타일, 리듬, 연기, 숏의 의도",
         "art_director": "비주얼 스타일, 색감, 공간, 의상·소품",
-        "storyboard_artist": "숏 리스트, 숏 사이즈, 앵글, 카메라 무빙, 길이"
+        "storyboard_artist": "숏 리스트, 숏 사이즈, 앵글, 카메라 무빙, 길이",
+        "character": "이야기 속 한 인물: 모습, 출연 샷, 연기"
       },
       "roleEditor": {
-        "title": "역할",
-        "description": "이 Agent의 사본만 바뀌며, 다음 답변부터 적용됩니다.",
         "content": "역할 내용",
         "restore": "템플릿으로 되돌리기",
-        "loadFailed": "역할 템플릿을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
-        "open": "역할 편집"
+        "loadFailed": "역할 템플릿을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요."
       },
       "status": {
         "running": "작업 중",
@@ -4161,8 +4207,8 @@
         "adopt": "사용",
         "noSuggestion": "대본에 없습니다. 생성할 때 모델이 판단하므로 채워 두는 것이 좋습니다",
         "style": "스타일",
-        "styleNote": "추출할 때 골라 이 카드에 써 두었습니다",
-        "noStyle": "추출할 때 스타일을 고르지 않았습니다",
+        "styleNote": "카드를 만들 때 골라 이 카드에 써 두었습니다",
+        "noStyle": "카드를 만들 때 스타일을 고르지 않았습니다",
         "prompt": "생성 프롬프트",
         "promptStyle": "스타일 \"{style}\" 포함",
         "copy": "복사",
@@ -4654,8 +4700,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "이메일로 초대",
-    "invitePlaceholder": "이메일 주소",
+    "inviteSection": "초대",
+    "invitePlaceholder": "이름 또는 이메일",
     "inviteButton": "초대 보내기",
     "inviteSending": "보내는 중…",
     "inviteSent": "초대를 보냈습니다.",
@@ -4671,7 +4717,14 @@
     "pendingBadge": "{role} · 응답 대기",
     "revoke": "취소",
     "revokeSuccess": "초대를 취소했습니다.",
-    "revokeFailed": "초대를 취소하지 못했습니다. 다시 시도해 주세요."
+    "revokeFailed": "초대를 취소하지 못했습니다. 다시 시도해 주세요.",
+    "inviteButtonCount": "초대 보내기 ({count})",
+    "inviteEmailRow": "{email} 초대",
+    "alreadyMember": "Project 참여 중 · {role}",
+    "alreadyInvited": "초대됨",
+    "noOtherMembers": "이 Studio에 다른 멤버가 없습니다",
+    "noMatch": "일치하는 멤버가 없습니다",
+    "invitesSent": "초대 {count}건을 보냈습니다."
   },
   "notifications": {
     "title": "알림",

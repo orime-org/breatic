@@ -217,7 +217,7 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
             </div>
             <div className='flex flex-col gap-1.5'>
               <Label>{t('chat.agent.dialog.role')}</Label>
-              <AgentRoleEditor draft={role} layout='cards' boxHeight='h-32' />
+              <AgentRoleEditor draft={role} />
             </div>
           </DialogBody>
           <DialogFooter>

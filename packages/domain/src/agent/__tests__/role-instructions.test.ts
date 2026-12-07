@@ -3,12 +3,12 @@
 
 /**
  * The role part of the system prompt (inner#2250 design 5.1, 8): who this
- * Agent works as and how it works. Every Agent holds its own copy of a role
+ * Agent is called (inner#2322 design 3) and how it works. Every Agent holds its own copy of a role
  * template, which its user may have rewritten in any language or emptied; the
- * section carries that copy exactly as stored and nothing else, so the key of
- * the template it came from never reaches the model. It is added after the
- * memory entries and before the progress note; an emptied copy leaves the
- * section out. The words around the copy say three things: the rules above
+ * section carries the name line and then that copy exactly as stored, so the
+ * key of the template it came from never reaches the model. It is added after
+ * the memory entries and before the progress note; an emptied copy leaves only
+ * the name line, and the section is out only when no name is given either. The words around the copy say three things: the rules above
  * win where the role conflicts with them, spending credits included; the role
  * decides what is done first and in what order; the Project Instructions win
  * over the role.
@@ -23,7 +23,7 @@ const PROJECT_TEXT = "Reply in English.";
 const DIRECTOR = "In this conversation you work as the user's director.\n\nYou lead with intent.";
 
 /** The role argument as the contract carries it: the template it came from and the text the Agent holds. */
-type Role = { template: "general" | "screenwriter" | "director" | "art_director" | "storyboard_artist"; prompt: string };
+type Role = { template: "general" | "screenwriter" | "director" | "art_director" | "storyboard_artist" | "character"; prompt: string };
 
 /**
  * Assemble with a role in the contract's shape, whatever the signature types today.
@@ -33,8 +33,14 @@ type Role = { template: "general" | "screenwriter" | "director" | "art_director"
  * @param role - The Agent's role.
  * @returns The parts.
  */
-function assemble(base: string, memory: MemoryContext | undefined, projectText: string | undefined, role: Role | undefined): instructions.Instructions {
-  return (instructionsForAgentMemory as (...args: unknown[]) => instructions.Instructions)(base, memory, projectText, role);
+function assemble(
+  base: string,
+  memory: MemoryContext | undefined,
+  projectText: string | undefined,
+  role: Role | undefined,
+  ...name: [] | [string | null]
+): instructions.Instructions {
+  return (instructionsForAgentMemory as (...args: unknown[]) => instructions.Instructions)(base, memory, projectText, role, ...name);
 }
 
 /**
@@ -65,7 +71,7 @@ function projectSection(text: string): string {
  * @returns Those words, whitespace folded.
  */
 function frame(section: string): string {
-  const inner = section.slice("## Agent Role".length, section.indexOf("<agent_role>"));
+  const inner = section.slice(section.indexOf("\n\n"), section.indexOf("<agent_role>"));
   return inner.replace(/\s+/g, " ").trim();
 }
 
@@ -166,5 +172,34 @@ describe("the role part of the system prompt", () => {
 
     expect(text.startsWith("base\n\n## Memory Entries\n\nNo entries yet.\n\n## Agent Role\n\n")).toBe(true);
     expect(text.endsWith("<agent_role>\nLead with the shot list.\n</agent_role>")).toBe(true);
+  });
+});
+
+describe("the Agent's own name (inner#2322 design 3)", () => {
+  const NAME_LINE = 'Your name in the user\'s Agent column is "阿甘".';
+  const NO_NAME_LINE = "You have no name yet in the user's Agent column.";
+
+  it("opens the section with the name the Agent has in the rail, before the role", () => {
+    const section = assemble("base", context(), undefined, { template: "character", prompt: "Play Forrest." }, "阿甘").role ?? "";
+
+    expect(section.startsWith(`## Agent Role\n\n${NAME_LINE}\n\n`)).toBe(true);
+    expect(section.endsWith("<agent_role>\nPlay Forrest.\n</agent_role>")).toBe(true);
+  });
+
+  it("says the Agent has no name yet when it has none", () => {
+    const section = assemble("base", context(), undefined, { template: "general", prompt: "Be my editor." }, null).role ?? "";
+
+    expect(section.startsWith(`## Agent Role\n\n${NO_NAME_LINE}\n\n`)).toBe(true);
+  });
+
+  it("carries the name alone when the role text is empty, so every Agent knows what it is called", () => {
+    expect(assemble("base", context(), undefined, { template: "director", prompt: " " }, "阿甘").role).toBe(`## Agent Role\n\n${NAME_LINE}`);
+    expect(assemble("base", context(), undefined, undefined, null).role).toBe(`## Agent Role\n\n${NO_NAME_LINE}`);
+  });
+
+  it("carries a name exactly as stored, quotes and all, inside one line", () => {
+    const section = assemble("base", undefined, undefined, undefined, 'The "Kid"').role ?? "";
+
+    expect(section).toBe('## Agent Role\n\nYour name in the user\'s Agent column is "The \\"Kid\\"".');
   });
 });

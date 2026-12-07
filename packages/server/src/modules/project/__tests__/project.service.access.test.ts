@@ -40,12 +40,13 @@ vi.mock("@breatic/core", async (importActual: () => Promise<Record<string, unkno
 vi.mock("@breatic/domain", async () => ({
   ...(await import("@domain/project/project-list-cursor.js")),
   studioAuthService: { loadStudioRole: vi.fn() },
+  studioRepo: { getById: vi.fn() },
   projectRepo: { getProjectById: vi.fn(), listStudioProjectPage: vi.fn() },
 }));
 
 import * as studioService from "@server/modules/studio/studio.service.js";
 import { projectAuthService, ForbiddenError, NotFoundError } from "@breatic/core";
-import { projectRepo, studioAuthService } from "@breatic/domain";
+import { projectRepo, studioAuthService, studioRepo } from "@breatic/domain";
 import {
   loadForViewer,
   listByStudioForViewer,
@@ -80,6 +81,7 @@ const getStudioBySlug = vi.mocked(studioService.getStudioBySlug);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(studioRepo.getById).mockResolvedValue({ slug: "lumen" } as Awaited<ReturnType<typeof studioRepo.getById>>);
 });
 
 describe("project.service.loadForViewer — members enter, studio members are refused", () => {
@@ -92,6 +94,7 @@ describe("project.service.loadForViewer — members enter, studio members are re
 
     expect(result.myRole).toBe("editor");
     expect(result.project.id).toBe("p-1");
+    expect(result.studioSlug).toBe("lumen");
     expect(result.canManageMeta).toBe(false);
   });
 

@@ -9,7 +9,7 @@ import {
 import { toastFailure } from '@web/features/project-manage/toast-failure';
 
 import { invalidateProjectListings, projectsApi } from '@web/data/api/projects';
-import type { ProjectDetail } from '@web/data/api/projects';
+import type { SavedProject } from '@web/data/api/projects';
 import { useTranslation } from '@web/i18n/use-translation';
 
 /** Optimistic-update rollback context: the project detail snapshot before the rename. */
@@ -27,7 +27,7 @@ interface RenameContext {
  */
 export function useRenameProject(
   projectId: string,
-): UseMutationResult<ProjectDetail, Error, string, RenameContext> {
+): UseMutationResult<SavedProject, Error, string, RenameContext> {
   const queryClient = useQueryClient();
   const t = useTranslation();
   return useMutation({

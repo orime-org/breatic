@@ -18,6 +18,7 @@
  */
 
 import type { ModelMessage } from "ai";
+import type { AgentRole } from "@breatic/shared";
 import { getAgentConfig, logger, memoryReserveTokens } from "@breatic/core";
 import type { ResolvedAgentConfig } from "@breatic/domain";
 import { providerErrorOf, type ContextOverflow } from "@breatic/provider";
@@ -36,6 +37,8 @@ export interface Assembly {
   replayed: ReplayedRow[];
   /** How far the conversation was folded when this was read. */
   watermark: number;
+  /** The role this conversation's Agent works in, when it has one (inner#2322). */
+  role?: AgentRole;
   /** This turn's logical message, picture facts and Space snapshot before projection. */
   userKept: UserForModel;
   /** The history and this turn's question, as they will be sent. */
@@ -217,6 +220,7 @@ export async function foldIfTooLong(
       })),
     watermarkBefore: assembly.watermark,
     newWatermark,
+    ...(assembly.role === undefined ? {} : { role: assembly.role }),
     ...(who.signal ? { signal: who.signal } : {}),
   });
 

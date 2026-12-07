@@ -243,6 +243,7 @@ export type {
   ProposalNodeType,
   CanvasProposal,
   DocumentProposal,
+  ProposedSettingCard,
   SceneGenerationOrigin,
   SceneTaskNotice,
   SceneGenerationProposal,

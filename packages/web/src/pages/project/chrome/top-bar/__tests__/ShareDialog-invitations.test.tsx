@@ -25,6 +25,10 @@ vi.mock('@web/data/api/project-invitations', async (importOriginal) => {
   const actual = await importOriginal<typeof MockModule0>();
   return { ...actual, projectInvitationsApi: { ...actual.projectInvitationsApi, inviteMember: vi.fn(), listPending, revoke } };
 });
+vi.mock('@web/data/api/studios', () => ({
+  studiosApi: { listMembers: vi.fn().mockResolvedValue({ members: [], pendingInvitations: [] }) },
+}));
+
 vi.mock('@web/lib/toast', async (importOriginal) => {
   const actual = await importOriginal<typeof MockModule1>();
   return { ...actual, toast: { ...actual.toast, success: vi.fn(), error: vi.fn() } };
@@ -54,7 +58,7 @@ function setup(currentUserRole: ProjectRole = 'owner'): ReturnType<typeof render
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   const content: ReactElement = (
     <QueryClientProvider client={client}>
-      <TooltipProvider><ShareDialog projectId={PROJECT_ID} currentUserRole={currentUserRole} /></TooltipProvider>
+      <TooltipProvider><ShareDialog projectId={PROJECT_ID} currentUserRole={currentUserRole} studioSlug='lumen' members={[]} /></TooltipProvider>
     </QueryClientProvider>
   );
   useUIStore.setState({ shareOpen: true });
@@ -98,6 +102,7 @@ describe('ShareDialog pending invitations', () => {
               credits={{ status: 'ready', value: '0.000000' }}
               onRename={vi.fn()}
               members={[]}
+              studioSlug='lumen'
             />
           </MemoryRouter>
         </TooltipProvider>

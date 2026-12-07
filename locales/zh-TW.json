@@ -356,6 +356,53 @@
         "buildWorkflow": "幫我在 Canvas 上搭一個生成角色三視圖的流程",
         "annotateDocument": "幫我給 Document 提修改意見",
         "writePrompt": "幫我寫一個生成插畫的提示詞"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "我來寫故事：結構、人物、對白和劇本格式",
+          "quick": {
+            "q1": "幫我把這個點子寫成三分鐘短片劇本",
+            "q2": "幫我梳理這個故事的結構",
+            "q3": "幫我給主角寫一份人物小傳",
+            "q4": "幫我把劇本裡的人物都建成角色卡"
+          }
+        },
+        "director": {
+          "intro": "我來把握整體：風格、節奏、表演和每個鏡頭的意圖",
+          "quick": {
+            "q1": "幫我定這支片子的整體風格和節奏",
+            "q2": "幫我把劇本拆成場次並說明每場的意圖",
+            "q3": "這場戲演員該怎麼演",
+            "q4": "幫我把劇本拆成分鏡卡"
+          }
+        },
+        "art_director": {
+          "intro": "我來定視覺：畫風、色彩、場景和服化道",
+          "quick": {
+            "q1": "幫我給這個故事出幾個視覺方向",
+            "q2": "幫我做一份風格表：色板、光線、材質",
+            "q3": "幫我把主要場景建成場景卡",
+            "q4": "幫我把劇本裡的道具建成道具卡"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "我來拆鏡頭：分鏡表、景別、機位、運鏡和時長",
+          "quick": {
+            "q1": "幫我把這段劇本拆成分鏡表",
+            "q2": "幫我把分鏡建成分鏡卡",
+            "q3": "幫我畫出第 1 場的分鏡",
+            "q4": "幫我檢查這幾個鏡頭接得順不順"
+          }
+        },
+        "character": {
+          "intro": "我演你故事裡的一個人物：怎麼理解角色、我的形象、出場鏡頭和角色卡",
+          "quick": {
+            "q1": "說說你對這個人物的理解",
+            "q2": "你的形象描述在哪個 Space 裡",
+            "q3": "幫我建你的角色卡",
+            "q4": "第 1 場你打算怎麼演"
+          }
+        }
       }
     },
     "history": {
@@ -599,22 +646,21 @@
         "screenwriter": "編劇",
         "director": "導演",
         "art_director": "美術",
-        "storyboard_artist": "分鏡師"
+        "storyboard_artist": "分鏡師",
+        "character": "演員"
       },
       "roleDesc": {
         "general": "什麼都能幫，照常規出片流程推進",
         "screenwriter": "故事、結構、人物、對白、劇本格式",
         "director": "整體風格、節奏、表演、鏡頭意圖",
         "art_director": "視覺風格、色彩、場景、服化道",
-        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長"
+        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長",
+        "character": "故事裡的一個人物：形象、出場鏡頭、表演"
       },
       "roleEditor": {
-        "title": "角色",
-        "description": "只改這個 Agent 自己的一份，從下一輪回答起生效。",
         "content": "角色內容",
         "restore": "恢復範本",
-        "loadFailed": "角色範本沒有載入，請重新整理頁面後再試。",
-        "open": "編輯角色"
+        "loadFailed": "角色範本沒有載入，請重新整理頁面後再試。"
       },
       "status": {
         "running": "執行任務中",
@@ -4161,8 +4207,8 @@
         "adopt": "採用",
         "noSuggestion": "劇本裡沒寫到，生成時會依模型的理解來，建議補上",
         "style": "風格",
-        "styleNote": "擷取時選的，已經寫進這張卡",
-        "noStyle": "擷取時沒有選風格",
+        "styleNote": "建卡時選的，已經寫進這張卡",
+        "noStyle": "建卡時沒有選風格",
         "prompt": "生成提示詞",
         "promptStyle": "含風格「{style}」",
         "copy": "複製",
@@ -4654,8 +4700,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "透過電子郵件邀請",
-    "invitePlaceholder": "電子郵件地址",
+    "inviteSection": "邀請",
+    "invitePlaceholder": "輸入名字或電子郵件",
     "inviteButton": "傳送邀請",
     "inviteSending": "傳送中…",
     "inviteSent": "邀請已傳送。",
@@ -4671,7 +4717,14 @@
     "pendingBadge": "{role} · 待確認",
     "revoke": "撤銷",
     "revokeSuccess": "邀請已撤銷。",
-    "revokeFailed": "無法撤銷邀請，請重試。"
+    "revokeFailed": "無法撤銷邀請，請重試。",
+    "inviteButtonCount": "傳送邀請（{count}）",
+    "inviteEmailRow": "邀請 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀請",
+    "noOtherMembers": "Studio 裡沒有其他成員",
+    "noMatch": "沒有符合的成員",
+    "invitesSent": "已傳送 {count} 份邀請。"
   },
   "notifications": {
     "title": "通知",

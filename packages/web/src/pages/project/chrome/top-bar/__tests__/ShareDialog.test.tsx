@@ -22,6 +22,10 @@ vi.mock('@web/data/api/project-invitations', () => ({
   },
 }));
 
+vi.mock('@web/data/api/studios', () => ({
+  studiosApi: { listMembers: vi.fn().mockResolvedValue({ members: [], pendingInvitations: [] }) },
+}));
+
 vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), {
     success: vi.fn(),
@@ -50,7 +54,7 @@ function setup(props: Partial<React.ComponentProps<typeof ShareDialog>> = {}) {
   useUIStore.setState({ shareOpen: true });
   return render(
     <AllProviders>
-      <ShareDialog projectId={PID} currentUserRole='owner' {...props} />
+      <ShareDialog projectId={PID} currentUserRole='owner' studioSlug='lumen' members={[]} {...props} />
     </AllProviders>,
   );
 }

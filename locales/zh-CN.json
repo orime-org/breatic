@@ -356,6 +356,53 @@
         "buildWorkflow": "帮我在 Canvas 上搭一个生成角色三视图的流程",
         "annotateDocument": "帮我给 Document 提修改意见",
         "writePrompt": "帮我写一个生成插画的提示词"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "我来写故事：结构、人物、对白和剧本格式",
+          "quick": {
+            "q1": "帮我把这个点子写成三分钟短片剧本",
+            "q2": "帮我梳理这个故事的结构",
+            "q3": "帮我给主角写一份人物小传",
+            "q4": "帮我把剧本里的人物都建成角色卡"
+          }
+        },
+        "director": {
+          "intro": "我来把握整体：风格、节奏、表演和每个镜头的意图",
+          "quick": {
+            "q1": "帮我定这支片子的整体风格和节奏",
+            "q2": "帮我把剧本拆成场次并说明每场的意图",
+            "q3": "这场戏演员该怎么演",
+            "q4": "帮我把剧本拆成分镜卡"
+          }
+        },
+        "art_director": {
+          "intro": "我来定视觉：画风、色彩、场景和服化道",
+          "quick": {
+            "q1": "帮我给这个故事出几个视觉方向",
+            "q2": "帮我做一份风格表：色板、光线、材质",
+            "q3": "帮我把主要场景建成场景卡",
+            "q4": "帮我把剧本里的道具建成道具卡"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "我来拆镜头：分镜表、景别、机位、运镜和时长",
+          "quick": {
+            "q1": "帮我把这段剧本拆成分镜表",
+            "q2": "帮我把分镜建成分镜卡",
+            "q3": "帮我画出第 1 场的分镜",
+            "q4": "帮我检查这几个镜头接得顺不顺"
+          }
+        },
+        "character": {
+          "intro": "我演你故事里的一个人物：怎么理解角色、我的形象、出场镜头和角色卡",
+          "quick": {
+            "q1": "说说你对这个人物的理解",
+            "q2": "你的形象描述在哪个 Space 里",
+            "q3": "帮我建你的角色卡",
+            "q4": "第 1 场你打算怎么演"
+          }
+        }
       }
     },
     "history": {
@@ -599,22 +646,21 @@
         "screenwriter": "编剧",
         "director": "导演",
         "art_director": "美术",
-        "storyboard_artist": "分镜师"
+        "storyboard_artist": "分镜师",
+        "character": "演员"
       },
       "roleDesc": {
         "general": "什么都能帮，照常规出片流程推进",
         "screenwriter": "故事、结构、人物、对白、剧本格式",
         "director": "整体风格、节奏、表演、镜头意图",
         "art_director": "视觉风格、色彩、场景、服化道",
-        "storyboard_artist": "分镜表、景别、机位、运镜、时长"
+        "storyboard_artist": "分镜表、景别、机位、运镜、时长",
+        "character": "故事里的一个人物：形象、出场镜头、表演"
       },
       "roleEditor": {
-        "title": "角色",
-        "description": "只改这个 Agent 自己的一份，从下一轮回答起生效。",
         "content": "角色内容",
         "restore": "恢复模板",
-        "loadFailed": "角色模板没有加载出来，请刷新页面后再试。",
-        "open": "编辑角色"
+        "loadFailed": "角色模板没有加载出来，请刷新页面后再试。"
       },
       "status": {
         "running": "执行任务中",
@@ -4161,8 +4207,8 @@
         "adopt": "采用",
         "noSuggestion": "剧本里没写到，生成时会按模型的理解来，建议补上",
         "style": "风格",
-        "styleNote": "提取时选的，已经写进这张卡",
-        "noStyle": "提取时没有选风格",
+        "styleNote": "建卡时选的，已经写进这张卡",
+        "noStyle": "建卡时没有选风格",
         "prompt": "生成提示词",
         "promptStyle": "含风格「{style}」",
         "copy": "复制",
@@ -4654,8 +4700,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "通过邮箱邀请",
-    "invitePlaceholder": "邮箱地址",
+    "inviteSection": "邀请",
+    "invitePlaceholder": "输入名字或邮箱",
     "inviteButton": "发送邀请",
     "inviteSending": "发送中…",
     "inviteSent": "邀请已发送。",
@@ -4671,7 +4717,14 @@
     "pendingBadge": "{role} · 待确认",
     "revoke": "撤销",
     "revokeSuccess": "邀请已撤销。",
-    "revokeFailed": "无法撤销邀请，请重试。"
+    "revokeFailed": "无法撤销邀请，请重试。",
+    "inviteButtonCount": "发送邀请（{count}）",
+    "inviteEmailRow": "邀请 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀请",
+    "noOtherMembers": "Studio 里没有其他成员",
+    "noMatch": "没有匹配的成员",
+    "invitesSent": "已发送 {count} 份邀请。"
   },
   "notifications": {
     "title": "通知",

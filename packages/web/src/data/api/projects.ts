@@ -22,6 +22,8 @@ export interface ProjectSummary {
 
 export interface ProjectDetail extends ProjectSummary {
   studioId: string;
+  /** The URL handle of the studio that houses the project; the share popover reads that studio's members by it. */
+  studioSlug: string;
   createdByUserId: string;
   /** Caller's role on this project (membership-aware reads only). */
   myRole?: ProjectRole;
@@ -141,8 +143,11 @@ export function invalidateProjectListings(
   );
 }
 
+/** What creating, copying and renaming answer: the project without the studio slug, which only `GET /projects/:id` reads. */
+export type SavedProject = Omit<ProjectDetail, 'studioSlug'>;
+
 /** A project just created or copied; `isFirst` when it is the caller's first (inner#1442 §4.9). */
-export type CreatedProject = ProjectDetail & { isFirst?: boolean };
+export type CreatedProject = SavedProject & { isFirst?: boolean };
 
 export const projectsApi = {
   get(id: string) {
@@ -193,7 +198,7 @@ export const projectsApi = {
     return apiPost<{ ok: true }>(`/projects/${id}/restore`, {});
   },
   rename(id: string, name: string) {
-    return apiPatch<ProjectDetail>(`/projects/${id}`, { name });
+    return apiPatch<SavedProject>(`/projects/${id}`, { name });
   },
   /**
    * Confirm this page entry using its stable client identity.
