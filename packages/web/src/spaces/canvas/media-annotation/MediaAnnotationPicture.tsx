@@ -206,8 +206,8 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
           aria-pressed={pin.id === selectedId}
           onClick={() => onSelect(pin.id)}
           className={cn(
-            'pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none border border-comment-outline bg-comment-mark-active text-2xs font-medium text-foreground',
-            pin.id === selectedId && 'border-active-border',
+            'pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none border border-comment-outline bg-comment-outline text-2xs font-medium text-comment-pin-foreground',
+            pin.id === selectedId && 'border-status-selected',
           )}
           style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}
         >

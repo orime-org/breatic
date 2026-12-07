@@ -153,3 +153,23 @@ describe('the words under a comment highlight', () => {
     expect(worst).toBeGreaterThanOrEqual(AA_BODY);
   });
 });
+
+describe('the number on a media annotation pin', () => {
+  /**
+   * A custom property's literal in a theme's declarations, following `var()`.
+   * @param part - The declarations in force for the theme.
+   * @param name - The property, without its dashes.
+   * @returns The literal.
+   */
+  function literal(part: string, name: string): string {
+    const found = [...part.matchAll(new RegExp(`--${name}:\\s*([^;]+);`, 'g'))].at(-1)![1]!.trim();
+    const alias = /^var\(--([\w-]+)\)$/.exec(found);
+    return alias === null ? found : literal(part, alias[1]!);
+  }
+
+  // The pin's fill is solid, so the picture under it never shows through and the ratio holds over any picture.
+  it.each([['light', css.slice(0, css.indexOf(`${DARK_BLOCK} {`))], ['dark', css]])('reads at 4.5:1 on the pin in the %s theme', (_theme, part) => {
+    const ratio = contrast(rgb(literal(part, 'color-comment-pin-foreground')), rgb(literal(part, 'color-comment-outline')));
+    expect(ratio).toBeGreaterThanOrEqual(AA_BODY);
+  });
+});
