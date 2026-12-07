@@ -17,7 +17,8 @@ function provider(keys: Record<string, string> = { ORIME_API_KEY: "og", WAVESPEE
   return createProvider({
     config: {
       upstreams: {
-        orime: { kind: "orime", base_url: "https://gw.example/v1", key_env: "ORIME_API_KEY", exclusive: true },
+        // A loopback port nothing answers: the gateway publishes no price here.
+        orime: { kind: "orime", base_url: "http://127.0.0.1:9/v1", key_env: "ORIME_API_KEY", exclusive: true },
         wavespeed: { kind: "wavespeed", base_url: "https://w.example", key_env: "WAVESPEED_API_KEY" },
         reseller: { kind: "openrouter", base_url: "https://f.example", key_env: "RESELLER_API_KEY" },
       },

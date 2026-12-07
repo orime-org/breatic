@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { provider } from "../../provider/instance.js";
 import { estimateModelCredits, estimateTaskCredits, getModelCatalog, llmServability, MIN_TASK_CREDIT_COST, servability } from "../model-catalog.js";
 import { restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
@@ -11,8 +11,18 @@ const FLASH = "deepseek/deepseek-v4.1-flash-1017";
 /** A deployment in transition: the gateway's key, and the direct keys it keeps for runs in flight. */
 const ALL = ["ORIME_API_KEY", "WAVESPEED_API_KEY", "OPENROUTER_API_KEY", "DEEPSEEK_API_KEY"];
 
+let fetched: MockInstance<typeof globalThis.fetch>;
+
 beforeEach(() => {
   restoreProcessEnv();
+  fetched = vi.spyOn(globalThis, "fetch");
+});
+
+afterEach(() => {
+  // The shipped gateway is the production one: a test reaches no address but this machine's.
+  const reached = fetched.mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input))).filter((url) => !url.startsWith("http://127.0.0.1"));
+  fetched.mockRestore();
+  expect(reached).toEqual([]);
 });
 
 afterAll(() => {
