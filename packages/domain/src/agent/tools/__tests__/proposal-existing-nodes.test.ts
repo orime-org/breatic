@@ -617,6 +617,14 @@ describe("a node of the canvas written as @ and its name in words (implementatio
   it("takes an @ that names no node of the canvas as words", async () => {
     await placed(propose(onCanvas([at("n-poster", { prompt: [{ text: "Email us @studio" }] })])));
   });
+
+  it("takes a node's name inside a longer word after an @ as words", async () => {
+    await placed(propose(onCanvas([at("n-poster", { prompt: [{ text: "Sunset over @Heroic Bay" }] })])));
+  });
+
+  it("takes an @ and a node's name in a text node's words, where a ref writes nothing", async () => {
+    await placed(propose(onCanvas([at("n-note", { prompt: [{ text: "Follow @Hero for more" }] })])));
+  });
 });
 
 describe("the prices of a proposal on existing nodes (design 5.3, prices)", () => {

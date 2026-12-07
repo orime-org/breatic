@@ -308,6 +308,21 @@ function drawnOn(sent: Sent): Array<{ index: number; by: string }> {
 }
 
 /**
+ * Whether words hold an @ and a name as a whole word: not the start of a longer one.
+ * @param words - The words.
+ * @param name - The name.
+ * @returns True when they do.
+ * @throws {never} Never.
+ */
+function mentions(words: string, name: string): boolean {
+  const typed = `@${name}`;
+  for (let at = words.indexOf(typed); at !== -1; at = words.indexOf(typed, at + 1)) {
+    if (!/^[\p{L}\p{N}]/u.test(words.slice(at + typed.length))) return true;
+  }
+  return false;
+}
+
+/**
  * The first node of a proposal whose words write a node of the canvas as an @ and its name.
  * @param sent - What the model sent.
  * @param canvas - The canvas as read.
@@ -317,9 +332,11 @@ function drawnOn(sent: Sent): Array<{ index: number; by: string }> {
 function typedMention(sent: Sent, canvas: ReadCanvas): { at: number; name: string } | undefined {
   const names = [...new Set(canvas.nodes.map((node) => node.name).filter((name) => name !== ""))].sort((a, b) => b.length - a.length);
   for (const [at, node] of sent.nodes.entries()) {
+    // A text node's words land as plain text, where a ref writes nothing.
+    if (node.type === "text") continue;
     const segments = [...(node.prompt ?? []), ...(node.shots ?? []).flatMap((shot) => shot.prompt), ...(node.lines ?? []).flatMap((line) => line.prompt)];
     const words = segments.map((segment) => ("text" in segment && typeof segment.text === "string" ? segment.text : "")).join(" ");
-    const name = names.find((one) => words.includes(`@${one}`));
+    const name = names.find((one) => mentions(words, one));
     if (name !== undefined) return { at, name };
   }
   return undefined;
