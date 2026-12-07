@@ -220,18 +220,6 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     if (panelOpen) closePanel();
     setRailOpen(true);
   }, [pressed, panelOpen, restoring, closePanel]);
-  // A bell notice asked for one of this document's threads (inner#2342): selecting it opens the panel and brings its
-  // card into view, as a press on its highlight does. A thread settled since is opened all the same.
-  const t = useTranslation();
-  useTakeAnnotationOpen(spaceId, (target) => {
-    if (target.surface !== 'document') return;
-    const thread = commentsOn(handle.editor)?.threadStore.getThreads().get(target.threadId);
-    if (thread === undefined || thread.deletedAt !== undefined) {
-      toast.warning(t('annotation.mention.threadGone'));
-      return;
-    }
-    selectThreads(handle.editor, [target.threadId]);
-  });
   // A comment being written is written in the panel, so the panel is up
   // whenever a draft is open, aimed or dropped (A1 · A2, design §9.6). The
   // entries dispatch the range and nothing else; this is the one place that
@@ -323,6 +311,20 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     if (container === null) return;
     adoptDocumentEditor(handle, container);
   }, [handle]);
+
+  // A bell notice asked for one of this document's threads (inner#2342): selecting it opens the panel and brings its
+  // card into view, as a press on its highlight does. A thread settled since is opened all the same. Declared after the
+  // effect that mounts the editor, so the selection lands on the view the page shows.
+  const t = useTranslation();
+  useTakeAnnotationOpen(spaceId, (target) => {
+    if (target.surface !== 'document') return;
+    const thread = commentsOn(handle.editor)?.threadStore.getThreads().get(target.threadId);
+    if (thread === undefined || thread.deletedAt !== undefined) {
+      toast.warning(t('annotation.mention.threadGone'));
+      return;
+    }
+    selectThreads(handle.editor, [target.threadId]);
+  });
 
   // Where an Agent proposal landed is shown once per landing: a hidden Space
   // runs its effects again when shown, and the user may have scrolled away

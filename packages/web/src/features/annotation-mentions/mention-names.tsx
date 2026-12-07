@@ -91,12 +91,3 @@ export const MentionText = React.memo(function MentionText({ text }: { text: str
     </>
   );
 });
-
-/**
- * Whether focus leaving a write box went to a row of its `@` list, which a mouse pick does on its way back into the box.
- * @param next - Where focus went (`relatedTarget`).
- * @returns Whether it went to the list.
- */
-export function focusWentToMentionList(next: EventTarget | null): boolean {
-  return next instanceof Element && next.closest('[data-testid^="reference-mention-option-"]') !== null;
-}

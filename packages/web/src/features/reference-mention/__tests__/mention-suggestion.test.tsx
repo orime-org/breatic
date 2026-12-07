@@ -269,6 +269,16 @@ describe('the shared @ list', () => {
     expect(chips(e)).toEqual([]);
   });
 
+  it('keeps the focus in the editor when a row is pressed (inner#2342)', async () => {
+    const e = await makeEditor();
+    type(e, '@');
+    await listShown();
+    const row = document.querySelector('[data-testid="reference-mention-option-a"]')!;
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    row.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
   it('inserts the row that is clicked', async () => {
     const e = await makeEditor();
     type(e, '@');

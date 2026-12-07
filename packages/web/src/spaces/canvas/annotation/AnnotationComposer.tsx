@@ -17,7 +17,6 @@
 import * as React from 'react';
 
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
-import { focusWentToMentionList } from '@web/features/annotation-mentions/mention-names';
 import { useTranslation } from '@web/i18n/use-translation';
 import { whenBlurLeaves } from '@web/lib/blur-left';
 import {
@@ -104,11 +103,10 @@ export function AnnotationComposer({
         <div
           onCompositionStart={placingBoxKeys.box.onCompositionStart}
           onCompositionEnd={placingBoxKeys.box.onCompositionEnd}
-          onBlur={(event) => {
+          onBlur={() => {
             // This box is the one whose content exists nowhere else, so a
-            // blur that is not the user leaving must not end it: an input
-            // method composing, or a pick in its @ list (inner#2342).
-            if (placingBoxKeys.composing() || focusWentToMentionList(event.relatedTarget)) return;
+            // blur that is not the user leaving must not end it.
+            if (placingBoxKeys.composing()) return;
             whenBlurLeaves(spaceId, () => apply({ type: 'blur' }));
           }}
         >
