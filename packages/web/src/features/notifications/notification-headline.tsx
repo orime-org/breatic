@@ -84,7 +84,7 @@ function studioPath(slug: string): string {
  * @param projectId - The project id (the notification's `project_id` column).
  * @returns The `/project/{slug}-{id}` path, or `/project/{id}` when slug is empty.
  */
-function projectPath(slug: string, projectId: string): string {
+export function projectPath(slug: string, projectId: string): string {
   return slug ? `/project/${slug}-${projectId}` : `/project/${projectId}`;
 }
 

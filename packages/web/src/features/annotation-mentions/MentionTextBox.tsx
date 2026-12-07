@@ -35,6 +35,9 @@ import { cn } from '@web/lib/utils';
 
 export type { MentionMember };
 
+/** Where the `@` list opens from the caret. */
+export type MentionListPlacement = 'bottom-start' | 'bottom-end';
+
 /** What a caller can ask of the box. */
 export interface MentionTextBoxHandle {
   /** Focuses the box with the caret after its words. */
@@ -66,6 +69,8 @@ interface MentionTextBoxProps {
   className?: string;
   /** Receives the box's handle. */
   boxRef?: React.Ref<MentionTextBoxHandle>;
+  /** Where the `@` list opens from the caret: `bottom-end` keeps it on screen for a box by the right edge. */
+  listPlacement?: MentionListPlacement;
 }
 
 /**
@@ -110,6 +115,9 @@ const MentionNode = Node.create({
   },
 });
 
+/** Keys the editor has handled itself; the wrapper's Escape fallback leaves these alone. */
+const seenByEditor = new WeakSet<Event>();
+
 /** What the box's rules read live. */
 interface Wiring {
   members: readonly MentionMember[];
@@ -124,9 +132,10 @@ interface Wiring {
  * TipTap's default keymap, which would otherwise break the line on Enter.
  * @param live - The live inputs.
  * @param allowMentions - Whether @ opens the member list.
+ * @param listPlacement - Which side of the caret the list opens on.
  * @returns The extension.
  */
-function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extension {
+function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, listPlacement: MentionListPlacement): Extension {
   const suggestion = makeMentionSuggestion<MentionMember>({
     resolveList: (query) => {
       const q = query.toLowerCase().replace(/\s+/g, '');
@@ -144,7 +153,7 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extens
         <span data-mention-name='' className='truncate'>{member.name}</span>
       </span>
     ),
-    placement: 'bottom-start',
+    placement: listPlacement,
   });
   let pressing = false;
   return Extension.create({
@@ -156,6 +165,12 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extens
         new Plugin({
           props: {
             handleDOMEvents: {
+              // Every key the editor itself takes part in is marked, so the box's own Escape fallback (below, on the
+              // wrapper) runs only for a key an overlay claimed before the editor saw it.
+              keydown: (_view, event): boolean => {
+                seenByEditor.add(event);
+                return false;
+              },
               // Focus given back by script (a Space shown again) puts the caret where the box last had it at once;
               // a press places it itself.
               mousedown: (): boolean => {
@@ -234,7 +249,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
       UndoRedo,
       MentionNode,
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
-      boxRules(live, allowMentions),
+      boxRules(live, allowMentions, props.listPlacement ?? 'bottom-start'),
     ],
     content: docFromMentionText(value),
     editorProps: {
@@ -282,7 +297,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
   // the `@` list first.
   const onClaimedEscape = React.useCallback(
     (event: React.KeyboardEvent): void => {
-      if (event.key !== 'Escape' || !event.defaultPrevented || event.nativeEvent.isComposing || editor.view.composing) return;
+      if (event.key !== 'Escape' || !event.defaultPrevented || seenByEditor.has(event.nativeEvent) || event.nativeEvent.isComposing || editor.view.composing) return;
       editor.view.someProp('handleKeyDown', (handle) => handle(editor.view, event.nativeEvent));
     },
     [editor],

@@ -106,6 +106,25 @@ describe('MentionTextBox', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('closes the list on Escape and keeps what was typed, leaving the next Escape to the box', async () => {
+    const onEscape = vi.fn(() => true);
+    const onChange = vi.fn();
+    render(<MentionTextBox value='' onChange={onChange} onSubmit={vi.fn()} onEscape={onEscape} members={MEMBERS} placeholder='Write' />);
+    const editor = await waitFor(() => {
+      const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
+      if (!dom?.editor) throw new Error('editor not mounted');
+      return dom.editor;
+    });
+    type(editor, 'also @li');
+    await waitFor(() => expect(listed()).toHaveLength(2));
+    press(editor, 'Escape');
+    await waitFor(() => expect(listed()).toEqual([]));
+    expect(onEscape).not.toHaveBeenCalled();
+    expect(editor.state.doc.textContent).toBe('also @li');
+    press(editor, 'Escape');
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
   it('puts the picked member in as a mention and reports it in the value', async () => {
     const { editor, onChange, onSubmit } = await mount();
     type(editor, 'ask @li');

@@ -64,12 +64,13 @@ function notice(id: string, type: NotificationType): Record<string, unknown> {
 /**
  * Opens the bell over the given notices.
  * @param items - The notices.
+ * @param projects - The Projects the notices name, as the list resolves them.
  * @returns The user driving it.
  */
-async function openBell(items: Array<Record<string, unknown>>): Promise<ReturnType<typeof userEvent.setup>> {
+async function openBell(items: Array<Record<string, unknown>>, projects: Record<string, { slug: string; name: string; deleted: boolean }> = {}): Promise<ReturnType<typeof userEvent.setup>> {
   vi.mocked(notificationsApi.list).mockResolvedValue({
     items: items as never,
-    resolved: { users: { [ALEX]: { slug: 'alex', name: 'Alex', deleted: false } }, studios: {}, projects: {} },
+    resolved: { users: { [ALEX]: { slug: 'alex', name: 'Alex', deleted: false } }, studios: {}, projects },
   });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   render(
@@ -116,5 +117,11 @@ describe('annotation notices in the bell', () => {
     expect(navigateMock).toHaveBeenCalledWith(`/project/${PID}`, {
       state: { annotationOpen: { spaceId: SPACE, target: { surface: 'document', threadId: 't1' } } },
     });
+  });
+
+  it('opens the Project at the address it is known by elsewhere', async () => {
+    const user = await openBell([notice('n3', 'annotation.reply')], { [PID]: { slug: 'shorts', name: 'Shorts', deleted: false } });
+    await user.click(await screen.findByTestId('bell-open-annotation-n3'));
+    expect(navigateMock).toHaveBeenCalledWith(`/project/shorts-${PID}`, expect.anything());
   });
 });

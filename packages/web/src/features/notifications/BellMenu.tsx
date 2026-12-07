@@ -28,7 +28,7 @@ import {
   type NotificationType,
 } from '@web/data/api/notifications';
 import { readAnnotationOpen, type AnnotationOpenRequest } from '@web/features/annotation-mentions/annotation-open';
-import { notificationHeadline } from '@web/features/notifications/notification-headline';
+import { notificationHeadline, projectPath } from '@web/features/notifications/notification-headline';
 import { EMPTY_RESOLVED } from '@web/data/api/notifications';
 import type { NotificationResolved } from '@web/data/api/notifications';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -213,7 +213,8 @@ export function BellMenu(): React.JSX.Element {
                     onOpenAnnotation={(request) => {
                       if (n.readAt === null) markReadMutation.mutate(n.id);
                       setOpen(false);
-                      navigate(`/project/${n.projectId}`, { state: { annotationOpen: request } });
+                      const project = n.projectId === null ? undefined : resolved.projects[n.projectId];
+                      navigate(projectPath(project && !project.deleted ? project.slug : '', n.projectId ?? ''), { state: { annotationOpen: request } });
                     }}
                     onMarkRead={() => markReadMutation.mutate(n.id)}
                     pending={markingIds.includes(n.id)}
