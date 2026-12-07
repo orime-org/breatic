@@ -54,24 +54,24 @@ function useOpenAnnotationCount(doc: Y.Doc, nodeId: string, kind: MediaAnnotatio
 }
 
 /**
- * The mark on a media node whose open notes on what it shows number one or more: their count, opening the node's
- * annotations when pressed (inner#2222). With none open it is not drawn; the node menu is the way in then. It stays on
- * screen, on the same dark scrim as the full-screen button, so a node with notes is known at a glance.
+ * A media node's annotation mark, opening its annotations when pressed (inner#2222). With open notes on what the node
+ * shows it stays on screen with their count, so a node with notes is known at a glance; with none open it is a bare
+ * icon that shows while the pointer is on the node, as the full-screen button does, so a member with no node menu still
+ * has a way in. It is drawn on the same dark scrim as that button.
  * @param root0 - Component props.
  * @param root0.kind - The node's type.
  * @param root0.content - What the node shows.
  * @param root0.className - Where the caller places it.
- * @returns The mark, or nothing.
+ * @returns The mark.
  */
-export function MediaAnnotationBadge({ kind, content, className }: MediaAnnotationBadgeProps): React.JSX.Element | null {
+export function MediaAnnotationBadge({ kind, content, className }: MediaAnnotationBadgeProps): React.JSX.Element {
   const t = useTranslation();
   const nodeId = React.useContext(NodeIdContext) ?? '';
   const { projectId, spaceId } = useCanvasContext();
   const doc = React.useMemo(() => getDoc(docName.canvasSpace(projectId, spaceId)), [projectId, spaceId]);
   const open = useCanvasSession((s) => s.setMediaAnnotationNode);
   const count = useOpenAnnotationCount(doc, nodeId, kind, content);
-  if (count === 0) return null;
-  const label = t('canvas.mediaAnnotation.openCount', { count });
+  const label = count === 0 ? t('canvas.nodeMenu.annotate') : t('canvas.mediaAnnotation.openCount', { count });
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -87,11 +87,12 @@ export function MediaAnnotationBadge({ kind, content, className }: MediaAnnotati
           }}
           className={cn(
             'nodrag inline-flex h-[var(--btn-inline)] min-w-[var(--btn-inline)] items-center justify-center gap-1 rounded-chrome bg-black/50 px-1.5 text-xs font-medium tabular-nums text-white hover:bg-black/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white',
+            count === 0 && 'opacity-0 transition-opacity focus-visible:opacity-100 group-hover/media:opacity-100',
             className,
           )}
         >
           <MessageSquare className='h-3.5 w-3.5' aria-hidden='true' />
-          {count}
+          {count === 0 ? null : count}
         </Button>
       </TooltipTrigger>
       {/* Through the body: a canvas node clips its children. */}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { act, render } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AudioNode } from '@web/spaces/canvas/nodes/AudioNode';
 import { VideoNode } from '@web/spaces/canvas/nodes/VideoNode';
@@ -15,7 +15,7 @@ describe('a media node whose annotations open', () => {
   afterEach(() => { act(() => canvasSessions.of('').getState().setMediaAnnotationNode(null)); vi.restoreAllMocks(); });
 
   it('pauses its own player, and leaves other nodes playing', () => {
-    const view = render(
+    const view = renderWithTooltips(
       <>
         <NodeIdContext.Provider value='a1'><AudioNode data={{ handling: false, content: 'https://assets.example.test/a.mp3' }} /></NodeIdContext.Provider>
         <NodeIdContext.Provider value='a2'><AudioNode data={{ handling: false, content: 'https://assets.example.test/b.mp3' }} /></NodeIdContext.Provider>

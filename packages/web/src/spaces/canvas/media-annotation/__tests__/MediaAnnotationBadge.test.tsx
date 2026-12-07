@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#2222: a media node with open annotations on what it shows carries a mark with their count, which opens them;
- * with none open it carries nothing, the node menu being the way in.
+ * inner#2222: a media node's annotation mark opens its annotations. With open notes on what it shows it stays on screen
+ * with their count; with none open it is a bare icon that shows while the pointer is on the node, so a member with no
+ * node menu still has a way in.
  */
 import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -66,12 +67,14 @@ function show(): void {
 afterEach(() => vi.clearAllMocks());
 
 describe('MediaAnnotationBadge', () => {
-  it('shows nothing while no note on the picture is open', () => {
+  it('is a bare icon shown on hover while no note on the picture is open', () => {
     const threads = seed();
     threads.set('t1', thread('t1', PICTURE, true));
     threads.set('t2', thread('t2', 'https://assets.example.test/other.png'));
     show();
-    expect(screen.queryByTestId('media-annotation-badge')).toBeNull();
+    const badge = screen.getByTestId('media-annotation-badge');
+    expect(badge.textContent).toBe('');
+    expect(badge).toHaveClass('opacity-0', 'group-hover/media:opacity-100');
   });
 
   it('counts the open notes on what the node shows, and follows them', () => {
@@ -80,15 +83,19 @@ describe('MediaAnnotationBadge', () => {
     threads.set('t2', thread('t2', PICTURE));
     threads.set('t3', thread('t3', PICTURE, true));
     show();
-    expect(screen.getByTestId('media-annotation-badge').textContent).toBe('2');
+    const badge = (): HTMLElement => screen.getByTestId('media-annotation-badge');
+    expect(badge().textContent).toBe('2');
+    expect(badge()).not.toHaveClass('opacity-0');
     act(() => threads.set('t1', thread('t1', PICTURE, true)));
-    expect(screen.getByTestId('media-annotation-badge').textContent).toBe('1');
+    expect(badge().textContent).toBe('1');
     act(() => threads.set('t2', thread('t2', PICTURE, true)));
-    expect(screen.queryByTestId('media-annotation-badge')).toBeNull();
+    expect(badge().textContent).toBe('');
+    expect(badge()).toHaveClass('opacity-0');
   });
 
-  it('opens the node\'s annotations when pressed', () => {
-    seed().set('t1', thread('t1', PICTURE));
+  it.each([['with an open note', true], ['with none', false]])('opens the node\'s annotations when pressed %s', (_case, withNote) => {
+    const threads = seed();
+    if (withNote) threads.set('t1', thread('t1', PICTURE));
     show();
     fireEvent.click(screen.getByTestId('media-annotation-badge'));
     expect(held.open).toHaveBeenCalledWith('n1');

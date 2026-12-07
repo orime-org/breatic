@@ -369,12 +369,16 @@ test('brings a note picked on the picture into the list, and keeps it while the 
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 
-test('marks a node with its open notes, opens them from the mark, and drops the mark once they are resolved', async () => {
+test('marks a node with its open notes, opens them from the mark, and keeps a bare mark once they are resolved', async () => {
   const nodeId = randomUUID();
   await seedNode(page, { projectId, spaceId }, nodeId, 'image', 0, { content: RED, mimeType: 'image/png', mediaWidth: 64, mediaHeight: 40 });
   const node = visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`);
   const badge = node.getByTestId('media-annotation-badge');
-  await expect(badge).toBeHidden();
+  // With nothing open the mark is a bare icon, shown while the pointer is on the node.
+  await expect(badge).toHaveText('');
+  await expect(badge).toHaveCSS('opacity', '0');
+  await node.hover();
+  await expect(badge).toHaveCSS('opacity', '1');
   await openAnnotations(nodeId);
   await send('one open note');
   await expect(item('one open note')).toBeVisible();
@@ -388,5 +392,5 @@ test('marks a node with its open notes, opens them from the mark, and drops the 
   await page.getByTestId('media-annotation-card').getByTestId('doc-comment-resolve').click();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('media-annotation-dialog')).toBeHidden();
-  await expect(badge).toBeHidden();
+  await expect(badge).toHaveText('');
 });
