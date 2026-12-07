@@ -21,7 +21,7 @@ const DIFF_TIMEOUT_MS = 100;
  * @param after - The words as they become.
  * @returns The runs, kept, removed and added.
  */
-export function wordChanges(before: string, after: string): Change[] {
+function wordChanges(before: string, after: string): Change[] {
   const intlSegmenter = new Intl.Segmenter(getLocale(), { granularity: 'word' });
   return diffWords(before, after, { intlSegmenter, timeout: DIFF_TIMEOUT_MS }) ?? [
     { value: before, removed: true, added: false, count: 0 },
@@ -30,8 +30,10 @@ export function wordChanges(before: string, after: string): Change[] {
 }
 
 interface WordDiffProps {
-  /** The runs to draw. */
-  changes: readonly Change[];
+  /** The words as they were. */
+  before: string;
+  /** The words as they become. */
+  after: string;
   /** What the removed and added runs' test ids start with. */
   testIdPrefix: string;
 }
@@ -40,11 +42,14 @@ interface WordDiffProps {
  * Words compared, the removed ones struck through on red and the added ones
  * on green, the rest as they were: what a proposal card shows of a rewrite.
  * @param root0 - The component props.
- * @param root0.changes - The runs.
+ * @param root0.before - The words as they were.
+ * @param root0.after - The words as they become.
  * @param root0.testIdPrefix - What the runs' test ids start with.
  * @returns The words.
  */
-export const WordDiff = React.memo(function WordDiff({ changes, testIdPrefix }: WordDiffProps): React.JSX.Element {
+export const WordDiff = React.memo(function WordDiff({ before, after, testIdPrefix }: WordDiffProps): React.JSX.Element {
+  // Compared once per pair of texts: a comparison may take up to DIFF_TIMEOUT_MS on the page's thread.
+  const changes = React.useMemo(() => wordChanges(before, after), [before, after]);
   return (
     <div className='whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
       {changes.map((part, i) =>

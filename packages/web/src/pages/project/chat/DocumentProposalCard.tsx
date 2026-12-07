@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type { Change } from 'diff';
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
 
@@ -14,7 +13,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { projectUuidFromRouteParam } from '@web/lib/project-route';
 import { MarkdownMessage } from '@web/pages/project/chat/MarkdownMessage';
 import { ProposedSettingCard } from '@web/pages/project/chat/ProposedSettingCard';
-import { WordDiff, wordChanges } from '@web/pages/project/chat/WordDiff';
+import { WordDiff } from '@web/pages/project/chat/WordDiff';
 import { peekDocumentEditor } from '@web/spaces/document/document-editor-cache';
 import { markdownBlocks } from '@web/spaces/document/document-markdown';
 import { commentTextOf, landedAt } from '@web/spaces/document/document-proposal-landing';
@@ -58,8 +57,8 @@ const APPLIED_KEY: Readonly<Record<PressKind, string>> = {
 
 /** A rewrite's or an insert's body, read once with the document's schema. */
 interface ReadBody {
-  /** The rewrite's words set against the original's; null for an insert. */
-  changes: Change[] | null;
+  /** The rewrite's words as the document reads them; null for an insert. */
+  rewritten: string | null;
   /** Whether its text holds anything to put in a comment. */
   hasCommentText: boolean;
 }
@@ -79,7 +78,7 @@ function useReadBody(proposal: DocumentProposal): ReadBody | null {
       if (!live) return;
       const rewritten = blocks.map((b) => b.text).join('\n');
       setRead({
-        changes: proposal.kind === 'rewrite' ? wordChanges(proposal.original, rewritten) : null,
+        rewritten: proposal.kind === 'rewrite' ? rewritten : null,
         hasCommentText: commentTextOf(blocks).length > 0,
       });
     });
@@ -123,7 +122,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
   const view = useDocumentProposals((s) => s.view);
   const locate = useDocumentProposals((s) => s.locate);
   const body = useReadBody(proposal);
-  const changes = body?.changes ?? null;
+  const rewritten = body?.rewritten ?? null;
 
   // Read again whenever the document changes or this card's press ends.
   const read = React.useMemo(() => {
@@ -193,7 +192,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
         </>
       ) : null}
       {proposal.kind === 'rewrite' ? (
-        <WordDiff changes={changes ?? [{ value: proposal.original, added: false, removed: false, count: 0 }]} testIdPrefix='document-proposal' />
+        <WordDiff before={proposal.original} after={rewritten ?? proposal.original} testIdPrefix='document-proposal' />
       ) : null}
       {proposal.kind === 'rewrite' && proposal.lossy && state !== 'applied' ? (
         <div data-testid='document-proposal-lossy' className='text-xs text-muted-foreground'>

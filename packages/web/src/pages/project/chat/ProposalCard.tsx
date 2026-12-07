@@ -37,7 +37,7 @@ import {
   type ChangedWords,
   type NodeEdit,
 } from '@web/pages/project/chat/proposal-card';
-import { WordDiff, wordChanges } from '@web/pages/project/chat/WordDiff';
+import { WordDiff } from '@web/pages/project/chat/WordDiff';
 import { paramLabelKey } from '@web/spaces/canvas/generate/model-controls';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
@@ -563,7 +563,7 @@ const NodeChanges = React.memo(function NodeChanges({
         <div key={`words-${String(i)}`} className='flex flex-col gap-1'>
           {/* A lone prompt or body needs no name; anything else, or several, are named. */}
           {edit.words.length > 1 || (words.field !== 'prompt' && words.field !== 'text') ? <span className='text-muted-foreground'>{wordsLabel(words.field)}</span> : null}
-          <WordDiff changes={wordChanges(words.before, words.after)} testIdPrefix='proposal' />
+          <WordDiff before={words.before} after={words.after} testIdPrefix='proposal' />
         </div>
       ))}
     </div>
