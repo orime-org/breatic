@@ -1567,5 +1567,5 @@ export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUp
 
 export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type CanvasRunCreateInput } from "@shared/canvas/run-plan.js";
 
-export { bodyFromMentionText, mentionInline, mentionMarkdown, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
-export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";
+export { bodyFromMentionText, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
+export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";

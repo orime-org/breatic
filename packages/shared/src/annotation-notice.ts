@@ -8,8 +8,35 @@
  */
 import { z } from "zod";
 
+import { mentionPlainText } from "@shared/annotation-mention.js";
+
 /** The longest excerpt a notice carries. */
 export const ANNOTATION_NOTICE_EXCERPT_MAX = 140;
+
+/**
+ * Text as whole Unicode, at most `max` characters (code points). A half character -- a lone surrogate -- is refused:
+ * the database refuses it in JSON, and every notice of the request would be lost with it.
+ * @param max - The most characters.
+ * @returns The schema.
+ * @throws {never} Never.
+ */
+function wholeText(max: number): z.ZodType<string> {
+  return z.string().refine((value) => !LONE_SURROGATE.test(value) && [...value].length <= max);
+}
+
+/** A surrogate with no partner: half of a character. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * The words a notice shows: the annotation's text, its mentions read as "@name", cut to the most a notice carries
+ * between characters.
+ * @param text - The annotation's text, mentions written as markdown.
+ * @returns The excerpt.
+ * @throws {never} Never.
+ */
+export function annotationNoticeExcerpt(text: string): string {
+  return [...mentionPlainText(text).trim()].slice(0, ANNOTATION_NOTICE_EXCERPT_MAX).join("");
+}
 
 /** Where in a Space an annotation lives, one shape per kind of annotation. */
 export const annotationTargetSchema = z.discriminatedUnion("surface", [
@@ -23,7 +50,7 @@ export type AnnotationTarget = z.infer<typeof annotationTargetSchema>;
 /** The Space an annotation is in, as the page knew it when writing. */
 export const annotationSpaceSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().max(200),
+  name: wholeText(200),
   type: z.string().min(1).max(40),
 });
 
@@ -33,7 +60,7 @@ export const annotationNoticeRequestSchema = z.object({
   replies: z.array(z.string().uuid()),
   space: annotationSpaceSchema,
   target: annotationTargetSchema,
-  excerpt: z.string().max(ANNOTATION_NOTICE_EXCERPT_MAX),
+  excerpt: wholeText(ANNOTATION_NOTICE_EXCERPT_MAX),
 });
 
 export type AnnotationNoticeRequest = z.infer<typeof annotationNoticeRequestSchema>;

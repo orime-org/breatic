@@ -14,7 +14,7 @@
 /** Matches a user id: the canonical UUID text form. */
 const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One markdown mention: `[@name](mention:id)`, the name with `\` and `]` escaped. */
+/** One markdown mention: `[@name](mention:id)`, every ASCII punctuation mark in the name escaped. */
 const MENTION_LINK = /\[@((?:\\.|[^\]\\])*)\]\(mention:([0-9a-fA-F-]{36})\)/g;
 
 /** A mention as a BlockNote inline. */
@@ -42,7 +42,9 @@ export function mentionInline(userId: string, name: string): MentionInline {
  * @throws {never} Never.
  */
 export function mentionMarkdown(userId: string, name: string): string {
-  return `[@${name.replace(/[\\\]]/g, (c) => `\\${c}`)}](mention:${userId})`;
+  // CommonMark lets any ASCII punctuation be escaped, and a name's brackets, stars or backticks would otherwise be
+  // read as markdown inside the link text.
+  return `[@${name.replace(/[!-/:-@[-`{-~]/g, (c) => `\\${c}`)}](mention:${userId})`;
 }
 
 /**
@@ -51,7 +53,7 @@ export function mentionMarkdown(userId: string, name: string): string {
  * @returns The parts.
  * @throws {never} Never.
  */
-function splitMentions(text: string): Array<string | MentionInline> {
+export function mentionParts(text: string): Array<string | MentionInline> {
   const parts: Array<string | MentionInline> = [];
   let last = 0;
   for (const match of text.matchAll(MENTION_LINK)) {
@@ -101,7 +103,7 @@ function inlineRuns(body: unknown): unknown[] {
  * @throws {never} Never.
  */
 export function mentionedUserIds(body: unknown): string[] {
-  const parts = typeof body === "string" ? splitMentions(body) : inlineRuns(body);
+  const parts = typeof body === "string" ? mentionParts(body) : inlineRuns(body);
   const ids = parts.filter(isMentionInline).map((run) => run.props.userId);
   return [...new Set(ids)];
 }
@@ -125,7 +127,7 @@ export function newlyMentioned(before: unknown, after: unknown): string[] {
  * @throws {never} Never.
  */
 export function mentionPlainText(text: string): string {
-  return splitMentions(text)
+  return mentionParts(text)
     .map((part) => (typeof part === "string" ? part : `@${part.props.name}`))
     .join("");
 }
@@ -137,7 +139,7 @@ export function mentionPlainText(text: string): string {
  * @throws {never} Never.
  */
 export function bodyFromMentionText(text: string): unknown {
-  const parts = splitMentions(text);
+  const parts = mentionParts(text);
   const content = (parts.length === 0 ? [""] : parts).map((part) =>
     typeof part === "string" ? { type: "text", text: part, styles: {} } : part,
   );

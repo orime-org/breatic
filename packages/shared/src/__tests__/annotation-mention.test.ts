@@ -11,6 +11,7 @@ import fc from "fast-check";
 import {
   bodyFromMentionText,
   mentionInline,
+  mentionParts,
   mentionTextFromBody,
   mentionMarkdown,
   mentionPlainText,
@@ -106,5 +107,21 @@ describe("bodyFromMentionText and mentionTextFromBody", () => {
       const written = parts.join("");
       expect(mentionTextFromBody(bodyFromMentionText(written))).toBe(written);
     }));
+  });
+});
+
+describe("names that hold markdown punctuation (inner#2342 review)", () => {
+  it("round-trips any ASCII punctuation in a name, as one mention", () => {
+    for (const name of ["Ann [PM]", "*Ann*", "x`y`", "a_b", "<b>", "(n)!"]) {
+      const text = `hi ${mentionMarkdown(A, name)} ok`;
+      expect(mentionedUserIds(text)).toEqual([A]);
+      expect(mentionPlainText(text)).toBe(`hi @${name} ok`);
+    }
+  });
+});
+
+describe("mentionParts", () => {
+  it("splits text into its plain runs and its mentions, in order", () => {
+    expect(mentionParts(`a ${mentionMarkdown(A, "Ann")} b`)).toEqual(["a ", mentionInline(A, "Ann"), " b"]);
   });
 });
