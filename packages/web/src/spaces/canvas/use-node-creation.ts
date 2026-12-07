@@ -738,8 +738,8 @@ export function useNodeCreation(
               );
               if (lyricsBox) writeProposalPrompt(lyricsBox, lyricsLines, mentionOf);
               // A video proposal carrying shots is on Multi-shot, one without on Single shot (inner#2192); a
-              // node already there changes its shots only when the proposal gives them.
-              if (node.type === 'video' && (fresh[i] || node.shots !== undefined)) setNodeShots(projectId, spaceId, id, node.shots !== undefined);
+              // node already there changes only when the proposal gives it words, shots or one prompt.
+              if (node.type === 'video' && (fresh[i] || node.shots !== undefined || node.prompt !== undefined)) setNodeShots(projectId, spaceId, id, node.shots !== undefined);
               // A model drawing no prompt box shows nothing written there; the
               // card lists its marks instead.
               if (node.takesPrompt === false) return;

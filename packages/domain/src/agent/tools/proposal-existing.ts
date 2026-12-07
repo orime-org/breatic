@@ -191,9 +191,12 @@ function judgedFields(node: SentNode, read: ReadCanvasNode, fed: boolean): Recor
   }
   const model = node.model ?? generation.model;
   const params = node.model !== undefined && node.model !== generation.model ? (node.params ?? {}) : { ...ownParamsRead(read), ...node.params };
-  const prompt = node.prompt ?? (node.mode === undefined && generation.prompt !== undefined ? segmentsOf(generation.prompt) : undefined);
-  const shots = node.shots ?? (node.mode === undefined ? generation.shots?.map((shot) => ({ prompt: segmentsOf(shot.prompt), duration: shot.duration })) : undefined);
-  const lines = node.lines ?? (node.mode === undefined ? generation.lines?.map((line) => ({ speaker: line.speaker, prompt: segmentsOf(line.prompt) })) : undefined);
+  // The words go out one way: words sent replace the words read, whichever of prompt, shots or lines they are.
+  const sendsWords = node.prompt !== undefined || node.shots !== undefined || node.lines !== undefined;
+  const keepsRead = node.mode === undefined && !sendsWords;
+  const prompt = node.prompt ?? (keepsRead && generation.prompt !== undefined ? segmentsOf(generation.prompt) : undefined);
+  const shots = node.shots ?? (keepsRead ? generation.shots?.map((shot) => ({ prompt: segmentsOf(shot.prompt), duration: shot.duration })) : undefined);
+  const lines = node.lines ?? (keepsRead ? generation.lines?.map((line) => ({ speaker: line.speaker, prompt: segmentsOf(line.prompt) })) : undefined);
   const outputCount = node.outputCount ?? generation.outputCount;
   return {
     ...base,

@@ -249,6 +249,21 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     expect(viewOf(voice).paramsByModel?.gemini).toMatchObject({ speakers: pair, [STAND_IN_ON]: true });
   });
 
+  it('takes a clip of shots back to Single shot when the proposal gives it one prompt', () => {
+    const clip = seed('video', { name: 'Clip' });
+    canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'paint', { paint: {} });
+    canvasSpace.setNodeShots(PID, SID, clip, true);
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    land(result.current, proposalOf([{
+      existing: clip, role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'paint', takesPrompt: true,
+      prompt: [{ text: 'a hero walks' }],
+      before: { generation: { mode: 't2v', model: 'paint', prompt: '' } },
+    } as Node]));
+
+    expect((viewOf(clip) as { multiShot?: boolean }).multiShot).toBe(false);
+  });
+
   it('writes lyrics wired into a song node that runs nothing into the mode it is on', () => {
     const song = seed('audio', { name: 'Song' });
     canvasSpace.setNodeMode(PID, SID, song, 'tts', 'paint', { paint: {} });

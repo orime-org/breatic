@@ -527,6 +527,43 @@ describe("a song node's lyrics written from a text node (implementation adversar
   });
 });
 
+describe("a clip switched between one prompt and shots (implementation adversary round 1, D1)", () => {
+  /** A text-to-video model that takes shots, and the duration its shots add up to. */
+  const shotModel = (): string => {
+    const reachable = modelsForMode("video", "t2v");
+    const found = reachable.available ? reachable.models.find((m) => m.storyboard !== undefined) : undefined;
+    if (found === undefined) throw new Error("no text-to-video model with shots in the catalog");
+    return found.name;
+  };
+
+  it("turns a one-prompt clip into shots: the prompt read is not judged beside the shots sent", async () => {
+    const model = shotModel();
+    const CLIPS: ReadCanvas = {
+      ...CANVAS,
+      nodes: [...CANVAS.nodes, { id: "n-clip", type: "video", name: "Clip", locked: false, generation: { mode: "t2v", model, params: {}, prompt: "A hero walks." }, partial: false, cut: [] }],
+    };
+    const answer = await propose(onCanvas([{
+      role: "generate", type: "video", existing: "n-clip",
+      shots: [{ prompt: [{ text: "A hero walks in." }], duration: 3 }, { prompt: [{ text: "A hero walks out." }], duration: 2 }],
+    }]), [CLIPS]);
+    expect(answer.placed ? "" : answer.reason).not.toContain("main prompt");
+  });
+
+  it("turns a clip of shots into one prompt: the shots read are not judged beside the prompt sent", async () => {
+    const model = shotModel();
+    const CLIPS: ReadCanvas = {
+      ...CANVAS,
+      nodes: [...CANVAS.nodes, {
+        id: "n-clip", type: "video", name: "Clip", locked: false,
+        generation: { mode: "t2v", model, params: {}, shots: [{ prompt: "In.", duration: 3 }, { prompt: "Out.", duration: 2 }] },
+        partial: false, cut: [],
+      }],
+    };
+    const answer = await propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", prompt: [{ text: "A hero walks." }] }]), [CLIPS]);
+    expect(answer.placed ? "" : answer.reason).not.toContain("main prompt");
+  });
+});
+
 describe("the prices of a proposal on existing nodes (design 5.3, prices)", () => {
   it("prices a node run again at the settings read", async () => {
     const read = await estimateModelCredits("nano-banana-2", { params: HERO_GEN.params, prompt: HERO_GEN.prompt, outputCount: HERO_GEN.outputCount });
