@@ -154,9 +154,10 @@ describe("POST /projects/:pid/annotation-notices", () => {
     const owner = await insertUser();
     const projectId = await insertProject(owner, []);
     const cookie = await loginCookie(owner);
-    expect((await ask(cookie, projectId, { mentions: ["not-an-id"] })).status).toBe(400);
-    expect((await ask(cookie, projectId, { target: { surface: "elsewhere" } })).status).toBe(400);
-    expect((await ask(cookie, projectId, { excerpt: "x".repeat(10_000) })).status).toBe(400);
+    expect((await ask(cookie, projectId, { mentions: ["not-an-id"] })).status).toBe(422);
+    expect((await ask(cookie, projectId, { target: { surface: "elsewhere" } })).status).toBe(422);
+    expect((await ask(cookie, projectId, { excerpt: "x".repeat(10_000) })).status).toBe(422);
+    expect((await ask(cookie, projectId, { mentions: Array.from({ length: 101 }, () => crypto.randomUUID()) })).status).toBe(422);
   });
 
   it("shows the writer's current name when the notice is read", async () => {

@@ -2483,6 +2483,8 @@ export const notifications = pgTable(
      *   account is out of storage (0060)
      * - 'credit.refund_completed' / 'credit.refund_rejected' / 'credit.refund_restored' -
      *   a credit-pack refund's outcome for the buyer (0094)
+     * - 'annotation.mention' / 'annotation.reply' - someone mentioned the user in an
+     *   annotation, or replied to one the user is part of (0160)
      */
     type: varchar("type", { length: 64 }).notNull(),
     /**
