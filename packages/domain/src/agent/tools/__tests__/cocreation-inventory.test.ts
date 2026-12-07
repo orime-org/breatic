@@ -181,7 +181,10 @@ describe("the skills say their own way of working, not the co-creation rules' ju
   });
 
   it("never speaks of asking, offering, takes, versions or options in a skill's own text", () => {
-    const judging = bodies.flatMap(({ where, text }) => [...text.matchAll(/\b(?:ask\w*|takes|offer\w*|versions?|options?)\b/gi)].map((found) => `${where}: "${found[0]}"`));
+    // The user's own words (asks) are theirs to phrase; writing-prompts' references are the template craft word for word, fingerprinted in skill-loader.test.ts.
+    const described = skills.map((skill) => ({ where: `${skill.name} header`, text: flat([skill.description, ...skill.offerWhen].join(" ")) }));
+    const own = [...bodies, ...described, ...references.filter(({ where }) => !where.startsWith("writing-prompts/"))];
+    const judging = own.flatMap(({ where, text }) => [...text.matchAll(/\b(?:ask\w*|takes|offer\w*|versions?|options?)\b/gi)].map((found) => `${where}: "${found[0]}"`));
     expect(judging).toEqual([]);
   });
 });
