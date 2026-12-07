@@ -9,7 +9,9 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 
 import {
+  bodyFromMentionText,
   mentionInline,
+  mentionTextFromBody,
   mentionMarkdown,
   mentionPlainText,
   mentionedUserIds,
@@ -84,5 +86,25 @@ describe("newlyMentioned", () => {
   it("is who the rewritten body mentions that the old one did not", () => {
     expect(newlyMentioned(mentionMarkdown(A, "Ann"), `${mentionMarkdown(A, "Ann")} ${mentionMarkdown(B, "Bo")}`)).toEqual([B]);
     expect(newlyMentioned(body(mentionInline(A, "Ann"), mentionInline(B, "Bo")), body(mentionInline(A, "Ann")))).toEqual([]);
+  });
+});
+
+describe("bodyFromMentionText and mentionTextFromBody", () => {
+  it("turn the write box's text into a BlockNote body with inline mentions, and back", () => {
+    const written = `ask ${mentionMarkdown(A, "Ann")} now`;
+    const body = bodyFromMentionText(written);
+    expect(body).toEqual([{ type: "paragraph", content: [text("ask "), mentionInline(A, "Ann"), text(" now")] }]);
+    expect(mentionTextFromBody(body)).toBe(written);
+  });
+
+  it("keeps a body with no mention as one text run, as comments were stored before", () => {
+    expect(bodyFromMentionText("line one\nline two")).toEqual([{ type: "paragraph", content: [text("line one\nline two")] }]);
+  });
+
+  it("round-trips whatever text the box can hold", () => {
+    fc.assert(fc.property(fc.array(fc.oneof(fc.string(), fc.constant(mentionMarkdown(B, "Bo")))), (parts) => {
+      const written = parts.join("");
+      expect(mentionTextFromBody(bodyFromMentionText(written))).toBe(written);
+    }));
   });
 });

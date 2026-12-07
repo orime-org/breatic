@@ -124,3 +124,11 @@ describe('what an annotation deliberately does not understand', () => {
     expect(el.textContent).not.toContain('[');
   });
 });
+
+describe('a mention in a sticky (inner#2342)', () => {
+  it('draws a mention as @name, not as a link', () => {
+    const el = body('ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now');
+    expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Ann');
+    expect(el.querySelector('a')).toBeNull();
+  });
+});

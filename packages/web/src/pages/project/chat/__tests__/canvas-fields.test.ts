@@ -268,3 +268,13 @@ describe('a names-only entry', () => {
     expect(parts.slim).toEqual(parts.named);
   });
 });
+
+describe('a sticky with a mention (inner#2342)', () => {
+  it('reads each mention in its words and replies as @name', () => {
+    const { texts } = fitPartsOf(
+      entryOf('annotation', { content: 'ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now', replies: [{ id: 'r1', content: '[@Ann](mention:11111111-1111-4111-8111-111111111111) ok', createdBy: 'u2', createdAt: 3 }] }),
+      undefined,
+    );
+    expect(texts.map((part) => part.text)).toEqual(['ask @Ann now', '@Ann ok']);
+  });
+});

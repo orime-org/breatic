@@ -1,0 +1,142 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * inner#2342: the annotation write box. Typing @ lists the Project's members, typing on filters them by name or handle,
+ * picking one puts a mention in; the box's value is its text with each mention written as `[@name](mention:id)`.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, waitFor } from '@testing-library/react';
+import type { Editor } from '@tiptap/core';
+import * as React from 'react';
+
+import { mentionMarkdown } from '@breatic/shared';
+import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
+import type { MentionMember } from '@web/features/annotation-mentions/MentionTextBox';
+
+const LI = '11111111-1111-4111-8111-111111111111';
+const LX = '22222222-2222-4222-8222-222222222222';
+const CHEN = '33333333-3333-4333-8333-333333333333';
+
+const MEMBERS: MentionMember[] = [
+  { id: LI, name: 'Li Yiming', handle: 'liyiming', avatarUrl: null },
+  { id: LX, name: 'Li Xiaohe', handle: 'lixh', avatarUrl: null },
+  { id: CHEN, name: 'Chen Mo', handle: 'chenmo', avatarUrl: null },
+];
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+/**
+ * Renders a box and returns its editor and the spies on it.
+ * @param value - Its starting value.
+ * @param members - Who it can mention.
+ * @returns The editor and the spies.
+ */
+async function mount(value = '', members = MEMBERS): Promise<{ editor: Editor; onChange: ReturnType<typeof vi.fn>; onSubmit: ReturnType<typeof vi.fn> }> {
+  const onChange = vi.fn();
+  const onSubmit = vi.fn();
+  /**
+   * Holds the value the way a write box does.
+   * @returns The box.
+   */
+  function Host(): React.JSX.Element {
+    const [v, setV] = React.useState(value);
+    return <MentionTextBox value={v} onChange={(next) => { setV(next); onChange(next); }} onSubmit={onSubmit} members={members} placeholder='Write' />;
+  }
+  render(<Host />);
+  const editor = await waitFor(() => {
+    const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
+    if (!dom?.editor) throw new Error('editor not mounted');
+    return dom.editor;
+  });
+  return { editor, onChange, onSubmit };
+}
+
+/**
+ * Types text the way a keystroke does.
+ * @param e - The editor.
+ * @param text - What to type.
+ */
+function type(e: Editor, text: string): void {
+  act(() => {
+    e.view.dispatch(e.state.tr.insertText(text));
+  });
+}
+
+/**
+ * Presses a key in the editor.
+ * @param e - The editor.
+ * @param key - The key.
+ * @param shiftKey - Whether Shift is held.
+ */
+function press(e: Editor, key: string, shiftKey = false): void {
+  act(() => {
+    e.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+  });
+}
+
+/**
+ * The names the open list shows.
+ * @returns The names, in order.
+ */
+function listed(): string[] {
+  return [...document.querySelectorAll('[data-testid^="reference-mention-option-"]')].map((row) => row.querySelector('[data-mention-name]')?.textContent ?? '');
+}
+
+describe('MentionTextBox', () => {
+  it('lists every member when @ is typed, and filters by name or handle', async () => {
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toEqual(['Li Yiming', 'Li Xiaohe', 'Chen Mo']));
+    type(editor, 'li');
+    await waitFor(() => expect(listed()).toEqual(['Li Yiming', 'Li Xiaohe']));
+    type(editor, 'x');
+    await waitFor(() => expect(listed()).toEqual(['Li Xiaohe']));
+  });
+
+  it('says no member matches when none does', async () => {
+    const { editor } = await mount();
+    type(editor, '@xyz');
+    await waitFor(() => expect(document.querySelector('[data-testid="reference-mention-empty"]')).not.toBeNull());
+  });
+
+  it('puts the picked member in as a mention and reports it in the value', async () => {
+    const { editor, onChange, onSubmit } = await mount();
+    type(editor, 'ask @li');
+    await waitFor(() => expect(listed()).toHaveLength(2));
+    press(editor, 'Enter');
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining(`ask ${mentionMarkdown(LI, 'Li Yiming')}`)));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-annotation-mention]')?.textContent).toBe('@Li Yiming');
+  });
+
+  it('sends on Enter once the list is closed, and makes a new line on Shift+Enter', async () => {
+    const { editor, onChange, onSubmit } = await mount('first');
+    act(() => {
+      editor.commands.focus('end');
+    });
+    press(editor, 'Enter', true);
+    type(editor, 'second');
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('first\nsecond'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    press(editor, 'Enter');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes a whole mention with one Backspace', async () => {
+    const { editor, onChange } = await mount(`hi ${mentionMarkdown(CHEN, 'Chen Mo')}`);
+    act(() => {
+      editor.commands.focus('end');
+    });
+    press(editor, 'Backspace');
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('hi '));
+  });
+
+  it('shows a mention by the member\'s current name, and by the name written when they have left', async () => {
+    await mount(`${mentionMarkdown(LI, 'Old Name')} ${mentionMarkdown('44444444-4444-4444-8444-444444444444', 'Gone')}`);
+    const shown = [...document.querySelectorAll('[data-annotation-mention]')].map((chip) => chip.textContent);
+    expect(shown).toEqual(['@Li Yiming', '@Gone']);
+  });
+});
