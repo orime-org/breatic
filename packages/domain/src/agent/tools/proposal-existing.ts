@@ -382,7 +382,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     seen.add(id);
     const read = reads.get(id);
     if (read === undefined) {
-      throw turnedAway(`Node ${id} is not among the nodes read of canvas ${JSON.stringify(canvas.spaceName)}. Read it first (request_space_content with its id in node_ids), then propose on it.`);
+      throw turnedAway(`Node ${id} is not among the nodes read of canvas ${JSON.stringify(canvas.spaceName)}; a node an earlier proposal changed counts as unread, since whether the user applied it is not known. Read it first (request_space_content with its id in node_ids), then propose on it.`);
     }
     if (node.remove === true && (changesAnything(node) || node.rerun === true)) {
       return { reason: `${named(read)} is removed and changed in one node; a node removed carries nothing but remove.` };

@@ -227,6 +227,8 @@ describe("a node the read of its canvas did not show (design 5.3 row 2)", () => 
     expect(failure).toMatchObject({ kind: "turned_away" });
     expect(failure?.forModel).toContain("n-gone");
     expect(failure?.forModel).toContain("node_ids");
+    // A node an earlier proposal changed is dropped from what was read, so the Agent is told why one it read is missing.
+    expect(failure?.forModel).toMatch(/proposal .*changed/);
   });
 });
 
