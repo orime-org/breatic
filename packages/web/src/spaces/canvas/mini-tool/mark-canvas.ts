@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The markup canvas on the node (inner#1303 §6.2), as a controller over one
+ * The markup canvas over the annotation dialog's picture (inner#1303 §6.2, inner#2222), as a controller over one
  * Fabric canvas. The draft's object list is the only copy of what is drawn:
  * the user's gestures are written back to it, one step each, and a change
  * made elsewhere (undo, redo, clear, a source reset) is reconciled onto the
@@ -91,7 +91,7 @@ export class MarkCanvasController {
 
   private box: DrawBox;
 
-  /** The canvas page's zoom, which the node is drawn at on screen. */
+  /** The zoom the picture is drawn at on screen. */
   private zoom: number;
 
   /** The draft this canvas draws and writes. */

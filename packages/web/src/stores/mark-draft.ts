@@ -13,10 +13,10 @@ import type { MarkObject as StoredMarkObject } from '@breatic/shared';
 
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
 
-/** What a press on the node does. */
+/** What a press on the picture does. */
 export type MarkTool = 'select' | 'arrow' | 'rect' | 'ellipse' | 'line' | 'pen' | 'text';
 
-/** The tools in the order the panel shows them. */
+/** The tools in the order the draw row shows them. */
 export const MARK_TOOLS: readonly MarkTool[] = ['select', 'arrow', 'rect', 'ellipse', 'line', 'pen', 'text'];
 
 /** One drawn object, as an annotation stores it. */

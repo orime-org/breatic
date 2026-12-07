@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { controlsUtils, Point, util } from 'fabric';
 
-import { fromFabric, loadMarkFonts, markBackground, markStrokePx, toFabric } from '@web/spaces/canvas/mini-tool/mark-fabric';
+import { fromFabric, loadMarkFonts, markStrokePx, toFabric } from '@web/spaces/canvas/mini-tool/mark-fabric';
 import type { MarkObject } from '@web/stores/mark-draft';
 
 const BOX = { width: 400, height: 300 };
@@ -95,16 +95,8 @@ describe('toFabric and fromFabric', () => {
   });
 });
 
-describe('markBackground', () => {
-  it('lays the picture from the top-left corner, where the objects are measured from', () => {
-    const el = document.createElement('img');
-    const picture = markBackground(el);
-    expect([picture.left, picture.top, picture.originX, picture.originY]).toEqual([0, 0, 'left', 'top']);
-  });
-});
-
 describe('markStrokePx', () => {
-  it('draws a size as a share of the shorter side, so preview and export match', () => {
+  it('draws a size as a share of the shorter side, so a drawing keeps its look at any shown size', () => {
     expect(markStrokePx(8, { width: 400, height: 300 }) * (3000 / 300)).toBeCloseTo(markStrokePx(8, { width: 4000, height: 3000 }), 6);
   });
 });
