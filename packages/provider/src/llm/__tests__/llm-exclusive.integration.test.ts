@@ -8,7 +8,7 @@ import { fakeUpstream, type FakeUpstream } from "../../media/__tests__/fake-upst
 import { createProvider, type Provider } from "../../provider.js";
 import { accountKeys } from "../../__tests__/keys-harness.js";
 import type { CallWants } from "../api.js";
-import { llmConfig, posted, startFakes, stopFakes, vendorReply, type LlmFakes } from "./llm-harness.js";
+import { CHAT_REPLY, llmConfig, posted, startFakes, stopFakes, vendorReply, type LlmFakes } from "./llm-harness.js";
 
 let fakes: LlmFakes;
 let gw: FakeUpstream;
@@ -80,6 +80,28 @@ describe("LLM calls on our keys go only to the gateway (inner#2339)", () => {
     const prepared = p.llm.prepare("deepseek/deepseek-v4-pro", OFF);
     const result = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
     expect(p.llm.costOf({ model: "deepseek/deepseek-v4-pro", usage: result.usage, providerMetadata: result.providerMetadata })).toEqual(expect.objectContaining({ state: "known", usd: 0.000136764, source: "reported" }));
+  });
+
+  it("looks up at the gateway's generation endpoint the cost a call's answer did not state, until the gateway settles it", async () => {
+    const { cost: _unstated, ...usage } = CHAT_REPLY.usage;
+    let settled = false;
+    gw.answer(({ path }) => {
+      if (path === "/v1/chat/completions") return { status: 200, body: { ...CHAT_REPLY, usage } };
+      if (path === "/v1/generation") return { status: 200, body: { data: settled ? { id: "gen-test", total_cost: 0.0002 } : { id: "gen-test", cost_status: "pending" } } };
+      return undefined;
+    });
+    const p = provider();
+    const prepared = p.llm.prepare("deepseek/deepseek-v4-pro", OFF);
+    const result = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    const cost = p.llm.costOf({ model: "deepseek/deepseek-v4-pro", usage: result.usage, providerMetadata: result.providerMetadata });
+    expect(cost).toEqual({ state: "pending", lookup: { upstream: "orime", generationId: "gen-test" } });
+    if (cost.state !== "pending") return;
+    expect(await p.cost.lookup(cost.lookup, { lastAttempt: false })).toMatchObject({ state: "pending" });
+    settled = true;
+    expect(await p.cost.lookup(cost.lookup, { lastAttempt: true })).toEqual(expect.objectContaining({ state: "known", usd: 0.0002, source: "billing", upstream: "orime" }));
+    const asked = gw.seen.filter((s) => s.path === "/v1/generation");
+    expect(asked.map((s) => [s.query, s.authorization])).toEqual([["id=gen-test", "Bearer og-key"], ["id=gen-test", "Bearer og-key"]]);
+    expect(directHit()).toEqual([]);
   });
 
   it("runs a user's own OpenRouter key on OpenRouter directly", async () => {
