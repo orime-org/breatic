@@ -211,14 +211,14 @@ export function clipDocument(blocks: readonly ReadBlock[], max: number, first = 
   let content = '';
   const shown: ChatDocumentBlock[] = [];
   for (const [i, piece] of pieces.entries()) {
-    const { id, type, text, lossy } = blocks[i]!;
+    const { id, type, text, lossy } = blocks[i];
     if (content.length + piece.length <= max) {
       content += piece;
       shown.push({ id, type, text, lossy, partial: false });
       continue;
     }
     const kept = clipSpaceContent(piece, max - content.length).text;
-    if (kept.length >= piece.length - blocks[i]!.markdown.length) {
+    if (kept.length >= piece.length - blocks[i].markdown.length) {
       content += kept;
       shown.push({ id, type, text: '', lossy, partial: true });
     }
