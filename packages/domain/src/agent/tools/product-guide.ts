@@ -1753,7 +1753,8 @@ export function renderProductGuide(): string {
       `or ${quoted(t("chat.proposal.field.line", { n: 1 }))} when a node has more than one. Nodes generated again with nothing ` +
       `changed are listed under ${quoted(t("chat.proposal.rerun"))}, each with its own ${quoted(t("chat.proposal.locate"))} button, and ` +
       `the nodes and lines it deletes under ${quoted(t("chat.proposal.delete"))}, a line written as the two names with an arrow.`,
-    `Its buttons are ${quoted(t("chat.proposal.applyAndRun"))} then ${quoted(t("chat.proposal.apply"))}, and neither asks which ` +
+    `Its buttons are ${quoted(t("chat.proposal.applyAndRun"))} then ${quoted(t("chat.proposal.apply"))}, the first only when the card ` +
+      "has something to generate, and neither asks which " +
       "canvas: pressing one opens that canvas and, when every node the proposal changes is still as it was when the " +
       "Agent read it, writes the changes onto those nodes, adds its new nodes there joined to them by lines, and " +
       "deletes what it deletes along with every line to it, all as one step undo reverses. " +
