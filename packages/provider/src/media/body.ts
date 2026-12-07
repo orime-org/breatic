@@ -109,6 +109,16 @@ function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
 
 
 /**
+ * The switches that only ask for a step after the model (the Tripo rig): ours to act on, so a binding passed through to
+ * the exclusive gateway leaves them out of the body, as the gateway's catalog does.
+ * @param binding - The binding.
+ * @returns The params, by our names.
+ */
+export function afterSwitches(binding: MediaBinding): string[] {
+  return (binding.extra_steps ?? []).flatMap((step) => (step.at === "after" && step.for_param !== undefined ? [step.for_param] : []));
+}
+
+/**
  * The body of a model's own call: each of our params under the binding's field
  * (dots writing nested objects), its value spelled and converted the upstream's
  * way, an absent value and an unbound param left out (a null, absent, "" or [] one written as its
@@ -123,10 +133,9 @@ function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
  */
 export function buildBody(binding: MediaBinding, input: MediaInput): Record<string, unknown> {
   // A binding generated for the exclusive gateway sends our params and prompt as they are: the gateway writes each
-  // upstream's fields itself, from the same bindings. A switch that only asks for a step after the model (the Tripo rig)
-  // is ours to act on, and the gateway's catalog leaves it out.
+  // upstream's fields itself, from the same bindings.
   if (binding.passthrough === true) {
-    const after = new Set((binding.extra_steps ?? []).flatMap((step) => (step.at === "after" && step.for_param !== undefined ? [step.for_param] : [])));
+    const after = new Set(afterSwitches(binding));
     const passed = Object.fromEntries(Object.entries(input.params).filter(([name, value]) => isPresent(value) && !after.has(name)));
     return { ...(input.prompt === "" ? {} : { prompt: input.prompt }), ...passed };
   }

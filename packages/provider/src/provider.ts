@@ -5,6 +5,7 @@ import {
   assertBindsCatalog,
   candidatesOf,
   droppedValues,
+  bindingOn,
   exclusiveOn,
   parseProviderConfig,
   type CatalogShape,
@@ -132,7 +133,7 @@ export function createProvider(options: ProviderOptions): Provider {
    * @returns The entry, or undefined before the gateway has published a price for the model.
    */
   const gatewayPricingOf = (model: string): UpstreamPricing | undefined => {
-    const binding = exclusive === undefined || !Object.hasOwn(config.exclusive!.bindings, model) ? undefined : config.exclusive!.bindings[model]!;
+    const binding = exclusive === undefined ? undefined : bindingOn(config, model, exclusive);
     const pricing = binding === undefined ? undefined : prices?.ruleOf(model);
     if (binding === undefined || pricing === undefined) return undefined;
     return {

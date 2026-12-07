@@ -38,6 +38,7 @@ import { dirname, resolve } from "node:path";
 import type { CatalogBound, CatalogGate } from "../packages/provider/src/config/__tests__/shipped.js";
 import { parseProviderConfig, type MediaBinding } from "../packages/provider/src/config/schema.js";
 import type { SampleRun } from "../packages/provider/src/media/__tests__/reseller-bodies.js";
+import { afterSwitches } from "../packages/provider/src/media/body.js";
 import { isPresent } from "../packages/provider/src/pricing/estimate.js";
 
 // The test helpers read `__dirname`, which only a CommonJS load of them has.
@@ -211,9 +212,7 @@ for (const [model, binding] of sampled) {
   // A retired model is outside the catalog: its bindings only finish runs opened on it, and it gets no sample.
   if (!entries.has(model)) continue;
   const params = offered.get(model) ?? {};
-  const bound = binding.passthrough === true
-    ? (binding.extra_steps ?? []).flatMap((s) => (s.at === "after" && s.for_param !== undefined ? [s.for_param] : []))
-    : Object.keys(binding.params ?? {});
+  const bound = binding.passthrough === true ? afterSwitches(binding) : Object.keys(binding.params ?? {});
   const defaults = Object.fromEntries(Object.entries(params).map(([name, p]) => [name, p.default]).filter(([, v]) => v !== undefined && v !== null));
   // A source the catalog requires, a voice the panel fills from the upstream's list, and the text of a param the panel
   // always sends from its editor are in every run the application sends.
