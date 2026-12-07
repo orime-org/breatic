@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, LocateFixed, Plus } from 'lucide-react';
 import * as React from 'react';
 
 import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
@@ -26,13 +26,19 @@ import { toast } from '@web/lib/toast';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { cn } from '@web/lib/utils';
 import {
+  editsOf,
   guidesOf,
   modelOf,
   nameOf,
   shapeOf,
   todosOf,
   writtenOf,
+  type ChangedSetting,
+  type ChangedWords,
+  type NodeEdit,
 } from '@web/pages/project/chat/proposal-card';
+import { WordDiff, wordChanges } from '@web/pages/project/chat/WordDiff';
+import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useCanvasStore, type ProposalOutcome, type ProposalPlacement } from '@web/stores';
 
@@ -167,6 +173,8 @@ export const ProposalCard = React.memo(function ProposalCard({
       resolve(null);
       if (outcome === 'failed') {
         if (!toldByPage) toast.error(t('chat.proposal.failed'));
+      } else if (outcome === 'conflict') {
+        // The canvas named the nodes that changed since the Agent read them (inner#2039).
       } else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
     };
     const placement: ProposalPlacement = { spaceId: target, proposal, kind, settle };
@@ -192,11 +200,7 @@ export const ProposalCard = React.memo(function ProposalCard({
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request });
   }), [proposal, requestProposalPlacement, t]);
 
-  const pick = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
-    // A picked menu stays clickable while it fades out; only a pick from the open menu is a press, so a double click
-    // on a row is one.
-    if (menu !== kind) return;
-    setMenu(null);
+  const press = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
     if (kind === 'place') {
       setBusy('place');
       void place('place', canvas).finally(() => setBusy(null));
@@ -221,7 +225,28 @@ export const ProposalCard = React.memo(function ProposalCard({
         toast.error(await executeFailureMessage(err, t));
       },
     });
-  }, [menu, place, runIntent, catalog, queryClient, projectId, proposal, t]);
+  }, [place, runIntent, catalog, queryClient, projectId, proposal, t]);
+
+  const pick = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
+    // A picked menu stays clickable while it fades out; only a pick from the open menu is a press, so a double click
+    // on a row is one.
+    if (menu !== kind) return;
+    setMenu(null);
+    press(kind, canvas);
+  }, [menu, press]);
+
+  // A proposal on nodes already on a canvas goes to that canvas, with no menu (inner#2039).
+  const boundTo = proposal.spaceId;
+  const edits = React.useMemo(() => editsOf(proposal), [proposal]);
+  const applyPress = React.useCallback((kind: PressKind): void => {
+    if (boundTo !== undefined) press(kind, { spaceId: boundTo });
+  }, [boundTo, press]);
+  const locate = React.useCallback((nodeId: string): void => {
+    if (boundTo === undefined) return;
+    // The canvas opens, and shows and selects the node once it holds it.
+    useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'canvas', spaceId: boundTo } });
+    useCanvasRevealStore.getState().reveal(boundTo, nodeId);
+  }, [boundTo]);
 
   /**
    * The canvas menu one button opens.
@@ -274,6 +299,11 @@ export const ProposalCard = React.memo(function ProposalCard({
       {proposal.rationale ? (
         <div className='text-sm font-semibold text-foreground'>{proposal.rationale}</div>
       ) : null}
+      {boundTo !== undefined ? (
+        <div data-testid='proposal-where' className='text-xs text-muted-foreground'>
+          {t('chat.proposal.where', { name: proposal.spaceName ?? '' })}
+        </div>
+      ) : null}
       <div className='flex flex-wrap items-center gap-1.5 text-xs'>
         {shape.map((group, g) => (
           <React.Fragment key={`run-${String(g)}`}>
@@ -307,14 +337,20 @@ export const ProposalCard = React.memo(function ProposalCard({
                     <span
                       key={`${chip.label}-${String(c)}`}
                       data-testid='proposal-chip'
+                      data-existing={chip.existing || undefined}
+                      data-removed={chip.removed || undefined}
                       className={cn(
                         'rounded-chrome border px-1.5 py-0.5',
                         chip.empty
                           ? 'border-dashed border-border text-muted-foreground'
                           : 'border-border text-foreground',
+                        chip.removed && 'text-muted-foreground line-through',
                       )}
                     >
                       {chip.label}
+                      {chip.existing && !chip.removed ? (
+                        <span className='ml-1 rounded-chrome-sm bg-muted px-1 text-muted-foreground'>{t('chat.proposal.existing')}</span>
+                      ) : null}
                     </span>
                   ))}
                 </span>
@@ -323,6 +359,33 @@ export const ProposalCard = React.memo(function ProposalCard({
           </React.Fragment>
         ))}
       </div>
+      {edits.changes.map((edit) => (
+        <NodeChanges key={edit.nodeId} edit={edit} catalog={catalog} onLocate={locate} />
+      ))}
+      {edits.reruns.length > 0 ? (
+        <div data-testid='proposal-rerun' className='flex flex-col gap-1 text-xs'>
+          <div className='font-medium text-foreground'>{t('chat.proposal.rerun')}</div>
+          {edits.reruns.map((one) => (
+            <div key={one.nodeId} className='flex items-center justify-between gap-2 text-muted-foreground'>
+              <span data-testid='proposal-rerun-node' className='truncate'>{one.name}</span>
+              <LocateButton nodeId={one.nodeId} onLocate={locate} />
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {edits.removedNodes.length > 0 || edits.removedEdges.length > 0 ? (
+        <div data-testid='proposal-delete' className='flex flex-col gap-1 text-xs'>
+          <div className='font-medium text-foreground'>{t('chat.proposal.delete')}</div>
+          <ul className='list-disc pl-4 text-muted-foreground'>
+            {edits.removedNodes.map((name, i) => (
+              <li key={`node-${String(i)}`} data-testid='proposal-delete-node'>{name}</li>
+            ))}
+            {edits.removedEdges.map((edge, i) => (
+              <li key={`edge-${String(i)}`} data-testid='proposal-delete-edge'>{`${edge.from} → ${edge.to}`}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {words.map((node, i) => (
         <WrittenWords key={`words-${String(i)}`} node={node} />
       ))}
@@ -364,8 +427,16 @@ export const ProposalCard = React.memo(function ProposalCard({
         lead={total === null ? null : <CreditLine text={total} testId='proposal-total' className='items-start whitespace-normal [&>svg]:mt-px [&>svg]:shrink-0' />}
       >
         {/* Run follows the total it spends, so the line reads as one sentence. */}
-        {withMenu('run', t('chat.proposal.run'))}
-        {withMenu('place', t('chat.proposal.place'))}
+        {boundTo === undefined ? withMenu('run', t('chat.proposal.run')) : (
+          <ProposalAction data-testid='proposal-apply-run' loading={waiting === 'run'} disabled={waiting !== null && waiting !== 'run'} onClick={() => applyPress('run')}>
+            {t('chat.proposal.applyAndRun')}
+          </ProposalAction>
+        )}
+        {boundTo === undefined ? withMenu('place', t('chat.proposal.place')) : (
+          <ProposalAction data-testid='proposal-apply' loading={waiting === 'place'} disabled={waiting !== null && waiting !== 'place'} onClick={() => applyPress('place')}>
+            {t('chat.proposal.apply')}
+          </ProposalAction>
+        )}
       </ProposalActions>
     </div>
   );
@@ -401,6 +472,95 @@ const WrittenWords = React.memo(function WrittenWords({ node }: { node: Proposal
       >
         {promptPlainText(node.prompt ?? [])}
       </div>
+    </div>
+  );
+});
+
+/**
+ * The button that shows a node on its canvas.
+ * @param root0 - The component props.
+ * @param root0.nodeId - The node.
+ * @param root0.onLocate - Shows it.
+ * @returns The button.
+ */
+const LocateButton = React.memo(function LocateButton({ nodeId, onLocate }: { nodeId: string; onLocate: (nodeId: string) => void }): React.JSX.Element {
+  const t = useTranslation();
+  return (
+    <Button data-testid='proposal-locate' variant='ghost' size='sm' className='h-6 shrink-0 px-1.5 text-xs' onClick={() => onLocate(nodeId)}>
+      <LocateFixed className='size-3.5' aria-hidden='true' />
+      {t('chat.proposal.locate')}
+    </Button>
+  );
+});
+
+/**
+ * What a proposal changes on one node already on the canvas (inner#2039): each
+ * setting as its old value then its new one, and words rewritten word by word.
+ * @param root0 - The component props.
+ * @param root0.edit - The node's changes.
+ * @param root0.catalog - The model catalog, for a model's name.
+ * @param root0.onLocate - Shows the node on its canvas.
+ * @returns The block.
+ */
+const NodeChanges = React.memo(function NodeChanges({
+  edit,
+  catalog,
+  onLocate,
+}: {
+  edit: NodeEdit;
+  catalog: ModelCatalog | undefined;
+  onLocate: (nodeId: string) => void;
+}): React.JSX.Element {
+  const t = useTranslation();
+  /**
+   * What a setting is called on the card.
+   * @param field - The setting.
+   * @returns Its label.
+   */
+  const settingLabel = (field: ChangedSetting['field']): string => {
+    if (typeof field !== 'string') {
+      const key = `canvas.generatePanel.param.${field.param}`;
+      const label = t(key);
+      return label === key ? field.param : label;
+    }
+    return t(`chat.proposal.field.${field}`);
+  };
+  /**
+   * How a setting's value reads: a model by its name.
+   * @param setting - The setting.
+   * @param value - One of its values.
+   * @returns The text.
+   */
+  const valueOf = (setting: ChangedSetting, value: string): string => (setting.field === 'model' ? nameOf(catalog, value, undefined) ?? value : value);
+  /**
+   * What rewritten words are called on the card.
+   * @param field - The words.
+   * @returns Their label.
+   */
+  const wordsLabel = (field: ChangedWords['field']): string => {
+    if (typeof field === 'string') return t(`chat.proposal.field.${field}`);
+    return 'shot' in field ? t('chat.proposal.field.shot', { n: field.shot }) : t('chat.proposal.field.line', { n: field.line });
+  };
+  return (
+    <div data-testid='proposal-change' className='flex flex-col gap-1.5 text-xs'>
+      <div className='flex items-center justify-between gap-2'>
+        <span className='truncate font-medium text-foreground'>{edit.name}</span>
+        <LocateButton nodeId={edit.nodeId} onLocate={onLocate} />
+      </div>
+      {edit.settings.map((setting, i) => (
+        <div key={`setting-${String(i)}`} data-testid='proposal-change-row' className='flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground'>
+          <span>{settingLabel(setting.field)}</span>
+          <span data-testid='proposal-change-old' className='line-through'>{valueOf(setting, setting.before)}</span>
+          <ArrowRight className='size-3 self-center' aria-hidden='true' />
+          <span data-testid='proposal-change-new' className='text-foreground'>{valueOf(setting, setting.after)}</span>
+        </div>
+      ))}
+      {edit.words.map((words, i) => (
+        <div key={`words-${String(i)}`} className='flex flex-col gap-1'>
+          {edit.words.length > 1 ? <span className='text-muted-foreground'>{wordsLabel(words.field)}</span> : null}
+          <WordDiff changes={wordChanges(words.before, words.after)} testIdPrefix='proposal' />
+        </div>
+      ))}
     </div>
   );
 });

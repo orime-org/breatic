@@ -153,7 +153,7 @@ export function fitCanvasContent(canvas: FitInput, max: number, space?: { id: st
     ? {}
     : {
       canvas: readCanvasOf(
-        { nodes: canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]), edges: canvas.edges },
+        { nodes: canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]), edges: [...canvas.edges] },
         space,
         (id) => fitted.fits.get(id) ?? { partial: true, cut: [] },
       ),

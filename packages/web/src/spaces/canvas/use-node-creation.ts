@@ -56,7 +56,7 @@ import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import { catalogEntryOf } from '@breatic/shared/mini-tools';
 import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import { writeProposalFills } from '@web/spaces/canvas/generate/proposal-fills';
-import { computeDeletedAssetEntries } from '@web/spaces/canvas/canvas-upload';
+import { computeDeletedAssetEntries, type AssetNodeLike } from '@web/spaces/canvas/canvas-upload';
 import { assetsApi } from '@web/data/api/assets';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
 import { withStandInOn } from '@web/spaces/canvas/generate/stand-in';
@@ -786,7 +786,13 @@ export function useNodeCreation(
       if (!written.ok) return written;
       // The deletion ran, so what the removed nodes held is reported as deleted (inner#1790), silently, as the canvas does.
       const deleted = live.nodes.filter((view) => [...removed].some((i) => nodeIds[i] === view.id));
-      const entries = deleted.length === 0 ? [] : computeDeletedAssetEntries(deleted, live.nodes, spaceId);
+      /**
+       * A node as the deleted-asset report reads it.
+       * @param view - The node.
+       * @returns Its id, type and data.
+       */
+      const assetLike = (view: CanvasNodeView): AssetNodeLike => ({ id: view.id, type: view.type, data: view.data as AssetNodeLike['data'] });
+      const entries = deleted.length === 0 ? [] : computeDeletedAssetEntries(deleted.map(assetLike), live.nodes.map(assetLike), spaceId);
       if (entries.length > 0) void assetsApi.reportDeleted({ projectId, entries }).catch(() => undefined);
       fetchTemplateResources(projectId, spaceId, proposal, nodeIds, fresh, (key) => toast.error(t(key)));
       // Words in braces are the user's to write. Saying so is all: what

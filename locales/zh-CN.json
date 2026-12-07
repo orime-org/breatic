@@ -552,7 +552,33 @@
       "total": "执行约 {credits} 积分",
       "totalAtLeast": "执行至少 {credits} 积分",
       "totalAtMost": "执行最多 {credits} 积分",
-      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价"
+      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价",
+      "apply": "修改",
+      "applyAndRun": "修改并执行",
+      "where": "在 {name} 上",
+      "existing": "已有",
+      "rerun": "重新生成",
+      "delete": "删除",
+      "locate": "定位",
+      "conflicted": "没有应用：{list}。请让 Agent 重新读取这个 Canvas。",
+      "conflict": {
+        "gone": "「{name}」已不在 Canvas 上",
+        "type": "「{name}」已变成另一种节点",
+        "locked": "「{name}」已锁定",
+        "running": "「{name}」正在生成，不能删除",
+        "model": "「{name}」在提议之后换了模型",
+        "changed": "「{name}」在提议之后被改过"
+      },
+      "field": {
+        "name": "名字",
+        "mode": "模式",
+        "model": "模型",
+        "outputCount": "数量",
+        "prompt": "提示词",
+        "text": "文字",
+        "shot": "分镜 {n}",
+        "line": "第 {n} 句"
+      }
     },
     "documentProposal": {
       "where": "Document「{name}」",

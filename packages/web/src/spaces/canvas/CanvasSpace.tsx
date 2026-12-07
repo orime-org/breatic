@@ -41,6 +41,7 @@ import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
 import {
   canGenerate,
+  getLocale,
   newId,
   type CanvasProposal,
   type ModelCatalog,
@@ -119,11 +120,13 @@ import {
   readTextBodies,
   readEdges,
   readNodePlacements,
+  readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
 import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
-import { handToAgent } from '@web/spaces/canvas/pick-for-agent';
+import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
+import { editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -1105,6 +1108,7 @@ function CanvasSpaceInner({
   );
 
   const modelCatalog = useQuery(modelCatalogQuery()).data;
+  const queryClient = useQueryClient();
   const {
     createNodeAt,
     createUploadNodeAt,
@@ -2580,9 +2584,21 @@ function CanvasSpaceInner({
     /**
      * Place a proposal whose material already has this Project's addresses.
      * @param proposal - The proposal.
+     * @param models - The model catalog, which a proposal on nodes already here is checked with.
      */
-    const place = (proposal: CanvasProposal): void => {
+    const place = (proposal: CanvasProposal, models: ModelCatalog | undefined): void => {
       const center = screenToFlowPosition(middle);
+      // Checked in the same tick as the write, so nothing changes between the two (inner#2039 design 5.5).
+      if (proposal.spaceId !== undefined && models !== undefined) {
+        const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+        const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(queryClient, models, doc) });
+        if (conflicts.length > 0) {
+          const said = conflicts.map((one) => t(`chat.proposal.conflict.${one.reason}`, { name: one.name }));
+          toast.warning(t('chat.proposal.conflicted', { list: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(said) }));
+          settle('conflict');
+          return;
+        }
+      }
       try {
         // Sized as `occupiedRects` describes, from the document and the
         // canvas's measurements together.
@@ -2626,19 +2642,37 @@ function CanvasSpaceInner({
     };
     // The user's material joins this Project the way a paste does before the nodes are written (inner#2171 design
     // §5.2); the write itself stays one synchronous batch, so it runs once the answer is in.
-    const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
-    if (materials.length === 0) place(posted);
-    else {
-      const name = docName.canvasSpace(projectId, spaceId);
+    const name = docName.canvasSpace(projectId, spaceId);
+    /**
+     * Bring the proposal's material into this Project, then place it.
+     * @param models - The model catalog, when there is one.
+     */
+    const land = (models: ModelCatalog | undefined): void => {
+      const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
+      if (materials.length === 0) {
+        place(posted, models);
+        return;
+      }
       void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map }) => {
         // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
         if (!hasDoc(name)) { settle('failed'); return; }
         place({ ...posted, nodes: posted.nodes.map((node) => {
           const copy = node.material === undefined ? undefined : map[node.material];
           return typeof copy === 'string' ? { ...node, material: copy } : node;
-        }) });
+        }) }, models);
       }, () => {
         // The card says the proposal failed, once.
+        settle('failed');
+      });
+    };
+    // A proposal on nodes already here is checked with the catalog they were read with (inner#2039); taken off the
+    // mailbox first, so the wait for the catalog leaves nothing waiting there.
+    if (posted.spaceId === undefined || modelCatalog !== undefined) land(modelCatalog);
+    else {
+      void queryClient.ensureQueryData(modelCatalogQuery()).then((models) => {
+        if (!hasDoc(name)) { settle('failed'); return; }
+        land(models);
+      }, () => {
         settle('failed');
       });
     }
@@ -2656,6 +2690,9 @@ function CanvasSpaceInner({
     clearOpeningFit,
     setViewport,
     showPlaced,
+    modelCatalog,
+    queryClient,
+    t,
   ]);
 
   // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
@@ -3535,7 +3572,6 @@ function CanvasSpaceInner({
     (s) => s.navigatingByProject[projectId] === true,
   );
 
-  const queryClient = useQueryClient();
   /**
    * Hand the picked piece of the canvas to the agent as one item. Without the
    * catalog nothing is handed over and the user hears why, as the panel

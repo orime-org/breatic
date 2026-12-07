@@ -552,7 +552,33 @@
       "total": "실행 약 {credits} 크레딧",
       "totalAtLeast": "실행 최소 {credits} 크레딧",
       "totalAtMost": "실행 최대 {credits} 크레딧",
-      "totalLeftOut": "실행 약 {credits} 크레딧, 가격 미정 {count}건"
+      "totalLeftOut": "실행 약 {credits} 크레딧, 가격 미정 {count}건",
+      "apply": "적용",
+      "applyAndRun": "적용 후 실행",
+      "where": "{name}에서",
+      "existing": "기존",
+      "rerun": "다시 생성",
+      "delete": "삭제",
+      "locate": "위치 보기",
+      "conflicted": "적용하지 않았습니다: {list}. Agent에게 Canvas를 다시 읽게 해 주세요.",
+      "conflict": {
+        "gone": "“{name}”이(가) Canvas에 없습니다",
+        "type": "“{name}”이(가) 다른 종류의 노드가 되었습니다",
+        "locked": "“{name}”이(가) 잠겨 있습니다",
+        "running": "“{name}”을(를) 생성 중이라 삭제할 수 없습니다",
+        "model": "“{name}”의 모델이 제안 이후에 바뀌었습니다",
+        "changed": "“{name}”이(가) 제안 이후에 편집되었습니다"
+      },
+      "field": {
+        "name": "이름",
+        "mode": "모드",
+        "model": "모델",
+        "outputCount": "개수",
+        "prompt": "프롬프트",
+        "text": "텍스트",
+        "shot": "샷 {n}",
+        "line": "{n}번째 줄"
+      }
     },
     "documentProposal": {
       "where": "Document「{name}」",

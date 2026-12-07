@@ -963,8 +963,8 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     listModels.mockResolvedValue(CATALOG);
     renderCard(EDIT);
 
-    expect((en as { chat: { proposal: Record<string, string> } }).chat.proposal.apply).toBe('Apply');
-    expect((en as { chat: { proposal: Record<string, string> } }).chat.proposal.applyAndRun).toBe('Apply and run');
+    expect((en as unknown as { chat: { proposal: Record<string, string> } }).chat.proposal.apply).toBe('Apply');
+    expect((en as unknown as { chat: { proposal: Record<string, string> } }).chat.proposal.applyAndRun).toBe('Apply and run');
     expect(screen.getByTestId('proposal-apply').textContent).toBe('Apply');
     expect(screen.getByTestId('proposal-apply-run').textContent).toBe('Apply and run');
     expect(screen.queryByTestId('proposal-place')).toBeNull();

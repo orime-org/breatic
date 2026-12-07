@@ -251,7 +251,7 @@ class Fitting {
    * @returns Each node's fit, by id.
    */
   nodeFits(): Map<string, NodeFit> {
-    return new Map(this.nodes.map((n, i) => {
+    return new Map(this.nodes.map((n, i): [string, NodeFit] => {
       const at = this.level[i] ?? 0;
       if (at >= 2) return [n.id, { partial: true, cut: [] }];
       if (at === 0) return [n.id, { partial: false, cut: [] }];

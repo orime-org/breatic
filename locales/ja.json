@@ -552,7 +552,33 @@
       "total": "実行で約 {credits} クレジット",
       "totalAtLeast": "実行で {credits} クレジット以上",
       "totalAtMost": "実行で最大 {credits} クレジット",
-      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定"
+      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定",
+      "apply": "適用",
+      "applyAndRun": "適用して実行",
+      "where": "{name} 上",
+      "existing": "既存",
+      "rerun": "再生成",
+      "delete": "削除",
+      "locate": "位置を表示",
+      "conflicted": "適用されませんでした：{list}。Agent に Canvas を読み直させてください。",
+      "conflict": {
+        "gone": "「{name}」は Canvas にありません",
+        "type": "「{name}」は別の種類のノードになっています",
+        "locked": "「{name}」はロックされています",
+        "running": "「{name}」は生成中のため削除できません",
+        "model": "「{name}」は提案のあとにモデルが変わりました",
+        "changed": "「{name}」は提案のあとに編集されました"
+      },
+      "field": {
+        "name": "名前",
+        "mode": "モード",
+        "model": "モデル",
+        "outputCount": "数",
+        "prompt": "プロンプト",
+        "text": "テキスト",
+        "shot": "ショット {n}",
+        "line": "{n} 行目"
+      }
     },
     "documentProposal": {
       "where": "Document「{name}」",

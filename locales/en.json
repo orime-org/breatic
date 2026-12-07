@@ -552,7 +552,33 @@
       "total": "Run: about {credits} credits",
       "totalAtLeast": "Run: at least {credits} credits",
       "totalAtMost": "Run: up to {credits} credits",
-      "totalLeftOut": "Run: about {credits} credits, {count, plural, one {# run} other {# runs}} unpriced"
+      "totalLeftOut": "Run: about {credits} credits, {count, plural, one {# run} other {# runs}} unpriced",
+      "apply": "Apply",
+      "applyAndRun": "Apply and run",
+      "where": "On {name}",
+      "existing": "On canvas",
+      "rerun": "Generate again",
+      "delete": "Delete",
+      "locate": "Locate",
+      "conflicted": "Not applied: {list}. Ask the Agent to read the Canvas again.",
+      "conflict": {
+        "gone": "“{name}” is no longer on the Canvas",
+        "type": "“{name}” is now a different kind of node",
+        "locked": "“{name}” is locked",
+        "running": "“{name}” is generating and cannot be deleted",
+        "model": "“{name}” moved to another model after the proposal",
+        "changed": "“{name}” was edited after the proposal"
+      },
+      "field": {
+        "name": "Name",
+        "mode": "Mode",
+        "model": "Model",
+        "outputCount": "Results",
+        "prompt": "Prompt",
+        "text": "Text",
+        "shot": "Shot {n}",
+        "line": "Line {n}"
+      }
     },
     "documentProposal": {
       "where": "Document “{name}”",

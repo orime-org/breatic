@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { diffWords, type Change } from 'diff';
+import type { Change } from 'diff';
 import * as React from 'react';
 import { useParams } from 'react-router-dom';
 
-import { getLocale, hasWords, type DocumentProposal } from '@breatic/shared';
+import { hasWords, type DocumentProposal } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
@@ -14,6 +14,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { projectUuidFromRouteParam } from '@web/lib/project-route';
 import { MarkdownMessage } from '@web/pages/project/chat/MarkdownMessage';
 import { ProposedSettingCard } from '@web/pages/project/chat/ProposedSettingCard';
+import { WordDiff, wordChanges } from '@web/pages/project/chat/WordDiff';
 import { peekDocumentEditor } from '@web/spaces/document/document-editor-cache';
 import { markdownBlocks } from '@web/spaces/document/document-markdown';
 import { commentTextOf, landedAt } from '@web/spaces/document/document-proposal-landing';
@@ -54,13 +55,6 @@ const APPLIED_KEY: Readonly<Record<PressKind, string>> = {
   insert: 'chat.documentProposal.appliedInsert',
 };
 
-/**
- * How long the word-by-word comparison may run on the page's thread. Two
- * passages that share almost nothing (a table translated whole) take seconds
- * to compare, and past this the card shows the whole passage out and the
- * whole rewrite in.
- */
-const DIFF_TIMEOUT_MS = 100;
 
 /** A rewrite's or an insert's body, read once with the document's schema. */
 interface ReadBody {
@@ -84,15 +78,8 @@ function useReadBody(proposal: DocumentProposal): ReadBody | null {
     void markdownBlocks(proposal.body).then((blocks) => {
       if (!live) return;
       const rewritten = blocks.map((b) => b.text).join('\n');
-      const intlSegmenter = new Intl.Segmenter(getLocale(), { granularity: 'word' });
       setRead({
-        changes:
-          proposal.kind === 'rewrite'
-            ? (diffWords(proposal.original, rewritten, { intlSegmenter, timeout: DIFF_TIMEOUT_MS }) ?? [
-              { value: proposal.original, removed: true, added: false, count: 0 },
-              { value: rewritten, added: true, removed: false, count: 0 },
-            ])
-            : null,
+        changes: proposal.kind === 'rewrite' ? wordChanges(proposal.original, rewritten) : null,
         hasCommentText: commentTextOf(blocks).length > 0,
       });
     });
@@ -206,21 +193,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
         </>
       ) : null}
       {proposal.kind === 'rewrite' ? (
-        <div className='whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
-          {(changes ?? [{ value: proposal.original, added: false, removed: false, count: 0 }]).map((part, i) =>
-            part.removed ? (
-              <del key={i} data-testid='document-proposal-removed' className='rounded-content-xs bg-status-error-bg line-through'>
-                {part.value}
-              </del>
-            ) : part.added ? (
-              <ins key={i} data-testid='document-proposal-added' className='rounded-content-xs bg-status-success-bg no-underline'>
-                {part.value}
-              </ins>
-            ) : (
-              <span key={i}>{part.value}</span>
-            ),
-          )}
-        </div>
+        <WordDiff changes={changes ?? [{ value: proposal.original, added: false, removed: false, count: 0 }]} testIdPrefix='document-proposal' />
       ) : null}
       {proposal.kind === 'rewrite' && proposal.lossy && state !== 'applied' ? (
         <div data-testid='document-proposal-lossy' className='text-xs text-muted-foreground'>
