@@ -3464,7 +3464,8 @@
       "hasPin": "Pinned",
       "hasDrawing": "Drawn on picture",
       "draw": "Draw",
-      "audioHint": "Click the strip to jump, drag along it to mark a range"
+      "audioHint": "Click the strip to jump, drag along it to mark a range",
+      "openCount": "{count, plural, one {# open annotation} other {# open annotations}}"
     }
   },
   "auth": {

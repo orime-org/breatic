@@ -225,6 +225,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.mediaAnnotation.hasPin": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.mediaAnnotation.hasDrawing": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.mediaAnnotation.replies": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.mediaAnnotation.openCount": { described: /speech-bubble mark with their count/ },
   "canvas.mediaAnnotation.failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.mediaAnnotation.none": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.mediaAnnotation.noneOpen": { excluded: REASONS.SAYS_WHAT_HAPPENED },

@@ -858,7 +858,9 @@ export function renderProductGuide(): string {
       "On a video a pin and drawing belong to the frame on screen when the note is sent and show only on that frame or while " +
       "their note is selected. Notes belong to what the node shows: a node given a new picture, video or sound " +
       "lists that one's notes, and the earlier ones come back when it is restored from History. Notes go with " +
-      "the node when it is deleted, come back when that is undone, and are not copied with it. Closing with words " +
+      "the node when it is deleted, come back when that is undone, and are not copied with it. A node with open notes on " +
+      "what it shows carries a small speech-bubble mark with their count at its top right, under the full-screen button " +
+      "on a picture or video; pressing it opens the annotations, and it goes once every note there is resolved. Closing with words " +
       `not yet sent asks ${quoted(t("canvas.mediaAnnotation.discardTitle"))}`,
     `- ${quoted(t("canvas.contextMenu.copy"))} (Cmd/Ctrl+C) and ${quoted(t("canvas.contextMenu.duplicate"))} ` +
       "(Cmd/Ctrl+D), which places a copy slightly below and to the right, a step further while another node " +

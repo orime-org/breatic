@@ -3464,7 +3464,8 @@
       "hasPin": "有位置",
       "hasDrawing": "有图形",
       "draw": "画图",
-      "audioHint": "点时间条跳转，在上面拖动标出时间段"
+      "audioHint": "点时间条跳转，在上面拖动标出时间段",
+      "openCount": "{count} 条未解决的批注"
     }
   },
   "auth": {

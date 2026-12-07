@@ -3464,7 +3464,8 @@
       "hasPin": "位置あり",
       "hasDrawing": "図形あり",
       "draw": "描画",
-      "audioHint": "ストリップをクリックで移動、ドラッグで範囲を指定"
+      "audioHint": "ストリップをクリックで移動、ドラッグで範囲を指定",
+      "openCount": "未解決の注釈 {count} 件"
     }
   },
   "auth": {

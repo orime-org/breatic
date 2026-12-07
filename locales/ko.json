@@ -3464,7 +3464,8 @@
       "hasPin": "위치 표시",
       "hasDrawing": "도형 표시",
       "draw": "그리기",
-      "audioHint": "스트립을 클릭해 이동하고, 드래그해 구간을 표시하세요"
+      "audioHint": "스트립을 클릭해 이동하고, 드래그해 구간을 표시하세요",
+      "openCount": "미해결 주석 {count}개"
     }
   },
   "auth": {

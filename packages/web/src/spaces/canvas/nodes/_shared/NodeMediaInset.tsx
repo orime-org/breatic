@@ -15,6 +15,8 @@ export interface NodeMediaInsetProps {
   children: React.ReactNode;
   /** Opens the media full screen, from a button over its top-right corner. */
   onFullscreen?: () => void;
+  /** Drawn under the full-screen button: the mark of the node's open annotations. */
+  badge?: React.ReactNode;
 }
 
 /**
@@ -45,11 +47,13 @@ export interface NodeMediaInsetProps {
  * @param root0 - Component props.
  * @param root0.children - The media element to inset.
  * @param root0.onFullscreen - Opens the media full screen.
+ * @param root0.badge - Drawn under the full-screen button.
  * @returns The media wrapped in the inset box.
  */
 export function NodeMediaInset({
   children,
   onFullscreen,
+  badge,
 }: NodeMediaInsetProps): React.JSX.Element {
   const nodeId = React.useContext(NodeIdContext);
   const mediaFree = useCanvasSession(
@@ -58,12 +62,14 @@ export function NodeMediaInset({
   return (
     <div data-testid='node-media-inset' className='relative p-1'>
       {children}
-      {onFullscreen && mediaFree ? (
+      {mediaFree && (onFullscreen !== undefined || badge !== undefined) ? (
         // Pinned to the picture's corner; the 6px gap scales with the button,
-        // so neither changes on screen with the zoom.
+        // so neither changes on screen with the zoom. The full-screen button
+        // keeps its place while hidden, so the mark under it never moves.
         <ZoomCounterScaled className='absolute right-1 top-1 origin-top-right'>
-          <div className='pr-1.5 pt-1.5'>
-            <MediaFullscreenButton onOpen={onFullscreen} />
+          <div className='flex flex-col items-end gap-1 pr-1.5 pt-1.5'>
+            {onFullscreen ? <MediaFullscreenButton onOpen={onFullscreen} /> : null}
+            {badge}
           </div>
         </ZoomCounterScaled>
       ) : null}

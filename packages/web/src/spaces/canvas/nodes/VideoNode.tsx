@@ -27,6 +27,7 @@ import { useNodeResolution } from '@web/spaces/canvas/nodes/_shared/use-node-res
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { miniToolOpenOn, type CanvasSessionState } from '@web/stores/canvas-session';
 import { hidesVideoControls } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
+import { MediaAnnotationBadge } from '@web/spaces/canvas/media-annotation/MediaAnnotationBadge';
 
 /**
  * Whether a canvas surface uses a video node's live frames: a tool panel open on it.
@@ -180,6 +181,7 @@ export const VideoNode = React.memo(function VideoNode({
             onFullscreen={() =>
               fullscreen.open({ kind: 'video', src: data.content ?? '', poster: data.coverUrl, size, projectId })
             }
+            badge={<MediaAnnotationBadge kind='video' content={data.content} />}
           >
             <Player
               ref={player}
