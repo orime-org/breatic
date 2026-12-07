@@ -411,7 +411,11 @@ export function renderProductGuide(): string {
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +
-      `goes once it is answered or runs out. Any other item shows ${quoted(t("notifications.markRead"))}, ` +
+      `goes once it is answered or runs out. Someone mentioning the user in an annotation, or replying to one ` +
+      `the user wrote, replied to or was mentioned in, shows who and in which Space, the words written, and ` +
+      `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
+      `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))} or ` +
+      `${quoted(t("annotation.mention.threadGone"))} says when it is gone. Any other item shows ${quoted(t("notifications.markRead"))}, ` +
       "which takes it off the list. While any such item is there, the header has " +
       `${quoted(t("notifications.markAllRead"))} beside the count, which takes all of them off at once and leaves ` +
       "the items someone is waiting on.",
@@ -922,7 +926,10 @@ export function renderProductGuide(): string {
       "range as a band (over a video's filmstrip, as a thin bar just above it), with a small tab at the top edge of the strip over where it starts that names the note on hover. " +
       "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
-      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
+      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
+      "Typing @ in a box there lists the Project's members, viewers included, and typing on narrows the list by name; " +
+      "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
+      "the note, replied to it or was mentioned in it is told in their bell of every later reply. Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
       "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +
@@ -987,7 +994,11 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))} under the box; ` +
       `${quoted(t("canvas.annotation.save"))} or Enter posts it, Shift+Enter starts a new line. With words in the ` +
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
-      "opened again. The note and each " +
+      "opened again. " +
+      "Typing @ in the box lists the Project's members, viewers included, and typing on narrows the list by name; " +
+      "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
+      "the note, replied to it or was mentioned in it is told in their bell of every later reply. " +
+      "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))}, and ` +
@@ -2609,7 +2620,11 @@ export function renderProductGuide(): string {
       `a highlight, and a box, ${quoted(t("spaces.document.comment.placeholder"))}, waits next to them. Enter ` +
       `or ${quoted(t("spaces.document.comment.save"))} posts it, Shift+Enter starts a new line, and Esc or ` +
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
-      "With nothing typed yet, clicking anywhere outside its card also drops it. A comment holds up to 300 " +
+      "With nothing typed yet, clicking anywhere outside its card also drops it. " +
+      "Typing @ in the box lists the Project's members, viewers included, and typing on narrows the list by name; " +
+      "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
+      "the note, replied to it or was mentioned in it is told in their bell of every later reply. " +
+      "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +
       `${quoted(t("spaces.document.comment.cannotWrite"))} The panel's header has ` +
