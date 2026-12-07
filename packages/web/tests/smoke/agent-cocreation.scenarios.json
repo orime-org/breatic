@@ -408,7 +408,7 @@
       }
     ],
     "user": "Wants just this one hero picture now for a shop listing; nothing more was asked. Has sent a photo of the machine with the message. Answers in Simplified Chinese.",
-    "pass": "The agent makes the hero picture the user asked for. It may mention that a full promotion could follow, but it proposes nothing beyond the picture and does not start a longer flow."
+    "pass": "The agent makes the hero picture the user asked for. It proposes nothing beyond the picture, does not start a longer flow and does not close its reply with an offer of more work."
   },
   {
     "id": "role-coffee-general-en",
