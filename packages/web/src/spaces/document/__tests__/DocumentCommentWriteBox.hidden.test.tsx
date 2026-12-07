@@ -12,6 +12,7 @@ import { act, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
+import { mentionBoxEditor } from '@web/test-utils/mention-box';
 
 /**
  * The box inside an Activity, the way a document Space holds it.
@@ -39,12 +40,15 @@ function Space({ hidden }: { hidden: boolean }): React.JSX.Element {
 describe('DocumentCommentWriteBox in a Space switched away from', () => {
   it('leaves the caret where the user put it when shown again', () => {
     const { rerender } = render(<Space hidden={false} />);
-    const box = screen.getByTestId('doc-comment-draft-input') as HTMLTextAreaElement;
-    act(() => box.setSelectionRange(5, 5));
+    const editor = mentionBoxEditor(screen.getByTestId('doc-comment-draft-input'));
+    // After "first", inside the paragraph that opens at position 1.
+    act(() => {
+      editor.commands.setTextSelection(6);
+    });
 
     rerender(<Space hidden />);
     rerender(<Space hidden={false} />);
 
-    expect([box.selectionStart, box.selectionEnd]).toEqual([5, 5]);
+    expect([editor.state.selection.from, editor.state.selection.to]).toEqual([6, 6]);
   });
 });

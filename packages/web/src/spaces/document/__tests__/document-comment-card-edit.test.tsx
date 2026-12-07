@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 const CARD: CommentCardView = {
   id: 't1',
@@ -48,9 +49,9 @@ describe('editing a comment on its card', () => {
     const edits = screen.getAllByTestId('doc-comment-edit');
     expect(edits).toHaveLength(1);
     fireEvent.click(edits[0]!);
-    const box = screen.getByTestId('doc-comment-edit-input') as HTMLTextAreaElement;
-    expect(box.value).toBe('warmer sky');
-    fireEvent.change(box, { target: { value: 'a warmer sky' } });
+    const box = screen.getByTestId('doc-comment-edit-input');
+    expect(mentionBoxText(box)).toBe('warmer sky');
+    fillMentionBox(box, 'a warmer sky');
     fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
     expect(onEdit).toHaveBeenCalledWith('t1', 'c1', 'a warmer sky');
     await vi.waitFor(() => expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull());
