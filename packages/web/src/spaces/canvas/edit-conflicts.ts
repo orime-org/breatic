@@ -36,13 +36,26 @@ export interface CanvasNow {
 }
 
 /**
+ * A value as JSON with every object's keys in one order: a record stored in a
+ * jsonb column comes back with its keys reordered.
+ * @param value - The value.
+ * @returns The text.
+ */
+function canonical(value: unknown): string {
+  return JSON.stringify(value ?? null, (_, held: unknown) =>
+    held !== null && typeof held === 'object' && !Array.isArray(held)
+      ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : held);
+}
+
+/**
  * Two read values as one, compared as the plain data they are.
  * @param a - One.
  * @param b - The other.
  * @returns True when they hold the same.
  */
 function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return canonical(a) === canonical(b);
 }
 
 /**

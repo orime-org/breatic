@@ -47,9 +47,36 @@ function picture(name: string, ratios: string[]): ModelEntry {
   } as ModelEntry;
 }
 
+/** A speech model whose two speakers stand in for its voice (inner#1825). */
+const GEMINI = {
+  name: 'gemini',
+  display_name: 'gemini',
+  modality: 'audio',
+  mode: ['tts'],
+  description: '',
+  guide: '',
+  tier: 'optional',
+  generation_time: 10,
+  takes_prompt: true,
+  params: {
+    speakers: {
+      description: '',
+      default: null,
+      type: 'items',
+      min_items: 2,
+      max_items: 2,
+      replaces: 'voice_id',
+      fields: { speaker: { type: 'text' }, voice: { values: ['Kore', 'Puck'] } },
+    },
+    voice_id: { description: '', default: null, remote_source: 'voices' },
+  },
+  availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: false, envVar: 'WAVESPEED_API_KEY' }] },
+  pricing_rules: undefined,
+} as unknown as ModelEntry;
+
 const CATALOG = {
   image: [picture('paint', ['1:1', '16:9']), picture('paint2', ['1:1', '4:3'])],
-  video: [], audio: [], tts: [], three_d: [], total: 2, credit_multiplier: 1,
+  video: [], audio: [GEMINI], tts: [], three_d: [], total: 3, credit_multiplier: 1,
 } as unknown as ModelCatalog;
 
 const PHOTO_URL = 'https://ours.example/image/photo.png';
@@ -277,6 +304,26 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     canvasSpace.setNodeModel(PID, SID, hero, 't2i', 'paint', { paint: { aspect_ratio: '16:9' } });
 
     expect(editConflicts(proposalOf([rerun]), canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
+  });
+
+  it('reads a value stored back with its keys in another order as the same value', () => {
+    const pair = [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }];
+    const talk = seed('audio', { name: 'Dialogue' });
+    canvasSpace.setNodeMode(PID, SID, talk, 'tts', 'gemini', { gemini: { speakers: pair, _stand_in_on: true } });
+    canvasSpace.setNodeModel(PID, SID, talk, 'tts', 'gemini', { gemini: { speakers: pair, _stand_in_on: true } });
+    const fragment = canvasSpace.getPromptFragment(PID, SID, talk, 'tts');
+    if (!fragment) throw new Error('no prompt fragment');
+    const block = new Y.XmlElement('paragraph');
+    block.setAttribute('speaker', 1 as unknown as string);
+    block.insert(0, [new Y.XmlText('Hi.')]);
+    fragment.doc!.transact(() => fragment.insert(0, [block]));
+    // As a jsonb column hands the record back: each object's keys shortest first.
+    const rerun = {
+      existing: talk, role: 'generate', type: 'audio', name: 'Dialogue', rerun: true,
+      before: { generation: { mode: 'tts', model: 'gemini', params: { speakers: [{ voice: 'Kore', speaker: 'Ava' }, { voice: 'Puck', speaker: 'Leo' }] }, lines: [{ prompt: 'Hi.', speaker: 1 }] } },
+    } as Node;
+
+    expect(editConflicts(proposalOf([rerun]), canvasNow())).toEqual([]);
   });
 
   it('names a node to remove that changed since it was read', () => {
