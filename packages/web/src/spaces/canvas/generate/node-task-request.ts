@@ -23,6 +23,7 @@
 import {
   FROM_NODE_KEY,
   mapParamValues,
+  runsOnRun,
   usableUrls,
   type CanvasProposal,
   type CanvasRunCreateInput,
@@ -349,8 +350,8 @@ function addressOf(node: NodeRef | undefined): string | undefined {
 }
 
 /**
- * The canvas with every run step that has no result standing in under a
- * marker address, and every edge a proposal wires from a step into a slot
+ * The canvas with every run step standing in under a marker address, its
+ * result from before included, and every edge a proposal wires from a step into a slot
  * written into that slot, as a pick would leave it.
  *
  * Placement draws a step's pool edge as a canvas edge and a mention in the
@@ -375,12 +376,16 @@ function withMarkers(
    * @param index - The proposal index.
    * @returns Its node id, or undefined when that index does not generate.
    */
-  const stepAt = (index: number): string | undefined =>
-    proposal.nodes[index]?.role === 'generate' ? nodeIds[index] || undefined : undefined;
+  const stepAt = (index: number): string | undefined => {
+    const node = proposal.nodes[index];
+    return node !== undefined && runsOnRun(node) ? nodeIds[index] || undefined : undefined;
+  };
   const steps = proposal.nodes.flatMap((_, i) => stepAt(i) ?? []);
+  // Every step waits for what it makes, a node already on the canvas run
+  // again included: its old result is not what its downstream is to take (inner#2039).
   for (const id of steps) {
     const node = byId.get(id);
-    if (!node || addressOf(node) !== undefined) continue;
+    if (!node) continue;
     const marker = `${MARKER_PREFIX}${id}`;
     markers.set(marker, id);
     byId.set(id, { ...node, data: { ...node.data, content: marker } } as NodeRef);
@@ -450,7 +455,7 @@ export function runStepsFor(input: {
   const { graph, markers } = withMarkers(readCanvasGraph(projectId, spaceId), proposal, nodeIds);
   return proposal.nodes.flatMap((node, step) => {
     const nodeId = nodeIds[step];
-    if (node.role !== 'generate' || !nodeId) return [];
+    if (!runsOnRun(node) || !nodeId) return [];
     const request = requestOn({ projectId, spaceId, nodeId, catalog, firstVoiceOf }, graph);
     return [{ step, node_id: nodeId, request: { ...request, params: swapMarkers(request.params, markers) } }];
   });
