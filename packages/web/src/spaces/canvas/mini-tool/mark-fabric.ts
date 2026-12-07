@@ -10,7 +10,7 @@
  * Loaded only with the markup canvas: Fabric is not part of the first page load.
  */
 
-import { Ellipse, FabricImage, IText, Path, Point, Rect, util, type FabricObject } from 'fabric';
+import { controlsUtils, Ellipse, FabricImage, IText, Path, Point, Rect, util, type FabricObject } from 'fabric';
 
 import type { MarkObject } from '@web/stores/mark-draft';
 
@@ -145,8 +145,10 @@ function arrowPath(a: [number, number], b: [number, number], stroke: number): st
 function tagged<T extends FabricObject>(shape: T, tags: MarkTags): T & MarkTags {
   shape.set(LOCKS);
   // The crop and expand frames' grips: a background dot ringed with the
-  // foreground, round because a markup object resizes freely. Fabric draws
-  // them on its canvas, so the tokens are read off the page.
+  // foreground, round where it resizes freely and square where it holds the
+  // ratio, as theirs are. A side changes one direction; a corner keeps the
+  // ratio (Fabric's `uniformScaling`). Fabric draws them on its canvas, so the
+  // tokens are read off the page.
   shape.set({
     cornerStyle: 'circle',
     cornerSize: HANDLE_PX,
@@ -155,6 +157,7 @@ function tagged<T extends FabricObject>(shape: T, tags: MarkTags): T & MarkTags 
     cornerStrokeColor: token('--color-foreground'),
     borderColor: token('--color-active-border'),
   });
+  for (const corner of ['tl', 'tr', 'bl', 'br']) shape.controls[corner]!.render = controlsUtils.renderSquareControl;
   shape.setControlVisible('mtr', false);
   // A text keeps its four corners only: its scale becomes its font size, which
   // has one value for both directions (inner#1303 §6.2).
