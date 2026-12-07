@@ -291,6 +291,8 @@ export {
   isReferenceMaterial,
   canvasProposalSchema,
   runsOnRun,
+  GENERATION_SETTINGS,
+  RECORDED_GENERATION_FIELDS,
   readCanvasSchema,
   readGenerationSchema,
   proposalPriceSchema,

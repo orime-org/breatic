@@ -18,6 +18,8 @@
  * shows and the press lands.
  */
 import {
+  GENERATION_SETTINGS,
+  RECORDED_GENERATION_FIELDS,
   markedSegments,
   runsOnRun,
   type ProposalBefore,
@@ -38,12 +40,6 @@ type Sent = z.infer<typeof inputSchema>;
 
 /** One node as the model sent it. */
 type SentNode = Sent["nodes"][number];
-
-/** The settings of a generation a proposal can change; a change to any runs it again. */
-const SETTINGS = ["mode", "model", "params", "prompt", "shots", "lines", "outputCount", "fills"] as const;
-
-/** The settings whose old values a card shows and a press checks, beside the mode and model. */
-const SHOWN_SETTINGS = ["prompt", "shots", "lines", "outputCount"] as const;
 
 /** What the checks need to know about the existing nodes of a proposal, by index. */
 export interface ExistingView {
@@ -104,7 +100,7 @@ function roleOf(read: ReadCanvasNode): ProposalNode["role"] {
  * @throws {never} Never.
  */
 function changesSettings(node: SentNode): boolean {
-  return SETTINGS.some((key) => node[key] !== undefined);
+  return GENERATION_SETTINGS.some((key) => node[key] !== undefined);
 }
 
 /**
@@ -240,7 +236,7 @@ function beforeOf(node: SentNode, read: ReadCanvasNode): ProposalBefore | undefi
       mode: generation.mode,
       model: generation.model,
       ...(node.params === undefined ? {} : { params: Object.fromEntries(Object.keys(node.params).map((key) => [key, generation.params[key] ?? null])) }),
-      ...Object.fromEntries(SHOWN_SETTINGS.flatMap((key) => (node[key] === undefined || generation[key] === undefined ? [] : [[key, generation[key]]]))),
+      ...Object.fromEntries(RECORDED_GENERATION_FIELDS.flatMap((key) => (node[key] === undefined || generation[key] === undefined ? [] : [[key, generation[key]]]))),
     };
   }
   return Object.keys(before).length === 0 ? undefined : before;
@@ -255,7 +251,7 @@ function beforeOf(node: SentNode, read: ReadCanvasNode): ProposalBefore | undefi
  * @throws {never} Never.
  */
 function namedNode(node: SentNode, read: ReadCanvasNode): ProposalNode {
-  const settings = Object.fromEntries(SETTINGS.flatMap((key) => (node[key] === undefined ? [] : [[key, node[key]]])));
+  const settings = Object.fromEntries(GENERATION_SETTINGS.flatMap((key) => (node[key] === undefined ? [] : [[key, node[key]]])));
   return {
     ...settings,
     role: roleOf(read),

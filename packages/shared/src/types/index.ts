@@ -143,6 +143,8 @@ export type {
 export {
   canvasProposalSchema,
   runsOnRun,
+  GENERATION_SETTINGS,
+  RECORDED_GENERATION_FIELDS,
   proposalPriceSchema,
   feedsOf,
   layersOf,

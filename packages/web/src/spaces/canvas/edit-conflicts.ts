@@ -10,7 +10,7 @@
  * and nothing is written.
  */
 
-import type { CanvasProposal, ProposalBefore } from '@breatic/shared';
+import { RECORDED_GENERATION_FIELDS, type CanvasProposal, type ProposalBefore } from '@breatic/shared';
 
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { snapshotOfPick, type NodeReaders } from '@web/spaces/canvas/attach-nodes';
@@ -62,8 +62,7 @@ function driftOf(before: ProposalBefore, now: NodeFields): EditConflictReason | 
   if (was === undefined) return null;
   const params = was.params ?? {};
   if (Object.entries(params).some(([key, value]) => !same(value, is?.params[key]))) return 'changed';
-  const fields = ['prompt', 'shots', 'lines', 'outputCount'] as const;
-  return fields.some((key) => was[key] !== undefined && !same(was[key], is?.[key])) ? 'changed' : null;
+  return RECORDED_GENERATION_FIELDS.some((key) => was[key] !== undefined && !same(was[key], is?.[key])) ? 'changed' : null;
 }
 
 /**

@@ -493,7 +493,10 @@ export const canvasProposalSchema = z.object({
 });
 
 /** The settings of a generation an existing node's proposal can change; a change to any of them runs it again. */
-const GENERATION_SETTINGS = ["mode", "model", "params", "prompt", "shots", "lines", "outputCount", "fills"] as const;
+export const GENERATION_SETTINGS = ["mode", "model", "params", "prompt", "shots", "lines", "outputCount", "fills"] as const;
+
+/** The generation settings a proposal on an existing node records as they were read, beside its mode and model and the params it sets. */
+export const RECORDED_GENERATION_FIELDS = ["prompt", "shots", "lines", "outputCount"] as const;
 
 /**
  * Whether a proposed node generates when the user presses Run (inner#2039):
