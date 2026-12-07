@@ -535,9 +535,9 @@ export const conversations = pgTable(
     // The storage key of an upload on its way; its registration lands only
     // while this still matches, as `studios.avatar_pending_key` does.
     avatarPendingKey: text("avatar_pending_key"),
-    // The role template this Agent's role was copied from (one of five; a
-    // label only), and the role text it holds, which the user may rewrite or
-    // empty. No defaults: every insert names both.
+    // The role template this Agent's role was copied from (one of
+    // `AGENT_ROLE_TEMPLATE_KEYS`; a label only), and the role text it holds,
+    // which the user may rewrite or empty. No defaults: every insert names both.
     rolePreset: varchar("role_preset", { length: 32 }).notNull(),
     rolePrompt: text("role_prompt").notNull(),
     // The default avatar's palette hue, picked at creation to differ from the

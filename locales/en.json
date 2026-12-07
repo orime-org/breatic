@@ -356,6 +356,53 @@
         "buildWorkflow": "Build a character turnaround on the canvas",
         "annotateDocument": "Suggest edits to my Document",
         "writePrompt": "Write a prompt for an illustration"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "I write the story: structure, characters, dialogue and script format",
+          "quick": {
+            "q1": "Turn this idea into a three-minute short film script",
+            "q2": "Help me sort out this story's structure",
+            "q3": "Write a character biography for the lead",
+            "q4": "Make character cards for everyone in the script"
+          }
+        },
+        "director": {
+          "intro": "I hold the whole together: style, pacing, performance and what each shot is for",
+          "quick": {
+            "q1": "Set the overall style and pacing for this piece",
+            "q2": "Break the script into scenes and say what each is for",
+            "q3": "How should the actor play this scene",
+            "q4": "Turn the script into shot cards"
+          }
+        },
+        "art_director": {
+          "intro": "I set the look: style, palette, places, wardrobe and props",
+          "quick": {
+            "q1": "Give me a few visual directions for this story",
+            "q2": "Make a style sheet: palette, light, materials",
+            "q3": "Make scene cards for the main places",
+            "q4": "Make prop cards for the props in the script"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "I break it into shots: shot list, sizes, angles, movement and timing",
+          "quick": {
+            "q1": "Break this script into a shot list",
+            "q2": "Turn the shot list into shot cards",
+            "q3": "Draw the storyboard for scene 1",
+            "q4": "Check whether these shots cut together"
+          }
+        },
+        "character": {
+          "intro": "I play a character in your story: how I read the part, my look, my shots and my card",
+          "quick": {
+            "q1": "Tell me how you read this character",
+            "q2": "Which Space describes your look",
+            "q3": "Make your character card",
+            "q4": "How will you play scene 1"
+          }
+        }
       }
     },
     "history": {
@@ -599,22 +646,21 @@
         "screenwriter": "Screenwriter",
         "director": "Director",
         "art_director": "Art director",
-        "storyboard_artist": "Storyboard artist"
+        "storyboard_artist": "Storyboard artist",
+        "character": "Actor"
       },
       "roleDesc": {
         "general": "Helps with anything, through the usual production flow",
         "screenwriter": "Story, structure, characters, dialogue, script format",
         "director": "Look, pacing, performance, shot intent",
         "art_director": "Visual style, colour, locations, costume and props",
-        "storyboard_artist": "Shot lists, shot sizes, angles, camera moves, timing"
+        "storyboard_artist": "Shot lists, shot sizes, angles, camera moves, timing",
+        "character": "A character in your work: look, shots, performance"
       },
       "roleEditor": {
-        "title": "Role",
-        "description": "Changes only this Agent's own copy, from its next answer.",
         "content": "Role content",
         "restore": "Restore template",
-        "loadFailed": "Role templates didn't load. Refresh the page and try again.",
-        "open": "Edit role"
+        "loadFailed": "Role templates didn't load. Refresh the page and try again."
       },
       "status": {
         "running": "Working",
@@ -4155,8 +4201,8 @@
         "adopt": "Use",
         "noSuggestion": "The script does not say. The model will decide when generating; fill it in if you can.",
         "style": "Style",
-        "styleNote": "Chosen at extraction and written into this card",
-        "noStyle": "No style was chosen at extraction",
+        "styleNote": "Chosen when this card was made and written into it",
+        "noStyle": "No style was chosen when this card was made",
         "prompt": "Generation prompt",
         "promptStyle": "With style {style}",
         "copy": "Copy",

@@ -14,7 +14,8 @@
  * query, so it is rendered here with nothing but its Project id. The API layer
  * is mocked at `data/api/chat.ts` in the shapes of design section 7.
  *
- * The dialog's role part (design 5.5, 9, 10.4) is five templates and one text
+ * The dialog's role part (design 5.5, 9, 10.4) is six templates (the actor,
+ * inner#2322) and one text
  * box below them that always shows the role: a new Agent gets the picked
  * template's text in the interface language, which the user may change before
  * creating; an edited Agent shows its own copy. Each template keeps its own
@@ -98,7 +99,7 @@ const IDLE_SYNC = { pending: [], running: false, awaiting: false, read_advanced:
 const NOTHING_RUNNING = { running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] };
 
 /** The role template keys, in the order the dialog shows them. */
-const TEMPLATES = ['general', 'screenwriter', 'director', 'art_director', 'storyboard_artist'] as const;
+const TEMPLATES = ['general', 'screenwriter', 'director', 'art_director', 'storyboard_artist', 'character'] as const;
 
 /**
  * One role template as its interface language's catalog holds it.
@@ -621,7 +622,7 @@ describe('creating an Agent', () => {
     expect(await roleBox()).toHaveValue(template('en', 'general'));
   });
 
-  it('offers the five templates and nothing of the user\'s own, one at a time', async () => {
+  it('offers the six templates, the actor last, and nothing of the user\'s own, one at a time (inner#2322)', async () => {
     const user = userEvent.setup();
     opensWith(FIVE, 'c-1');
     await openRail();
@@ -634,6 +635,7 @@ describe('creating an Agent', () => {
       'role-director',
       'role-art_director',
       'role-storyboard_artist',
+      'role-character',
     ]);
     expect(within(dialog()).queryByTestId('role-custom')).toBeNull();
 
@@ -786,7 +788,7 @@ describe('creating an Agent', () => {
     expect(
       within(dialog()).getAllByRole('radio').map((r) => r.closest('label')?.textContent ?? ''),
     ).toEqual(TEMPLATES.map((key) => expect.stringContaining(t(`chat.agent.role.${key}`)) as unknown as string));
-    expect(TEMPLATES.map((key) => t(`chat.agent.role.${key}`))).toEqual(['通用', '编剧', '导演', '美术', '分镜师']);
+    expect(TEMPLATES.map((key) => t(`chat.agent.role.${key}`))).toEqual(['通用', '编剧', '导演', '美术', '分镜师', '演员']);
     await user.click(within(dialog()).getByTestId('role-storyboard_artist'));
     expect(box).toHaveValue(template('zh-CN', 'storyboard_artist'));
     await user.click(within(dialog()).getByTestId('dialog-submit'));
@@ -795,6 +797,24 @@ describe('creating an Agent', () => {
       expect(chatApi.createConversation).toHaveBeenCalledTimes(1);
     });
     expect(sentProfile().role).toEqual({ template: 'storyboard_artist', prompt: template('zh-CN', 'storyboard_artist') });
+  });
+
+  it('creates an actor from the sixth card with the actor template in the interface language (inner#2322)', async () => {
+    const user = userEvent.setup();
+    setLocale('zh-CN');
+    opensWith(FIVE, 'c-1');
+    await openRail();
+    await user.click(screen.getByTestId('rail-new'));
+    const box = await roleBox();
+
+    await user.click(within(dialog()).getByTestId('role-character'));
+    expect(box).toHaveValue(template('zh-CN', 'character'));
+    await user.click(within(dialog()).getByTestId('dialog-submit'));
+
+    await waitFor(() => {
+      expect(chatApi.createConversation).toHaveBeenCalledTimes(1);
+    });
+    expect(sentProfile().role).toEqual({ template: 'character', prompt: template('zh-CN', 'character') });
   });
 
   it('creates the Agent with the emoji picked for it', async () => {
@@ -953,6 +973,24 @@ describe('the Agent menu', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('agent-dialog')).toBeNull();
     });
+  });
+
+  it('keeps the edit dialog open with what was typed when the save fails', async () => {
+    const user = userEvent.setup();
+    opensWith(FIVE, 'c-1');
+    vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('network'));
+    await openRail();
+    await openMenu(user, 'c-2');
+    await user.click(screen.getByTestId('rail-menu-edit'));
+
+    await user.type(within(dialog()).getByTestId('role-prompt'), ' Keep it short.');
+    await user.click(within(dialog()).getByTestId('dialog-submit'));
+
+    await waitFor(() => {
+      expect(chatApi.updateConversation).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByTestId('agent-dialog')).toBeInTheDocument();
+    expect(within(dialog()).getByTestId('role-prompt')).toHaveValue('Lead with the page, in noir dialogue. Keep it short.');
   });
 
   it('offers "restore template" on an Agent whose copy is in another language, and puts the interface language\'s template back', async () => {

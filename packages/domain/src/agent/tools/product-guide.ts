@@ -492,10 +492,13 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.agent.new"))}) opens the dialog of that name: a name, which can stay empty until the ` +
       "first message names the Agent; an avatar with a small pencil at its bottom right, which dims on hover and " +
       `shows ${quoted(t("chat.agent.avatar.change"))}, and opens the avatar choices when clicked; and a role, ` +
-      "picked from five templates, " +
+      "picked from six templates, two cards to a row, " +
       `${quoted(t("chat.agent.role.general"))}, ${quoted(t("chat.agent.role.screenwriter"))}, ` +
-      `${quoted(t("chat.agent.role.director"))}, ${quoted(t("chat.agent.role.art_director"))} and ` +
-      `${quoted(t("chat.agent.role.storyboard_artist"))}, each card with a line on what that role is good at. ` +
+      `${quoted(t("chat.agent.role.director"))}, ${quoted(t("chat.agent.role.art_director"))}, ` +
+      `${quoted(t("chat.agent.role.storyboard_artist"))} and ${quoted(t("chat.agent.role.character"))}, each card ` +
+      "with a line on what that role is good at. " +
+      `${quoted(t("chat.agent.role.character"))} makes the Agent the actor for one character in the user's work: ` +
+      "the user writes the character's name into its text where it asks for it, and talks the part through with it. " +
       "Below the cards a box always shows the role's text: the picked template's full text in the interface " +
       "language, which the new Agent keeps as its own copy and which can be changed, added to or emptied before " +
       "creating. Someone who wants a role in their own words picks " +
@@ -514,17 +517,8 @@ export function renderProductGuide(): string {
       `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
       "goes once the user opens that Agent. At the top of the chat, left to right: the Agent's small avatar; its " +
       "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
-      `from (hovering it shows ${quoted(t("chat.agent.roleEditor.open"))}); and a scroll icon (hovering it shows ` +
-      `${quoted(t("chat.instructions.open"))}), which opens the Project instructions.`,
-    `Clicking the role tag opens ${quoted(t("chat.agent.roleEditor.title"))}: the five templates in a row, the one ` +
-      "the role came from picked, and below them this Agent's own copy of the role, which can be changed freely, " +
-      `with the same ${quoted(t("chat.agent.roleEditor.restore"))} and counter as the new-Agent dialog. ` +
-      `${quoted(t("chat.agent.dialog.save"))} keeps the text for this Agent alone, from its next answer on; the ` +
-      `templates and other Agents stay as they are, and ${quoted(t("common.cancel"))} leaves it unchanged. An ` +
-      "emptied text leaves the Agent with no role of its own. A copy made in another interface language stays " +
-      `in that language, and ${quoted(t("chat.agent.roleEditor.restore"))} then replaces it with the template in ` +
-      "the current one. When the role cannot be saved, a short message says so and the dialog stays open with " +
-      "the text as it was typed.",
+      `from; and a scroll icon (hovering it shows ${quoted(t("chat.instructions.open"))}), which opens the Project ` +
+      "instructions.",
     "Drag an avatar up or down to change the order, which is kept the same on every device; when the order " +
       "cannot be saved it goes back, and a short message at the top of the screen says " +
       `${quoted(t("chat.agent.moveFailed"))}`,
@@ -532,7 +526,12 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.agent.menu.edit"))}, ${quoted(t("chat.agent.menu.avatar"))} and ` +
       `${quoted(t("chat.agent.menu.delete"))}. ${quoted(t("chat.agent.menu.edit"))} opens the same dialog as the plus sign, ` +
       `titled ${quoted(t("chat.agent.edit"))}, filled with this Agent's name, avatar and role and saved with ` +
-      `${quoted(t("chat.agent.dialog.save"))}. Changing the avatar, here ` +
+      `${quoted(t("chat.agent.dialog.save"))}; this is where an Agent's role is changed. The role box holds this ` +
+      "Agent's own copy of the role, kept for this Agent alone from its next answer on; the templates and other " +
+      "Agents stay as they are. An emptied text leaves the Agent with no role of its own. A copy made in another " +
+      `interface language stays in that language, and ${quoted(t("chat.agent.roleEditor.restore"))} then replaces ` +
+      "it with the template in the current one. When the Agent cannot be saved, a short message says so and the " +
+      "dialog stays open with what was typed. Changing the avatar, here " +
       `or in the dialog, offers ${quoted(t("chat.agent.avatar.pickEmoji"))} over a grid of emoji, ` +
       `${quoted(t("chat.agent.avatar.random"))}, ${quoted(t("chat.agent.avatar.reset"))} and ` +
       `${quoted(t("chat.agent.avatar.upload"))}, which opens ${quoted(t("studio.container.settings.avatarCropTitle"))}: ` +
@@ -551,7 +550,9 @@ export function renderProductGuide(): string {
       "removes them. While the Project has instructions the scroll icon carries a small dot. They apply from " +
       "the next message on, in every conversation, new or old.",
     `A new conversation shows a greeting, ${quoted(t("chat.empty.capabilities"))} and five suggestions; ` +
-      "clicking one puts its words in the message box without sending them. The empty box reads " +
+      "an Agent whose role came from another template shows instead a line on that template's work and four " +
+      "suggestions of its own. " +
+      "Clicking a suggestion puts its words in the message box without sending them. The empty box reads " +
       `${quoted(t("chat.composer.placeholder"))}. Enter sends the message and Shift+Enter starts a new line. The ` +
       `dark square button with an upward arrow at the right of the box (hovering it shows ` +
       `${quoted(t("chat.composer.send"))}) sends too. A message goes only when the box has some words and every ` +
@@ -1785,7 +1786,12 @@ export function renderProductGuide(): string {
       "An insert card that goes after a passage first shows that passage under " +
       `${quoted(t("chat.documentProposal.insertAfter"))}, naming a passage with no words by its kind, such as ` +
       `${quoted(t("spaces.document.media.image"))} or ${quoted(t("chat.documentProposal.headingBlock"))}; it ` +
-      `shows the new content drawn from its Markdown, tables included, with ${quoted(t("chat.documentProposal.insert"))}.`,
+      `shows the new content drawn from its Markdown, tables included, with ${quoted(t("chat.documentProposal.insert"))}. ` +
+      "A setting card proposal is an insert of one character, scene, prop or shot card: it shows the card's kind, " +
+      "the Space its content came from and the scenes, its name, then each field, an empty one reading " +
+      `${quoted(t("spaces.document.settings.notFilled"))} with the suggestion and its basis, and ` +
+      `${quoted(t("chat.documentProposal.insert"))} writes it in, the same card the extract buttons make, ` +
+      "with the Project's default style, as one Cmd/Ctrl+Z.",
     `Pressing ${quoted(t("chat.documentProposal.locate"))} opens the document, or switches to its tab, and ` +
       "scrolls to and outlines for a moment what the proposal points at, writing nothing: a comment's quoted " +
       "words, with a wide table scrolled sideways to them; the passage a rewrite replaces; the passage an insert " +

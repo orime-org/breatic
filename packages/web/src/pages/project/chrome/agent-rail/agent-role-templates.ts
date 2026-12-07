@@ -4,7 +4,7 @@
 /**
  * The Agent role templates (inner#2250 design 5.4, 9) live in their own
  * catalogs, `locales/agent-roles/<locale>.json`, so the entry download does
- * not carry five long texts per language; one is fetched when a dialog that
+ * not carry every template's long text in every language; one is fetched when a dialog that
  * shows a role opens, as the template style words are
  * (`spaces/canvas/generate/template-style-messages.ts`). Each catalog is a
  * dynamic import of its own, which keeps it out of the entry closure.
@@ -31,7 +31,7 @@ const LOADERS: Partial<Record<Locale, RoleCatalogLoader>> = {
 };
 
 /**
- * The five templates a catalog holds, or null when one is missing.
+ * The templates a catalog holds, or null when one is missing.
  * @param catalog - The parsed catalog.
  * @returns The templates.
  */

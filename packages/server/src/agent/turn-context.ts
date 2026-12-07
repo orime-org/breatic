@@ -25,6 +25,8 @@ export interface TurnContext {
   projectInstructions: string | undefined;
   /** The role this conversation's Agent works in (inner#2250); none when the conversation is gone. */
   role: AgentRole | undefined;
+  /** The Agent's name in the user's Agent column (inner#2322): null when it has none, undefined when the conversation is gone. */
+  agentName: string | null | undefined;
   /**
    * How far the conversation is already folded into memory.
    *
@@ -42,7 +44,7 @@ export interface TurnContext {
  * @param projectId - The project it belongs to.
  * @param runningTurn - The turn being run, left out of the history it builds
  * @returns The memory, the history, the watermark the turn runs against, the
- *   Project's instructions and the Agent's role.
+ *   Project's instructions, and the Agent's role and name.
  */
 export async function buildTurnContext(
   userId: string,
@@ -81,6 +83,7 @@ export async function buildTurnContext(
     history,
     projectInstructions,
     role: conversation?.role,
+    agentName: conversation?.title,
     watermark: conversation?.lastConsolidatedTurn ?? 0,
   };
 }

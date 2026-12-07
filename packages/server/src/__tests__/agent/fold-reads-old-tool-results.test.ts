@@ -43,7 +43,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
   };
 });
 
-const consolidateWindow = vi.fn(async (_request: { turns: Array<{ messages: unknown[] }> }) => "written");
+const consolidateWindow = vi.fn(async (_request: { turns: Array<{ messages: unknown[] }>; role?: unknown }) => "written");
 vi.mock("@server/agent/memory-consolidator.js", () => ({ consolidateWindow }));
 vi.mock("@server/agent/consolidation-window.js", () => ({
   planConsolidation: () => ({ newWatermark: 1 }),
@@ -143,5 +143,16 @@ describe("folding a history kept as it was sent", () => {
     expect(transcript).toContain("the answer");
     expect(transcript).not.toContain("private working");
     expect(transcript).not.toContain("signature");
+  });
+});
+
+describe("folding the history of an Agent with a role", () => {
+  it("hands the fold the role the turn was assembled with (inner#2322)", async () => {
+    consolidateWindow.mockClear();
+    const role = { template: "character" as const, prompt: "You play Forrest." };
+
+    await foldIfTooLong({ ...assembled(HISTORY), role }, [], WHO, OVERFLOW);
+
+    expect(consolidateWindow.mock.calls[0]?.[0].role).toEqual(role);
   });
 });

@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
 import { ProjectRpcProvider } from '@web/data/yjs/project-rpc-context';
-import { useDocumentStyles } from '@web/spaces/document/use-document-styles';
+import { cardStyleFor, useDocumentStyles, type DocumentStyles, type ShownStyle } from '@web/spaces/document/use-document-styles';
 
 describe('a style change sent to the page', () => {
   it('names the change, not the loading, as what failed', async () => {
@@ -24,5 +24,26 @@ describe('a style change sent to the page', () => {
     await result.current.send!({ type: 'documentStyle:makeDefault', payload: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } } as never);
 
     expect(rpc).toHaveBeenCalledWith(expect.anything(), 'spaces.document.styles.changeFailed');
+  });
+});
+
+describe('the style a setting card is written with (inner#2322)', () => {
+  const FILM = { stored: { id: 'film', presetId: 'noir', name: null, text: null }, name: 'Noir', text: 'hard shadows' } as unknown as ShownStyle;
+  const OWN = { stored: { id: 'own', presetId: null, name: 'Mine', text: 'soft' }, name: 'Mine', text: 'soft' } as unknown as ShownStyle;
+  const styles = (words: DocumentStyles['words']): Pick<DocumentStyles, 'styles' | 'defaultId' | 'words'> => ({ styles: [FILM, OWN], defaultId: 'film', words });
+
+  it('is the film style\'s words once they are in, and where they are until then', () => {
+    expect(cardStyleFor(styles('ready'), 'film')).toEqual({ name: 'Noir', text: 'hard shadows' });
+    expect(cardStyleFor(styles('loading'), 'film')).toBe('loading');
+    expect(cardStyleFor(styles('failed'), 'film')).toBe('failed');
+  });
+
+  it('is a style the user wrote whatever the film words are doing, and empty for no style', () => {
+    expect(cardStyleFor(styles('loading'), 'own')).toEqual({ name: 'Mine', text: 'soft' });
+    expect(cardStyleFor(styles('failed'), null)).toEqual({ name: '', text: '' });
+  });
+
+  it('falls back to the default once the chosen style is gone, as an extract does', () => {
+    expect(cardStyleFor(styles('loading'), 'deleted')).toBe('loading');
   });
 });

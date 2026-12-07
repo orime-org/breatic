@@ -183,6 +183,25 @@ describe('inserting', () => {
     expect(toasts.warning).toHaveBeenCalledTimes(1);
     expect(result.current.session?.entries).toHaveLength(1);
   });
+
+  it('keeps the list and says to refresh when the chosen film style\'s words could not be read (inner#2322)', async () => {
+    const { ctx: base, editor } = context();
+    const film = { stored: { id: 'film', presetId: 'noir', name: null, text: null }, name: '', text: '' };
+    const ctx = { ...base, styles: { styles: [film], defaultId: 'film', words: 'failed', send: null } } as unknown as ExtractContext;
+    const { result } = renderHook(() => useDocumentExtract(ctx));
+    act(() => result.current.open('character'));
+    const { onEvent } = await request();
+    act(() => {
+      onEvent({ type: 'item', item: LIN, section: 0 });
+      onEvent({ type: 'done' });
+    });
+
+    act(() => result.current.insert({ kind: 'here' }));
+
+    expect(toasts.error).toHaveBeenCalledWith('The styles could not load. Refresh the page.');
+    expect(result.current.session?.entries).toHaveLength(1);
+    expect(readSettingCards(editor.prosemirrorState.doc)).toHaveLength(0);
+  });
 });
 
 describe('items from the sections of a long document (design 17.6)', () => {

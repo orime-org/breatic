@@ -469,7 +469,7 @@ describe('DocumentEditor', () => {
       blockType: 'paragraph',
       lossy: false,
     };
-    await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }));
+    await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
     const landed = landedAt(handle, proposal);
     expect(landed?.how).toBe('comment');
 

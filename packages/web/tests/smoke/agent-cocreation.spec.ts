@@ -63,7 +63,8 @@ if (process.env.OPENROUTER_API_KEY !== undefined) registerSecret(process.env.OPE
  * The body and headers that create a conversation the way a page in this
  * row's language does (inner#2250): the interface language as
  * `Accept-Language`, so the server copies its General template, and the
- * row's role as the dialog sends it, the template's text in that language.
+ * row's role as the dialog sends it, the template's text in that language
+ * with its character cast when the row names one, and the row's Agent name.
  * @param scenario - The row.
  * @param projectId - The Project.
  * @returns What `api.post` takes.
@@ -73,11 +74,14 @@ function conversationRequest(scenario: Scenario, projectId: string): { headers: 
     const catalog = JSON.parse(readFileSync(join(__dirname, '../../../../locales/agent-roles', `${scenario.lang}.json`), 'utf8')) as {
       chat: { agent: { roleTemplate: Record<string, string> } };
     };
-    return { template: scenario.role, prompt: catalog.chat.agent.roleTemplate[scenario.role] };
+    const template = catalog.chat.agent.roleTemplate[scenario.role];
+    const prompt = scenario.cast === undefined ? template : template.replace(/[〔[][^〕\]]*[〕\]]/u, scenario.cast);
+    if (scenario.cast !== undefined && prompt === template) throw new Error(`${scenario.id}: the ${scenario.role} template has no name placeholder to cast`);
+    return { template: scenario.role, prompt };
   })();
   return {
     headers: { 'Idempotency-Key': randomUUID(), 'Accept-Language': scenario.lang },
-    data: { project_id: projectId, ...(role === undefined ? {} : { role }) },
+    data: { project_id: projectId, ...(role === undefined ? {} : { role }), ...(scenario.name === undefined ? {} : { title: scenario.name }) },
   };
 }
 

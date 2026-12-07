@@ -29,6 +29,7 @@ import { parseCreditDecimal } from "@breatic/shared";
 import { stepCountIs } from "ai";
 import type { ModelMessage } from "ai";
 import type { PreparedCall } from "@breatic/provider";
+import type { AgentRole } from "@breatic/shared";
 import {
   generateTextRetry,
   creditLotService,
@@ -55,6 +56,9 @@ Entries shown by title only (you may not change these; add an entry only for som
 Progress so far:
 {progress}
 
+The role this conversation's Agent works in:
+{role}
+
 Messages to consolidate:
 {messages}
 
@@ -70,7 +74,7 @@ Answer with one JSON object and nothing else:
 
 Rules:
 - One fact per entry: a one-line title of at most {title_max} characters saying what it is about, and its content of at most {content_max} characters.
-- A "project" entry is read in every conversation of this user's in this Project; a "conversation" entry only in this conversation. Creative direction, characters, style choices, asset details and decisions about the work are "project".
+- A "project" entry is read in every conversation of this user's in this Project; a "conversation" entry only in this conversation. Creative direction, characters, style choices, asset details and decisions about the work are "project". What the user asks of this conversation's Agent itself, about how it works or plays its role, is "conversation".
 - When an entry on the same thing exists, update it; do not add a second one.
 - Delete an entry the user took back, or that the turns show is wrong.
 - An entry titled "Earlier project memory" or "Earlier conversation memory" is a block of memory carried over whole: split it into entries with add, then delete it.
@@ -90,6 +94,8 @@ export interface ConsolidationWindow {
    * it, less the model's own working.
    */
   turns: ReadonlyArray<{ turnIndex: number; messages: readonly ModelMessage[] }>;
+  /** The role this conversation's Agent works in, when it has one (inner#2322). */
+  role?: AgentRole;
   /** Where the watermark stood before this window was taken. */
   watermarkBefore: number;
   /** The turn the window ends on. */
@@ -164,10 +170,11 @@ function transcribe(turns: ConsolidationWindow["turns"]): string {
  * function is handed the text and returns it as it is.
  * @param input - What the fold is shown of memory.
  * @param turns - The window.
+ * @param role - The role this conversation's Agent works in, when it has one.
  * @returns The prompt.
  * @throws {never} Never.
  */
-function promptFor(input: ConsolidationInput, turns: ConsolidationWindow["turns"]): string {
+function promptFor(input: ConsolidationInput, turns: ConsolidationWindow["turns"], role: AgentRole | undefined): string {
   const config = getAgentConfig();
   const values: Record<string, string> = {
     entries:
@@ -176,6 +183,7 @@ function promptFor(input: ConsolidationInput, turns: ConsolidationWindow["turns"
         : input.full.map((e) => `### ${e.id} · ${e.scope} · ${e.title}\n${e.content}`).join("\n\n"),
     titles: input.titlesOnly.length === 0 ? "(none)" : input.titlesOnly.map((e) => `- ${e.id} · ${e.title}`).join("\n"),
     progress: input.progress || "(none yet)",
+    role: role?.prompt.trim() ? `<agent_role>\n${role.prompt}\n</agent_role>` : "(none)",
     messages: transcribe(turns),
     progress_max: String(config.memory_progress_max_chars),
     title_max: String(MEMORY_TITLE_MAX_CHARS),
@@ -183,7 +191,7 @@ function promptFor(input: ConsolidationInput, turns: ConsolidationWindow["turns"
     max_operations: String(config.consolidation_max_operations),
   };
   return CONSOLIDATION_PROMPT.replace(
-    /\{(entries|titles|progress|messages|progress_max|title_max|content_max|max_operations)\}/g,
+    /\{(entries|titles|progress|role|messages|progress_max|title_max|content_max|max_operations)\}/g,
     (_whole, key: string) => values[key] ?? "",
   );
 }
@@ -307,7 +315,7 @@ async function bill(input: ConsolidationBill): Promise<void> {
  *   the rest, where the history it measured still stands.
  */
 export async function consolidateWindow(window: ConsolidationWindow): Promise<ConsolidationOutcome> {
-  const { userId, conversationId, projectId, watermarkBefore, newWatermark, turns, signal } = window;
+  const { userId, conversationId, projectId, watermarkBefore, newWatermark, turns, role, signal } = window;
 
   // A model call with a bill on it and nobody left to read what it produces.
   if (signal?.aborted) return "aborted";
@@ -360,7 +368,7 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
     maxOperations: config.consolidation_max_operations,
     progressMaxChars: config.memory_progress_max_chars,
   };
-  const messages: ModelMessage[] = [{ role: "user", content: promptFor(input, turns) }];
+  const messages: ModelMessage[] = [{ role: "user", content: promptFor(input, turns, role) }];
   let errors: string[] = [];
   const foldId = randomUUID();
 

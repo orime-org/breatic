@@ -75,3 +75,43 @@ describe("hasWords (inner#1509 review round 3)", () => {
     expect([hasWords("a"), hasWords(" "), hasWords("\nb\n")]).toEqual([true, true, true]);
   });
 });
+
+describe("a setting card proposal (inner#2322 design 4.2)", () => {
+  const ITEM = {
+    name: "阿甘",
+    scenes: "1, 3",
+    fields: { age: "30", gender: "男", identity: "退伍军人", look: "平头", outfit: "西装", personality: "" },
+    suggestions: [{ field: "personality", value: "单纯", basis: "第 3 场" }],
+  };
+  const CARD = {
+    ...COMMENT,
+    kind: "card",
+    blockId: null,
+    original: "",
+    blockType: null,
+    body: "Character card: 阿甘",
+    card: { kind: "character", item: ITEM, sourceSpaceId: "55555555-5555-4555-8555-555555555555" },
+  };
+
+  it("takes a card with its kind, the extract item and the Space its content came from", () => {
+    const { quote: _quote, ...card } = CARD;
+    expect(documentProposalSchema.safeParse(card).success).toBe(true);
+  });
+
+  it("refuses a card proposal without its card, and a card on any other kind", () => {
+    const { quote: _quote, card: _card, ...noCard } = CARD;
+    expect(documentProposalSchema.safeParse(noCard).success).toBe(false);
+    const { quote: _q, ...card } = CARD;
+    expect(documentProposalSchema.safeParse({ ...card, kind: "insert" }).success).toBe(false);
+  });
+
+  it("refuses an item whose fields are not its kind's", () => {
+    const { quote: _quote, ...card } = CARD;
+    expect(documentProposalSchema.safeParse({ ...card, card: { ...card.card, kind: "shot" } }).success).toBe(false);
+  });
+
+  it("refuses a card with a quote", () => {
+    expect(documentProposalSchema.safeParse(CARD).success).toBe(false);
+  });
+});
+
