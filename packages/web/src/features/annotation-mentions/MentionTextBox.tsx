@@ -154,6 +154,17 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extens
         ...(allowMentions ? [Suggestion<MentionMember>({ editor: this.editor, ...suggestion }), createLocalUserInputTracker()] : []),
         new Plugin({
           props: {
+            // A paste past the cap keeps the longest start that fits, as the plain box's maxLength did.
+            handlePaste: (view, _event, slice): boolean => {
+              const max = live.current.maxLength;
+              if (max === undefined) return false;
+              const { from, to } = view.state.selection;
+              const room = max - (visibleLength(view.state.doc) - view.state.doc.textBetween(from, to, '\n').length);
+              const text = slice.content.textBetween(0, slice.content.size, '\n');
+              if (text.length <= room) return false;
+              if (room > 0) view.dispatch(view.state.tr.insertText(text.slice(0, room)).scrollIntoView());
+              return true;
+            },
             handleKeyDown: (view, event): boolean => {
               if (event.isComposing || view.composing) return false;
               if (event.key === 'Enter') {
@@ -232,15 +243,31 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
 
   React.useImperativeHandle(props.boxRef, () => ({ focusEnd: () => editor.commands.focus('end', { scrollIntoView: false }) }), [editor]);
 
+  // On arrival only, and spent there: a Space shown again runs this effect again, and that is not the box arriving
+  // (inner#1235 A19). Later, the caret is wherever the user put it.
+  const focusedOnArrival = React.useRef(focusOnArrival);
   React.useLayoutEffect(() => {
-    if (focusOnArrival) editor.commands.focus('end', { scrollIntoView: false });
-    // On arrival only: later, the caret is wherever the user put it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!focusedOnArrival.current) return;
+    focusedOnArrival.current = false;
+    editor.commands.focus('end', { scrollIntoView: false });
+  }, [editor]);
+
+  // An overlay holding the box claims Escape for it before the box sees the key (`leaveWordsToTheBox`), and
+  // ProseMirror takes no part in a key whose default is already prevented. The box then runs its key handlers itself,
+  // the `@` list first.
+  const onClaimedEscape = React.useCallback(
+    (event: React.KeyboardEvent): void => {
+      if (event.key !== 'Escape' || !event.defaultPrevented || event.nativeEvent.isComposing || editor.view.composing) return;
+      editor.view.someProp('handleKeyDown', (handle) => handle(editor.view, event.nativeEvent));
+    },
+    [editor],
+  );
 
   return (
     <MentionRosterProvider members={members}>
-      <EditorContent editor={editor} />
+      <div role='presentation' onKeyDown={onClaimedEscape}>
+        <EditorContent editor={editor} />
+      </div>
     </MentionRosterProvider>
   );
 }

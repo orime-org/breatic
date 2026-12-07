@@ -24,6 +24,7 @@ import type { DraftAnchor } from '@web/spaces/canvas/media-annotation/media-anno
 import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
+import { textBoxAt } from '@web/lib/is-editable-target';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -197,7 +198,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).
         <div data-testid='media-annotation-write' className='shrink-0 border-t border-border p-2'
-          onPointerDown={(event) => { if (event.target instanceof HTMLTextAreaElement) props.onStart(); }}>
+          onPointerDown={(event) => { if (textBoxAt(event.target) !== null) props.onStart(); }}>
           {draft !== null && (timed || draft.anchor.pin !== null || draft.anchor.marks.length > 0) ? (
             <div className='mb-1.5 flex flex-wrap gap-1 text-2xs'>
               {timed ? (

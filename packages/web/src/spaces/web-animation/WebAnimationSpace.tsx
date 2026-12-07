@@ -605,7 +605,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
    * @param event - The dialog's close focus.
    */
   const backToWriting = React.useCallback((event: Event): void => {
-    const input = writeBox.current?.querySelector('textarea');
+    const input = writeBox.current?.querySelector<HTMLElement>('[contenteditable="true"]');
     if (input == null) return;
     event.preventDefault();
     input.focus();

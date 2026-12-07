@@ -143,4 +143,19 @@ describe('MentionTextBox', () => {
     const shown = [...document.querySelectorAll('[data-annotation-mention]')].map((chip) => chip.textContent);
     expect(shown).toEqual(['@Li Yiming', '@Gone']);
   });
+
+  it('keeps as much of a long paste as the cap holds, as the plain box did', async () => {
+    const onChange = vi.fn();
+    render(<MentionTextBox value='ab' onChange={onChange} onSubmit={vi.fn()} members={MEMBERS} placeholder='Write' maxLength={5} />);
+    const editor = await waitFor(() => {
+      const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
+      if (!dom?.editor) throw new Error('editor not mounted');
+      return dom.editor;
+    });
+    act(() => {
+      editor.commands.focus('end');
+      editor.view.pasteText('cdefgh');
+    });
+    expect(onChange).toHaveBeenLastCalledWith('abcde');
+  });
 });
