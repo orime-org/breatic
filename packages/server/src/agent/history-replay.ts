@@ -435,10 +435,11 @@ const proposalAnswer = z.object({
 });
 
 /**
- * Canvases as read, without the nodes a canvas proposal changes, and the
- * edges at them (inner#2039): the conversation cannot see whether the user
- * pressed the card, so what it read of them no longer holds, and the next
- * proposal on one of them has it read again.
+ * Canvases as read, without the nodes a canvas proposal changes (inner#2039):
+ * the conversation cannot see whether the user pressed the card, so what it
+ * read of them no longer holds, and the next proposal on one of them has it
+ * read again. Their edges stay: a change to a node leaves its edges, and an
+ * edge a card removed is taken as done when the next card removes it.
  * @param canvases - The canvases as read so far.
  * @param answer - What the proposal tool answered.
  * @returns The canvases.
@@ -450,13 +451,7 @@ export function withoutProposed(canvases: readonly ReadCanvas[], answer: unknown
   const changed = new Set(parsed.data.nodes.flatMap((node) => (node.existing !== undefined && node.before !== undefined ? [node.existing] : [])));
   if (changed.size === 0) return [...canvases];
   return canvases.map((canvas) =>
-    canvas.spaceId !== parsed.data.spaceId
-      ? canvas
-      : {
-          ...canvas,
-          nodes: canvas.nodes.filter((node) => !changed.has(node.id)),
-          edges: canvas.edges.filter((edge) => !changed.has(edge.source) && !changed.has(edge.target)),
-        });
+    canvas.spaceId !== parsed.data.spaceId ? canvas : { ...canvas, nodes: canvas.nodes.filter((node) => !changed.has(node.id)) });
 }
 
 /** One thing a stored message did to the canvases as read: read some, or proposed changing some nodes. */

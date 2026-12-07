@@ -244,10 +244,10 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
     return { role: "assistant", content: "", parts: [...reads, proposal], forModel: { messages: [], readCanvases } } as unknown as ReplayRow;
   }
 
-  it("forgets a node a later proposal changes, and the edges at it, so the next proposal on it reads it again", () => {
+  it("forgets a node a later proposal changes, so the next proposal on it reads it again, and keeps the edges at it", () => {
     const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [{ source: "a", target: "b" }] };
     expect(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a", before: { name: "a" } }])])).toEqual([
-      { spaceId: "c1", spaceName: "Cast", nodes: [node("b", "2")], edges: [] },
+      { spaceId: "c1", spaceName: "Cast", nodes: [node("b", "2")], edges: [{ source: "a", target: "b" }] },
     ]);
   });
 
