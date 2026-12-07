@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
 import {
   type ChatAttachedChip,
   dialogueSideOf,
@@ -298,12 +299,18 @@ export function snapshotOfPick(
  * @param graph.edges - Every link on it.
  * @param picked - The ids that were picked.
  * @param readers - Reads what the view does not carry.
+ * @param space - The canvas the nodes are on; its read record rides along for
+ *   a proposal on them to be checked against (inner#2039). A pasted clipboard
+ *   is on no canvas and carries none.
+ * @param space.id - Its Space id.
+ * @param space.name - Its name.
  * @returns The ready item, or null when nothing picked can be handed over.
  */
 export function itemForPick(
   graph: { nodes: readonly CanvasNodeView[]; edges: readonly CanvasEdge[] },
   picked: readonly string[],
   readers: NodeReaders,
+  space?: { id: string; name: string },
 ): TrayItem | null {
   const snapshot = snapshotOfPick(graph, picked, readers);
   if (snapshot === null) return null;
@@ -311,6 +318,6 @@ export function itemForPick(
   const lead = picked.length === 1 ? graph.nodes.find((n) => n.id === picked[0]) : undefined;
   const name = lead && ids.has(lead.id) ? nodeNameOf(lead.type, lead.data) : '';
   const id = pickId([...ids]);
-  const chip: ChatAttachedChip = { id, type: 'canvas', name, data_snapshot: snapshot };
+  const chip: ChatAttachedChip = { id, type: 'canvas', name, data_snapshot: space === undefined ? snapshot : { ...snapshot, read: readCanvasOf(snapshot, space) } };
   return { id, name, type: 'canvas', status: 'ready', chip };
 }

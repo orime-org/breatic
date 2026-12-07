@@ -16,14 +16,15 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
-import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog } from '@breatic/shared';
+import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog, ReadCanvas } from '@breatic/shared';
 import type * as Y from 'yjs';
 
 import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
-import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
+import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
+import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
@@ -136,18 +137,32 @@ export interface FittedCanvas {
 }
 
 /**
- * A canvas fitted to the limit by level of detail.
+ * A canvas fitted to the limit by level of detail, and, for a canvas read for
+ * the Agent, the read record the server keeps beside it (inner#2039): each
+ * node's fields whole, and how the fit handed it to the model.
  * @param canvas - The canvas.
  * @param max - The limit.
- * @returns What goes.
+ * @param space - The canvas's Space, when the read is recorded.
+ * @param space.id - Its id.
+ * @param space.name - Its name.
+ * @returns What goes, and the record when a Space is given.
  */
-export function fitCanvasContent(canvas: FitInput, max: number): FittedCanvas {
+export function fitCanvasContent(canvas: FitInput, max: number, space?: { id: string; name: string }): FittedCanvas & { canvas?: ReadCanvas } {
   const fitted = fitCanvas(canvas, max);
+  const record = space === undefined
+    ? {}
+    : {
+      canvas: readCanvasOf(
+        { nodes: canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]), edges: canvas.edges },
+        space,
+        (id) => fitted.fits.get(id) ?? { partial: true, cut: [] },
+      ),
+    };
   // A canvas with nothing on it goes as empty, as an empty document does.
-  if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail };
+  if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail, ...record };
   // Past the limit only once every node went unlisted, which the detail says:
   // the canvas goes as empty, saying how long it was.
-  return { content: fitted.text.length > max ? '' : fitted.text, total_chars: fitted.total, detail: fitted.detail };
+  return { content: fitted.text.length > max ? '' : fitted.text, total_chars: fitted.total, detail: fitted.detail, ...record };
 }
 
 /** Content kept, and how long it was before it was cut. */

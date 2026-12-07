@@ -119,10 +119,12 @@ async function readWhole(
     const catalog = await source.queryClient.ensureQueryData(modelCatalogQuery());
     const picked = asked.node_ids;
     const canvas = readCanvas(doc, space.id, source.queryClient, catalog, picked);
-    if (picked === undefined) return (max) => ({ ...head, ...fitCanvasContent(canvas, max) });
+    // The read record rides beside the content for a proposal on these nodes to be checked against (inner#2039).
+    const where = { id: space.id, name: space.name };
+    if (picked === undefined) return (max) => ({ ...head, ...fitCanvasContent(canvas, max, where) });
     const present = new Set(canvas.nodes.map((n) => n.id));
     const missing = picked.filter((id) => !present.has(id)).length;
-    return (max) => ({ ...head, part: { node_ids: picked }, ...fitCanvasContent(canvas, max), nodes_missing: missing });
+    return (max) => ({ ...head, part: { node_ids: picked }, ...fitCanvasContent(canvas, max, where), nodes_missing: missing });
   }
   const editor = peekDocumentEditor(name)?.editor;
   const blocks = editor === undefined ? storedBlocks(doc) : readTopBlocks(editor, anchoredMediaIds(documentCommentThreads(doc)));

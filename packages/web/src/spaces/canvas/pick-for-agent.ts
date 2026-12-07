@@ -54,6 +54,9 @@ export function pickReaders(
  * @param catalog - The model catalog, for what each node would run.
  * @param doc - The canvas document holding the picked nodes.
  * @param ids - The picked node ids; a group brings its members.
+ * @param space - The canvas the nodes are on, when they are on one.
+ * @param space.id - Its Space id.
+ * @param space.name - Its name.
  * @returns The item, or null for nothing to hand over.
  * @throws {never} Never; a first voice that cannot be read is left out.
  */
@@ -62,9 +65,10 @@ export async function pickForAgent(
   catalog: ModelCatalog,
   doc: Y.Doc,
   ids: readonly string[],
+  space?: { id: string; name: string },
 ): Promise<ReturnType<typeof itemForPick>> {
   return withFirstVoices(queryClient, (firstVoiceOf) =>
-    itemForPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ids, { ...pickReaders(queryClient, catalog, doc), firstVoiceOf }));
+    itemForPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ids, { ...pickReaders(queryClient, catalog, doc), firstVoiceOf }, space));
 }
 
 /**
@@ -75,6 +79,9 @@ export async function pickForAgent(
  * @param projectId - The project whose chat receives it.
  * @param doc - The canvas document holding the picked nodes.
  * @param ids - The picked node ids; a group brings its members.
+ * @param space - The canvas the nodes are on; a pasted clipboard is on none.
+ * @param space.id - Its Space id.
+ * @param space.name - Its name.
  * @returns Whether the catalog was read.
  * @throws {never} Never.
  */
@@ -83,6 +90,7 @@ export async function handToAgent(
   projectId: string,
   doc: Y.Doc,
   ids: readonly string[],
+  space?: { id: string; name: string },
 ): Promise<boolean> {
   let catalog: ModelCatalog;
   try {
@@ -90,7 +98,7 @@ export async function handToAgent(
   } catch {
     return false;
   }
-  const item = await pickForAgent(queryClient, catalog, doc, ids);
+  const item = await pickForAgent(queryClient, catalog, doc, ids, space);
   await attachToChat(projectId, item ? [item] : []);
   return true;
 }

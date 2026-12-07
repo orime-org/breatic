@@ -1,0 +1,132 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * One node's fields as the Agent reads them and a proposal on it changes them
+ * (inner#2039): read off a `snapshotOfPick` entry, the same entry the Agent is
+ * handed. Reading a canvas, adding nodes to the Agent and the check at the
+ * press all call {@link nodeFieldsOf}, so what the read recorded and what the
+ * press finds compare value for value.
+ */
+
+import { extractPromptText, isStandInOn, type ReadCanvas, type ReadCanvasNode, type ReadGeneration } from '@breatic/shared';
+
+import type { PickSnapshot } from '@web/spaces/canvas/attach-nodes';
+
+/** A node's fields, without how the read handed them to the model. */
+export type NodeFields = Omit<ReadCanvasNode, 'partial' | 'cut'>;
+
+/**
+ * A value as a record, or an empty one.
+ * @param value - Anything.
+ * @returns The record.
+ */
+function recordOf(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/**
+ * A value as a non-empty string, or undefined.
+ * @param value - Anything.
+ * @returns The string.
+ */
+function wordsOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/**
+ * A dialogue's lines read back off its script, each `Name: words` line paired
+ * with its speaker's number; the notes before them are not lines.
+ * @param script - The script the snapshot carries for the mode.
+ * @param speakers - The speakers, in order.
+ * @returns The lines.
+ */
+function linesOf(script: string, speakers: readonly unknown[]): NonNullable<ReadGeneration['lines']> {
+  const names = speakers.map((one) => extractPromptText(String(recordOf(one).speaker ?? '')));
+  return script.split('\n').flatMap((line) => {
+    const at = names.findIndex((name) => name !== '' && line.startsWith(`${name}: `));
+    const name = names[at];
+    return name === undefined ? [] : [{ speaker: at + 1, prompt: line.slice(name.length + 2) }];
+  });
+}
+
+/**
+ * What a generating node runs as it stands: the current mode's model and
+ * params, its words as the run sends them (shots or a dialogue's lines in
+ * place of the main prompt), and how many results it asks for.
+ * @param entry - The node's snapshot entry.
+ * @returns The generation, or undefined for a node that generates nothing.
+ */
+function generationOf(entry: PickSnapshot['nodes'][number]): ReadGeneration | undefined {
+  const current = recordOf(entry.current);
+  const mode = current.mode;
+  const model = current.model;
+  if (typeof mode !== 'string' || typeof model !== 'string') return undefined;
+  const data = recordOf(entry.data);
+  const record = recordOf(recordOf(data.paramsByModel)[model]);
+  const said = wordsOf(recordOf(data.prompts)[mode]);
+  const speakers = Array.isArray(record.speakers) ? record.speakers : [];
+  const dialogue = isStandInOn(record) && speakers.length > 0;
+  const shots = data.multiShot === true && Array.isArray(data.shots)
+    ? data.shots.map((shot) => ({ prompt: String(recordOf(shot).prompt ?? ''), duration: Number(recordOf(shot).duration) }))
+    : undefined;
+  return {
+    mode,
+    model,
+    params: recordOf(current.params) as ReadGeneration['params'],
+    ...(shots !== undefined ? { shots } : dialogue ? { lines: said === undefined ? [] : linesOf(said, speakers) } : said === undefined ? {} : { prompt: said }),
+    ...(typeof data.outputCount === 'number' ? { outputCount: data.outputCount } : {}),
+  };
+}
+
+/**
+ * One node's fields: its name and lock, what it holds (a text node's words, any
+ * other node's material or result), and what it runs when it generates.
+ * @param entry - The node's snapshot entry.
+ * @returns The fields.
+ */
+export function nodeFieldsOf(entry: PickSnapshot['nodes'][number]): NodeFields {
+  const data = recordOf(entry.data);
+  const type = String(entry.type);
+  const generation = type === 'text' ? undefined : generationOf(entry);
+  const text = type === 'text' ? (wordsOf(data.body) ?? wordsOf(data.content)) : undefined;
+  const content = type === 'text' ? undefined : wordsOf(data.content);
+  return {
+    id: entry.id,
+    type,
+    name: typeof data.name === 'string' ? data.name : '',
+    locked: data.locked === true,
+    ...(content === undefined ? {} : { content }),
+    ...(text === undefined ? {} : { text }),
+    ...(generation === undefined ? {} : { generation }),
+  };
+}
+
+/** How a read handed each node to the model: fitted to its name, or with some fields' words cut short. */
+export interface NodeFit {
+  partial: boolean;
+  cut: string[];
+}
+
+/**
+ * A read canvas as the server keeps it: each node's fields, how the read handed
+ * it to the model, and the links between the nodes read.
+ * @param snapshot - The nodes and links read.
+ * @param space - The canvas they are on.
+ * @param space.id - Its Space id.
+ * @param space.name - Its name.
+ * @param fitOf - How each node went to the model; whole when not given.
+ * @returns The record.
+ */
+export function readCanvasOf(
+  snapshot: PickSnapshot,
+  space: { id: string; name: string },
+  fitOf: (id: string) => NodeFit = () => ({ partial: false, cut: [] }),
+): ReadCanvas {
+  return {
+    spaceId: space.id,
+    spaceName: space.name,
+    nodes: snapshot.nodes.map((entry) => ({ ...nodeFieldsOf(entry), ...fitOf(entry.id) })),
+    edges: snapshot.edges.map((edge) => ({ source: edge.source, target: edge.target })),
+  };
+}
