@@ -576,6 +576,7 @@
         "outputCount": "Results",
         "prompt": "Prompt",
         "text": "Text",
+        "lyrics": "Lyrics",
         "shot": "Shot {n}",
         "line": "Line {n}"
       }

@@ -17,10 +17,11 @@ import fc from "fast-check";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadLocales } from "@breatic/core";
-import { setLocale, toolFailureOf, type ProposalAnswer, type ReadCanvas } from "@breatic/shared";
+import { GENERATION_NODE_MODES, PANEL_EDITOR_PARAM, setLocale, toolFailureOf, type ProposalAnswer, type ReadCanvas } from "@breatic/shared";
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
+import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import type { MaterialFacts } from "../propose-canvas-action.js";
 import { inputSchema } from "../proposal-input.js";
 
@@ -450,6 +451,79 @@ describe("what an existing node held when read, in the answer (design 5.2 before
       }),
       { numRuns: 40 },
     );
+  });
+});
+
+describe("a field empty or in another mode when read (implementation adversary round 1, B)", () => {
+  /** A generation read with no prompt and no count, a styled edit, and a node with words in two modes. */
+  const BLANKS: ReadCanvas = {
+    ...CANVAS,
+    nodes: [
+      ...CANVAS.nodes,
+      { id: "n-blank", type: "image", name: "Blank", locked: false, content: HERO, generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" } }, partial: false, cut: [] },
+      {
+        id: "n-styled",
+        type: "image",
+        name: "Styled",
+        locked: false,
+        content: POSTER,
+        generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { style_images: [STALE] }, prompt: "Keep the roof." },
+        partial: false,
+        cut: [],
+      },
+      {
+        id: "n-modes",
+        type: "image",
+        name: "Modes",
+        locked: false,
+        content: HERO,
+        generation: { ...HERO_GEN, promptsByMode: { t2i: "A hero on a cliff.", i2i: "Keep the red roof." } },
+        partial: false,
+        cut: [],
+      },
+    ],
+  };
+
+  it("records an empty prompt and no count as what they changed from", async () => {
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "image", existing: "n-blank", prompt: NEW_PROMPT, outputCount: 2 }]), [BLANKS]));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", prompt: "", outputCount: null } });
+  });
+
+  it("records what a slot held when fills replace it", async () => {
+    const answer = await placed(propose(onCanvas([at("n-photo"), { role: "generate", type: "image", existing: "n-styled", fills: { style_images: [0] } }]), [BLANKS]));
+    expect(beforeOf(answer, 1)).toEqual({ generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { style_images: [STALE] } } });
+  });
+
+  it("records the words of the mode it switches to, not the mode it leaves", async () => {
+    const answer = await placed(propose(onCanvas([
+      at("n-photo"),
+      { role: "generate", type: "image", existing: "n-modes", mode: "i2i", model: "nano-banana-pro-edit-ultra", prompt: [{ text: "Restyle " }, { ref: 0 }] },
+    ], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] }), [BLANKS]));
+    expect(beforeOf(answer, 1)).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", promptsByMode: { i2i: "Keep the red roof." } } });
+  });
+});
+
+describe("a song node's lyrics written from a text node (implementation adversary round 1, B3)", () => {
+  it("records the lyrics the node's mode held when a lyrics edge goes into it", async () => {
+    const [mode, model] = GENERATION_NODE_MODES.audio.flatMap((one) => {
+      const reachable = modelsForMode("audio", one);
+      const found = reachable.available ? reachable.models.find((m) => PANEL_EDITOR_PARAM in m.params) : undefined;
+      return found === undefined ? [] : [[one, found.name] as const];
+    })[0] ?? [];
+    if (mode === undefined || model === undefined) throw new Error("no song model in the catalog");
+    const SONG: ReadCanvas = {
+      ...CANVAS,
+      nodes: [...CANVAS.nodes, {
+        id: "n-song", type: "audio", name: "Song", locked: false,
+        generation: { mode, model, params: {}, prompt: "A pop song.", lyricsByMode: { [mode]: "Old words." } },
+        partial: false, cut: [],
+      }],
+    };
+    const lyrics = { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] };
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, lyrics], {
+      edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }],
+    }), [SONG]));
+    expect(beforeOf(answer, 0)).toEqual({ generation: { mode, model, lyricsByMode: { [mode]: "Old words." } } });
   });
 });
 

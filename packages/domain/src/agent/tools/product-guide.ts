@@ -1750,7 +1750,10 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.proposal.field.outputCount"))}, or a setting under the name its generation panel gives it), and rewritten ` +
       "words show word by word, the removed words struck through on red and the new ones on green, under " +
       `${quoted(t("chat.proposal.field.prompt"))}, ${quoted(t("chat.proposal.field.text"))}, ${quoted(t("chat.proposal.field.shot", { n: 1 }))} ` +
-      `or ${quoted(t("chat.proposal.field.line", { n: 1 }))} when a node has more than one. Nodes generated again with nothing ` +
+      `or ${quoted(t("chat.proposal.field.line", { n: 1 }))} when a node has more than one; lyrics a text node is wired into a song node's lyrics box with ` +
+      `show the same way under ${quoted(t("chat.proposal.field.lyrics"))}, and a slot filled from another node shows what it held, an arrow and that ` +
+      "node's name. Every node the card generates again is listed: one generated again with nothing shown changed is listed under " +
+      `${quoted(t("chat.proposal.rerun"))}. Nodes generated again with nothing ` +
       `changed are listed under ${quoted(t("chat.proposal.rerun"))}, each with its own ${quoted(t("chat.proposal.locate"))} button, and ` +
       `the nodes and lines it deletes under ${quoted(t("chat.proposal.delete"))}, a line written as the two names with an arrow.`,
     `Its buttons are ${quoted(t("chat.proposal.applyAndRun"))} then ${quoted(t("chat.proposal.apply"))}, the first only when the card ` +

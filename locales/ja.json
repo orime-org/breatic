@@ -576,6 +576,7 @@
         "outputCount": "数",
         "prompt": "プロンプト",
         "text": "テキスト",
+        "lyrics": "歌詞",
         "shot": "ショット {n}",
         "line": "{n} 行目"
       }

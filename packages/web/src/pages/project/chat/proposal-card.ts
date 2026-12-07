@@ -10,7 +10,7 @@
  * display name.
  */
 
-import { TEMPLATE_GUIDE_KEY, currentModelName, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun } from '@breatic/shared';
+import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun } from '@breatic/shared';
 import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
 
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
@@ -303,7 +303,7 @@ export interface ChangedSetting {
 
 /** Words on a node already on the canvas a proposal rewrites, compared word by word. */
 export interface ChangedWords {
-  field: 'prompt' | 'text' | { shot: number } | { line: number };
+  field: 'prompt' | 'text' | 'lyrics' | { shot: number } | { line: number };
   before: string;
   after: string;
 }
@@ -375,9 +375,18 @@ function wordsOf(segments: readonly PromptSegment[], names: readonly string[]): 
  */
 export function editsOf(proposal: CanvasProposal): CanvasEdits {
   const names = proposal.nodes.map((node) => node.name);
+  /**
+   * The lyrics the proposal writes into a node: one @ per text node wired into its lyrics box, a line each.
+   * @param index - The node.
+   * @returns The lines, or undefined when no lyrics edge goes into it.
+   */
+  const lyricsInto = (index: number): string | undefined => {
+    const into = proposal.edges.filter((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM);
+    return into.length === 0 ? undefined : into.map((edge) => `@${names[edge.fromIndex] ?? ''}`).join('\n');
+  };
   const changes: NodeEdit[] = [];
   const reruns: CanvasEdits['reruns'] = [];
-  for (const node of proposal.nodes) {
+  for (const [index, node] of proposal.nodes.entries()) {
     if (node.existing === undefined || node.remove === true) continue;
     const was = node.before?.generation;
     const settings: ChangedSetting[] = [];
@@ -398,10 +407,16 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     if (node.prompt !== undefined) {
       const after = wordsOf(node.prompt, names);
       if (node.role === 'written') words.push({ field: 'text', before: before?.text ?? '', after });
-      else words.push({ field: 'prompt', before: was?.prompt ?? '', after });
+      // Switched to another mode, the words replace that mode's.
+      else words.push({ field: 'prompt', before: (node.mode !== undefined ? was?.promptsByMode?.[node.mode] : undefined) ?? was?.prompt ?? '', after });
     }
     node.shots?.forEach((shot, k) => words.push({ field: { shot: k + 1 }, before: was?.shots?.[k]?.prompt ?? '', after: wordsOf(shot.prompt, names) }));
     node.lines?.forEach((line, k) => words.push({ field: { line: k + 1 }, before: was?.lines?.[k]?.prompt ?? '', after: wordsOf(line.prompt, names) }));
+    const lyrics = lyricsInto(index);
+    if (lyrics !== undefined) {
+      const mode = node.mode ?? was?.mode ?? '';
+      words.push({ field: 'lyrics', before: was?.lyricsByMode?.[mode] ?? '', after: lyrics });
+    }
     if (settings.length > 0 || words.length > 0) changes.push({ nodeId: node.existing, name: node.name, settings, words });
     // A node that runs with nothing shown changed is still generated again, so the card says so.
     else if (runsOnRun(node)) reruns.push({ nodeId: node.existing, name: node.name });

@@ -30,6 +30,7 @@ import { ProposalAction, ProposalActions } from '@web/pages/project/chat/Proposa
 import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
+import { PANEL_EDITOR_PARAM } from '@breatic/shared';
 import { STYLE_SLOT } from '@web/spaces/canvas/generate/style-slot';
 
 const listModels = vi.fn();
@@ -1108,6 +1109,39 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     ]);
     expect(rows).toEqual([['old-style.png', 'Sketch']]);
     expect(screen.getByTestId('proposal-change-row').firstElementChild?.textContent).toBe(t(STYLE_SLOT.labelKey));
+  });
+
+  it('diffs the words against the mode the node switches to', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [{
+        existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
+        prompt: [{ text: 'keep the blue roof' }],
+        before: { generation: { mode: 't2i', model: 'some-model', promptsByMode: { i2i: 'keep the red roof' } } },
+      }] as Node[],
+    } as CanvasProposal);
+
+    const block = screen.getByTestId('proposal-change');
+    expect(textsIn(block, 'proposal-removed')).toEqual(['red']);
+    expect(textsIn(block, 'proposal-added')).toEqual(['blue']);
+  });
+
+  it('shows lyrics a lyrics edge writes into a song node as words against what its mode held', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [
+        { existing: 'n-song', role: 'generate', type: 'audio', name: 'Song', before: { generation: { mode: 'song', model: 'singer', lyricsByMode: { song: 'old words' } } } },
+        { role: 'written', type: 'text', name: 'Verse', prompt: [{ text: 'new words' }] },
+      ] as Node[],
+      edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }],
+    } as CanvasProposal);
+
+    const block = screen.getByTestId('proposal-change');
+    expect(block.textContent).toContain(t('chat.proposal.field.lyrics'));
+    expect(textsIn(block, 'proposal-removed')).toEqual(['old words']);
+    expect(textsIn(block, 'proposal-added')).toEqual(['@Verse']);
   });
 
   it('lists a node to run again on its own, with a locate button', async () => {

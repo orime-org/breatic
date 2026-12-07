@@ -199,7 +199,21 @@ describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
         params: { aspect_ratio: '16:9' },
         prompt: 'a seaside town at night, like @Cover',
         outputCount: 4,
+        promptsByMode: { t2i: 'a seaside town at night, like @Cover', i2i: 'words of another mode' },
       },
+    });
+  });
+
+  it('gives each mode its words and its lyrics, so a switch to another mode is checked against that mode', () => {
+    const song = seed('audio', { name: 'Song' });
+    canvasSpace.setNodeMode(PID, SID, song, 'tts', 'gemini', { gemini: {} });
+    canvasSpace.setNodeModel(PID, SID, song, 'tts', 'gemini', { gemini: {} });
+    fill(canvasSpace.getPromptFragment(PID, SID, song, 'tts'), paragraph('a calm voice'));
+    fill(canvasSpace.getLyricsFragment(PID, SID, song, 'tts'), paragraph('la la la'));
+
+    expect(nodeFieldsOf(entryOf(song)).generation).toMatchObject({
+      promptsByMode: { tts: 'a calm voice' },
+      lyricsByMode: { tts: 'la la la' },
     });
   });
 

@@ -561,7 +561,8 @@ const NodeChanges = React.memo(function NodeChanges({
       ))}
       {edit.words.map((words, i) => (
         <div key={`words-${String(i)}`} className='flex flex-col gap-1'>
-          {edit.words.length > 1 ? <span className='text-muted-foreground'>{wordsLabel(words.field)}</span> : null}
+          {/* A lone prompt or body needs no name; anything else, or several, are named. */}
+          {edit.words.length > 1 || (words.field !== 'prompt' && words.field !== 'text') ? <span className='text-muted-foreground'>{wordsLabel(words.field)}</span> : null}
           <WordDiff changes={wordChanges(words.before, words.after)} testIdPrefix='proposal' />
         </div>
       ))}

@@ -213,6 +213,48 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
   });
 
+  it('names a node whose prompt was empty when read and holds words now', () => {
+    const blank = seed('image', { name: 'Blank' });
+    canvasSpace.setNodeMode(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
+    canvasSpace.setNodeModel(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
+    const proposal = proposalOf([{
+      existing: blank, role: 'generate', type: 'image', name: 'Blank', prompt: [{ text: 'a cat' }], outputCount: 2,
+      before: { generation: { mode: 't2i', model: 'paint', prompt: '', outputCount: null } },
+    } as Node]);
+    expect(editConflicts(proposal, canvasNow())).toEqual([]);
+
+    writePrompt(blank, 'typed by someone');
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: blank, name: 'Blank', reason: 'changed' }]);
+  });
+
+  it('names a node whose count was unset when read and is set now', () => {
+    const blank = seed('image', { name: 'Blank' });
+    canvasSpace.setNodeMode(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
+    canvasSpace.setNodeModel(PID, SID, blank, 't2i', 'paint', { paint: { aspect_ratio: '1:1' } });
+    const proposal = proposalOf([{
+      existing: blank, role: 'generate', type: 'image', name: 'Blank', outputCount: 2,
+      before: { generation: { mode: 't2i', model: 'paint', outputCount: null } },
+    } as Node]);
+    canvasSpace.setNodeOutputCount(PID, SID, blank, 4);
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: blank, name: 'Blank', reason: 'changed' }]);
+  });
+
+  it('checks the words of the mode a proposal switches to', () => {
+    const hero = seedHero();
+    const other = canvasSpace.getPromptFragment(PID, SID, hero, 'i2i');
+    if (!other) throw new Error('no i2i fragment');
+    const proposal = proposalOf([{
+      existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', prompt: [{ text: 'night' }],
+      before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { i2i: '' } } },
+    } as Node]);
+    expect(editConflicts(proposal, canvasNow())).toEqual([]);
+
+    const block = new Y.XmlElement('paragraph');
+    block.insert(0, [new Y.XmlText('keep the red roof')]);
+    other.doc!.transact(() => other.insert(0, [block]));
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
+  });
+
   it('says a node was switched to another model since it was read', () => {
     const hero = seedHero();
     const proposal = proposalOf([promptChange(hero)]);

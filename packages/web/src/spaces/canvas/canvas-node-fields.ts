@@ -76,7 +76,23 @@ function generationOf(entry: PickSnapshot['nodes'][number]): ReadGeneration | un
     params: recordOf(current.params) as ReadGeneration['params'],
     ...(shots !== undefined ? { shots } : dialogue ? { lines: said === undefined ? [] : linesOf(said, speakers) } : said === undefined ? {} : { prompt: said }),
     ...(typeof data.outputCount === 'number' ? { outputCount: data.outputCount } : {}),
+    ...wordsByMode('promptsByMode', data.prompts),
+    ...wordsByMode('lyricsByMode', data.lyrics),
   };
+}
+
+/**
+ * Each mode's words a node holds under a per-mode map, the empty ones left out.
+ * @param key - The field the words go under.
+ * @param value - The map as the snapshot carries it: each mode's words as text.
+ * @returns The field, or nothing when no mode holds words.
+ */
+function wordsByMode<K extends 'promptsByMode' | 'lyricsByMode'>(key: K, value: unknown): Partial<Record<K, Record<string, string>>> {
+  const words = Object.fromEntries(Object.entries(recordOf(value)).flatMap(([mode, text]) => {
+    const said = wordsOf(text);
+    return said === undefined ? [] : [[mode, said]];
+  }));
+  return Object.keys(words).length === 0 ? {} : ({ [key]: words } as Partial<Record<K, Record<string, string>>>);
 }
 
 /**

@@ -498,6 +498,9 @@ export const GENERATION_SETTINGS = ["mode", "model", "params", "prompt", "shots"
 /** The generation settings a proposal on an existing node records as they were read, beside its mode and model and the params it sets. */
 export const RECORDED_GENERATION_FIELDS = ["prompt", "shots", "lines", "outputCount"] as const;
 
+/** What each recorded field reads as when a node holds none of it: recorded so, and compared so, an empty read and an absent value are one. */
+export const EMPTY_RECORDED_FIELDS = { prompt: "", shots: [], lines: [], outputCount: null } as const;
+
 /**
  * Whether a proposed node generates when the user presses Run (inner#2039):
  * a new generation, an existing one whose generation settings change, or one

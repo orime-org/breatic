@@ -576,6 +576,7 @@
         "outputCount": "數量",
         "prompt": "提示詞",
         "text": "文字",
+        "lyrics": "歌詞",
         "shot": "分鏡 {n}",
         "line": "第 {n} 句"
       }

@@ -10,7 +10,7 @@
  * and nothing is written.
  */
 
-import { RECORDED_GENERATION_FIELDS, type CanvasProposal, type ProposalBefore } from '@breatic/shared';
+import { EMPTY_RECORDED_FIELDS, RECORDED_GENERATION_FIELDS, type CanvasProposal, type ProposalBefore } from '@breatic/shared';
 
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { snapshotOfPick, type NodeReaders } from '@web/spaces/canvas/attach-nodes';
@@ -62,7 +62,15 @@ function driftOf(before: ProposalBefore, now: NodeFields): EditConflictReason | 
   if (was === undefined) return null;
   const params = was.params ?? {};
   if (Object.entries(params).some(([key, value]) => !same(value, is?.params[key]))) return 'changed';
-  return RECORDED_GENERATION_FIELDS.some((key) => was[key] !== undefined && !same(was[key], is?.[key])) ? 'changed' : null;
+  if (RECORDED_GENERATION_FIELDS.some((key) => was[key] !== undefined && !same(was[key] ?? EMPTY_RECORDED_FIELDS[key], is?.[key] ?? EMPTY_RECORDED_FIELDS[key]))) return 'changed';
+  /**
+   * Whether words recorded by mode (a mode the proposal writes into, lyrics it replaces) changed since.
+   * @param key - The per-mode field.
+   * @returns True when one did.
+   */
+  const byMode = (key: 'promptsByMode' | 'lyricsByMode'): boolean =>
+    Object.entries(was[key] ?? {}).some(([mode, words]) => words !== (is?.[key]?.[mode] ?? ''));
+  return byMode('promptsByMode') || byMode('lyricsByMode') ? 'changed' : null;
 }
 
 /**

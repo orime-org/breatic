@@ -576,6 +576,7 @@
         "outputCount": "数量",
         "prompt": "提示词",
         "text": "文字",
+        "lyrics": "歌词",
         "shot": "分镜 {n}",
         "line": "第 {n} 句"
       }

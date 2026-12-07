@@ -18,7 +18,9 @@
  * shows and the press lands.
  */
 import {
+  EMPTY_RECORDED_FIELDS,
   GENERATION_SETTINGS,
+  PANEL_EDITOR_PARAM,
   RECORDED_GENERATION_FIELDS,
   markedSegments,
   runsOnRun,
@@ -213,10 +215,11 @@ function judgedFields(node: SentNode, read: ReadCanvasNode, fed: boolean): Recor
  * generation for a node run again; every field for a node removed.
  * @param node - The node as sent.
  * @param read - The node as read.
+ * @param lyricsInto - Whether a lyrics edge of the proposal goes into it, which replaces its mode's lyrics.
  * @returns The values read, or undefined for a node only referenced.
  * @throws {never} Never.
  */
-function beforeOf(node: SentNode, read: ReadCanvasNode): ProposalBefore | undefined {
+function beforeOf(node: SentNode, read: ReadCanvasNode, lyricsInto: boolean): ProposalBefore | undefined {
   if (node.remove === true) {
     return {
       name: read.name,
@@ -232,11 +235,27 @@ function beforeOf(node: SentNode, read: ReadCanvasNode): ProposalBefore | undefi
     before.generation = read.generation;
   } else if (read.generation !== undefined && changesSettings(node)) {
     const generation = read.generation;
+    // A field read empty is recorded empty, so a press still sees someone fill it since.
+    const params = [...Object.keys(node.params ?? {}), ...Object.keys(node.fills ?? {})];
+    // Words go into the mode the node ends on: switched to another, they replace that mode's words.
+    const otherMode = node.mode !== undefined && node.mode !== generation.mode ? node.mode : undefined;
+    const replacesWords = node.prompt !== undefined || node.lines !== undefined;
+    const recorded = RECORDED_GENERATION_FIELDS.filter((key) => node[key] !== undefined && !(otherMode !== undefined && (key === "prompt" || key === "lines")));
     before.generation = {
       mode: generation.mode,
       model: generation.model,
-      ...(node.params === undefined ? {} : { params: Object.fromEntries(Object.keys(node.params).map((key) => [key, generation.params[key] ?? null])) }),
-      ...Object.fromEntries(RECORDED_GENERATION_FIELDS.flatMap((key) => (node[key] === undefined || generation[key] === undefined ? [] : [[key, generation[key]]]))),
+      ...(params.length === 0 ? {} : { params: Object.fromEntries(params.map((key) => [key, generation.params[key] ?? null])) }),
+      ...Object.fromEntries(recorded.map((key) => [key, generation[key] ?? EMPTY_RECORDED_FIELDS[key]])),
+      ...(otherMode !== undefined && replacesWords ? { promptsByMode: { [otherMode]: generation.promptsByMode?.[otherMode] ?? "" } } : {}),
+    };
+  }
+  if (read.generation !== undefined && node.rerun !== true && lyricsInto) {
+    const mode = node.mode ?? read.generation.mode;
+    before.generation = {
+      mode: read.generation.mode,
+      model: read.generation.model,
+      ...before.generation,
+      lyricsByMode: { [mode]: read.generation.lyricsByMode?.[mode] ?? "" },
     };
   }
   return Object.keys(before).length === 0 ? undefined : before;
@@ -272,10 +291,11 @@ function namedNode(node: SentNode, read: ReadCanvasNode): ProposalNode {
  * @param node - The node as sent.
  * @param read - The node as read.
  * @param resolved - The node as resolved and judged.
+ * @param lyricsInto - Whether a lyrics edge of the proposal goes into it.
  * @returns The node.
  * @throws {never} Never.
  */
-function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode): ProposalNode {
+function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode, lyricsInto: boolean): ProposalNode {
   const named = namedNode(node, read);
   const runs = runsOnRun(named);
   const words = {
@@ -283,7 +303,7 @@ function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode
     ...(node.shots === undefined ? {} : { shots: resolved.shots }),
     ...(node.lines === undefined ? {} : { lines: resolved.lines }),
   };
-  const before = beforeOf(node, read);
+  const before = beforeOf(node, read, lyricsInto);
   return {
     ...named,
     ...words,
@@ -419,7 +439,8 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       answerNode: (index, resolved) => {
         const read = readAt.get(index);
         const node = sent.nodes[index];
-        return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved);
+        const lyricsInto = sent.edges.some((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM);
+        return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved, lyricsInto);
       },
       canvas: { spaceId: canvas.spaceId, spaceName: canvas.spaceName },
     },

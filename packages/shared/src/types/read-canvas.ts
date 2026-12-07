@@ -20,7 +20,12 @@ export const readGenerationSchema = z.object({
   prompt: z.string().optional(),
   shots: z.array(z.object({ prompt: z.string(), duration: z.number() })).optional(),
   lines: z.array(z.object({ speaker: z.number(), prompt: z.string() })).optional(),
-  outputCount: z.number().optional(),
+  /** How many results it asks for; null records that the node sets no count. */
+  outputCount: z.number().nullable().optional(),
+  /** Each mode's prompt words, for a proposal that switches the node to another mode. */
+  promptsByMode: z.record(z.string(), z.string()).optional(),
+  /** Each mode's lyrics, for a song model's second editor. */
+  lyricsByMode: z.record(z.string(), z.string()).optional(),
 });
 
 /** What a read generating node runs, as {@link readGenerationSchema} describes it. */

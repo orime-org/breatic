@@ -717,11 +717,14 @@ export function useNodeCreation(
                 if (body && node.prompt) writePlainTextIntoBody(body, promptPlainText(node.prompt));
                 return;
               }
-              if (!node.mode) return;
+              // A node already there that runs nothing keeps its mode; lyrics wired into it go into that mode's box.
+              const liveMode = (live.nodes.find((one) => one.id === id)?.data as ContentNodeView | undefined)?.mode;
+              const mode = node.mode ?? (fresh[i] ? undefined : liveMode);
+              if (!mode) return;
               // Words sent into a song model's lyrics box are @'d there, the way
               // the user would @ them, and nowhere else.
               const lyrics = proposal.edges.filter((edge) => edge.toIndex === i && edge.into === PANEL_EDITOR_PARAM);
-              const lyricsBox = lyrics.length > 0 ? getLyricsFragment(projectId, spaceId, id, node.mode) : null;
+              const lyricsBox = lyrics.length > 0 ? getLyricsFragment(projectId, spaceId, id, mode) : null;
               // One line each, the way a user @'ing them by hand would: two
               // mentions on one line send their words run together.
               const lyricsLines = lyrics.flatMap((edge, k) =>
@@ -736,7 +739,7 @@ export function useNodeCreation(
               if (node.takesPrompt === false) return;
               // The main prompt goes into the proposal's own mode (#2218), then
               // each shot.
-              const fragment = getPromptFragment(projectId, spaceId, id, node.mode);
+              const fragment = getPromptFragment(projectId, spaceId, id, mode);
               if (fragment && node.prompt) writeProposalPrompt(fragment, node.prompt, mentionOf);
               if (fragment && node.lines) writeDialogueLines(fragment, node.lines, mentionOf);
               if (node.shots) {

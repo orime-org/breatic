@@ -576,6 +576,7 @@
         "outputCount": "개수",
         "prompt": "프롬프트",
         "text": "텍스트",
+        "lyrics": "가사",
         "shot": "샷 {n}",
         "line": "{n}번째 줄"
       }
