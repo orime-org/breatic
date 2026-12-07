@@ -26,7 +26,6 @@ import {
   runsOnRun,
   type ProposalBefore,
   type ProposalNode,
-  type PromptSegment,
   type ReadCanvas,
   type ReadCanvasNode,
 } from "@breatic/shared";
@@ -148,18 +147,8 @@ function ownParamsRead(read: ReadCanvasNode): Record<string, unknown> {
 }
 
 /**
- * Words read as the segments a proposal writes: each mark a box shows as
- * words read back to the mark it stands for.
- * @param text - The words read.
- * @returns The segments.
- * @throws {never} Never.
- */
-function segmentsOf(text: string): PromptSegment[] {
-  return markedSegments(text);
-}
-
-/**
- * An existing node as the checks judge it.
+ * An existing node as the checks judge it: what it ends with, words read written back as the segments a proposal
+ * writes, each mark a box shows as words read back to the mark it stands for (`markedSegments`).
  * @param node - The node as sent.
  * @param read - The node as read.
  * @param fed - Whether the proposal wires an edge into it.
@@ -167,18 +156,6 @@ function segmentsOf(text: string): PromptSegment[] {
  * @throws {never} Never.
  */
 function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNode {
-  return judgedFields(node, read, fed) as SentNode;
-}
-
-/**
- * The fields of {@link judgedNode}, words read written as proposal segments.
- * @param node - The node as sent.
- * @param read - The node as read.
- * @param fed - Whether the proposal wires an edge into it.
- * @returns The fields.
- * @throws {never} Never.
- */
-function judgedFields(node: SentNode, read: ReadCanvasNode, fed: boolean): Record<string, unknown> {
   const name = node.name ?? read.name;
   const generation = read.generation;
   const base = { type: node.type, name, existing: read.id };
@@ -194,9 +171,9 @@ function judgedFields(node: SentNode, read: ReadCanvasNode, fed: boolean): Recor
   // The words go out one way: words sent replace the words read, whichever of prompt, shots or lines they are.
   const sendsWords = node.prompt !== undefined || node.shots !== undefined || node.lines !== undefined;
   const keepsRead = node.mode === undefined && !sendsWords;
-  const prompt = node.prompt ?? (keepsRead && generation.prompt !== undefined ? segmentsOf(generation.prompt) : undefined);
-  const shots = node.shots ?? (keepsRead ? generation.shots?.map((shot) => ({ prompt: segmentsOf(shot.prompt), duration: shot.duration })) : undefined);
-  const lines = node.lines ?? (keepsRead ? generation.lines?.map((line) => ({ speaker: line.speaker, prompt: segmentsOf(line.prompt) })) : undefined);
+  const prompt = node.prompt ?? (keepsRead && generation.prompt !== undefined ? markedSegments(generation.prompt) : undefined);
+  const shots = node.shots ?? (keepsRead ? generation.shots?.map((shot) => ({ prompt: markedSegments(shot.prompt), duration: shot.duration })) : undefined);
+  const lines = node.lines ?? (keepsRead ? generation.lines?.map((line) => ({ speaker: line.speaker, prompt: markedSegments(line.prompt) })) : undefined);
   const outputCount = node.outputCount ?? generation.outputCount;
   return {
     ...base,
@@ -209,7 +186,7 @@ function judgedFields(node: SentNode, read: ReadCanvasNode, fed: boolean): Recor
     ...(lines === undefined ? {} : { lines }),
     ...(outputCount === undefined ? {} : { outputCount }),
     ...(node.fills === undefined ? {} : { fills: node.fills }),
-  };
+  } as SentNode;
 }
 
 /**

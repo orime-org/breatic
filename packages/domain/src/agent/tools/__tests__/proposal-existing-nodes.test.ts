@@ -335,7 +335,8 @@ describe("a node that runs on Run, taken into a slot (design 5.3 row 6)", () => 
   });
 
   it("is a new generation refused in fills as before", async () => {
-    const reason = await refusal(propose(onCanvas([CAT, edit({ fills: { style_images: [0] } })])));
+    // New nodes only, so no canvas is named.
+    const reason = await refusal(propose(onCanvas([CAT, edit({ fills: { style_images: [0] } })], { space_id: undefined })));
     expect(reason).toContain("fills");
   });
 

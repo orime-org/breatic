@@ -846,14 +846,13 @@ export function makeProposeCanvasAction(
     // Nodes already on the canvas are checked against the canvas as read; a throw is the model's failed call, which tells it what to read (inner#2039).
     const plan = planExisting(proposal, context.readCanvases ?? []);
     if (plan !== undefined && "reason" in plan) return { placed: false, reason: plan.reason };
+    if (plan === undefined && proposal.space_id !== undefined) {
+      return { placed: false, reason: "space_id names the canvas the nodes with existing are on, and no node of this proposal has existing; a proposal of new nodes goes where the user picks." };
+    }
     const urls = proposal.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material]));
     // A proposal with no material asks the ledger nothing.
     const materials = urls.length === 0 ? NO_MATERIAL : await materialFacts(context.studioId, urls);
-    const answer = await checkedAnswerFor(plan?.judged ?? proposal, materials, templates, (purpose) => resolveKeys({ studioId: context.studioId }, purpose), plan?.view);
-    if (answer.placed && plan === undefined && proposal.space_id !== undefined) {
-      return { placed: false, reason: "space_id names the canvas the nodes with existing are on, and no node of this proposal has existing; a proposal of new nodes goes where the user picks." };
-    }
-    return answer;
+    return checkedAnswerFor(plan?.judged ?? proposal, materials, templates, (purpose) => resolveKeys({ studioId: context.studioId }, purpose), plan?.view);
   },
 });
 }
