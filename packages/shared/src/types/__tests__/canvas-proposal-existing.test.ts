@@ -141,12 +141,12 @@ describe("runsOnRun (inner#2039 design 5.2)", () => {
         fc.boolean(),
         fc.option(fc.string({ minLength: 1 }), { nil: undefined }),
         (changed, rerun, rename) => {
-          const node = {
+          const node: ProposalNode = {
             ...REFERENCED,
             ...(rename === undefined ? {} : { name: rename }),
             ...Object.fromEntries(changed.map((key) => [key, SETTINGS[key]])),
-            ...(rerun ? { rerun: true } : {}),
-          } as ProposalNode;
+            ...(rerun ? { rerun: true as const } : {}),
+          };
           expect(runsOnRun(node)).toBe(changed.length > 0 || rerun);
         },
       ),
