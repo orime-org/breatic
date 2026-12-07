@@ -64,22 +64,15 @@ export function gatewayPrices(config: ProviderConfig, upstream: string, keys: Ke
     }
   };
 
-  /**
-   * Read the list, or join the read under way.
-   * @returns Once the read ends.
-   */
-  const refresh = (): Promise<void> => {
-    reading ??= read().finally(() => {
-      reading = undefined;
-    });
-    return reading;
-  };
-
   return {
     ruleOf(model) {
-      if (Date.now() >= dueAt) void refresh();
+      // One read at a time: a read under way is not joined by another.
+      if (Date.now() >= dueAt && reading === undefined) {
+        reading = read().finally(() => {
+          reading = undefined;
+        });
+      }
       return rules.get(model);
     },
-    refresh,
   };
 }

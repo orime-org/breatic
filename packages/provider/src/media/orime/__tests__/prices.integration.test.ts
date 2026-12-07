@@ -98,121 +98,125 @@ const pricingReads = (): { authorization: string | undefined; ifNoneMatch: strin
   gw.seen.filter((s) => s.method === "GET" && s.path === "/v1/pricing").map((s) => ({ authorization: s.authorization, ifNoneMatch: s.headers["if-none-match"] }));
 
 /**
- * Wait until the gateway was asked for its prices a number of times.
+ * Have the gateway answer its price reads in turn, and leave every read after them unanswered.
+ * @param replies - The answer to each read, in order.
+ */
+function answersInTurn(...replies: Reply[]): void {
+  gw.answer(({ method, path }) => (method === "GET" && path === "/v1/pricing" ? replies[pricingReads().length - 1] ?? "hang" : undefined));
+}
+
+/**
+ * Use the provider as runs do until the gateway has been asked for its prices a number of times. A read starts only
+ * once the one before it has ended and its rules are due, so every read before the last has been taken in.
+ * @param p - The provider.
  * @param count - How many reads.
  */
-async function readsReach(count: number): Promise<void> {
-  for (let i = 0; i < 100 && pricingReads().length < count; i++) await new Promise((done) => setTimeout(done, 10));
+async function readsStarted(p: Provider, count: number): Promise<void> {
+  for (let i = 0; i < 200 && pricingReads().length < count; i++) {
+    p.pricingRules("image");
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  expect(pricingReads()).toHaveLength(count);
 }
 
 describe("the gateway's own prices (inner#2339)", () => {
-  it("prices a run at the rule the gateway publishes, read with the gateway's key", async () => {
-    gw.answer(() => published("v1", { image: flat(40_000) }));
+  it("prices a run at the rule the gateway publishes, read with the gateway's key as the rules are first used", async () => {
+    answersInTurn(published("v1", { image: flat(40_000) }));
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     expect(await p.estimate("image", run(), DEFAULT)).toEqual({ usd: 0.04, bound: "exact", upstream: "orime" });
-    expect(pricingReads()).toEqual([{ authorization: "Bearer og-key", ifNoneMatch: undefined }]);
+    expect(pricingReads()[0]).toEqual({ authorization: "Bearer og-key", ifNoneMatch: undefined });
   });
 
   it("prices a run pinned to a reseller at the gateway's price", async () => {
-    gw.answer(() => published("v1", { image: flat(40_000) }));
+    answersInTurn(published("v1", { image: flat(40_000) }));
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     expect(await p.estimate("image", run(), { mode: "upstream", upstream: "wavespeed" })).toEqual({ usd: 0.04, bound: "exact", upstream: "orime" });
   });
 
   it("adds each step at its step model's price", async () => {
-    gw.answer(() => published("v1", { song: flat(200_000), "mureka-upload-reference": flat(10_000) }));
+    answersInTurn(published("v1", { song: flat(200_000), "mureka-upload-reference": flat(10_000) }));
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     const estimate = await p.estimate("song", run({ song: "https://x.example/ref.mp3" }), DEFAULT);
     expect(estimate).toMatchObject({ bound: "exact", upstream: "orime" });
     expect(estimate?.usd).toBeCloseTo(0.21, 12);
   });
 
   it("adds nothing for a step whose model the gateway has not priced", async () => {
-    gw.answer(() => published("v1", { song: flat(200_000) }));
+    answersInTurn(published("v1", { song: flat(200_000) }));
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     expect(await p.estimate("song", run({ song: "https://x.example/ref.mp3" }), DEFAULT)).toMatchObject({ usd: 0.2, upstream: "orime" });
   });
 
   it("prices a voice clone at its own rule and the speech after it at the speech model's", async () => {
-    gw.answer(() => published("v1", { clone: flat(1_000_000), "minimax-speech-2.8-hd": flat(50_000) }));
+    answersInTurn(published("v1", { clone: flat(1_000_000), "minimax-speech-2.8-hd": flat(50_000) }));
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     const estimate = await p.estimate("clone", run({ audio: "https://x.example/voice.mp3" }), DEFAULT);
     expect(estimate?.usd).toBeCloseTo(1.05, 12);
     expect(p.pricingRules("clone").upstreams.at(-1)).toMatchObject({ upstream: "orime", reused_by: "audio" });
   });
 
   it("keeps no rule from a list it cannot read", async () => {
-    gw.answer(() => ({ status: 200, body: { items: [] } }));
+    answersInTurn({ status: 200, body: { items: [] } });
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     expect(await p.estimate("image", run(), DEFAULT)).toBeNull();
   });
 
   it("asks again without a version when the gateway named none", async () => {
-    gw.answer(() => ({ status: 200, body: { version: "v1", data: [{ model: "image", pricing: flat(40_000) }] } }));
+    answersInTurn({ status: 200, body: { version: "v1", data: [{ model: "image", pricing: flat(40_000) }] } });
     const p = provider();
-    await p.refreshPrices();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     expect(pricingReads().map((r) => r.ifNoneMatch)).toEqual([undefined, undefined]);
   });
 
   it("estimates nothing for a model the gateway has no price for, or whose rule it cannot read", async () => {
-    gw.answer(() => published("v1", { image: flat(40_000), unpriced: null, broken: { kind: "flat", price: 1 } }));
+    answersInTurn(published("v1", { image: flat(40_000), unpriced: null, broken: { kind: "flat", price: 1 } }));
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     expect(await p.estimate("unpriced", run(), DEFAULT)).toBeNull();
     expect(await p.estimate("broken", run(), DEFAULT)).toBeNull();
     expect(await p.estimate("image", run(), DEFAULT)).toMatchObject({ usd: 0.04 });
   });
 
   it("asks again with the version it holds, and keeps its rules while the gateway answers they have not changed", async () => {
-    gw.answer(() => (gw.seen.length <= 1 ? published("v1", { image: flat(40_000) }) : { status: 304, raw: "", contentType: "application/json", headers: { etag: '"v1"' } }));
+    answersInTurn(published("v1", { image: flat(40_000) }), { status: 304, raw: "", contentType: "application/json", headers: { etag: '"v1"' } });
     const p = provider();
-    await p.refreshPrices();
-    await p.refreshPrices();
-    expect(pricingReads().map((r) => r.ifNoneMatch)).toEqual([undefined, '"v1"']);
+    await readsStarted(p, 3);
+    expect(pricingReads().map((r) => r.ifNoneMatch).slice(0, 2)).toEqual([undefined, '"v1"']);
     expect(await p.estimate("image", run(), DEFAULT)).toMatchObject({ usd: 0.04 });
   });
 
   it("keeps the last rules it read when a later read fails", async () => {
-    gw.answer(() => (gw.seen.length <= 1 ? published("v1", { image: flat(40_000) }) : { status: 500, body: { error: { code: 500, message: "boom" } } }));
+    answersInTurn(published("v1", { image: flat(40_000) }), { status: 401, body: { error: { code: 401, message: "no key" } } });
     const p = provider();
-    await p.refreshPrices();
-    await p.refreshPrices();
-    expect(pricingReads().length).toBeGreaterThan(1);
+    await readsStarted(p, 3);
     expect(await p.estimate("image", run(), DEFAULT)).toMatchObject({ usd: 0.04 });
   });
 
   it("reads the rules again once they are due, as they are used, and prices by the new ones", async () => {
-    gw.answer(() => published("v1", { image: flat(40_000) }));
+    answersInTurn(published("v1", { image: flat(40_000) }), published("v2", { image: flat(60_000) }));
     const p = provider();
-    await p.refreshPrices();
-    gw.answer(() => published("v2", { image: flat(60_000) }));
-    await new Promise((done) => setTimeout(done, REFRESH_MS + 10));
-    p.pricingRules("image");
-    await readsReach(2);
-    await p.refreshPrices();
+    await readsStarted(p, 3);
     expect(await p.estimate("image", run(), DEFAULT)).toMatchObject({ usd: 0.06 });
   });
 
   it("reads no price from the gateway on a deployment without its key", async () => {
-    gw.answer(() => published("v1", { image: flat(40_000) }));
+    answersInTurn(published("v1", { image: flat(40_000) }));
     const p = provider({ WS_KEY: "ws-key" });
-    await p.refreshPrices();
     p.pricingRules("image");
-    expect(gw.seen).toEqual([]);
     expect(await p.estimate("image", run(), DEFAULT)).toMatchObject({ usd: 0.1, upstream: "wavespeed" });
+    expect(gw.seen).toEqual([]);
   });
 
   it("prices a user's own key at its reseller's price, whatever the gateway publishes", async () => {
-    gw.answer(() => published("v1", { image: flat(40_000) }));
+    answersInTurn(published("v1", { image: flat(40_000) }));
     const p = provider();
-    await p.refreshPrices();
+    await readsStarted(p, 2);
     expect(await p.estimate("image", run(), DEFAULT, accountKeys({ wavespeed: "user" }))).toMatchObject({ usd: 0.1, upstream: "wavespeed" });
   });
 });

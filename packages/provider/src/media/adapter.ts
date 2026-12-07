@@ -152,8 +152,6 @@ export interface MediaAdapter {
 export interface PublishedPrices {
   /** A model's rule, by our model id or a step model's; reading one starts a read of the list when it is due. */
   ruleOf(model: string): PricingRule | undefined;
-  /** Read the list now, or wait for the read under way; never throws. */
-  refresh(): Promise<void>;
 }
 
 /** The largest JSON answer read from a media upstream. */

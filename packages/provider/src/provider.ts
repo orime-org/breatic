@@ -69,8 +69,6 @@ export interface Provider {
    * one (inner#2339), beside each reseller's, which an account's own keys are priced by.
    */
   pricingRules(model: string): PricingRules;
-  /** Read the exclusive gateway's prices now, when the deployment holds its key; never throws (inner#2339). */
-  refreshPrices(): Promise<void>;
   /** The model vendor's input limits that state their count and hold now, in the order its rejects list them. */
   inputLimits(model: string): InputLimit[];
   /** The estimate of the upstream the route would choose on the key set; null when it reaches none. */
@@ -169,7 +167,6 @@ export function createProvider(options: ProviderOptions): Provider {
     availability,
     assertBindsCatalog: (catalog) => assertBindsCatalog(config, catalog),
     pricingRules,
-    refreshPrices: () => prices?.refresh() ?? Promise.resolve(),
     inputLimits: (model) => (config.rejects[model] ?? []).flatMap((reject) => (reject.limit === undefined || !inForce(reject) ? [] : [reject.limit])),
     estimate: (model, input, route, keys) => estimateCost(pricingRules(model), availability(model, keys), input, route),
     refusal: (model, input, route, keys) => inputRefusal(pricingRules(model), availability(model, keys), input, route),
