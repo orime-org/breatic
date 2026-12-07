@@ -27,6 +27,7 @@
  */
 
 import { caretAt } from '@web/spaces/document/document-body-edge-selection';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import { X } from 'lucide-react';
 import * as React from 'react';
 
@@ -196,6 +197,7 @@ export function DocumentCommentDraftCard({
     };
   }, [empty, close]);
 
+  const notify = useAnnotationNotices();
   /** Posts what the user wrote, and closes the card once it has landed. */
   const post = React.useCallback((): void => {
     // Words that are only spaces are not worth writing; the card stays open.
@@ -208,9 +210,10 @@ export function DocumentCommentDraftCard({
       // Nothing else moves: the words are theirs until they send them or
       // throw them away.
       if (thread == null) return;
+      notify({ action: 'post', body: words }, { surface: 'document', threadId: thread.id }, words);
       close();
     });
-  }, [words, editor, close, said]);
+  }, [words, editor, close, said, notify]);
 
   if (draft.kind === 'dropped') {
     return (

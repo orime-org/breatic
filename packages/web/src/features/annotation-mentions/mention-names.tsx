@@ -6,19 +6,43 @@
  * no longer on the Project's roster.
  */
 import * as React from 'react';
+import { bodyFromMentionText } from '@breatic/shared';
 
-/** Current names by user id, for the Project on screen. */
-const MentionNamesContext = React.createContext<ReadonlyMap<string, string>>(new Map());
+/** A member who can be mentioned. */
+export interface MentionMember {
+  id: string;
+  name: string;
+  avatarUrl: string | null | undefined;
+}
+
+interface Roster {
+  members: readonly MentionMember[];
+  names: ReadonlyMap<string, string>;
+}
+
+const EMPTY: Roster = { members: [], names: new Map() };
+
+/** The Project's roster, for the Project on screen. */
+const MentionRosterContext = React.createContext<Roster>(EMPTY);
 
 /**
- * Gives every mention below it the Project's current names.
+ * Gives every write box and mention below it the Project's members.
  * @param root0 - The props.
- * @param root0.names - Current names by user id.
+ * @param root0.members - The Project's members.
  * @param root0.children - What it wraps.
  * @returns The provider.
  */
-export function MentionNamesProvider({ names, children }: { names: ReadonlyMap<string, string>; children: React.ReactNode }): React.JSX.Element {
-  return <MentionNamesContext.Provider value={names}>{children}</MentionNamesContext.Provider>;
+export function MentionRosterProvider({ members, children }: { members: readonly MentionMember[]; children: React.ReactNode }): React.JSX.Element {
+  const roster = React.useMemo(() => ({ members, names: new Map(members.map((m) => [m.id, m.name])) }), [members]);
+  return <MentionRosterContext.Provider value={roster}>{children}</MentionRosterContext.Provider>;
+}
+
+/**
+ * The members a write box lists.
+ * @returns The members.
+ */
+export function useMentionMembers(): readonly MentionMember[] {
+  return React.useContext(MentionRosterContext).members;
 }
 
 /**
@@ -28,7 +52,7 @@ export function MentionNamesProvider({ names, children }: { names: ReadonlyMap<s
  * @returns Their current name, or the written one.
  */
 export function useMentionName(userId: string, written: string): string {
-  const current = React.useContext(MentionNamesContext).get(userId);
+  const current = React.useContext(MentionRosterContext).names.get(userId);
   return current !== undefined && current !== '' ? current : written;
 }
 
@@ -50,3 +74,29 @@ export const MentionChip = React.memo(function MentionChip({ userId, name }: { u
     </span>
   );
 });
+
+/**
+ * A write box's text as it reads: plain words, and each mention as its chip.
+ * @param root0 - The props.
+ * @param root0.text - The text, mentions written as markdown.
+ * @returns The words.
+ */
+export const MentionText = React.memo(function MentionText({ text }: { text: string }): React.JSX.Element {
+  const [paragraph] = bodyFromMentionText(text) as Array<{ content: Array<{ type: string; text?: string; props?: { userId: string; name: string } }> }>;
+  return (
+    <>
+      {(paragraph?.content ?? []).map((run, i) =>
+        run.type === 'mention' && run.props ? <MentionChip key={i} userId={run.props.userId} name={run.props.name} /> : <React.Fragment key={i}>{run.text}</React.Fragment>,
+      )}
+    </>
+  );
+});
+
+/**
+ * Whether focus leaving a write box went to a row of its `@` list, which a mouse pick does on its way back into the box.
+ * @param next - Where focus went (`relatedTarget`).
+ * @returns Whether it went to the list.
+ */
+export function focusWentToMentionList(next: EventTarget | null): boolean {
+  return next instanceof Element && next.closest('[data-testid^="reference-mention-option-"]') !== null;
+}

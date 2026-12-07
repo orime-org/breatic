@@ -36,6 +36,8 @@ import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
 import { toast } from '@web/lib/toast';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
+import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
 import { claimRegion } from '@web/features/active-region/use-track-active-region';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
@@ -1863,14 +1865,16 @@ function CanvasSpaceInner({
 
   // Enter on the new-note box: this is the moment the node exists. Everything
   // before it lived in one browser.
+  const notifyAnnotation = useAnnotationNotices();
   const createAnnotationAt = React.useCallback(
-    (at: { x: number; y: number }, content: string): boolean =>
-      addNode(
-        projectId,
-        spaceId,
-        createAnnotationNode(at, viewerId ?? '', content),
-      ).ok,
-    [projectId, spaceId, viewerId],
+    (at: { x: number; y: number }, content: string): boolean => {
+      const node = createAnnotationNode(at, viewerId ?? '', content);
+      const ok = addNode(projectId, spaceId, node).ok;
+      // The people it mentions hear of it (inner#2342).
+      if (ok) notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId: node.id }, content);
+      return ok;
+    },
+    [projectId, spaceId, viewerId, notifyAnnotation],
   );
 
   // `<ReactFlow>`'s own element, so the board can be found under it. Its
@@ -2254,6 +2258,7 @@ function CanvasSpaceInner({
   // The media node whose annotations are open (inner#2222); the dialog goes
   // away with the node.
   const annotatingId = useCanvasSession((s) => s.mediaAnnotationNodeId);
+  const annotatingThreadId = useCanvasSession((s) => s.mediaAnnotationThreadId);
   const setAnnotatingId = useCanvasSession((s) => s.setMediaAnnotationNode);
   const annotatingNode = annotatingId === null ? undefined : nodes.find((n) => n.id === annotatingId && isMediaAnnotationNodeType(n.type));
   const closeAnnotations = React.useCallback((): void => setAnnotatingId(null), [setAnnotatingId]);
@@ -2879,6 +2884,20 @@ function CanvasSpaceInner({
     setSelectAfterCreate([id]);
   }, [getInternalNode, nodes, setCenter, rfStoreApi, clearOpeningFit]);
   useCanvasRevealReceiver(spaceId, synced, hasNode, revealNode);
+
+  // A bell notice asked for an annotation on this board (inner#2342): centre on its note and open it.
+  const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
+  const setMediaAnnotationNode = useCanvasSession((s) => s.setMediaAnnotationNode);
+  useTakeAnnotationOpen(synced ? spaceId : null, (target) => {
+    if (target.surface === 'document') return;
+    if (!hasNode(target.nodeId)) {
+      toast.warning(t('annotation.mention.threadGone'));
+      return;
+    }
+    revealNode(target.nodeId);
+    if (target.surface === 'canvas-sticky') openAnnotationPanel(target.nodeId);
+    else setMediaAnnotationNode(target.nodeId, target.threadId);
+  });
 
   // One dispatch for Cmd+V and the menu's Paste (design 5.9): our nodes paste
   // as nodes, media copied in the document body as media nodes (inner#1537),
@@ -5474,6 +5493,7 @@ function CanvasSpaceInner({
               myRole={myRole}
               viewerId={viewerId}
               readOnly={readOnly}
+              initialThreadId={annotatingThreadId}
               onClose={closeAnnotations}
             />
           ) : null}

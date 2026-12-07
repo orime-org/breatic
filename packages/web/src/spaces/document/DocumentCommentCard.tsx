@@ -42,6 +42,7 @@ import { Pencil, X } from 'lucide-react';
 import * as React from 'react';
 
 import type { ProjectRole } from '@breatic/shared';
+import { MentionText } from '@web/features/annotation-mentions/mention-names';
 
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
@@ -298,7 +299,7 @@ function Entry({
             shortened ? FOLDED_LINE_CLAMP : ''
           }`}
           >
-            {entry.body}
+            <MentionText text={entry.body} />
           </div>
         ) : (
           <DocumentCommentWriteBox

@@ -8,6 +8,7 @@
  * page reads it, waits for its Space list, and either says the Space is gone or opens the Space and leaves the target
  * here; the Space takes it once, when it is on screen, and opens the annotation.
  */
+import * as React from 'react';
 import { create } from 'zustand';
 import { annotationTargetSchema, type AnnotationTarget } from '@breatic/shared';
 import { z } from 'zod';
@@ -64,3 +65,20 @@ export const useAnnotationOpenStore = create<AnnotationOpenState>((set, get) => 
     return pending.target;
   },
 }));
+
+/**
+ * Hands this Space the annotation a notice asked it to open, once, while it is mounted and on screen.
+ * @param spaceId - This Space; nothing is taken without one.
+ * @param onTake - Opens the annotation.
+ * @throws {never} Never.
+ */
+export function useTakeAnnotationOpen(spaceId: string | null | undefined, onTake: (target: AnnotationTarget) => void): void {
+  const pending = useAnnotationOpenStore((s) => s.pending);
+  const onTakeRef = React.useRef(onTake);
+  onTakeRef.current = onTake;
+  React.useEffect(() => {
+    if (!spaceId || pending?.spaceId !== spaceId) return;
+    const target = useAnnotationOpenStore.getState().take(spaceId);
+    if (target !== null) onTakeRef.current(target);
+  }, [spaceId, pending]);
+}

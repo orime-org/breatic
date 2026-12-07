@@ -18,6 +18,7 @@ import { CanvasActivityPublisher } from '@web/spaces/canvas/use-publish-activity
 import { SceneUploadProgressPublisher } from '@web/spaces/three-d/scene-upload-progress';
 import { DocumentInterceptGuard } from '@web/spaces/document/DocumentInterceptGuard';
 import { SpaceTasksWatcher } from '@web/pages/project/SpaceTasksWatcher';
+import { AnnotationPlaceProvider } from '@web/features/annotation-mentions/use-annotation-notices';
 
 interface OpenSpaceProps {
   projectId: string;
@@ -94,15 +95,18 @@ export const OpenSpace = React.memo(function OpenSpace({
   readOnly,
   myRole,
 }: OpenSpaceProps): React.JSX.Element | null {
+  const place = React.useMemo(() => ({ projectId, spaceId, spaceType: type }), [projectId, spaceId, type]);
   const body = visited ? (
     <React.Activity mode={active ? 'visible' : 'hidden'}>
-      <SpaceOutlet
-        projectId={projectId}
-        spaceId={spaceId}
-        type={type}
-        readOnly={readOnly}
-        myRole={myRole}
-      />
+      <AnnotationPlaceProvider place={place}>
+        <SpaceOutlet
+          projectId={projectId}
+          spaceId={spaceId}
+          type={type}
+          readOnly={readOnly}
+          myRole={myRole}
+        />
+      </AnnotationPlaceProvider>
     </React.Activity>
   ) : null;
   const buildName = DOC_NAME_BUILDERS[type];

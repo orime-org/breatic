@@ -8,7 +8,7 @@
  * comment on a draft card. A26 is one list of rules for both — grows with
  * what is written, four lines and then it scrolls, 300 characters, Enter
  * saves, Shift+Enter is a line inside, an input method composing commits
- * nothing — so the rules live here and each caller says only what its two
+ * nothing, @ mentions a member (inner#2342) — so the rules live here and each caller says only what its two
  * buttons do.
  *
  * The pair appears once there are words to act on: a control that would send
@@ -19,12 +19,10 @@ import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
 import { ScrollArea } from '@web/components/ui/scroll-area';
-import { Textarea } from '@web/components/ui/textarea';
+import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
-import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { NOTE_MAX_CHARS } from '@web/spaces/canvas/annotation/caps';
-import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';
 
 /** Four lines of the box's own text, which is where it stops growing. */
 const BOX_MAX_HEIGHT = 'max-h-[88px]';
@@ -44,6 +42,8 @@ interface WriteBoxProps {
   onCancel: () => void;
   /** Focuses the box as soon as it is on screen. */
   autoFocus?: boolean;
+  /** Whether @ mentions a member (inner#2342); off where mentions are not offered yet. */
+  allowMentions?: boolean;
   /**
    * Where the box sits in whatever holds it. The box brings no space of its
    * own: a reply sits under the comments above it, a draft is the card's only
@@ -62,6 +62,7 @@ interface WriteBoxProps {
  * @param root0.onSave - Sends what was written.
  * @param root0.onCancel - Throws it away.
  * @param root0.autoFocus - Focuses the box on arrival.
+ * @param root0.allowMentions - Whether @ mentions a member.
  * @param root0.className - Where the box sits in whatever holds it.
  * @returns The box and, once it holds words, the pair.
  */
@@ -73,41 +74,16 @@ export function DocumentCommentWriteBox({
   onSave,
   onCancel,
   autoFocus = false,
+  allowMentions = true,
   className,
 }: WriteBoxProps): React.JSX.Element {
   const t = useTranslation();
-  const box = React.useRef<HTMLTextAreaElement>(null);
-  // A26: the box is exactly as tall as what is written, and the scroller
-  // around it is what stops at four lines.
-  useAutosizeTextarea(box, value);
-
-  // A box that takes the focus as it arrives is one the user goes on
-  // writing in, so the caret goes after what is already there. Mounting
-  // writes the words without moving the caret, which leaves it at the start.
-  // On arrival only: later, the caret is wherever the user put it.
-  // The focus does not scroll: the box arrives before its card is set level
-  // with its words, and scrolling to it then carries the body away from the
-  // words the user is looking at. The card lands beside those words.
-  const focusedOnArrival = React.useRef(autoFocus);
-  React.useLayoutEffect(() => {
-    const node = box.current;
-    if (!focusedOnArrival.current || node === null) return;
-    // Spent here: a Space shown again runs this effect again, and that is not
-    // the box arriving (inner#1235 A19).
-    focusedOnArrival.current = false;
-    node.focus({ preventScroll: true });
-    node.setSelectionRange(node.value.length, node.value.length);
-  }, []);
-
-  const keys = useNoteBox(
-    React.useCallback(
-      (action) => {
-        if (action.type === 'save') onSave();
-        else if (action.type === 'escape') onCancel();
-      },
-      [onSave, onCancel],
-    ),
-  );
+  // An input method composing commits nothing, the buttons included.
+  const composing = React.useRef(false);
+  const onEscape = React.useCallback((): boolean => {
+    onCancel();
+    return true;
+  }, [onCancel]);
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
@@ -120,19 +96,27 @@ export function DocumentCommentWriteBox({
         viewportClassName={BOX_MAX_HEIGHT}
         data-testid={`doc-comment-${name}-scroller`}
       >
-        <Textarea
-          ref={box}
-          rows={1}
-          maxLength={NOTE_MAX_CHARS}
-          data-testid={`doc-comment-${name}-input`}
-          className='min-h-0 resize-none overflow-hidden rounded-none border-0 bg-transparent px-2 py-1 text-sm focus:border-0 md:text-sm'
-          placeholder={placeholder}
-          value={value}
-          onChange={(event) => {
-            onChange(event.target.value);
+        <div
+          onCompositionStart={() => {
+            composing.current = true;
           }}
-          {...keys.box}
-        />
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
+        >
+          <MentionTextBox
+            value={value}
+            onChange={onChange}
+            onSubmit={onSave}
+            onEscape={onEscape}
+            placeholder={placeholder}
+            maxLength={NOTE_MAX_CHARS}
+            focusOnArrival={autoFocus}
+            allowMentions={allowMentions}
+            testId={`doc-comment-${name}-input`}
+            className='px-2 py-1 text-sm'
+          />
+        </div>
       </ScrollArea>
 
       {/* The same question the write itself asks before it sends: words that
@@ -145,7 +129,7 @@ export function DocumentCommentWriteBox({
             size='sm'
             data-testid={`doc-comment-${name}-cancel`}
             onClick={() => {
-              if (keys.composing()) return;
+              if (composing.current) return;
               onCancel();
             }}
           >
@@ -155,7 +139,7 @@ export function DocumentCommentWriteBox({
             size='sm'
             data-testid={`doc-comment-${name}-save`}
             onClick={() => {
-              if (keys.composing()) return;
+              if (composing.current) return;
               onSave();
             }}
           >

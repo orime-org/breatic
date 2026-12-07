@@ -27,6 +27,8 @@ import * as React from 'react';
 import type { ProjectRole } from '@breatic/shared';
 
 import { FilterButton } from '@web/components/FilterButton';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
+import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -208,10 +210,16 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
 
   const said = useCommentWrite();
 
+  const notify = useAnnotationNotices();
   const onReply = React.useCallback(
-    async (threadId: string, body: string) =>
-      (await said(replyToThread(editor, threadId, body))) ?? false,
-    [editor, said],
+    async (threadId: string, body: string) => {
+      const thread = commentsOn(editor)?.threadStore.getThreads().get(threadId);
+      const before = (thread?.comments ?? []).filter((comment) => comment.deletedAt === undefined).map((comment) => ({ authorId: comment.userId, body: comment.body }));
+      const landed = (await said(replyToThread(editor, threadId, body))) ?? false;
+      if (landed) notify({ action: 'reply', body, thread: before }, { surface: 'document', threadId }, body);
+      return landed;
+    },
+    [editor, said, notify],
   );
   const onResolve = React.useCallback(
     (threadId: string) => {

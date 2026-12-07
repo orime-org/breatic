@@ -676,7 +676,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
             <div ref={writeBox} className='p-3'>
               <span className='mb-2 block text-2xs text-muted-foreground'>{t('spaces.webAnimation.annotateAt', { time: formatMotionTime(annotation.timeSeconds) })}</span>
               {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the box the user just asked for by pressing Add annotation; they expect to type immediately */}
-              <DocumentCommentWriteBox name='motion-annotation' autoFocus value={annotation.status === 'picking' ? '' : annotation.text} placeholder={t('spaces.webAnimation.annotationPlaceholder')}
+              <DocumentCommentWriteBox name='motion-annotation' autoFocus allowMentions={false} value={annotation.status === 'picking' ? '' : annotation.text} placeholder={t('spaces.webAnimation.annotationPlaceholder')}
                 onChange={typeAnnotation} onSave={sendAnnotation} onCancel={cancelAnnotation} />
             </div>
           </MotionFrameCard>}

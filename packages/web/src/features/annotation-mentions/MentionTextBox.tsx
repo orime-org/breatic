@@ -27,17 +27,18 @@ import {
   mentionTextFromDoc,
   visibleLength,
 } from '@web/features/annotation-mentions/mention-doc';
-import { MentionChip, MentionNamesProvider } from '@web/features/annotation-mentions/mention-names';
+import { MentionChip, MentionRosterProvider, useMentionMembers, type MentionMember } from '@web/features/annotation-mentions/mention-names';
 import { makeMentionSuggestion } from '@web/features/reference-mention/mention-suggestion';
 import { createLocalUserInputTracker } from '@web/features/reference-mention/reference-mention-local-input';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 
-/** A member the box can mention. */
-export interface MentionMember {
-  id: string;
-  name: string;
-  avatarUrl: string | null | undefined;
+export type { MentionMember };
+
+/** What a caller can ask of the box. */
+export interface MentionTextBoxHandle {
+  /** Focuses the box with the caret after its words. */
+  focusEnd: () => void;
 }
 
 interface MentionTextBoxProps {
@@ -49,18 +50,22 @@ interface MentionTextBoxProps {
   onSubmit: () => void;
   /** Escape with no `@` list open; returns whether the box handled it. */
   onEscape?: () => boolean;
-  /** Who the box can mention. */
-  members: readonly MentionMember[];
+  /** Who the box can mention; the Project's roster when left out. */
+  members?: readonly MentionMember[];
+  /** Whether @ opens the member list; off for a box whose words stay plain. */
+  allowMentions?: boolean;
   /** The placeholder while it is empty. */
   placeholder: string;
   /** The most characters the box holds, each mention counted as its "@name". */
   maxLength?: number;
   /** Focuses the box, caret at the end, when it arrives. */
-  autoFocus?: boolean;
+  focusOnArrival?: boolean;
   /** The test id on the editable element. */
   testId?: string;
   /** Classes on the editable element. */
   className?: string;
+  /** Receives the box's handle. */
+  boxRef?: React.Ref<MentionTextBoxHandle>;
 }
 
 /**
@@ -118,9 +123,10 @@ interface Wiring {
  * The box's own rules: the `@` list first, then Enter and Escape, then the length cap. The priority puts them ahead of
  * TipTap's default keymap, which would otherwise break the line on Enter.
  * @param live - The live inputs.
+ * @param allowMentions - Whether @ opens the member list.
  * @returns The extension.
  */
-function boxRules(live: React.RefObject<Wiring>): Extension {
+function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extension {
   const suggestion = makeMentionSuggestion<MentionMember>({
     resolveList: (query) => {
       const q = query.toLowerCase().replace(/\s+/g, '');
@@ -145,8 +151,7 @@ function boxRules(live: React.RefObject<Wiring>): Extension {
     priority: 150,
     addProseMirrorPlugins() {
       return [
-        Suggestion<MentionMember>({ editor: this.editor, ...suggestion }),
-        createLocalUserInputTracker(),
+        ...(allowMentions ? [Suggestion<MentionMember>({ editor: this.editor, ...suggestion }), createLocalUserInputTracker()] : []),
         new Plugin({
           props: {
             handleKeyDown: (view, event): boolean => {
@@ -183,7 +188,9 @@ function boxRules(live: React.RefObject<Wiring>): Extension {
  * @returns The box.
  */
 export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
-  const { value, onChange, members, placeholder, autoFocus = false, testId, className } = props;
+  const { value, onChange, placeholder, focusOnArrival = false, allowMentions = true, testId, className } = props;
+  const roster = useMentionMembers();
+  const members = props.members ?? roster;
   const t = useTranslation();
   const live = React.useRef<Wiring>({ members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, emptyLabel: '' });
   live.current = { members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, emptyLabel: t('annotation.mention.empty') };
@@ -201,7 +208,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
       UndoRedo,
       MentionNode,
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
-      boxRules(live),
+      boxRules(live, allowMentions),
     ],
     content: docFromMentionText(value),
     editorProps: {
@@ -223,17 +230,17 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
     editor.commands.setContent(docFromMentionText(value), { emitUpdate: false });
   }, [editor, value]);
 
+  React.useImperativeHandle(props.boxRef, () => ({ focusEnd: () => editor.commands.focus('end', { scrollIntoView: false }) }), [editor]);
+
   React.useLayoutEffect(() => {
-    if (autoFocus) editor.commands.focus('end', { scrollIntoView: false });
+    if (focusOnArrival) editor.commands.focus('end', { scrollIntoView: false });
     // On arrival only: later, the caret is wherever the user put it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const names = React.useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members]);
-
   return (
-    <MentionNamesProvider names={names}>
+    <MentionRosterProvider members={members}>
       <EditorContent editor={editor} />
-    </MentionNamesProvider>
+    </MentionRosterProvider>
   );
 }

@@ -24,14 +24,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
-import { Textarea } from '@web/components/ui/textarea';
+import { MentionTextBox, type MentionTextBoxHandle } from '@web/features/annotation-mentions/MentionTextBox';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatRelativeTime } from '@web/lib/format-relative-time';
-import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import type { DraftAction } from '@web/stores/annotation-draft';
 import { AnnotationBody } from '@web/spaces/canvas/annotation/AnnotationBody';
 import {
-  NOTE_BOX_CLASS,
+  NOTE_EDITOR_CLASS,
   NOTE_BOX_MAX_HEIGHT,
   NOTE_MAX_CHARS,
   NOTE_REGION_MAX_HEIGHT,
@@ -91,7 +90,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   // The person asked to rewrite this; the caret belongs in the box they asked
   // for, not wherever the menu item left it. Done with a ref rather than
   // `autoFocus`, which the a11y rule refuses and which fires on mount only.
-  const boxRef = React.useRef<HTMLTextAreaElement>(null);
+  const boxRef = React.useRef<MentionTextBoxHandle>(null);
   const {
     content,
     createdAt,
@@ -124,21 +123,11 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   const wasOpen = React.useRef(open);
   const menuRef = React.useRef<HTMLButtonElement>(null);
   const boxViewport = React.useRef<HTMLDivElement>(null);
-  // The box is always exactly as tall as what is written in it, so it never
-  // scrolls and never draws the browser's scrollbar; the cap and the bar both
-  // belong to whichever `ScrollArea` holds this entry. Runs before the effect
-  // below, which reads the height this one settles.
-  useAutosizeTextarea(boxRef, editing ?? '');
   React.useEffect(() => {
     if (open && !wasOpen.current) {
-      const box = boxRef.current;
-      box?.focus();
       // The box opens holding what the entry already says, and a rewrite
-      // carries on from the end of it. `focus()` leaves the selection where it
-      // is ([HTML, focusing steps](https://html.spec.whatwg.org/multipage/
-      // interaction.html#focusing-steps)) and a textarea starts at offset 0,
-      // so the caret has to be sent after the words by hand.
-      box?.setSelectionRange(box.value.length, box.value.length);
+      // carries on from the end of it.
+      boxRef.current?.focusEnd();
       // Past the cap the scroller around the box decides what is on screen,
       // and the caret is at the end — so the end is what opens. Measured on a
       // board with 14 lines: the box opened 284px short of it, with the caret
@@ -167,16 +156,22 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
     editing === undefined ? (
       <AnnotationBody source={content} />
     ) : (
-      <Textarea
-        ref={boxRef}
-        value={editing}
-        rows={2}
-        maxLength={NOTE_MAX_CHARS}
-        className={NOTE_BOX_CLASS}
-        data-testid={`${testId}-input`}
-        onChange={(e) => props.onDraft({ type: 'type', text: e.target.value })}
-        {...rewriteBoxKeys.box}
-      />
+      <div onCompositionStart={rewriteBoxKeys.box.onCompositionStart} onCompositionEnd={rewriteBoxKeys.box.onCompositionEnd}>
+        <MentionTextBox
+          value={editing}
+          maxLength={NOTE_MAX_CHARS}
+          placeholder=''
+          boxRef={boxRef}
+          className={NOTE_EDITOR_CLASS}
+          testId={`${testId}-input`}
+          onChange={(text) => props.onDraft({ type: 'type', text })}
+          onSubmit={() => props.onDraft({ type: 'save' })}
+          onEscape={() => {
+            props.onDraft({ type: 'escape' });
+            return true;
+          }}
+        />
+      </div>
     );
 
   const buttons =

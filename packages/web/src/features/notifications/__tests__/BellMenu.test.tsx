@@ -271,6 +271,8 @@ describe('BellMenu — every waiting request is a link, not a decision', () => {
       'credit.refund_completed',
       'credit.refund_rejected',
       'credit.refund_restored',
+      'annotation.mention',
+      'annotation.reply',
     ] as const satisfies readonly NotifType[];
     // A list written by hand can fall behind the union it claims to cover, so
     // the gap is a type error rather than a quieter run of this test: leaving a

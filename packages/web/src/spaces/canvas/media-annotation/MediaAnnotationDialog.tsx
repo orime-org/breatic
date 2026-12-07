@@ -10,7 +10,8 @@
 import type { ThreadData } from '@blocknote/core/comments';
 import { MapPin, Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
-import type { MediaAnnotationNodeType, ProjectRole } from '@breatic/shared';
+import type { AnnotationTarget, MediaAnnotationNodeType, ProjectRole } from '@breatic/shared';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
@@ -81,6 +82,8 @@ export interface MediaAnnotationDialogProps {
   viewerId: string | undefined;
   /** The person may only read here. */
   readOnly: boolean;
+  /** The annotation to open on (inner#2342). */
+  initialThreadId?: string | null;
   onClose: () => void;
 }
 
@@ -148,11 +151,12 @@ const noVolume = (): void => undefined;
  * @param props.myRole - The person's role.
  * @param props.viewerId - The person's id.
  * @param props.readOnly - Whether the person may only read.
+ * @param props.initialThreadId - The annotation to open on.
  * @param props.onClose - Closes the dialog.
  * @returns The dialog.
  * @throws {never} Never.
  */
-export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewerId, readOnly, onClose }: MediaAnnotationDialogProps): React.JSX.Element {
+export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewerId, readOnly, initialThreadId = null, onClose }: MediaAnnotationDialogProps): React.JSX.Element {
   const t = useTranslation();
   const facts = factsOf(node);
   const { kind, content } = facts;
@@ -160,16 +164,30 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const doc = React.useMemo(() => getDoc(docName.canvasSpace(projectId, spaceId)), [projectId, spaceId]);
   const readWho = React.useCallback(() => ({ role: myRole, viewerId }), [myRole, viewerId]);
   const store = useMediaAnnotationStore(doc, node.id, readWho);
+  const notify = useAnnotationNotices();
+  const noticeTarget = React.useCallback((threadId: string): AnnotationTarget => ({ surface: 'canvas-media', nodeId: node.id, threadId }), [node.id]);
+  const noticeTargetRef = React.useRef(noticeTarget);
+  noticeTargetRef.current = noticeTarget;
   // A locked node takes no change, its annotations included (node-gate.ts); the dialog reads only (inner#2222 DD §7.1 drop).
   const locked = evaluateNodeGate({ locked: node.data.locked === true }) !== null;
   const canWrite = !readOnly && !locked && store !== null && content !== undefined;
   const threads = useThreads(store);
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
+  // Opened for one annotation (inner#2342) that is gone by the time its threads are read: say so, and open on none.
+  const checkedInitial = React.useRef(initialThreadId === null);
+  React.useEffect(() => {
+    if (checkedInitial.current || store === null) return;
+    checkedInitial.current = true;
+    if (!listed.some((item) => item.id === initialThreadId)) {
+      toast.warning(t('annotation.mention.threadGone'));
+      setPickedId(null);
+    }
+  }, [store, listed, initialThreadId, t]);
   const labels = React.useMemo(() => new Map(listed.map((item, index) => [item.id, String(index + 1)])), [listed]);
   const [hideResolved, setHideResolved] = React.useState(false);
   // What the filter shows, on the list, the picture and the strip alike; numbers stay those of the whole list.
   const shown = React.useMemo(() => (hideResolved ? openOnly(listed) : listed), [hideResolved, listed]);
-  const [pickedId, setPickedId] = React.useState<string | null>(null);
+  const [pickedId, setPickedId] = React.useState<string | null>(initialThreadId);
   const selectedId = shownSelection(shown, pickedId);
   const [tool, setTool] = React.useState<PictureTool>(null);
   const drawing = React.useMemo(() => createMarkStore(), []);
@@ -256,6 +274,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       if (effect.type === 'toast_failed' && effect.reason !== 'space_full') toast.error(t('canvas.mediaAnnotation.failed'));
       if (effect.type === 'write' && store !== null) {
         store.createThread({ initialComment: { body: asCommentBody(effect.text.trim()) }, metadata: { mediaAnchor: effect.anchor } }).then((thread) => {
+          notify({ action: 'post', body: effect.text.trim() }, noticeTargetRef.current(thread.id), effect.text);
           write({ type: 'written' });
           drawing.getState().resetMark();
           setTool(null);
@@ -263,7 +282,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         }, (err: unknown) => write({ type: 'write_failed', reason: err instanceof SpaceFullError ? 'space_full' : 'failed' }));
       }
     }
-  }, [store, drawing, t]);
+  }, [store, drawing, t, notify]);
 
   /**
    * Ends the discard question, and goes on with the close it held up, if it was a close that asked.
@@ -538,6 +557,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
             onSend={onSend}
             onCancel={onCancel}
             onToggleTime={onToggleTime}
+            noticeTarget={noticeTarget}
           />
         </div>
         <AlertDialog open={discardAsked} onOpenChange={(open) => { if (!open) setDiscardAsked(false); }}>

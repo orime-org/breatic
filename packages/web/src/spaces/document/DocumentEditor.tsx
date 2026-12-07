@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
+import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
+import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { cn } from '@web/lib/utils';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { BODY_ROW_CLASS, BODY_SCROLLER_CLASS } from '@web/spaces/document/document-body-scroller';
@@ -216,6 +220,18 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     if (panelOpen) closePanel();
     setRailOpen(true);
   }, [pressed, panelOpen, restoring, closePanel]);
+  // A bell notice asked for one of this document's threads (inner#2342): selecting it opens the panel and brings its
+  // card into view, as a press on its highlight does. A thread settled since is opened all the same.
+  const t = useTranslation();
+  useTakeAnnotationOpen(spaceId, (target) => {
+    if (target.surface !== 'document') return;
+    const thread = commentsOn(handle.editor)?.threadStore.getThreads().get(target.threadId);
+    if (thread === undefined || thread.deletedAt !== undefined) {
+      toast.warning(t('annotation.mention.threadGone'));
+      return;
+    }
+    selectThreads(handle.editor, [target.threadId]);
+  });
   // A comment being written is written in the panel, so the panel is up
   // whenever a draft is open, aimed or dropped (A1 · A2, design §9.6). The
   // entries dispatch the range and nothing else; this is the one place that

@@ -38,7 +38,7 @@ import type { ThreadRange } from '@web/spaces/document/document-comment-extensio
 import type { ToolEditor } from '@web/spaces/document/document-tool-button';
 import { useCachedSnapshot } from '@web/spaces/document/use-editor-snapshot';
 import type { CommentRail } from '@web/spaces/document/document-comment-rail';
-import { commentBodyText } from '@web/lib/comment-body-text';
+import { mentionTextFromBody } from '@breatic/shared';
 
 /** One comment inside a card: the opening one, or a reply below it. */
 export interface CommentEntryView {
@@ -99,7 +99,8 @@ function entryOf(
     author: source.userStore.getUser(comment.userId)?.username ?? null,
     authorId: comment.userId,
     avatarUrl: source.userStore.getUser(comment.userId)?.avatarUrl || null,
-    body: commentBodyText(comment.body),
+    // The words with each mention written out, so the card draws it and an edit starts from it (inner#2342).
+    body: mentionTextFromBody(comment.body),
     createdAt: comment.createdAt,
     fromAgent: (comment.metadata as { fromAgent?: unknown } | undefined)?.fromAgent === true,
   };

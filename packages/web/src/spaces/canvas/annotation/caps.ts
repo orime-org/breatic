@@ -56,15 +56,9 @@ export const NOTE_BOX_MAX_HEIGHT = 'max-h-[120px]';
 export const NOTE_MAX_CHARS = 300;
 
 /**
- * The shape every box on a sticky takes: no minimum, no resize grip, no
- * scrollbar of its own, and the note's own text size.
- *
- * `md:text-xs` is here because the primitive carries `md:text-sm` for the
- * viewports it was written for, and tailwind-merge keeps a class that has a
- * modifier beside one that has none. Written as `text-xs` alone, all three
- * boxes measured 13px on a real board while the words they were rewriting
- * measured 12px, so the text changed size the moment the box opened.
+ * A note's write box, which takes mentions (inner#2342): the `Textarea` primitive's border, padding and focus colour,
+ * at the note's own text size, with a placeholder in the note's muted colour.
  */
-export const NOTE_BOX_CLASS =
-  'min-h-0 resize-none overflow-hidden text-xs md:text-xs ' +
-  'placeholder:text-note-foreground-muted';
+export const NOTE_EDITOR_CLASS =
+  'w-full rounded-chrome border border-border bg-transparent px-3 py-2 text-xs ' +
+  'focus:border-active-border [&_.is-editor-empty::before]:text-note-foreground-muted';

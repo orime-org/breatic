@@ -10,7 +10,8 @@ import { toast } from '@web/lib/toast';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
-import { commentBodyText } from '@web/lib/comment-body-text';
+import { mentionTextFromBody, type AnnotationTarget } from '@breatic/shared';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
 
 /** A thread's card read straight from a thread store. */
@@ -30,6 +31,8 @@ export interface ThreadStoreCardProps {
   failedMessage: string;
   /** Whether authors may rewrite their own comments here. */
   editable?: boolean;
+  /** Where a notice about this thread opens it; no notices are sent without it (inner#2342). */
+  noticeTarget?: (threadId: string) => AnnotationTarget;
 }
 
 /**
@@ -46,10 +49,11 @@ export interface ThreadStoreCardProps {
  * @param props.onDraft - Keeps its unsent reply.
  * @param props.failedMessage - What a failed write says.
  * @param props.editable - Whether authors may rewrite their own comments here.
+ * @param props.noticeTarget - Where a notice about this thread opens it.
  * @returns The card.
  * @throws {never} Never.
  */
-export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage, editable = false }: ThreadStoreCardProps): React.JSX.Element {
+export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage, editable = false, noticeTarget }: ThreadStoreCardProps): React.JSX.Element {
   const authorIds = React.useMemo(() => thread.comments.map((comment) => comment.userId), [thread.comments]);
   const profiles = useUserProfiles(authorIds);
   const card = React.useMemo((): CommentCardView => ({
@@ -62,7 +66,7 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
       author: profiles.get(comment.userId)?.name ?? null,
       authorId: comment.userId,
       avatarUrl: profiles.get(comment.userId)?.avatarUrl ?? null,
-      body: commentBodyText(comment.body),
+      body: mentionTextFromBody(comment.body),
       createdAt: comment.createdAt,
       fromAgent: false,
     })),
@@ -81,17 +85,26 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
       return false;
     }
   }, [failedMessage]);
+  const notify = useAnnotationNotices();
   const onReply = React.useCallback(async (threadId: string, body: string): Promise<boolean> => {
     if (body.trim() === '') return false;
-    return run(() => store.addComment({ threadId, comment: { body: asCommentBody(body.trim()) } }));
-  }, [run, store]);
+    const before = thread.comments.filter((comment) => comment.deletedAt === undefined).map((comment) => ({ authorId: comment.userId, body: comment.body }));
+    const landed = await run(() => store.addComment({ threadId, comment: { body: asCommentBody(body.trim()) } }));
+    if (landed && noticeTarget) notify({ action: 'reply', body: body.trim(), thread: before }, noticeTarget(threadId), body);
+    return landed;
+  }, [run, store, thread.comments, noticeTarget, notify]);
   const onResolve = React.useCallback((threadId: string): void => { void run(() => store.resolveThread({ threadId })); }, [run, store]);
   const onReopen = React.useCallback((threadId: string): void => { void run(() => store.unresolveThread({ threadId })); }, [run, store]);
   const onDelete = React.useCallback((threadId: string): void => { void run(() => store.deleteThread({ threadId })); }, [run, store]);
   const onDeleteReply = React.useCallback((threadId: string, commentId: string): void => { void run(() => store.deleteComment({ threadId, commentId })); }, [run, store]);
   const onEdit = React.useCallback(
-    (threadId: string, commentId: string, body: string): Promise<boolean> => run(() => store.updateComment({ threadId, commentId, comment: { body: asCommentBody(body) } })),
-    [run, store],
+    async (threadId: string, commentId: string, body: string): Promise<boolean> => {
+      const before = thread.comments.find((comment) => comment.id === commentId)?.body;
+      const landed = await run(() => store.updateComment({ threadId, commentId, comment: { body: asCommentBody(body) } }));
+      if (landed && noticeTarget) notify({ action: 'edit', before, body }, noticeTarget(threadId), body);
+      return landed;
+    },
+    [run, store, thread.comments, noticeTarget, notify],
   );
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
     onReply={onReply} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
