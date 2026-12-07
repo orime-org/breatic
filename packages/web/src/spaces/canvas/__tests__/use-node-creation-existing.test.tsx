@@ -17,7 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import * as Y from 'yjs';
-import { PANEL_EDITOR_PARAM, type CanvasProposal } from '@breatic/shared';
+import { PANEL_EDITOR_PARAM, STAND_IN_ON, type CanvasProposal, type ModelCatalog } from '@breatic/shared';
 import { bodyToPlainText } from '@breatic/shared/canvas/text-body';
 
 import * as canvasSpace from '@web/data/yjs/canvas-space';
@@ -210,6 +210,43 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     expect(bodyToPlainText(canvasSpace.getPromptFragment(PID, SID, hero, 'i2i')!)).toBe('night version');
     // The prompt of the mode it left is the user's and stays.
     expect(bodyToPlainText(canvasSpace.getPromptFragment(PID, SID, hero, 't2i')!)).toBe('a seaside town, morning');
+  });
+
+  it('lands a switch to a model it has a record for on the params the proposal was checked with, not that old record', () => {
+    const hero = seedHero();
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    land(result.current, proposalOf([{
+      existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 't2i', model: 'other', takesPrompt: true,
+      params: { quality: 'low' },
+      before: { generation: { mode: 't2i', model: 'paint' } },
+    } as Node]));
+
+    expect(viewOf(hero).paramsByModel).toEqual({ paint: { aspect_ratio: '1:1', quality: 'high' }, other: { quality: 'low' } });
+  });
+
+  it('switches the dialogue on when the proposal gives an existing voice node speakers, as the panel and the check do', () => {
+    const gemini = {
+      name: 'gemini', modality: 'audio', mode: ['tts'],
+      params: {
+        speakers: { fill: 'panel', type: 'items', default: null, min_items: 2, max_items: 2, replaces: 'voice_id', fields: { speaker: { type: 'text' }, voice: { values: ['Kore', 'Puck'] } } },
+        voice_id: { fill: 'remote', remote_source: 'voices', default: 'Kore' },
+      },
+    };
+    const catalog = { image: [], video: [], audio: [gemini], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as unknown as ModelCatalog;
+    const voice = seed('audio', { name: 'Voice' });
+    canvasSpace.setNodeMode(PID, SID, voice, 'tts', 'gemini', { gemini: { voice_id: 'Kore' } });
+    canvasSpace.setNodeModel(PID, SID, voice, 'tts', 'gemini', { gemini: { voice_id: 'Kore' } });
+    const { result } = renderHook(() => useNodeCreation(PID, SID, catalog));
+    const pair = [{ speaker: 'Ada', voice: 'Kore' }, { speaker: 'Bo', voice: 'Puck' }];
+
+    land(result.current, proposalOf([{
+      existing: voice, role: 'generate', type: 'audio', name: 'Voice', mode: 'tts', model: 'gemini', takesPrompt: true,
+      params: { speakers: pair },
+      before: { generation: { mode: 'tts', model: 'gemini', params: { speakers: null } } },
+    } as Node]));
+
+    expect(viewOf(voice).paramsByModel?.gemini).toMatchObject({ speakers: pair, [STAND_IN_ON]: true });
   });
 
   it('writes lyrics wired into a song node that runs nothing into the mode it is on', () => {

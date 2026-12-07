@@ -381,16 +381,22 @@ export interface PlacedProposal {
  * params and its records for other models kept.
  * @param proposal - The proposal.
  * @param views - The canvas's nodes.
+ * @param catalog - The model catalog, once loaded, for a dialogue's switch.
  * @returns Each named node still on the canvas, by index.
  */
-function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[]): Map<number, ExistingNode> {
+function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[], catalog: ModelCatalog | undefined): Map<number, ExistingNode> {
   const byId = new Map(views.map((view) => [view.id, view]));
   return new Map(proposal.nodes.flatMap((node, i): Array<[number, ExistingNode]> => {
     const view = node.existing === undefined ? undefined : byId.get(node.existing);
     if (view === undefined) return [];
     const data = view.data as ContentNodeView;
     const records: Record<string, Record<string, unknown>> = { ...(data.paramsByModel ?? {}) };
-    const paramsByModel = node.model === undefined ? undefined : { ...records, [node.model]: { ...records[node.model], ...node.params } };
+    // The params as the check judged them: on the same model laid over its record, on another model on their own, as a
+    // new node's are (a model's old record was never read, so it was never checked or priced); a dialogue's speakers
+    // switch the dialogue on, as the panel does.
+    const proposed = withStandInOn(catalog && catalogEntryOf(catalog, node.model ?? ''), node.params ?? {});
+    const sameModel = node.model === data.model;
+    const paramsByModel = node.model === undefined ? undefined : { ...records, [node.model]: sameModel ? { ...records[node.model], ...proposed } : proposed };
     const label = typeof data.name === 'string' && data.name !== '' ? data.name : node.name;
     return [[i, { nodeId: view.id, mention: { sourceNodeId: view.id, label, kind: node.type }, ...(paramsByModel === undefined ? {} : { paramsByModel }) }]];
   }));
@@ -549,7 +555,7 @@ export function useNodeCreation(
       const proposal = withCurrentProposalModels(asked);
       // The Agent's proposal names the canvas nodes it acts on itself (inner#2039).
       const live = readCanvasGraph(projectId, spaceId);
-      const named = namedExisting(proposal, live.nodes);
+      const named = namedExisting(proposal, live.nodes, catalog);
       const existing = new Map([...given, ...named]);
       const removed = new Set(proposal.nodes.flatMap((node, i) => (node.remove === true && named.has(i) ? [i] : [])));
       const fresh = proposal.nodes.map((_, i) => !existing.has(i));
