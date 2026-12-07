@@ -331,6 +331,24 @@ function drawnOn(sent: Sent): Array<{ index: number; by: string }> {
 }
 
 /**
+ * The first node of a proposal whose words write a node of the canvas as an @ and its name.
+ * @param sent - What the model sent.
+ * @param canvas - The canvas as read.
+ * @returns The node's index and the name typed, or undefined.
+ * @throws {never} Never.
+ */
+function typedMention(sent: Sent, canvas: ReadCanvas): { at: number; name: string } | undefined {
+  const names = [...new Set(canvas.nodes.map((node) => node.name).filter((name) => name !== ""))].sort((a, b) => b.length - a.length);
+  for (const [at, node] of sent.nodes.entries()) {
+    const segments = [...(node.prompt ?? []), ...(node.shots ?? []).flatMap((shot) => shot.prompt), ...(node.lines ?? []).flatMap((line) => line.prompt)];
+    const words = segments.map((segment) => ("text" in segment && typeof segment.text === "string" ? segment.text : "")).join(" ");
+    const name = names.find((one) => words.includes(`@${one}`));
+    if (name !== undefined) return { at, name };
+  }
+  return undefined;
+}
+
+/**
  * The canvas a proposal names, as this conversation last read it.
  * @param spaceId - The canvas the proposal names.
  * @param readCanvases - Each canvas as last read.
@@ -406,6 +424,12 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
         return { reason: `fills takes material, and ${named(read)} generates again on Run, so its new result is not there to take yet; a generation goes into a slot by an edge with into naming the slot.` };
       }
     }
+  }
+
+  // A node of the canvas is @'d by a ref; written as words, the @ lands as words and draws on nothing.
+  const typed = typedMention(sent, canvas);
+  if (typed !== undefined) {
+    return { reason: `Node ${String(typed.at)} writes "@${typed.name}" as words, and "${typed.name}" is a node on the canvas; words @ a node only by a ref: name it in the proposal (existing for one already there) and write { ref: its index } where the @ goes.` };
   }
 
   // A generation on the canvas with no result has nothing for what draws on it until it runs.

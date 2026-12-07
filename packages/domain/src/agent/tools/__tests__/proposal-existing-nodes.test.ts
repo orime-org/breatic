@@ -601,6 +601,23 @@ describe("a new node drawing on an existing generation (implementation adversary
   });
 });
 
+describe("a node of the canvas written as @ and its name in words (implementation adversary round 1, F1)", () => {
+  it("is refused, naming what was typed and saying a node is @'d by a ref", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-poster", { prompt: [{ text: "@Hero in blue" }] })])));
+    expect(reason).toContain("@Hero");
+    expect(reason).toContain("ref");
+  });
+
+  it("is refused in a new node's words too", async () => {
+    const reason = await refusal(propose(onCanvas([at("n-photo"), edit({ prompt: [{ text: "Restyle @Hero and " }, { ref: 0 }] })], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] })));
+    expect(reason).toContain("@Hero");
+  });
+
+  it("takes an @ that names no node of the canvas as words", async () => {
+    await placed(propose(onCanvas([at("n-poster", { prompt: [{ text: "Email us @studio" }] })])));
+  });
+});
+
 describe("the prices of a proposal on existing nodes (design 5.3, prices)", () => {
   it("prices a node run again at the settings read", async () => {
     const read = await estimateModelCredits("nano-banana-2", { params: HERO_GEN.params, prompt: HERO_GEN.prompt, outputCount: HERO_GEN.outputCount });
