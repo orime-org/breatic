@@ -11,7 +11,7 @@ import { billedCost, outputField, outputUrls, type MediaAdapter, type Reach, typ
 import { assertAccountReaches, keyFailureOf, keyFor, keyScope, paidInRun, recordedKeys, ticketOwners, triedOn, type KeySet, type TicketOwners } from "@provider/keys.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
-import { assess, cloneKeyOf, heldClone, isPresent, stepRuns, stepSource, withFee, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
+import { assess, cloneKeyOf, heldClone, isPresent, routeOn, stepRuns, stepSource, withFee, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
 import type { Provider } from "@provider/provider.js";
 import { accountFailureOf, decide, passingStatus, type Failure } from "@provider/routing/decide.js";
 import { planRoute, type Candidate, type Route, type RoutePlan } from "@provider/routing/route.js";
@@ -814,7 +814,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    */
   const route = async (model: string, input: MediaInput, given: Route, planOptions: PlanOptions, keys: KeySet): Promise<RoutePlan> => {
     // On the exclusive upstream a run pinned to another upstream is served as the default route is (inner#2339).
-    const chosen: Route = exclusiveOn(config, keys) === undefined ? given : { mode: "default" };
+    const chosen = routeOn(exclusiveOn(config, keys), given);
     if (chosen.mode === "upstream" && !bound(model, chosen.upstream)) throw new NoUpstreamAvailable(model, [{ upstream: chosen.upstream, kind: "not_offered" }]);
     const rules = provider.pricingRules(model);
     const { durations } = planOptions;

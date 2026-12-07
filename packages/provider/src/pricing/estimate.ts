@@ -653,7 +653,7 @@ async function unwrittenBelow(rules: PricingRules, input: EstimateInput, order: 
  * @returns The estimate, or null when the route reaches no configured upstream that can take the run and price it.
  */
 export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<Estimate | null> {
-  const route = routeOn(availability, given);
+  const route = routeOn(availability.exclusive, given);
   if (route.mode !== "upstream") {
     const order = await orderByPrice(rules, availability, input);
     const [head] = order;
@@ -681,7 +681,7 @@ export async function estimateCost(rules: PricingRules, availability: Availabili
  *   none of the configured ones has pricing for the model.
  */
 export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<RejectedInput | null> {
-  const route = routeOn(availability, given);
+  const route = routeOn(availability.exclusive, given);
   const { exclusive } = availability;
   // The exclusive gateway applies each reseller's limits itself; before it has published a price for the model, the
   // vendor's own limits are still ours to state.
@@ -703,12 +703,12 @@ export async function inputRefusal(rules: PricingRules, availability: Availabili
 }
 
 /**
- * The route a run is priced and checked on: on the exclusive gateway a route naming another upstream is served as the
- * default route is, as the run itself is (inner#2339).
- * @param availability - Which upstreams are configured, and the exclusive one when there is one.
+ * The route a call is served, priced and checked on: on the exclusive gateway, the one upstream our keys reach, every
+ * route is served as the default one (inner#2339); otherwise the caller's.
+ * @param exclusive - The exclusive upstream the call's keys reach, if any.
  * @param route - The caller's mode.
  * @returns The route.
  */
-function routeOn(availability: Availability, route: Route): Route {
-  return availability.exclusive === undefined || route.mode !== "upstream" ? route : { mode: "default" };
+export function routeOn(exclusive: string | undefined, route: Route): Route {
+  return exclusive === undefined ? route : { mode: "default" };
 }

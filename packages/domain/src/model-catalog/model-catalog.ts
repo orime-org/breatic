@@ -46,7 +46,7 @@ import type {
 } from "@breatic/shared";
 import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, promptTaken, resolveParams } from "@breatic/shared";
 import { creditEstimateOf, estimateForResults, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
-import type { Availability, KeySet, RejectedInput, Route } from "@breatic/provider";
+import { routeOn, type Availability, type KeySet, type RejectedInput, type Route } from "@breatic/provider";
 import { provider } from "@domain/provider/instance.js";
 
 /** Root directory for model YAML configs. */
@@ -311,7 +311,7 @@ let _cache: ModelCatalog | null = null;
 /**
  * Load the full model catalog from YAML configs.
  *
- * The list is cached after first load; each model's availability and pricing are read from provider every time. Every model is listed, one no upstream can serve here included: its
+ * The list is built once and cached. Every model is listed, one no upstream can serve here included: its
  * availability names the environment variables its keys are missing from, and a run of it is refused before it is
  * queued, saying which (inner#1743). Availability asks only whether the variable is non-empty, never whether the
  * key works.
@@ -319,27 +319,23 @@ let _cache: ModelCatalog | null = null;
  */
 export function getModelCatalog(): ModelCatalog {
   _cache ??= buildModelCatalog();
-  return withCurrentRouting(_cache);
+  return _cache;
 }
 
 /**
- * The catalog with each model's availability and pricing read from provider now: the exclusive gateway's prices change
- * as it publishes them (inner#2339), so the cached list keeps everything but these two.
- * @param catalog - The cached catalog.
+ * The catalog as clients are handed it: each model's pricing read from provider now, since the exclusive gateway's
+ * prices change as it publishes them (inner#2339).
  * @returns The catalog to hand out.
  */
-function withCurrentRouting(catalog: ModelCatalog): ModelCatalog {
+export function getPricedModelCatalog(): ModelCatalog {
+  const catalog = getModelCatalog();
   /**
-   * Entries with their availability and pricing as provider answers now.
+   * Entries with their pricing as provider answers now.
    * @param entries - The cached entries of one modality.
    * @returns The entries to hand out.
    */
-  const current = (entries: ModelEntry[]): ModelEntry[] => entries.map((entry) => ({
-    ...entry,
-    availability: provider().availability(entry.name),
-    pricing_rules: provider().pricingRules(entry.name),
-  }));
-  return { ...catalog, image: current(catalog.image), video: current(catalog.video), audio: current(catalog.audio), tts: current(catalog.tts), three_d: current(catalog.three_d) };
+  const priced = (entries: ModelEntry[]): ModelEntry[] => entries.map((entry) => ({ ...entry, pricing_rules: provider().pricingRules(entry.name) }));
+  return { ...catalog, image: priced(catalog.image), video: priced(catalog.video), audio: priced(catalog.audio), tts: priced(catalog.tts), three_d: priced(catalog.three_d) };
 }
 
 /**
@@ -498,7 +494,7 @@ export function llmServability(model: string, use: "call" | "understand", route:
  */
 function servabilityOn(availability: Availability, given: Route): Servability {
   const { upstreams } = availability;
-  const route: Route = availability.exclusive === undefined ? given : { mode: "default" };
+  const route = routeOn(availability.exclusive, given);
   const pool = route.mode === "upstream" ? upstreams.filter((u) => u.upstream === route.upstream) : upstreams;
   if (route.mode === "upstream" && pool.length === 0) return { servable: false, reason: "unbound", upstream: route.upstream };
   if (pool.some((u) => u.configured)) return { servable: true };

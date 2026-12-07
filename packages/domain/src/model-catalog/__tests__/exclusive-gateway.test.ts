@@ -3,7 +3,7 @@
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { provider } from "../../provider/instance.js";
-import { estimateModelCredits, estimateTaskCredits, getModelCatalog, llmServability, MIN_TASK_CREDIT_COST, servability } from "../model-catalog.js";
+import { estimateModelCredits, estimateTaskCredits, getModelCatalog, getPricedModelCatalog, llmServability, MIN_TASK_CREDIT_COST, servability } from "../model-catalog.js";
 import { restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
 const IMAGE = "grok-imagine-image-v2.0-text-to-image";
@@ -53,15 +53,30 @@ describe("our keys on the exclusive gateway (inner#2339)", () => {
     expect(entry?.bound_upstreams).toEqual(["wavespeed", "openrouter"]);
   });
 
-  it("reads each model's prices and availability afresh every time the list is read, so a price the gateway changes shows at once", () => {
+  it("hands clients each model's prices as provider answers them now, so a price the gateway changes shows at once", () => {
     useEnvWithKeys(ALL);
-    getModelCatalog();
+    getPricedModelCatalog();
     const rules = { model: IMAGE, upstreams: [{ upstream: "orime", fields: {}, steps: [], pricing: { kind: "formula", base_price: 1, formula: "", discount_rate: 100 } }] };
     const spy = vi.spyOn(provider(), "pricingRules").mockReturnValue(rules);
     try {
-      expect(getModelCatalog().image.find((m) => m.name === IMAGE)?.pricing_rules).toEqual(rules);
+      expect(getPricedModelCatalog().image.find((m) => m.name === IMAGE)?.pricing_rules).toEqual(rules);
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it("works out every model's routing once, however often the gates read the list", () => {
+    useEnvWithKeys(ALL);
+    getModelCatalog();
+    const pricing = vi.spyOn(provider(), "pricingRules");
+    const availability = vi.spyOn(provider(), "availability");
+    try {
+      getModelCatalog();
+      expect(pricing).not.toHaveBeenCalled();
+      expect(availability).not.toHaveBeenCalled();
+    } finally {
+      pricing.mockRestore();
+      availability.mockRestore();
     }
   });
 });

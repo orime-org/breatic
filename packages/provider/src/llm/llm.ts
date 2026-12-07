@@ -24,7 +24,7 @@ import { assertAccountReaches, hasKey, keyFailureOf, keyFor, keyScope, llmFailur
 import { cacheMark, hasLlmAdapter, isClaude, messageOf, optionsFor, vendorOf, type ModelV4, type Vendor, type VendorOptions } from "@provider/llm/vendors.js";
 import type { MessagesPlan } from "@provider/messages/relay.js";
 import type { ProviderOptions } from "@provider/provider.js";
-import type { Availability } from "@provider/pricing/estimate.js";
+import { routeOn, type Availability } from "@provider/pricing/estimate.js";
 import { accountFailureOf, type Failure } from "@provider/routing/decide.js";
 import { planRoute, type Candidate, type Route, type RoutePlan } from "@provider/routing/route.js";
 import { tryInOrder } from "@provider/routing/try-in-order.js";
@@ -175,7 +175,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    */
   const planFor = (route: LlmRoute, modelId: string, given: Route, keys: KeySet): RoutePlan => {
     // On the exclusive upstream a call pinned to another upstream is served as the default route is.
-    const chosen = exclusiveOn(config, keys) === undefined ? given : DEFAULT_ROUTE;
+    const chosen = routeOn(exclusiveOn(config, keys), given);
     const candidates = candidatesOn(route, keys);
     assertAccountReaches(modelId, keys, candidates);
     const plan = planRoute(modelId, chosen.mode === "cheapest" ? DEFAULT_ROUTE : chosen, candidates);
@@ -453,7 +453,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @throws {UpstreamRequestRejected} When the route names an upstream that does not serve it.
    */
   const decisionsUpstream = (given: Route, keys: KeySet): { upstream: string; key: string; decisions: NonNullable<Vendor["decisions"]> } => {
-    const chosen = exclusiveOn(config, keys) === undefined ? given : DEFAULT_ROUTE;
+    const chosen = routeOn(exclusiveOn(config, keys), given);
     const names = judgeUpstreams(keys);
     // The endpoint's model, named in an error before an upstream is chosen.
     const model = names.length === 0 ? "the decisions endpoint" : llmVendorOf(names[0]!)!.decisions!.model;
@@ -688,7 +688,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
       const onAccount = keys?.owner === "account";
       // On the deployment's keys that hold the exclusive upstream's key, the relay goes there alone, however pinned.
       const exclusive = exclusiveOn(config, keys ?? deploymentKeys);
-      const chosen = exclusive === undefined ? given : DEFAULT_ROUTE;
+      const chosen = routeOn(exclusive, given);
       const listed = exclusive === undefined ? route.upstreams : [{ upstream: exclusive, weight: 0 }];
       // Every upstream of the route that takes a Messages request, whatever keys this process holds: the Worker that
       // sends the call reads its own. On an account's keys, only those the account holds a key for.
