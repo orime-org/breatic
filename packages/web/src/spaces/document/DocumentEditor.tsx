@@ -316,6 +316,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   // card into view, as a press on its highlight does. A thread settled since is opened all the same. Declared after the
   // effect that mounts the editor, so the selection lands on the view the page shows.
   const t = useTranslation();
+  // The panel opens on it: whether the thread still has a card, and under which filter, is the panel's to judge.
+  const [revealing, setRevealing] = React.useState<string | null>(null);
   useTakeAnnotationOpen(spaceId, (target) => {
     if (target.surface !== 'document') return;
     const thread = commentsOn(handle.editor)?.threadStore.getThreads().get(target.threadId);
@@ -323,8 +325,11 @@ export const DocumentEditor = React.memo(function DocumentEditor({
       toast.warning(t('annotation.mention.threadGone'));
       return;
     }
-    selectThreads(handle.editor, [target.threadId]);
+    if (panelOpen) closePanel();
+    setRevealing(target.threadId);
+    setRailOpen(true);
   });
+  const revealed = React.useCallback(() => setRevealing(null), []);
 
   // Where an Agent proposal landed is shown once per landing: a hidden Space
   // runs its effects again when shown, and the user may have scrolled away
@@ -582,6 +587,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
                 <DocumentCommentRail
                   editor={handle.editor}
                   rail={rail}
+                  noticeThread={revealing}
+                  onRevealed={revealed}
                   myRole={myRole}
                   onClose={closeRail}
                   scroller={viewport}

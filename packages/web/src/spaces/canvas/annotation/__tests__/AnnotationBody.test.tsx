@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
+import { mentionMarkdown } from '@breatic/shared';
 import { AnnotationBody } from '@web/spaces/canvas/annotation/AnnotationBody';
 
 /**
@@ -130,5 +131,15 @@ describe('a mention in a sticky (inner#2342)', () => {
     const el = body('ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now');
     expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Ann');
     expect(el.querySelector('a')).toBeNull();
+  });
+});
+
+describe('a mention of a name that holds markdown punctuation (inner#2342)', () => {
+  it('draws the whole name in the chip and nothing around it', () => {
+    for (const name of ['Ann [PM]', '*Ann*', 'x`y`']) {
+      const el = body(`hi ${mentionMarkdown('11111111-1111-4111-8111-111111111111', name)} ok`);
+      expect(el.textContent).toBe(`hi @${name} ok`);
+      expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent(`@${name}`);
+    }
   });
 });

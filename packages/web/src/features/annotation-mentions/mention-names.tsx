@@ -6,7 +6,7 @@
  * no longer on the Project's roster.
  */
 import * as React from 'react';
-import { bodyFromMentionText } from '@breatic/shared';
+import { mentionParts } from '@breatic/shared';
 
 /** A member who can be mentioned. */
 export interface MentionMember {
@@ -82,11 +82,10 @@ export const MentionChip = React.memo(function MentionChip({ userId, name }: { u
  * @returns The words.
  */
 export const MentionText = React.memo(function MentionText({ text }: { text: string }): React.JSX.Element {
-  const [paragraph] = bodyFromMentionText(text) as Array<{ content: Array<{ type: string; text?: string; props?: { userId: string; name: string } }> }>;
   return (
     <>
-      {(paragraph?.content ?? []).map((run, i) =>
-        run.type === 'mention' && run.props ? <MentionChip key={i} userId={run.props.userId} name={run.props.name} /> : <React.Fragment key={i}>{run.text}</React.Fragment>,
+      {mentionParts(text).map((part, i) =>
+        typeof part === 'string' ? <React.Fragment key={i}>{part}</React.Fragment> : <MentionChip key={i} userId={part.props.userId} name={part.props.name} />,
       )}
     </>
   );

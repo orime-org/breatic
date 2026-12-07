@@ -108,5 +108,5 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
   );
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
     onReply={onReply} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
-    onEdit={editable ? onEdit : undefined} />;
+    onEdit={editable ? onEdit : undefined} allowMentions={noticeTarget !== undefined} />;
 }

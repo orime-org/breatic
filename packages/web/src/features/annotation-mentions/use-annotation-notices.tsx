@@ -6,7 +6,7 @@
  * this runs; a failed request leaves it there and says the notice was not sent.
  */
 import * as React from 'react';
-import { ANNOTATION_NOTICE_EXCERPT_MAX, mentionPlainText, type AnnotationTarget } from '@breatic/shared';
+import { annotationNoticeExcerpt, type AnnotationTarget } from '@breatic/shared';
 
 import { annotationNoticesApi } from '@web/data/api/annotation-notices';
 import { spaceNameOf } from '@web/data/yjs/project-meta';
@@ -55,7 +55,7 @@ export function useAnnotationNotices(): NotifyAnnotationWrite {
           replies,
           space: { id: place.spaceId, name: spaceNameOf(place.projectId, place.spaceId), type: place.spaceType },
           target,
-          excerpt: mentionPlainText(text).trim().slice(0, ANNOTATION_NOTICE_EXCERPT_MAX),
+          excerpt: annotationNoticeExcerpt(text),
         })
         .catch(() => {
           toast.warning(t('annotation.mention.noticeFailed'));

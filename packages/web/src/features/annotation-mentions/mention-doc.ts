@@ -7,7 +7,7 @@
  */
 import type { JSONContent } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';
-import { bodyFromMentionText, mentionMarkdown } from '@breatic/shared';
+import { mentionMarkdown, mentionParts } from '@breatic/shared';
 
 /** The editor node a mention is. */
 export const ANNOTATION_MENTION_NODE = 'annotationMention';
@@ -20,10 +20,9 @@ export const ANNOTATION_MENTION_NODE = 'annotationMention';
  */
 export function docFromMentionText(text: string): JSONContent {
   const paragraphs = text.split('\n').map((line): JSONContent => {
-    const [block] = bodyFromMentionText(line) as Array<{ content: Array<{ type: string; text?: string; props?: { userId: string; name: string } }> }>;
-    const content = (block?.content ?? []).flatMap((run): JSONContent[] => {
-      if (run.type === 'mention' && run.props) return [{ type: ANNOTATION_MENTION_NODE, attrs: { ...run.props } }];
-      return run.text ? [{ type: 'text', text: run.text }] : [];
+    const content = mentionParts(line).flatMap((part): JSONContent[] => {
+      if (typeof part !== 'string') return [{ type: ANNOTATION_MENTION_NODE, attrs: { ...part.props } }];
+      return part ? [{ type: 'text', text: part }] : [];
     });
     return content.length > 0 ? { type: 'paragraph', content } : { type: 'paragraph' };
   });

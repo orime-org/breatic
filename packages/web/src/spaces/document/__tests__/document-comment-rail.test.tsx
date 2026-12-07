@@ -54,6 +54,7 @@ import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
+import { useAnnotationOpenStore } from '@web/features/annotation-mentions/annotation-open';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -396,6 +397,51 @@ describe('the comment panel', () => {
     const user = userEvent.setup();
     await user.click(screen.getByTestId('doc-rail-comments'));
   }
+
+  /**
+   * Shows the body as the Space a bell notice asked for, and hands it the thread to open (inner#2342).
+   * @param threadId - The thread the notice points at.
+   */
+  async function openFromNotice(threadId: string): Promise<void> {
+    act(() => {
+      useAnnotationOpenStore.getState().request({ spaceId: 'space-1', target: { surface: 'document', threadId } });
+    });
+    render(<DocumentEditor handle={handle} myRole='editor' readOnly={false} spaceId='space-1' />);
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+  }
+
+  it('opens a settled thread a notice points at, showing every thread so its card is there', async () => {
+    show();
+    await comment(0, 5, 'about alpha');
+    const comments = handle.editor.getExtension(CommentsExtension)!;
+    const threadId = [...comments.threadStore.getThreads().keys()][0]!;
+    await act(async () => {
+      await comments.threadStore.resolveThread({ threadId });
+    });
+    unmountBody();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(screen.getByTestId('doc-comment-card')).toHaveAttribute('data-selected', 'true'));
+    expect(selectedThreadsIn(handle.editor.prosemirrorState)).toEqual([threadId]);
+  });
+
+  it('says a thread is gone when a notice points at one whose words were all deleted', async () => {
+    show();
+    await comment(0, 5, 'about alpha');
+    const comments = handle.editor.getExtension(CommentsExtension)!;
+    const threadId = [...comments.threadStore.getThreads().keys()][0]!;
+    const run = firstRun();
+    act(() => {
+      const view = handle.editor.prosemirrorView!;
+      view.dispatch(view.state.tr.delete(run.from, run.to));
+    });
+    unmountBody();
+    vi.mocked(toast.warning).mockClear();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    expect(screen.queryByTestId('doc-comment-card')).toBeNull();
+  });
 
   it('stays away until the user opens it', () => {
     show();
