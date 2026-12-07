@@ -686,6 +686,12 @@ describe("a new node drawing on an existing generation (implementation adversary
   });
 });
 
+/** The canvas with a node named in Chinese. */
+const NAMED_IN_CJK: ReadCanvas = {
+  ...CANVAS,
+  nodes: CANVAS.nodes.map((node) => (node.id === "n-hero" ? { ...node, name: "主角" } : node)),
+};
+
 describe("a node of the canvas written as @ and its name in words (implementation adversary round 1, F1)", () => {
   it("is refused, naming what was typed and saying a node is @'d by a ref", async () => {
     const reason = await refusal(propose(onCanvas([at("n-poster", { prompt: [{ text: "@Hero in blue" }] })])));
@@ -700,6 +706,14 @@ describe("a node of the canvas written as @ and its name in words (implementatio
 
   it("takes an @ that names no node of the canvas as words", async () => {
     await placed(propose(onCanvas([at("n-poster", { prompt: [{ text: "Email us @studio" }] })])));
+  });
+
+  it.each([
+    ["Chinese", "让@Hero走进房间"],
+    ["Japanese", "@Heroが走る"],
+  ])("is refused in %s words, where no space follows a name", async (_language, words) => {
+    const reason = await refusal(propose(onCanvas([at("n-poster", { prompt: [{ text: words.replace("Hero", "主角") }] })], {}), [NAMED_IN_CJK]));
+    expect(reason).toContain("@主角");
   });
 
   it("takes a node's name inside a longer word after an @ as words", async () => {

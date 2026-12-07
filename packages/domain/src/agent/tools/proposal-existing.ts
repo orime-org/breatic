@@ -334,8 +334,13 @@ function drawnOn(sent: Sent): Array<{ index: number; by: string }> {
   ];
 }
 
+/** A character of a script that puts spaces between words, where a name runs on only into a longer word. */
+const SPACED_SCRIPT = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
+
 /**
- * Whether words hold an @ and a name as a whole word: not the start of a longer one.
+ * Whether words hold an @ and a name, not the start of a longer word: in a
+ * script that spaces its words the name must end there; Chinese, Japanese and
+ * Korean run a name straight into the words after it.
  * @param words - The words.
  * @param name - The name.
  * @returns True when they do.
@@ -343,8 +348,10 @@ function drawnOn(sent: Sent): Array<{ index: number; by: string }> {
  */
 function mentions(words: string, name: string): boolean {
   const typed = `@${name}`;
+  const spacedEnd = SPACED_SCRIPT.test(name.slice(-1));
   for (let at = words.indexOf(typed); at !== -1; at = words.indexOf(typed, at + 1)) {
-    if (!/^[\p{L}\p{N}]/u.test(words.slice(at + typed.length))) return true;
+    const next = words.charAt(at + typed.length);
+    if (!(spacedEnd && SPACED_SCRIPT.test(next))) return true;
   }
   return false;
 }
