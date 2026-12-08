@@ -7,6 +7,9 @@
 # vendor_ids is the id an upstream serves one of our models under.
 # openrouter_backends holds every call of a model to the OpenRouter backends
 # named (an open-weight model to its maker's own, which serves it unquantized);
+# OpenRouter counts DeepSeek's own backend among those that may train on
+# request data, so the OpenRouter account must allow paid endpoints that train
+# on request data (its privacy settings) or every DeepSeek call is refused;
 # openrouter_ignore lists the OpenRouter backends (provider slugs) every call of
 # a model skips, ones measured to serve it broken. prices are
 # the direct token prices, in USD per million tokens, for upstreams that report
