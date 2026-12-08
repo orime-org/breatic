@@ -11,7 +11,7 @@
  */
 
 import type { Editor } from '@tiptap/core';
-import { autoUpdate, computePosition, offset, type Placement } from '@floating-ui/dom';
+import { autoUpdate, computePosition, offset, shift, type Placement } from '@floating-ui/dom';
 import type { Transaction } from '@tiptap/pm/state';
 import { ReactRenderer } from '@tiptap/react';
 import {
@@ -72,6 +72,11 @@ export interface MentionSuggestionInput<T> {
   renderItem: (item: T) => React.ReactNode;
   /** Where the popup sits against the caret. */
   placement: Placement;
+  /**
+   * Slide the popup sideways only as far as keeps it in the window. A box fixed by the window edge (an annotation
+   * panel) takes this; a box on the canvas leaves it off and its list stays on the `@`.
+   */
+  keepOnScreen?: boolean;
   /**
    * Ref the open popup writes a `refresh()` into. The caller runs it when what
    * `resolveList` reads changes without an edit in this editor, which the
@@ -274,11 +279,10 @@ export function makeMentionSuggestion<T>(
             // viewport corner). Restores the pre-autoUpdate `if (!rect) return`.
             if (!el || !clientRect()) return;
             void computePosition(reference, el, {
-              // No flip / shift (user 2026-07-20): the list stays on its `@` and
-              // clips at the viewport edge. Collision middleware would keep it
-              // on screen after the caret moved off, away from the `@`.
+              // No flip (user 2026-07-20): the list stays on its `@` and clips at
+              // the viewport edge; only a box that asks slides it back sideways.
               placement: input.placement,
-              middleware: [offset(6)],
+              middleware: input.keepOnScreen ? [offset(6), shift({ padding: 8 })] : [offset(6)],
             }).then(({ x, y }) => {
               if (!el) return;
               el.style.left = `${x}px`;

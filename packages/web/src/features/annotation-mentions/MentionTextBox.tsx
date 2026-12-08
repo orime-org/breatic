@@ -35,8 +35,6 @@ import { cn } from '@web/lib/utils';
 
 export type { MentionMember };
 
-/** Where the `@` list opens from the caret. */
-export type MentionListPlacement = 'bottom-start' | 'bottom-end';
 
 /** What a caller can ask of the box. */
 export interface MentionTextBoxHandle {
@@ -67,8 +65,6 @@ interface MentionTextBoxProps {
   className?: string;
   /** Receives the box's handle. */
   boxRef?: React.Ref<MentionTextBoxHandle>;
-  /** Where the `@` list opens from the caret: `bottom-end` keeps it on screen for a box by the right edge. */
-  listPlacement?: MentionListPlacement;
 }
 
 /**
@@ -130,10 +126,9 @@ interface Wiring {
  * TipTap's default keymap, which would otherwise break the line on Enter.
  * @param live - The live inputs.
  * @param allowMentions - Whether @ opens the member list.
- * @param listPlacement - Which side of the caret the list opens on.
  * @returns The extension.
  */
-function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, listPlacement: MentionListPlacement): Extension {
+function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extension {
   const suggestion = makeMentionSuggestion<MentionMember>({
     resolveList: (query) => {
       const q = query.toLowerCase().replace(/\s+/g, '');
@@ -151,7 +146,10 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, listPla
         <span data-mention-name='' className='truncate'>{member.name}</span>
       </span>
     ),
-    placement: listPlacement,
+    // Above the `@`, its left edge on the `@`: a write box takes its lines below where they start (user 2026-12-08).
+    // Kept on screen, since the boxes sit in panels by the window edge.
+    placement: 'top-start',
+    keepOnScreen: true,
   });
   let pressing = false;
   return Extension.create({
@@ -246,7 +244,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
       UndoRedo,
       MentionNode,
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
-      boxRules(live, allowMentions, props.listPlacement ?? 'bottom-start'),
+      boxRules(live, allowMentions),
     ],
     content: docFromMentionText(value),
     editorProps: {

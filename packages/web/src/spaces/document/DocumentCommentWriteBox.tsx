@@ -113,8 +113,6 @@ export function DocumentCommentWriteBox({
             maxLength={NOTE_MAX_CHARS}
             focusOnArrival={autoFocus}
             allowMentions={allowMentions}
-            // Every box this draws sits by the right edge of the window (the comment panel, the annotation list).
-            listPlacement='bottom-end'
             testId={`doc-comment-${name}-input`}
             className='px-2 py-1 text-sm'
           />
