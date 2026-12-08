@@ -12,6 +12,7 @@ import {
   bodyFromMentionText,
   mentionInline,
   mentionParts,
+  isUserId,
   mentionTextFromBody,
   mentionMarkdown,
   mentionPlainText,
@@ -131,5 +132,19 @@ describe("text typed before a mention (inner#2342 review round 2)", () => {
     const text = `[@todo please check ${mentionMarkdown(A, "Bob")} ok`;
     expect(mentionParts(text)).toEqual(["[@todo please check ", mentionInline(A, "Bob"), " ok"]);
     expect(mentionPlainText(text)).toBe("[@todo please check @Bob ok");
+  });
+});
+
+describe("a backslash typed just before a mention (inner#2342 review round 3)", () => {
+  it("keeps the typed text, backslash included, apart from the mention", () => {
+    const text = `[@x\\${mentionMarkdown(A, "Bob")}`;
+    expect(mentionParts(text)).toEqual(["[@x\\", mentionInline(A, "Bob")]);
+  });
+});
+
+describe("isUserId", () => {
+  it("accepts a user id and refuses anything else", () => {
+    expect(isUserId(A)).toBe(true);
+    for (const other of ["", "abc", `${A}x`, "----------------------------------->"]) expect(isUserId(other)).toBe(false);
   });
 });

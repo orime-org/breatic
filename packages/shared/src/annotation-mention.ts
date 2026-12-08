@@ -14,8 +14,21 @@
 /** Matches a user id: the canonical UUID text form. */
 const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One markdown mention: `[@name](mention:id)`, every ASCII punctuation mark in the name escaped. */
-const MENTION_LINK = /\[@((?:\\.|[^[\]\\])*)\]\(mention:([0-9a-fA-F-]{36})\)/g;
+/**
+ * Whether a value is a user id.
+ * @param value - The value.
+ * @returns True for the canonical UUID text form.
+ * @throws {never} Never.
+ */
+export function isUserId(value: string): boolean {
+  return USER_ID.test(value);
+}
+
+/**
+ * One markdown mention: `[@name](mention:id)`, every ASCII punctuation mark in the name escaped. A name holds no
+ * unescaped punctuation, so text typed before a mention (an unclosed `[@`, a trailing backslash) never joins its name.
+ */
+const MENTION_LINK = /\[@((?:\\[!-/:-@[-`{-~]|[^!-/:-@[-`{-~\\])*)\]\(mention:([0-9a-fA-F-]{36})\)/g;
 
 /** A mention as a BlockNote inline. */
 export interface MentionInline {
