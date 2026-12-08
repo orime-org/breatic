@@ -13,7 +13,6 @@ import * as React from 'react';
 import { Button } from '@web/components/ui/button';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 
-/** Imperative handle so the suggestion can forward key events into the list. */
 /**
  * A press anywhere on the list -- a row, the gap between rows, its padding or scrollbar -- leaves the focus in the
  * editor it writes into: a box that acts on losing focus (a new sticky drops its words) would otherwise take it for
@@ -25,6 +24,7 @@ function keepEditorFocus(event: React.MouseEvent): void {
   event.preventDefault();
 }
 
+/** Imperative handle so the suggestion can forward key events into the list. */
 export interface MentionListRef {
   /** Returns true when the key was handled, false otherwise. */
   onKeyDown: (event: KeyboardEvent) => boolean;

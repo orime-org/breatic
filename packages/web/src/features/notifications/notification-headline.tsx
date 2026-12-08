@@ -339,7 +339,7 @@ export function notificationHeadline(
     return t('notifications.headline.storageQuotaExceeded');
   }
 
-  // An annotation notice (inner#2342) names who wrote and in which Space; the row itself opens the annotation.
+  // An annotation notice (inner#2342) names who wrote and in which Space; its Open button opens the annotation.
   if (n.type === 'annotation.mention' || n.type === 'annotation.reply') {
     const writer = resolved.users[str(n.payload, 'fromUserId')];
     const space = n.payload.space as { name?: unknown } | undefined;
