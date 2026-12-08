@@ -160,3 +160,15 @@ describe('a mention where markdown reads something a sticky does not draw (inner
     expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Ann [PM]');
   });
 });
+
+describe('a mention typed straight after a bare address (inner#2342)', () => {
+  it('keeps the address a link and draws the mention as the chip', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    for (const [typed, href] of [['https://x.com', 'https://x.com'], ['www.example.com/', 'http://www.example.com/']]) {
+      const el = body(`see ${typed}${mentionMarkdown(id, 'Bob')} ok`);
+      expect(el.textContent).toBe(`see ${typed}@Bob ok`);
+      expect(el.querySelector('a')).toHaveAttribute('href', href);
+      expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Bob');
+    }
+  });
+});

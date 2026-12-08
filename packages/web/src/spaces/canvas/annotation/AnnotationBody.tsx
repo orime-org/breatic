@@ -45,34 +45,67 @@ interface TextTreeNode {
   value?: string;
   url?: string;
   children?: TextTreeNode[];
+  position?: { start: { offset?: number }; end: { offset?: number } };
+}
+
+/**
+ * The nodes for a run of text: its plain parts as text, its mentions as links to `mention:<userId>`.
+ * @param text - The text, mentions written as markdown.
+ * @returns The nodes.
+ * @throws {never} Never.
+ */
+function mentionNodes(text: string): TextTreeNode[] {
+  return mentionParts(text).map((part): TextTreeNode => typeof part === 'string'
+    ? { type: 'text', value: part }
+    : { type: 'link', url: `${MENTION_SCHEME}${part.props.userId}`, children: [{ type: 'text', value: `@${part.props.name}` }] });
 }
 
 /**
  * Splits every mention left in a text run into its own link node, which the anchor below draws as the chip. Markdown
  * reads a mention as a link only where links are drawn; after a `!`, a backslash, or inside a structure a sticky keeps
- * as typed (a heading, a quote), it is text, and would otherwise show its address (inner#2342).
+ * as typed (a heading, a quote), it is text, and would otherwise show its address (inner#2342). An address typed with
+ * no space before a mention takes the mention's `[@name` into itself (GFM links a bare address up to the next space),
+ * so that pair is read again from the source: the address stays a link, the mention becomes the chip.
  * @returns The transform over the tree.
  * @throws {never} Never.
  */
-function mentionsInText(): (tree: TextTreeNode) => void {
-  /**
-   * Rewrites one node's children.
-   * @param node - The node.
-   * @throws {never} Never.
-   */
-  const walk = (node: TextTreeNode): void => {
-    if (!node.children) return;
-    node.children = node.children.flatMap((child): TextTreeNode[] => {
-      if (child.type !== 'text' || child.value === undefined) {
-        walk(child);
-        return [child];
+function mentionsInText(): (tree: TextTreeNode, file: { value: unknown }) => void {
+  return (tree, file) => {
+    const source = String(file.value);
+    /**
+     * Rewrites one node's children.
+     * @param node - The node.
+     * @throws {never} Never.
+     */
+    const walk = (node: TextTreeNode): void => {
+      if (!node.children) return;
+      const out: TextTreeNode[] = [];
+      const children = node.children;
+      for (let i = 0; i < children.length; i += 1) {
+        const child = children[i]!;
+        const next = children[i + 1];
+        const from = child.position?.start.offset;
+        const to = next?.position?.end.offset;
+        if (child.type === 'link' && next?.type === 'text' && next.value?.startsWith('](mention:') && from !== undefined && to !== undefined) {
+          const [address, ...rest] = mentionNodes(source.slice(from, to));
+          if (address?.type === 'text' && address.value) {
+            const scheme = /^(?:mailto:|http:\/\/)/.exec(child.url ?? '')?.[0] ?? '';
+            const url = address.value.startsWith(scheme) ? address.value : `${scheme}${address.value}`;
+            out.push({ type: 'link', url, children: [address] }, ...rest);
+            i += 1;
+            continue;
+          }
+        }
+        if (child.type === 'text' && child.value !== undefined) out.push(...mentionNodes(child.value));
+        else {
+          walk(child);
+          out.push(child);
+        }
       }
-      return mentionParts(child.value).map((part): TextTreeNode => typeof part === 'string'
-        ? { type: 'text', value: part }
-        : { type: 'link', url: `${MENTION_SCHEME}${part.props.userId}`, children: [{ type: 'text', value: `@${part.props.name}` }] });
-    });
+      node.children = out;
+    };
+    walk(tree);
   };
-  return walk;
 }
 
 const PLUGINS: Options['remarkPlugins'] = [remarkGfm, keepUnsupportedAsTyped, mentionsInText];
