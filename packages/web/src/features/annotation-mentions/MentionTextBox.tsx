@@ -27,7 +27,7 @@ import {
   mentionTextFromDoc,
   visibleLength,
 } from '@web/features/annotation-mentions/mention-doc';
-import { MentionChip, MentionRosterProvider, useMentionMembers, type MentionMember } from '@web/features/annotation-mentions/mention-names';
+import { MentionChip, useMentionMembers, type MentionMember } from '@web/features/annotation-mentions/mention-names';
 import { makeMentionSuggestion } from '@web/features/reference-mention/mention-suggestion';
 import { createLocalUserInputTracker } from '@web/features/reference-mention/reference-mention-local-input';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -53,8 +53,6 @@ interface MentionTextBoxProps {
   onSubmit: () => void;
   /** Escape with no `@` list open; returns whether the box handled it. */
   onEscape?: () => boolean;
-  /** Who the box can mention; the Project's roster when left out. */
-  members?: readonly MentionMember[];
   /** Whether @ opens the member list; off for a box whose words stay plain. */
   allowMentions?: boolean;
   /** The placeholder while it is empty. */
@@ -229,8 +227,7 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, listPla
  */
 export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
   const { value, onChange, placeholder, focusOnArrival = false, allowMentions = true, testId, className } = props;
-  const roster = useMentionMembers();
-  const members = props.members ?? roster;
+  const members = useMentionMembers();
   const t = useTranslation();
   const live = React.useRef<Wiring>({ members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, emptyLabel: '' });
   live.current = { members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, emptyLabel: t('annotation.mention.empty') };
@@ -304,10 +301,8 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
   );
 
   return (
-    <MentionRosterProvider members={members}>
-      <div ref={shell} role='presentation' onKeyDown={onClaimedEscape}>
-        <EditorContent editor={editor} />
-      </div>
-    </MentionRosterProvider>
+    <div ref={shell} role='presentation' onKeyDown={onClaimedEscape}>
+      <EditorContent editor={editor} />
+    </div>
   );
 }

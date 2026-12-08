@@ -12,6 +12,7 @@ import * as React from 'react';
 
 import { mentionMarkdown } from '@breatic/shared';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
+import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
 import type { MentionMember } from '@web/features/annotation-mentions/MentionTextBox';
 
 const LI = '11111111-1111-4111-8111-111111111111';
@@ -43,7 +44,7 @@ async function mount(value = '', members = MEMBERS): Promise<{ editor: Editor; o
    */
   function Host(): React.JSX.Element {
     const [v, setV] = React.useState(value);
-    return <MentionTextBox value={v} onChange={(next) => { setV(next); onChange(next); }} onSubmit={onSubmit} members={members} placeholder='Write' />;
+    return <MentionRosterProvider members={members}><MentionTextBox value={v} onChange={(next) => { setV(next); onChange(next); }} onSubmit={onSubmit} placeholder='Write' /></MentionRosterProvider>;
   }
   render(<Host />);
   const editor = await waitFor(() => {
@@ -109,7 +110,7 @@ describe('MentionTextBox', () => {
   it('closes the list on Escape and keeps what was typed, leaving the next Escape to the box', async () => {
     const onEscape = vi.fn(() => true);
     const onChange = vi.fn();
-    render(<MentionTextBox value='' onChange={onChange} onSubmit={vi.fn()} onEscape={onEscape} members={MEMBERS} placeholder='Write' />);
+    render(<MentionRosterProvider members={MEMBERS}><MentionTextBox value='' onChange={onChange} onSubmit={vi.fn()} onEscape={onEscape} placeholder='Write' /></MentionRosterProvider>);
     const editor = await waitFor(() => {
       const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
       if (!dom?.editor) throw new Error('editor not mounted');
@@ -126,7 +127,7 @@ describe('MentionTextBox', () => {
   });
 
   it('keeps the focus in the box when its no-members line is pressed (inner#2342)', async () => {
-    render(<MentionTextBox value='' onChange={vi.fn()} onSubmit={vi.fn()} members={[]} placeholder='Write' />);
+    render(<MentionRosterProvider members={[]}><MentionTextBox value='' onChange={vi.fn()} onSubmit={vi.fn()} placeholder='Write' /></MentionRosterProvider>);
     const editor = await waitFor(() => {
       const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
       if (!dom?.editor) throw new Error('editor not mounted');
@@ -183,7 +184,7 @@ describe('MentionTextBox', () => {
 
   it('keeps as much of a long paste as the cap holds, as the plain box did', async () => {
     const onChange = vi.fn();
-    render(<MentionTextBox value='ab' onChange={onChange} onSubmit={vi.fn()} members={MEMBERS} placeholder='Write' maxLength={5} />);
+    render(<MentionRosterProvider members={MEMBERS}><MentionTextBox value='ab' onChange={onChange} onSubmit={vi.fn()} placeholder='Write' maxLength={5} /></MentionRosterProvider>);
     const editor = await waitFor(() => {
       const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
       if (!dom?.editor) throw new Error('editor not mounted');
@@ -206,7 +207,7 @@ describe('MentionTextBox', () => {
     function Host({ mode }: { mode: 'visible' | 'hidden' }): React.JSX.Element {
       return (
         <React.Activity mode={mode}>
-          <MentionTextBox value='kept' onChange={vi.fn()} onSubmit={vi.fn()} members={MEMBERS} placeholder='Write' />
+          <MentionRosterProvider members={MEMBERS}><MentionTextBox value='kept' onChange={vi.fn()} onSubmit={vi.fn()} placeholder='Write' /></MentionRosterProvider>
         </React.Activity>
       );
     }
