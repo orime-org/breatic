@@ -15,7 +15,7 @@
 const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** One markdown mention: `[@name](mention:id)`, every ASCII punctuation mark in the name escaped. */
-const MENTION_LINK = /\[@((?:\\.|[^\]\\])*)\]\(mention:([0-9a-fA-F-]{36})\)/g;
+const MENTION_LINK = /\[@((?:\\.|[^[\]\\])*)\]\(mention:([0-9a-fA-F-]{36})\)/g;
 
 /** A mention as a BlockNote inline. */
 export interface MentionInline {

@@ -125,3 +125,11 @@ describe("mentionParts", () => {
     expect(mentionParts(`a ${mentionMarkdown(A, "Ann")} b`)).toEqual(["a ", mentionInline(A, "Ann"), " b"]);
   });
 });
+
+describe("text typed before a mention (inner#2342 review round 2)", () => {
+  it("keeps an unclosed [@ the user typed as text, apart from the mention after it", () => {
+    const text = `[@todo please check ${mentionMarkdown(A, "Bob")} ok`;
+    expect(mentionParts(text)).toEqual(["[@todo please check ", mentionInline(A, "Bob"), " ok"]);
+    expect(mentionPlainText(text)).toBe("[@todo please check @Bob ok");
+  });
+});
