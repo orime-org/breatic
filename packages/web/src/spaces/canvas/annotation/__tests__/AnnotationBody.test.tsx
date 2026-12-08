@@ -143,3 +143,20 @@ describe('a mention of a name that holds markdown punctuation (inner#2342)', () 
     }
   });
 });
+
+describe('a mention where markdown reads something a sticky does not draw (inner#2342)', () => {
+  it('still draws the chip, and never the address behind it', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    for (const [before, shown] of [['great!', 'great!'], ['> quote ', '> quote '], ['# Notes ', '# Notes '], ['C:\\', 'C:']]) {
+      const el = body(`${before}${mentionMarkdown(id, 'Bob')}`);
+      expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Bob');
+      expect(el.textContent).toBe(`${shown}@Bob`);
+      expect(el.textContent).not.toContain('mention:');
+    }
+  });
+
+  it('draws a punctuated name whole when the mention is kept as typed', () => {
+    const el = body(`# Notes ${mentionMarkdown('11111111-1111-4111-8111-111111111111', 'Ann [PM]')}`);
+    expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Ann [PM]');
+  });
+});

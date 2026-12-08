@@ -7,7 +7,7 @@
  * was replied to; a rewrite tells only the people it newly mentions. The server drops the writer, non-members and
  * anyone told twice.
  */
-import { mentionedUserIds, newlyMentioned } from '@breatic/shared';
+import { isUserId, mentionedUserIds, newlyMentioned } from '@breatic/shared';
 
 /** One comment of a thread: who wrote it and its body, in either body format. */
 export interface ThreadComment {
@@ -28,7 +28,8 @@ export type AnnotationWrite =
  * @throws {never} Never.
  */
 export function annotationParticipants(thread: readonly ThreadComment[]): string[] {
-  return [...new Set(thread.flatMap((comment) => [comment.authorId, ...mentionedUserIds(comment.body)]))];
+  // An author with no user id (a write made before the user was known) is nobody to tell.
+  return [...new Set(thread.flatMap((comment) => [comment.authorId, ...mentionedUserIds(comment.body)]))].filter(isUserId);
 }
 
 /**

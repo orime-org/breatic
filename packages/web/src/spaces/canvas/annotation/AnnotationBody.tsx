@@ -18,6 +18,8 @@ import Markdown, { defaultUrlTransform } from 'react-markdown';
 import type { Components, Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { mentionParts } from '@breatic/shared';
+
 import { MentionChip } from '@web/features/annotation-mentions/mention-names';
 import { keepUnsupportedAsTyped } from '@web/spaces/canvas/annotation/keep-unsupported-as-typed';
 
@@ -37,7 +39,43 @@ const DRAWN_TAGS = [
   'li',
 ] as const;
 
-const PLUGINS: Options['remarkPlugins'] = [remarkGfm, keepUnsupportedAsTyped];
+/** The part of a markdown node this file reads and writes. */
+interface TextTreeNode {
+  type: string;
+  value?: string;
+  url?: string;
+  children?: TextTreeNode[];
+}
+
+/**
+ * Splits every mention left in a text run into its own link node, which the anchor below draws as the chip. Markdown
+ * reads a mention as a link only where links are drawn; after a `!`, a backslash, or inside a structure a sticky keeps
+ * as typed (a heading, a quote), it is text, and would otherwise show its address (inner#2342).
+ * @returns The transform over the tree.
+ * @throws {never} Never.
+ */
+function mentionsInText(): (tree: TextTreeNode) => void {
+  /**
+   * Rewrites one node's children.
+   * @param node - The node.
+   * @throws {never} Never.
+   */
+  const walk = (node: TextTreeNode): void => {
+    if (!node.children) return;
+    node.children = node.children.flatMap((child): TextTreeNode[] => {
+      if (child.type !== 'text' || child.value === undefined) {
+        walk(child);
+        return [child];
+      }
+      return mentionParts(child.value).map((part): TextTreeNode => typeof part === 'string'
+        ? { type: 'text', value: part }
+        : { type: 'link', url: `${MENTION_SCHEME}${part.props.userId}`, children: [{ type: 'text', value: `@${part.props.name}` }] });
+    });
+  };
+  return walk;
+}
+
+const PLUGINS: Options['remarkPlugins'] = [remarkGfm, keepUnsupportedAsTyped, mentionsInText];
 
 const COMPONENTS: Components = {
   // A canvas holds unsaved gestures — a selection, a half-dragged group — and

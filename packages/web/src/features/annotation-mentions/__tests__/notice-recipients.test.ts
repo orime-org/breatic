@@ -24,6 +24,10 @@ describe('annotationParticipants', () => {
       { authorId: A, body: mentionMarkdown(B, 'Bo') },
     ])).toEqual([A, B, C]);
   });
+
+  it('leaves out an author with no user id, which a request would refuse along with everyone else in it', () => {
+    expect(annotationParticipants([{ authorId: '', body: 'old' }, { authorId: A, body: 'ok' }])).toEqual([A]);
+  });
 });
 
 describe('noticeRecipients', () => {
