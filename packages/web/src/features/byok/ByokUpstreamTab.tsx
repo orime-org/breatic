@@ -144,7 +144,7 @@ const UpstreamList = React.memo(function UpstreamList({
                   {/* The row fills drop muted text under 4.5:1, so a chosen or hovered row reads it in the row token. */}
                   <span
                     className={cn(
-                      'truncate text-2xs',
+                      'whitespace-normal text-2xs',
                       failed ? 'text-status-error-foreground' : chosen ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted',
                     )}
                     data-testid='byok-runs-summary'
