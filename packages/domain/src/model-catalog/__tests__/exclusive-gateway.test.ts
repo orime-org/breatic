@@ -53,7 +53,7 @@ describe("our keys on the exclusive gateway (inner#2339)", () => {
     expect(entry?.bound_upstreams).toEqual(["wavespeed", "openrouter"]);
   });
 
-  it("hands clients each model's prices as provider answers them now, so a price the gateway changes shows at once", () => {
+  it("hands clients each model's prices as provider answers them at each request, so a price provider read again from the gateway is not held back by the cached catalog", () => {
     useEnvWithKeys(ALL);
     getPricedModelCatalog();
     const rules = { model: IMAGE, upstreams: [{ upstream: "orime", fields: {}, steps: [], pricing: { kind: "formula", base_price: 1, formula: "", discount_rate: 100 } }] };

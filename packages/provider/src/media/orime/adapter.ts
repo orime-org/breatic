@@ -4,8 +4,8 @@
 /**
  * Our own gateway (inner#2339): a run is a task, `POST {base_url}/tasks` with our model id and our params as they are,
  * asked about at `GET /tasks/{id}`; the same answer says what the task cost once the gateway settled it. The gateway
- * runs each model's bindings itself, so a step around a model is a model of its own whose result is a reference
- * (`orf_…`) the next task takes.
+ * runs each model's bindings itself, so a step around a model is a model of its own: a step before it (an upload or a
+ * clone) answers a reference (`orf_…`) the next task takes, and a step after it (speech, a rig) answers the run's file.
  */
 
 import { z } from "zod";

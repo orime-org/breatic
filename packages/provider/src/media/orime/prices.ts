@@ -28,7 +28,6 @@ const priceListSchema = z.looseObject({
  * @param upstream - The exclusive upstream the deployment's keys reach.
  * @param keys - The deployment's keys.
  * @returns Its prices.
- * @throws {MalformedKey} When the key is not printable ASCII.
  */
 export function gatewayPrices(config: ProviderConfig, upstream: string, keys: KeySet): PublishedPrices {
   const url = `${config.upstreams[upstream]!.base_url}/pricing`;

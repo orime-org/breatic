@@ -120,7 +120,8 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
   const fake = await fakeUpstream();
   try {
     const pending: { kind: string }[] = [];
-    // The samples cover OpenRouter and our gateway, whose bindings are generated from the resellers' when its key is set.
+    // The samples cover OpenRouter and our gateway, whose bindings are generated from the resellers' when the
+    // configuration is read; the gateway's key here only sends the run to it.
     const gateway = binding.passthrough === true;
     fake.answer(gateway ? gatewayAnswers(model, binding) : openRouterAnswer);
     const upstreams = { ...config.upstreams, [binding.upstream]: { ...config.upstreams[binding.upstream]!, base_url: fake.url } };

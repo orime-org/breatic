@@ -618,7 +618,6 @@ function exclusiveOf(upstreams: Record<string, UpstreamDecl>, models: Record<str
  * @param config - The validated configuration.
  * @param keys - The key set a call runs on.
  * @returns The upstream, or undefined when the calls route as before.
- * @throws {MalformedKey} When an account's key is not printable ASCII.
  */
 export function exclusiveOn(config: ProviderConfig, keys: KeySet): string | undefined {
   const upstream = config.exclusive?.upstream;
