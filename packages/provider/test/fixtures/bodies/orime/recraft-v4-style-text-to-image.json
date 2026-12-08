@@ -1,0 +1,29 @@
+{
+  "model": "recraft-v4-style-text-to-image",
+  "upstream": "orime",
+  "model_id": "recraft-v4-style-text-to-image",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "style_match": "precise",
+        "style_images": [
+          "https://example.com/style_images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "recraft-v4-style-text-to-image",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "1:1",
+          "style_match": "precise",
+          "style_images": [
+            "https://example.com/style_images.png"
+          ]
+        }
+      }
+    }
+  ],
+  "steps": []
+}

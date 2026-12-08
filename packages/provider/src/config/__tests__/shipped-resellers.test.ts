@@ -6,7 +6,7 @@ import { buildBody } from "../../media/body.js";
 import { estimateCost, rejectedInput, type EstimateInput, type RejectedInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { droppedValues, type MediaBinding } from "../schema.js";
-import { catalog, disjuncts, resolvedParams, shipped } from "./shipped.js";
+import { catalog, disjuncts, resolvedParams, shipped, directKeys } from "./shipped.js";
 
 /**
  * The reseller each catalog model is bound to besides WaveSpeed and its id there: on OpenRouter
@@ -185,7 +185,7 @@ describe("the reseller bindings that serve only part of a model, or always send 
 });
 
 describe("the limits a reseller states beyond its schema", () => {
-  const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+  const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: JUDGED_AT });
@@ -731,7 +731,7 @@ describe("the limits a reseller states beyond its schema", () => {
         for (const when of movedByOne(reject.when)) {
           const key = `${model}: ${when}`;
           const moved = { ...definition, rejects: rejects.map((r, j) => (j === i ? { ...r, when } : r)) };
-          const mutant = createProvider({ config: { ...config, media: { models: { [model]: moved } } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+          const mutant = createProvider({ config: { ...config, media: { models: { [model]: moved } } }, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
           const told = (await verdicts(mutant.pricingRules(model))).some((v, k) => v !== before[k]);
           if (EQUIVALENT[key] === undefined) {
             if (!told) loose.push(key);

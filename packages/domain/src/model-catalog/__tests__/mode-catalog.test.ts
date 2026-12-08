@@ -25,7 +25,7 @@ import {
   type CanvasCapabilities,
 } from "../mode-catalog.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
   useFullCatalog,
@@ -109,14 +109,14 @@ describe("getCanvasCapabilities", () => {
   it("names the keys a model lacks once its only upstream's key is gone, and none while it is set", () => {
     // A subset assertion against the full answer holds even for code that
     // ignores keys entirely, so this subtracts the key and names what changes.
-    useEnvWithKeys(allProviderKeyNames().filter((name) => name !== "WAVESPEED_API_KEY"));
+    useEnvWithKeys(directProviderKeyNames().filter((name) => name !== "WAVESPEED_API_KEY"));
     const without = modelsForMode("audio", "tts");
     if (!without.available) throw new Error("tts is offered without its key");
     expect(without.models.find((model) => model.name === "realtime-tts-2")?.missingKeys, "tts runs on WaveSpeed alone").toEqual([
       "WAVESPEED_API_KEY",
     ]);
 
-    useEnvWithKeys(allProviderKeyNames());
+    useEnvWithKeys(directProviderKeyNames());
     const withKey = modelsForMode("audio", "tts");
     if (!withKey.available) throw new Error("tts is offered with its key");
     expect(withKey.models.find((model) => model.name === "realtime-tts-2")?.missingKeys).toBeUndefined();

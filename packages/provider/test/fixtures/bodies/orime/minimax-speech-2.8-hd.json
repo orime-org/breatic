@@ -1,0 +1,27 @@
+{
+  "model": "minimax-speech-2.8-hd",
+  "upstream": "orime",
+  "model_id": "minimax-speech-2.8-hd",
+  "runs": [
+    {
+      "params": {
+        "emotion": "happy",
+        "language_boost": "auto",
+        "speed": 1,
+        "volume": 1
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "minimax-speech-2.8-hd",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "emotion": "happy",
+          "language_boost": "auto",
+          "speed": 1,
+          "volume": 1
+        }
+      }
+    }
+  ],
+  "steps": []
+}

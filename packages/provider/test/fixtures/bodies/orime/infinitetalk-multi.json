@@ -1,0 +1,29 @@
+{
+  "model": "infinitetalk-multi",
+  "upstream": "orime",
+  "model_id": "infinitetalk-multi",
+  "runs": [
+    {
+      "params": {
+        "image": "https://example.com/image.png",
+        "left_audio": "https://example.com/left_audio.mp3",
+        "order": "left_right",
+        "resolution": "480p",
+        "right_audio": "https://example.com/right_audio.mp3"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "infinitetalk-multi",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "image": "https://example.com/image.png",
+          "left_audio": "https://example.com/left_audio.mp3",
+          "order": "left_right",
+          "resolution": "480p",
+          "right_audio": "https://example.com/right_audio.mp3"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

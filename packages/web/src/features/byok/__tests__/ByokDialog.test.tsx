@@ -144,7 +144,8 @@ const CHOICES: Record<string, string[]> = {
 };
 
 /**
- * One catalog entry, as `GET /models` carries it.
+ * One catalog entry, as `GET /models` carries it on a deployment whose own calls all go to its gateway (inner#2339):
+ * the upstreams it is bound to, apart from where the deployment's keys run it.
  * @param name - The model's id.
  * @param displayName - Its name on screen.
  * @param modality - Its catalog bucket.
@@ -159,7 +160,8 @@ function entry(name: string, displayName: string, modality: string, upstreams: s
     mode: 'generate',
     takes_prompt: true,
     params: {},
-    availability: { upstreams: upstreams.map((upstream, weight) => ({ upstream, weight, configured: true, envVar: `${upstream.toUpperCase()}_KEY` })) },
+    availability: { upstreams: [{ upstream: 'orime', weight: 0, configured: true, envVar: 'ORIME_API_KEY' }], exclusive: 'orime' },
+    bound_upstreams: upstreams,
   };
 }
 

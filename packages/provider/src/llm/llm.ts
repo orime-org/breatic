@@ -8,7 +8,7 @@
  */
 
 import type { JSONValue, SystemModelMessage } from "ai";
-import { candidateOf, ProviderConfigError, type LlmRoute, type ProviderConfig } from "@provider/config/schema.js";
+import { candidateOf, exclusiveOn, ProviderConfigError, type LlmRoute, type ProviderConfig } from "@provider/config/schema.js";
 import { feeOf, termsOf } from "@provider/config/fee.js";
 import { charge, rate, type ChargeTerms, type Cost, type Payer, type PendingCost, type TokenBuckets, type UpstreamCharge } from "@provider/cost.js";
 import { AccountKeyFailure, BilledAnswerLost, NoUpstreamAvailable, UnderstandInterrupted, UpstreamRequestRejected } from "@provider/errors.js";
@@ -24,6 +24,7 @@ import { assertAccountReaches, hasKey, keyFailureOf, keyFor, keyScope, llmFailur
 import { cacheMark, hasLlmAdapter, isClaude, messageOf, optionsFor, vendorOf, type ModelV4, type Vendor, type VendorOptions } from "@provider/llm/vendors.js";
 import type { MessagesPlan } from "@provider/messages/relay.js";
 import type { ProviderOptions } from "@provider/provider.js";
+import { routeOn, type Availability } from "@provider/pricing/estimate.js";
 import { accountFailureOf, type Failure } from "@provider/routing/decide.js";
 import { planRoute, type Candidate, type Route, type RoutePlan } from "@provider/routing/route.js";
 import { tryInOrder } from "@provider/routing/try-in-order.js";
@@ -164,7 +165,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * The upstreams a call tries, in order.
    * @param route - The matched route.
    * @param modelId - Our model id.
-   * @param chosen - The caller's mode.
+   * @param given - The caller's mode.
    * @param keys - The key set; an account's tries only the first upstream it holds a key for.
    * @returns The plan.
    * @throws {NoUpstreamAvailable} When none is configured.
@@ -172,7 +173,9 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @throws {AccountKeyFailure} When an account's set holds a key for none of the route's upstreams.
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
-  const planFor = (route: LlmRoute, modelId: string, chosen: Route, keys: KeySet): RoutePlan => {
+  const planFor = (route: LlmRoute, modelId: string, given: Route, keys: KeySet): RoutePlan => {
+    // On the exclusive upstream a call pinned to another upstream is served as the default route is.
+    const chosen = routeOn(exclusiveOn(config, keys), given);
     const candidates = candidatesOn(route, keys);
     assertAccountReaches(modelId, keys, candidates);
     const plan = planRoute(modelId, chosen.mode === "cheapest" ? DEFAULT_ROUTE : chosen, candidates);
@@ -211,13 +214,17 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
 
   /**
    * A route's upstreams as routing candidates, in the order the route holds them:
-   * lowest weight first, since parseProviderConfig sorts every route when it loads.
+   * lowest weight first, since parseProviderConfig sorts every route when it loads; the exclusive upstream alone on the
+   * deployment's keys that hold its key.
    * @param route - The route.
    * @param keys - The key set.
    * @returns One candidate per upstream.
    */
-  const candidatesOn = (route: LlmRoute, keys: KeySet): Candidate[] =>
-    route.upstreams.map(({ upstream, weight }) => candidateOf(config, upstream, weight, keys));
+  const candidatesOn = (route: LlmRoute, keys: KeySet): Candidate[] => {
+    const exclusive = exclusiveOn(config, keys);
+    if (exclusive !== undefined) return [candidateOf(config, exclusive, 0, keys)];
+    return route.upstreams.map(({ upstream, weight }) => candidateOf(config, upstream, weight, keys));
+  };
 
   /**
    * The upstreams that serve the decisions endpoint, the one it uses first.
@@ -225,9 +232,25 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @returns Their names.
    */
   const judgeUpstreams = (keys: KeySet): string[] => {
+    const exclusive = exclusiveOn(config, keys);
+    if (exclusive !== undefined) return [exclusive];
     const names = Object.keys(config.upstreams).filter((u) => llmVendorOf(u)?.decisions !== undefined);
     const used = names.find((u) => hasKey(keys, u)) ?? names[0];
     return used === undefined ? [] : [used, ...names.filter((u) => u !== used)];
+  };
+
+  /**
+   * Candidates as an availability answer, marked with the exclusive upstream the key set's calls go to alone.
+   * @param candidates - The candidates.
+   * @param keys - The key set.
+   * @returns The availability.
+   */
+  const availabilityOf = (candidates: readonly Candidate[], keys: KeySet): Availability => {
+    const exclusive = exclusiveOn(config, keys);
+    return {
+      upstreams: candidates.map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })),
+      ...(exclusive === undefined ? {} : { exclusive }),
+    };
   };
 
   /**
@@ -421,13 +444,14 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
 
   /**
    * The first upstream serving the decisions endpoint that the route allows.
-   * @param chosen - The caller's mode.
+   * @param given - The caller's mode; a pin is served as the default route on the exclusive upstream.
    * @param keys - The key set.
    * @returns Its name, key and the endpoint it serves.
    * @throws {NoUpstreamAvailable} When none has a key.
    * @throws {UpstreamRequestRejected} When the route names an upstream that does not serve it.
    */
-  const decisionsUpstream = (chosen: Route, keys: KeySet): { upstream: string; key: string; decisions: NonNullable<Vendor["decisions"]> } => {
+  const decisionsUpstream = (given: Route, keys: KeySet): { upstream: string; key: string; decisions: NonNullable<Vendor["decisions"]> } => {
+    const chosen = routeOn(exclusiveOn(config, keys), given);
     const names = judgeUpstreams(keys);
     // The endpoint's model, named in an error before an upstream is chosen.
     const model = names.length === 0 ? "the decisions endpoint" : llmVendorOf(names[0]!)!.decisions!.model;
@@ -656,12 +680,16 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
       }
     },
 
-    messagesPlan(modelId, chosen = DEFAULT_ROUTE, keys): MessagesPlan {
+    messagesPlan(modelId, given = DEFAULT_ROUTE, keys): MessagesPlan {
       const route = routeOf(config.llm.routes, modelId);
       const onAccount = keys?.owner === "account";
+      // On the deployment's keys that hold the exclusive upstream's key, the relay goes there alone, however pinned.
+      const exclusive = exclusiveOn(config, keys ?? deploymentKeys);
+      const chosen = routeOn(exclusive, given);
+      const listed = exclusive === undefined ? route.upstreams : [{ upstream: exclusive, weight: 0 }];
       // Every upstream of the route that takes a Messages request, whatever keys this process holds: the Worker that
       // sends the call reads its own. On an account's keys, only those the account holds a key for.
-      const speaking = route.upstreams.filter(({ upstream }) => messagesSpeakerOf(kindOf(upstream)) !== undefined && (!onAccount || hasKey(keys, upstream)));
+      const speaking = listed.filter(({ upstream }) => messagesSpeakerOf(kindOf(upstream)) !== undefined && (!onAccount || hasKey(keys, upstream)));
       if (onAccount && speaking.length === 0) throw new AccountKeyFailure(modelId, "account_key_missing");
       if (chosen.mode === "upstream" && !speaking.some(({ upstream }) => upstream === chosen.upstream)) {
         throw new UpstreamRequestRejected(modelId, chosen.upstream, `${chosen.upstream} takes no Messages request for ${modelId}`);
@@ -729,15 +757,14 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
       return { status: response.status, body: text, cost: paidOn(used)(rate(raw, termsOn(upstream, used.owner))), ...served };
     },
 
-    availability(modelId, use, keys) {
-      const candidates = candidatesOn(routeOf(use === "call" ? config.llm.routes : config.llm.understand_routes, modelId), keys ?? deploymentKeys);
-      return { upstreams: candidates.map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })) };
+    availability(modelId, use, given) {
+      const keys = given ?? deploymentKeys;
+      return availabilityOf(candidatesOn(routeOf(use === "call" ? config.llm.routes : config.llm.understand_routes, modelId), keys), keys);
     },
 
     judgeAvailability(given) {
       const keys = given ?? deploymentKeys;
-      const candidates = judgeUpstreams(keys).map((upstream, weight) => candidateOf(config, upstream, weight, keys));
-      return { upstreams: candidates.map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })) };
+      return availabilityOf(judgeUpstreams(keys).map((upstream, weight) => candidateOf(config, upstream, weight, keys)), keys);
     },
 
     assertModelsPriced(models) {

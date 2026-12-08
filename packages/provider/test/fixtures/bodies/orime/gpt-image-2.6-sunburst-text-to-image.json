@@ -1,0 +1,29 @@
+{
+  "model": "gpt-image-2.6-sunburst-text-to-image",
+  "upstream": "orime",
+  "model_id": "gpt-image-2.6-sunburst-text-to-image",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "quality": "medium",
+        "resolution": "1k",
+        "complexity": "high",
+        "background_mode": "auto"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "gpt-image-2.6-sunburst-text-to-image",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "1:1",
+          "quality": "medium",
+          "resolution": "1k",
+          "complexity": "high",
+          "background_mode": "auto"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

@@ -17,6 +17,14 @@ const MODALITIES = ["image", "video", "audio", "tts", "three_d"] as const;
 export const yaml = <T>(path: string): T => parse(readFileSync(resolve(ROOT, "config", path), "utf8")) as T;
 
 /**
+ * A deployment's keys without the exclusive gateway's: every other upstream holds one, so runs route over the resellers
+ * and the direct vendors as a deployment without the gateway's key does (inner#2339).
+ * @param name - The key's environment variable.
+ * @returns A key for every variable but the gateway's.
+ */
+export const directKeys = (name: string): string | undefined => (name === "ORIME_API_KEY" ? undefined : "k");
+
+/**
  * The provider configuration this repository ships, as an entry reads it.
  * @returns The raw configuration.
  */

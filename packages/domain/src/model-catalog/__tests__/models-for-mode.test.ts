@@ -14,11 +14,11 @@ import { GENERATION_NODE_MODES } from "@breatic/shared";
 import type { GenerationNodeType } from "@breatic/shared";
 
 import { modelsForMode } from "../mode-catalog.js";
-import { allProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
+import { directProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {

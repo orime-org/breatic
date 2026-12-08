@@ -24,7 +24,7 @@ import {
 import { answerFor } from "@domain/agent/tools/propose-canvas-action.js";
 import { inputSchema as proposalInputSchema } from "@domain/agent/tools/proposal-input.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
 } from "@domain/model-catalog/__tests__/catalog-env.js";
@@ -32,7 +32,7 @@ import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {

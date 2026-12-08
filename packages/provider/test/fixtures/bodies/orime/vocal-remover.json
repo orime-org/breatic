@@ -1,0 +1,21 @@
+{
+  "model": "vocal-remover",
+  "upstream": "orime",
+  "model_id": "vocal-remover",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "vocal-remover",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3"
+        }
+      }
+    }
+  ],
+  "steps": []
+}
