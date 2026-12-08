@@ -125,6 +125,24 @@ describe('MentionTextBox', () => {
     expect(onEscape).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the focus in the box when its no-members line is pressed (inner#2342)', async () => {
+    render(<MentionTextBox value='' onChange={vi.fn()} onSubmit={vi.fn()} members={[]} placeholder='Write' />);
+    const editor = await waitFor(() => {
+      const dom = document.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
+      if (!dom?.editor) throw new Error('editor not mounted');
+      return dom.editor;
+    });
+    type(editor, '@');
+    const line = await waitFor(() => {
+      const found = document.querySelector('[data-testid="reference-mention-empty"]');
+      if (!found) throw new Error('no-members line not shown');
+      return found;
+    });
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    line.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
   it('puts the picked member in as a mention and reports it in the value', async () => {
     const { editor, onChange, onSubmit } = await mount();
     type(editor, 'ask @li');

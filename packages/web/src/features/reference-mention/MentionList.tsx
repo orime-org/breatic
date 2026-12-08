@@ -14,6 +14,17 @@ import { Button } from '@web/components/ui/button';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 
 /** Imperative handle so the suggestion can forward key events into the list. */
+/**
+ * A press anywhere on the list -- a row, the gap between rows, its padding or scrollbar -- leaves the focus in the
+ * editor it writes into: a box that acts on losing focus (a new sticky drops its words) would otherwise take it for
+ * the user leaving (inner#2342). The scrollbar drags on pointer events, which this leaves alone.
+ * @param event - The press.
+ * @throws {never} Never.
+ */
+function keepEditorFocus(event: React.MouseEvent): void {
+  event.preventDefault();
+}
+
 export interface MentionListRef {
   /** Returns true when the key was handled, false otherwise. */
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -115,6 +126,8 @@ function MentionListInner<T>(
       <div
         // Named so a container test can find the empty sentence.
         data-testid='reference-mention-empty'
+        role='presentation'
+        onMouseDown={keepEditorFocus}
         className='w-56 rounded-overlay border border-border bg-popover px-3 py-2 text-xs text-muted-foreground shadow-md'
       >
         {emptyLabel}
@@ -126,6 +139,7 @@ function MentionListInner<T>(
     // The height cap + padding sit on the viewport (the scroller); `listRef`
     // points at the rows' DIRECT parent so `children[selected]` is a row.
     <ScrollArea
+      onMouseDown={keepEditorFocus}
       className='w-56 rounded-overlay border border-border bg-popover shadow-md'
       viewportClassName='max-h-56 p-1'
     >
@@ -137,9 +151,6 @@ function MentionListInner<T>(
             size={null}
             type='button'
             data-testid={`reference-mention-option-${itemKey(item)}`}
-            // A press keeps the focus in the editor it writes into: a box that acts on losing focus (an annotation
-            // write box drops its words) would otherwise take the pick for the user leaving.
-            onMouseDown={(event) => event.preventDefault()}
             onClick={() => pick(i)}
             onMouseEnter={() => select(i)}
             // justify-start: the Button base centres its content, and these
