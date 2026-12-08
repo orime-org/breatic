@@ -829,7 +829,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       // The exclusive gateway, the only candidate there, applies each reseller's limits itself: only the vendor's refuse
       // the run, and a price of the gateway's that cannot be computed leaves it unpriced (inner#2339).
       if (c.upstream === exclusive) {
-        const refused = await vendorRefusal(rules, run);
+        const refused = await vendorRefusal(rules.rejects ?? [], run);
         return refused === undefined ? c : { ...c, unsupported: refused };
       }
       const read = await assess(rules, c.upstream, run);

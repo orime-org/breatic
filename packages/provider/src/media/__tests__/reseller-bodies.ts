@@ -44,7 +44,7 @@ export interface SampleRun {
 export async function takes(model: string, binding: MediaBinding, params: Record<string, unknown>, prompt: string): Promise<boolean> {
   const run = { params, prompt, durations: {}, placeholders: [], durationsMissing: [] };
   // Our gateway is refused a run by the model vendor's limits alone, as the runner refuses it there.
-  if (binding.passthrough === true) return (await vendorRefusal(provider.pricingRules(model), run)) === undefined;
+  if (binding.passthrough === true) return (await vendorRefusal(provider.pricingRules(model).rejects ?? [], run)) === undefined;
   return (await rejectedInput(provider.pricingRules(model), binding.upstream, run)) === undefined;
 }
 

@@ -530,14 +530,14 @@ async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: rea
   }
   const written = input.prompt === "" ? "" : mentionsWritten(rule.mentions, input.prompt);
   // The vendor's limits read our names, the upstream's own its fields; the vendor's are checked first.
-  const ours = runIn(input);
-  if (written !== "") ours.fields.prompt = written;
+  const vendorHit = await vendorRefusal(vendor, { ...input, prompt: written });
+  if (vendorHit !== undefined) return { rejected: vendorHit };
   const run = runIn(input, fieldNamer(rule));
   if (rule.prompt_field !== undefined && written !== "") run.fields[rule.prompt_field] = written;
   // A dialogue goes as turns, and the upstream's limits on a turn read the turn it is sent.
   const turns = rule.dialogue === undefined ? undefined : dialogueTurns(rule.dialogue, input.params, written);
   if (rule.dialogue !== undefined && turns !== undefined) run.fields[rule.dialogue.field] = turns;
-  const hit = (await firstHeld(vendor, ours)) ?? (await firstHeld(rule.rejects ?? [], run));
+  const hit = await firstHeld(rule.rejects ?? [], run);
   if (hit !== undefined) return { rejected: sized(hit, written) };
   try {
     return { estimate: await estimateOn(rule, input, run) };
@@ -681,7 +681,7 @@ export async function estimateCost(rules: PricingRules, availability: Availabili
  *   none of the configured ones has pricing for the model.
  */
 export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<RejectedInput | null> {
-  if (availability.exclusive !== undefined) return (await vendorRefusal(rules, input)) ?? null;
+  if (availability.exclusive !== undefined) return (await vendorRefusal(rules.rejects ?? [], input)) ?? null;
   const pool = routePool(availability, given);
   let first: RejectedInput | null = null;
   for (const { upstream } of pool) {
@@ -694,17 +694,17 @@ export async function inputRefusal(rules: PricingRules, availability: Availabili
 }
 
 /**
- * Why the model's vendor refuses a run, by its own limits alone (the model's `rejects`, read in our param names): what
- * refuses a run on the exclusive gateway, which applies each reseller's limits itself and whose price for a run, if our
- * evaluator cannot compute it, only leaves the run unpriced (inner#2339).
- * @param rules - The model's pricing rules, whose `rejects` are the vendor's.
- * @param input - The prepared run.
+ * Why the model's vendor refuses a run, by its own limits alone, read in our param names with the prompt as given: every
+ * upstream's first check, and on the exclusive gateway, which applies each reseller's limits itself and whose price for
+ * a run, if our evaluator cannot compute it, only leaves the run unpriced (inner#2339), the only one.
+ * @param rejects - The vendor's limits (the model's `rejects`).
+ * @param input - The prepared run, its prompt as the upstream is sent it.
  * @returns The first limit the run breaks, or undefined.
  */
-export async function vendorRefusal(rules: PricingRules, input: EstimateInput): Promise<RejectedInput | undefined> {
+export async function vendorRefusal(rejects: readonly Reject[], input: EstimateInput): Promise<RejectedInput | undefined> {
   const ours = runIn(input);
   if (input.prompt !== "") ours.fields.prompt = input.prompt;
-  const hit = await firstHeld(rules.rejects ?? [], ours);
+  const hit = await firstHeld(rejects, ours);
   return hit === undefined ? undefined : sized(hit, input.prompt);
 }
 
