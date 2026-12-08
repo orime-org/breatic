@@ -19,6 +19,8 @@ import { SceneUploadProgressPublisher } from '@web/spaces/three-d/scene-upload-p
 import { DocumentInterceptGuard } from '@web/spaces/document/DocumentInterceptGuard';
 import { SpaceTasksWatcher } from '@web/pages/project/SpaceTasksWatcher';
 import { AnnotationPlaceProvider } from '@web/features/annotation-mentions/use-annotation-notices';
+import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
+import { useProjectMembers } from '@web/data/use-project-members';
 
 interface OpenSpaceProps {
   projectId: string;
@@ -96,16 +98,21 @@ export const OpenSpace = React.memo(function OpenSpace({
   myRole,
 }: OpenSpaceProps): React.JSX.Element | null {
   const place = React.useMemo(() => ({ projectId, spaceId, spaceType: type }), [projectId, spaceId, type]);
+  // Who annotations in this Space can mention, and the names mentions show (inner#2342).
+  const { members } = useProjectMembers(projectId);
+  const roster = React.useMemo(() => members.map((m) => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl })), [members]);
   const body = visited ? (
     <React.Activity mode={active ? 'visible' : 'hidden'}>
       <AnnotationPlaceProvider place={place}>
-        <SpaceOutlet
-          projectId={projectId}
-          spaceId={spaceId}
-          type={type}
-          readOnly={readOnly}
-          myRole={myRole}
-        />
+        <MentionRosterProvider members={roster}>
+          <SpaceOutlet
+            projectId={projectId}
+            spaceId={spaceId}
+            type={type}
+            readOnly={readOnly}
+            myRole={myRole}
+          />
+        </MentionRosterProvider>
       </AnnotationPlaceProvider>
     </React.Activity>
   ) : null;
