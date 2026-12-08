@@ -18,8 +18,8 @@ import { accountKeyFailureIn, type KeySet, type PendingCost } from "@breatic/pro
 /** The models whose prompt is rewritten: domain's one list, which the server also reads to record the step's key row. */
 export { PROMPT_REWRITTEN_MODELS as REWRITTEN_MODELS } from "@breatic/domain";
 
-/** The language model a prompt is rewritten on. */
-export const REWRITE_MODEL = "deepseek/deepseek-chat";
+/** The language model a prompt is rewritten on: one `config/provider/llm.yaml` holds to its maker's own OpenRouter backend. */
+export const REWRITE_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 
 /** What the model is asked to write. */
 const ASK = "Convert this image description into a structured prompt JSON with fields: subject, style, technical, lighting, composition.";

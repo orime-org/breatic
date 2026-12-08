@@ -11,8 +11,11 @@ import { assertBindsCatalog, parseProviderConfig } from "../schema.js";
 import { catalog, ROOT, shipped, yaml } from "./shipped.js";
 
 describe("the shipped provider configuration", () => {
-  it("keeps the default agent model off OpenRouter's OpenInference backend, which answered it with looping output (inner#2217)", () => {
-    expect(parseProviderConfig(shipped()).llm.openrouter_ignore["deepseek/deepseek-v4.1-flash-1017"]).toContain("open-inference");
+  it.each([
+    ["deepseek/deepseek-v4.1-flash-1017", "deepseek"],
+    ["minimax/minimax-m4", "minimax"],
+  ])("holds the open-weight model %s to its maker's own OpenRouter backend, never another's quantized one (inner#2345)", (model, maker) => {
+    expect(parseProviderConfig(shipped()).llm.openrouter_backends[model]).toEqual({ only: [maker], allow_fallbacks: false });
   });
 
   it("loads, and binds every catalog model and param", () => {
