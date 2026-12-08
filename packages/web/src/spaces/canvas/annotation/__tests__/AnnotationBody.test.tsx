@@ -172,3 +172,26 @@ describe('a mention typed straight after a bare address (inner#2342)', () => {
     }
   });
 });
+
+describe('a mention is one token whatever markdown surrounds it (inner#2342)', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+
+  it('keeps a bare address a link and the mention a chip, for names with spaces or trailing punctuation', () => {
+    for (const name of ['Bob Smith', 'Bob.', 'Ann [PM]']) {
+      const el = body(`see https://x.com${mentionMarkdown(id, name)} ok`);
+      expect(el.querySelector('a')).toHaveAttribute('href', 'https://x.com');
+      expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent(`@${name}`);
+      expect(el.textContent).toBe(`see https://x.com@${name} ok`);
+    }
+  });
+
+  it('reads the text after a mention as markdown, as it reads any text', () => {
+    const el = body(`https://x.com${mentionMarkdown(id, 'Bob')} a \\* b &amp; c`);
+    expect(el.textContent).toBe('https://x.com@Bob a * b & c');
+  });
+
+  it('draws a punctuated name whole after a backslash', () => {
+    const el = body(`C:\\${mentionMarkdown(id, 'Ann [PM]')}`);
+    expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Ann [PM]');
+  });
+});

@@ -45,93 +45,90 @@ interface TextTreeNode {
   value?: string;
   url?: string;
   children?: TextTreeNode[];
-  position?: { start: { offset?: number }; end: { offset?: number } };
 }
 
+/** A mention as the renderer sees it: an angle-bracket token holding only the user id. */
+const MENTION_TOKEN = /<mention:([0-9a-fA-F-]{36})>/g;
+
 /**
- * The nodes for a run of text: its plain parts as text, its mentions as links to `mention:<userId>`.
- * @param text - The text, mentions written as markdown.
- * @returns The nodes.
+ * The body with every mention made one token markdown cannot take apart, and the name each was written with. A
+ * mention is stored as a markdown link, which markdown reads by its surroundings (an image after `!`, part of an
+ * address typed up to it, an escaped bracket after a backslash); a `<mention:id>` token is an autolink, and a bare
+ * address stops at its `<` -- the way Slack's and Discord's `<@id>` tokens stand apart from the text around them
+ * (inner#2342).
+ * @param source - The body, mentions written as markdown.
+ * @returns The body with tokens, and the written name by user id.
  * @throws {never} Never.
  */
-function mentionNodes(text: string): TextTreeNode[] {
-  return mentionParts(text).map((part): TextTreeNode => typeof part === 'string'
-    ? { type: 'text', value: part }
-    : { type: 'link', url: `${MENTION_SCHEME}${part.props.userId}`, children: [{ type: 'text', value: `@${part.props.name}` }] });
+function tokenizeMentions(source: string): { text: string; names: ReadonlyMap<string, string> } {
+  const names = new Map<string, string>();
+  const text = mentionParts(source).map((part) => {
+    if (typeof part === 'string') return part;
+    names.set(part.props.userId, part.props.name);
+    return `<${MENTION_SCHEME}${part.props.userId}>`;
+  }).join('');
+  return { text, names };
 }
 
 /**
- * Splits every mention left in a text run into its own link node, which the anchor below draws as the chip. Markdown
- * reads a mention as a link only where links are drawn; after a `!`, a backslash, or inside a structure a sticky keeps
- * as typed (a heading, a quote), it is text, and would otherwise show its address (inner#2342). An address typed with
- * no space before a mention takes the mention's `[@name` into itself (GFM links a bare address up to the next space),
- * so that pair is read again from the source: the address stays a link, the mention becomes the chip.
+ * Splits the mention tokens left in a text run -- inside a structure a sticky keeps as typed (a heading, a quote,
+ * code), or after a backslash -- into link nodes, which the anchor draws as the chip.
  * @returns The transform over the tree.
  * @throws {never} Never.
  */
-function mentionsInText(): (tree: TextTreeNode, file: { value: unknown }) => void {
-  return (tree, file) => {
-    const source = String(file.value);
-    /**
-     * Rewrites one node's children.
-     * @param node - The node.
-     * @throws {never} Never.
-     */
-    const walk = (node: TextTreeNode): void => {
-      if (!node.children) return;
-      const out: TextTreeNode[] = [];
-      const children = node.children;
-      for (let i = 0; i < children.length; i += 1) {
-        const child = children[i]!;
-        const next = children[i + 1];
-        const from = child.position?.start.offset;
-        const to = next?.position?.end.offset;
-        if (child.type === 'link' && next?.type === 'text' && next.value?.startsWith('](mention:') && from !== undefined && to !== undefined) {
-          const [address, ...rest] = mentionNodes(source.slice(from, to));
-          if (address?.type === 'text' && address.value) {
-            const scheme = /^(?:mailto:|http:\/\/)/.exec(child.url ?? '')?.[0] ?? '';
-            const url = address.value.startsWith(scheme) ? address.value : `${scheme}${address.value}`;
-            out.push({ type: 'link', url, children: [address] }, ...rest);
-            i += 1;
-            continue;
-          }
-        }
-        if (child.type === 'text' && child.value !== undefined) out.push(...mentionNodes(child.value));
-        else {
-          walk(child);
-          out.push(child);
-        }
+function mentionsInText(): (tree: TextTreeNode) => void {
+  /**
+   * Rewrites one node's children.
+   * @param node - The node.
+   * @throws {never} Never.
+   */
+  const walk = (node: TextTreeNode): void => {
+    if (!node.children) return;
+    node.children = node.children.flatMap((child): TextTreeNode[] => {
+      if (child.type !== 'text' || child.value === undefined) {
+        walk(child);
+        return [child];
       }
-      node.children = out;
-    };
-    walk(tree);
+      return child.value.split(MENTION_TOKEN).map((piece, i): TextTreeNode => i % 2 === 0
+        ? { type: 'text', value: piece }
+        : { type: 'link', url: `${MENTION_SCHEME}${piece}`, children: [] });
+    });
   };
+  return walk;
 }
 
 const PLUGINS: Options['remarkPlugins'] = [remarkGfm, keepUnsupportedAsTyped, mentionsInText];
 
-const COMPONENTS: Components = {
-  // A canvas holds unsaved gestures — a selection, a half-dragged group — and
-  // following a link in place would take all of it away. `noreferrer` rides
-  // along with `noopener`, which is what keeps the new tab from reaching back.
-  // `node` is react-markdown's own prop — the mdast node behind this element.
-  // Spread onto the anchor it reaches the DOM as `node="[object Object]"`,
-  // which a real board showed and no unit assertion had been looking for.
-  a: ({ children, node: _node, ...props }) => {
-    // A mention (inner#2342) is written as a link to `mention:<userId>`; it is drawn as the chip, never followed.
-    if (props.href?.startsWith(MENTION_SCHEME)) {
-      const written = typeof children === 'string' ? children.replace(/^@/, '') : '';
-      return <MentionChip userId={props.href.slice(MENTION_SCHEME.length)} name={written} />;
-    }
-    return (
-      <a {...props} target='_blank' rel='noopener noreferrer'>
-        {children}
-      </a>
-    );
-  },
-};
-
 const MENTION_SCHEME = 'mention:';
+
+/**
+ * How the drawn tags render, given the written name of each mention in this body.
+ * @param names - The written name by user id.
+ * @returns The components.
+ * @throws {never} Never.
+ */
+function componentsFor(names: ReadonlyMap<string, string>): Components {
+  return {
+    // A canvas holds unsaved gestures — a selection, a half-dragged group — and
+    // following a link in place would take all of it away. `noreferrer` rides
+    // along with `noopener`, which is what keeps the new tab from reaching back.
+    // `node` is react-markdown's own prop — the mdast node behind this element.
+    // Spread onto the anchor it reaches the DOM as `node="[object Object]"`,
+    // which a real board showed and no unit assertion had been looking for.
+    a: ({ children, node: _node, ...props }) => {
+      // A mention (inner#2342) reaches here as a link to `mention:<userId>`; it is drawn as the chip, never followed.
+      if (props.href?.startsWith(MENTION_SCHEME)) {
+        const userId = props.href.slice(MENTION_SCHEME.length);
+        return <MentionChip userId={userId} name={names.get(userId) ?? ''} />;
+      }
+      return (
+        <a {...props} target='_blank' rel='noopener noreferrer'>
+          {children}
+        </a>
+      );
+    },
+  };
+}
 
 /**
  * Keeps a mention's `mention:` address, which the default transform would empty, and treats every other address as
@@ -157,6 +154,8 @@ interface AnnotationBodyProps {
 export const AnnotationBody = React.memo(function AnnotationBody({
   source,
 }: AnnotationBodyProps): React.JSX.Element {
+  const { text, names } = React.useMemo(() => tokenizeMentions(source), [source]);
+  const components = React.useMemo(() => componentsFor(names), [names]);
   return (
     // `annotation-body` is the scope the stylesheet writes against (index.css,
     // `@layer components`). Preflight clears a list's markers and a link's
@@ -166,10 +165,10 @@ export const AnnotationBody = React.memo(function AnnotationBody({
       <Markdown
         remarkPlugins={PLUGINS}
         allowedElements={DRAWN_TAGS as unknown as string[]}
-        components={COMPONENTS}
+        components={components}
         urlTransform={keepMentions}
       >
-        {source}
+        {text}
       </Markdown>
     </div>
   );
