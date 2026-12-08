@@ -281,7 +281,6 @@ function projectModelEntry(m: FullModelEntry, modality: Modality): ModelEntry {
     availability: provider().availability(m.name),
     // What a user's own key can run the model on, apart from where our keys run it (inner#2339).
     bound_upstreams: (provider().config.models[m.name] ?? []).map((b) => b.upstream),
-    pricing_rules: provider().pricingRules(m.name),
     // #1966: declared per model in yaml, never derived. The loader has
     // already refused any modality where a model omits it, so the wire
     // field is a plain boolean the panels can read without a fallback.
