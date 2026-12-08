@@ -34,6 +34,8 @@ const ALL = { ORIME_API_KEY: "og-key", OPENROUTER_API_KEY: "or", DEEPSEEK_API_KE
 function provider(keys: Record<string, string> = ALL): Provider {
   const config = llmConfig(fakes, true);
   config.upstreams.orime = { kind: "orime", base_url: `${gw.url}/v1`, key_env: "ORIME_API_KEY", exclusive: true };
+  // A backend the deployment ignores puts OpenRouter's routing field on every call of the model, pinned or not.
+  config.llm = { ...config.llm!, openrouter_ignore: { "deepseek/deepseek-v4-pro": ["open-inference"] } };
   return createProvider({ config, keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
 }
 
@@ -64,8 +66,8 @@ describe("LLM calls on our keys go only to the gateway (inner#2339)", () => {
     expect(directHit()).toEqual([]);
   });
 
-  it("sends no OpenRouter routing field, which the gateway refuses, even for a model the deployment pins to backends", async () => {
-    await chat(provider(), "google/gemini-3.8-flash");
+  it("sends no OpenRouter routing field, which the gateway refuses, even for a model whose backends the deployment ignores", async () => {
+    await chat(provider(), "deepseek/deepseek-v4-pro");
     expect(posted(gw)[0]).not.toHaveProperty("provider");
   });
 
@@ -127,6 +129,8 @@ describe("LLM calls on our keys go only to the gateway (inner#2339)", () => {
     const answer = await provider().llm.understand({ model: "google/gemini-3.8-flash", question: "What is in it?", media: [{ bytes: new Uint8Array(32), contentType: "image/png" }], maxOutputTokens: 200, deadlineAt: Date.now() + 60_000 });
     expect(answer.upstream).toBe("orime");
     expect(gw.seen.map((s) => s.path)).toEqual(["/v1/chat/completions"]);
+    // The model is pinned to backends on OpenRouter; the gateway is sent no routing field.
+    expect(posted(gw)[0]).not.toHaveProperty("provider");
     expect(directHit()).toEqual([]);
   });
 
