@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ProviderConfigInput } from "../../../config/schema.js";
-import { UpstreamTaskFailed } from "../../../errors.js";
+import type { UpstreamTaskFailed } from "../../../errors.js";
 import { NoAnswer } from "../../../http/errors.js";
 import { createProvider } from "../../../provider.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner } from "../../runner.js";
@@ -122,8 +122,8 @@ describe("the gateway's answers a run cannot use (inner#2339)", () => {
   });
 
   it.each([
-    ["refused", { status: 500, body: { error: { code: 500, message: "boom" } } } as Reply, "billing_query_rejected"],
-    ["unreadable", { status: 200, body: [1] } as Reply, "billing_query_unreadable"],
+    ["refused", { status: 500, body: { error: { code: 500, message: "boom" } } }, "billing_query_rejected"],
+    ["unreadable", { status: 200, body: [1] }, "billing_query_unreadable"],
   ])("leaves a cost missing when reading it is %s", async (_case, billing, reason) => {
     let reads = 0;
     gw.answer(({ method, path }) => {
