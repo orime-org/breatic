@@ -46,9 +46,9 @@ export const NOTE_BOX_MAX_HEIGHT = 'max-h-[120px]';
  * How much one person may write on one note, in characters (user 2026-09-16).
  *
  * A note is a landmark on the board, so what goes into it is bounded the same
- * way what it draws is. The three boxes carry it as `maxLength`, which is the
- * platform refusing the 301st character as it is typed or pasted — measured on
- * a real browser, since jsdom writes a value straight past the attribute.
+ * way what it draws is. The three boxes are `MentionTextBox`es given it as
+ * `maxLength`, which refuses the 301st character as it is typed or pasted, a
+ * mention counting as its "@name".
  *
  * Every box on a note takes the same number: a reply and a rewrite sit on the
  * same 200px surface as the body and grow it the same way.
@@ -56,16 +56,16 @@ export const NOTE_BOX_MAX_HEIGHT = 'max-h-[120px]';
 export const NOTE_MAX_CHARS = 300;
 
 /**
- * A note's write box, which takes mentions (inner#2342): the `Textarea` primitive's border, padding and focus colour,
- * at the note's own text size, with a placeholder in the note's muted colour.
- */
-/**
  * A mention on a note (inner#2342): the chip takes the note's own colour, a faint wash of its text colour, so it does
  * not sit on the yellow as a grey patch.
  */
 export const NOTE_MENTION_CLASS =
   '[&_[data-annotation-mention]]:bg-note-foreground/7 [&_[data-annotation-mention]]:text-note-foreground';
 
+/**
+ * A note's write box, which takes mentions (inner#2342): the `Textarea` primitive's border, padding and focus colour,
+ * at the note's own text size, with a placeholder in the note's muted colour.
+ */
 export const NOTE_EDITOR_CLASS =
   'w-full rounded-chrome border border-border bg-transparent px-3 py-2 text-xs ' +
   'focus:border-active-border [&_.is-editor-empty::before]:text-note-foreground-muted';

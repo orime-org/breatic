@@ -40,7 +40,7 @@ async function mention(p: Page, memberId: string): Promise<void> {
 }
 
 /**
- * Waits for a notice to arrive in the bell, opening it again until it shows, and opens the annotation once.
+ * Waits for a notice to arrive in the bell, opening the bell again until the notice shows.
  * @param p - The page.
  * @param words - Words from the annotation.
  * @returns The notice row, before it is opened.
