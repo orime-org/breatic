@@ -46,14 +46,14 @@ function build(query = '', picked: string[] = [], extra: Partial<Parameters<type
 }
 
 describe('buildInviteCandidates', () => {
-  it('lists every Studio member with the state the popover shows', () => {
+  it('lists every Studio member with the state the popover shows, the people who can be picked first', () => {
     const rows = build();
     expect(rows.map((r) => [r.key, r.state])).toEqual([
+      ['u-zhou', { kind: 'open' }],
+      ['u-maya', { kind: 'open' }],
       ['u-owner', { kind: 'member', role: 'owner' }],
       ['u-editor', { kind: 'member', role: 'editor' }],
       ['u-invited', { kind: 'invited' }],
-      ['u-zhou', { kind: 'open' }],
-      ['u-maya', { kind: 'open' }],
     ]);
     expect(rows.every((r) => !r.external)).toBe(true);
   });
@@ -70,7 +70,7 @@ describe('buildInviteCandidates', () => {
   });
 
   it('keeps picked people listed whatever is typed', () => {
-    expect(build('lin', ['maya@studio.test']).map((r) => r.key)).toEqual(['u-editor', 'u-maya']);
+    expect(build('lin', ['maya@studio.test']).map((r) => r.key)).toEqual(['u-maya', 'u-editor']);
   });
 
   it('offers a typed complete address that belongs to no Studio member as an outside row on top', () => {
@@ -89,6 +89,13 @@ describe('buildInviteCandidates', () => {
     const pending = [...PENDING, pendingInvite(null, 'later@outside.test')];
     expect(build('collab@outside.test', [], { projectMembers })[0]?.state).toEqual({ kind: 'member', role: 'viewer' });
     expect(build('Later@Outside.test', [], { pending })[0]?.state).toEqual({ kind: 'invited' });
+  });
+
+  it('keeps outside rows on top, then Studio members who can be picked, then those who cannot', () => {
+    const rows = build('guest@outside.test', ['first@outside.test']);
+    expect(rows.map((r) => r.key)).toEqual(['email:first@outside.test', 'email:guest@outside.test']);
+    const all = build('', ['first@outside.test']);
+    expect(all.map((r) => r.key)).toEqual(['email:first@outside.test', 'u-zhou', 'u-maya', 'u-owner', 'u-editor', 'u-invited']);
   });
 
   it('keeps picked outside addresses on top after the box changes', () => {
