@@ -38,8 +38,9 @@
 #                          `fields` and `max_items`), text (a free text field).
 #                          `values: [true, false]` draws a switch; `min`, `max`
 #                          and `step` draw a slider; other `values` an option group.
-#                          The video panel's duration is buttons up to eight
-#                          evenly spaced lengths and a slider past that.
+#                          The video panel draws duration as buttons, and as a
+#                          slider when the model offers more than eight evenly
+#                          spaced lengths.
 #   param.default        — what the param holds when the user sets nothing.
 #   param.absent_value   — the value that stands for "let the upstream decide"
 #                          (`auto`); whether holding it sends nothing is set

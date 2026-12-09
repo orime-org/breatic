@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * HappyWan (inner#2350): one catalog model per panel mode, its Prime switch choosing the HappyWan Prime model on every
- * upstream, the gateway's model ids being the gateway's own HappyWan catalog.
+ * HappyWan (inner#2350): one catalog model per HappyWan endpoint (image to video serving both the i2v and first-last
+ * frame modes), its Prime switch choosing the HappyWan Prime model on every upstream, the gateway's model ids being the gateway's own HappyWan catalog.
  */
 
 import { describe, expect, it } from "vitest";

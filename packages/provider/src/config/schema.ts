@@ -293,8 +293,8 @@ export type ModelSwitch = z.infer<typeof modelSwitchSchema>;
 export type ParamBinding = z.infer<typeof paramSchema>;
 /**
  * One model bound to one upstream. `passthrough` marks a binding generated for the exclusive upstream, which takes our
- * params and prompt under our own names; `switch_param` is the param of the model's switch (`model_by`) that its
- * `model_id_by` values are values of, set when the configuration is read.
+ * params and prompt under our own names; `switch_param` is the param of the model's switch (`model_by`) whose values
+ * key its `model_id_by`, set when the configuration is read.
  */
 export type MediaBinding = z.infer<typeof bindingSchema> & { passthrough?: true; switch_param?: string };
 /** The raw provider configuration, as read from the yaml files by the caller. */
@@ -619,7 +619,7 @@ function orList(words: readonly string[]): string {
  * speaks every kind of call, and no file binds a model or lists a route on it by hand.
  * @param upstreams - The declared upstreams.
  * @param models - Each media model's bindings, weights applied.
- * @param switches - Each model's switch param, by model.
+ * @param switches - Each model's switch (`model_by`): its param and the gateway's model id for each value, by model.
  * @param llm - The LLM routes, weights applied.
  * @param problems - Where problems go.
  * @returns The exclusive upstream, or undefined when none is declared or it cannot carry every call.
