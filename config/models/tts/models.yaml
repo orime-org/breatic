@@ -49,7 +49,17 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Most natural single-voice read here"
-    guide: "The straight read — one narrator, the most human-sounding output the catalog can reach."
+    guide: "Delivery is steered by free-form English instructions in square brackets that persist until changed or reset, plus recognised non-verbal sound tags."
+    usage:
+      strengths: "Inworld's flagship model, with the best quality and steerability and natural-language steering for speech that fits its context. Tier 1 languages, including English, Chinese, Spanish and Japanese, are the most extensively evaluated, with the most consistent quality and most natural pronunciation."
+      limits: "Text is at most 2,000 UTF-16 code units per non-streaming request. Speaking rate runs 0.5 to 1.5, and Inworld recommends values above 0.8 for high quality. Tier 2 results vary more by language and voice; Tier 3 languages are not evaluated and may not sound native. Speaker similarity is highest in a voice's native language."
+      inputs: {}
+      prompt: "The text to speak; with no language set, the language is auto-detected. English instructions in square brackets before the text steer delivery until another instruction or [reset]. Recognised sound tags such as [laugh] or [sigh] insert that sound where written. At most 2,000 UTF-16 code units."
+      sources:
+        - "https://docs.inworld.ai/api-reference/ttsAPI/texttospeech/synthesize-speech.md"
+        - "https://docs.inworld.ai/tts/capabilities/multilingual.md"
+        - "https://docs.inworld.ai/tts/capabilities/steering.md"
+        - "https://docs.inworld.ai/tts/tts-models.md"
     generation_time: 120
     icon: "inworld"
     max_input_chars: 2000
@@ -269,7 +279,16 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Two-speaker dialogue, any language"
-    guide: "A scene between named characters, rendered in one pass with a voice per name; it speaks the language the script is written in."
+    guide: "Renders a dialogue between two speakers, each with its own prebuilt voice, in one request, reading the script verbatim in the language it is written in."
+    usage:
+      strengths: "Google's flagship creative text-to-speech model, with rich emotional range and natural cadence. It keeps voice identity, timbre, volume and room tone consistent across extended dialogues, supports regional accents and minority dialects, and speaks over 130 languages, detected automatically. Google lists audiobooks, studio narration and complex multi-speaker dialogue among its best uses."
+      limits: "One request takes at most 2 speakers, using prebuilt voices. Input is limited to 8,192 tokens and output to 16,384. Input is treated strictly as a verbatim transcript, so inline directions like 'Say cheerfully:' or 'Speaker 1:' may be spoken aloud. Google advises against non-vocal sound-effect tags such as applause."
+      inputs: {}
+      prompt: "Only the words to speak, as a verbatim transcript, in any of 130+ languages. Momentary vocal sounds and pauses go inline in angle brackets, such as <laugh>, <sigh> or <short pause>; keep these tags in English for non-English text. Written delivery directions may be read aloud."
+      sources:
+        - "https://aistudio.google.com/docs/models/gemini-3.8-flash-tts.md.txt"
+        - "https://aistudio.google.com/docs/speech-generation.md.txt"
+        - "https://wavespeed.ai/models/google/gemini-3.8-flash/text-to-speech"
     generation_time: 120
     icon: "gemini"
     # 3.8 takes no language field and reads the language from the script, so each
@@ -1145,7 +1164,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Custom pronunciation, named emotions"
-    guide: "The line said exactly your way — you supply the pronunciations and name the emotion."
+    guide: "A Speech 2.8 HD read shaped by a custom pronunciation dictionary, a chosen emotion, a language boost and inline parenthesised interjections."
+    usage:
+      strengths: "MiniMax's Speech 2.8 HD offers 'ultra-realistic quality featuring sound tags' in 40 languages. Interjection tags such as (laughs), (sighs) and (coughs) work only on Speech 2.8 models. A pronunciation dictionary overrides how words are read, using plain text, pinyin with tone numbers, IPA or Japanese kana. A language boost enhances recognition of specific minority languages and dialects."
+      limits: "Text must be under 10,000 characters. Speed runs 0.5 to 2 and volume above 0 up to 10. MiniMax says the model picks the most natural emotion from the text by default and recommends setting one only when explicitly needed. A request whose text is more than 10% invalid characters returns an error."
+      inputs: {}
+      prompt: "Text under 10,000 characters, with newlines marking paragraph breaks. Supported interjections go inline in parentheses, such as (laughs), (sighs), (breath) or (gasps). A pause is a <#x#> marker of 0.01 to 99.99 seconds, placed between speakable segments and never two in a row."
+      sources:
+        - "https://platform.minimax.io/docs/api-reference/speech-t2a-http"
+        - "https://platform.minimax.io/docs/guides/models-intro"
     generation_time: 120
     icon: "minimax"
     max_input_chars: 10000
@@ -2618,7 +2645,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Dial steady vs expressive per take"
-    guide: "A take you can dial between a steady read and a loose, expressive one."
+    guide: "Directed by inline square-bracket audio tags, with a stability setting that trades a broader emotional range for a more stable voice."
+    usage:
+      strengths: "ElevenLabs' 'emotionally rich, expressive speech synthesis model' for dramatic delivery and performance, with high emotional range and contextual understanding in 70+ languages. Square-bracket audio tags placed where the delivery should change direct emotions such as [curious], delivery such as [whispers] or [shouts], and reactions such as [laughs] or [sighs]."
+      limits: "Up to 5,000 characters per request, about five minutes of audio. SSML break tags are not supported; pauses and pacing come from audio tags, ellipses and text structure. Lower stability gives a broader emotional range; higher stability can sound monotonous. ElevenLabs calls v3 its previous generation and recommends Eleven v4."
+      inputs: {}
+      prompt: "Text up to 5,000 characters in any of 70+ languages. Put square-bracket audio tags, such as [whispers], [shouts], [laughs] or [sighs], where the delivery should change. Use ellipses and text structure for pauses and pacing."
+      sources:
+        - "https://elevenlabs.io/docs/api-reference/text-to-speech/convert.md"
+        - "https://elevenlabs.io/docs/best-practices/prompting/eleven-v3"
+        - "https://elevenlabs.io/docs/help-center/product/core-capabilities/text-to-speech/how-do-audio-tags-work-with-eleven-v3-and-v4.md"
+        - "https://elevenlabs.io/docs/help-center/product/core-capabilities/text-to-speech/whats-the-maximum-amount-of-characters-and-text-i-can-generate.md"
+        - "https://elevenlabs.io/docs/overview/models.md"
     generation_time: 30
     icon: "elevenlabs"
     max_input_chars: 5000
@@ -2821,7 +2859,19 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Speech, effects and music in one take"
-    guide: "A whole audio scene from one prompt: speech with sound effects and music around it, each spoken line written out in quotes. Up to three voice samples to speak in, or one picture to set the scene, and a length to aim for."
+    guide: "Builds a whole audio scene from one prompt, dialogue with ambience, sound effects and background music, cloning sampled voices or matching a voice to a character image."
+    usage:
+      strengths: "ByteDance Seed's audio generation model makes complete audio with dialogue, emotion, ambience, sound effects and background music, up to 6 minutes per request, keeping vocal timbre, emotional delivery and pacing consistent. It clones voices from reference audio or matches a voice to a character image, in 29 languages, with British, American and Indian English accents."
+      limits: "It speaks only the dialogue written in the prompt and adds none; a prompt without the exact dialogue returns an error. Standalone instrumental music is not supported, and background music has no singing. A picture cannot be combined with audio. Long, complex generations may miss parts of an instruction. Pure dialects are not supported."
+      inputs:
+        images: "One character image (jpeg, png, webp and other formats, up to 10 MB, 300 to 6000 px per side). The model extracts character features from it, matches a voice, and generates audio to the prompt. It cannot be combined with voice samples."
+        audios: "Up to three voice samples, each 2 to 30 seconds of wav or mp3. The model clones their voices for the requested content, including multi-character dialogue. Keep their order fixed and say in the prompt which sample voices each character. They cannot be combined with the picture."
+      prompt: "Up to 10,000 characters; excess is truncated. Write every character's complete lines in quotes, and each speaker's age, gender, voice, emotion and pace. Say which voice sample voices which character. Limit each scene to 3 to 5 sound effects, keep music low under speech, and state the total duration."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5-prompt-guide.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5.md"
+        - "https://openrouter.ai/api/v1/audio/speech/models/bytedance-seed/seed-audio-1-5"
+        - "https://seed.bytedance.com/en/blog/introducing-seed-audio-1-5-audio-creation-for-professional-production"
     generation_time: 300
     icon: "seedream"
     voices:
@@ -3417,7 +3467,16 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "500 voices, delivery set in words"
-    guide: "A read in one of five hundred voices, with how to deliver it written as instructions: tone, emotion, pace."
+    guide: "Offers 502 preset voices that all speak 100+ languages, with delivery steered by inline English audio tags and written delivery instructions."
+    usage:
+      strengths: "ByteDance Seed's expressive text-to-speech model, controlling emotion, vocal delivery and nonverbal vocalizations through 82 audio tags written into the text. It supports 100+ languages and variants, all spoken by every preset voice, detects the language automatically and handles several languages in one request with smooth transitions."
+      limits: "Speed runs from 0.5 to 2. Tag names must be in English and spelled exactly as in the supported list, even inside text in another language."
+      inputs: {}
+      prompt: "Text in any of 100+ languages, mixable in one request. Emotion and delivery tags such as [happy], [whispering] or [slow] go before the words they direct; vocal tags such as [laughs] or [sighs] go where the sound should occur. Tags are written in English."
+      sources:
+        - "https://docs.byteplus.com/docs/en/byteplusvoice/seed-tts-3.md"
+        - "https://openrouter.ai/api/v1/audio/speech/models/bytedance-seed/seed-tts-3-0"
+        - "https://openrouter.ai/bytedance-seed/seed-tts-3-0"
     generation_time: 120
     icon: "seedream"
     voices:
@@ -4955,7 +5014,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Any voice you describe in words"
-    guide: "A voice written out in words, its age, gender, tone, pace and accent, read in one pass with no preset voice to pick."
+    guide: "Creates its voice from a written description of age, gender, tone, speaking style and accent, instead of selecting a preset voice."
+    usage:
+      strengths: "Designs a custom voice from a natural-language description instead of preset voices: age, gender, tone, speaking style. Qwen says its models control timbre, emotion and prosody through natural-language instructions. It speaks 10 languages: Chinese, English, Japanese, Korean, German, French, Russian, Portuguese, Spanish and Italian."
+      limits: "Speech is generated only in the 10 listed languages. There are no preset voices to pick: every run builds its voice from the description."
+      inputs: {}
+      prompt: "The words to speak, in one of the 10 languages; with language on auto, the model detects it from the text. Describe the voice, its age, gender, tone, style and accent, in the separate voice description field, not in the text."
+      sources:
+        - "https://raw.githubusercontent.com/QwenLM/Qwen3-TTS/HEAD/README.md"
+        - "https://wavespeed.ai/models/wavespeed-ai/qwen3-tts/voice-design"
     generation_time: 120
     icon: "qwen"
     params:
@@ -4984,7 +5051,16 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "One voice ID reused across shots"
-    guide: "One character's voice, minted once and reused by ID across every shot in the project."
+    guide: "Clones a voice from one 10-second to 5-minute recording and reads the prompt in that cloned voice."
+    usage:
+      strengths: "MiniMax's rapid voice cloning turns one audio sample into a cloned voice that reads text with a MiniMax speech model, Speech 2.8 HD among them. WaveSpeed says the speech closely matches the speaker's timbre, accent and style. Speech 2.8 models support interjection tags such as (laughs) or (sighs) in the text."
+      limits: "The sample must be 10 seconds to 5 minutes long, in mp3, m4a or wav, and no larger than 20 MB. MiniMax deletes a cloned voice that is not used within 7 days."
+      inputs:
+        audio: "The voice sample to clone: 10 seconds to 5 minutes of mp3, m4a or wav, up to 20 MB. A clean clip of speech without background music works best. The cloned voice then reads the prompt."
+      prompt: "The text for the cloned voice to read. With Speech 2.8 models, interjections in parentheses, such as (laughs), (sighs) or (breath), are supported."
+      sources:
+        - "https://platform.minimax.io/docs/api-reference/voice-cloning-clone"
+        - "https://wavespeed.ai/models/minimax/voice-clone"
     generation_time: 120
     icon: "minimax"
     max_input_chars: 2000
@@ -5017,7 +5093,17 @@ models:
     takes_prompt: false
     tier: "optional"
     description: "Keeps your timing, swaps the voice"
-    guide: "Perform the line yourself, keep your own timing and emotion, change only the timbre."
+    guide: "Takes a recorded performance instead of text, keeping its timing, emotion and delivery and changing the voice to the selected one."
+    usage:
+      strengths: "ElevenLabs' voice changer transforms source audio into a different voice without losing the original performance nuances, capturing whispers, laughs, cries, accents and subtle emotional cues. WaveSpeed says it preserves the original timing, emotion and delivery."
+      limits: "Up to 5 minutes of source audio per request; longer recordings must be split, and WaveSpeed trims longer audio to the first 5 minutes. It takes no text: it converts the speech already in the recording."
+      inputs:
+        audio: "The performance to convert: up to 5 minutes of recorded or uploaded speech. Its content, timing, emotion and delivery are kept, and the voice becomes the selected one."
+      prompt: "Takes no prompt: the only inputs are the source audio to transform and the target voice."
+      sources:
+        - "https://elevenlabs.io/docs/capabilities/voice-changer.md"
+        - "https://elevenlabs.io/docs/help-center/product/core-capabilities/voice-changer/what-is-the-max-input-length-when-using-voice-changer.md"
+        - "https://wavespeed.ai/models/elevenlabs/voice-changer"
     generation_time: 120
     icon: "elevenlabs"
     voices:

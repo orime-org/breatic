@@ -51,6 +51,16 @@ models:
     tier: "recommended"
     description: "Top fidelity, 4K, 5 quality tiers"
     guide: "The default when the image simply has to be as good as it gets: the most detailed renderer available, writing short titles and labels exactly in English and Chinese."
+    usage:
+      strengths: "OpenAI's GPT Image 2.6 model for detailed visual work and precise edits. Quality (low to max) controls rendered detail such as texture and small lettering. Complexity (low, medium, high) sets how much it plans before drawing; higher helps dense text, complex layouts and object relationships. Supports transparent and opaque backgrounds."
+      limits: "Aspect ratio 1:3 to 3:1, neither edge above 3840 px, total 655,360 to 8,294,400 pixels. Complex prompts can take up to 2 minutes. Higher complexity can add latency and unwanted changes. Precise text placement and layout-sensitive composition can still fail; OpenAI suggests comparing medium or high quality for small or dense text."
+      inputs: {}
+      prompt: "Name the subject, intended use, composition and aspect; for complex requests use labeled sections (scene, subject, details, constraints). Put required text in quotes with its position and typography; spell unusual words letter by letter. Up to 32,000 characters."
+      sources:
+        - "https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst"
+        - "https://developers.openai.com/api/docs/guides/image-prompting"
+        - "https://developers.openai.com/api/docs/guides/image-generation"
+        - "https://developers.openai.com/api/reference/resources/images/methods/generate.md"
     generation_time: 120
     icon: "openai"
     params:
@@ -93,6 +103,16 @@ models:
     tier: "optional"
     description: "Fast drafts of a prompt, 4K"
     guide: "The quick draft of the same engine: try a prompt here first, then run the one that works on Sunburst."
+    usage:
+      strengths: "OpenAI's smaller GPT Image 2.6 model, for workflows where response time matters most; at low quality it can return an image in as little as six seconds. It improves layout quality for posters and product imagery. Same quality tiers (low to max), complexity control and transparent background as Sunburst."
+      limits: "Aspect ratio 1:3 to 3:1, neither edge above 3840 px, total 655,360 to 8,294,400 pixels. OpenAI points to Sunburst for demanding detail, layout or edit accuracy. Higher complexity can add latency and unwanted changes; complex prompts can take up to 2 minutes. OpenAI suggests comparing medium or high quality for small or dense text."
+      inputs: {}
+      prompt: "Name the subject, intended use, composition and aspect; labeled sections (scene, subject, details, constraints) help complex requests. Put required text in quotes with its position and typography. Up to 32,000 characters."
+      sources:
+        - "https://developers.openai.com/api/docs/guides/image-prompting"
+        - "https://openai.com/index/introducing-images-2-6/"
+        - "https://developers.openai.com/api/docs/guides/image-generation"
+        - "https://developers.openai.com/api/reference/resources/images/methods/generate.md"
     generation_time: 120
     icon: "openai"
     params:
@@ -133,7 +153,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Highest-ranked non-OpenAI house style"
-    guide: "The second general-purpose engine, from a different lab — a different house rendering of the same prompt when Sunburst's look is not the one wanted."
+    guide: "xAI's text to image for photographic stills, prompted as four to six sentences of prose that open with the subject; output 1K or 2K."
+    usage:
+      strengths: "xAI's prompting guide for grok-imagine-image-2.0 stills says the score that matters is whether the subject in the picture matches the subject in the prompt. Palette, film grain and styling come after that. Output is 1K or 2K."
+      limits: "It generates images from a text prompt, at 1K or 2K only. xAI's guide says a long avoid list is easy to ignore. A line that reads like an instruction (\"make the coat darker\") has no before-and-after to work from. Asking for chromatic fringing, dust or scratches makes the model draw them as defects."
+      inputs: {}
+      prompt: "Prose describing one photograph. A standalone still needs four to six sentences: subject and details, then setting, then light, then crop. Write key elements, materials, count and camera angle as one cluster. Describe the material you want rather than an absence."
+      sources:
+        - "https://docs.grok.com/developers/model-capabilities/images/prompting-guide.md"
+        - "https://docs.grok.com/developers/model-capabilities/images/generation.md"
     generation_time: 120
     icon: "xai"
     params:
@@ -155,7 +183,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Grounds images in live web search"
-    guide: "The one for images that have to match the real world — it can look things up while generating, so a named place, product or person comes out right."
+    guide: "The text-to-image model that can ground a picture in Google web and image search, with sizes down to 0.5K and ratios as extreme as 8:1."
+    usage:
+      strengths: "Gemini 3.1 Flash Image: high-quality generation at low latency. Web search grounds images in real-time data (weather maps, stock charts, recent events); image search uses web images as visual context, alone or with web search. Renders legible stylized text for infographics, menus and diagrams; outputs 0.5K to 4K, with ratios down to 1:8 and 8:1."
+      limits: "Search grounding cannot use real-world images of people found on the web. Text works best when the text is generated first and then requested in the image. All outputs carry a SynthID watermark."
+      inputs: {}
+      prompt: "Be hyper-specific and state the image's purpose; describe the wanted scene positively instead of negatives; break complex scenes into steps; photographic terms (wide-angle, macro, low-angle) control composition. Best performance in EN, ar-EG, de-DE, es-MX, fr-FR, hi-IN, id-ID, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, ua-UA, vi-VN, zh-CN."
+      sources:
+        - "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-image"
+        - "https://ai.google.dev/gemini-api/docs/image-generation"
     generation_time: 25
     icon: "nano-banana"
     params:
@@ -222,7 +258,16 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Relights a picture, keeps the rest"
-    guide: "The relight tool's model: the light settings travel in a JSON prompt, a light reference as the second image."
+    guide: "Gemini 3.1 Flash Image (Nano Banana 2) editing one supplied picture from text, optionally combining it with a second picture."
+    usage:
+      strengths: "Gemini 3.1 Flash Image edits a supplied image from text: add, remove or modify elements, change the style or adjust the colour grading. It can combine elements from several provided images into one scene. Output 0.5K to 4K."
+      limits: "Unless an aspect ratio is set, the output matches the input image's size. All outputs carry a SynthID watermark."
+      inputs: {}
+      prompt: "Say what to change and what to keep, as in Google's refinement example 'make the lighting a bit warmer'; with a second image, say what to take from it. Best performance in EN, ar-EG, de-DE, es-MX, fr-FR, hi-IN, id-ID, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, ua-UA, vi-VN, zh-CN."
+      sources:
+        - "https://wavespeed.ai/models/google/nano-banana-2/edit/llms.txt"
+        - "https://ai.google.dev/gemini-api/docs/image-generation"
+        - "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-image"
     generation_time: 90
     icon: "nano-banana"
     params:
@@ -307,7 +352,16 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Edits a picture as one sentence says"
-    guide: "The quick edit tool's model: one sentence, one picture, a new node."
+    guide: "Gemini 3.1 Flash Image (Nano Banana 2) applying one text instruction to one supplied picture."
+    usage:
+      strengths: "Gemini 3.1 Flash Image edits a supplied image from text: add, remove or modify elements, change the style or adjust the colour grading. Its semantic-masking pattern changes only the named element and keeps style, lighting and composition. Output 0.5K to 4K."
+      limits: "Hard mask-based editing is documented only for Nano Banana 3; here the area to edit is defined in words. The output matches the input image's size. A face or logo is best preserved by describing it in detail in the prompt. All outputs carry a SynthID watermark."
+      inputs: {}
+      prompt: "One instruction naming the element to change and what it becomes, plus what must stay (style, lighting, composition). Best performance in EN, ar-EG, de-DE, es-MX, fr-FR, hi-IN, id-ID, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, ua-UA, vi-VN, zh-CN."
+      sources:
+        - "https://wavespeed.ai/models/google/nano-banana-2/edit/llms.txt"
+        - "https://ai.google.dev/gemini-api/docs/image-generation"
+        - "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-image"
     generation_time: 90
     icon: "nano-banana"
     params:
@@ -337,7 +391,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Transparent background at 4K"
-    guide: "The one that produces a cut-out asset with no background, ready to drop straight onto another layer of the canvas."
+    guide: "Slow, quality-first text to image that reviews and corrects its own candidates and can return a transparent background at up to 4K."
+    usage:
+      strengths: "Sourceful's Replicate readme calls it an agentic image model designed for reliability, strong prompt-following and autonomous self-correction, optimized for quality over speed. Sourceful's Riverflow 2.0 launch post says a reasoning model automatically reviews candidates and makes corrections. It does text to image at 1K, 2K or 4K, with an optional transparent background."
+      limits: "It is slow: the readme recommends a timeout of up to 10 minutes per request. The readme lists only \"10+ aspect ratios\", with no full list."
+      inputs: {}
+      prompt: "A text instruction describing the image to generate."
+      sources:
+        - "https://replicate.com/sourceful/riverflow-2.0-pro"
+        - "https://www.riverflow.ai/research/introducing-riverflow-2-0"
     generation_time: 120
     icon: "sourceful"
     params:
@@ -365,7 +427,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Follows up to 3 style images"
-    guide: "Text to image that takes up to three style images and renders the prompt in their look."
+    guide: "Krea 2 Large for photorealism, raw textures and expressive styles at 1K, with style images steering the look and creativity setting how literally the prompt is read."
+    usage:
+      strengths: "Krea says Large is more than twice the size of Medium, with softer post-training; its outputs are rawer, more textured and more flexible. It is strongest on photorealism, raw looks (motion blur, grain, low dynamic range), and expressive and artistic styles. Style references extract the style of one or many images and apply it to the output."
+      limits: "Krea's API currently supports only 1K output, and Large generations can take longer to complete. Krea says Medium's extensive post-training makes its outputs especially stable and consistent across generations. Aspect ratios are limited to eight presets. WaveSpeed's endpoint caps prompts at 5,000 characters."
+      inputs:
+        style_images: "Style references. Krea extracts the style of one or many reference images and applies it to the output; several references blend additively."
+      prompt: "Describe the subject, setting, mood and any specific style direction. Creativity sets how far Krea expands the prompt: raw renders only what you described, low stays close to the literal prompt, medium adds reasonable interpretation, and high takes meaningful creative liberty with style, mood and aesthetics."
+      sources:
+        - "https://www.krea.ai/docs/developers/krea-2/overview.md"
+        - "https://wavespeed.ai/models/wavespeed-ai/krea-v2-large/text-to-image"
+        - "https://www.krea.ai/docs/developers/krea-2/style-transfer.md"
+        - "https://www.krea.ai/docs/user-guide/features/krea-2.md"
     generation_time: 120
     icon: "krea"
     params:
@@ -395,7 +468,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Strong text in images, 3 style images"
-    guide: "Text to image that is strong at lettering and takes up to three style images."
+    guide: "For lettering such as posters and titles, with Auto, General, Realistic (photos) or Design (logos, posters) rendering; style images need Auto or General."
+    usage:
+      strengths: "Ideogram's Replicate page describes improved image-prompt alignment, photorealism and text rendering, with precise text generation for graphic design. Ideogram's guide says it handles titles and short blocks of text well. Style reference images make the model copy their look."
+      limits: "Text comes out most accurately in English; non-Latin scripts and accented letters can come out wrong or not at all. Each extra word raises the odds of a typo or a dropped letter, so body copy belongs in a design tool afterwards. Style references work only with the Auto or General style."
+      inputs:
+        style_images: "Style references whose look the model copies. Images that share a look and mood give a steady style, and a gradient image among them pulls the colors toward it."
+      prompt: "Put the exact words to render in quotation marks, with the spelling and capitals you want, near the start of the prompt, and say where they appear. Keep the text short and the scene simple. With style images, keep style words out; short prompts work best."
+      sources:
+        - "https://replicate.com/ideogram-ai/ideogram-v3-quality"
+        - "https://docs.ideogram.ai/prompting/text-in-images"
+        - "https://docs.ideogram.ai/create/style-reference"
+        - "https://docs.ideogram.ai/create/image-settings"
     generation_time: 120
     icon: "ideogram"
     params:
@@ -426,7 +510,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Photoreal detail, transparent background"
-    guide: "Lifelike photographic detail and natural light at a low price per image; it writes short titles and labels exactly in English and Chinese, and can hand back the picture on a transparent background."
+    guide: "ByteDance's true-to-life generator with native transparent and semi-transparent backgrounds straight from text, at 1K to 2K."
+    usage:
+      strengths: "ByteDance states more natural lighting, finer materials and more refined skin textures for true-to-life images. Native transparent and semi-transparent backgrounds: RGBA images generated directly from text, for stickers, icons and product materials."
+      limits: "Resolution presets 1K, 1.5K, 2K. One image per run. Prompts beyond about 300 Chinese characters or 600 English words can lose details."
+      inputs: {}
+      prompt: "Coherent natural language: subject, action, environment, then style, colour, lighting; text to appear in double quotes; for transparency, describe the subject and the transparent-background requirement. Chinese, English and 14 more languages (Japanese, Korean, Spanish, French, German and others); under 300 Chinese characters or 600 English words."
+      sources:
+        - "https://seed.bytedance.com/en/seedream5_5"
+        - "https://docs.byteplus.com/docs/en/modelark/seedream-5-5.md"
+        - "https://docs.byteplus.com/docs/en/modelark/image-generation-api.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedream-4-0-5-0-prompt-guide.md"
     generation_time: 230
     icon: "seedream"
     params:
@@ -454,7 +548,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Draws in the look of your style images"
-    guide: "Text to image built around style images: it needs one to three of them and draws the prompt in their look."
+    guide: "The one that requires style images and holds every result to that single style, with a precise or flexible match."
+    usage:
+      strengths: "Recraft calls V4 Styles a dedicated model line for style-consistent generation: you define a style from reference images, with no training step, and every generation holds to its rendering technique, color, texture and composition. Precise match follows the style meticulously; flexible matches the general vibe, giving the model slightly more liberty."
+      limits: "It always requires a style; a request without one is rejected. This variant outputs raster images at 1K. Recraft lists image to image and inpainting as unsupported, along with negative prompts and text layout."
+      inputs:
+        style_images: "Required style references that together define the one style the prompt is drawn in; similar images sharpen the match, diverse ones widen the range. PNG, JPG or WEBP, each under 20 MB and 64 MB in total."
+      prompt: "What to generate, up to 10,000 characters; the style comes from the style images."
+      sources:
+        - "https://www.recraft.ai/docs/api-reference/models/recraft-v4-styles.md"
+        - "https://www.recraft.ai/docs/api-reference/styles.md"
+        - "https://www.recraft.ai/docs/api-reference/endpoints.md"
     generation_time: 120
     icon: "recraft"
     params:
@@ -485,6 +589,18 @@ models:
     tier: "recommended"
     description: "13 refs + 3 style, 4K, tier to max"
     guide: "The highest-fidelity instruction editor; takes 13 references plus 3 style images in one run and writes short lines of text exactly in English and Chinese."
+    usage:
+      strengths: "OpenAI's GPT Image 2.6 model for precise edits, with even greater image consistency across edits at medium or high quality. Takes up to 16 input images. Low complexity suits focused edits such as changing a background or a sign; medium or high suits scenes with many elements or constraints."
+      limits: "Up to 16 input images in all; output aspect ratio 1:3 to 3:1, neither edge above 3840 px, total 655,360 to 8,294,400 pixels. Results can drift over repeated edits: OpenAI advises restating critical constraints, and compositing where a region must stay pixel-identical. Higher complexity can introduce unwanted changes and latency."
+      inputs:
+        images: "Images to edit or combine. OpenAI advises identifying each input by number and purpose (subject, clothing, background), how they combine and which elements move where."
+        style_images: "Style references. OpenAI advises giving a reference a specific role, such as its palette, texture or visual medium, and describing the new subject separately."
+      prompt: "Say what changes and list what must stay (identity, geometry, layout, lighting, labels, camera angle); refer to inputs by number and role and say where elements move; put required text in quotes. Up to 32,000 characters."
+      sources:
+        - "https://developers.openai.com/api/docs/guides/image-prompting"
+        - "https://openai.com/index/introducing-images-2-6/"
+        - "https://developers.openai.com/api/reference/resources/images/methods/edit.md"
+        - "https://developers.openai.com/api/docs/guides/image-generation"
     generation_time: 120
     icon: "openai"
     params:
@@ -547,6 +663,19 @@ models:
     tier: "optional"
     description: "Fast edit drafts, 13 refs + 3 style"
     guide: "The quick draft of the same editor: takes 13 references plus 3 style images in one run; try an edit here first, then run the one that works on Sunburst."
+    usage:
+      strengths: "OpenAI positions Flare for fast iteration and interactive image generation and editing; at low quality it can return in as little as six seconds. Same controls as Sunburst: up to 16 input images, quality tiers to max, complexity (low for focused edits) and transparent background."
+      limits: "Up to 16 input images in all; output aspect ratio 1:3 to 3:1, neither edge above 3840 px, total 655,360 to 8,294,400 pixels. OpenAI points to Sunburst for demanding detail, layout or edit accuracy. Results can drift over repeated edits; restate critical constraints, and composite where pixels must stay identical."
+      inputs:
+        images: "Images to edit or combine; identify each by number and purpose (subject, clothing, background), how they combine and which elements move where."
+        style_images: "Style references; give each a specific role such as palette, texture or visual medium, and describe the new subject separately."
+      prompt: "Say what changes and what must stay; refer to inputs by number and role; put required text in quotes. Up to 32,000 characters."
+      sources:
+        - "https://developers.openai.com/api/docs/models/gpt-image-2.6-flare"
+        - "https://openai.com/index/introducing-images-2-6/"
+        - "https://developers.openai.com/api/reference/resources/images/methods/edit.md"
+        - "https://developers.openai.com/api/docs/guides/image-generation"
+        - "https://developers.openai.com/api/docs/guides/image-prompting"
     generation_time: 120
     icon: "openai"
     params:
@@ -607,7 +736,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "A different house look, 7 refs + 3 style"
-    guide: "A second independently top-ranked editing house — different training, different look, seven references plus three style images."
+    guide: "Meta's instruction editing and many-reference composition, which may redraw the layout instead of copying inputs exactly; output up to 1600px."
+    usage:
+      strengths: "Meta says Muse Image edits with precision, changing exactly what the user asks for, and maintains coherence across editing turns. It composes elements from many input reference images, including people, objects, clothing, styles and environments, mapping out the full layout before drawing. It bakes short, legible lettering into the image, at up to 1600px."
+      limits: "On a multi-input compose it can rearrange the layout and redraw contents rather than reproduce the inputs exactly. Every call is non-deterministic, and exact text rendering varies run to run. The size setting is reduced to a ratio, not exact pixels. WaveSpeed takes 1 to 10 input images."
+      inputs:
+        images: "The pictures to edit or compose. The model looks at what is in each input and maps out the full layout; several inputs are blended into one scene, such as a subject from one dropped into the setting of another."
+        style_images: "Style references. Meta lists styles among the elements Muse Image composes from input reference images."
+      prompt: "An edit instruction; changes stay scoped to what you ask for. For compositions, steer the layout in the prompt; Meta's examples name a reference by position, such as \"the first reference\". Keep baked-in text short and state numbers explicitly."
+      sources:
+        - "https://ai.meta.com/blog/introducing-muse-image-muse-video-msl/"
+        - "https://dev.meta.ai/resources/blog/build-with-muse-Image"
+        - "https://wavespeed.ai/models/meta/muse-image/edit"
     generation_time: 120
     icon: "meta"
     params:
@@ -649,7 +789,20 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Only path above 4K — reaches 8K"
-    guide: "The only editing path in the catalog that goes above 4K, and the one that rewrites on-image text into another language."
+    guide: "Google's Gemini 3 Pro Image editor at 4K (8K via WaveSpeed), suited to on-image text translation and keeping up to five people's resemblance."
+    usage:
+      strengths: "Gemini 3 Pro Image: reasoning-driven editing for professional assets, with accurate, legible text in multiple languages and localizing or translating on-image text. Adjusts camera angles, focus, colour grading and scene lighting; blends up to 14 images and keeps the resemblance of up to 5 people."
+      limits: "Google documents 2K and 4K output for this model; 8K is offered by WaveSpeed's edit-ultra endpoint. Of 14 inputs, high fidelity holds for up to 6 object images and 5 character images, plus 3 style references. Higher cost and latency than Gemini 2.5 Flash Image. SynthID watermark."
+      inputs:
+        images: "Images to edit or combine. Google says up to 6 object images keep high fidelity and up to 5 character images keep resemblance; say which element to take from which image."
+        style_images: "Style references; Google's Gemini 3 Pro Image table lists up to 3 images used as style references, separate from objects and characters."
+      prompt: "Name which element of which image to change or place, and what must stay unchanged; for translation give the target language and say nothing else changes. Text works best generated first, then requested in the image. Best performance in EN, ar-EG, de-DE, es-MX, fr-FR, hi-IN, ja-JP, ko-KR, zh-CN and others."
+      sources:
+        - "https://ai.google.dev/gemini-api/docs/models/gemini-3-pro-image"
+        - "https://blog.google/technology/ai/nano-banana-pro/"
+        - "https://wavespeed.ai/models/google/nano-banana-pro/edit-ultra/llms.txt"
+        - "https://ai.google.dev/gemini-api/docs/image-generation"
+        - "https://blog.google/technology/developers/gemini-3-pro-image-developers/"
     generation_time: 120
     icon: "nano-banana"
     params:
@@ -692,7 +845,19 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Keeps unedited areas, 7 refs + 3 style"
-    guide: "Edits that leave the untouched parts as they were across repeated rounds; takes 7 references plus 3 style images and can cut the subject out onto a transparent background."
+    guide: "ByteDance's editor for repeated rounds that keep untouched regions intact, up to 10 inputs, with native transparent output at 1K to 2K."
+    usage:
+      strengths: "Keeps subject features, composition and unchanged regions consistent across multi-turn edits; ByteDance says unedited regions stay intact at the pixel level. Takes up to 10 reference images for combination, replacement or style transfer, and outputs native RGBA from inputs that need no alpha channel."
+      limits: "Up to 10 input images; resolution presets 1K, 1.5K, 2K; one output image per run. For more consistent multi-turn edits ByteDance recommends an RGB input with an opaque background. Prompts over about 300 Chinese characters or 600 English words may lose details."
+      inputs:
+        images: "Images to edit or combine; ByteDance advises stating what to take from or change in each, for example the character from one image and the outfit from another. Arrows, boxes or doodles drawn on an image can mark a region."
+        style_images: "Style references; ByteDance's style-transfer pattern names which image supplies the style and applies it to the edited image."
+      prompt: "State clearly what to change and what to preserve, and what to take from each referenced image; text to appear goes in double quotes. Chinese, English and 14 further languages (Japanese, Korean, Spanish, French, German, others); under 300 Chinese characters or 600 English words."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedream-5-5.md"
+        - "https://seed.bytedance.com/en/seedream5_5"
+        - "https://docs.byteplus.com/docs/en/modelark/image-generation-api.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedream-4-0-5-0-prompt-guide.md"
     generation_time: 150
     icon: "seedream"
     params:
@@ -740,7 +905,16 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Exact camera angle, 96 poses"
-    guide: "Repeatable turnarounds and character sheets — the camera moves by numbers, not by adjectives."
+    guide: "Re-shoots a subject from an exact camera position on a fixed 96-pose grid of rotation, tilt and distance, for front, side and back views."
+    usage:
+      strengths: "WaveSpeed's endpoint generates specific camera angles from a single image with a 96-pose camera system, creating front, side and back views and more. Rotation runs in 45° steps around the subject, tilt is low angle, eye level, elevated or high angle, and distance is close-up, medium or wide."
+      limits: "Angles are rounded to the nearest valid angle, so only the 96 poses are reachable. WaveSpeed advises clear, well-lit input images for the best results. It takes up to 3 images."
+      inputs:
+        images: "The subject to re-shoot from the chosen camera angle; WaveSpeed takes up to 3 reference images."
+      prompt: "Optional extra guidance, appended to the angle prompt; the camera position itself comes from the angle and distance settings."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/qwen-image/edit-multiple-angles/llms.txt"
+        - "https://wavespeed.ai/models/wavespeed-ai/qwen-image/edit-multiple-angles"
     generation_time: 120
     icon: "qwen"
     camera_angle:
@@ -797,6 +971,15 @@ models:
     tier: "internal"
     description: "Bigger, and still itself"
     guide: "The default upscale: make it bigger and keep it itself."
+    usage:
+      strengths: "Its maker calls Clarity Pro the flagship upscaler from Clarity AI, tuned for photorealistic upscaling of photos, AI-generated images, products and artwork without plastic skin, hallucinated features or identity drift. Creativity runs from -10 to 10: negative is strict to the source, positive lets the model add detail."
+      limits: "Output is capped at 64 megapixels (about 8K). WaveSpeed sizes output by target megapixels, and the result lands close to the target rather than exactly on it. For portraits and faces with maximum identity preservation, the maker points to a different mode, Crystal Upscaler."
+      inputs: {}
+      prompt: "Takes no prompt."
+      sources:
+        - "https://replicate.com/philz1337x/clarity-pro-upscaler"
+        - "https://wavespeed.ai/models/clarity-ai/pro-upscaler"
+        - "https://wavespeed.ai/models/clarity-ai/pro-upscaler/llms.txt"
     generation_time: 120
     icon: "clarity"
     params:
@@ -826,7 +1009,15 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Clean hair, fur and soft edges"
-    guide: "Automatic whole-subject cutout: the one you reach for without thinking."
+    guide: "Automatic foreground cutout with soft alpha edges, taking only the image: no prompt, no mask."
+    usage:
+      strengths: "Bria says it removes the background and keeps the foreground with varying levels of transparency, for smoother edges and more natural blending over different backgrounds. Its default RMBG 2.0 returns in under a second. It accepts JPEG, PNG and WEBP in RGB, RGBA or CMYK."
+      limits: "Other file types or color modes return a 415 error. WaveSpeed's endpoint takes only the image, so Bria's prompt that adds to, drops from or narrows what the cutout keeps is not available."
+      inputs: {}
+      prompt: "Takes no prompt."
+      sources:
+        - "https://docs.bria.ai/image-editing/editing/background-remove.md"
+        - "https://wavespeed.ai/models/bria/remove-background/llms.txt"
     generation_time: 120
     icon: "bria"
     params:
@@ -842,7 +1033,15 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Repaints only the masked area"
-    guide: "Inpainting: changes the area the user painted and leaves the rest of the picture as it was."
+    guide: "Mask-bound generation: puts a prompted object only inside the painted area and leaves every pixel outside it unchanged."
+    usage:
+      strengths: "Bria says it generates objects from a prompt inside a masked region and is optimized for blob-shaped masks. All areas outside the mask remain completely unchanged, and the result comes back at the original resolution."
+      limits: "The mask must have the same aspect ratio as the image, with white (255) where content is generated and black (0) everywhere else. The prompt is limited to about 90 to 110 words. A prompt that fails moderation is blocked with a 422 error."
+      inputs: {}
+      prompt: "Describes what should be generated inside the masked area, in about 90 to 110 words at most."
+      sources:
+        - "https://docs.bria.ai/image-editing/editing/gen-fill.md"
+        - "https://wavespeed.ai/models/bria/fibo-edit/genfill/llms.txt"
     generation_time: 30
     # Measured 2026-10-12: 12288x12288 comes back at its own size; a side past
     # 14142 is refused by the upstream's validation.
@@ -866,7 +1065,15 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Removes the masked object"
-    guide: "Object removal: takes out what the user painted and fills in the background."
+    guide: "Mask-bound removal with no prompt: rebuilds only the painted area and leaves everything outside it as it was."
+    usage:
+      strengths: "Bria says it removes elements or specific areas marked by a mask. In its default pixel-perfect mode only the masked area is rebuilt and everything outside the mask stays as it was, suited to retouching such as 4K catalog photos. The result comes back at the original resolution."
+      limits: "The mask is white where to erase and black where to keep, at the same aspect ratio as the image, and should cover only the object. Bria's context-aware mode, not its default, is the one that also removes the object's shadow or reflection outside the mask."
+      inputs: {}
+      prompt: "Takes no prompt."
+      sources:
+        - "https://docs.bria.ai/image-editing/editing/erase.md"
+        - "https://wavespeed.ai/models/bria/eraser/llms.txt"
     generation_time: 15
     icon: "bria"
     params:
@@ -887,7 +1094,16 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Follows strokes drawn on the picture"
-    guide: "Sketch edit: turns the rough shapes drawn on the picture into what the prompt says."
+    guide: "ByteDance Seedream 4.5 for sketch edits: it reads arrows, boxes and doodles drawn on the picture as where and what to change."
+    usage:
+      strengths: "Seedream 4.5 edits by text (addition, deletion, replacement, modification) and reads visual cues drawn on the image, such as arrows, bounding boxes and doodles, to locate the edit target. It also turns sketches, wireframes, floor plans and hand-drawn prototypes into high-fidelity images."
+      limits: "Prompts in Chinese and English (more languages are listed only for Seedream 5.x); keep them under about 300 Chinese characters or 600 English words. If the drawing contains written instructions, ByteDance advises saying in the prompt to generate based on the text in the image."
+      inputs: {}
+      prompt: "Refer to the drawn marks by colour or shape (the red area, the red box) and say what goes there or changes, and what stays unchanged; text to render goes in double quotes. Chinese and English; under 300 Chinese characters or 600 English words."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedream-4-0-5-0-prompt-guide.md"
+        - "https://docs.byteplus.com/docs/en/modelark/image-generation-api.md"
+        - "https://wavespeed.ai/models/bytedance/seedream-v4.5/edit/llms.txt"
     generation_time: 30
     icon: "seedream"
     params:
