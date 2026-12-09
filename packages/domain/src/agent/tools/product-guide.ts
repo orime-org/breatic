@@ -108,6 +108,17 @@ const inputSchema = z
   .strict();
 
 /** The node types a user can create, in the order the create menus list them. */
+/**
+ * What a mention does and whom an annotation's later replies reach (inner#2342), said of one kind of annotation.
+ * @param thing - What the annotation is called where it is described: a note, a comment.
+ * @returns The sentences.
+ * @throws {never} Never.
+ */
+function mentionsReach(thing: string): string {
+  return "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
+    `the ${thing}, replied to it or was mentioned in it is told in their bell of every later reply. `;
+}
+
 export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies readonly NodeType[];
 
 type Creatable = (typeof CREATABLE)[number];
@@ -928,8 +939,8 @@ export function renderProductGuide(): string {
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
       "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
       "Typing @ in a box there lists the Project's members, viewers included, and typing on narrows the list by name; " +
-      "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
-      "the note, replied to it or was mentioned in it is told in their bell of every later reply. Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
+      mentionsReach("note") +
+      "Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
       "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +
@@ -996,8 +1007,7 @@ export function renderProductGuide(): string {
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
       "opened again. " +
       "Typing @ in the box lists the Project's members, viewers included, and typing on narrows the list by name; " +
-      "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
-      "the note, replied to it or was mentioned in it is told in their bell of every later reply. " +
+      mentionsReach("note") +
       "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
@@ -2622,8 +2632,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
       "With nothing typed yet, clicking anywhere outside its card also drops it. " +
       "Typing @ in the box lists the Project's members, viewers included, and typing on narrows the list by name; " +
-      "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
-      "the note, replied to it or was mentioned in it is told in their bell of every later reply. " +
+      mentionsReach("comment") +
       "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +

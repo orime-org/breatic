@@ -295,3 +295,10 @@ describe("pointers between sections", () => {
     expect(renderProductGuide()).toContain("see the Document spaces section");
   });
 });
+
+describe("who an annotation's replies reach (inner#2342)", () => {
+  it("names each kind of annotation by its own word", () => {
+    expect(body("Document comments")).toContain("Whoever wrote the comment, replied to it");
+    expect(body("Document comments")).not.toContain("Whoever wrote the note");
+  });
+});
