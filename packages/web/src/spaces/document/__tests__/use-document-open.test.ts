@@ -97,3 +97,61 @@ describe('useDocumentOpen with a file that reads into nothing', () => {
     expect(manager.undoStack.length).toBe(0);
   });
 });
+
+describe('useDocumentOpen replace', () => {
+  it('shows the first written block, as an insert does', async () => {
+    const { editor, manager } = open([{ type: 'paragraph', content: 'live' }]);
+    const onLanded = vi.fn();
+    const { result } = renderHook(() => useDocumentOpen({ handle: { editor, undoManager: manager }, writeAccess: 'granted', onLanded }));
+
+    act(() => result.current.onPicked(picked(new File(['# Title'], 'a.md'))));
+    await waitFor(() => expect(result.current.waitingName).toBe('a.md'));
+    act(() => result.current.replace());
+
+    expect(onLanded).toHaveBeenCalledTimes(1);
+    expect(onLanded).toHaveBeenCalledWith((editor.document[0] as unknown as { id: string }).id);
+  });
+});
+
+describe('useDocumentOpen notices with a long file name', () => {
+  const LONG = 'Q4_campaign_script_final_v2_approved_by_client_revised_for_legal_and_localisation_review_round_3';
+
+  it('shortens the name in the middle, keeping its start and its extension', async () => {
+    const { editor, manager } = open([{ type: 'paragraph', content: 'live' }]);
+    const { result } = renderHook(() => useDocumentOpen({ handle: { editor, undoManager: manager }, writeAccess: 'granted', onLanded: vi.fn() }));
+
+    act(() => result.current.onPicked(picked(new File(['# Title'], `${LONG}.md`))));
+    await waitFor(() => expect(result.current.waitingName).toBe(`${LONG}.md`));
+    act(() => result.current.replace());
+
+    const notice = vi.mocked(toast.success).mock.calls[0]?.[0] as string;
+    const shown = /\u201c(.*)\u201d/u.exec(notice)?.[1] ?? '';
+    expect(shown.startsWith('Q4_campaign_script')).toBe(true);
+    expect(shown.endsWith('round_3.md')).toBe(true);
+    expect(shown).toContain('\u2026');
+    expect([...shown].length).toBeLessThanOrEqual(40);
+  });
+
+  it('shortens the name the same way when the file reads into nothing', async () => {
+    const { editor, manager } = open([{ type: 'paragraph', content: 'live' }]);
+    const { result } = renderHook(() => useDocumentOpen({ handle: { editor, undoManager: manager }, writeAccess: 'granted', onLanded: vi.fn() }));
+
+    act(() => result.current.onPicked(picked(new File([' '], `${LONG}.txt`))));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    const notice = vi.mocked(toast.error).mock.calls[0]?.[0] as string;
+    expect(notice).not.toContain(LONG);
+    expect(notice).toContain('round_3.txt');
+  });
+
+  it('keeps a short name whole', async () => {
+    const { editor, manager } = open([{ type: 'paragraph', content: 'live' }]);
+    const { result } = renderHook(() => useDocumentOpen({ handle: { editor, undoManager: manager }, writeAccess: 'granted', onLanded: vi.fn() }));
+
+    act(() => result.current.onPicked(picked(new File(['# Title'], 'outline.md'))));
+    await waitFor(() => expect(result.current.waitingName).toBe('outline.md'));
+    act(() => result.current.replace());
+
+    expect(toast.success).toHaveBeenCalledWith(t('spaces.document.open.replaced', { file: 'outline.md' }));
+  });
+});

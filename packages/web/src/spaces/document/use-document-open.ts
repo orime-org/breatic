@@ -22,6 +22,23 @@ import { viewOf } from '@web/spaces/document/document-editor-view';
 import { readOpenFile } from '@web/spaces/document/document-open-read';
 import { readOpened, tellLeftOut, writeOpenedAtEnd, writeOpenedOverBody, type OpenedRead, type OpenWriteResult } from '@web/spaces/document/document-open-write';
 
+/** The longest file name a notice shows whole, in characters. */
+const NOTICE_NAME_MAX = 40;
+
+/**
+ * A file name short enough for a notice: a long one keeps its start and its
+ * end (where the extension and version usually are) around an ellipsis; the
+ * dialog before it shows the name whole.
+ * @param name - The file name.
+ * @returns The name to show.
+ */
+function noticeName(name: string): string {
+  const chars = [...name];
+  if (chars.length <= NOTICE_NAME_MAX) return name;
+  const tail = 15;
+  return `${chars.slice(0, NOTICE_NAME_MAX - tail - 1).join('')}\u2026${chars.slice(-tail).join('')}`;
+}
+
 /** A read file waiting for the user's choice. */
 interface Waiting {
   readonly name: string;
@@ -82,7 +99,7 @@ export function useDocumentOpen({
       void readOpenFile(file, getLocale()).then((opened) => {
         setOpening(false);
         if (!opened.ok) {
-          toast.error(opened.reason === 'unsupported' ? t('spaces.document.open.unsupported') : t('spaces.document.open.unreadable', { file: file.name }));
+          toast.error(opened.reason === 'unsupported' ? t('spaces.document.open.unsupported') : t('spaces.document.open.unreadable', { file: noticeName(file.name) }));
           return;
         }
         const read = readOpened(handle.editor, opened.transfer);
@@ -91,7 +108,7 @@ export function useDocumentOpen({
           return;
         }
         tellLeftOut(handle.editor, read);
-        toast.error(t('spaces.document.open.empty', { file: file.name }));
+        toast.error(t('spaces.document.open.empty', { file: noticeName(file.name) }));
       });
     },
     [handle, t],
@@ -131,8 +148,10 @@ export function useDocumentOpen({
   const replace = React.useCallback((): void => {
     const name = waiting?.name ?? '';
     const result = write(writeOpenedOverBody);
-    if (result?.outcome === 'written') toast.success(t('spaces.document.open.replaced', { file: name }));
-  }, [write, waiting, t]);
+    if (result?.outcome !== 'written') return;
+    onLanded(result.firstBlockId);
+    toast.success(t('spaces.document.open.replaced', { file: noticeName(name) }));
+  }, [write, waiting, onLanded, t]);
 
   return { inputRef, opening, waitingName: waiting?.name ?? null, pick, onPicked, cancel, insert, replace };
 }
