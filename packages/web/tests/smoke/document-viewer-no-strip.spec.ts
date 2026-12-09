@@ -269,6 +269,17 @@ test('the same gesture on the owner page does bring a handle', async () => {
   expect(await handlesAfterHover(owner)).toBe(1);
 });
 
+test('a viewer gets no open-file button on the rail, and the owner does (inner#2351 A1)', async () => {
+  await openTheSpace(viewer);
+  await expect(viewer.locator(EDITOR)).toContainText(ROW, { timeout: 20_000 });
+  // The rail is drawn for the viewer, so a missing button is not a missing rail.
+  await expect(visibleSpace(viewer).getByTestId('doc-rail-comments')).toBeVisible();
+  await expect(visibleSpace(viewer).getByTestId('doc-rail-open')).toHaveCount(0);
+
+  await openTheSpace(owner);
+  await expect(visibleSpace(owner).getByTestId('doc-rail-open')).toBeVisible({ timeout: 20_000 });
+});
+
 test('a viewer cannot open a Space name for editing, and the owner can (inner#956 A7)', async () => {
   const name = `space-tab-name-${String(spaceId)}`;
   const field = `space-tab-name-input-${String(spaceId)}`;
