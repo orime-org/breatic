@@ -36,7 +36,7 @@ import { checkParams } from "@domain/agent/tools/proposal-params-check.js";
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { gateWords, nodeLabel } from "@domain/agent/tools/proposal-refusals.js";
 import { entriesFor, entryPhrase, holdingsOf, holdingSubject, type Entry } from "@domain/agent/tools/proposal-routing.js";
-import { GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
+import { GET_MODEL_USAGE, GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
 import { limitWords } from "@domain/agent/tools/upstream-refusal.js";
 
 /**
@@ -465,7 +465,7 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
     "and mode to pass here. Propose only a model this returns, and only " +
     `parameters it names. How the user fills a source parameter on screen is in ${GET_PRODUCT_GUIDE}, section "Source slots". ` +
     "To price a step at the settings it will run at, pass them as params. " +
-    "What a model is good at is what its line here says; a strength its line does not name, such as lettering, is not one of its strengths. " +
+    `Each line tells the models apart in a sentence; before proposing one, read its usage notes with ${GET_MODEL_USAGE}. ` +
     "With target 3d it lists the 3D Space's models for t23d or i23d instead, with no nodeType, each with " +
     "the values it forces and why; propose those with propose_scene_generation.",
   inputSchema,

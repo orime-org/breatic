@@ -40,7 +40,7 @@ const NOTES = {
  */
 const check = (usage: unknown): void =>
   assertUsageDeclared("video", [
-    { name: "m", params: { image: { fill: "canvas" }, duration: { fill: "panel" } }, usage } as never,
+    { name: "m", params: { image: { fill: "canvas" }, duration: { fill: "panel" } }, usage },
   ]);
 
 describe("the loader's check", () => {

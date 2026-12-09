@@ -32,6 +32,7 @@ import {
   type DeclaredCameraCommand,
 } from "@domain/model-catalog/camera-commands.js";
 import { assertCameraAngle, shipCameraAngle } from "@domain/model-catalog/camera-angle.js";
+import type { ModelUsage } from "@domain/model-catalog/model-usage.js";
 import type {
   CameraAngleParams,
   ModelCatalog,
@@ -110,6 +111,8 @@ export interface FullModelEntry {
   tier?: string;
   description?: string;
   guide?: string;
+  /** Usage notes from the maker's documentation, for the agent (inner#2040); checked by `assertUsageDeclared`. */
+  usage?: ModelUsage;
   generation_time?: number;
   icon?: string;
   /**
