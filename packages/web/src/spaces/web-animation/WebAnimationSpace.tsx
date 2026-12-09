@@ -308,7 +308,8 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   const docReady = connection.hasEverSynced;
   // Annotations are written by collab on the role's behalf (inner#2291), so a
   // read-only connection still writes them; the role decides.
-  const annotationsWritable = (!readOnly || canComment(myRole)) && docReady;
+  const mayComment = !readOnly || canComment(myRole);
+  const annotationsWritable = mayComment && docReady;
 
   // Panels and selection (design §13.2, §13.8).
   const [panels, dispatchPanels] = React.useReducer(transitionMotionPanels, MOTION_PANELS_CLOSED);
@@ -710,7 +711,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
       {row !== undefined && <>
         <Separator orientation='vertical' className='mx-1 h-5' />
         {playable(row) && <>
-          {!readOnly && <BarButton testId='motion-action-add-annotation' label={t('spaces.webAnimation.addAnnotation')} icon={ADD_ANNOTATION_ICON}
+          {mayComment && <BarButton testId='motion-action-add-annotation' label={t('spaces.webAnimation.addAnnotation')} icon={ADD_ANNOTATION_ICON}
             pressed={annotation.status !== 'idle'} onClick={addAnnotation} disabled={!annotationsWritable} loading={!docReady || readingId !== null} />}
           {!readOnly && <BarButton testId='motion-action-modify' label={t('spaces.webAnimation.modify')} icon={MODIFY_ICON} onClick={modify} loading={limitsWaiting} />}
           {exportRow !== null
