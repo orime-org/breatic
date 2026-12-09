@@ -65,6 +65,10 @@ import {
   SpaceRpcRequestSchema,
   confirmsSync,
   SyncConfirmRequestSchema,
+  ANNOTATION_RPC_PREFIX,
+  AnnotationRpcRequestSchema,
+  type AnnotationRpcResponse,
+  type DocKind,
   DocSizeSeenSchema,
   type ProjectRole,
   type SpaceRpcResponse,
@@ -116,8 +120,47 @@ import { fetchDocData } from "@collab/services/yjs-documents.repo.js";
 import {
   handleSpaceRpc,
 } from "@collab/services/space-rpc.js";
+import { handleAnnotationRpc } from "@collab/services/annotation-rpc.js";
 
 const logger = createLogger("hocuspocus");
+
+/** The Space kinds that hold annotations: canvas stickies and media, document comments, Motion annotations. */
+const ANNOTATION_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(["canvas", "document", "web_animation"]);
+
+/**
+ * Whether a stateless message is an annotation write request (inner#2291).
+ * @param kind - The kind of document it arrived on.
+ * @param json - The parsed message.
+ * @returns True for an `annotation:*` message on a Space that holds annotations.
+ */
+function isAnnotationRequest(kind: DocKind, json: unknown): boolean {
+  const type = typeof json === "object" && json !== null ? (json as { type?: unknown }).type : undefined;
+  return ANNOTATION_KINDS.has(kind) && typeof type === "string" && type.startsWith(ANNOTATION_RPC_PREFIX);
+}
+
+/**
+ * Answer one annotation request with the connection's own user and the document it arrived on.
+ * @param hocuspocus - The running server.
+ * @param connection - The connection it arrived on.
+ * @param connection.context - Its context, holding the user `onAuthenticate` resolved.
+ * @param documentName - That connection's document.
+ * @param json - The parsed message.
+ * @returns The answer.
+ */
+async function answerAnnotationRequest(
+  hocuspocus: Hocuspocus,
+  connection: { context?: unknown },
+  documentName: string,
+  json: unknown,
+): Promise<AnnotationRpcResponse> {
+  const rawId = (json as { id?: unknown }).id;
+  const id = typeof rawId === "string" && rawId.length > 0 && rawId.length <= 64 ? rawId : "invalid";
+  const user = (connection.context as { user?: { id?: string; role?: ProjectRole } } | undefined)?.user;
+  if (!user?.id || !user.role) return { id, ok: false, error: { code: "FORBIDDEN", message: "Anonymous caller" } };
+  const request = AnnotationRpcRequestSchema.safeParse(json);
+  if (!request.success) return { id, ok: false, error: { code: "INVALID_INPUT", message: "Malformed annotation request" } };
+  return handleAnnotationRpc({ hocuspocus }, { userId: user.id, role: user.role }, documentName, request.data);
+}
 
 /** External infra config (env-based, not in YAML). */
 export interface CollabServerInfra {
@@ -799,6 +842,10 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
           acknowledge(documentName, connection, seen.data.seq);
           return;
         }
+      }
+      if (isAnnotationRequest(parsed.kind, json)) {
+        connection.sendStateless(JSON.stringify(await answerAnnotationRequest(wsServer.hocuspocus, connection, documentName, json)));
+        return;
       }
       if (confirmsSync(parsed.kind)) {
         const request = SyncConfirmRequestSchema.safeParse(json);

@@ -203,6 +203,7 @@ export {
   AnnotationThreadTargetSchema,
   AnnotationThreadCreatePayloadSchema,
   ANNOTATION_RPC_PREFIX,
+  ANNOTATION_DEFAULT_NAME,
   NOTE_MAX_CHARS,
 } from "@shared/types/index.js";
 
@@ -1580,5 +1581,6 @@ export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUp
 
 export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type CanvasRunCreateInput } from "@shared/canvas/run-plan.js";
 
+export { annotationRights, type AnnotationRights, type RightsInput } from "@shared/annotation-rights.js";
 export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
 export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";

@@ -227,7 +227,7 @@ async function pair(surface: Surface, userId: string): Promise<Pair> {
   const live = holder.document as unknown as Y.Doc;
   const copy = new Y.Doc();
   surface.seed(copy);
-  const store = new YjsThreadStore(userId, surface.threads(copy) as Y.Map<never>, ALLOW_ALL as never);
+  const store = new YjsThreadStore(userId, surface.threads(copy), ALLOW_ALL as never);
   const p = { live, copy, store, close: () => holder.disconnect() };
   pairs.push(p);
   return p;
@@ -285,7 +285,7 @@ describe.each(SURFACES)("threads on $name are written as YjsThreadStore writes t
     expect(threadsShape(liveThreads)).toStrictEqual(threadsShape(copyThreads));
 
     // A reply by someone else: the copy's store writes as its own user, so a second store answers for OTHER.
-    const other = new YjsThreadStore(OTHER, copyThreads as Y.Map<never>, ALLOW_ALL as never);
+    const other = new YjsThreadStore(OTHER, copyThreads, ALLOW_ALL as never);
     const reply = bodyFromMentionText("reply");
     await rpc(OTHER, surface, "annotation:comment:add", { target: surface.target(p.live, false), threadId: liveId, body: reply });
     await other.addComment({ threadId: copyId, comment: { body: reply as never } });

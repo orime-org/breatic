@@ -308,7 +308,7 @@ async function call(
 ): Promise<Answer> {
   const spaceId = docName.split("-").slice(-5).join("-");
   const request = { id: "rpc-1", type, payload: { spaceId, ...payload } };
-  const answer = (await handleAnnotationRpc({ hocuspocus: w.server }, { userId, role: role as Role } as never, docName, request as never)) as unknown as Answer;
+  const answer = (await handleAnnotationRpc({ hocuspocus: w.server }, { userId, role: role as Role }, docName, request as never)) as unknown as Answer;
   expect(answer.id).toBe("rpc-1");
   return answer;
 }

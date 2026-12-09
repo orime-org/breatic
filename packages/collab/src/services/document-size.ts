@@ -348,3 +348,16 @@ export function readDocSizeRecord(
     seen: record.seen,
   };
 }
+
+/**
+ * Whether a document is at its size limit, so collab takes no more additions
+ * into it on anyone's behalf (annotation writes, inner#2291); removals still go
+ * through, as they do from a client at the limit.
+ * @param name - The document name.
+ * @returns True when the document's record is at or past the limit.
+ * @throws {Error} When the YAML is missing / unreadable or fails validation.
+ */
+export function refusesAdditions(name: string): boolean {
+  const record = records.get(name);
+  return record !== undefined && record.current >= getCollabConfig().max_document_bytes;
+}

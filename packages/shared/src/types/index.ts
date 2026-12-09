@@ -311,6 +311,7 @@ export {
   AnnotationThreadTargetSchema,
   AnnotationThreadCreatePayloadSchema,
   ANNOTATION_RPC_PREFIX,
+  ANNOTATION_DEFAULT_NAME,
   NOTE_MAX_CHARS,
 } from "@shared/types/annotation-rpc.js";
 export type {

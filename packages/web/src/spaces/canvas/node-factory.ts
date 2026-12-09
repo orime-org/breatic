@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { CanvasNodeFields } from '@breatic/shared';
-import { newId } from '@breatic/shared';
+import { ANNOTATION_DEFAULT_NAME, newId } from '@breatic/shared';
 
 import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
 
@@ -93,9 +93,6 @@ export function createEmptyNode(
     },
   };
 }
-
-/** Fixed-English default name for a new sticky — a data value, not a label. */
-const ANNOTATION_DEFAULT_NAME = 'Note';
 
 /**
  * Builds a sticky in the shared wire shape, body and all.

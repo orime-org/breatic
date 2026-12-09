@@ -24,6 +24,9 @@ import { SpaceRpcErrorCodeSchema } from "@shared/types/space-rpc.js";
  */
 export const NOTE_MAX_CHARS = 300;
 
+/** Fixed-English default name for a new sticky — a data value, not a label. */
+export const ANNOTATION_DEFAULT_NAME = "Note";
+
 const IdSchema = z.string().min(1).max(200);
 const SpaceIdSchema = z.string().min(1).max(64);
 

@@ -118,10 +118,10 @@ async function boot(): Promise<OnStateless> {
 
 /**
  * A commenter's read-only connection.
- * @param user - Who the connection authenticated as; absent for an anonymous one.
+ * @param user - Who the connection authenticated as; null for an anonymous one.
  * @returns The connection.
  */
-function connection(user: { id: string; role: string } | undefined = { id: COMMENTER, role: "commenter" }): FakeConnection {
+function connection(user: { id: string; role: string } | null = { id: COMMENTER, role: "commenter" }): FakeConnection {
   return { readOnly: true, context: user ? { user } : {}, sendStateless: vi.fn() };
 }
 
@@ -183,7 +183,7 @@ describe("onStateless — annotation requests", () => {
   });
 
   it("answers an anonymous connection FORBIDDEN without calling the handler", async () => {
-    const conn = connection(undefined);
+    const conn = connection(null);
     await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }));
     expect(annotationRpc).not.toHaveBeenCalled();
     expect(conn.sendStateless).toHaveBeenCalledTimes(1);
