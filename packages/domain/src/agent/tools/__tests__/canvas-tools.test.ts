@@ -448,6 +448,7 @@ describe("list_generation_models says which settings set the price (breatic#1361
     expect(typeof description === "string" ? description : "").toContain(
       "Each line tells the models apart in a sentence; get_model_usage has each model's fuller usage notes.",
     );
+    expect(description).not.toContain("a strength its line does not name");
   });
 });
 
