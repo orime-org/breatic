@@ -53,6 +53,11 @@ interface MentionTextBoxProps {
   onEscape?: () => boolean;
   /** Whether @ opens the member list; off for a box whose words stay plain. */
   allowMentions?: boolean;
+  /**
+   * Slide the `@` list back on screen when it would leave the window: for a box in a panel by the window edge. A box on
+   * the canvas leaves it off, and its list stays on its `@` as the canvas pans.
+   */
+  keepListOnScreen?: boolean;
   /** The placeholder while it is empty. */
   placeholder: string;
   /** The most characters the box holds, each mention counted as its "@name". */
@@ -126,9 +131,10 @@ interface Wiring {
  * TipTap's default keymap, which would otherwise break the line on Enter.
  * @param live - The live inputs.
  * @param allowMentions - Whether @ opens the member list.
+ * @param keepListOnScreen - Whether the list slides back on screen at the window edge.
  * @returns The extension.
  */
-function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extension {
+function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepListOnScreen: boolean): Extension {
   const suggestion = makeMentionSuggestion<MentionMember>({
     resolveList: (query) => {
       const q = query.toLowerCase().replace(/\s+/g, '');
@@ -147,9 +153,8 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extens
       </span>
     ),
     // Above the `@`, its left edge on the `@`: a write box takes its lines below where they start (user 2026-12-08).
-    // Kept on screen, since the boxes sit in panels by the window edge.
     placement: 'top-start',
-    keepOnScreen: true,
+    keepOnScreen: keepListOnScreen,
   });
   let pressing = false;
   return Extension.create({
@@ -224,7 +229,7 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean): Extens
  * @returns The box.
  */
 export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
-  const { value, onChange, placeholder, focusOnArrival = false, allowMentions = true, testId, className } = props;
+  const { value, onChange, placeholder, focusOnArrival = false, allowMentions = true, keepListOnScreen = false, testId, className } = props;
   const members = useMentionMembers();
   const t = useTranslation();
   const live = React.useRef<Wiring>({ members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, emptyLabel: '' });
@@ -244,7 +249,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
       UndoRedo,
       MentionNode,
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
-      boxRules(live, allowMentions),
+      boxRules(live, allowMentions, keepListOnScreen),
     ],
     content: docFromMentionText(value),
     editorProps: {

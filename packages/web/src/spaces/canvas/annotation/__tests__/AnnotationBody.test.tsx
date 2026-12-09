@@ -195,3 +195,17 @@ describe('a mention is one token whatever markdown surrounds it (inner#2342)', (
     expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Ann [PM]');
   });
 });
+
+describe('a mention keeps the name it was written with (inner#2342)', () => {
+  it('shows each mention of one member by its own written name once they are off the roster', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const el = body(`${mentionMarkdown(id, 'Bob')} and ${mentionMarkdown(id, 'Robert <R> & 100%')}`);
+    expect([...el.querySelectorAll('[data-annotation-mention]')].map((chip) => chip.textContent)).toEqual(['@Bob', '@Robert <R> & 100%']);
+  });
+
+  it('draws a token whose name does not decode, without failing the sticky', () => {
+    const el = body('see <mention:11111111-1111-4111-8111-111111111111#%E0%A4%A> ok');
+    expect(el.querySelector('[data-annotation-mention]')).not.toBeNull();
+    expect(el.textContent).toContain('see');
+  });
+});

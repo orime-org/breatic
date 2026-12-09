@@ -3,8 +3,8 @@
 
 /**
  * inner#2342: an annotation write box takes its lines below where they start, so its `@` list opens above the `@`,
- * its left edge on the `@` (user 2026-12-08), and slides back on screen only when a box by the right edge would put
- * it past the window.
+ * its left edge on the `@` (user 2026-12-08). A box in a panel by the window edge slides the list back on screen; a box
+ * on the canvas keeps it on its `@`, as every canvas overlay follows its node.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -49,15 +49,15 @@ function typeAt(testId: string): void {
 }
 
 describe('where the @ list of an annotation write box opens', () => {
-  it('opens above the @, its left edge on the @, kept on screen', async () => {
+  it('opens above the @, its left edge on the @, staying on its @ in a box on the canvas', async () => {
     render(<MentionRosterProvider members={MEMBERS}><MentionTextBox value='' onChange={vi.fn()} onSubmit={vi.fn()} placeholder='Write' testId='box' /></MentionRosterProvider>);
     typeAt('box');
     await vi.waitFor(() => expect(placements).toContain('top-start'));
     expect(placements.every((p) => p === 'top-start')).toBe(true);
-    expect(middleware).toContain('shift');
+    expect(middleware).not.toContain('shift');
   });
 
-  it('opens the same way in a comment box by the right edge of the window', async () => {
+  it('slides the list back on screen in a comment box by the window edge', async () => {
     render(
       <MentionRosterProvider members={MEMBERS}>
         <DocumentCommentWriteBox name='reply' value='' placeholder='Reply' onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />

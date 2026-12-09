@@ -47,27 +47,47 @@ interface TextTreeNode {
   children?: TextTreeNode[];
 }
 
-/** A mention as the renderer sees it: an angle-bracket token holding only the user id. */
-const MENTION_TOKEN = /<mention:([0-9a-fA-F-]{36})>/g;
+/** A mention as the renderer sees it: an angle-bracket token holding the user id and, encoded, the written name. */
+const MENTION_TOKEN = /<(mention:[0-9a-fA-F-]{36}#[^<>\s]*)>/g;
 
 /**
- * The body with every mention made one token markdown cannot take apart, and the name each was written with. A
- * mention is stored as a markdown link, which markdown reads by its surroundings (an image after `!`, part of an
- * address typed up to it, an escaped bracket after a backslash); a `<mention:id>` token is an autolink, and a bare
- * address stops at its `<` -- the way Slack's and Discord's `<@id>` tokens stand apart from the text around them
- * (inner#2342).
- * @param source - The body, mentions written as markdown.
- * @returns The body with tokens, and the written name by user id.
+ * The address a mention token carries: the user id, then the name it was written with, encoded so that no space,
+ * `<` or `>` breaks the autolink.
+ * @param userId - Who is mentioned.
+ * @param name - The name the mention was written with.
+ * @returns The address.
  * @throws {never} Never.
  */
-function tokenizeMentions(source: string): { text: string; names: ReadonlyMap<string, string> } {
-  const names = new Map<string, string>();
-  const text = mentionParts(source).map((part) => {
-    if (typeof part === 'string') return part;
-    names.set(part.props.userId, part.props.name);
-    return `<${MENTION_SCHEME}${part.props.userId}>`;
-  }).join('');
-  return { text, names };
+function mentionAddress(userId: string, name: string): string {
+  return `${MENTION_SCHEME}${userId}#${encodeURIComponent(name)}`;
+}
+
+/**
+ * The written name a token carries, read back. A token typed by hand may hold text that does not decode; it reads as
+ * no name, and the chip shows the member's current one.
+ * @param encoded - The name as the token carries it.
+ * @returns The name.
+ * @throws {never} Never.
+ */
+function writtenName(encoded: string): string {
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The body with every mention made one token markdown cannot take apart. A mention is stored as a markdown link, which
+ * markdown reads by its surroundings (an image after `!`, part of an address typed up to it, an escaped bracket after a
+ * backslash); a `<mention:id#name>` token is an autolink, and a bare address stops at its `<` -- the way Slack's and
+ * Discord's `<@id>` tokens stand apart from the text around them (inner#2342).
+ * @param source - The body, mentions written as markdown.
+ * @returns The body with tokens.
+ * @throws {never} Never.
+ */
+function tokenizeMentions(source: string): string {
+  return mentionParts(source).map((part) => typeof part === 'string' ? part : `<${mentionAddress(part.props.userId, part.props.name)}>`).join('');
 }
 
 /**
@@ -91,7 +111,7 @@ function mentionsInText(): (tree: TextTreeNode) => void {
       }
       return child.value.split(MENTION_TOKEN).map((piece, i): TextTreeNode => i % 2 === 0
         ? { type: 'text', value: piece }
-        : { type: 'link', url: `${MENTION_SCHEME}${piece}`, children: [] });
+        : { type: 'link', url: piece, children: [] });
     });
   };
   return walk;
@@ -101,34 +121,26 @@ const PLUGINS: Options['remarkPlugins'] = [remarkGfm, keepUnsupportedAsTyped, me
 
 const MENTION_SCHEME = 'mention:';
 
-/**
- * How the drawn tags render, given the written name of each mention in this body.
- * @param names - The written name by user id.
- * @returns The components.
- * @throws {never} Never.
- */
-function componentsFor(names: ReadonlyMap<string, string>): Components {
-  return {
-    // A canvas holds unsaved gestures — a selection, a half-dragged group — and
-    // following a link in place would take all of it away. `noreferrer` rides
-    // along with `noopener`, which is what keeps the new tab from reaching back.
-    // `node` is react-markdown's own prop — the mdast node behind this element.
-    // Spread onto the anchor it reaches the DOM as `node="[object Object]"`,
-    // which a real board showed and no unit assertion had been looking for.
-    a: ({ children, node: _node, ...props }) => {
-      // A mention (inner#2342) reaches here as a link to `mention:<userId>`; it is drawn as the chip, never followed.
-      if (props.href?.startsWith(MENTION_SCHEME)) {
-        const userId = props.href.slice(MENTION_SCHEME.length);
-        return <MentionChip userId={userId} name={names.get(userId) ?? ''} />;
-      }
-      return (
-        <a {...props} target='_blank' rel='noopener noreferrer'>
-          {children}
-        </a>
-      );
-    },
-  };
-}
+const COMPONENTS: Components = {
+  // A canvas holds unsaved gestures — a selection, a half-dragged group — and
+  // following a link in place would take all of it away. `noreferrer` rides
+  // along with `noopener`, which is what keeps the new tab from reaching back.
+  // `node` is react-markdown's own prop — the mdast node behind this element.
+  // Spread onto the anchor it reaches the DOM as `node="[object Object]"`,
+  // which a real board showed and no unit assertion had been looking for.
+  a: ({ children, node: _node, ...props }) => {
+    // A mention (inner#2342) reaches here as a link to `mention:<userId>`; it is drawn as the chip, never followed.
+    if (props.href?.startsWith(MENTION_SCHEME)) {
+      const [userId = '', written = ''] = props.href.slice(MENTION_SCHEME.length).split('#');
+      return <MentionChip userId={userId} name={writtenName(written)} />;
+    }
+    return (
+      <a {...props} target='_blank' rel='noopener noreferrer'>
+        {children}
+      </a>
+    );
+  },
+};
 
 /**
  * Keeps a mention's `mention:` address, which the default transform would empty, and treats every other address as
@@ -154,8 +166,7 @@ interface AnnotationBodyProps {
 export const AnnotationBody = React.memo(function AnnotationBody({
   source,
 }: AnnotationBodyProps): React.JSX.Element {
-  const { text, names } = React.useMemo(() => tokenizeMentions(source), [source]);
-  const components = React.useMemo(() => componentsFor(names), [names]);
+  const text = React.useMemo(() => tokenizeMentions(source), [source]);
   return (
     // `annotation-body` is the scope the stylesheet writes against (index.css,
     // `@layer components`). Preflight clears a list's markers and a link's
@@ -165,7 +176,7 @@ export const AnnotationBody = React.memo(function AnnotationBody({
       <Markdown
         remarkPlugins={PLUGINS}
         allowedElements={DRAWN_TAGS as unknown as string[]}
-        components={components}
+        components={COMPONENTS}
         urlTransform={keepMentions}
       >
         {text}
