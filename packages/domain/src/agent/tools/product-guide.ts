@@ -2569,7 +2569,8 @@ export function renderProductGuide(): string {
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
     `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
-      "stands a column of buttons, each showing only its name on hover. First is a speech bubble, " +
+      "stands a column of buttons, each showing only its name on hover. First, for those who can edit, is an open-folder " +
+      "button (see Opening a file), then a line, then a speech bubble, " +
       `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
       "opens the comments panel. Then come a clock button (see Document snapshots), " +
       "four extract buttons and a palette button (see Document setting cards). " +
@@ -2577,6 +2578,16 @@ export function renderProductGuide(): string {
       "snapshots panel is open; that panel's X brings it back. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
+    `- Opening a file: the open-folder button, ${quoted(t("spaces.document.rail.open"))} on hover, opens the computer's file ` +
+      "picker for a PDF, a Word file (.docx), Markdown, TXT or HTML; the button spins while the file is read in the browser. " +
+      "Headings, lists, tables, links and a Word file's pictures come in as they are, and a PDF or a TXT as paragraphs; a " +
+      "scanned PDF has no words to read, and pictures a Markdown or HTML file points to on the computer are left out with a " +
+      "notice saying how many. A dialog named after the file asks where it goes: " +
+      `${quoted(t("spaces.document.open.insert"))} puts it after the last block and scrolls to the first new block, marking it; ` +
+      `${quoted(t("spaces.document.open.replace"))} asks ${quoted(t("spaces.document.open.replaceTitle"))} first, and ` +
+      `${quoted(t("spaces.document.open.replaceConfirm"))} then replaces the whole body with the file's content for everyone at once. ` +
+      "Either is one Cmd/Ctrl+Z. A file of another kind, one with no words, or one that is damaged or has a password is not " +
+      "opened, and a message says which.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
