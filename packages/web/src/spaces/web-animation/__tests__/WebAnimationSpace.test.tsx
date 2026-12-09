@@ -14,7 +14,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { t } from '@breatic/shared';
+import { t, webAnimationAnnotationThreads } from '@breatic/shared';
+import { DefaultThreadStoreAuth } from '@blocknote/core/comments';
+import { YjsThreadStore } from '@blocknote/core/yjs';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { ApiException } from '@web/data/api/types';
@@ -2055,5 +2057,55 @@ describe('discarding an annotation', () => {
     await writeIn(user, await screen.findByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('motion-action-view-video'));
     expect(await screen.findByTestId('motion-discard-annotation')).toHaveClass('text-status-error-foreground');
+  });
+});
+
+// inner#2291 design 7: a Commenter reads the Motion Space like a Viewer (read-only content, a connection that may
+// not write), and annotates like an Editor: Add annotation is there, the actions that change content are not.
+describe('a Commenter in the Motion Space', () => {
+  /**
+   * Render the Motion Space for a Commenter: content read-only, their connection refused writes.
+   * @throws {never} Never.
+   */
+  function showCommenter(): void {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    clients.push(client);
+    render(<QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={{ ...CONNECTED, writeAccess: 'denied' }}>
+      <div data-region='space' data-testid='space-region'>
+        <WebAnimationSpace projectId={PROJECT} spaceId={SPACE} readOnly myRole='commenter' />
+      </div>
+    </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>);
+  }
+
+  it('offers Add annotation and none of the actions that change content', async () => {
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    showCommenter();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    expect(await screen.findByTestId('motion-action-add-annotation')).toBeInTheDocument();
+    for (const id of ['motion-action-modify', 'motion-action-export', 'motion-new']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('opens a draft a Commenter can write in', async () => {
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    showCommenter();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId('motion-action-add-annotation'));
+    expect(await screen.findByTestId('doc-comment-motion-annotation-input')).toBeInTheDocument();
+  });
+
+  it('gives a Commenter a reply box on an existing annotation', async () => {
+    useCurrentUserStore.setState({ user: { id: 'u1', name: 'Mika', email: 'mika@example.com', personalStudio: null, membershipTier: 'base' } });
+    // Seeded with the library's own local store: the Space's store sends its writes to collab (design 4.6).
+    const seed = new YjsThreadStore('u2', webAnimationAnnotationThreads(getDoc(docName.webAnimationSpace(PROJECT, SPACE))), new DefaultThreadStoreAuth('u2', 'editor'));
+    await seed.createThread({ initialComment: { body: asCommentBody('Logo too small') as never }, metadata: { webAnimationAnchor: { executionId: NEWER, timeSeconds: 0, point: null } } });
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    showCommenter();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('motion-open-annotations'));
+    const panel = await screen.findByTestId('motion-panel-annotations');
+    await user.click(within(panel).getByRole('button', { name: /Logo too small/ }));
+    expect(await screen.findByTestId('doc-comment-reply-input')).toBeInTheDocument();
   });
 });
