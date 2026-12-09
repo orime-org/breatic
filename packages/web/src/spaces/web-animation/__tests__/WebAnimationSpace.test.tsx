@@ -28,6 +28,7 @@ import type * as FilterButtonModule from '@web/components/FilterButton';
 import { getSceneControls } from '@web/data/api/scene';
 import type * as SceneApiModule from '@web/data/api/scene';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
 import type { KeyFailureWords } from '@web/features/byok/key-failure-words';
@@ -66,6 +67,9 @@ vi.mock('@web/components/ui/popover', async (importOriginal) => {
   });
   return { ...actual, PopoverContent: Recorded };
 });
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 vi.mock('@web/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 // The Project page's key words, as its key plan gives them; a case sets them (inner#1953).
 const keyWords = vi.hoisted((): { current: KeyFailureWords | undefined } => ({ current: undefined }));
@@ -249,6 +253,7 @@ afterEach(() => {
   useSpaceOpenRequestStore.setState({ state: { status: 'none' } });
   for (const client of clients.splice(0)) client.clear();
   _resetForTests();
+  fakeCollab.reset();
 });
 
 describe('the bottom bar', () => {

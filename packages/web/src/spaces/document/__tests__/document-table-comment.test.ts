@@ -7,8 +7,7 @@
  * cells are not next to each other in the document.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
-import * as Y from 'yjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellSelection } from '@tiptap/pm/tables';
 
 import { documentBodyFragment } from '@breatic/shared';
@@ -19,6 +18,11 @@ import { draftRangeIn } from '@web/spaces/document/document-comment-draft-range'
 import { postComment } from '@web/spaces/document/document-comment-post';
 import { deleteRowAt } from '@web/spaces/document/document-table-run';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -36,7 +40,7 @@ afterEach(() => {
  * @returns The editor.
  */
 function open(): Editor {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
     comments: { doc, readWho: () => ({ role: 'editor', viewerId: 'u1' }) },

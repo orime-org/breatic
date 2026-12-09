@@ -55,10 +55,16 @@ import { setTableFullscreen } from '@web/spaces/document/document-table-fullscre
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 import { useAnnotationOpenStore } from '@web/features/annotation-mentions/annotation-open';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+import { _resetForTests, getDoc } from '@web/data/yjs/manager';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
+
+// Collab writes every comment (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 // The real one throughout, wrapped so one case can ask for the answer it
 // gives when there is no range left to aim at.
@@ -75,7 +81,7 @@ describe('the comment panel', () => {
   let handle: DocumentEditorHandle;
 
   beforeEach(async () => {
-    doc = new Y.Doc();
+    doc = getDoc(NAME);
     awareness = new Awareness(doc);
     const { result } = renderHook(() =>
       useDocumentEditor({
@@ -92,7 +98,8 @@ describe('the comment panel', () => {
   afterEach(() => {
     _resetDocumentEditorCacheForTests();
     awareness.destroy();
-    doc.destroy();
+    _resetForTests();
+    fakeCollab.reset();
   });
 
   /**
@@ -230,7 +237,7 @@ describe('the comment panel', () => {
    * @returns The peer's editor.
    */
   async function peerEditor(): Promise<DocumentEditorHandle> {
-    const peerDoc = new Y.Doc();
+    const peerDoc = getDoc('project-p/document-comment-rail-peer');
     Y.applyUpdate(peerDoc, Y.encodeStateAsUpdate(doc));
     peerDoc.on('update', (update: Uint8Array) => {
       act(() => {
@@ -2880,7 +2887,8 @@ describe('the comment panel', () => {
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
       const comments = handle.editor.getExtension(CommentsExtension)!;
-      vi.spyOn(comments.threadStore, 'createThread').mockRejectedValue(
+      // A draft opens its thread through `createThreadOn`, which carries the words (inner#2291).
+      vi.spyOn(comments.threadStore as unknown as { createThreadOn: () => Promise<unknown> }, 'createThreadOn').mockRejectedValue(
         new Error('refused'),
       );
 
@@ -2899,7 +2907,8 @@ describe('the comment panel', () => {
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
       const comments = handle.editor.getExtension(CommentsExtension)!;
-      vi.spyOn(comments.threadStore, 'createThread').mockRejectedValue(
+      // A draft opens its thread through `createThreadOn`, which carries the words (inner#2291).
+      vi.spyOn(comments.threadStore as unknown as { createThreadOn: () => Promise<unknown> }, 'createThreadOn').mockRejectedValue(
         new Error('refused'),
       );
 

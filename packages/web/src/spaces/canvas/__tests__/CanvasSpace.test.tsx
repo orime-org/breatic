@@ -25,6 +25,11 @@ vi.mock('@web/data/yjs/canvas-space', async (importOriginal) => {
   return { ...actual, useCanvasSpace: vi.fn() };
 });
 
+// Real, so a case can spy on the request a new note is (inner#2291).
+vi.mock('@web/data/yjs/annotation-rpc-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/data/yjs/annotation-rpc-client')>()),
+}));
+
 // Pass through the tooltip primitives: the real Radix Tooltip throws without
 // the app-level TooltipProvider (App.tsx mounts it; these 38 bare renders
 // don't), and tooltip behavior is pinned precisely in GenerateToolbar.test —
@@ -83,6 +88,9 @@ vi.mock('@web/components/ui/tooltip', () => ({
 
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
+import * as annotationRpc from '@web/data/yjs/annotation-rpc-client';
+import { clearAllDocSizes } from '@web/data/yjs/doc-size';
+import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import * as blankPng from '@web/spaces/canvas/empty-image/generate-blank-png';
 import {
   CLIPBOARD_VERSION,
@@ -5080,43 +5088,47 @@ describe('placing a note (#1881)', () => {
     // once Enter lands, so this join is the whole of A1 and it is made at
     // runtime. Without it the composer can stop creating anything and the
     // suite stays green — measured: emptying `createAnnotationAt` left all
-    // 137 cases passing.
+    // 137 cases passing. Collab writes the node and its author (inner#2291),
+    // so what the page creates is the request.
     const written = vi
-      .spyOn(canvasSpace, 'addNode')
-      .mockImplementation(() => ({ ok: true }));
+      .spyOn(annotationRpc, 'trySendAnnotationWrite')
+      .mockResolvedValue({ landed: true, result: { nodeId: 'n-new' } });
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
     fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
-    const node = written.mock.calls[0][2] as unknown as {
-      type: string;
-      position: { x: number; y: number };
-      data: { kind: string; content: string; createdBy: string };
-    };
-    expect(node.type).toBe('annotation');
-    expect(node.data.content).toBe('a cooler shot here');
-    expect(node.data.createdBy).toBe('u-1');
+    const [name, request] = written.mock.calls[0]!;
+    expect(name).toBe('project-p/canvas-s');
+    expect(request.type).toBe('annotation:sticky:create');
+    expect(request.payload.body).toBe('a cooler shot here');
     // Where it was dropped, which is half of "anywhere on the canvas" and was
     // the half nothing held: replacing the coordinate with a constant left all
     // 146 cases passing. jsdom reports a zero-sized container at the origin
     // and the viewport starts untransformed, so the flow point is the client
     // point.
-    expect(node.position).toEqual({ x: 137, y: 241 });
+    expect(request.payload.position).toEqual({ x: 137, y: 241 });
     written.mockRestore();
   });
 
   it('keeps the note box open with its words when the Space refuses the note', async () => {
-    const written = vi
-      .spyOn(canvasSpace, 'addNode')
-      .mockImplementation(() => ({ ok: false, reason: 'full' }));
-    armAndClickTheBoard({ x: 137, y: 241 });
-    const box = screen.getByTestId('annotation-composer-input');
-    fillMentionBox(box, 'a cooler shot here');
-    fireEvent.keyDown(box, { key: 'Enter' });
-    await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
-    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
-    written.mockRestore();
+    const written = vi.spyOn(annotationRpc, 'trySendAnnotationWrite');
+    // A full Space refuses the note before anything is sent (inner#1790).
+    enterSize('project-p/canvas-s', 'F');
+    try {
+      armAndClickTheBoard({ x: 137, y: 241 });
+      const box = screen.getByTestId('annotation-composer-input');
+      fillMentionBox(box, 'a cooler shot here');
+      fireEvent.keyDown(box, { key: 'Enter' });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(written).not.toHaveBeenCalled();
+      expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
+    } finally {
+      clearAllDocSizes();
+      written.mockRestore();
+    }
   });
 
   it('asks for every name on the board at once, not once per sticky', async () => {

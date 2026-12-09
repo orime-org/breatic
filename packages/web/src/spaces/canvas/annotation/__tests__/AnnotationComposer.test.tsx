@@ -36,20 +36,23 @@ describe('the box that opens at the drop point', () => {
     vi.clearAllMocks();
   });
 
-  it('hands the words over on Enter and closes', () => {
+  it('hands the words over on Enter and closes', async () => {
     const box = open();
     fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).toHaveBeenCalledWith('a cooler shot here');
-    expect(onClose).toHaveBeenCalled();
+    // The note is written by collab (inner#2291), so the box closes once the write has answered.
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it('keeps the box and its words when the Space has no room for the note', () => {
+  it('keeps the box and its words when the Space has no room for the note', async () => {
     onCommit.mockReturnValueOnce(false);
     const box = open();
     fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).toHaveBeenCalledWith('a cooler shot here');
+    // Past the point where an answer that it was written would have closed it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onClose).not.toHaveBeenCalled();
     expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
   });

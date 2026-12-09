@@ -29,11 +29,8 @@ import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import {
   addEdge,
   addNode,
-  addReply,
   appendNodeSlotItem,
   createGroup,
-  editAnnotationBody,
-  editReply,
   ensureTextBody,
   expandGroup,
   getCanvasUndoManager,
@@ -42,7 +39,6 @@ import {
   removeElements,
   removeNode,
   removeNodeSlotItem,
-  removeReply,
   resizeGroup,
   restoreNodeMedia,
   runCanvasUndoBatch,
@@ -309,18 +305,6 @@ describe('section 3: add writes', () => {
         expect(doc.getMap('edgesMap').has('txt1->img1')).toBe(false);
       },
     });
-    kindRows({
-      ...ROW,
-      id: 'E-04',
-      title: 'addReply to ann1',
-      kind: 'add',
-      run: () => addReply(PID, SID, 'ann1', { id: 'r3', content: 'third', createdBy: 'u1', createdAt: 5 }),
-      written: (result) => expect(result).toBe(true),
-      refused: (result, doc) => {
-        expect(result).toBe(false);
-        expect((dataOf(doc, 'ann1').get('replies') as Y.Array<unknown>).length).toBe(2);
-      },
-    });
   });
 
   describe('E-05', () => {
@@ -393,33 +377,6 @@ describe('section 3: add writes', () => {
       run: () => selectNodeResult(PID, SID, 'res1', 1),
       written: (_result, doc) => expect(dataOf(doc, 'res1').get('content')).toBe(URL_B),
       refused: (_result, doc) => expect(dataOf(doc, 'res1').get('content')).toBe(URL_A),
-    });
-  });
-
-  describe('E-08', () => {
-    kindRows({
-      ...ROW,
-      id: 'E-08',
-      title: 'editAnnotationBody of ann1',
-      kind: 'add',
-      run: () => editAnnotationBody(PID, SID, 'ann1', 'new body', 7),
-      written: (result) => expect(result).toBe(true),
-      refused: (result, doc) => {
-        expect(result).toBe(false);
-        expect(dataOf(doc, 'ann1').get('content')).toBe('note');
-      },
-    });
-    kindRows({
-      ...ROW,
-      id: 'E-08',
-      title: 'editReply r1 of ann1',
-      kind: 'add',
-      run: () => editReply(PID, SID, 'ann1', 'r1', 'new', 7),
-      written: (result) => expect(result).toBe(true),
-      refused: (result, doc) => {
-        expect(result).toBe(false);
-        expect((dataOf(doc, 'ann1').get('replies') as Y.Array<Y.Map<unknown>>).get(0).get('content')).toBe('reply r1');
-      },
     });
   });
 
@@ -555,10 +512,6 @@ describe('section 3: remove and delete writes', () => {
     const removes: ReadonlyArray<{ title: string; run: () => unknown; gone: (doc: Y.Doc) => boolean }> = [
       { title: 'removeNode img1', run: () => removeNode(PID, SID, 'img1'), gone: (d) => !d.getMap('nodesMap').has('img1') },
       { title: 'removeEdge e1', run: () => removeEdge(PID, SID, 'e1'), gone: (d) => !d.getMap('edgesMap').has('e1') },
-      {
-        title: 'removeReply r1 of ann1', run: () => removeReply(PID, SID, 'ann1', 'r1'),
-        gone: (d) => (dataOf(d, 'ann1').get('replies') as Y.Array<Y.Map<unknown>>).toArray().every((r) => r.get('id') !== 'r1'),
-      },
       { title: 'removeNode g2 (an empty Group)', run: () => removeNode(PID, SID, 'g2'), gone: (d) => !d.getMap('nodesMap').has('g2') },
     ];
     for (const write of removes) {

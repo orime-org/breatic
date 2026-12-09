@@ -18,7 +18,7 @@
  * answers it by marking the highlight as one not to paint.
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { CommentsExtension } from '@blocknote/core/comments';
@@ -32,6 +32,11 @@ import {
   replyToThread,
   resolveThread,
 } from '@web/spaces/document/document-comment-thread-actions';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -66,8 +71,8 @@ function open(doc: Y.Doc, viewerId: string): Editor {
  * @returns Both editors, the first already holding one line.
  */
 function twoClients(): { mine: Editor; theirs: Editor } {
-  const ours = new Y.Doc();
-  const peer = new Y.Doc();
+  const ours = newSpaceDoc();
+  const peer = newSpaceDoc();
   ours.on('update', (update: Uint8Array, origin: unknown) => {
     if (origin !== peer) Y.applyUpdate(peer, update, ours);
   });

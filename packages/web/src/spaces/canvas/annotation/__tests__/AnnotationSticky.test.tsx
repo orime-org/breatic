@@ -24,27 +24,30 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 
-const addReply = vi.fn();
-const editAnnotationBody = vi.fn();
-const editReply = vi.fn();
-const removeReply = vi.fn();
 const deleteNode = vi.fn();
-const batchOptions = vi.fn();
 
-vi.mock('@web/data/yjs/canvas-space', () => ({
-  addReply: (...a: unknown[]) => addReply(...a),
-  editAnnotationBody: (...a: unknown[]) => editAnnotationBody(...a),
-  editReply: (...a: unknown[]) => editReply(...a),
-  removeReply: (...a: unknown[]) => removeReply(...a),
-  // The sticky judges each write as one batch for the size cap (inner#1790).
-  // v1 asked this for an edit's judgement; kept so a sticky still on v1 runs.
-  annotationEditWrite: () => ({ kind: 'overwrite' }),
-  runCanvasUndoBatch: (_p: string, _s: string, options: unknown, write: () => void) => {
-    batchOptions(options);
-    write();
-    return { ok: true };
-  },
-}));
+// Collab writes a sticky's words on the writer's behalf (inner#2291): every
+// reply, rewrite and delete is a request; `AnnotationSticky.collab-writes`
+// pins the wire, and these cases read the requests the sticky sent.
+const { send, checkAdd } = vi.hoisted(() => ({ send: vi.fn(), checkAdd: vi.fn() }));
+vi.mock('@web/data/yjs/annotation-rpc-client', () => ({ trySendAnnotationWrite: send }));
+// A note's words are text the user writes, so every write is judged an add
+// for the size cap (inner#1790 v2 spec E-08) before it is sent.
+vi.mock('@web/data/yjs/space-write', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/data/yjs/space-write')>();
+  checkAdd.mockImplementation(actual.checkAdd);
+  return { ...actual, checkAdd };
+});
+
+/**
+ * The payloads of the sticky requests of one kind sent so far.
+ * @param kind - `reply`, `edit` or `delete`.
+ * @returns Them, in order.
+ */
+const sent = (kind: 'reply' | 'edit' | 'delete'): Array<Record<string, unknown>> =>
+  send.mock.calls
+    .filter(([, write]) => (write as { type: string }).type === `annotation:sticky:${kind}`)
+    .map(([, write]) => (write as { payload: Record<string, unknown> }).payload);
 
 // What the board resolved for everybody its stickies name. The roster is
 // deliberately NOT what names an author: it holds only people still on the
@@ -141,13 +144,9 @@ function mount(
 beforeEach(() => {
   useCanvasStore.getState().reset();
   canvasSessions.clear();
-  // The real writers answer whether the words landed, so the doubles have to
-  // answer too — a double that returns `undefined` reads as "written nowhere"
-  // and would put every save behind the notice. `clearAllMocks` in the suites
-  // below keeps the call log clean without touching this.
-  addReply.mockReturnValue(true);
-  editAnnotationBody.mockReturnValue(true);
-  editReply.mockReturnValue(true);
+  // Collab takes every write: the request answers that it landed. `clearAllMocks`
+  // in the suites below keeps the call log clean without touching this.
+  send.mockResolvedValue({ landed: true, result: undefined });
 });
 
 describe('Escape on a sticky with no box open', () => {
@@ -345,11 +344,8 @@ describe('a sticky on the canvas', () => {
     fireEvent.focus(box);
     fillMentionBox(box, 'agreed, slower');
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(addReply).toHaveBeenCalledTimes(1);
-    expect(addReply.mock.calls[0]?.[3]).toMatchObject({
-      content: 'agreed, slower',
-      createdBy: ME,
-    });
+    expect(sent('reply')).toHaveLength(1);
+    expect(sent('reply')[0]).toEqual({ nodeId: 'n1', body: 'agreed, slower' });
   });
 
   it('keeps the Enter that confirms an IME candidate to itself', () => {
@@ -359,7 +355,7 @@ describe('a sticky on the canvas', () => {
     fillMentionBox(box, '镜头');
     fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
   });
 
   it('leaves a reply keystroke to the IME that reports owning it', () => {
@@ -369,7 +365,7 @@ describe('a sticky on the canvas', () => {
     fillMentionBox(box, '镜头');
     fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
     fireEvent.keyDown(box, { key: 'Escape', isComposing: true });
     expect(mentionBoxText(box)).toBe('镜头');
   });
@@ -380,7 +376,7 @@ describe('a sticky on the canvas', () => {
     fireEvent.focus(box);
     fillMentionBox(box, 'never mind');
     fireEvent.keyDown(box, { key: 'Escape' });
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
     expect(mentionBoxText(box)).toBe('');
   });
 
@@ -423,7 +419,7 @@ describe('a sticky on the canvas', () => {
     fireEvent.focus(box);
     fillMentionBox(box, 'never mind');
     fireEvent.click(screen.getByTestId('annotation-sticky-reply-cancel'));
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
     expect(mentionBoxText(box)).toBe('');
   });
 
@@ -433,11 +429,8 @@ describe('a sticky on the canvas', () => {
     fireEvent.focus(box);
     fillMentionBox(box, 'agreed, slower');
     fireEvent.click(screen.getByTestId('annotation-sticky-reply-post'));
-    expect(addReply).toHaveBeenCalledTimes(1);
-    expect(addReply.mock.calls[0]?.[3]).toMatchObject({
-      content: 'agreed, slower',
-      createdBy: ME,
-    });
+    expect(sent('reply')).toHaveLength(1);
+    expect(sent('reply')[0]).toEqual({ nodeId: 'n1', body: 'agreed, slower' });
   });
 
   it('stacks the post button under the box rather than beside it', () => {
@@ -479,7 +472,7 @@ describe('a sticky on the canvas', () => {
     expect(mentionBoxText(screen.getByTestId('annotation-sticky-body-input'))).toBe('镜头');
   });
 
-  it('writes a rewritten body and stamps when', async () => {
+  it('sends a rewritten body; collab stamps when', async () => {
     const user = userEvent.setup();
     mount(sticky({ content: 'a cooler shot here' }));
     // Radix opens on a full pointer sequence, which `fireEvent.click` is not.
@@ -487,27 +480,21 @@ describe('a sticky on the canvas', () => {
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
     fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'a cooler, slower shot');
     await user.click(screen.getByTestId('annotation-sticky-body-save'));
-    expect(editAnnotationBody).toHaveBeenCalledWith(
-      'p1',
-      's1',
-      'n1',
-      'a cooler, slower shot',
-      expect.any(Number),
-    );
+    expect(sent('edit')).toEqual([{ nodeId: 'n1', body: 'a cooler, slower shot' }]);
+    expect(send.mock.calls[0]?.[0]).toBe('project-p1/canvas-s1');
   });
 
   // A sticky's words are text the user writes, so a rewrite is an add like a
   // new reply (inner#1790 v2 spec E-08); no estimate is made.
-  it('E-08 judges a body rewrite as an add, with no estimate', async () => {
+  it('E-08 judges a body rewrite as an add', async () => {
     const user = userEvent.setup();
     mount(sticky({ content: 'a cooler shot here' }));
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
     fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'short');
     await user.click(screen.getByTestId('annotation-sticky-body-save'));
-    expect(batchOptions).toHaveBeenCalledTimes(1);
-    expect(batchOptions.mock.calls[0][0]).toMatchObject({ kind: 'add' });
-    expect(batchOptions.mock.calls[0][0]).not.toHaveProperty('estimate');
+    expect(checkAdd).toHaveBeenCalledTimes(1);
+    expect(checkAdd).toHaveBeenCalledWith('project-p1/canvas-s1');
   });
 
   it('writes nothing when a rewrite is cancelled', async () => {
@@ -517,7 +504,7 @@ describe('a sticky on the canvas', () => {
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
     fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'never mind');
     await user.click(screen.getByTestId('annotation-sticky-body-cancel'));
-    expect(editAnnotationBody).not.toHaveBeenCalled();
+    expect(sent('edit')).toEqual([]);
     expect(screen.queryByTestId('annotation-sticky-body-input')).toBeNull();
   });
 
@@ -532,11 +519,11 @@ describe('a sticky on the canvas', () => {
     fireEvent.compositionStart(box);
     fillMentionBox(box, 'nihao');
     await user.click(screen.getByTestId('annotation-sticky-body-save'));
-    expect(editAnnotationBody).not.toHaveBeenCalled();
+    expect(sent('edit')).toEqual([]);
 
     fireEvent.compositionEnd(box);
     await user.click(screen.getByTestId('annotation-sticky-body-save'));
-    expect(editAnnotationBody).toHaveBeenCalledTimes(1);
+    expect(sent('edit')).toHaveLength(1);
   });
 
   it('refuses a blank rewrite and leaves the box open', async () => {
@@ -554,7 +541,7 @@ describe('a sticky on the canvas', () => {
     const save = screen.getByTestId('annotation-sticky-body-save');
     expect(save).not.toBeDisabled();
     await user.click(save);
-    expect(editAnnotationBody).not.toHaveBeenCalled();
+    expect(sent('edit')).toEqual([]);
     expect(screen.getByTestId('annotation-sticky-body-input')).toBeInTheDocument();
   });
 
@@ -651,7 +638,7 @@ describe('a sticky on the canvas', () => {
     );
     await user.click(screen.getByTestId('annotation-sticky-reply-r1-menu'));
     await user.click(screen.getByTestId('annotation-sticky-reply-r1-delete'));
-    expect(removeReply).toHaveBeenCalledWith('p1', 's1', 'n1', 'r1');
+    expect(sent('delete')).toEqual([{ nodeId: 'n1', replyId: 'r1' }]);
   });
 
   it('says so when the reply being rewritten is deleted elsewhere', async () => {
@@ -673,33 +660,7 @@ describe('a sticky on the canvas', () => {
     expect(
       screen.getByTestId('annotation-sticky-drop-notice'),
     ).toHaveTextContent('This reply was deleted.');
-    expect(editReply).not.toHaveBeenCalled();
-  });
-
-  it('says so when the words reached nobody', async () => {
-    // The entry can go between the last render and the keystroke that saves,
-    // so the writer's answer is the only account of where the words went: the
-    // effect above fires off a render, and by then the box is already closed.
-    const user = userEvent.setup();
-    editReply.mockReturnValue(false);
-    mount(
-      sticky({
-        replies: [
-          { id: 'r1', content: 'mine', createdBy: ME, createdAt: NOW + 1 },
-        ],
-      }),
-    );
-    await user.click(screen.getByTestId('annotation-sticky-reply-r1-menu'));
-    await user.click(screen.getByTestId('annotation-sticky-reply-r1-edit'));
-    await user.type(
-      screen.getByTestId('annotation-sticky-reply-r1-input'),
-      ' too',
-    );
-    await user.click(screen.getByTestId('annotation-sticky-reply-r1-save'));
-    expect(editReply).toHaveBeenCalled();
-    expect(screen.getByTestId('annotation-sticky-drop-notice')).toHaveTextContent(
-      'This reply was deleted.',
-    );
+    expect(sent('edit')).toEqual([]);
   });
 
   it('says so when the right to write is taken away mid-draft', async () => {
@@ -714,7 +675,7 @@ describe('a sticky on the canvas', () => {
     expect(screen.getByTestId('annotation-sticky-drop-notice')).toHaveTextContent(
       'You can no longer write here.',
     );
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
   });
 
   it('leaves the notice row out of the sticky\'s drag surface', async () => {
@@ -856,7 +817,7 @@ describe('one box at a time on a sticky', () => {
     fillMentionBox(box, '镜头');
     fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
   });
 
   it('keeps the reply while the keyboard walks onto its own buttons', async () => {
@@ -876,12 +837,7 @@ describe('one box at a time on a sticky', () => {
     await user.tab();
     expect(screen.getByTestId('annotation-sticky-reply-post')).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(addReply).toHaveBeenCalledWith(
-      'p1',
-      's1',
-      'n1',
-      expect.objectContaining({ content: 'half an answer' }),
-    );
+    expect(sent('reply')).toEqual([{ nodeId: 'n1', body: 'half an answer' }]);
   });
 
   it('keeps a half-typed reply when the focus leaves the row', async () => {
@@ -895,7 +851,7 @@ describe('one box at a time on a sticky', () => {
     await user.type(box, 'half an answer');
     await user.click(screen.getByTestId('annotation-sticky-body'));
     expect(mentionBoxText(box)).toBe('half an answer');
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
   });
 
   it('is no box once the words are gone, so the note takes Edit back', async () => {
@@ -960,11 +916,11 @@ describe('one box at a time on a sticky', () => {
     fireEvent.compositionStart(box);
     fillMentionBox(box, 'nihao');
     await user.click(screen.getByTestId('annotation-sticky-reply-post'));
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
 
     fireEvent.compositionEnd(box);
     await user.click(screen.getByTestId('annotation-sticky-reply-post'));
-    expect(addReply).toHaveBeenCalledTimes(1);
+    expect(sent('reply')).toHaveLength(1);
   });
 
   it('keeps the draft when Cancel is pressed mid-composition', async () => {
@@ -988,7 +944,7 @@ describe('one box at a time on a sticky', () => {
     await user.type(box, 'never mind');
     await user.click(screen.getByTestId('annotation-sticky-reply-cancel'));
     expect(mentionBoxText(box)).toBe('');
-    expect(addReply).not.toHaveBeenCalled();
+    expect(sent('reply')).toEqual([]);
   });
 
   it('keeps a reply\'s rewrite buttons out of the thread\'s scroller too', async () => {
@@ -1085,13 +1041,13 @@ describe('one box at a time on a sticky', () => {
     fireEvent.focus(box);
     fillMentionBox(box, 'first');
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(addReply).toHaveBeenCalledTimes(1);
+    expect(sent('reply')).toHaveLength(1);
 
     fillMentionBox(box, 'second');
     expect(mentionBoxText(box)).toBe('second');
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(addReply).toHaveBeenCalledTimes(2);
-    expect(addReply.mock.calls[1]?.[3]).toMatchObject({ content: 'second' });
+    expect(sent('reply')).toHaveLength(2);
+    expect(sent('reply')[1]).toEqual({ nodeId: 'n1', body: 'second' });
   });
 });
 
@@ -1156,7 +1112,7 @@ describe('a locked sticky', () => {
     fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'rewritten while it was being locked');
     rerender(inCanvas(sticky(), 'editor', true));
     expect(screen.queryByTestId('annotation-sticky-body-input')).toBeNull();
-    expect(editAnnotationBody).not.toHaveBeenCalled();
+    expect(sent('edit')).toEqual([]);
   });
 
   it('still shows everything that was written', () => {
@@ -1371,42 +1327,21 @@ describe('the replies scroller', () => {
     await user.clear(box);
     await user.type(box, 'one, reworded');
     await user.click(screen.getByTestId('annotation-sticky-reply-r1-save'));
-    expect(editReply).toHaveBeenCalledWith(
-      'p1',
-      's1',
-      'n1',
-      'r1',
-      'one, reworded',
-      expect.any(Number),
-    );
-    expect(editAnnotationBody).not.toHaveBeenCalled();
-    // E-08: a reply rewrite is an add, with no estimate.
-    expect(batchOptions).toHaveBeenCalledTimes(1);
-    expect(batchOptions.mock.calls[0][0]).toMatchObject({ kind: 'add' });
-    expect(batchOptions.mock.calls[0][0]).not.toHaveProperty('estimate');
+    // The one edit names the reply, so nothing went over the body.
+    expect(sent('edit')).toEqual([{ nodeId: 'n1', replyId: 'r1', body: 'one, reworded' }]);
+    // E-08: a reply rewrite is an add.
+    expect(checkAdd).toHaveBeenCalledTimes(1);
+    expect(checkAdd).toHaveBeenCalledWith('project-p1/canvas-s1');
   });
 
-  it('E-08 judges a new reply as an add, with no estimate', () => {
+  it('E-08 judges a new reply as an add', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
     fillMentionBox(box, 'agreed, slower');
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect(batchOptions).toHaveBeenCalledTimes(1);
-    expect(batchOptions.mock.calls[0][0]).toMatchObject({ kind: 'add' });
-    expect(batchOptions.mock.calls[0][0]).not.toHaveProperty('estimate');
-  });
-
-  it('asks the canvas to remove the sticky, rather than writing it away', async () => {
-    // The canvas owns the guard every other delete entry point goes through.
-    // A lock on the GROUP this sticky belongs to freezes its members, and a
-    // member is handed only its own `data.locked` — so a delete written from
-    // here would answer differently from the Delete key on the same node.
-    const user = userEvent.setup();
-    mount(sticky());
-    await user.click(screen.getByTestId('annotation-sticky-body-menu'));
-    await user.click(screen.getByTestId('annotation-sticky-body-delete'));
-    expect(deleteNode).toHaveBeenCalledWith('n1');
+    expect(checkAdd).toHaveBeenCalledTimes(1);
+    expect(checkAdd).toHaveBeenCalledWith('project-p1/canvas-s1');
   });
 
   it('keeps an open box through the node leaving the screen and coming back', async () => {

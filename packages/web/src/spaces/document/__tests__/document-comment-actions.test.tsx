@@ -46,6 +46,12 @@ import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { usersApi } from '@web/data/api/users';
 import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+import { _resetForTests, getDoc } from '@web/data/yjs/manager';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -66,7 +72,7 @@ describe('what a card lets a user do', () => {
     useCurrentUserStore.setState({
       user: { id: ME, name: 'Me', email: 'me@example.com' },
     } as never);
-    doc = new Y.Doc();
+    doc = getDoc(NAME);
     awareness = new Awareness(doc);
     const { result } = renderHook(() =>
       useDocumentEditor({
@@ -84,7 +90,8 @@ describe('what a card lets a user do', () => {
     vi.restoreAllMocks();
     _resetDocumentEditorCacheForTests();
     awareness.destroy();
-    doc.destroy();
+    _resetForTests();
+    fakeCollab.reset();
     useCurrentUserStore.setState({ user: null } as never);
   });
 
@@ -99,6 +106,7 @@ describe('what a card lets a user do', () => {
     body: 'fresh' | 'kept' = 'fresh',
   ): Promise<void> {
     role = myRole;
+    fakeCollab.caller.role = myRole;
     render(<DocumentEditor handle={handle} myRole={myRole} readOnly={myRole === 'viewer'} />);
     if (body === 'fresh') {
       act(() => {

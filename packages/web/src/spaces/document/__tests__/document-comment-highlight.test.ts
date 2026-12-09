@@ -23,8 +23,7 @@
  * TDD: red because nothing paints the mark yet.
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
-import * as Y from 'yjs';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 
 import { documentBodyFragment } from '@breatic/shared';
 
@@ -35,6 +34,11 @@ import {
   declarationsOf,
   ruleBody,
 } from '@web/spaces/document/__tests__/index-css-rules';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -51,7 +55,7 @@ afterEach(() => {
  * @returns The editor.
  */
 function open(): Editor {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
     comments: { doc, readWho: () => ({ role: 'editor', viewerId: 'u1' }) },

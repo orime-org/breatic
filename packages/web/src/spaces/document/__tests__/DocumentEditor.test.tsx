@@ -41,6 +41,11 @@ import {
 import type { FileUploads } from '@web/spaces/document/document-uploads';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 describe('DocumentEditor', () => {
   const NAME = 'project-p/document-chrome';
@@ -67,7 +72,7 @@ describe('DocumentEditor', () => {
   }
 
   beforeEach(async () => {
-    doc = new Y.Doc();
+    doc = newSpaceDoc();
     awareness = new Awareness(doc);
     const { result } = renderHook(() =>
       useDocumentEditor({

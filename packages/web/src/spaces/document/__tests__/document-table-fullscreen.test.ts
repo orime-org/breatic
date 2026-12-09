@@ -36,6 +36,11 @@ import {
   tableFullscreenIn,
 } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -609,7 +614,7 @@ describe('undo in full screen', () => {
 
 describe('a press on a comment highlight in full screen', () => {
   it('only places the caret, so the comment panel stays shut', async () => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = buildDocumentEditor({
       fragment: documentBodyFragment(doc),
       comments: { doc, readWho: () => ({ role: 'editor', viewerId: 'u1' }) },

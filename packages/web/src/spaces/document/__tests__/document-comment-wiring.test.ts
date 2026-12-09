@@ -16,7 +16,6 @@
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import * as Y from 'yjs';
 
 import { CommentsExtension } from '@blocknote/core/comments';
 
@@ -24,6 +23,11 @@ import { documentBodyFragment } from '@breatic/shared';
 import type { ProjectRole } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -42,7 +46,7 @@ afterEach(() => {
  * @returns The editor, mounted.
  */
 function open(role?: () => ProjectRole): Editor {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
     comments:
@@ -72,14 +76,12 @@ describe('a document editor wired for comments', () => {
     const editor = open(() => role);
     const store = editor.getExtension(CommentsExtension)!.threadStore;
 
-    await expect(
-      store.createThread({ initialComment: { body: [] } }),
-    ).rejects.toThrow();
+    // Collab refuses the write itself (inner#2291); what the page decides from
+    // the role is what the comment UI offers, which reads the store's auth.
+    expect(store.auth.canCreateThread()).toBe(false);
 
     role = 'editor';
-    await expect(
-      store.createThread({ initialComment: { body: [] } }),
-    ).resolves.toBeDefined();
+    expect(store.auth.canCreateThread()).toBe(true);
   });
 
   it('registers the comment mark once, not once per registrar', () => {

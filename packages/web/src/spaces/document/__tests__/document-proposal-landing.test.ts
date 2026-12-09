@@ -10,7 +10,6 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { deriveId, type DocumentProposal } from '@breatic/shared';
 
@@ -28,10 +27,16 @@ import {
 import { landedAt, landProposal, sourceAt, sourceSpot } from '@web/spaces/document/document-proposal-landing';
 import { setTableFullscreen, tableFullscreenIn } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 afterEach(() => {
   _resetDocumentEditorCacheForTests();
   _resetForTests();
+  fakeCollab.reset();
   document.body.innerHTML = '';
 });
 
@@ -39,13 +44,15 @@ afterEach(() => {
  * A mounted document holding some Markdown, with comments and undo wired the
  * way a document Space gets them.
  * @param markdown - What it holds.
- * @param inProject - Whether the body is open as a Space of a Project.
  * @returns The handle.
  */
-async function open(markdown: string, inProject = false): Promise<DocumentEditorHandle> {
+async function open(markdown: string): Promise<DocumentEditorHandle> {
   const name = `project-p/document-${String(Math.random())}`;
-  // A body open in this tab, as a Space is, names its Project through the document manager.
-  const doc = inProject ? getDoc(name) : new Y.Doc();
+  // A body open in this tab, as a Space is, names its Project and its connection through the document manager;
+  // its comments go to collab over that connection (inner#2291).
+  const doc = getDoc(name);
+  // The comment store sends what the user writes to collab under its author (inner#2291).
+  fakeCollab.caller.userId = 'user-1';
   const handle = getDocumentEditor(doc, name, {
     caretProvider: { awareness: new Awareness(doc) },
     readWho: () => ({ role: 'editor', viewerId: 'user-1' }),
@@ -435,7 +442,7 @@ describe('our own media in a proposal (review round 4; inner#2171 design §5.2)'
     const spy = vi.spyOn(assetsApi, 'fetchUploadConfig').mockResolvedValue({ assetUrlPrefix: ours } as never);
     const paste = vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: { [`${ours}a.png`]: `${ours}a-copy.png` }, media: {} } as never);
     try {
-      const handle = await open('One.', true);
+      const handle = await open('One.');
 
       await landProposal(
         handle,
@@ -459,7 +466,7 @@ describe('our own media in a proposal (review round 4; inner#2171 design §5.2)'
     const spy = vi.spyOn(assetsApi, 'fetchUploadConfig').mockResolvedValue({ assetUrlPrefix: ours } as never);
     const paste = vi.spyOn(canvasApi, 'paste').mockRejectedValue(new Error('offline'));
     try {
-      const handle = await open('One.', true);
+      const handle = await open('One.');
 
       const result = await landProposal(handle, proposalOn(handle, 0, { body: `![own](${ours}a.png)` }), 'write', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
 
