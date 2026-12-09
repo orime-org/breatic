@@ -1,0 +1,113 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * get_model_usage hands the agent a model's usage notes before it picks the
+ * model or writes its prompt (inner#2040), so the plan rests on what the model
+ * is documented to do.
+ */
+
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { asSchema } from "ai";
+
+import { modelUsageTool } from "@domain/agent/tools/model-usage.js";
+import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
+import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
+
+beforeEach(() => {
+  restoreProcessEnv();
+  useFullCatalog();
+});
+
+afterAll(() => {
+  restoreProcessEnv();
+});
+
+const inputSchema = (modelUsageTool as unknown as {
+  inputSchema: { safeParse: (input: unknown) => { success: boolean; data?: unknown } };
+}).inputSchema;
+
+/**
+ * Calls the tool the way the SDK does.
+ * @param input - What the agent sends.
+ * @returns What it answers.
+ */
+async function read(input: unknown): Promise<string> {
+  const parsed = inputSchema.safeParse(input);
+  if (!parsed.success) throw new Error(`the input schema refused ${JSON.stringify(input)}`);
+  const { execute } = modelUsageTool as unknown as { execute: (i: unknown, o: object) => Promise<string> };
+  return execute(parsed.data, {});
+}
+
+/**
+ * The first video model that takes material somewhere.
+ * @returns Its full entry.
+ */
+function aVideoModelTakingMaterial(): ReturnType<typeof getFullModelConfig>["models"][number] {
+  const found = getFullModelConfig("video").models.find((model) => Object.keys(model.usage?.inputs ?? {}).length > 0);
+  if (found === undefined) throw new Error("no video model takes material");
+  return found;
+}
+
+describe("get_model_usage input", () => {
+  it("serializes with an object root", () => {
+    const schema = asSchema(modelUsageTool.inputSchema).jsonSchema as { type?: unknown };
+    expect(schema.type).toBe("object");
+  });
+
+  it("takes one to four model names", () => {
+    expect(inputSchema.safeParse({ models: [] }).success).toBe(false);
+    expect(inputSchema.safeParse({ models: ["a", "b", "c", "d"] }).success).toBe(true);
+    expect(inputSchema.safeParse({ models: ["a", "b", "c", "d", "e"] }).success).toBe(false);
+  });
+});
+
+describe("get_model_usage answer", () => {
+  it("gives each named model its strengths, limits, inputs and prompt, without the source addresses", async () => {
+    const model = aVideoModelTakingMaterial();
+    const usage = model.usage!;
+    const answer = await read({ models: [model.name] });
+
+    expect(answer).toContain(model.name);
+    expect(answer).toContain(usage.strengths);
+    expect(answer).toContain(usage.limits);
+    expect(answer).toContain(usage.prompt);
+    for (const [slot, meaning] of Object.entries(usage.inputs)) {
+      expect(answer).toContain(slot);
+      expect(answer).toContain(meaning);
+    }
+    for (const source of usage.sources) expect(answer).not.toContain(source);
+  });
+
+  it("answers several models in the order they were named", async () => {
+    const [a, b] = getFullModelConfig("image").models;
+    if (a === undefined || b === undefined) throw new Error("the image catalog has fewer than two models");
+    const answer = await read({ models: [b.name, a.name] });
+    expect(answer.indexOf(b.name)).toBeLessThan(answer.indexOf(a.name));
+  });
+
+  it("fails on a name the catalog has not, naming it", async () => {
+    const [known] = getFullModelConfig("image").models;
+    if (known === undefined) throw new Error("the image catalog is empty");
+    await expect(read({ models: ["no-such-model", known.name] })).rejects.toThrow(/no-such-model/);
+  });
+});
+
+describe("get_model_usage description", () => {
+  const description = (): string => String((modelUsageTool as { description?: unknown }).description).replace(/\s+/g, " ");
+
+  it("asks for the notes before a model is proposed or its prompt written", () => {
+    expect(description()).toMatch(/before proposing a model or writing its prompt/i);
+  });
+
+  it("has models chosen by what their notes say, with the reason given", () => {
+    expect(description()).toMatch(/choose between models by what their notes say/i);
+    expect(description()).toMatch(/say why/i);
+  });
+
+  it("turns what no model can do into Canvas steps, such as cropping one cell of a storyboard grid", () => {
+    expect(description()).toMatch(/is not asked of a model/i);
+    expect(description()).toMatch(/Canvas steps/);
+    expect(description()).toMatch(/crop/i);
+  });
+});
