@@ -100,6 +100,6 @@ describe('DocumentOpenDialog', () => {
     expect(within(screen.getByTestId('doc-open-choose')).getByRole('heading')).toHaveClass('truncate');
     await user.click(screen.getByTestId('doc-open-replace'));
     const body = within(await screen.findByTestId('doc-open-replace-dialog')).getByText(t('spaces.document.open.replaceBody', { file: long }));
-    expect(body).toHaveClass('break-words');
+    expect(body).toHaveClass('wrap-anywhere');
   });
 });

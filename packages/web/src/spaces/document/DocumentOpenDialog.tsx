@@ -74,7 +74,7 @@ export function DocumentOpenDialog({ fileName, onCancel, onInsert, onReplace }: 
         <AlertDialogContent data-testid='doc-open-replace-dialog' onCloseAutoFocus={(event) => event.preventDefault()}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('spaces.document.open.replaceTitle')}</AlertDialogTitle>
-            <AlertDialogDescription className='break-words'>{t('spaces.document.open.replaceBody', { file })}</AlertDialogDescription>
+            <AlertDialogDescription className='wrap-anywhere'>{t('spaces.document.open.replaceBody', { file })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>

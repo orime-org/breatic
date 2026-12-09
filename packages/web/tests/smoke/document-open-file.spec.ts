@@ -128,7 +128,7 @@ function wordFile(): PickedFile {
     // 1024 x 768 with an EXIF turn: the stored copy stands upright, 768 wide.
     { name: 'word/media/image1.png', data: readFileSync(resolve(__dirname, '../fixtures/exif6-red-top.png')) },
   ]);
-  return { name: 'rain-night.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer };
+  return { name: 'Q4_campaign_script_final_v2_approved_by_client_revised_for_legal_and_localisation_review_round_3.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer };
 }
 
 /**
@@ -211,10 +211,14 @@ test('a Word file replaces the body after the confirmation, its picture uploadin
   await openFile(page, wordFile());
   await page.getByTestId('doc-open-replace').click();
   const confirm = page.getByTestId('doc-open-replace-dialog');
-  await expect(confirm).toContainText('rain-night.docx');
+  await expect(confirm).toContainText('Q4_campaign_script_final_v2_approved_by_client_revised_for_legal_and_localisation_review_round_3.docx');
+  // The name sits in the sentence; nothing of it may run past the dialog.
+  const sentence = await confirm.getByText('The current text will become', { exact: false }).boundingBox();
+  const frame = await confirm.boundingBox();
+  expect(sentence !== null && frame !== null && sentence.x + sentence.width <= frame.x + frame.width).toBe(true);
   await confirm.getByTestId('doc-open-replace-confirm').click();
 
-  await expect(page.getByText('Replaced with “rain-night.docx”')).toBeVisible();
+  await expect(page.getByText('Replaced with “Q4_campaign_script_final_v2_approved_by_client_revised_for_legal_and_localisation_review_round_3.docx”')).toBeVisible();
   await expect(page.locator(EDITOR)).not.toContainText('Old draft');
   await expect.poll(async () => (await blocks(page)).slice(0, 2)).toEqual(['heading:Rain Night', 'paragraph:Lin Xia opens the door.']);
   const picture = page.locator(`${EDITOR} [data-content-type="image"] img`);
