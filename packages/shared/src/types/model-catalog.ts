@@ -189,6 +189,8 @@ export interface ParamDescriptor {
   into_prompt?: string;
   /** Marks a control only this model has; its name on screen comes from the locales. */
   label?: string;
+  /** A switch that runs another model while on: the panel says what it does under it and names it after the model. */
+  switches_model?: boolean;
   /** How a value of `values` reads on screen, when its spelling is not that; English. */
   value_labels?: Readonly<Record<string, string>>;
   /** The BCP-47 tag each value of `values` is, by position, so the panel names it in the user's language. */
@@ -543,6 +545,9 @@ const paramDescriptorSchema = z
     fields: z.record(z.string(), itemFieldSchema).optional().catch(undefined),
     into_prompt: z.string().optional().catch(undefined),
     label: z.string().optional().catch(undefined),
+    // A switch that runs another model while on (HappyWan's Prime): the panel says what it does under it and names it
+    // after the model's name.
+    switches_model: z.boolean().optional().catch(undefined),
     value_labels: z.record(z.string(), z.string()).optional().catch(undefined),
     value_locales: z.array(z.string()).optional().catch(undefined),
     // An unrecognised name would send the panel looking for a picker that does

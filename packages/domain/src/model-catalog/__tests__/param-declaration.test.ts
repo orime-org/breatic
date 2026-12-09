@@ -54,6 +54,15 @@ describe("a parameter declaration", () => {
     ).not.toThrow();
   });
 
+  it("lets only a switch say that it runs another model", () => {
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ prime: { fill: "panel", values: [true, false], default: false, label: "Prime", switches_model: true } })),
+    ).not.toThrow();
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ quality: { fill: "panel", values: ["low", "high"], default: "low", switches_model: true } })),
+    ).toThrow(/a-model.*quality.*switches_model/s);
+  });
+
   it("is refused when a slot does not say which kind of node it takes", () => {
     expect(() => assertParamDeclarations("video", modelWith({ image: { fill: "canvas" } }))).toThrow(
       /a-model.*image.*accepts/s,

@@ -45,6 +45,17 @@ describe("what the catalog ships about a model's sources", () => {
   });
 });
 
+describe("what the catalog ships about a switch that runs another model", () => {
+  beforeEach(useFullCatalog);
+  afterAll(restoreProcessEnv);
+
+  it("carries HappyWan's Prime to the browser as a switch that runs another model, in every mode", () => {
+    const happyWan = getModelCatalog().video.filter((entry) => entry.name.startsWith("happywan-"));
+    expect(happyWan.map((entry) => entry.params.prime?.switches_model)).toEqual(happyWan.map(() => true));
+    expect(happyWan).toHaveLength(5);
+  });
+});
+
 describe("what the catalog keeps off the wire", () => {
   beforeEach(async () => {
     await useFullCatalog();

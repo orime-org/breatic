@@ -56,6 +56,14 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('Seedance 2.0 Fast');
   });
 
+  it('follows the model\'s name with a switch that runs another model, while that switch is on', () => {
+    const happyWan = { ...model('happywan-text-to-video', 'HappyWan'), params: { prime: { description: '', label: 'Prime', values: [true, false], default: false, switches_model: true } } };
+    const { rerender } = render(<ModelPicker models={[happyWan]} value={happyWan.name} params={{ prime: true }} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent('HappyWan · Prime');
+    rerender(<ModelPicker models={[happyWan]} value={happyWan.name} params={{ prime: false }} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent(/^HappyWan$/);
+  });
+
   it('joins a variant onto a name only where the list holds two models of that name', () => {
     const t2v = { ...model('g-t2v', 'Gemini Omni 1.1 Flash'), variant: 'Text-to-Video' };
     const ref = { ...model('g-ref', 'Gemini Omni 1.1 Flash'), variant: 'Reference' };

@@ -83,6 +83,18 @@ describe('ModelParamControls', () => {
     expect(screen.getByLabelText('Negative prompt')).toHaveValue('');
   });
 
+  it('says under a switch that runs another model what turning it on does, in the catalog\'s words', () => {
+    const described = model({ prime: { description: 'Run on HappyWan Prime, the higher-quality tier', label: 'Prime', values: [true, false], default: false, fill: 'panel', switches_model: true } });
+    render(<ModelParamControls mode='t2i' model={described} value={{}} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-param-prime-toggle-hint')).toHaveTextContent('Run on HappyWan Prime, the higher-quality tier');
+  });
+
+  it('draws no line under a switch that keeps the model, whose description only restates its name', () => {
+    const restated = model({ transparency: { description: 'Transparent background', label: 'yaml label', values: [true, false], default: false, fill: 'panel' } });
+    render(<ModelParamControls mode='t2i' model={restated} value={{}} onChange={() => {}} />);
+    expect(screen.queryByTestId('generate-param-transparency-toggle-hint')).toBeNull();
+  });
+
   it('reports a flipped switch and a picked option under the param name', () => {
     const onChange = vi.fn();
     render(<ModelParamControls mode='t2i' model={MIXED} value={{}} onChange={onChange} />);
@@ -246,7 +258,7 @@ describe('swatches', () => {
       </TooltipProvider>,
     );
     const warm = screen.getByTestId('generate-param-light_color-swatch-warm');
-    expect(warm.querySelector('span')?.style.background).toBe(hexToRgb(LIGHT_COLORS.warm!.swatch));
+    expect(warm.querySelector('span')?.style.background).toBe(hexToRgb(LIGHT_COLORS.warm.swatch));
     expect(screen.getByTestId('generate-param-light_color-swatch-auto')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(warm);
     expect(onChange).toHaveBeenCalledWith({ light_color: 'warm' });

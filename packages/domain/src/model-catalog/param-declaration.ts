@@ -115,6 +115,8 @@ const declarationSchema = z.object({
   // The sentence appended to the prompt for a joining slot; `{list}` becomes
   // the pool's mention of each appended file.
   prompt_note: z.string().optional(),
+  // A switch that runs another model while on; the panel names it after the model's name.
+  switches_model: z.boolean().optional(),
 });
 
 /** How many style images every model takes (user 2026-10-02, inner#826). */
@@ -160,6 +162,7 @@ const DECLARATION_KEYS: ReadonlySet<string> = new Set([
   "mention",
   "joins",
   "prompt_note",
+  "switches_model",
 ]);
 
 /** One parameter's declaration, as these checks read it. */
@@ -361,6 +364,11 @@ function faultsOn(
   // template for that would reach the run as nothing.
   if (declared.fill === "storyboard" && (declared.type !== "items" || declared.into_prompt === undefined)) {
     faults.push("fill: storyboard writes the shots into the prompt, so it needs type: items and into_prompt");
+  }
+
+  // Only a switch is named after the model: a choice has no single on state to name.
+  if (declared.switches_model === true && !(offered.size === 2 && offered.has("true") && offered.has("false"))) {
+    faults.push("switches_model is for a switch, whose values are true and false");
   }
 
   // One tag per value: the panel pairs them by position, so a short list

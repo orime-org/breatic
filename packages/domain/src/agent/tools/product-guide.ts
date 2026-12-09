@@ -1299,7 +1299,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
       `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
-      "out.",
+      "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
+      "saying what it does, and while it is on its name follows the model's name on the model pill (HappyWan · Prime).",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
       "axis, named in English as the model reads them (for example Truck left, Pan right, Push in, Static shot); " +
