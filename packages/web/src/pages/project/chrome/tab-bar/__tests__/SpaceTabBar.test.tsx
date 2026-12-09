@@ -265,6 +265,12 @@ describe('SpaceTabBar', () => {
       expect(screen.queryByTestId('new-space-button')).toBeNull();
     });
 
+    it('commenter does NOT see the new-space "+" create button', () => {
+      setup({ currentUserRole: 'commenter' });
+      expect(screen.queryByTestId('new-space-button')).toBeNull();
+      expect(screen.getByTestId('space-drawer-trigger')).toBeInTheDocument();
+    });
+
     it('viewer still sees the all-spaces drawer + project-activity buttons', () => {
       setup({ currentUserRole: 'viewer' });
       expect(screen.getByTestId('space-drawer-trigger')).toBeInTheDocument();

@@ -130,6 +130,16 @@ describe('SceneCreationMenu entries by project role and scene readiness (inner#1
     expect(onImport).not.toHaveBeenCalled();
   });
 
+  it('treats a commenter like a viewer: AI generation present but unmet, a click saying why and opening nothing', async () => {
+    const user = userEvent.setup();
+    renderRail({ myRole: 'commenter', canEdit: false });
+    const generate = within(screen.getByTestId('scene-left-menu')).getByRole('button', { name: 'AI generation' });
+    expect(generate).toHaveAttribute('aria-disabled', 'true');
+    await user.click(generate);
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('keeps Add and Import model unavailable for an editor while the scene is not ready, with AI generation opening the generation dialog', async () => {
     const user = userEvent.setup();
     renderRail({ myRole: 'editor', canEdit: false });

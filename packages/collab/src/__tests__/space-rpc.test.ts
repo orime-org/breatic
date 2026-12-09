@@ -12,6 +12,8 @@
  * a real Y.Doc.
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import * as Y from "yjs";
 import type { Hocuspocus } from "@hocuspocus/server";
@@ -229,6 +231,30 @@ describe("handleSpaceRpc — role validation", () => {
       },
     );
     expect(res.ok).toBe(false);
+  });
+
+  it.each([
+    ["space:create", { type: "canvas", name: "Main", claimToken: TOKEN }],
+    ["space:delete", { spaceId: SID }],
+    ["space:lock", { spaceId: SID, locked: true }],
+    ["space:rename", { spaceId: SID, name: "New" }],
+  ] as const)("%s refuses a commenter exactly like a viewer", async (type, payload) => {
+    for (const role of ["viewer", "commenter"] as const) {
+      const res = await handleSpaceRpc(
+        { hocuspocus: makeHocuspocus() },
+        PID,
+        { userId: "u", role },
+        { id: "r1", type, payload } as Parameters<typeof handleSpaceRpc>[3],
+      );
+      expect(res).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+    }
+    expect(activityInsertMock).not.toHaveBeenCalled();
+  });
+
+  it("ranks roles from the shared ROLE_RANK rather than a local copy", () => {
+    const source = readFileSync(join(import.meta.dirname, "..", "services", "space-rpc.ts"), "utf8");
+    expect(source).not.toMatch(/const ROLE_RANK\b/);
+    expect(source).toMatch(/import\s*\{[^}]*\bROLE_RANK\b[^}]*\}\s*from\s*"@breatic\/shared"/);
   });
 
   it("space:restore refuses editor role (owner-only)", async () => {

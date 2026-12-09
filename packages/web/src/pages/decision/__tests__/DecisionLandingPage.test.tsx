@@ -276,6 +276,26 @@ describe('a join request lets the owner pick the role', () => {
     await waitFor(() => expect(decisionsApi.respond).toHaveBeenCalledWith(TOKEN, 'confirm', 'editor'));
   });
 
+  it('offers Editor, Commenter, Viewer in that order', async () => {
+    const user = userEvent.setup();
+    vi.mocked(decisionsApi.view).mockResolvedValueOnce(makeView({ kind: 'project_join', role: null }));
+    setup();
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Editor', 'Commenter', 'Viewer']);
+  });
+
+  it('approves as Commenter when the owner picks it', async () => {
+    const user = userEvent.setup();
+    vi.mocked(decisionsApi.view).mockResolvedValueOnce(makeView({ kind: 'project_join', role: null }));
+    vi.mocked(decisionsApi.respond).mockResolvedValueOnce({ state: 'accepted', redirectTo: null });
+    setup();
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'Commenter' }));
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(decisionsApi.respond).toHaveBeenCalledWith(TOKEN, 'confirm', 'commenter'));
+  });
+
   it('declines without a role', async () => {
     const user = userEvent.setup();
     vi.mocked(decisionsApi.view).mockResolvedValueOnce(makeView({ kind: 'project_join', role: null }));

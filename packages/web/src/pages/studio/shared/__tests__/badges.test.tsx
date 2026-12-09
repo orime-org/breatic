@@ -19,6 +19,12 @@ describe('studio badges (spec §3.5)', () => {
     expect(screen.getByText('Viewer')).toBeInTheDocument();
   });
 
+  it('role badge labels a commenter Commenter, not Viewer', () => {
+    render(<RoleBadge itemRole='commenter' />);
+    expect(screen.getByText('Commenter')).toBeInTheDocument();
+    expect(screen.queryByText('Viewer')).toBeNull();
+  });
+
   it('studio type pill labels personal and team', () => {
     const { rerender } = render(<StudioTypePill type='team' />);
     expect(screen.getByText('Team')).toBeInTheDocument();
