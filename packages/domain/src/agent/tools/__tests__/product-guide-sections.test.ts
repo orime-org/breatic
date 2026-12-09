@@ -301,4 +301,22 @@ describe("who an annotation's replies reach (inner#2342)", () => {
     expect(body("Document comments")).toContain("Whoever wrote the comment, replied to it");
     expect(body("Document comments")).not.toContain("Whoever wrote the note");
   });
+
+  it("names every box that offers @", () => {
+    expect(body("Notes")).toContain("Typing @ in the box that writes a note, a reply or a rewrite lists");
+    expect(body("Document comments")).toContain("Typing @ in the box that writes a comment or a reply lists");
+    expect(body("Node menus")).toContain("Typing @ in a box there lists");
+  });
+
+  it("says the bell's Mark all read clears annotation notices and Open takes one off the list", () => {
+    expect(body("The top bar")).toContain("opening one also takes it off the list");
+    expect(body("The top bar")).toContain("annotation notices included");
+  });
+
+  it("leads a question about mentioning someone to the sections that hold it", () => {
+    expect(described()).toContain('"Notes" (sticky notes on the canvas, and mentioning members in them)');
+    expect(described()).toContain("mentioning members in them)");
+    expect(described()).toContain("the bell");
+    expect(body("Mentions")).toContain("see the Notes section and the Document comments section");
+  });
 });

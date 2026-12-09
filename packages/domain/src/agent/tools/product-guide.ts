@@ -50,7 +50,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
   {
     group: "Everywhere in a Project",
     sections: [
-      ["The top bar", "the project name, members, sharing, credits and the account menu"],
+      ["The top bar", "the project name, members, sharing, credits, the bell and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
@@ -61,8 +61,8 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
-      ["Node menus", "a node's right-click menu and toolbar, and the menus for a group or several nodes"],
-      ["Notes", "sticky notes on the canvas"],
+      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
@@ -79,7 +79,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Document spaces", "writing, formatting, pasting and media in a document"],
       ["Document formulas", "typing, inserting and editing LaTeX formulas in a document"],
-      ["Document comments", "leaving, answering, resolving and deleting comments in a document"],
+      ["Document comments", "leaving, answering, resolving and deleting comments in a document, and mentioning members in them"],
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
@@ -108,18 +108,21 @@ const inputSchema = z
   .strict();
 
 /** The node types a user can create, in the order the create menus list them. */
+
+export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies readonly NodeType[];
+
 /**
- * What a mention does and whom an annotation's later replies reach (inner#2342), said of one kind of annotation.
+ * How @ mentions a member and whom an annotation's later replies reach (inner#2342), said of one kind of annotation.
+ * @param where - The boxes that offer @, as the section names them.
  * @param thing - What the annotation is called where it is described: a note, a comment.
  * @returns The sentences.
  * @throws {never} Never.
  */
-function mentionsReach(thing: string): string {
-  return "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
+function mentionsReach(where: string, thing: string): string {
+  return `Typing @ in ${where} lists the Project's members, viewers included, and typing on narrows the list by name; ` +
+    "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
     `the ${thing}, replied to it or was mentioned in it is told in their bell of every later reply. `;
 }
-
-export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies readonly NodeType[];
 
 type Creatable = (typeof CREATABLE)[number];
 
@@ -426,10 +429,10 @@ export function renderProductGuide(): string {
       `the user wrote, replied to or was mentioned in, shows who and in which Space, the words written, and ` +
       `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
       `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))} or ` +
-      `${quoted(t("annotation.mention.threadGone"))} says when it is gone. Any other item shows ${quoted(t("notifications.markRead"))}, ` +
-      "which takes it off the list. While any such item is there, the header has " +
-      `${quoted(t("notifications.markAllRead"))} beside the count, which takes all of them off at once and leaves ` +
-      "the items someone is waiting on.",
+      `${quoted(t("annotation.mention.threadGone"))} says when it is gone; opening one also takes it off the list. ` +
+      `Any other item shows ${quoted(t("notifications.markRead"))}, which takes it off the list. While any item no one ` +
+      `is waiting on is there, the header has ${quoted(t("notifications.markAllRead"))} beside the count, which takes ` +
+      "all of those off at once, annotation notices included, and leaves the items someone is waiting on.",
     `When a new version of the site is out, ${quoted(t("project.update.title"))} opens by itself with ` +
       `${quoted(t("project.update.description"))} (${quoted(t("project.update.busy"))} while an upload runs) ` +
       `and asks whether to refresh now (${quoted(t("project.update.refresh"))}) or ` +
@@ -938,8 +941,7 @@ export function renderProductGuide(): string {
       "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
       "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
-      "Typing @ in a box there lists the Project's members, viewers included, and typing on narrows the list by name; " +
-      mentionsReach("note") +
+      mentionsReach("a box there", "note") +
       "Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
@@ -1006,8 +1008,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.annotation.save"))} or Enter posts it, Shift+Enter starts a new line. With words in the ` +
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
       "opened again. " +
-      "Typing @ in the box lists the Project's members, viewers included, and typing on narrows the list by name; " +
-      mentionsReach("note") +
+      mentionsReach("the box that writes a note, a reply or a rewrite", "note") +
       "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
@@ -1671,7 +1672,8 @@ export function renderProductGuide(): string {
       "anything drawn or written on it is cleared.",
     "",
     "## Mentions",
-    "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
+    "Mentioning a Project member in a note or a comment: see the Notes section and the Document comments section. " +
+      "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
       "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
       "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
       "up to eight rows and goes away while they match none; the arrow keys move through it, Enter picks and Esc closes it. Only choosing a row makes " +
@@ -2631,8 +2633,7 @@ export function renderProductGuide(): string {
       `or ${quoted(t("spaces.document.comment.save"))} posts it, Shift+Enter starts a new line, and Esc or ` +
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
       "With nothing typed yet, clicking anywhere outside its card also drops it. " +
-      "Typing @ in the box lists the Project's members, viewers included, and typing on narrows the list by name; " +
-      mentionsReach("comment") +
+      mentionsReach("the box that writes a comment or a reply", "comment") +
       "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +
