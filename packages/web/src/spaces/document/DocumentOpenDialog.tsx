@@ -57,7 +57,7 @@ export function DocumentOpenDialog({ fileName, onCancel, onInsert, onReplace }: 
   return (
     <>
       <Dialog open={fileName !== null && !confirming} onOpenChange={(open) => { if (!open) cancel(); }}>
-        <DialogContent data-testid='doc-open-choose' aria-describedby={undefined}>
+        <DialogContent data-testid='doc-open-choose' aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader>
             <DialogTitle>{t('spaces.document.open.chooseTitle', { file })}</DialogTitle>
           </DialogHeader>
@@ -71,7 +71,7 @@ export function DocumentOpenDialog({ fileName, onCancel, onInsert, onReplace }: 
         </DialogContent>
       </Dialog>
       <AlertDialog open={fileName !== null && confirming} onOpenChange={(open) => { if (!open) cancel(); }}>
-        <AlertDialogContent data-testid='doc-open-replace-dialog'>
+        <AlertDialogContent data-testid='doc-open-replace-dialog' onCloseAutoFocus={(event) => event.preventDefault()}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('spaces.document.open.replaceTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('spaces.document.open.replaceBody', { file })}</AlertDialogDescription>

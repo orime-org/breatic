@@ -6,7 +6,8 @@
  * opens the file picker, the picked file is read in the browser while the
  * button waits, and the read file waits for the user's choice of where it
  * goes. Whether the body may be written is checked when it is written, as
- * the extract's insert checks it.
+ * the extract's insert checks it; once written, the caret is back in the body
+ * so Cmd/Ctrl+Z takes the write away, as a snapshot restore leaves it.
  */
 
 import * as React from 'react';
@@ -17,6 +18,7 @@ import { docNameOf } from '@web/data/yjs/manager';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
+import { viewOf } from '@web/spaces/document/document-editor-view';
 import { readOpenFile } from '@web/spaces/document/document-open-read';
 import { writeOpenedAtEnd, writeOpenedOverBody, type OpenWriteResult } from '@web/spaces/document/document-open-write';
 import type { Transfer } from '@web/spaces/document/document-paste-read';
@@ -107,7 +109,9 @@ export function useDocumentOpen({
         toast.warning(t('chat.documentProposal.readOnly'));
         return null;
       }
-      return write(handle, waiting.transfer, docNameOf(handle.undoManager.doc));
+      const result = write(handle, waiting.transfer, docNameOf(handle.undoManager.doc));
+      if (result.outcome === 'written') requestAnimationFrame(() => viewOf(handle.editor)?.focus());
+      return result;
     },
     [waiting, writeAccess, handle, t],
   );

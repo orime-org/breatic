@@ -45,6 +45,8 @@ interface DocumentBodyTopProps {
   readonly onOpenComments: () => void;
   readonly unresolvedComments: number;
   readonly onOpenSnapshots: (() => void) | null;
+  /** Scrolls to a block the body just wrote and outlines it for a moment. */
+  readonly onShowBlock: (blockId: string) => void;
   readonly viewport: HTMLElement | null;
 }
 
@@ -114,7 +116,7 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
     onLanded,
   });
 
-  const opened = useDocumentOpen({ handle, writeAccess, onLanded });
+  const opened = useDocumentOpen({ handle, writeAccess, onLanded: props.onShowBlock });
 
   // Cards another document sent here (design 6.5 step 3): written once the
   // connection has said whether it may write.
