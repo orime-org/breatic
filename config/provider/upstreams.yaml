@@ -7,8 +7,20 @@
 # top_up_fee is the fee buying the upstream's credits adds to what it charges
 # our keys (OpenRouter's Standard plan: 5.5%); a deployment on another plan sets
 # its own, and a user's own key never carries it.
+# exclusive marks our own gateway: once its key is set, every call on the
+# deployment's keys goes to it alone, a call pinned to another upstream
+# included, and its binding of each media model is generated from the files in
+# media/ rather than written; a user's own key still goes to its own upstream.
+# Its key left empty, calls route over the other upstreams as before.
+# price_refresh_ms is how often the gateway's own prices are read again.
 
 upstreams:
+  orime:
+    kind: orime
+    base_url: https://token.orime.ai/v1
+    key_env: ORIME_API_KEY
+    exclusive: true
+    price_refresh_ms: 600000
   wavespeed:
     kind: wavespeed
     display_name: WaveSpeed

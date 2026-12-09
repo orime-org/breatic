@@ -1,0 +1,27 @@
+{
+  "model": "sync-react-1",
+  "upstream": "orime",
+  "model_id": "sync-react-1",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "emotion": "neutral",
+        "model_mode": "face",
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "sync-react-1",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3",
+          "emotion": "neutral",
+          "model_mode": "face",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

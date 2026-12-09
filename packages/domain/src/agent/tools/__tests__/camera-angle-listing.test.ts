@@ -15,14 +15,14 @@ import {
   type PricedModelsForMode,
 } from "@domain/agent/tools/generation-models.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
 } from "@domain/model-catalog/__tests__/catalog-env.js";
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {

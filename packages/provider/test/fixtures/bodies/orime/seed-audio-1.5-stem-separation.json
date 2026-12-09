@@ -1,0 +1,21 @@
+{
+  "model": "seed-audio-1.5-stem-separation",
+  "upstream": "orime",
+  "model_id": "seed-audio-1.5-stem-separation",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seed-audio-1.5-stem-separation",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

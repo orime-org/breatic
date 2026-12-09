@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseProviderConfig } from "../../config/schema.js";
 import { catalog, coveredValues, shipped } from "../../config/__tests__/shipped.js";
 import { missingRequired, type SchemaSnapshot } from "../../config/upstream-schema.js";
 import { hasPlainMode, takes, type SampleRun } from "./reseller-bodies.js";
@@ -27,7 +28,10 @@ const catalogModels = catalog().models;
 const offered = new Map(catalogModels.map((m) => [m.name, m.params as Record<string, { values?: unknown[]; min?: number; max?: number; accepts?: string; fill?: string }>]));
 /** Per model, the params of which a run must carry at least one, per mode, as the catalog lists them. */
 const sourceGroups = new Map(catalogModels.map((m) => [m.name, m.source_groups ?? []] as const));
-const cases = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream !== "wavespeed").map((binding) => ({ model, binding })));
+const resellers = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream !== "wavespeed").map((binding) => ({ model, binding, schema: true })));
+/** Our gateway's bindings, generated from the resellers' (inner#2339): the gateway publishes no schema, its catalog is generated from ours. */
+const gateway = Object.entries(parseProviderConfig(config).exclusive?.bindings ?? {}).map(([model, binding]) => ({ model, binding, schema: false }));
+const cases = [...resellers, ...gateway];
 /**
  * The committed sample of a binding.
  * @param upstream - The upstream.
@@ -39,7 +43,7 @@ function sampleOf(upstream: string, model: string): BodySample | undefined {
   return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as BodySample) : undefined;
 }
 
-describe.each(cases)("the request bodies of $model on $binding.upstream", ({ model, binding }) => {
+describe.each(cases)("the request bodies of $model on $binding.upstream", ({ model, binding, schema }) => {
   const sample = sampleOf(binding.upstream, model);
 
   it("have a committed sample", () => {
@@ -54,7 +58,7 @@ describe.each(cases)("the request bodies of $model on $binding.upstream", ({ mod
     expect(refused).toEqual([]);
   });
 
-  it("send every field the upstream requires, as a run the application sends does", () => {
+  if (schema) it("send every field the upstream requires, as a run the application sends does", () => {
     const path = resolve(__dirname, "../../../test/fixtures/upstream-schemas", binding.upstream, `${binding.model_id}.json`);
     const snapshot = JSON.parse(readFileSync(path, "utf8")) as SchemaSnapshot;
     const missing = sample.runs.flatMap((run) => missingRequired(snapshot, run.body).map((field) => `${field} in ${JSON.stringify(run.params)}`));

@@ -1,0 +1,21 @@
+{
+  "model": "gemini-3.8-flash-text-to-speech",
+  "upstream": "orime",
+  "model_id": "gemini-3.8-flash-text-to-speech",
+  "runs": [
+    {
+      "params": {
+        "voice_id": "Kore"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "gemini-3.8-flash-text-to-speech",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "voice_id": "Kore"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

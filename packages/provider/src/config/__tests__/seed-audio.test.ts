@@ -11,10 +11,10 @@ import { buildBody } from "../../media/body.js";
 import { estimateCost, orderByPrice, rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import type { MediaBinding } from "../schema.js";
-import { shipped } from "./shipped.js";
+import { shipped, directKeys } from "./shipped.js";
 
 const config = shipped();
-const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 
 const CLIP = "https://cdn.example/video/clip.mp4";
 const VOICE = "https://cdn.example/audio/voice.mp3";

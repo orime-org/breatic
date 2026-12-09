@@ -1,0 +1,31 @@
+{
+  "model": "magi-2-reference-to-video",
+  "upstream": "orime",
+  "model_id": "magi-2-reference-to-video",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "images": [
+          "https://example.com/images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "magi-2-reference-to-video",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "16:9",
+          "duration": 5,
+          "generate_audio": true,
+          "images": [
+            "https://example.com/images.png"
+          ]
+        }
+      }
+    }
+  ],
+  "steps": []
+}

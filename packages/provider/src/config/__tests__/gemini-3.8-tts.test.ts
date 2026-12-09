@@ -10,11 +10,11 @@ import { describe, expect, it } from "vitest";
 import { buildBody } from "../../media/body.js";
 import { rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
-import { catalog, shipped } from "./shipped.js";
+import { catalog, shipped, directKeys } from "./shipped.js";
 
 const MODEL = "gemini-3.8-flash-text-to-speech";
 const config = shipped();
-const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 const PAIR = [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }];
 
 /**

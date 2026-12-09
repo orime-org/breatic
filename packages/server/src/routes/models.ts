@@ -36,7 +36,7 @@ const voiceListQuerySchema = z.object({
  * @returns Model catalog with total count
  */
 models.get("/", (c) => {
-  const catalog = modelCatalog.getModelCatalog();
+  const catalog = modelCatalog.getPricedModelCatalog();
 
   return c.json({ data: catalog }, 200, {
     "Cache-Control": "public, max-age=300",

@@ -18,7 +18,7 @@ import { asWritten, cacheControl, isClaude, type ReportedCosts, type Vendor, typ
 import { openRouterRefusal } from "@provider/llm/upstreams/openrouter.messages.js";
 
 /** The decisions endpoint's model (JEV), pinned to one version. */
-const JEV_MODEL = "typesafe/jev-1.13";
+export const JEV_MODEL = "typesafe/jev-1.13";
 /** The decisions endpoint, beside the API base. */
 const JEV_PATH = "../alpha/decisions";
 
@@ -140,14 +140,17 @@ export const openrouter: Vendor = {
     const readAt = llm.openrouter_prices_at === undefined ? -Infinity : Date.parse(llm.openrouter_prices_at);
     return changedAt !== undefined && Date.parse(changedAt) > readAt ? undefined : llm.openrouter_prices[modelId];
   },
-  routing(llm, modelId, cheapest, pinned) {
-    // In cheapest mode its endpoints cheapest first within the model's quantizations (a cheapest call is ranked by
-    // that endpoint, `openrouter_prices`); for an understand call the model's backend pin, which is understand's alone;
-    // on every call the backends the deployment ignores for the model (`openrouter_ignore`).
+  routing(llm, modelId, cheapest) {
+    // On every call the model's backend pin and the backends the deployment ignores for it (`openrouter_ignore`); in
+    // cheapest mode its endpoints cheapest first (a cheapest call is ranked by that endpoint, `openrouter_prices`),
+    // within the model's quantizations unless it is pinned: a pinned backend is taken at whatever quantization it
+    // states, as OpenRouter marks a model maker's own endpoint `unknown`.
+    const pin = llm.openrouter_backends[modelId];
     const ignore = llm.openrouter_ignore[modelId];
     const routing: VendorOptions = {
-      ...(pinned ? llm.openrouter_backends[modelId] : {}),
-      ...(cheapest ? { sort: "price", quantizations: openRouterLevels(llm.openrouter_quantizations, llm.openrouter_states_quantization.includes(modelId)) } : {}),
+      ...pin,
+      ...(cheapest ? { sort: "price" } : {}),
+      ...(cheapest && pin === undefined ? { quantizations: openRouterLevels(llm.openrouter_quantizations, llm.openrouter_states_quantization.includes(modelId)) } : {}),
       ...(ignore === undefined ? {} : { ignore }),
     };
     return Object.keys(routing).length === 0 ? undefined : routing;

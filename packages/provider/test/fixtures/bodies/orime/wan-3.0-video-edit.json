@@ -1,0 +1,29 @@
+{
+  "model": "wan-3.0-video-edit",
+  "upstream": "orime",
+  "model_id": "wan-3.0-video-edit",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4",
+        "duration": 5,
+        "enable_prompt_expansion": false,
+        "generate_audio": true,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "wan-3.0-video-edit",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4",
+          "duration": 5,
+          "enable_prompt_expansion": false,
+          "generate_audio": true,
+          "resolution": "720p"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

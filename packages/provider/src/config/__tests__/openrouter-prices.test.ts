@@ -17,7 +17,7 @@ import { estimateCost, orderByPrice, rejectedInput, type EstimateInput } from ".
 import { priceUsd } from "../../pricing/evaluate.js";
 import { createProvider } from "../../provider.js";
 import type { MediaBinding } from "../schema.js";
-import { ROOT, shipped } from "./shipped.js";
+import { ROOT, shipped, directKeys } from "./shipped.js";
 
 /** What `pnpm provider:prices` stores for one OpenRouter model. */
 interface PriceFact {
@@ -214,7 +214,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
 };
 
 const config = shipped();
-const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 const bindings = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream === "openrouter").map((binding) => ({ model, binding })));
 
 /**

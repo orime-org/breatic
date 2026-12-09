@@ -1,0 +1,27 @@
+{
+  "model": "seedance-2.5-flash-motion-control",
+  "upstream": "orime",
+  "model_id": "seedance-2.5-flash-motion-control",
+  "runs": [
+    {
+      "params": {
+        "image": "https://example.com/image.png",
+        "video": "https://example.com/video.mp4",
+        "resolution": "720p",
+        "keep_original_sound": true
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seedance-2.5-flash-motion-control",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "image": "https://example.com/image.png",
+          "video": "https://example.com/video.mp4",
+          "resolution": "720p",
+          "keep_original_sound": true
+        }
+      }
+    }
+  ],
+  "steps": []
+}

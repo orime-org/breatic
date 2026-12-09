@@ -5,7 +5,11 @@
 # or says its balance is exhausted.
 # understand_routes is the same for reading media, the official API first.
 # vendor_ids is the id an upstream serves one of our models under.
-# openrouter_backends pins the backend OpenRouter routes a model to;
+# openrouter_backends holds every call of a model to the OpenRouter backends
+# named (an open-weight model to its maker's own, which serves it unquantized);
+# OpenRouter counts DeepSeek's own backend among those that may train on
+# request data, so the OpenRouter account must allow paid endpoints that train
+# on request data (its privacy settings) or every DeepSeek call is refused;
 # openrouter_ignore lists the OpenRouter backends (provider slugs) every call of
 # a model skips, ones measured to serve it broken. prices are
 # the direct token prices, in USD per million tokens, for upstreams that report
@@ -18,7 +22,7 @@
 # same models, as pnpm provider:prices writes them, so a cheapest call can rank
 # OpenRouter beside the direct upstream; both read only the endpoints of the
 # quantizations openrouter_quantizations lists, unknown only for a model none
-# of whose endpoints states a level. openrouter_states_quantization lists the
+# of whose endpoints states a level, or of a pinned model's backends at any level. openrouter_states_quantization lists the
 # models one of whose endpoints does, priced or not.
 # openrouter_prices_at is when they were read: a direct price that took effect
 # after it is not ranked against them.
@@ -70,9 +74,14 @@ openrouter_backends:
     only:
       - google-vertex
     allow_fallbacks: false
-openrouter_ignore:
   deepseek/deepseek-v4.1-flash-1017:
-    - open-inference
+    only:
+      - deepseek
+    allow_fallbacks: false
+  minimax/minimax-m4:
+    only:
+      - minimax
+    allow_fallbacks: false
 prices:
   deepseek/deepseek-v4-pro:
     - input_cache_hit_per_mtok: 0.044
@@ -164,10 +173,6 @@ prices:
       input_cache_write_5m_per_mtok: 5
       input_cache_write_1h_per_mtok: 8
       output_per_mtok: 20
-  google/gemini-2.5-flash:
-    - input_cache_hit_per_mtok: 0.03
-      input_cache_miss_per_mtok: 0.3
-      output_per_mtok: 2.5
   google/gemini-3.8-flash:
     - input_cache_hit_per_mtok: 0.075
       input_cache_miss_per_mtok: 0.75
@@ -194,17 +199,14 @@ openrouter_quantizations:
   - unknown
 openrouter_prices:
   deepseek/deepseek-v4-pro:
-    input_cache_miss_per_mtok: 0.95526
-    output_per_mtok: 1.91052
+    input_cache_miss_per_mtok: 0.9
+    output_per_mtok: 1.7
   deepseek/deepseek-v4.1-flash-1017:
-    input_cache_miss_per_mtok: 0.04
+    input_cache_miss_per_mtok: 0.15
     output_per_mtok: 0.6
   anthropic/claude-opus-5.5:
     input_cache_miss_per_mtok: 4
     output_per_mtok: 20
-  google/gemini-2.5-flash:
-    input_cache_miss_per_mtok: 0.3
-    output_per_mtok: 2.5
   google/gemini-3.8-flash:
     input_cache_miss_per_mtok: 0.75
     output_per_mtok: 3.75
@@ -214,4 +216,4 @@ openrouter_prices:
 openrouter_states_quantization:
   - deepseek/deepseek-v4-pro
   - deepseek/deepseek-v4.1-flash-1017
-openrouter_prices_at: 2026-11-13T09:33:16.854Z
+openrouter_prices_at: 2026-12-07T10:58:47.473Z

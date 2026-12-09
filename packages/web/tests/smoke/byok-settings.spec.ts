@@ -202,21 +202,31 @@ test('a team Studio\'s account menu opens the same BYOK settings', async ({ page
   await expect(dialog.getByRole('tab', { name: 'Upstream keys' })).toHaveAttribute('aria-selected', 'true');
 });
 
+/** An image model of the catalog, with the upstreams an account's key can run it on. */
+interface BoundImageModel {
+  name: string;
+  availability: { upstreams: { upstream: string }[] };
+  bound_upstreams?: string[];
+}
+
 /**
- * The first image model the catalog binds on WaveSpeed, with its availability.
+ * The first image model the catalog binds on an upstream an account can hold a key for. Its upstreams are read from
+ * `bound_upstreams`: on a deployment whose own keys run through the gateway, `availability` names the gateway alone
+ * (inner#2339).
  * @param page - The signed-in page.
- * @returns Its name and availability.
+ * @param upstream - The upstream.
+ * @returns The model.
  */
-async function waveSpeedImageModel(page: Page): Promise<{ name: string; availability: { upstreams: { upstream: string }[] } }> {
-  const catalog = (await (await page.request.get('/api/v1/models')).json()) as { data: { image: { name: string; availability: { upstreams: { upstream: string }[] } }[] } };
-  const model = catalog.data.image.find((entry) => entry.availability.upstreams.some((u) => u.upstream === 'wavespeed'));
-  if (model === undefined) throw new Error('the catalog binds no image model on WaveSpeed');
+async function imageModelBoundOn(page: Page, upstream: string): Promise<BoundImageModel> {
+  const catalog = (await (await page.request.get('/api/v1/models')).json()) as { data: { image: BoundImageModel[] } };
+  const model = catalog.data.image.find((entry) => (entry.bound_upstreams ?? []).includes(upstream));
+  if (model === undefined) throw new Error(`the catalog binds no image model on ${upstream}`);
   return model;
 }
 
 test('the models tab points a model at an upstream the account holds a key for', async ({ page }) => {
   // A key that connects needs a real upstream, so the account's settings are answered here with a WaveSpeed key held.
-  const model = await waveSpeedImageModel(page);
+  const model = await imageModelBoundOn(page, 'wavespeed');
   const real = ((await (await page.request.get('/api/v1/account/byok')).json()) as { data: Record<string, unknown> }).data;
   let chosen: { model: string; upstream: string }[] = [];
   const settings = (): Record<string, unknown> => ({
@@ -246,8 +256,9 @@ test('the models tab points a model at an upstream the account holds a key for',
 
 test('the generation panel says a model on the payer\'s own key uses no credits', async ({ page }) => {
   // The Project's key plan is answered here with every image model on the payer's own key.
-  const catalog = (await (await page.request.get('/api/v1/models')).json()) as { data: { image: { name: string; availability: { upstreams: { upstream: string }[] } }[] } };
-  const models = Object.fromEntries(catalog.data.image.map((entry) => [entry.name, { upstream: entry.availability.upstreams[0]?.upstream ?? 'wavespeed', availability: entry.availability }]));
+  const catalog = (await (await page.request.get('/api/v1/models')).json()) as { data: { image: BoundImageModel[] } };
+  // The payer's own key runs a model on an upstream it is bound to, never on the gateway.
+  const models = Object.fromEntries(catalog.data.image.map((entry) => [entry.name, { upstream: entry.bound_upstreams?.[0] ?? 'wavespeed', availability: entry.availability }]));
   await page.route(/\/api\/v1\/projects\/[^/]+\/key-plan$/, (route) =>
     route.fulfill({ json: { data: { payer: 'self', llm: { usesAccountKey: false }, models, upstreamNames: {} } } }));
   await openSmokeProject(page);
@@ -272,9 +283,7 @@ test('the generation panel says a model on the payer\'s own key uses no credits'
 
 test('an OpenRouter key shows what it has spent, and is offered for a media model OpenRouter runs', async ({ page }) => {
   // A key that connects needs a real upstream, so the account's settings are answered here with an OpenRouter key held.
-  const catalog = (await (await page.request.get('/api/v1/models')).json()) as { data: { image: { name: string; availability: { upstreams: { upstream: string }[] } }[] } };
-  const model = catalog.data.image.find((entry) => entry.availability.upstreams.some((u) => u.upstream === 'openrouter'));
-  if (model === undefined) throw new Error('the catalog binds no image model on OpenRouter');
+  const model = await imageModelBoundOn(page, 'openrouter');
   const real = ((await (await page.request.get('/api/v1/account/byok')).json()) as { data: Record<string, unknown> }).data;
   await page.route('**/api/v1/account/byok', (route) => route.fulfill({
     json: {

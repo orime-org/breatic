@@ -1,0 +1,23 @@
+{
+  "model": "realtime-tts-2",
+  "upstream": "orime",
+  "model_id": "realtime-tts-2",
+  "runs": [
+    {
+      "params": {
+        "speed": 1,
+        "voice_id": "Dennis"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "realtime-tts-2",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "speed": 1,
+          "voice_id": "Dennis"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

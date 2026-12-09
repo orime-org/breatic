@@ -1,0 +1,18 @@
+{
+  "model": "mureka-v9.5-generate-bgm",
+  "upstream": "orime",
+  "model_id": "mureka-v9.5-generate-bgm",
+  "runs": [
+    {
+      "params": {},
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "mureka-v9.5-generate-bgm",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

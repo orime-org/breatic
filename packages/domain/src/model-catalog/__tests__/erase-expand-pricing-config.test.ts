@@ -16,7 +16,7 @@ import { VIDEO_GENERATION_MODES } from "@breatic/shared";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits, getFullModelConfig, inputRefusalFor, servability } from "@domain/model-catalog/model-catalog.js";
 import { provider } from "@domain/provider/instance.js";
-import { allProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
+import { directProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
 const URL = "https://assets.example.test/video/source.mp4";
 const ERASE = { video: URL, mask_video: URL, copy_audio: false };
@@ -29,7 +29,7 @@ const ON_WAVESPEED = { mode: "upstream", upstream: "wavespeed" } as const;
  * @throws {Error} On invalid real declarations.
  */
 function configure(wavespeed = true): void {
-  useEnvWithKeys(allProviderKeyNames().filter((name) => wavespeed || name !== "WAVESPEED_API_KEY"), { CREDIT_MULTIPLIER: "1" });
+  useEnvWithKeys(directProviderKeyNames().filter((name) => wavespeed || name !== "WAVESPEED_API_KEY"), { CREDIT_MULTIPLIER: "1" });
 }
 
 /**

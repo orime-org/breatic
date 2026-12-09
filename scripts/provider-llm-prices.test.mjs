@@ -102,6 +102,14 @@ test("ranks a pinned model only over the endpoints of the providers it is pinned
   assert.deepEqual(problems, []);
 });
 
+test("prices a pinned model at its pinned provider's endpoint of any quantization, though another endpoint states a level (inner#2345)", () => {
+  const endpoints = new Map([["m", [endpoint("deepinfra/fp4", "0.0000001", "0.000001", "fp4"), endpoint("cohere/fp8", "0.0000002", "0.000002"), endpoint("deepseek", "0.00000015", "0.0000006", "unknown")]]]);
+  const { prices, statesQuantization, problems } = openRouterPrices(endpoints, new Map([["m", "m"]]), TAKEN, levels, { m: { only: ["deepseek"], allow_fallbacks: false } });
+  assert.deepEqual(prices, { m: { input_cache_miss_per_mtok: 0.15, output_per_mtok: 0.6 } });
+  assert.deepEqual(statesQuantization, ["m"]);
+  assert.deepEqual(problems, []);
+});
+
 test("ranks a model over no endpoint of a provider the deployment ignores for it, the list read as llm.yaml writes it (inner#2217)", () => {
   const endpoints = new Map([["m", [endpoint("open-inference/fp4", "0.0000001", "0.000001"), endpoint("open-inference", "0.0000002", "0.000002"), endpoint("open-inference-x", "0.0000003", "0.000003"), endpoint("wafer", "0.0000004", "0.000004")]]]);
   const { prices } = openRouterPrices(endpoints, new Map([["m", "m"]]), TAKEN, levels, {}, { m: ["open-inference"] });
