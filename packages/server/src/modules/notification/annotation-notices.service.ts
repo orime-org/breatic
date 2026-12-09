@@ -32,6 +32,12 @@ export function planAnnotationNotices(
   writerId: string,
   memberIds: ReadonlySet<string>,
 ): AnnotationNoticePlan {
+  /**
+   * One group's people, each once, without the writer or anyone outside the project.
+   * @param ids - The group as the page named it.
+   * @returns Who is told.
+   * @throws {never} Never.
+   */
   const keep = (ids: readonly string[]): string[] =>
     [...new Set(ids)].filter((id) => id !== writerId && memberIds.has(id));
   const mentions = keep(request.mentions);
@@ -69,7 +75,7 @@ export async function createAnnotationNotices(input: {
   await db.transaction(async (tx) => {
     for (const row of rows) {
       await notificationRepo.create(
-        { ...row, payload: payload as unknown as Record<string, unknown>, projectId: input.projectId },
+        { ...row, payload, projectId: input.projectId },
         tx,
       );
     }
