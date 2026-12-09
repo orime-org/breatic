@@ -76,9 +76,11 @@ describe('DocumentOpenDialog', () => {
     expect(onReplace).not.toHaveBeenCalled();
   });
 
-  it('cuts a long name without spaces short in the title, keeping it inside the dialog', () => {
+  it('wraps a long name without spaces in the title, so all of it and the verb stay readable', () => {
     show('Q4_campaign_script_final_v2_approved_by_client_revised.docx');
 
-    expect(within(screen.getByTestId('doc-open-choose')).getByRole('heading')).toHaveClass('truncate');
+    const heading = within(screen.getByTestId('doc-open-choose')).getByRole('heading');
+    expect(heading).toHaveClass('wrap-anywhere');
+    expect(heading).not.toHaveClass('truncate');
   });
 });

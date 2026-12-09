@@ -35,13 +35,15 @@ interface DocumentOpenDialogProps {
  */
 export function DocumentOpenDialog({ fileName, onCancel, onInsert, onReplace }: DocumentOpenDialogProps): React.JSX.Element {
   const t = useTranslation();
-  const file = fileName ?? '';
+  // The dialog fades out after fileName turns null; it keeps the name it showed.
+  const [file, setFile] = React.useState(fileName ?? '');
+  if (fileName !== null && fileName !== file) setFile(fileName);
 
   return (
     <Dialog open={fileName !== null} onOpenChange={(open) => { if (!open) onCancel(); }}>
       <DialogContent data-testid='doc-open-choose' aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
-          <DialogTitle className='truncate'>{t('spaces.document.open.chooseTitle', { file })}</DialogTitle>
+          <DialogTitle className='wrap-anywhere'>{t('spaces.document.open.chooseTitle', { file })}</DialogTitle>
         </DialogHeader>
         <DialogFooter>
           <Button variant='outline' onClick={onCancel}>{t('common.cancel')}</Button>
