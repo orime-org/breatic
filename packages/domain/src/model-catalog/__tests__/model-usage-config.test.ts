@@ -87,6 +87,18 @@ describe("the catalog's notes", () => {
     expect(missing).toEqual([]);
   });
 
+  it("spell no way of naming material, which each upstream's mentions own (inner#2040)", () => {
+    // A quoted name for a reference, "@image1"-style tags, <IMAGE_REF_0>-style tags and [Image 1]-style labels.
+    const spelling = /"[^"]{0,40}\b(reference|image|picture|video|audio|clip)\b[^"]{0,20}"|@[A-Za-z]+ ?\d|<[A-Z_]+\d*>|\[(Image|Picture|Video|Audio|Shot) ?\d/;
+    const spelled = MODALITIES.flatMap((modality) =>
+      getFullModelConfig(modality).models.flatMap((model) => {
+        const { strengths, limits, inputs, prompt } = model.usage;
+        return [strengths, limits, prompt, ...Object.values(inputs)].filter((text) => spelling.test(text)).map((text) => `${model.name}: ${text}`);
+      }),
+    );
+    expect(spelled).toEqual([]);
+  });
+
   it("are found by model name, and a name the catalog has not finds none", () => {
     const [first] = getFullModelConfig("image").models;
     if (first === undefined) throw new Error("the image catalog is empty");

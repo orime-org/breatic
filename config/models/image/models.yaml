@@ -754,7 +754,7 @@ models:
       inputs:
         images: "The pictures to edit or compose. The model looks at what is in each input and maps out the full layout; several inputs are blended into one scene, such as a subject from one dropped into the setting of another."
         style_images: "Style references. Meta lists styles among the elements Muse Image composes from input reference images."
-      prompt: "An edit instruction; changes stay scoped to what you ask for. For compositions, steer the layout in the prompt; Meta's examples name a reference by position, such as \"the first reference\". Keep baked-in text short and state numbers explicitly."
+      prompt: "An edit instruction; changes stay scoped to what you ask for. For compositions, steer the layout in the prompt and say what to take from each reference. Keep baked-in text short and state numbers explicitly."
       sources:
         - "https://ai.meta.com/blog/introducing-muse-image-muse-video-msl/"
         - "https://dev.meta.ai/resources/blog/build-with-muse-Image"
