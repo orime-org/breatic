@@ -6003,6 +6003,7 @@
   },
   "annotation": {
     "mention": {
+      "earlierMedia": "这条批注在早先的版本上，从历史记录恢复后可以看到",
       "empty": "没有成员",
       "noticeFailed": "通知没有发出去",
       "spaceGone": "这个 Space 已删除",

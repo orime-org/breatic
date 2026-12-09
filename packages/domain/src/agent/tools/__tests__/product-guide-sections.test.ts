@@ -311,6 +311,8 @@ describe("who an annotation's replies reach (inner#2342)", () => {
   it("says the bell's Mark all read clears annotation notices and Open takes one off the list", () => {
     expect(body("The top bar")).toContain("opening one also takes it off the list");
     expect(body("The top bar")).toContain("annotation notices included");
+    // A note on media its node no longer shows is not called deleted.
+    expect(body("The top bar")).toContain("when the note is on a picture, video or sound its node no longer shows");
   });
 
   it("leads a question about mentioning someone to every section that holds it", () => {

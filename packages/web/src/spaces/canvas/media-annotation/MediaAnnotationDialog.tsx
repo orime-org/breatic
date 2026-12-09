@@ -38,6 +38,7 @@ import {
   frameSeek,
   frameStartOf,
   listMediaAnnotations,
+  missingThreadNotice,
   formatAnnotationTime,
   nudgeStep,
   openOnly,
@@ -173,16 +174,16 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const canWrite = !readOnly && !locked && store !== null && content !== undefined;
   const threads = useThreads(store);
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
-  // Opened for one annotation (inner#2342) that is gone by the time its threads are read: say so, and open on none.
+  // Opened for one annotation (inner#2342) the list does not hold by the time its threads are read: say why, and open on none.
   const checkedInitial = React.useRef(initialThreadId === null);
   React.useEffect(() => {
-    if (checkedInitial.current || store === null) return;
+    if (checkedInitial.current || store === null || initialThreadId === null) return;
     checkedInitial.current = true;
     if (!listed.some((item) => item.id === initialThreadId)) {
-      toast.warning(t('annotation.mention.threadGone'));
+      toast.warning(t(missingThreadNotice(threads, initialThreadId)));
       setPickedId(null);
     }
-  }, [store, listed, initialThreadId, t]);
+  }, [store, listed, threads, initialThreadId, t]);
   const labels = React.useMemo(() => new Map(listed.map((item, index) => [item.id, String(index + 1)])), [listed]);
   const [hideResolved, setHideResolved] = React.useState(false);
   // What the filter shows, on the list, the picture and the strip alike; numbers stay those of the whole list.

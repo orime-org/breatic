@@ -6003,6 +6003,7 @@
   },
   "annotation": {
     "mention": {
+      "earlierMedia": "この注釈は以前のバージョンにあります。履歴から復元すると表示されます",
       "empty": "メンバーがいません",
       "noticeFailed": "通知を送信できませんでした",
       "spaceGone": "この Space は削除されました",

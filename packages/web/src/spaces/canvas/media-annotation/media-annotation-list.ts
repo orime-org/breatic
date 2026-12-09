@@ -37,6 +37,22 @@ export interface ListOptions {
 }
 
 /**
+ * What to tell someone sent to a thread the dialog does not list (inner#2342): a live thread on media the node no
+ * longer shows comes back when that media is restored from History, so it is not called deleted.
+ * @param threads - Every thread on the node, deleted ones included.
+ * @param threadId - The thread asked for.
+ * @returns The message key to show.
+ * @throws {never} Never.
+ */
+export function missingThreadNotice(
+  threads: readonly MediaAnnotationThread[],
+  threadId: string,
+): 'annotation.mention.earlierMedia' | 'annotation.mention.threadGone' {
+  const stored = threads.find((thread) => thread.id === threadId);
+  return stored !== undefined && stored.deletedAt === undefined ? 'annotation.mention.earlierMedia' : 'annotation.mention.threadGone';
+}
+
+/**
  * The threads the dialog lists, in its order.
  * @param threads - Every thread on the node.
  * @param options - The node's kind and picture.
