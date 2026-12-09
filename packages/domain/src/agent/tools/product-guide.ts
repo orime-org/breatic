@@ -2668,8 +2668,8 @@ export function renderProductGuide(): string {
       `writer or an owner. ${quoted(t("spaces.document.comment.resolve"))} takes the highlight away and moves ` +
       `the card under ${quoted(t("spaces.document.comment.filterAll"))}, where ` +
       `${quoted(t("spaces.document.comment.reopen"))} brings it back; a resolved card takes no replies until it is reopened. Viewers can open the panel and read, but ` +
-      "not comment, answer, resolve or delete. A card whose words are all deleted leaves the panel until undo " +
-      `brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
+      "not comment, answer, resolve or delete. A card whose words or media block are all deleted leaves the panel " +
+      `until undo brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
       `was typed is kept. With no comments the panel shows ${quoted(t("spaces.document.comment.empty"))} ` +
       `With only resolved ones, ${quoted(t("spaces.document.comment.filterOpen"))} shows ` +
       `${quoted(t("spaces.document.comment.nothingUnresolved"))}`,

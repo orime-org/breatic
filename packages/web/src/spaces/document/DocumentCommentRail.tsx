@@ -272,8 +272,9 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
   );
 
   // Unsent words live as long as their card: both groups are asked, since a
-  // settled thread is one filter press away. A thread whose words are gone
-  // has no card (A13), and what was typed in it goes too — it was never sent.
+  // settled thread is one filter press away. A thread whose words or media
+  // block are gone has no card (A13), and what was typed in it goes too — it
+  // was never sent.
   React.useEffect(() => {
     keepRepliesOf(
       editor,
