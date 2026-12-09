@@ -73,6 +73,29 @@ describe("what a multi-shot run sends", () => {
   });
 });
 
+describe("a model whose first shot is written apart (MiniMax H3)", () => {
+  const minimax: Record<string, ParamDescriptor> = {
+    ...seedance,
+    shots: { ...seedance.shots!, first_into_prompt: "[Shot 1] {prompt}", into_prompt: "[Shot {n}] At {at}, {prompt}" },
+  };
+
+  it("carries the first shot's template in its spec", () => {
+    expect(storyboardSpec(minimax, "t2v")?.firstIntoPrompt).toBe("[Shot 1] {prompt}");
+    expect(storyboardSpec(seedance, "t2v")?.firstIntoPrompt).toBeUndefined();
+  });
+
+  it("writes the first shot with no time and each later one at its cut, as minutes:seconds.milliseconds", () => {
+    const shots = [
+      { prompt: "a paper boat", duration: 3 },
+      { prompt: "the pond at dusk", duration: 62 },
+      { prompt: "a heron lands", duration: 2 },
+    ];
+    expect(storyboardPrompt(storyboardSpec(minimax, "t2v")!, shots)).toBe(
+      "[Shot 1] a paper boat\n[Shot 2] At 00:03.000, the pond at dusk\n[Shot 3] At 01:05.000, a heron lands",
+    );
+  });
+});
+
 describe("the words a shot carries into the prompt", () => {
   it("are written as typed, whatever dollar signs they hold", () => {
     const spec = storyboardSpec(seedance, "t2v")!;

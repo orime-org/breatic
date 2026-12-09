@@ -581,6 +581,29 @@ describe("a panel parameter's default", () => {
       ),
     ).toThrow(/a-model\.tone.*into_prompt/s);
   });
+
+  it("lets a first entry be written apart only beside into_prompt, and only with a place for its text", () => {
+    const shots = {
+      fill: "storyboard",
+      type: "items",
+      default: null,
+      modes: ["t2v"],
+      into_prompt: "[Shot {n}] At {at}, {prompt}",
+      fields: { prompt: { type: "text" }, duration: { values: [1, 2] } },
+    };
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, first_into_prompt: "[Shot 1] {prompt}" } }, "t2v")),
+    ).not.toThrow();
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, first_into_prompt: "[Shot 1]" } }, "t2v")),
+    ).toThrow(/a-model\.shots.*first_into_prompt/s);
+    expect(() =>
+      assertParamDeclarations(
+        "video",
+        modelWith({ tone: { fill: "panel", values: ["a"], default: "a", first_into_prompt: "{prompt}" } }, "t2v"),
+      ),
+    ).toThrow(/a-model\.tone.*first_into_prompt/s);
+  });
 });
 
 describe("the loader refuses what these checks refuse", () => {

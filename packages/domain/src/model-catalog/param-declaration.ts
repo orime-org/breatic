@@ -78,6 +78,7 @@ const declarationSchema = z.object({
   // A list the endpoint has no field for: each entry is written into the
   // prompt with this template.
   into_prompt: z.string().optional(),
+  first_into_prompt: z.string().optional(),
   // How a value reads on screen, when its own spelling is not that sentence
   // (`left_right` reads "Left first"): a value of a choice or a step of a
   // range. English and never localized, like the model's own description.
@@ -153,6 +154,7 @@ const DECLARATION_KEYS: ReadonlySet<string> = new Set([
   "remote_source",
   "absent_value",
   "into_prompt",
+  "first_into_prompt",
   "label",
   "value_labels",
   "value_locales",
@@ -354,6 +356,13 @@ function faultsOn(
       faults.push("into_prompt writes the entries of a list, so it needs type: items");
     } else if (!declared.into_prompt.includes("{prompt}")) {
       faults.push("into_prompt has no {prompt}, so no entry's text would reach the prompt");
+    }
+  }
+  if (declared.first_into_prompt !== undefined) {
+    if (declared.into_prompt === undefined) {
+      faults.push("first_into_prompt writes the first entry apart, so it needs into_prompt for the rest");
+    } else if (!declared.first_into_prompt.includes("{prompt}")) {
+      faults.push("first_into_prompt has no {prompt}, so the first entry's text would not reach the prompt");
     }
   }
 

@@ -184,9 +184,12 @@ export interface ParamDescriptor {
   /**
    * For an `items` list the endpoint has no field for: each entry is written
    * into the prompt with this template instead (`{n}` its place from 1,
-   * `{start}`/`{end}` its running seconds, `{prompt}` its text), one per line.
+   * `{start}`/`{end}` its running seconds, `{at}` its start as minutes:seconds.milliseconds,
+   * `{prompt}` its text), one per line.
    */
   into_prompt?: string;
+  /** The template the first entry is written with, where the model reads its opening entry apart. */
+  first_into_prompt?: string;
   /** Marks a control only this model has; its name on screen comes from the locales. */
   label?: string;
   /** How a value of `values` reads on screen, when its spelling is not that; English. */
@@ -542,6 +545,7 @@ const paramDescriptorSchema = z
     replaces: z.string().optional().catch(undefined),
     fields: z.record(z.string(), itemFieldSchema).optional().catch(undefined),
     into_prompt: z.string().optional().catch(undefined),
+    first_into_prompt: z.string().optional().catch(undefined),
     label: z.string().optional().catch(undefined),
     value_labels: z.record(z.string(), z.string()).optional().catch(undefined),
     value_locales: z.array(z.string()).optional().catch(undefined),
