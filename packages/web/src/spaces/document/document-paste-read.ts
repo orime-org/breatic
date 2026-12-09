@@ -639,6 +639,16 @@ export function escapeHTML(text: string): string {
 export type Transfer = Pick<DataTransfer, 'types' | 'getData'>;
 
 /**
+ * A transfer holding one format, for content read from somewhere other than a paste.
+ * @param format - The format.
+ * @param data - What it holds.
+ * @returns The transfer.
+ */
+export function transferOf(format: string, data: string): Transfer {
+  return { types: [format], getData: (asked: string) => (asked === format ? data : '') };
+}
+
+/**
  * Blocks as content.
  * @param blocks - The blocks.
  * @returns The source.

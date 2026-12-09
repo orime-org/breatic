@@ -14,22 +14,13 @@ import { checkAdd } from '@web/data/yjs/space-write';
 import type { ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
 import { planCanvasPaste } from '@web/spaces/document/document-canvas-paste';
 import { canvasItemBlocks, type CanvasPasteSink } from '@web/spaces/document/document-canvas-paste-handler';
+import { writeBlocksIntoBody } from '@web/spaces/document/document-body-write';
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
-import { asOneUndoStep } from '@web/spaces/document/document-proposal-landing';
-import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 
 /** How an insert went. */
 export type CanvasInsertResult =
   | { outcome: 'inserted'; firstBlockId: string }
   | { outcome: 'nothing' | 'noUploads' | 'refused' | 'notWritten' };
-
-/** The block shape this reads off the body. */
-interface BodyBlock {
-  id: string;
-  type: string;
-  content?: unknown;
-  children?: unknown[];
-}
 
 /**
  * Write a captured canvas selection at the end of the body: an empty last
@@ -54,23 +45,9 @@ export function insertCanvasAtEnd(
   const name = docNameOf(handle.undoManager.doc);
   if (name !== null && !checkAdd(name).ok) return { outcome: 'refused' };
   const { blocks, startUploads } = canvasItemBlocks(items, sink);
-  const { editor } = handle;
-  // A table open full screen lets no write outside it through, as a pressed
-  // card's landing also finds (document-proposal-landing.ts).
-  setTableFullscreen(editor, null);
-  const before = new Set((editor.document as BodyBlock[]).map((block) => block.id));
-  const last = editor.document[editor.document.length - 1] as BodyBlock;
-  const emptyEnd =
-    last.type === 'paragraph' && Array.isArray(last.content) && last.content.length === 0 && (last.children ?? []).length === 0;
-  asOneUndoStep(handle.undoManager, () => {
-    editor.transact(() => {
-      if (emptyEnd) editor.replaceBlocks([last.id], blocks as never);
-      else editor.insertBlocks(blocks as never, last.id, 'after');
-    });
-  });
-  const first = (editor.document as BodyBlock[]).find((block) => !before.has(block.id));
-  if (first === undefined) return { outcome: 'notWritten' };
+  const first = writeBlocksIntoBody(handle, blocks, false);
+  if (first === null) return { outcome: 'notWritten' };
   startUploads();
   if (notPasted > 0) sink?.notPasted(notPasted);
-  return { outcome: 'inserted', firstBlockId: first.id };
+  return { outcome: 'inserted', firstBlockId: first };
 }
