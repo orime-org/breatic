@@ -4237,7 +4237,17 @@
         "placeholder": "[{field} 채우기]",
         "separator": ", "
       },
+      "open": {
+        "chooseTitle": "“{file}” 열기",
+        "replace": "현재 내용 바꾸기",
+        "insert": "끝에 삽입",
+        "replaced": "“{file}”(으)로 바꿨습니다. Cmd/Ctrl+Z로 되돌릴 수 있습니다.",
+        "unsupported": "이 종류의 파일은 열 수 없습니다. PDF, Word(.docx), Markdown, TXT, HTML을 열 수 있습니다.",
+        "empty": "“{file}”에서 텍스트를 찾지 못했습니다.",
+        "unreadable": "“{file}”을(를) 열 수 없습니다. 손상되었거나 암호가 설정되어 있을 수 있습니다."
+      },
       "rail": {
+        "open": "파일 열기",
         "comments": "댓글",
         "snapshots": "스냅샷",
         "extract": {

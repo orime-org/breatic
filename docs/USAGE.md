@@ -22,6 +22,7 @@ If you are joining an existing instance, use the address provided by its operato
 ## Working in Breatic
 
 - **Write the plan:** in a Document Space, use headings for scenes, lists for shot descriptions and to-dos for production tasks. Select text to format it, or use the document shortcuts below.
+- **Open a file into a Document:** the folder button at the top of the column on the right of the body opens a PDF, a Word file (.docx), Markdown, TXT or HTML. Headings, lists, tables, links and a Word file's pictures come in as they are, and a PDF or a TXT as paragraphs. Choose **Insert at end** or **Replace current content**; either is one undo step and everyone in the Document sees it at once. A scanned PDF has no text to read, and pictures a Markdown or HTML file points to on your computer are left out with a notice. Viewers see no button.
 - **Add and arrange content:** upload references, or right-click an empty canvas area to choose a node type. Drag nodes to arrange them; drag across empty canvas to select an area.
 - **Navigate the canvas:** scroll with a mouse wheel or two fingers to pan; pinch or use Ctrl+wheel to zoom. The viewport toolbar also provides zoom, fit-to-window, grid snapping and a minimap. Double-clicking empty canvas does not zoom.
 - **Work with selected nodes:** right-click a node or selection for available actions such as copy, duplicate, group, rename, lock/unlock, download and delete. The menu depends on the selection and your permissions; not every action applies to every node.

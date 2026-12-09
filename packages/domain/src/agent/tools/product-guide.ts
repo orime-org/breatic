@@ -83,6 +83,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
+      ["Document opening files", "opening a PDF, Word, Markdown, TXT or HTML file into a document, at the end or over the whole body"],
       ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at the end of that document or another one, editing them, the Project's style settings and each card's generation prompt"],
     ],
   },
@@ -2601,7 +2602,8 @@ export function renderProductGuide(): string {
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
     `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
-      "stands a column of buttons, each showing only its name on hover. First is a speech bubble, " +
+      "stands a column of buttons, each showing only its name on hover. First, for those who can edit, is an open-folder " +
+      "button (see the Document opening files section), then a line, then a speech bubble, " +
       `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
       "opens the comments panel. Then come a clock button (see Document snapshots), " +
       "four extract buttons and a palette button (see Document setting cards). " +
@@ -2609,10 +2611,11 @@ export function renderProductGuide(): string {
       "snapshots panel is open; that panel's X brings it back. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
+    "- Opening a file: putting a PDF, Word, Markdown, TXT or HTML file at the end of the body or over it is in the Document opening files section.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
-    "- The heading outline: an icon at the top left of the body, level with the comments button, opens and shuts " +
+    "- The heading outline: an icon at the top left of the body, level with the first button of the column at the top right, opens and shuts " +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
       "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for an " +
@@ -2717,6 +2720,17 @@ export function renderProductGuide(): string {
       "for everyone at once; Cmd/Ctrl+Z takes it back. Comments are kept: those the snapshot had go back where they " +
       "were; later ones lose their place as if their text were deleted. " +
       "Deleting a snapshot asks first and cannot be undone.",
+    "",
+    "## Document opening files",
+    `The open-folder button at the top of the column at the top right of the body, ${quoted(t("spaces.document.rail.open"))} on hover (not for a Viewer), opens the computer's file ` +
+      "picker for a PDF, a Word file (.docx), Markdown, TXT or HTML; the button spins while the file is read in the browser. " +
+      "Headings, lists, tables, links and a Word file's pictures come in as they are, and a PDF or a TXT as paragraphs; a " +
+      "scanned PDF has no words to read, and pictures a Markdown or HTML file points to on the computer are left out with a " +
+      "notice saying how many. A dialog named after the file asks where it goes: " +
+      `${quoted(t("spaces.document.open.insert"))} puts it after the last block and scrolls to the first new block, marking it; ` +
+      `${quoted(t("spaces.document.open.replace"))} replaces the whole body with the file's content for everyone at once and marks its first block the same way. ` +
+      "Either is one Cmd/Ctrl+Z. A file of another kind, one with neither words nor a picture that can come in, or one that is damaged or has a password is not " +
+      "opened, and a message says which.",
     "",
     "## Document setting cards",
     "The four extract buttons in the column at the top right of the body (a person, a clapperboard, a box and a film " +

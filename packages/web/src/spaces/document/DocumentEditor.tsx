@@ -121,9 +121,14 @@ const LANDED_MARK_FADE = {
 /** The body's left gutter, where the strips stand. */
 const GUTTER_START: React.CSSProperties = { paddingLeft: BODY_GUTTER_START };
 
+/** A block the body itself just wrote (an opened file, inner#2351), marked as a landed proposal is. */
+interface BodyMark {
+  readonly blockId: string;
+}
+
 /** Where the mark around a landed block is drawn, in the viewport's coordinates. */
 interface LandedBox {
-  location: ProposalLocation;
+  location: ProposalLocation | BodyMark;
   style: { top: number; left: number; width: number; height: number };
 }
 
@@ -338,14 +343,22 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   // to a third of the way down the viewport and outlined for a moment. A
   // located proposal is shown the same way (inner#1646): the block it points
   // at, or only a comment's quoted words, found in the document as it is now.
+  // A block the body wrote itself is shown the same way, whichever came last.
   const [landedBox, setLandedBox] = React.useState<LandedBox | null>(null);
+  const [bodyMark, setBodyMark] = React.useState<BodyMark | null>(null);
+  const showBlock = React.useCallback((blockId: string): void => setBodyMark({ blockId }), []);
   const shown = React.useRef<ProposalLocation | null>(null);
+  const shownBodyMark = React.useRef<BodyMark | null>(null);
   React.useEffect(() => {
-    if (landed === shown.current) return undefined;
-    if (landed === null || landed.how === 'comment' || !isCurrentProposalLocation(landed, handle.editor)) return undefined;
-    const spot = landed.how === 'source'
-      ? sourceSpot(handle.editor.prosemirrorState.doc, landed)
-      : { blockId: landed.blockId, ranges: null };
+    const fresh = bodyMark !== shownBodyMark.current ? bodyMark : landed !== shown.current ? landed : null;
+    if (fresh === null) return undefined;
+    const proposal = fresh === landed ? landed : null;
+    if (proposal !== null && (proposal.how === 'comment' || !isCurrentProposalLocation(proposal, handle.editor))) return undefined;
+    const spot = proposal === null
+      ? { blockId: (fresh as BodyMark).blockId, ranges: null }
+      : proposal.how === 'source'
+        ? sourceSpot(handle.editor.prosemirrorState.doc, proposal)
+        : { blockId: proposal.blockId, ranges: null };
     const block = spot === null ? null : body.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(spot.blockId)}"]`);
     if (viewport === null || spot === null || block === null || block === undefined) return undefined;
     // There is a block to show and the body is unseen behind the snapshot
@@ -355,14 +368,15 @@ export const DocumentEditor = React.memo(function DocumentEditor({
       if (!restoring) closePanel();
       return undefined;
     }
-    shown.current = landed;
+    if (proposal === null) shownBodyMark.current = fresh as BodyMark;
+    else shown.current = proposal;
     // A landed block's own content leaves its indented children out. A
     // layout table is already its own content frame; descendants belong to
     // its cells and cannot stand in for the whole table (inner#1619). A
     // located block takes its children with it, as a rewrite replaces them
     // and an insert goes after them (inner#1646).
     const own = block.querySelector<HTMLElement>(':scope > .bn-block > .bn-block-content') ?? block;
-    const content = landed.how === 'source' ? block : own;
+    const content = proposal?.how === 'source' ? block : own;
     const view = viewOf(handle.editor);
     const words = spot.ranges === null || view === null ? null : spot.ranges.map((r) => {
       const range = document.createRange();
@@ -412,24 +426,24 @@ export const DocumentEditor = React.memo(function DocumentEditor({
       };
     };
     const style = measure();
-    setLandedBox({ location: landed, style });
+    setLandedBox({ location: fresh, style });
     const sizes = new ResizeObserver(() => {
       const currentStyle = measure();
-      setLandedBox((current) => current?.location === landed ? { location: landed, style: currentStyle } : current);
+      setLandedBox((current) => current?.location === fresh ? { location: fresh, style: currentStyle } : current);
     });
     sizes.observe(content, { box: 'border-box' });
     sizes.observe(viewport, { box: 'border-box' });
     viewport.scrollTo({ top: Math.max(0, style.top - viewport.clientHeight / 3), behavior: 'smooth' });
     const timer = window.setTimeout(() => {
       sizes.disconnect();
-      setLandedBox((current) => current?.location === landed ? null : current);
+      setLandedBox((current) => current?.location === fresh ? null : current);
     }, LANDED_MARK_MS);
     return () => {
       sizes.disconnect();
       window.clearTimeout(timer);
-      setLandedBox((current) => current?.location === landed ? null : current);
+      setLandedBox((current) => current?.location === fresh ? null : current);
     };
-  }, [landed, viewport, handle.editor, panelOpen, restoring, closePanel]);
+  }, [landed, bodyMark, viewport, handle.editor, panelOpen, restoring, closePanel]);
 
   // The scroller is where a press on blank space leaves the focus, and where
   // a press in the body is first read (inner#1127 A20). A Space hidden
@@ -551,6 +565,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
                 onOpenComments={openRail}
                 unresolvedComments={rail.unresolved.length}
                 onOpenSnapshots={scope === null ? null : openVersions}
+                onShowBlock={showBlock}
                 viewport={viewport}
               />
               <div

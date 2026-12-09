@@ -16,13 +16,15 @@ const URL_HOST = /\bhttps?:\/\/([^/\s"'`$]+)/g;
  *
  * XML namespaces are identifiers: the Namespaces in XML spec says the name
  * "is not, per se, dereferenced", and an `xmlns` attribute is compared as a
- * string. The bytes of an SVG carry one, and nothing fetches it.
+ * string. The bytes of an SVG carry one, and nothing fetches it; so do the
+ * Office Open XML parts of a Word file (ECMA-376).
  */
 const NAMESPACES = [
   "http://www.w3.org/",
   "https://www.w3.org/",
   "http://purl.org/",
   "https://purl.org/",
+  "http://schemas.openxmlformats.org/",
 ];
 
 /**

@@ -4237,7 +4237,17 @@
         "placeholder": "[{field}未入力]",
         "separator": "、"
       },
+      "open": {
+        "chooseTitle": "「{file}」を開く",
+        "replace": "現在の内容を置き換え",
+        "insert": "末尾に挿入",
+        "replaced": "「{file}」で置き換えました。Cmd/Ctrl+Z で元に戻せます。",
+        "unsupported": "この種類のファイルは開けません。PDF、Word（.docx）、Markdown、TXT、HTML を開けます。",
+        "empty": "「{file}」に文字が見つかりませんでした。",
+        "unreadable": "「{file}」を開けません。破損しているか、パスワードが設定されている可能性があります。"
+      },
       "rail": {
+        "open": "ファイルを開く",
         "comments": "コメント",
         "snapshots": "スナップショット",
         "extract": {

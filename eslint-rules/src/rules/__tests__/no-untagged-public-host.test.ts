@@ -26,6 +26,12 @@ ruleTester.run("no-untagged-public-host", noUntaggedPublicHost, {
     },
     // A path with no host is ours.
     { code: `await page.goto("/studio");` },
+    // XML namespaces name a vocabulary and are never fetched: an SVG's, and
+    // the Office Open XML parts a Word file is built from.
+    { code: `const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';` },
+    {
+      code: `const doc = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>';`,
+    },
   ],
   invalid: [
     {

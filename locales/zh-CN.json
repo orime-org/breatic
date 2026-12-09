@@ -4237,7 +4237,17 @@
         "placeholder": "[{field}待补]",
         "separator": "，"
       },
+      "open": {
+        "chooseTitle": "打开「{file}」",
+        "replace": "覆盖当前内容",
+        "insert": "插入到末尾",
+        "replaced": "已用「{file}」覆盖。按 Cmd/Ctrl+Z 可以撤销。",
+        "unsupported": "不支持这种文件，可以打开 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」里没有读到文字。",
+        "unreadable": "「{file}」打不开，可能已损坏或设了密码。"
+      },
       "rail": {
+        "open": "打开文件",
         "comments": "批注",
         "snapshots": "快照",
         "extract": {
