@@ -322,7 +322,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     if (target.surface !== 'document') return;
     const thread = commentsOn(handle.editor)?.threadStore.getThreads().get(target.threadId);
     if (thread === undefined || thread.deletedAt !== undefined) {
-      toast.warning(t('annotation.mention.threadGone'));
+      toast.warning(t('annotation.mention.commentGone'));
       return;
     }
     if (panelOpen) closePanel();

@@ -4797,6 +4797,7 @@
       "creditRefundRejected": "Your refund request for {credits} credits was not approved",
       "creditRefundRestored": "{credits} credits have been restored to your account",
       "annotationMention": "{actor} mentioned you in “{space}”",
+      "commentReply": "{actor} replied to a comment in “{space}”",
       "annotationReply": "{actor} replied to an annotation in “{space}”"
     },
     "actorFallback": "Someone",
@@ -6003,12 +6004,13 @@
   },
   "annotation": {
     "mention": {
-      "contentGone": "The content this annotation was on was deleted",
+      "contentGone": "The content this comment was on was deleted",
       "earlierMedia": "This annotation is on an earlier version. Restore it from History to see it",
       "earlierMediaReadOnly": "This annotation is on an earlier version",
       "empty": "No members",
       "noticeFailed": "Notice not sent",
       "spaceGone": "This Space was deleted",
+      "commentGone": "This comment was deleted",
       "threadGone": "This annotation was deleted"
     }
   }

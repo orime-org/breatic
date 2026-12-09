@@ -41,15 +41,19 @@ const ALEX = '44444444-4444-4444-8444-444444444444';
  * @param type - Mention or reply.
  * @returns The notice.
  */
-function notice(id: string, type: NotificationType): Record<string, unknown> {
+function notice(
+  id: string,
+  type: NotificationType,
+  target: Record<string, string> = { surface: 'document', threadId: 't1' },
+): Record<string, unknown> {
   return {
     id,
     userId: 'u-self',
     type,
     payload: {
       fromUserId: ALEX,
-      space: { id: SPACE, name: 'Script', type: 'document' },
-      target: { surface: 'document', threadId: 't1' },
+      space: { id: SPACE, name: 'Script', type: target.surface === 'document' ? 'document' : 'canvas' },
+      target,
       excerpt: 'please look at @Bo',
     },
     projectId: PID,
@@ -108,6 +112,18 @@ describe('annotation notices in the bell', () => {
     const headline = await screen.findByTestId('bell-notification-headline-n2');
     expect(headline).toHaveTextContent('Alex');
     expect(headline).toHaveTextContent('Script');
+  });
+
+  it('calls a reply in a Document a comment, as the Document itself does', async () => {
+    await openBell([notice('n2', 'annotation.reply')]);
+    const headline = await screen.findByTestId('bell-notification-headline-n2');
+    expect(headline).toHaveTextContent('replied to a comment in');
+  });
+
+  it('calls a reply on the canvas an annotation, as the canvas does', async () => {
+    await openBell([notice('n3', 'annotation.reply', { surface: 'canvas-sticky', nodeId: 'node-1' })]);
+    const headline = await screen.findByTestId('bell-notification-headline-n3');
+    expect(headline).toHaveTextContent('replied to an annotation in');
   });
 
   it('draws Open as an outline button, as weighty as Mark read; a filled one is for requests waiting on the user (inner#2342 visual 6)', async () => {

@@ -4797,6 +4797,7 @@
       "creditRefundRejected": "{credits} クレジットの返金リクエストは承認されませんでした",
       "creditRefundRestored": "{credits} クレジットがアカウントに戻りました",
       "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
+      "commentReply": "{actor} さんが「{space}」のコメントに返信しました",
       "annotationReply": "{actor} さんが「{space}」の注釈に返信しました"
     },
     "actorFallback": "誰か",
@@ -6003,12 +6004,13 @@
   },
   "annotation": {
     "mention": {
-      "contentGone": "この注釈が付いていた内容は削除されました",
+      "contentGone": "このコメントが付いていた内容は削除されました",
       "earlierMedia": "この注釈は以前のバージョンにあります。履歴から復元すると表示されます",
       "earlierMediaReadOnly": "この注釈は以前のバージョンにあります",
       "empty": "メンバーがいません",
       "noticeFailed": "通知を送信できませんでした",
       "spaceGone": "この Space は削除されました",
+      "commentGone": "このコメントは削除されました",
       "threadGone": "この注釈は削除されました"
     }
   }

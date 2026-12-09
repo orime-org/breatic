@@ -4797,6 +4797,7 @@
       "creditRefundRejected": "{credits} 크레딧 환불 요청이 승인되지 않았습니다",
       "creditRefundRestored": "{credits} 크레딧이 계정으로 복원되었습니다",
       "annotationMention": "{actor}님이 「{space}」에서 회원님을 언급했습니다",
+      "commentReply": "{actor}님이 「{space}」의 댓글에 답글을 남겼습니다",
       "annotationReply": "{actor}님이 「{space}」의 주석에 답글을 남겼습니다"
     },
     "actorFallback": "누군가",
@@ -6003,12 +6004,13 @@
   },
   "annotation": {
     "mention": {
-      "contentGone": "이 주석이 달린 내용이 삭제되었습니다",
+      "contentGone": "이 댓글이 달린 내용이 삭제되었습니다",
       "earlierMedia": "이 주석은 이전 버전에 있습니다. 기록에서 복원하면 볼 수 있습니다",
       "earlierMediaReadOnly": "이 주석은 이전 버전에 있습니다",
       "empty": "멤버가 없습니다",
       "noticeFailed": "알림을 보내지 못했습니다",
       "spaceGone": "이 Space는 삭제되었습니다",
+      "commentGone": "이 댓글은 삭제되었습니다",
       "threadGone": "이 주석은 삭제되었습니다"
     }
   }

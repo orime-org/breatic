@@ -432,8 +432,9 @@ export function renderProductGuide(): string {
       `goes once it is answered or runs out. Someone mentioning the user in an annotation, or replying to one ` +
       `the user wrote, replied to or was mentioned in, shows who and in which Space, the words written, and ` +
       `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
-      `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))} or ` +
-      `${quoted(t("annotation.mention.threadGone"))} says when it is gone, ` +
+      `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))}, ` +
+      `${quoted(t("annotation.mention.threadGone"))} or, for a document comment, ` +
+      `${quoted(t("annotation.mention.commentGone"))} says when it is gone, ` +
       `${quoted(t("annotation.mention.contentGone"))} when the words or media block a document comment was on were ` +
       `deleted (the comment comes back with them), and ${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video ` +
       `or sound its node no longer shows, where someone who can only view is told ` +

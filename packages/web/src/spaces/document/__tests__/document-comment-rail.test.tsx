@@ -437,7 +437,7 @@ describe('the comment panel', () => {
     unmountBody();
     vi.mocked(toast.warning).mockClear();
     await openFromNotice(threadId);
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('This annotation was deleted'));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('This comment was deleted'));
   });
 
   it('says what it was on is gone when a notice points at a thread whose picture block was removed', async () => {
@@ -456,8 +456,8 @@ describe('the comment panel', () => {
     unmountBody();
     vi.mocked(toast.warning).mockClear();
     await openFromNotice(threadId);
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this annotation was on was deleted'));
-    expect(toast.warning).not.toHaveBeenCalledWith('This annotation was deleted');
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this comment was on was deleted'));
+    expect(toast.warning).not.toHaveBeenCalledWith('This comment was deleted');
   });
 
   it('says what it was on is gone when a notice points at a thread whose words were all deleted (A13 keeps the thread)', async () => {
@@ -473,8 +473,8 @@ describe('the comment panel', () => {
     unmountBody();
     vi.mocked(toast.warning).mockClear();
     await openFromNotice(threadId);
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this annotation was on was deleted'));
-    expect(toast.warning).not.toHaveBeenCalledWith('This annotation was deleted');
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this comment was on was deleted'));
+    expect(toast.warning).not.toHaveBeenCalledWith('This comment was deleted');
     expect(screen.queryByTestId('doc-comment-card')).toBeNull();
   });
 

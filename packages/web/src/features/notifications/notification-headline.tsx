@@ -340,10 +340,13 @@ export function notificationHeadline(
   }
 
   // An annotation notice (inner#2342) names who wrote and in which Space; its Open button opens the annotation.
+  // A reply names the thing replied to the way its Space does: a Document calls it a comment.
   if (n.type === 'annotation.mention' || n.type === 'annotation.reply') {
     const writer = resolved.users[str(n.payload, 'fromUserId')];
     const space = n.payload.space as { name?: unknown } | undefined;
-    const localized = t(`notifications.headline.${n.type === 'annotation.mention' ? 'annotationMention' : 'annotationReply'}`, {
+    const target = n.payload.target as { surface?: unknown } | undefined;
+    const key = n.type === 'annotation.mention' ? 'annotationMention' : target?.surface === 'document' ? 'commentReply' : 'annotationReply';
+    const localized = t(`notifications.headline.${key}`, {
       actor: slotMarker('actor'),
       space: typeof space?.name === 'string' ? space.name : '',
     });
