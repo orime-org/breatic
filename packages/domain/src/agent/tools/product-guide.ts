@@ -108,23 +108,27 @@ const inputSchema = z
   .strict();
 
 /** The node types a user can create, in the order the create menus list them. */
-
 export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies readonly NodeType[];
 
+type Creatable = (typeof CREATABLE)[number];
+
 /**
- * How @ mentions a member and whom an annotation's later replies reach (inner#2342), said of one kind of annotation.
+ * How @ mentions a member and whom an annotation's notices reach (inner#2342), said of one kind of annotation, as
+ * the notice rules in `annotation-notices.service.ts` and web `notice-recipients.ts` decide them.
  * @param where - The boxes that offer @, as the section names them.
  * @param thing - What the annotation is called where it is described: a note, a comment.
+ * @param rewritable - Whether its words can be rewritten after posting.
  * @returns The sentences.
  * @throws {never} Never.
  */
-function mentionsReach(where: string, thing: string): string {
+function mentionsReach(where: string, thing: string, rewritable: boolean): string {
   return `Typing @ in ${where} lists the Project's members, viewers included, and typing on narrows the list by name; ` +
-    "picking one puts @ and their name in the words, and that person gets a notice in their bell. Whoever wrote " +
-    `the ${thing}, replied to it or was mentioned in it is told in their bell of every later reply. `;
+    `picking one puts @ and their name in the words. Once the ${thing} or reply is posted, each Project member it ` +
+    "mentions gets a notice in their bell, the writer excepted" +
+    (rewritable ? "; rewriting it tells only those newly mentioned. " : ". ") +
+    `Whoever wrote the ${thing}, replied to it or was mentioned in it is told in their bell of every reply someone ` +
+    "else posts later, once each: someone that reply mentions gets only the mention. ";
 }
-
-type Creatable = (typeof CREATABLE)[number];
 
 /**
  * A message as the user's screen shows it, quoted.
@@ -941,7 +945,7 @@ export function renderProductGuide(): string {
       "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
       "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
-      mentionsReach("a box there", "note") +
+      mentionsReach("a box there", "note", true) +
       "Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
@@ -1008,7 +1012,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.annotation.save"))} or Enter posts it, Shift+Enter starts a new line. With words in the ` +
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
       "opened again. " +
-      mentionsReach("the box that writes a note, a reply or a rewrite", "note") +
+      mentionsReach("the box that writes a note, a reply or a rewrite", "note", true) +
       "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
@@ -1672,7 +1676,7 @@ export function renderProductGuide(): string {
       "anything drawn or written on it is cleared.",
     "",
     "## Mentions",
-    "Mentioning a Project member in a note or a comment: see the Notes section and the Document comments section. " +
+    "Mentioning a Project member in a note or a comment: see the Notes section, the Node menus section and the Document comments section. " +
       "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
       "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
       "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
@@ -2633,7 +2637,7 @@ export function renderProductGuide(): string {
       `or ${quoted(t("spaces.document.comment.save"))} posts it, Shift+Enter starts a new line, and Esc or ` +
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
       "With nothing typed yet, clicking anywhere outside its card also drops it. " +
-      mentionsReach("the box that writes a comment or a reply", "comment") +
+      mentionsReach("the box that writes a comment or a reply", "comment", false) +
       "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +

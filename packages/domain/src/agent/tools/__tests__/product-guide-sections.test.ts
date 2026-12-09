@@ -313,10 +313,24 @@ describe("who an annotation's replies reach (inner#2342)", () => {
     expect(body("The top bar")).toContain("annotation notices included");
   });
 
-  it("leads a question about mentioning someone to the sections that hold it", () => {
+  it("leads a question about mentioning someone to every section that holds it", () => {
     expect(described()).toContain('"Notes" (sticky notes on the canvas, and mentioning members in them)');
-    expect(described()).toContain("mentioning members in them)");
+    expect(described()).toContain("annotating a picture, video or sound and mentioning members there)");
+    expect(described()).toContain("deleting comments in a document, and mentioning members in them)");
     expect(described()).toContain("the bell");
-    expect(body("Mentions")).toContain("see the Notes section and the Document comments section");
+    expect(body("Mentions")).toContain("see the Notes section, the Node menus section and the Document comments section");
+  });
+
+  it("tells who is notified and when as the notice rules do", () => {
+    for (const name of ["Notes", "Node menus", "Document comments"]) {
+      // Notices go out once the write lands, to members only, never to the writer.
+      expect(body(name), name).toContain("is posted, each Project member it mentions gets a notice in their bell, the writer excepted");
+      // A reply tells the thread's people except its writer, once each.
+      expect(body(name), name).toContain("is told in their bell of every reply someone else posts later, once each");
+    }
+    // Only boxes that rewrite say what a rewrite tells; Document comments have no rewrite.
+    expect(body("Notes")).toContain("rewriting it tells only those newly mentioned");
+    expect(body("Node menus")).toContain("rewriting it tells only those newly mentioned");
+    expect(body("Document comments")).not.toContain("rewriting it tells");
   });
 });
