@@ -32,7 +32,7 @@ import { canvasOrigin, canvasesOldestFirst } from '@web/spaces/canvas/place-on-c
 import { placeVideoOnCanvas } from '@web/spaces/canvas/place-video-on-canvas';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
+import { alreadyAnnounced } from '@web/spaces/document/document-comment-thread-store';
 import { useTimelineLimitsQuery } from '@web/spaces/timeline/use-timeline-limits';
 import { ANNOTATION_DRAFT_IDLE, transitionAnnotationDraft, type AnnotationDraftEvent, type FramePoint } from '@web/spaces/web-animation/annotation-draft';
 import { anchorOf } from '@web/spaces/web-animation/annotation-groups';
@@ -308,7 +308,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   const docReady = connection.hasEverSynced;
   // Annotations are written by collab on the role's behalf (inner#2291), so a
   // read-only connection still writes them; the role decides.
-  const annotationsWritable = canComment(myRole) && docReady;
+  const annotationsWritable = (!readOnly || canComment(myRole)) && docReady;
 
   // Panels and selection (design §13.2, §13.8).
   const [panels, dispatchPanels] = React.useReducer(transitionMotionPanels, MOTION_PANELS_CLOSED);
@@ -421,7 +421,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
         store.createThread({ initialComment: { body: asCommentBody(effect.text.trim()) }, metadata: { webAnimationAnchor: effect.anchor } }).then((thread) => {
           annotate({ type: 'written' });
           showWritten.current(thread.id);
-        }, (err: unknown) => annotate({ type: 'write_failed', reason: err instanceof SpaceFullError ? 'space_full' : 'failed' }));
+        }, (err: unknown) => annotate({ type: 'write_failed', reason: alreadyAnnounced(err) ? 'space_full' : 'failed' }));
       }
     }
   }, [pauseClock, store, t]);

@@ -62,7 +62,7 @@ import { useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-
 import { gridDuration, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
+import { alreadyAnnounced } from '@web/spaces/document/document-comment-thread-store';
 import { useThreads } from '@web/spaces/document/use-threads';
 import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } from '@web/stores/mark-draft';
 
@@ -172,7 +172,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   // A locked node takes no change, its annotations included (node-gate.ts); the dialog reads only (inner#2222 DD §7.1 drop).
   const locked = evaluateNodeGate({ locked: node.data.locked === true }) !== null;
   // Commenting follows the role, not the canvas's content lock (inner#2291).
-  const canWrite = canComment(myRole) && !locked && store !== null && content !== undefined;
+  const canWrite = (!readOnly || canComment(myRole)) && !locked && store !== null && content !== undefined;
   const threads = useThreads(store);
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
   // Opened for one annotation (inner#2342) the list does not hold by the time its threads are read: say why, and open on none.
@@ -281,7 +281,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
           drawing.getState().resetMark();
           setTool(null);
           setPickedId(thread.id);
-        }, (err: unknown) => write({ type: 'write_failed', reason: err instanceof SpaceFullError ? 'space_full' : 'failed' }));
+        }, (err: unknown) => write({ type: 'write_failed', reason: alreadyAnnounced(err) ? 'space_full' : 'failed' }));
       }
     }
   }, [store, drawing, t, notify]);

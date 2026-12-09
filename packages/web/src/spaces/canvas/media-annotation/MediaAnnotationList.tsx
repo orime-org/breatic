@@ -8,7 +8,7 @@
  */
 
 import type { ThreadData } from '@blocknote/core/comments';
-import type { YjsThreadStore } from '@blocknote/core/yjs';
+import type { ThreadStore } from '@blocknote/core/comments';
 import * as React from 'react';
 import type { AnnotationTarget, MediaAnnotationAnchor, ProjectRole } from '@breatic/shared';
 
@@ -102,7 +102,7 @@ interface MediaAnnotationListProps {
   onHideResolved: (hide: boolean) => void;
   selectedId: string | null;
   onSelect: (threadId: string) => void;
-  store: YjsThreadStore | null;
+  store: ThreadStore | null;
   myRole: ProjectRole;
   viewerId: string | undefined;
   /** Whether this person may write annotations here now. */

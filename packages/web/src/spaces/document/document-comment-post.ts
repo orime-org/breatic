@@ -28,17 +28,20 @@
  * caller says why (A21).
  */
 
-import { CommentsExtension, type ThreadData } from '@blocknote/core/comments';
+import { CommentsExtension, type CommentBody, type ThreadData } from '@blocknote/core/comments';
 import type { EditorState } from '@tiptap/pm/state';
+import { toBase64 } from 'lib0/buffer';
+import { absolutePositionToRelativePosition as prosemirrorRelativePosition, ySyncPluginKey as prosemirrorSyncKey } from 'y-prosemirror';
+import * as Y from 'yjs';
 
 import type { SpaceRefusal } from '@web/data/yjs/space-write';
 import { draftRangeIn, mediaDraftIn } from '@web/spaces/document/document-comment-draft-range';
 import {
-  COMMENT_MARK,
   asCommentBody,
   commentsOn,
 } from '@web/spaces/document/document-comment-extension';
 import { MEDIA_BLOCK_ID, canCommentOnMedia } from '@web/spaces/document/document-comment-media';
+import { CollabThreadStore, type ThreadSegment } from '@web/spaces/document/collab-thread-store';
 import { checkCommentAdd, SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
 
 /** The editor surface this needs. */
@@ -118,30 +121,69 @@ export async function commentOn(
 
   const comments = commentsOn(editor);
   if (comments === undefined) return null;
+  const store = comments.threadStore;
+  if (!(store instanceof CollabThreadStore)) return null;
+
+  // The words go with the request that opens the thread, as relative
+  // positions; collab marks them (inner#2291).
+  const segments = typeof aim === 'function' ? segmentsOf(view.state, aim(view.state) ?? []) : undefined;
+  if (segments !== undefined && segments.length === 0) return null;
 
   const threadMetadata = typeof aim === 'function' ? metadata.thread : { ...metadata.thread, [MEDIA_BLOCK_ID]: aim.mediaBlockId };
   const options = {
-    initialComment: { body, ...(metadata.comment === undefined ? {} : { metadata: metadata.comment }) },
+    initialComment: { body: body as CommentBody, ...(metadata.comment === undefined ? {} : { metadata: metadata.comment }) },
     ...(threadMetadata === undefined ? {} : { metadata: threadMetadata }),
   };
-  const room = checkCommentAdd(comments.threadStore, notify);
+  const room = checkCommentAdd(store, notify);
   if (!room.ok) return room;
-  // Asked just now in this same task, so the store's own check lets it in.
-  const thread = (await comments.threadStore.createThread(options)) as ThreadData;
-  if (typeof aim !== 'function') return thread;
+  return store.createThreadOn(options, segments);
+}
 
-  const landing = aim(view.state);
-  if (!somewhere(landing)) return thread;
-
-  const mark = view.state.schema.marks[COMMENT_MARK]!.create({
-    threadId: thread.id,
-    orphan: false,
-  });
-  const tr = view.state.tr;
-  for (const { from, to } of landing) tr.addMark(from, to, mark);
-  view.dispatch(tr);
-
-  return thread;
+/**
+ * The runs of words a set of ranges covers, as the relative positions collab
+ * marks: one run per stretch of consecutive text, since a mention or any other
+ * inline node splits a paragraph's text in the shared document.
+ * @param state - The editor state.
+ * @param ranges - The ranges, in document positions.
+ * @returns The runs; empty when the body is not bound to its shared document.
+ */
+function segmentsOf(state: EditorState, ranges: ReadonlyArray<{ from: number; to: number }>): ThreadSegment[] {
+  const binding = (prosemirrorSyncKey.getState(state) as { binding?: { type: Y.XmlFragment; mapping: unknown } } | undefined)?.binding;
+  if (binding === undefined) return [];
+  /**
+   * One position, encoded.
+   * @param pos - A document position.
+   * @returns Base64 of its relative position.
+   */
+  const encode = (pos: number): string =>
+    toBase64(Y.encodeRelativePosition(prosemirrorRelativePosition(pos, binding.type, binding.mapping as never)));
+  const segments: ThreadSegment[] = [];
+  for (const { from, to } of ranges) {
+    state.doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isTextblock) return true;
+      let runStart: number | null = null;
+      let offset = pos + 1;
+      /**
+       * Close the run that ends at `end`, keeping the part inside the range.
+       * @param end - Where the run ends.
+       */
+      const close = (end: number): void => {
+        if (runStart === null) return;
+        const start = Math.max(runStart, from);
+        const stop = Math.min(end, to);
+        if (start < stop) segments.push({ start: encode(start), end: encode(stop) });
+        runStart = null;
+      };
+      node.forEach((child) => {
+        if (child.isText) runStart ??= offset;
+        else close(offset);
+        offset += child.nodeSize;
+      });
+      close(offset);
+      return false;
+    });
+  }
+  return segments;
 }
 
 /**

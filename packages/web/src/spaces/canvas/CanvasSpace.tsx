@@ -99,7 +99,6 @@ import { ANNOTATION_PIN_Z, VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-la
 import { exportExpand } from '@web/spaces/canvas/mini-tool/expand-export';
 import {
   addEdge,
-  addNode,
   appendNodeSlotItem,
   expandGroup,
   removeEdge,
@@ -164,7 +163,8 @@ import {
   type UploadNodeSpec,
   TEXT_REFUSAL_MARK,
 } from '@web/spaces/canvas/canvas-upload';
-import { checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
+import { checkAdd, checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
+import { trySendAnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import {
   runMediaUpload,
   type UploadFailure,
@@ -358,7 +358,6 @@ import {
 import { snapshotNodeData } from '@web/data/yjs/node-data-snapshot';
 import {
   centerToTopLeft,
-  createAnnotationNode,
   isCreatableNodeType,
   type CreatableNodeType,
 } from '@web/spaces/canvas/node-factory';
@@ -716,6 +715,9 @@ function CanvasSpaceInner({
   const queryClient = useQueryClient();
   // A replacement settles after its request (inner#2329 design 7.2) and must
   // see the user's rights as they are then, not as they were at the click.
+  // Annotations follow the right to comment, not the right to edit: a
+  // Commenter reads the canvas but writes notes (inner#2291).
+  const mayComment = !readOnly || canComment(myRole);
   const readOnlyRef = React.useRef(readOnly);
   React.useEffect(() => {
     readOnlyRef.current = readOnly;
@@ -1868,14 +1870,18 @@ function CanvasSpaceInner({
   // before it lived in one browser.
   const notifyAnnotation = useAnnotationNotices();
   const createAnnotationAt = React.useCallback(
-    (at: { x: number; y: number }, content: string): boolean => {
-      const node = createAnnotationNode(at, viewerId ?? '', content);
-      const ok = addNode(projectId, spaceId, node).ok;
+    async (at: { x: number; y: number }, content: string): Promise<boolean> => {
+      // Collab writes the note, its id and its author (inner#2291); the page gives where and what.
+      const name = docName.canvasSpace(projectId, spaceId);
+      if (!checkAdd(name).ok) return false;
+      const sent = await trySendAnnotationWrite(name, { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } });
+      if (sent === null) return false;
+      const nodeId = (sent.result as { nodeId: string }).nodeId;
       // The people it mentions hear of it (inner#2342).
-      if (ok) notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId: node.id }, content);
-      return ok;
+      notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId }, content);
+      return true;
     },
-    [projectId, spaceId, viewerId, notifyAnnotation],
+    [projectId, spaceId, notifyAnnotation],
   );
 
   // `<ReactFlow>`'s own element, so the board can be found under it. Its
@@ -1947,7 +1953,7 @@ function CanvasSpaceInner({
             // walks past it with the flag still up. This is the write entry,
             // so the answer belongs here, the way every other one on this
             // canvas answers it.
-            if (readOnly) {
+            if (!mayComment) {
               endAnnotationPlacement();
               return;
             }
@@ -1979,9 +1985,6 @@ function CanvasSpaceInner({
   // is advertising, and the box a click already opened. It is the third of a
   // note's three boxes (`note-box-keys.ts`) and owes what the sticky's two
   // owe — left standing, Enter in it wrote a whole new note into the document.
-  // Annotations follow the right to comment, not the right to edit: a
-  // Commenter reads the canvas but writes notes (inner#2291).
-  const mayComment = canComment(myRole);
   React.useEffect(() => {
     if (mayComment) return;
     endAnnotationPlacement();

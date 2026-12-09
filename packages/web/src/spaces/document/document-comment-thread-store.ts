@@ -6,34 +6,34 @@
  *
  * Threads live in the same Y.Doc as the body, under the key
  * `documentCommentThreads` owns, so one collab connection carries both and a
- * thread cannot arrive without the text it points at. That is the whole
- * reason `YjsThreadStore` was chosen over `RESTYjsThreadStore`: no new
- * dependency, no backend change.
+ * thread cannot arrive without the text it points at. Collab writes them on
+ * the writer's behalf (`CollabThreadStore`, inner#2291), so a Commenter's
+ * read-only connection still comments.
  *
  * The library's extension is what computes `threadPositions`, the table the
  * panel reads to leave out a thread whose words are gone (§9), so it has to be registered even though none of its
  * React components are used — those need a components context that only
  * `BlockNoteView` provides (§4.3).
  *
- * WHAT THE LIBRARY WILL NOT DO. `YjsThreadStore.addThreadToDocument` is
- * `undefined` on purpose, its own comment saying the store does not support
- * it, so creating a thread writes the thread and nothing else. Putting the
- * mark on the text is ours, and that is what lets a block entry hand in a
- * range the library's `setMark` fallback could never reach (§6).
+ * WHAT THE LIBRARY WILL NOT DO. `addThreadToDocument` is `undefined`: the
+ * words a thread is about travel with the request that opens it
+ * (`CollabThreadStore.createThreadOn`), and collab marks them, which is what
+ * lets a block entry hand in a range the library's `setMark` fallback could
+ * never reach (§6).
  */
 
 import type { ExtensionFactoryInstance } from '@blocknote/core';
 import { CommentsExtension } from '@blocknote/core/comments';
-import { YjsThreadStore } from '@blocknote/core/yjs';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { documentCommentThreads } from '@breatic/shared';
 
 import type { UserSummary } from '@web/data/api/users';
 import { usersApi } from '@web/data/api/users';
-import { readDocSize } from '@web/data/yjs/doc-size';
+import { AnnotationWriteRefused } from '@web/data/yjs/annotation-rpc-client';
 import { docNameOf } from '@web/data/yjs/manager';
 import { checkAdd, writeSpaceDoc, type SpaceWriteKind, type SpaceWriteResult } from '@web/data/yjs/space-write';
+import { CollabThreadStore } from '@web/spaces/document/collab-thread-store';
 import {
   documentCommentAuth,
   type DocumentCommentAuthInput,
@@ -63,7 +63,7 @@ export class SpaceFullError extends Error {
 }
 
 /** What each thread store write produces in Yjs (inner#1790, design 5.2). */
-const WRITE_KINDS: ReadonlyArray<readonly [keyof YjsThreadStore, SpaceWriteKind]> = [
+const WRITE_KINDS: ReadonlyArray<readonly [keyof CollabThreadStore, SpaceWriteKind]> = [
   ['createThread', 'add'],
   ['addComment', 'add'],
   // The body is new text the user wrote, of any length.
@@ -71,51 +71,11 @@ const WRITE_KINDS: ReadonlyArray<readonly [keyof YjsThreadStore, SpaceWriteKind]
   ['addReaction', 'add'],
   ['resolveThread', 'edit'],
   ['unresolveThread', 'edit'],
-  // The library's write also sets the thread's `updatedAt`; a full Space takes the whole-entry removal below.
-  ['deleteComment', 'edit'],
+  // Collab removes it even from a full Space.
+  ['deleteComment', 'remove'],
   ['deleteThread', 'remove'],
   ['deleteReaction', 'remove'],
 ];
-
-/** What `deleteComment` is called with. */
-interface CommentDelete {
-  readonly threadId: string;
-  readonly commentId: string;
-}
-
-/** The root map a store's threads live under, read from its document. */
-export type ThreadRoot = (doc: Y.Doc) => Y.Map<unknown>;
-
-/** Where a comment to delete sits. */
-interface CommentEntry {
-  readonly comments: Y.Array<Y.Map<unknown>>;
-  readonly index: number;
-  /** No comment would be left, so the whole thread goes. */
-  readonly last: boolean;
-}
-
-/**
- * Find a comment to delete as whole map entries, for a full Space. It checks
- * what the library's own `deleteComment` checks except "already deleted": a
- * soft-deleted comment's map is removed like any other.
- * @param store - The store.
- * @param threads - The root map the threads live under.
- * @param target - The comment.
- * @param target.threadId - Its thread.
- * @param target.commentId - The comment.
- * @returns Where it sits.
- * @throws {Error} When the thread or comment is missing or the user may not delete it.
- */
-function commentEntry(store: YjsThreadStore, threads: Y.Map<unknown>, { threadId, commentId }: CommentDelete): CommentEntry {
-  const thread = threads.get(threadId);
-  if (!(thread instanceof Y.Map)) throw new Error('Thread not found');
-  const comments = thread.get('comments') as Y.Array<Y.Map<unknown>>;
-  const all = comments.toArray();
-  const index = all.findIndex((comment) => comment.get('id') === commentId);
-  if (index === -1) throw new Error('Comment not found');
-  if (!store.auth.canDeleteComment(store.getThread(threadId).comments[index]!)) throw new Error('Not authorized');
-  return { comments, index, last: all.every((comment, i) => i === index || comment.get('deletedAt')) };
-}
 
 /** The document each size-gated store writes. */
 const storeDocs = new WeakMap<object, Y.Doc>();
@@ -134,48 +94,40 @@ export function checkCommentAdd(store: object, notify: boolean): SpaceWriteResul
 }
 
 /**
- * Puts every write of a thread store behind the Space's size. The store's
- * writes run their Yjs transaction before their first await, so the write
- * happens inside the gate's callback; a refused one rejects with
- * {@link SpaceFullError}.
- * Document comments and Motion annotations share it, each under its own root key.
+ * Puts every write of a thread store behind the Space's size, so a full Space
+ * says so before anything is sent; a refused write rejects with
+ * {@link SpaceFullError}. Collab checks the size again when it writes.
+ * Document comments, media annotations and Motion annotations share it.
  * @param store - The store; its methods are replaced in place.
  * @param doc - The document the threads live in.
- * @param root - The root map the threads live under.
  * @returns The same store.
  */
-export function sizeGated(store: YjsThreadStore, doc: Y.Doc, root: ThreadRoot): YjsThreadStore {
+export function sizeGated(store: CollabThreadStore, doc: Y.Doc): CollabThreadStore {
   storeDocs.set(store, doc);
-  const methods = store as unknown as Record<string, (options: unknown) => Promise<unknown>>;
-  for (const [method, kind] of WRITE_KINDS) {
+  const methods = store as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  for (const [method, kind] of [...WRITE_KINDS, ['createThreadOn', 'add'] as const]) {
     const write = methods[method]!;
-    methods[method] = (options: unknown): Promise<unknown> => {
+    methods[method] = (...args: unknown[]): Promise<unknown> => {
       const name = docNameOf(doc);
-      if (name === null) return write(options);
-      const { phase } = readDocSize(name);
-      // A full Space deletes the comment's map, or the whole thread when it was the last, without `updatedAt`.
-      if (method === 'deleteComment' && phase === 'full') {
-        const target = options as CommentDelete;
-        let entry: CommentEntry;
-        try {
-          entry = commentEntry(store, root(doc), target);
-        } catch (err) {
-          return Promise.reject(err);
-        }
-        const result = writeSpaceDoc(name, { kind: 'remove' }, () => doc.transact(() => {
-          if (entry.last) root(doc).delete(target.threadId);
-          else entry.comments.delete(entry.index);
-        }));
-        return result.ok ? Promise.resolve(undefined) : Promise.reject(new SpaceFullError());
-      }
+      if (name === null) return write(...args);
       let written: Promise<unknown> = Promise.resolve(undefined);
       const result = writeSpaceDoc(name, { kind }, () => {
-        written = write(options);
+        written = write(...args);
       });
       return result.ok ? written : Promise.reject(new SpaceFullError());
     };
   }
   return store;
+}
+
+/**
+ * Whether a failed comment write has already told the user why: the Space's
+ * size, or collab's refusal (inner#2291). Anything else is the caller's to announce.
+ * @param err - What the write rejected with.
+ * @returns True when a toast has said it.
+ */
+export function alreadyAnnounced(err: unknown): boolean {
+  return err instanceof SpaceFullError || err instanceof AnnotationWriteRefused;
 }
 
 /** What a caller has to supply to wire comments to a document. */
@@ -250,11 +202,13 @@ export function documentCommentsExtension(
   // store keeps the one it was built with. That is the right reading anyway —
   // who is at the keyboard does not change while a Space is open, whereas
   // what they are allowed to do does.
-  const store = sizeGated(new YjsThreadStore(
+  const store = sizeGated(new CollabThreadStore(
     options.readWho().viewerId ?? '',
+    options.doc,
     documentCommentThreads(options.doc),
+    { surface: 'document' },
     documentCommentAuth(options.readWho),
-  ), options.doc, documentCommentThreads);
+  ), options.doc);
 
   return CommentsExtension({
     threadStore: store,

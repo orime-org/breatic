@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A media node's annotation threads (inner#2222 design §3.1): the BlockNote `YjsThreadStore`,
+ * A media node's annotation threads (inner#2222 design §3.1): the collab-written thread store,
  * authorization and size gate Document comments and Motion annotations use, over the thread map in
  * the node's own data. No editor is involved: the dialog reads and writes the store directly.
  */
 
-import { YjsThreadStore } from '@blocknote/core/yjs';
 import * as React from 'react';
 import * as Y from 'yjs';
 import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY } from '@breatic/shared';
 
 import { documentCommentAuth, type DocumentCommentAuthInput } from '@web/spaces/document/document-comment-auth';
+import { CollabThreadStore } from '@web/spaces/document/collab-thread-store';
 import { sizeGated } from '@web/spaces/document/document-comment-thread-store';
 
 /**
@@ -39,10 +39,10 @@ export function mediaAnnotationThreadsOf(doc: Y.Doc, nodeId: string): Y.Map<unkn
  * @returns The size-gated store, or null while the node has no thread map.
  * @throws {never} Never.
  */
-export function useMediaAnnotationStore(doc: Y.Doc, nodeId: string, readWho: () => DocumentCommentAuthInput): YjsThreadStore | null {
+export function useMediaAnnotationStore(doc: Y.Doc, nodeId: string, readWho: () => DocumentCommentAuthInput): CollabThreadStore | null {
   const threads = mediaAnnotationThreadsOf(doc, nodeId);
   return React.useMemo(
-    () => (threads === null ? null : sizeGated(new YjsThreadStore(readWho().viewerId ?? '', threads, documentCommentAuth(readWho)), doc, () => threads)),
-    [doc, threads, readWho],
+    () => (threads === null ? null : sizeGated(new CollabThreadStore(readWho().viewerId ?? '', doc, threads, { surface: 'canvas-media', nodeId }, documentCommentAuth(readWho)), doc)),
+    [doc, threads, nodeId, readWho],
   );
 }

@@ -3,13 +3,13 @@
 
 import * as React from 'react';
 import type { ThreadData } from '@blocknote/core/comments';
-import type { YjsThreadStore } from '@blocknote/core/yjs';
+import type { ThreadStore } from '@blocknote/core/comments';
 import type { ProjectRole } from '@breatic/shared';
 import { useUserProfiles } from '@web/data/use-user-profiles';
 import { toast } from '@web/lib/toast';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
+import { alreadyAnnounced } from '@web/spaces/document/document-comment-thread-store';
 import { mentionTextFromBody, type AnnotationTarget } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
@@ -19,7 +19,7 @@ export interface ThreadStoreCardProps {
   thread: ThreadData;
   /** What the card quotes where a Document card quotes its words: a time, a place. */
   quote: string;
-  store: YjsThreadStore;
+  store: ThreadStore;
   myRole: ProjectRole;
   viewerId: string | undefined;
   /** Whether this connection may write threads now. */
@@ -81,7 +81,7 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
       await write();
       return true;
     } catch (err) {
-      if (!(err instanceof SpaceFullError)) toast.error(failedMessage);
+      if (!alreadyAnnounced(err)) toast.error(failedMessage);
       return false;
     }
   }, [failedMessage]);

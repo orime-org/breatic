@@ -1,0 +1,195 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A thread store that reads threads from the Space document and has collab
+ * write them (inner#2291).
+ *
+ * The shape is BlockNote's own `RESTYjsThreadStore`: reads come from the Yjs
+ * map through `YjsThreadStoreBase`, and every write goes to the server, which
+ * checks the writer and writes the map. Here the server is collab, reached
+ * with an annotation request on the Space document's own connection, so a
+ * Commenter, whose connection is read-only, can comment. The written thread
+ * reaches the page as an ordinary document update.
+ */
+
+import type { CommentBody, CommentData, ThreadData, ThreadStoreAuth } from '@blocknote/core/comments';
+import { YjsThreadStoreBase } from '@blocknote/core/yjs';
+import type * as Y from 'yjs';
+import type { AnnotationThreadTarget } from '@breatic/shared';
+import { AnnotationRpcUnanswered, sendAnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
+import { docNameOf } from '@web/data/yjs/manager';
+
+/** One run of words a new document thread marks: its two ends, as `Y.encodeRelativePosition` in base64. */
+export interface ThreadSegment {
+  readonly start: string;
+  readonly end: string;
+}
+
+/** A comment that is not deleted, as BlockNote's stores answer a new one. */
+type LiveComment = Extract<CommentData, { deletedAt?: undefined }>;
+
+/** What opening a thread takes, as BlockNote's stores take it. */
+interface CreateThreadOptions {
+  initialComment: { body: CommentBody; metadata?: unknown };
+  metadata?: unknown;
+}
+
+/** The thread store every annotation surface writes through. */
+export class CollabThreadStore extends YjsThreadStoreBase {
+  /**
+   * Build a store over one thread map.
+   * @param userId - Who is writing; only labels what this page shows before collab's write arrives.
+   * @param doc - The Space document holding the map; its name says which Space and connection.
+   * @param threads - The thread map.
+   * @param target - Where the threads live, sent with every write.
+   * @param auth - Who may do what, asked by the comment UI.
+   */
+  constructor(
+    private readonly userId: string,
+    private readonly doc: Y.Doc,
+    threads: Y.Map<unknown>,
+    private readonly target: AnnotationThreadTarget,
+    auth: ThreadStoreAuth,
+  ) {
+    // BlockNote types its map with its own copy of Yjs's declarations.
+    super(threads as never, auth);
+  }
+
+  /**
+   * Send one write about this store's threads.
+   * @param type - The request type.
+   * @param payload - The payload, beside the target.
+   * @param target - The target to send; this store's own by default.
+   * @returns What collab answered with.
+   * @throws {AnnotationRpcUnanswered} When the document is not open or nothing answered.
+   * @throws {Error} When collab refused it, as `AnnotationWriteRefused`.
+   */
+  private async send(type: string, payload: Record<string, unknown>, target: Readonly<Record<string, unknown>> = this.target): Promise<unknown> {
+    const name = docNameOf(this.doc);
+    if (name === null) throw new AnnotationRpcUnanswered('The Space document is not open');
+    return sendAnnotationWrite(name, { type, payload: { target, ...payload } } as never);
+  }
+
+  /** Marking words is part of opening a document thread here (`createThreadOn`). */
+  public addThreadToDocument = undefined;
+
+  /**
+   * Open a thread.
+   * @param options - The first comment and the thread's metadata.
+   * @returns The thread.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public createThread = (options: CreateThreadOptions): Promise<ThreadData> => this.createThreadOn(options);
+
+  /**
+   * Open a thread, on a document marking the given runs of words.
+   * @param options - The first comment and the thread's metadata.
+   * @param segments - The runs to mark, on a document.
+   * @returns The thread: as the document holds it once collab's write has arrived, else as sent.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public createThreadOn = async (options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>): Promise<ThreadData> => {
+    const target = segments === undefined ? this.target : { ...this.target, segments: [...segments] };
+    const result = (await this.send('annotation:thread:create', {
+      body: options.initialComment.body,
+      ...(options.metadata === undefined ? {} : { threadMetadata: options.metadata }),
+      ...(options.initialComment.metadata === undefined ? {} : { commentMetadata: options.initialComment.metadata }),
+    }, target)) as { threadId: string };
+    if (this.threadsYMap.has(result.threadId)) return this.getThread(result.threadId);
+    const now = new Date();
+    const comment = this.sentComment(options.initialComment.body, options.initialComment.metadata);
+    return { type: 'thread', id: result.threadId, createdAt: now, updatedAt: now, comments: [comment], resolved: false, metadata: options.metadata };
+  };
+
+  /**
+   * Reply in a thread.
+   * @param options - The thread and the reply.
+   * @param options.comment - The reply.
+   * @param options.comment.body - What it says.
+   * @param options.threadId - The thread.
+   * @returns The reply as sent.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public addComment = async (options: { comment: { body: CommentBody }; threadId: string }): Promise<LiveComment> => {
+    await this.send('annotation:comment:add', { threadId: options.threadId, body: options.comment.body });
+    return this.sentComment(options.comment.body, undefined);
+  };
+
+  /**
+   * Rewrite a comment.
+   * @param options - The thread, the comment and its new body.
+   * @param options.comment - The new comment.
+   * @param options.comment.body - What it says now.
+   * @param options.threadId - The thread.
+   * @param options.commentId - The comment.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public updateComment = async (options: { comment: { body: CommentBody }; threadId: string; commentId: string }): Promise<void> => {
+    await this.send('annotation:comment:update', { threadId: options.threadId, commentId: options.commentId, body: options.comment.body });
+  };
+
+  /**
+   * Remove a comment.
+   * @param options - The thread and the comment.
+   * @param options.threadId - The thread.
+   * @param options.commentId - The comment.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public deleteComment = async (options: { threadId: string; commentId: string }): Promise<void> => {
+    await this.send('annotation:comment:delete', { threadId: options.threadId, commentId: options.commentId });
+  };
+
+  /**
+   * Remove a thread.
+   * @param options - The thread.
+   * @param options.threadId - The thread.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public deleteThread = async (options: { threadId: string }): Promise<void> => {
+    await this.send('annotation:thread:delete', { threadId: options.threadId });
+  };
+
+  /**
+   * Settle a thread.
+   * @param options - The thread.
+   * @param options.threadId - The thread.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public resolveThread = async (options: { threadId: string }): Promise<void> => {
+    await this.send('annotation:thread:resolve', { threadId: options.threadId });
+  };
+
+  /**
+   * Reopen a thread.
+   * @param options - The thread.
+   * @param options.threadId - The thread.
+   * @throws {Error} When collab refused it or did not answer.
+   */
+  public unresolveThread = async (options: { threadId: string }): Promise<void> => {
+    await this.send('annotation:thread:unresolve', { threadId: options.threadId });
+  };
+
+  /**
+   * Reactions are off in this product.
+   * @returns A rejection.
+   */
+  public addReaction = (): Promise<void> => Promise.reject(new Error('Reactions are not supported'));
+
+  /**
+   * Reactions are off in this product.
+   * @returns A rejection.
+   */
+  public deleteReaction = (): Promise<void> => Promise.reject(new Error('Reactions are not supported'));
+
+  /**
+   * A comment as this page sent it, before collab's write arrives.
+   * @param body - What it says.
+   * @param metadata - Its metadata.
+   * @returns The comment.
+   */
+  private sentComment(body: CommentBody, metadata: unknown): LiveComment {
+    const now = new Date();
+    return { type: 'comment', id: '', userId: this.userId, createdAt: now, updatedAt: now, reactions: [], metadata, body };
+  }
+}
