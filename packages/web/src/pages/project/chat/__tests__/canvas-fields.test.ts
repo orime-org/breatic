@@ -11,12 +11,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import type { CanvasNodeFields, ModelCatalog, NodeType, ParamDescriptor } from '@breatic/shared';
 
-import { addNode, getLyricsFragment, getPromptFragment, getTextBody, readEdges, readNodes } from '@web/data/yjs/canvas-space';
+import { addNode, addReply, getLyricsFragment, getPromptFragment, getTextBody, readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { ARRAY_FIELD_RULES, FIELD_RULES, fitPartsOf } from '@web/pages/project/chat/canvas-fields';
+import { fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 
 const PID = 'p1';
 const SID = 's1';
@@ -270,11 +271,20 @@ describe('a names-only entry', () => {
 });
 
 describe('a sticky with a mention (inner#2342)', () => {
-  it('reads each mention in its words and replies as @name', () => {
-    const { texts } = fitPartsOf(
-      entryOf('annotation', { content: 'ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now', replies: [{ id: 'r1', content: '[@Ann](mention:11111111-1111-4111-8111-111111111111) ok', createdBy: 'u2', createdAt: 3 }] }),
-      undefined,
-    );
-    expect(texts.map((part) => part.text)).toEqual(['ask @Ann now', '@Ann ok']);
+  it('hands each mention in its words and replies over as @name, whole or cut down', () => {
+    const MENTION = '[@Ann](mention:11111111-1111-4111-8111-111111111111)';
+    addNode(PID, SID, { id: 'a1', type: 'annotation', position: { x: 0, y: 0 }, data: { ...EVERY_FIELD, content: `ask ${MENTION} now`, replies: [] } });
+    addReply(PID, SID, 'a1', { id: 'r1', content: `${MENTION} ok`, createdBy: 'u2', createdAt: 3 });
+    const doc = getDoc(docName.canvasSpace(PID, SID));
+    const nodes = readNodes(doc);
+    const snapshot = snapshotOfPick({ nodes, edges: readEdges(doc) }, ['a1'], pickReaders(new QueryClient(), CATALOG, doc));
+    const entry = snapshot!.nodes[0]!;
+    const whole = fitCanvas({ nodes: [fitNodeOf(entry, undefined, false)], edges: [] }, 100_000).text;
+    expect(whole).toContain('ask @Ann now');
+    expect(whole).toContain('@Ann ok');
+    expect(whole).not.toContain('mention:');
+    const { texts } = fitPartsOf(entry, undefined);
+    expect(texts.map((part) => part.text)).toEqual(expect.arrayContaining(['ask @Ann now', '@Ann ok']));
+    expect(texts.some((part) => part.text.includes('mention:'))).toBe(false);
   });
 });

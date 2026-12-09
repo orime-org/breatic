@@ -129,7 +129,8 @@ const COMPONENTS: Components = {
   // Spread onto the anchor it reaches the DOM as `node="[object Object]"`,
   // which a real board showed and no unit assertion had been looking for.
   a: ({ children, node: _node, ...props }) => {
-    // A mention (inner#2342) reaches here as a link to `mention:<userId>`; it is drawn as the chip, never followed.
+    // A mention (inner#2342) reaches here as a link to `mention:<userId>#<encoded written name>`; it is drawn as the
+    // chip, never followed.
     if (props.href?.startsWith(MENTION_SCHEME)) {
       const [userId = '', written = ''] = props.href.slice(MENTION_SCHEME.length).split('#');
       return <MentionChip userId={userId} name={writtenName(written)} />;
