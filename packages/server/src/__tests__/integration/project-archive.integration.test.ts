@@ -225,7 +225,7 @@ describe("archive", () => {
 
   it("fails every pending request against the project as invalidated and takes their bells down", async () => {
     const s = await seedScene();
-    await roleUpgradeService.request({ requesterUserId: s.memberId, projectId: s.projectId, projectName: "Demo" });
+    await roleUpgradeService.request({ fromRole: "viewer", requesterUserId: s.memberId, projectId: s.projectId, projectName: "Demo" });
     await projectTransferService.requestProjectTransfer(s.projectId, s.adminId, s.memberId);
     await joinService.request({ projectId: s.projectId, requesterUserId: s.guestId });
     await projectInviteService.createInvite(s.projectId, s.adminId, s.outsiderEmail, "editor");
@@ -250,7 +250,7 @@ describe("archive", () => {
     // Nobody reaped it yet, so it is still `pending` when the archive sweeps
     // it. The deadline came first, so that is why it ended.
     const s = await seedScene();
-    await roleUpgradeService.request({ requesterUserId: s.memberId, projectId: s.projectId, projectName: "Demo" });
+    await roleUpgradeService.request({ fromRole: "viewer", requesterUserId: s.memberId, projectId: s.projectId, projectName: "Demo" });
     await projectTransferService.requestProjectTransfer(s.projectId, s.adminId, s.memberId);
     await joinService.request({ projectId: s.projectId, requesterUserId: s.guestId });
     await projectInviteService.createInvite(s.projectId, s.adminId, s.outsiderEmail, "editor");
@@ -274,7 +274,7 @@ describe("archive", () => {
 
   it("keeps the deadline of a request it ends early", async () => {
     const s = await seedScene();
-    await roleUpgradeService.request({ requesterUserId: s.memberId, projectId: s.projectId, projectName: "Demo" });
+    await roleUpgradeService.request({ fromRole: "viewer", requesterUserId: s.memberId, projectId: s.projectId, projectName: "Demo" });
     const id = await pendingId("role_upgrade_requests", s.projectId);
     const [before] = await sql<{ expires_at: Date }[]>`SELECT expires_at FROM role_upgrade_requests WHERE id = ${id}`;
 

@@ -38,7 +38,7 @@ import {
   roleUpgradeRequestService,
   projectService,
 } from "@server/modules";
-import { t } from "@breatic/shared";
+import { canRequestEditorAccess, t } from "@breatic/shared";
 
 // ── Per-project endpoints (the requester's side) ───────────────────
 
@@ -65,7 +65,7 @@ projectRoleUpgradeRequests.post(
   async (c) => {
     const user = c.get("user");
     const role = c.get("role");
-    if (role !== "viewer") {
+    if (!canRequestEditorAccess(role)) {
       throw new ForbiddenError(t("server.project.only_viewer_can_request_upgrade"));
     }
     const projectId = getProjectId(c);
@@ -77,6 +77,7 @@ projectRoleUpgradeRequests.post(
     // request's token); the route only forwards the Origin for the link.
     const filed = await roleUpgradeRequestService.request({
       requesterUserId: user.id,
+      fromRole: role === "commenter" ? "commenter" : "viewer",
       projectId,
       projectName: project.name,
       message: body.message ?? null,

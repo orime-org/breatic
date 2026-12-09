@@ -33,7 +33,7 @@ import {
 import type { Route } from "@breatic/provider";
 import {
   ConsentSnapshotSchema,
-  ROLE_RANK,
+  canEditContent,
   encodeTaskFailure,
   extractPromptText,
   t,
@@ -124,7 +124,7 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   const { userId, projectId, model, params, asked, outputCount } = run;
   const role = await projectAuthService.loadProjectRole(userId, projectId);
   if (role === null) return { reason: "no_access", error: new NotFoundError(t("server.error.not_found")) };
-  if (ROLE_RANK[role] < ROLE_RANK.editor) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
+  if (!canEditContent(role)) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
   // #1675: a model whose modes all need a source input, submitted without one, would only fail at the vendor.
   if (violatesSourceRequirementForModel(model, params)) {
     return { reason: "missing_source", error: new ValidationError(t("server.canvas.model_requires_source")), log: { reason: "missing_source" } };

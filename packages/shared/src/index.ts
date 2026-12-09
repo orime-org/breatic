@@ -151,6 +151,8 @@ export {
   hasRoleAtLeast,
   canEditContent,
   canComment,
+  isCollaboratorRole,
+  canRequestEditorAccess,
   STUDIO_ROLE_RANK,
   MEMBERSHIP_TIERS,
   CONFIGURED_MEMBERSHIP_TIERS,

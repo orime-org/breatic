@@ -65,6 +65,8 @@ import type { NotificationEntity, RequestFailedReason } from "@breatic/shared";
 
 interface RoleUpgradeRequestInput {
   requesterUserId: string;
+  /** The role the requester holds now. */
+  fromRole: "viewer" | "commenter";
   projectId: string;
   projectName: string;
   message?: string | null;
@@ -120,6 +122,7 @@ export async function request(
         projectId: input.projectId,
         requesterUserId: input.requesterUserId,
         requestedRole: "editor",
+        fromRole: input.fromRole,
         message: input.message ?? undefined,
         expiresAt,
         tx,
@@ -204,8 +207,8 @@ interface DecisionInput {
  * Owner approves a request: the requester becomes an editor.
  *
  * The premise check and the role write are one statement, so nothing can slip
- * between them — if the requester stopped being a viewer while the request
- * waited, nothing is written and the request is retired instead.
+ * between them — if the requester stopped holding the role they asked from
+ * while the request waited, nothing is written and the request is retired instead.
  * @param input - Request id and the deciding owner.
  * @throws {NotFoundError} when there is no such request.
  * @throws {ConflictError} when it was already handled, has timed out, or its
@@ -220,7 +223,7 @@ export async function approve(input: DecisionInput): Promise<void> {
   // concurrent decisions.
   const decider = await resolveActorProfile(input.ownerUserId);
   const outcome = await db.transaction<
-    Refused | { projectId: string; requesterUserId: string }
+    Refused | { projectId: string; requesterUserId: string; fromRole: "viewer" | "commenter" }
   >(async (tx) => {
     const opened = await openForDecision(tx, input);
     if (isRefused(opened)) return opened;
@@ -228,7 +231,7 @@ export async function approve(input: DecisionInput): Promise<void> {
     const won = await projectMembersRepo.updateRoleUnderOwner(
       req.projectId,
       req.requesterUserId,
-      "viewer",
+      req.fromRole,
       "editor",
       input.ownerUserId,
       tx,
@@ -248,7 +251,7 @@ export async function approve(input: DecisionInput): Promise<void> {
         // it is left exactly as it was.
         return { refusal: "forbidden" };
       }
-      // The requester is no longer the viewer this request was filed about —
+      // The requester no longer holds the role this request was filed from —
       // promoted by another route, or removed from the project. The request
       // has stopped being answerable, so it is settled rather than left to
       // occupy its slot for another week.
@@ -276,7 +279,7 @@ export async function approve(input: DecisionInput): Promise<void> {
       tx,
     });
     await accountActivityRepo.recordActivity({ userId: input.ownerUserId, projectId: req.projectId, kind: "project_action" }, tx);
-    return { projectId: req.projectId, requesterUserId: req.requesterUserId };
+    return { projectId: req.projectId, requesterUserId: req.requesterUserId, fromRole: req.fromRole };
   });
   // The refusal is raised only now: its own writes had to commit first.
   if (isRefused(outcome)) throw refusalError(outcome.refusal);
@@ -288,7 +291,7 @@ export async function approve(input: DecisionInput): Promise<void> {
     type: "member:role-changed",
     payload: {
       role: "editor",
-      previousRole: "viewer",
+      previousRole: outcome.fromRole,
       targetUserId: outcome.requesterUserId,
     },
   });
@@ -318,7 +321,7 @@ export async function reject(input: DecisionInput): Promise<void> {
       req.requesterUserId,
       tx,
     );
-    if (role !== "viewer") {
+    if (role !== req.fromRole) {
       await fail(req, "invalidated", tx);
       return { refusal: "conflict" };
     }
@@ -460,6 +463,8 @@ interface OpenRequest {
   id: string;
   projectId: string;
   requesterUserId: string;
+  /** The role the requester held when asking. */
+  fromRole: "viewer" | "commenter";
   notificationId: string | null;
 }
 
@@ -497,6 +502,7 @@ async function openForDecision(
     id: row.id,
     projectId: row.projectId,
     requesterUserId: row.requesterUserId,
+    fromRole: row.fromRole,
     notificationId: row.notificationId,
   };
   if (row.status !== "pending") return { refusal: "conflict" };

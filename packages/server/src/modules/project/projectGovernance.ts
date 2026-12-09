@@ -19,7 +19,7 @@
  * has to ask to join before they can open it.
  */
 
-import type { ProjectRole, StudioRole } from "@breatic/shared";
+import { isCollaboratorRole, type ProjectRole, type StudioRole } from "@breatic/shared";
 
 /** What a caller may do to one project from its card. */
 export interface ProjectPermissions {
@@ -76,6 +76,6 @@ export function projectPermissions(facts: ProjectPermissionFacts): ProjectPermis
     canDuplicate: manages,
     canArchive: !facts.archived && mayArchive(facts),
     canRestore: facts.archived && mayArchive(facts),
-    canLeave: !facts.archived && (facts.projectRole === "editor" || facts.projectRole === "viewer"),
+    canLeave: !facts.archived && isCollaboratorRole(facts.projectRole),
   };
 }

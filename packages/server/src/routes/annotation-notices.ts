@@ -27,7 +27,7 @@ const bodySchema = annotationNoticeRequestSchema.superRefine((value, ctx) => {
   }
 });
 
-route.post("/", requireRole("editor"), rateLimitFor("annotation-notice", "user"), validate("json", bodySchema), async (c) => {
+route.post("/", requireRole("commenter"), rateLimitFor("annotation-notice", "user"), validate("json", bodySchema), async (c) => {
   const told = await annotationNoticeService.createAnnotationNotices({
     projectId: getProjectId(c),
     writerId: c.get("user").id,

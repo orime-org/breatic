@@ -56,7 +56,7 @@ members.get("/transfer-candidates", requireRole("owner"), async (c) => {
 });
 
 const patchBodySchema = z.object({
-  role: z.enum(["viewer", "editor"]),
+  role: z.enum(["viewer", "commenter", "editor"]),
 });
 
 /**

@@ -176,7 +176,7 @@ export {
 export type { Voice, VoicePage } from "@shared/types/voice.js";
 export { sanitizeVoicePage } from "@shared/types/voice.js";
 
-export { ROLE_RANK, hasRoleAtLeast, canEditContent, canComment } from "@shared/types/role.js";
+export { ROLE_RANK, hasRoleAtLeast, canEditContent, canComment, isCollaboratorRole, canRequestEditorAccess } from "@shared/types/role.js";
 export type { ProjectRole, ProjectMember } from "@shared/types/role.js";
 
 export type {

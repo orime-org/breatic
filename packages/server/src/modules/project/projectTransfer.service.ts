@@ -56,7 +56,7 @@ import {
 } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { notificationRepo, projectTransfersRepo as transfersRepo, studioMembersRepo, transferExpiryService } from "@breatic/domain";
-import { t } from "@breatic/shared";
+import { isCollaboratorRole, t } from "@breatic/shared";
 import {
   getDecisionWindowMs,
 } from "@server/config/limits.js";
@@ -68,6 +68,7 @@ import {
 import type { Refused } from "@server/utils/deferred-decision.js";
 import { onProjectOwnerChanged } from "@server/modules/project/projectOwnerChange.service.js";
 import type { RequestFailedReason } from "@breatic/shared";
+
 
 /**
  * The current owner offers the project to another collaborator.
@@ -115,14 +116,14 @@ export async function requestProjectTransfer(
     throw new ValidationError(t("server.error.validation"));
   }
   // Recipient eligibility is TWO layers (ADR D3 — both required):
-  // 1) project layer — must ALREADY collaborate on this project (editor or
-  //    viewer). A recipient with the owner role would be the initiator (rejected
-  //    by the self-transfer guard above), so only editor / viewer / null occur.
+  // 1) project layer — must ALREADY collaborate on this project (editor,
+  //    commenter or viewer). A recipient with the owner role would be the
+  //    initiator (rejected by the self-transfer guard above).
   const recipientProjectRole = await projectMembersRepo.getRole(
     projectId,
     toUserId,
   );
-  if (recipientProjectRole !== "editor" && recipientProjectRole !== "viewer") {
+  if (!isCollaboratorRole(recipientProjectRole)) {
     throw new ValidationError(t("server.error.validation"));
   }
   // 2) studio layer — must be a non-guest (admin / maintainer) member of the
@@ -287,7 +288,7 @@ export async function confirmProjectTransfer(
       receiverUserId,
       tx,
     );
-    if (recipientProjectRole !== "editor" && recipientProjectRole !== "viewer") {
+    if (!isCollaboratorRole(recipientProjectRole)) {
       await fail(offer, "invalidated", tx);
       return { refusal: "conflict" };
     }

@@ -130,7 +130,7 @@ async function seedCommenter(tag: string): Promise<Seeded> {
 }
 
 async function fileAsCommenter(seeded: Seeded): Promise<string> {
-  const filed = await roleUpgradeService.request({
+  const filed = await roleUpgradeService.request({ fromRole: "commenter",
     requesterUserId: seeded.commenterId,
     projectId: seeded.projectId,
     projectName: "Demo",

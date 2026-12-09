@@ -24,7 +24,7 @@ import { notificationRepo } from "@breatic/domain";
 import { NotFoundError } from "@breatic/core";
 import { t, membershipSubscriptionSettledSchema } from "@breatic/shared";
 import type { DbTx } from "@breatic/core";
-import type { BillingPeriod, DecisionGrantRole, NotificationEntity, MembershipSubscriptionSettledNotice } from "@breatic/shared";
+import type { BillingPeriod, DecisionGrantRole, InvitableProjectRole, NotificationEntity, MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 export type { NotificationEntity };
 
@@ -568,7 +568,7 @@ export interface ProjectInviteRequestPayload {
   projectName: string;
   /** Inviting owner's personal-studio name + slug (`@handle`) — shown actor-first + linked. */
   inviterName: string;
-  role: "editor" | "viewer";
+  role: InvitableProjectRole;
   /**
    * The token that names this request in `/decision?token=`. Renamed from
    * `token` when the four other flows gained one: it is the request's name in

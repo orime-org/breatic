@@ -66,6 +66,25 @@ export function canComment(role: string | null | undefined): boolean {
 }
 
 /**
+ * Whether `role` is a member below the owner: who may leave a Project and who
+ * may receive it.
+ * @param role - The member's role as stored; any string.
+ * @returns True for viewer, commenter and editor.
+ */
+export function isCollaboratorRole(role: string | null | undefined): boolean {
+  return hasRoleAtLeast(role, "viewer") && role !== "owner";
+}
+
+/**
+ * Whether `role` may ask the owner for editor access (Viewer and Commenter).
+ * @param role - The member's role as stored; any string.
+ * @returns True for viewer and commenter.
+ */
+export function canRequestEditorAccess(role: string | null | undefined): boolean {
+  return hasRoleAtLeast(role, "viewer") && !canEditContent(role);
+}
+
+/**
  * One row of the `project_members` table — who has what role on a
  * given project.
  *

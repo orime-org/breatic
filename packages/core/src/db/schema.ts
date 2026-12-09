@@ -2730,8 +2730,13 @@ export const roleUpgradeRequests = pgTable(
     requesterUserId: uuid("requester_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    /** Role being asked for — 'editor' (a viewer asking to edit). */
+    /** Role being asked for — 'editor'. */
     requestedRole: varchar("requested_role", { length: 16 }).notNull(),
+    /**
+     * The role the requester held when asking: 'viewer' | 'commenter' (CHECK
+     * in 0162). Approval writes the new role only while they still hold it.
+     */
+    fromRole: varchar("from_role", { length: 16 }).$type<"viewer" | "commenter">().notNull(),
     /** Optional note the requester wrote for the decider. */
     message: text("message"),
     /**

@@ -198,6 +198,7 @@ function lockedRow(
     projectId: PID,
     requesterUserId: VIEWER,
     requestedRole: "editor",
+    fromRole: "viewer",
     status: (overrides.status ?? "pending") as "pending",
     notificationId:
       overrides.notificationId === undefined ? NID : overrides.notificationId,
@@ -240,7 +241,7 @@ describe("request", () => {
     ).mockResolvedValueOnce(fakeNotification());
 
     const before = Date.now();
-    const out = await roleUpgradeRequestService.request({
+    const out = await roleUpgradeRequestService.request({ fromRole: "viewer",
       requesterUserId: VIEWER,
       projectId: PID,
       projectName: "Demo",
@@ -290,7 +291,7 @@ describe("request", () => {
       notificationService.createRoleUpgradeRequest,
     ).mockResolvedValueOnce(fakeNotification());
 
-    await roleUpgradeRequestService.request({
+    await roleUpgradeRequestService.request({ fromRole: "viewer",
       requesterUserId: VIEWER,
       projectId: PID,
       projectName: "Demo",
@@ -322,7 +323,7 @@ describe("request", () => {
       notificationService.createRoleUpgradeRequest,
     ).mockResolvedValueOnce(fakeNotification());
 
-    await roleUpgradeRequestService.request({
+    await roleUpgradeRequestService.request({ fromRole: "viewer",
       requesterUserId: VIEWER,
       projectId: PID,
       projectName: "Demo",
@@ -343,7 +344,7 @@ describe("request", () => {
       notificationService.createRoleUpgradeRequest,
     ).mockResolvedValueOnce(fakeNotification());
 
-    await roleUpgradeRequestService.request({
+    await roleUpgradeRequestService.request({ fromRole: "viewer",
       requesterUserId: VIEWER,
       projectId: PID,
       projectName: "Demo",
@@ -371,7 +372,7 @@ describe("request", () => {
     );
 
     await expect(
-      roleUpgradeRequestService.request({
+      roleUpgradeRequestService.request({ fromRole: "viewer",
         requesterUserId: VIEWER,
         projectId: PID,
         projectName: "Demo",
@@ -384,7 +385,7 @@ describe("request", () => {
     vi.mocked(requestsRepo.createPending).mockRejectedValueOnce(boom);
 
     await expect(
-      roleUpgradeRequestService.request({
+      roleUpgradeRequestService.request({ fromRole: "viewer",
         requesterUserId: VIEWER,
         projectId: PID,
         projectName: "Demo",

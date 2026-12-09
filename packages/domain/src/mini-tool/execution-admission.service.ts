@@ -5,6 +5,7 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, withActorAdmission, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
 import {
+  canEditContent,
   TaskStatus, ceilToCreditCent, decodePrerollFrames, extractPromptText, t,
   type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
 } from "@breatic/shared";
@@ -614,7 +615,7 @@ export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userI
   const request = miniToolPlannedRequestSchema.parse(structuredClone(body));
   const role = await projectAuthService.loadProjectRole(userId, request.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
-  if (role === "viewer") throw new ForbiddenError(t("server.error.forbidden"));
+  if (!canEditContent(role)) throw new ForbiddenError(t("server.error.forbidden"));
   const { plan, keyId } = await prepare(request);
   return { credits: plan.credits, ownKey: keyId !== null };
 }
@@ -639,7 +640,7 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   const request = miniToolPlannedRequestSchema.parse(structuredClone(body));
   const role = await projectAuthService.loadProjectRole(userId, request.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
-  if (role === "viewer") throw new ForbiddenError(t("server.error.forbidden"));
+  if (!canEditContent(role)) throw new ForbiddenError(t("server.error.forbidden"));
   const fingerprint = await hashMiniToolValue(request);
   const previous = await taskRepo.getMiniToolExecutionTask(request.run_id);
   if (previous !== null) return replay(previous, request, userId, fingerprint);

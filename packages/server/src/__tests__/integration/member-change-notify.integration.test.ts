@@ -261,7 +261,7 @@ describe("the service write paths", () => {
   });
 
   it("announces a viewer whose upgrade request was approved", async () => {
-    const { requestId } = await roleUpgradeService.request({
+    const { requestId } = await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: ASKER,
       projectId: P_HANDOVER,
       projectName: "Handover",
