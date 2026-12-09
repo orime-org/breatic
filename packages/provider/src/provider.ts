@@ -136,11 +136,17 @@ export function createProvider(options: ProviderOptions): Provider {
     const binding = exclusive === undefined ? undefined : bindingOn(config, model, exclusive);
     const pricing = binding === undefined ? undefined : prices?.ruleOf(model);
     if (binding === undefined || pricing === undefined) return undefined;
+    const by = binding.model_id_by;
+    const rules = by === undefined ? {} : Object.fromEntries(Object.entries(by.values).flatMap(([value, id]) => {
+      const rule = prices?.ruleOf(id);
+      return rule === undefined ? [] : [[value, rule]];
+    }));
     return {
       upstream: binding.upstream,
       prompt_field: "prompt",
       fields: {},
       pricing,
+      ...(by === undefined || Object.keys(rules).length === 0 ? {} : { pricing_by: { param: by.param, rules } }),
       steps: (binding.extra_steps ?? []).map((step) => {
         const rule = prices?.ruleOf(step.endpoint);
         return { kind: step.kind, ...(step.for_param === undefined ? {} : { for_param: step.for_param }), ...(rule === undefined ? {} : { pricing: rule }) };
