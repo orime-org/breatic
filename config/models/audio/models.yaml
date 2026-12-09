@@ -20,6 +20,17 @@
 #                          sentence here the catalog or the panel can prove wrong
 #                          is a promise nothing keeps. Guarded by domain's
 #                          guides-name-what-the-model-takes test.
+#   model.usage          — the model's notes for the agent, read through the
+#                          get_model_usage tool, in English and only what the
+#                          maker's documentation states: strengths, limits,
+#                          inputs (one line per canvas or pool param saying what
+#                          that material is to the model; {} when it has none),
+#                          prompt (what the prompt can point at, its languages
+#                          and length) and sources (https addresses of the docs).
+#                          No prompt syntax: mention spellings, shot lines and
+#                          camera commands live in mentions, into_prompt and
+#                          camera_commands. The loader refuses a model without
+#                          complete notes.
 #   model.source_groups  — per mode, params of which at least one has to carry
 #                          material, for inputs the upstream schema leaves
 #                          optional one by one but refuses all empty.
