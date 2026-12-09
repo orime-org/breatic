@@ -105,6 +105,10 @@ describe('MentionTextBox', () => {
     await waitFor(() => expect(listed()).toHaveLength(3));
     const handles = [...document.querySelectorAll('[data-mention-handle]')].map((h) => h.textContent);
     expect(handles).toEqual(['@liyiming', '@lixh', '@chenmo']);
+    // A long name keeps the room: the handle gives way first and both end in an ellipsis.
+    const handle = document.querySelector('[data-mention-handle]')!;
+    expect(handle.className).toContain('truncate');
+    expect(handle.className).not.toContain('shrink-0');
   });
 
   it('draws each member\'s avatar as their studio avatar (inner#2342 visual 2)', async () => {
