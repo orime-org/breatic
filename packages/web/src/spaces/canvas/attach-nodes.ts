@@ -273,11 +273,10 @@ export function snapshotOfPick(
     if (node.type === 'annotation') {
       if (typeof data.content === 'string') data.content = mentionPlainText(data.content);
       if (Array.isArray(data.replies)) {
-        data.replies = data.replies.map((reply: unknown) => (
-          reply !== null && typeof reply === 'object' && typeof (reply as { content?: unknown }).content === 'string'
-            ? { ...(reply as Record<string, unknown>), content: mentionPlainText((reply as { content: string }).content) }
-            : reply
-        ));
+        data.replies = data.replies.map((reply: unknown) => {
+          const said = (reply as { content?: unknown } | null)?.content;
+          return typeof said === 'string' ? { ...(reply as object), content: mentionPlainText(said) } : reply;
+        });
       }
     }
     // A media node's threads go over as its annotations, read and marked
