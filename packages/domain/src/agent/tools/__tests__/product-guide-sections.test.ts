@@ -76,6 +76,7 @@ const SPACE_SECTIONS: Record<string, readonly string[]> = {
     "Document columns",
     "Document proposal cards",
     "Document snapshots",
+    "Document opening files",
   ],
   timeline: ["Timeline spaces"],
   web_animation: ["Motion spaces"],
