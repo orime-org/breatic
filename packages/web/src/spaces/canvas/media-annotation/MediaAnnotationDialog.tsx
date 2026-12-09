@@ -175,15 +175,15 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const threads = useThreads(store);
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
   // Opened for one annotation (inner#2342) the list does not hold by the time its threads are read: say why, and open on none.
-  const checkedInitial = React.useRef(initialThreadId === null);
+  const checkedInitial = React.useRef(false);
   React.useEffect(() => {
     if (checkedInitial.current || store === null || initialThreadId === null) return;
     checkedInitial.current = true;
     if (!listed.some((item) => item.id === initialThreadId)) {
-      toast.warning(t(missingThreadNotice(threads, initialThreadId)));
+      toast.warning(t(missingThreadNotice(threads, initialThreadId, readOnly)));
       setPickedId(null);
     }
-  }, [store, listed, threads, initialThreadId, t]);
+  }, [store, listed, threads, initialThreadId, readOnly, t]);
   const labels = React.useMemo(() => new Map(listed.map((item, index) => [item.id, String(index + 1)])), [listed]);
   const [hideResolved, setHideResolved] = React.useState(false);
   // What the filter shows, on the list, the picture and the strip alike; numbers stay those of the whole list.

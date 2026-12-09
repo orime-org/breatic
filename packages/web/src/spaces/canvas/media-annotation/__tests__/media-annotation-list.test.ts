@@ -211,12 +211,17 @@ describe('pictureToolBlockedKey', () => {
 describe('missingThreadNotice (inner#2342)', () => {
   it('names a thread on media the node no longer shows as on an earlier version, not deleted', () => {
     const threads = [thread('t1', {}), thread('t2', { media: V2 })];
-    expect(missingThreadNotice(threads, 't2')).toBe('annotation.mention.earlierMedia');
+    expect(missingThreadNotice(threads, 't2', false)).toBe('annotation.mention.earlierMedia');
+  });
+
+  it('gives someone who cannot restore it the fact without the step they cannot take', () => {
+    const threads = [thread('t1', {}), thread('t2', { media: V2 })];
+    expect(missingThreadNotice(threads, 't2', true)).toBe('annotation.mention.earlierMediaReadOnly');
   });
 
   it('names a deleted or unknown thread as deleted', () => {
     const threads = [thread('t1', {}), thread('t2', { media: V2 }, { deletedAt: new Date(5) })];
-    expect(missingThreadNotice(threads, 't2')).toBe('annotation.mention.threadGone');
-    expect(missingThreadNotice(threads, 'nope')).toBe('annotation.mention.threadGone');
+    expect(missingThreadNotice(threads, 't2', false)).toBe('annotation.mention.threadGone');
+    expect(missingThreadNotice(threads, 'nope', true)).toBe('annotation.mention.threadGone');
   });
 });

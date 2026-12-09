@@ -144,18 +144,25 @@ describe('MediaAnnotationDialog opened on a thread it does not list', () => {
    * Opens the dialog on one thread of a node.
    * @param content - What the node shows.
    * @param threadId - The thread asked for.
+   * @param readOnly - Whether the user only reads.
    * @returns Nothing.
    */
-  function openOn(content: string, threadId: string): void {
+  function openOn(content: string, threadId: string, readOnly = false): void {
     stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
     const shown = { ...node, data: { ...node.data, content } } as unknown as CanvasNodeView;
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={shown} myRole='editor' viewerId='u1' readOnly={false} initialThreadId={threadId} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={shown} myRole={readOnly ? 'viewer' : 'editor'} viewerId='u1' readOnly={readOnly} initialThreadId={threadId} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
   }
 
   it('says a thread on media the node no longer shows is on an earlier version', () => {
     openOn('https://assets.example.test/clip-v2.mp4', 't1');
     expect(toastWarning).toHaveBeenCalledTimes(1);
-    expect(String(toastWarning.mock.calls[0]?.[0])).toMatch(/earlier/i);
+    expect(toastWarning).toHaveBeenCalledWith('This annotation is on an earlier version. Restore it from History to see it');
+  });
+
+  it('tells a viewer, who cannot restore, only where the thread is', () => {
+    openOn('https://assets.example.test/clip-v2.mp4', 't1', true);
+    expect(toastWarning).toHaveBeenCalledTimes(1);
+    expect(toastWarning).toHaveBeenCalledWith('This annotation is on an earlier version');
   });
 
   it('says a thread that is not there was deleted', () => {

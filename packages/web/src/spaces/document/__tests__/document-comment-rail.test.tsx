@@ -426,7 +426,21 @@ describe('the comment panel', () => {
     expect(selectedThreadsIn(handle.editor.prosemirrorState)).toEqual([threadId]);
   });
 
-  it('says a thread is gone when a notice points at one whose words were all deleted', async () => {
+  it('says a thread is gone when a notice points at a deleted one', async () => {
+    show();
+    await comment(0, 5, 'about alpha');
+    const comments = handle.editor.getExtension(CommentsExtension)!;
+    const threadId = [...comments.threadStore.getThreads().keys()][0]!;
+    await act(async () => {
+      await comments.threadStore.deleteThread({ threadId });
+    });
+    unmountBody();
+    vi.mocked(toast.warning).mockClear();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('This annotation was deleted'));
+  });
+
+  it('says the words are gone when a notice points at a thread whose words were all deleted (A13 keeps the thread)', async () => {
     show();
     await comment(0, 5, 'about alpha');
     const comments = handle.editor.getExtension(CommentsExtension)!;
@@ -439,7 +453,8 @@ describe('the comment panel', () => {
     unmountBody();
     vi.mocked(toast.warning).mockClear();
     await openFromNotice(threadId);
-    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The words this annotation was on were deleted'));
+    expect(toast.warning).not.toHaveBeenCalledWith('This annotation was deleted');
     expect(screen.queryByTestId('doc-comment-card')).toBeNull();
   });
 

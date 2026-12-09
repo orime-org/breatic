@@ -313,8 +313,9 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
   const ids = React.useMemo(() => shown.map((card) => card.id), [shown]);
 
   // A thread a bell notice asked for (inner#2342) opens on its card: a settled one shows every thread first, as a
-  // located comment does above; one with no card left -- its words all gone -- is said to be gone. Declared before
-  // the effect that lets go of threads the panel does not show, which would otherwise drop it.
+  // located comment does above. DocumentEditor has already turned away deleted threads, so one with no card here is
+  // live with its words all gone (A13 keeps it, and it comes back with them). Declared before the effect that lets go
+  // of threads the panel does not show, which would otherwise drop it.
   React.useEffect(() => {
     if (noticeThread === null) return;
     const settled = cards.resolved.some((card) => card.id === noticeThread);
@@ -323,7 +324,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
       return;
     }
     if (settled || cards.unresolved.some((card) => card.id === noticeThread)) selectThreads(editor, [noticeThread]);
-    else toast.warning(t('annotation.mention.threadGone'));
+    else toast.warning(t('annotation.mention.wordsGone'));
     onRevealed?.();
   }, [noticeThread, cards, filter, editor, onRevealed, t]);
 

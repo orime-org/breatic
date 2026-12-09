@@ -313,6 +313,9 @@ describe("who an annotation's replies reach (inner#2342)", () => {
     expect(body("The top bar")).toContain("annotation notices included");
     // A note on media its node no longer shows is not called deleted.
     expect(body("The top bar")).toContain("when the note is on a picture, video or sound its node no longer shows");
+    // A viewer has no History to restore from; a comment whose words were deleted is kept (A13), not deleted.
+    expect(body("The top bar")).toContain("someone who can only view is told");
+    expect(body("The top bar")).toContain("when the words a document comment was on were deleted");
   });
 
   it("leads a question about mentioning someone to every section that holds it", () => {

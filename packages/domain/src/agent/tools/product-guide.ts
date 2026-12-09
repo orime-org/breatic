@@ -433,9 +433,11 @@ export function renderProductGuide(): string {
       `the user wrote, replied to or was mentioned in, shows who and in which Space, the words written, and ` +
       `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
       `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))} or ` +
-      `${quoted(t("annotation.mention.threadGone"))} says when it is gone, and ` +
-      `${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video or sound its node no longer ` +
-      "shows; opening one also takes it off the list. " +
+      `${quoted(t("annotation.mention.threadGone"))} says when it is gone, ` +
+      `${quoted(t("annotation.mention.wordsGone"))} when the words a document comment was on were deleted (the comment ` +
+      `comes back with them), and ${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video ` +
+      `or sound its node no longer shows, where someone who can only view is told ` +
+      `${quoted(t("annotation.mention.earlierMediaReadOnly"))}; opening one also takes it off the list. ` +
       `Any other item shows ${quoted(t("notifications.markRead"))}, which takes it off the list. While any item no one ` +
       `is waiting on is there, the header has ${quoted(t("notifications.markAllRead"))} beside the count, which takes ` +
       "all of those off at once, annotation notices included, and leaves the items someone is waiting on.",

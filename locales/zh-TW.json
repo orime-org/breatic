@@ -6003,11 +6003,13 @@
   },
   "annotation": {
     "mention": {
-      "earlierMedia": "這則註解在先前的版本上，從歷史記錄還原後即可看到",
+      "earlierMedia": "這則註解在先前的版本上，從歷史記錄恢復後即可看到",
+      "earlierMediaReadOnly": "這則註解在先前的版本上",
       "empty": "沒有成員",
       "noticeFailed": "通知沒有送出",
       "spaceGone": "這個 Space 已刪除",
-      "threadGone": "這則註解已刪除"
+      "threadGone": "這則註解已刪除",
+      "wordsGone": "這則註解所在的文字已被刪除"
     }
   }
 }

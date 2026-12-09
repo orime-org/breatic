@@ -38,18 +38,22 @@ export interface ListOptions {
 
 /**
  * What to tell someone sent to a thread the dialog does not list (inner#2342): a live thread on media the node no
- * longer shows comes back when that media is restored from History, so it is not called deleted.
+ * longer shows comes back when that media is restored from History, so it is not called deleted; someone who only
+ * reads has no History to restore from, so they are told only where it is.
  * @param threads - Every thread on the node, deleted ones included.
  * @param threadId - The thread asked for.
+ * @param readOnly - Whether the user only reads.
  * @returns The message key to show.
  * @throws {never} Never.
  */
 export function missingThreadNotice(
   threads: readonly MediaAnnotationThread[],
   threadId: string,
-): 'annotation.mention.earlierMedia' | 'annotation.mention.threadGone' {
+  readOnly: boolean,
+): 'annotation.mention.earlierMedia' | 'annotation.mention.earlierMediaReadOnly' | 'annotation.mention.threadGone' {
   const stored = threads.find((thread) => thread.id === threadId);
-  return stored !== undefined && stored.deletedAt === undefined ? 'annotation.mention.earlierMedia' : 'annotation.mention.threadGone';
+  if (stored === undefined || stored.deletedAt !== undefined) return 'annotation.mention.threadGone';
+  return readOnly ? 'annotation.mention.earlierMediaReadOnly' : 'annotation.mention.earlierMedia';
 }
 
 /**
