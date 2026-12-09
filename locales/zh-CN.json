@@ -986,6 +986,7 @@
         "generate_audio": "生成音频",
         "enable_prompt_expansion": "扩写提示词",
         "keep_original_sound": "保留原声",
+        "prime": "Prime",
         "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",

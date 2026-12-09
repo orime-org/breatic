@@ -1007,6 +1007,7 @@
         "generate_audio": "Generate audio",
         "enable_prompt_expansion": "Expand prompt",
         "keep_original_sound": "Keep original sound",
+        "prime": "Prime",
         "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",

@@ -55,6 +55,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parse } from "yaml";
+import { eachModelOf } from "../packages/provider/src/config/__tests__/each-model.js";
 import { parseProviderConfig, type ProviderConfigInput } from "../packages/provider/src/config/schema.js";
 import { openRouterLevels } from "../packages/provider/src/llm/upstreams/openrouter.js";
 import { snapshotOf, type SchemaSnapshot } from "../packages/provider/src/config/upstream-schema.js";
@@ -71,6 +72,8 @@ interface Pricing { kind: "formula"; base_price: number; formula: string; discou
 interface Binding {
   upstream: string;
   model_id: string;
+  /** The upstream's model for each value of the model's switch param. */
+  model_id_by?: { param: string; values: Record<string, string> };
   /** Which of OpenRouter's generation APIs serves an OpenRouter binding. */
   api?: OpenRouterApi;
   prompt_field?: string;
@@ -171,7 +174,7 @@ const mediaModels = MODALITIES.map((m) => yaml<{ models: Record<string, { upstre
 
 /** Every binding of a catalog model; a retired model's bindings only finish runs opened on it. */
 const bindings = mediaModels.flatMap((models) =>
-  Object.entries(models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) => list.map((binding) => ({ model, binding }))));
+  Object.entries(models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) => list.flatMap(eachModelOf).map((binding) => ({ model, binding }))));
 
 /**
  * The key of an upstream, or undefined after recording that it is missing.

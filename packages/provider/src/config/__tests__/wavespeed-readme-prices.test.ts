@@ -89,6 +89,33 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.0 },
   ],
   "alibaba/wan-3.0/text-to-video": [{ input: { resolution: "1080p", duration: 10 }, usd: 2.0 }],
+  // inner#2350: HappyWan at its page's table, $0.10 a second at 720p, Prime $0.14; the Prime switch prices both.
+  "alibaba/happywan/text-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: 0.5 },
+    { input: { resolution: "1080p", duration: 10, prime: true }, usd: 2.8 },
+    { input: { resolution: "480p", duration: 5, prime: false }, usd: 0.25 },
+  ],
+  "alibaba/happywan/image-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: 0.5 },
+    { input: { resolution: "720p", duration: 5, prime: true }, usd: 0.7 },
+  ],
+  // Prime reference is $0.15 a second of output and 60% of that a second of reference clip.
+  "alibaba/happywan/reference-to-video": [
+    { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 0.5 },
+    { input: { resolution: "720p", duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.0 },
+    { input: { resolution: "720p", duration: 5, reference_videos: urls(1), prime: true }, durations: { reference_videos: [5] }, usd: 1.2 },
+  ],
+  // Motion control bills the driving clip's seconds, at least 2: twice the rate, Prime 1.6 times its own.
+  "alibaba/happywan/motion-control": [
+    { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.0 },
+    { input: { resolution: "720p", video: "v", prime: true }, durations: { video: [5] }, usd: 1.12 },
+    { input: { resolution: "480p", video: "v" }, durations: { video: [1] }, usd: 0.2 },
+  ],
+  "alibaba/happywan/talking-avatar": [
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 1.0 },
+    { input: { resolution: "720p", audio: "a", prime: true }, durations: { audio: [10] }, usd: 1.4 },
+    { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 0.5 },
+  ],
   "alibaba/wan-3.0/video-edit": [
     { input: { resolution: "480p", video: "v" }, durations: { video: [1] }, usd: 0.15 },
     { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.0 },
