@@ -27,7 +27,7 @@ const models = catalog().models;
 
 describe.each(ENDPOINTS)("HappyWan $task", ({ task, mode, params, openrouter }) => {
   const name = `happywan-${task}`;
-  const entry = models.find((m) => m.name === name) as (typeof models)[number] & { display_name?: string; mode?: unknown; params: Record<string, { values?: unknown[]; default?: unknown; modes?: string[] }> } | undefined;
+  const entry = models.find((m) => m.name === name);
 
   it("is in the catalog as HappyWan, in its panel modes, with the gateway's params and a Prime switch that starts off", () => {
     expect(entry?.display_name).toBe("HappyWan");
