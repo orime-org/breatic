@@ -15,7 +15,7 @@ import { GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateGoal
 /** Why a message is not in the guide. */
 export const REASONS = {
   SCREEN_READER: "Only a screen reader announces it; the guide describes the control by how it looks.",
-  VIEWERS_ONLY: "Only viewers see it, and viewers get no chat.",
+  VIEWERS_ONLY: "Only viewers and commenters see it, and they get no chat.",
   OUTSIDERS_ONLY: "Only someone who is not a member of the project sees it, and they get no chat.",
   ARCHIVED_ONLY: "Only shown on an archived project, which is read-only for everyone and has no chat.",
   PASSING: "A loading or in-progress word that goes away by itself.",
@@ -1573,6 +1573,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "notifications.headline.studioTransferApproved": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.headline.studioTransferRequest": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.loading": { excluded: REASONS.PASSING },
+  "notifications.subtitle.invitedAsCommenter": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.subtitle.invitedAsEditor": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.subtitle.invitedAsGuest": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.subtitle.invitedAsMaintainer": { excluded: REASONS.SAYS_WHAT_HAPPENED },

@@ -554,7 +554,7 @@ describe("what the guide says", () => {
   });
 
   it("says the user is an editor, since people who can only view get no chat, in the tool's description every call carries", () => {
-    expect(webSource("pages/project/ProjectPage.tsx")).toContain("collapsed || isViewer ? null");
+    expect(webSource("pages/project/ProjectPage.tsx")).toContain("collapsed || contentReadOnly ? null");
     const description: unknown = productGuide.description;
     expect(typeof description === "string" ? description.replace(/\s+/g, " ") : "").toContain(
       "You are talking to someone who can edit this project: people who can only view it do not get this chat.",

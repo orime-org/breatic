@@ -360,7 +360,7 @@ export function renderProductGuide(): string {
       "deep: a member who is following someone cannot be followed. Their " +
       `${quoted(t("members.popover.follow"))} is dimmed, and pressing it only says whom they follow ` +
       `(${quoted(t("members.follow.busy"))}, or ${quoted(t("members.follow.busyYou"))}). ` +
-      "For an editor or a viewer that list ends with " +
+      "For an editor, a commenter or a viewer that list ends with " +
       `${quoted(t("project.leave.action"))}, which asks to confirm first, with ` +
       `${quoted(t("project.leave.confirm"))}; once they leave they are taken back to their recent projects and can ` +
       "no longer open the project. A member of the project's studio also finds it on the project's card in " +
@@ -369,7 +369,8 @@ export function renderProductGuide(): string {
       `For the owner the list ends with ${quoted(t("members.popover.manage"))}, which opens ` +
       `${quoted(t("members.modal.title"))}. There each ` +
       "member's row has a list to change their role to " +
-      `${quoted(t("role.editor"))} or ${quoted(t("role.viewer"))}, and ` +
+      `${quoted(t("role.editor"))}, ${quoted(t("role.commenter"))} or ${quoted(t("role.viewer"))} (a ` +
+      `${quoted(t("role.commenter"))} sees everything and writes annotations and comments, and changes nothing else), and ` +
       `${quoted(t("members.modal.remove"))}, which asks ${quoted(t("members.modal.removeConfirmTitle"))} first; ` +
       `the owner's own row cannot be changed, and ${quoted(t("members.modal.ownerNote"))} sits beside the ` +
       `list's heading. Below the list, ${quoted(t("members.modal.transferTitle"))} has ` +
@@ -391,7 +392,7 @@ export function renderProductGuide(): string {
       "cannot be loaded); it only shows the balance, and topping up is not done here. The owner also has a " +
       "person icon with a plus, which opens " +
       `${quoted(t("share.inviteSection"))}: a box ${quoted(t("share.invitePlaceholder"))} with ` +
-      `${quoted(t("share.role.view"))} or ${quoted(t("share.role.edit"))} beside it, and under it every member of the ` +
+      `${quoted(t("share.role.edit"))}, ${quoted(t("share.role.comment"))} or ${quoted(t("share.role.view"))} beside it, and under it every member of the ` +
       "studio this project belongs to, with their name and email. Clicking a member ticks or unticks them, and several " +
       "can be ticked to invite them together. Someone already on the project is marked as already in the project with " +
       `their role, and someone already invited shows ` +
