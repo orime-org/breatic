@@ -203,20 +203,14 @@ test('a Markdown file goes in at the end, the first new block shown, and one und
   await expect.poll(() => blocks(page)).toEqual(['paragraph:Opening line']);
 });
 
-test('a Word file replaces the body after the confirmation, its picture uploading like any other', async ({ page }) => {
+test('a Word file replaces the body at once, its picture uploading like any other', async ({ page }) => {
   test.setTimeout(120_000);
   await openFreshDocument(page);
   await page.keyboard.type('Old draft');
 
   await openFile(page, wordFile());
+  // The choice is the user's decision: the body is replaced at once.
   await page.getByTestId('doc-open-replace').click();
-  const confirm = page.getByTestId('doc-open-replace-dialog');
-  await expect(confirm).toContainText('Q4_campaign_script_final_v2_approved_by_client_revised_for_legal_and_localisation_review_round_3.docx');
-  // The name sits in the sentence; nothing of it may run past the dialog.
-  const sentence = await confirm.getByText('The current text will become', { exact: false }).boundingBox();
-  const frame = await confirm.boundingBox();
-  expect(sentence !== null && frame !== null && sentence.x + sentence.width <= frame.x + frame.width).toBe(true);
-  await confirm.getByTestId('doc-open-replace-confirm').click();
 
   await expect(page.getByText('Replaced with “Q4_campaign_script_final_v2_approved_by_client_revised_for_legal_and_localisation_review_round_3.docx”')).toBeVisible();
   await expect(page.locator(EDITOR)).not.toContainText('Old draft');
