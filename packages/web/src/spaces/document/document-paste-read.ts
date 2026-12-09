@@ -631,7 +631,7 @@ function editorLanguage(data: string): string | null {
  * @param text - The text.
  * @returns The HTML.
  */
-function escapeHTML(text: string): string {
+export function escapeHTML(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 

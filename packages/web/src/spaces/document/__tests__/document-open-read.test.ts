@@ -9,14 +9,8 @@
 
 import { describe, it, expect, vi } from 'vitest';
 
-import {
-  OPEN_ACCEPT,
-  decodeText,
-  fallbackEncodingFor,
-  openKindOf,
-  readOpenFile,
-  type OpenReaders,
-} from '@web/spaces/document/document-open-read';
+import { decodeText, fallbackEncodingFor } from '@web/lib/text-decode';
+import { OPEN_ACCEPT, openKindOf, pdfParagraphsOf, readOpenFile, type OpenReaders, type PdfTextItem } from '@web/spaces/document/document-open-read';
 
 /**
  * Readers that must not be reached.
@@ -183,5 +177,41 @@ describe('readOpenFile', () => {
 
   it('turns away a kind it does not read, without reading it', async () => {
     expect(await readOpenFile(fileOf('x', 'poster.jpg', 'image/jpeg'), 'en', noReaders())).toEqual({ ok: false, reason: 'unsupported' });
+  });
+});
+
+describe('pdfParagraphsOf', () => {
+  /**
+   * A run of text as pdf.js reports it.
+   * @param str - Its text.
+   * @param y - Its baseline, from the bottom of the page.
+   * @param hasEOL - Whether a line ends after it.
+   * @returns The item.
+   */
+  const run = (str: string, y: number, hasEOL = true): PdfTextItem => ({ str, hasEOL, height: 10, transform: [10, 0, 0, 10, 72, y] });
+
+  it('joins the lines of a paragraph and starts a new one after a blank line', () => {
+    expect(pdfParagraphsOf([[run('The rain came', 700), run('early that year.', 688), run('', 676), run('She left.', 664)]]))
+      .toEqual(['The rain came early that year.', 'She left.']);
+  });
+
+  it('starts a new paragraph where the gap between lines is wider than a line', () => {
+    expect(pdfParagraphsOf([[run('Chapter 1', 700), run('It rained.', 660)]])).toEqual(['Chapter 1', 'It rained.']);
+  });
+
+  it('joins Chinese lines with no space', () => {
+    expect(pdfParagraphsOf([[run('那年的雨季', 700), run('来得很早。', 688)]])).toEqual(['那年的雨季来得很早。']);
+  });
+
+  it('joins the runs of one line', () => {
+    expect(pdfParagraphsOf([[run('Hello ', 700, false), run('world', 700)]])).toEqual(['Hello world']);
+  });
+
+  it('never carries a paragraph across pages', () => {
+    expect(pdfParagraphsOf([[run('end of page one', 100)], [run('start of page two', 700)]])).toEqual(['end of page one', 'start of page two']);
+  });
+
+  it('finds no paragraph on pages with no words', () => {
+    expect(pdfParagraphsOf([[], [run('  ', 700)]])).toEqual([]);
   });
 });
