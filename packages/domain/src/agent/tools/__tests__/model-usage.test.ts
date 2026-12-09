@@ -79,6 +79,15 @@ describe("get_model_usage answer", () => {
     for (const source of usage.sources) expect(answer).not.toContain(source);
   });
 
+  it("writes no inputs for a model that takes no material, and says nothing its notes do not", async () => {
+    const model = getFullModelConfig("image").models.find((entry) => Object.keys(entry.usage?.inputs ?? {}).length === 0);
+    if (model === undefined) throw new Error("every image model takes material");
+    const answer = await read({ models: [model.name] });
+    expect(answer).not.toMatch(/Inputs:/);
+    expect(answer).not.toMatch(/Takes no material/);
+    expect(answer).toContain(model.usage!.prompt);
+  });
+
   it("answers several models in the order they were named", async () => {
     const [a, b] = getFullModelConfig("image").models;
     if (a === undefined || b === undefined) throw new Error("the image catalog has fewer than two models");

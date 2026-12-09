@@ -70,8 +70,8 @@ function wrongWith(model: UsageCandidate): string | null {
   for (const field of TEXT_FIELDS) {
     if (!filled(usage[field])) return `declares usage with no ${field}`;
   }
-  const inputs = (usage.inputs ?? {}) as Record<string, unknown>;
-  if (typeof inputs !== "object" || Array.isArray(inputs)) return "declares usage inputs that are not a map";
+  const inputs = usage.inputs as Record<string, unknown>;
+  if (typeof inputs !== "object" || inputs === null || Array.isArray(inputs)) return "declares usage inputs that are not a map";
   const slots = slotsOf(model);
   for (const slot of slots) {
     if (!filled(inputs[slot])) return `declares usage inputs without '${slot}', a place it takes material`;

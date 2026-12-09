@@ -12,7 +12,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MODALITIES, getFullModelConfig, modelUsage } from "../model-catalog.js";
+import { MODALITIES, fullModelEntry, getFullModelConfig } from "../model-catalog.js";
 import { assertUsageDeclared } from "../model-usage.js";
 import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 
@@ -65,6 +65,13 @@ describe("the loader's check", () => {
     expect(() => check({ ...NOTES, inputs: { ...NOTES.inputs, video: "A clip." } })).toThrow(/video/);
   });
 
+  it("refuses notes whose inputs are missing or not a map, even for a model that takes no material", () => {
+    const bare = (inputs: unknown): void =>
+      assertUsageDeclared("image", [{ name: "t", params: { prompt: { fill: "editor" } }, usage: { ...NOTES, inputs } }]);
+    expect(() => bare({})).not.toThrow();
+    for (const inputs of [undefined, null, [], "none"]) expect(() => bare(inputs)).toThrow(/t.*inputs/);
+  });
+
   it("refuses notes with no source, or a source that is not an https address", () => {
     expect(() => check({ ...NOTES, sources: [] })).toThrow(/sources/);
     expect(() => check({ ...NOTES, sources: ["http://example.com/docs"] })).toThrow(/sources/);
@@ -83,7 +90,7 @@ describe("the catalog's notes", () => {
   it("are found by model name, and a name the catalog has not finds none", () => {
     const [first] = getFullModelConfig("image").models;
     if (first === undefined) throw new Error("the image catalog is empty");
-    expect(modelUsage(first.name)).toEqual(first.usage);
-    expect(modelUsage("no-such-model")).toBeUndefined();
+    expect(fullModelEntry(first.name)).toEqual(first);
+    expect(fullModelEntry("no-such-model")).toBeUndefined();
   });
 });

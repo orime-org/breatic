@@ -112,7 +112,7 @@ export interface FullModelEntry {
   description?: string;
   guide?: string;
   /** Usage notes from the maker's documentation, for the agent (inner#2040); checked by `assertUsageDeclared`. */
-  usage?: ModelUsage;
+  usage: ModelUsage;
   generation_time?: number;
   icon?: string;
   /**
@@ -618,14 +618,14 @@ export function resetModelCatalog(): void {
 }
 
 /**
- * A model's usage notes, by name across every modality.
+ * A model's full catalog entry, by name across every modality.
  * @param name - The model name.
- * @returns Its notes, or undefined when the catalog has no such model.
+ * @returns The entry, or undefined when the catalog has no such model.
  */
-export function modelUsage(name: string): ModelUsage | undefined {
+export function fullModelEntry(name: string): FullModelEntry | undefined {
   for (const modality of MODALITIES) {
     const found = getFullModelConfig(modality).models.find((model) => model.name === name);
-    if (found !== undefined) return found.usage;
+    if (found !== undefined) return found;
   }
   return undefined;
 }

@@ -626,6 +626,15 @@ describe("the loader refuses what these checks refuse", () => {
     };
   }
 
+  it("throws on a model without usage notes (inner#2040)", async () => {
+    vi.resetModules();
+    vi.doMock("node:fs", () =>
+      fsWith(["models:", '  - name: "unnoted"', '    mode: "t2v"', "    takes_prompt: true"].join("\n")),
+    );
+    const mod = await import("../model-catalog.js");
+    expect(() => mod.getFullModelConfig("video")).toThrow(/unnoted declares no usage notes/);
+  });
+
   it("throws on a slot that does not say which kind of node it takes", async () => {
     vi.resetModules();
     vi.doMock("node:fs", () =>

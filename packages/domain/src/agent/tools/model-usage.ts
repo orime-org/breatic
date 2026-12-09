@@ -8,8 +8,7 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { findCatalogEntry, modelUsage } from "@domain/model-catalog/model-catalog.js";
-import type { ModelUsage } from "@domain/model-catalog/model-usage.js";
+import { fullModelEntry, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
 import { LIST_GENERATION_MODELS } from "@domain/agent/tools/tool-names.js";
 
 /** The most models one call reads; the agent compares a few candidates at a time. */
@@ -26,22 +25,17 @@ const inputSchema = z.object({
 /**
  * One model's notes as the agent reads them; the sources stay in the yaml for
  * whoever checks the notes.
- * @param name - The model name.
- * @param usage - Its notes.
+ * @param entry - The model's catalog entry.
  * @returns The model's block of text.
  */
-function render(name: string, usage: ModelUsage): string {
-  const label = findCatalogEntry(name)?.display_name ?? name;
+function render(entry: FullModelEntry): string {
+  const { usage } = entry;
   const inputs = Object.entries(usage.inputs);
-  const inputLines = inputs.length === 0
-    ? ["  Takes no material; the prompt is all it reads."]
-    : inputs.map(([slot, meaning]) => `  ${slot}: ${meaning}`);
   return [
-    `## ${label} (${name})`,
+    `## ${entry.display_name ?? entry.name} (${entry.name})`,
     `Strengths: ${usage.strengths}`,
     `Limits: ${usage.limits}`,
-    "Inputs:",
-    ...inputLines,
+    ...(inputs.length === 0 ? [] : ["Inputs:", ...inputs.map(([slot, meaning]) => `  ${slot}: ${meaning}`)]),
     `Prompt: ${usage.prompt}`,
   ].join("\n");
 }
@@ -61,12 +55,13 @@ export const modelUsageTool: Tool<z.infer<typeof inputSchema>, string> = tool({
     // Declared so every tool has the same shape.
     _options: { abortSignal?: AbortSignal },
   ): Promise<string> => {
-    const unknown = models.filter((name) => modelUsage(name) === undefined);
+    const entries = models.map(fullModelEntry);
+    const unknown = models.filter((_, index) => entries[index] === undefined);
     if (unknown.length > 0) {
       throw new Error(
         `Not in the model catalog: ${unknown.join(", ")}. Model names are the ones ${LIST_GENERATION_MODELS} gives.`,
       );
     }
-    return models.map((name) => render(name, modelUsage(name)!)).join("\n\n");
+    return entries.flatMap((entry) => (entry === undefined ? [] : [render(entry)])).join("\n\n");
   },
 });
