@@ -65,7 +65,7 @@ describe("get_model_usage input", () => {
 describe("get_model_usage answer", () => {
   it("gives each named model its strengths, limits, inputs and prompt, without the source addresses", async () => {
     const model = aVideoModelTakingMaterial();
-    const usage = model.usage!;
+    const usage = model.usage;
     const answer = await read({ models: [model.name] });
 
     expect(answer).toContain(model.name);
@@ -85,7 +85,7 @@ describe("get_model_usage answer", () => {
     const answer = await read({ models: [model.name] });
     expect(answer).not.toMatch(/Inputs:/);
     expect(answer).not.toMatch(/Takes no material/);
-    expect(answer).toContain(model.usage!.prompt);
+    expect(answer).toContain(model.usage.prompt);
   });
 
   it("answers several models in the order they were named", async () => {
