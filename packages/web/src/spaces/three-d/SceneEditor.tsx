@@ -4,10 +4,7 @@
 import * as React from 'react';
 import { Lock } from 'lucide-react';
 
-import {
-  getLocale, isSceneCamera, isSceneLight, isSceneModelFile, nextDirectorNumber, SCENE_LIGHT_COLOR_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LOOK_MAX_PARTS,
-  SCENE_POSE_MAX_KEYS, type SceneLightType, type SceneObject, type ViewfinderRatio,
-} from '@breatic/shared';
+import { getLocale, isSceneCamera, isSceneLight, isSceneModelFile, nextDirectorNumber, SCENE_LIGHT_COLOR_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LOOK_MAX_PARTS, SCENE_POSE_MAX_KEYS, type SceneLightType, type SceneObject, type ViewfinderRatio, canEditContent } from '@breatic/shared';
 import { Button } from '@web/components/ui/button';
 import type { SpaceTask } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
@@ -855,7 +852,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       environment={environment} onSaveView={onSaveView} onAddLight={onAddLight} onLook={onLook} onMonitor={onMonitor}
       onAmbientPreview={onAmbientPreview} onAmbientCommit={onAmbientCommit} onAmbientCancel={cancelAmbient} onAmbientPressStart={beginAmbient} onAmbientWrite={onAmbientWrite} viewFailed={viewFailed} />
       : panel === 'objects' ? <SceneObjectList session={session} snapshot={snapshot} modelStates={modelStates} onSelect={showSelectedProperties} />
-        : <SceneTaskList projectId={projectId} spaceId={spaceId} userId={userId} canEdit={snapshot.canEdit} canGenerate={myRole !== 'viewer'} uploads={uploads}
+        : <SceneTaskList projectId={projectId} spaceId={spaceId} userId={userId} canEdit={snapshot.canEdit} canGenerate={canEditContent(myRole)} uploads={uploads}
           remoteUploads={snapshot.remoteUploads} onPlace={placeTask} focusTaskId={focusTaskId} onFocused={taskFocused}
           onRetryGeneration={retryGeneration} placedModelUrls={placedModelUrls} onLocate={locateAsset} filterHost={filterHost} />,
   [panel, inspectorFallback, session, snapshot, readObjects, namedPeers, spaceId, fieldDrafts, onFieldDraftChange, skeletonStates, jointMode, changeJointMode, lookInputs, modelStates, showSelectedProperties,
@@ -925,7 +922,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       </div>
     </div>
     <SceneViewfinder host={viewfinderHost} bottomLift={chrome.lift} state={viewfinder} dispatch={viewfinderAction} stage={stageSize} rightPanelOpen={rightOpen} capture={frameCapture}
-      modelsLoading={modelsLoading} disabled={myRole === 'viewer' || snapshot.status !== 'ready'} chatSwitching={chatSwitching} projectId={projectId} spaceId={spaceId}
+      modelsLoading={modelsLoading} disabled={!canEditContent(myRole) || snapshot.status !== 'ready'} chatSwitching={chatSwitching} projectId={projectId} spaceId={spaceId}
       spaceName={spaceName} userId={userId} config={controls.data?.capture} spaces={projectSpaces}
       camera={lookCamera} canEdit={snapshot.canEdit} onCameraFrame={onCameraFrame} />
   </div>;

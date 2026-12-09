@@ -42,6 +42,7 @@ import { claimRegion } from '@web/features/active-region/use-track-active-region
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
 import {
+  canComment,
   canGenerate,
   isMediaAnnotationNodeType,
   newId,
@@ -1978,11 +1979,14 @@ function CanvasSpaceInner({
   // is advertising, and the box a click already opened. It is the third of a
   // note's three boxes (`note-box-keys.ts`) and owes what the sticky's two
   // owe — left standing, Enter in it wrote a whole new note into the document.
+  // Annotations follow the right to comment, not the right to edit: a
+  // Commenter reads the canvas but writes notes (inner#2291).
+  const mayComment = canComment(myRole);
   React.useEffect(() => {
-    if (!readOnly) return;
+    if (mayComment) return;
     endAnnotationPlacement();
     setComposerAt(null);
-  }, [readOnly, endAnnotationPlacement]);
+  }, [mayComment, endAnnotationPlacement]);
 
   // Node click: in pick mode delegate to the pick handler. Off pick mode the
   // selection moves natively, and the selection-edge rule closes an open panel

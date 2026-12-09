@@ -15,6 +15,7 @@ import { ItemCardBody } from '@web/pages/studio/shared/ItemCardBody';
 const ROLE_KEY: Record<RecentItemRole, string> = {
   owner: 'studio.recent.role.owner',
   editor: 'studio.recent.role.editor',
+  commenter: 'studio.recent.role.commenter',
   viewer: 'studio.recent.role.viewer',
 };
 

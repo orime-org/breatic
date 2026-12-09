@@ -13,6 +13,7 @@ import type { ItemRole } from '@web/pages/studio/shared/studio-types';
 export const ROLE_KEY: Record<ItemRole, string> = {
   owner: 'studio.container.badge.roleOwner',
   editor: 'studio.container.badge.roleEditor',
+  commenter: 'studio.container.badge.roleCommenter',
   viewer: 'studio.container.badge.roleViewer',
 };
 

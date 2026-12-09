@@ -104,7 +104,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   locked,
 }: AnnotationStickyProps): React.JSX.Element {
   const t = useTranslation();
-  const { projectId, spaceId, readOnly, myRole } = useCanvasContext();
+  const { projectId, spaceId, myRole } = useCanvasContext();
   const { deleteNode } = useCanvasActions();
   const viewerId = useCurrentUserStore((s) => s.user?.id);
 
@@ -141,12 +141,11 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     viewport.scrollTop = viewport.scrollHeight;
   }, [replyCount]);
 
-  // A locked node is frozen whole — content, name, existence (§8.4) — and a
-  // read-only viewer is a viewer whatever else the role says. Both mean "no
-  // writes here", which is what a viewer means, so they are one coercion
-  // rather than a branch each: these controls are the only way a sticky's body
-  // and its replies are ever written.
-  const role: ProjectRole = frozen || readOnly ? 'viewer' : myRole;
+  // A locked node is frozen whole — content, name, existence (§8.4) — which
+  // means "no writes here", what a viewer means. The canvas being read-only
+  // does not: a Commenter reads the canvas and still writes notes, which collab
+  // writes on their behalf (inner#2291), so the role decides.
+  const role: ProjectRole = frozen ? 'viewer' : myRole;
   const rightsFor = React.useCallback(
     (authorId: string): AnnotationRights =>
       annotationRights({ role, viewerId, authorId }),

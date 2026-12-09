@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { canEditContent } from '@breatic/shared';
 import * as React from 'react';
 import { Accessibility, Box, Keyboard, MessageCircle, Plus, Sparkles, Upload } from 'lucide-react';
 import type { ProjectRole } from '@breatic/shared';
@@ -61,7 +62,7 @@ export const SceneCreationMenu = React.memo(function SceneCreationMenu({ project
   const returnFocus = useReturnFocus(aiOpen || controlsOpen);
   const [fill, setFill] = React.useState<SceneGenerateFill | null>(null);
   const submitting = useRunning(sceneGenerateIntent(spaceId)) !== undefined;
-  const viewer = myRole === 'viewer';
+  const viewer = myRole !== undefined && !canEditContent(myRole);
   const readOnlyText = t('spaces.threeD.readOnlyCreate');
   /**
    * Say why a viewer's press does nothing.

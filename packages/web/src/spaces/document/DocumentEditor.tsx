@@ -29,7 +29,7 @@ import {
   onDraftChange,
 } from '@web/spaces/document/document-comment-draft-range';
 import { clearReplies } from '@web/spaces/document/document-comment-unsent';
-import type { ProjectRole } from '@breatic/shared';
+import { canComment, type ProjectRole } from '@breatic/shared';
 
 import { DocumentCommentRail } from '@web/spaces/document/DocumentCommentRail';
 import {
@@ -622,16 +622,17 @@ export const DocumentEditor = React.memo(function DocumentEditor({
           editor={handle.editor}
           viewport={viewport}
           readOnly={readOnly}
+          mayComment={canComment(myRole)}
         />
       )}
       {/* Every image, video and audio block, drawn into its node view's
           container from inside this tree (inner#1127). A viewer sees them
           too; editing controls follow permission while playback stays available. */}
       {pending === null ? (
-        <DocumentMediaViews editor={handle.editor} readOnly={readOnly} viewport={viewport} />
+        <DocumentMediaViews editor={handle.editor} readOnly={readOnly} mayComment={canComment(myRole)} viewport={viewport} />
       ) : (
         <PendingUploadsContext.Provider value={pending}>
-          <DocumentMediaViews editor={handle.editor} readOnly={readOnly} viewport={viewport} />
+          <DocumentMediaViews editor={handle.editor} readOnly={readOnly} mayComment={canComment(myRole)} viewport={viewport} />
         </PendingUploadsContext.Provider>
       )}
       {/* Each setting card's header, field marks, suggestions, style and

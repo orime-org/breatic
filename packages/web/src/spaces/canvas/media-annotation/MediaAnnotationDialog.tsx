@@ -10,7 +10,7 @@
 import type { ThreadData } from '@blocknote/core/comments';
 import { MapPin, Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
-import type { AnnotationTarget, MediaAnnotationNodeType, ProjectRole } from '@breatic/shared';
+import { canComment, type AnnotationTarget, type MediaAnnotationNodeType, type ProjectRole } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
@@ -171,7 +171,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   noticeTargetRef.current = noticeTarget;
   // A locked node takes no change, its annotations included (node-gate.ts); the dialog reads only (inner#2222 DD §7.1 drop).
   const locked = evaluateNodeGate({ locked: node.data.locked === true }) !== null;
-  const canWrite = !readOnly && !locked && store !== null && content !== undefined;
+  // Commenting follows the role, not the canvas's content lock (inner#2291).
+  const canWrite = canComment(myRole) && !locked && store !== null && content !== undefined;
   const threads = useThreads(store);
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
   // Opened for one annotation (inner#2342) the list does not hold by the time its threads are read: say why, and open on none.

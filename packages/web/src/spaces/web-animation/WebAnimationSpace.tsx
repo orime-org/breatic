@@ -7,7 +7,7 @@ import {
   Check, Download, Ellipsis, LayoutGrid, List, LoaderCircle, MessageSquare,
   MessageSquarePlus, Pause, Pencil, Play, Plus, Undo2, Upload, Video,
 } from 'lucide-react';
-import { formatCredits, getLocale, newId } from '@breatic/shared';
+import { canComment, formatCredits, getLocale, newId } from '@breatic/shared';
 import { anchorTimeWithin, type WebAnimationRowView } from '@breatic/shared/space-content';
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
@@ -306,7 +306,9 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   const readWho = React.useCallback(() => ({ role: myRole, viewerId }), [myRole, viewerId]);
   const store = React.useMemo(() => webAnimationAnnotationStore({ doc, readWho }), [doc, readWho]);
   const docReady = connection.hasEverSynced;
-  const annotationsWritable = !readOnly && docReady && connection.writeAccess !== 'denied';
+  // Annotations are written by collab on the role's behalf (inner#2291), so a
+  // read-only connection still writes them; the role decides.
+  const annotationsWritable = canComment(myRole) && docReady;
 
   // Panels and selection (design §13.2, §13.8).
   const [panels, dispatchPanels] = React.useReducer(transitionMotionPanels, MOTION_PANELS_CLOSED);

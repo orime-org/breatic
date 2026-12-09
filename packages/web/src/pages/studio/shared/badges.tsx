@@ -5,6 +5,7 @@ import type * as React from 'react';
 
 import { Badge } from '@web/components/ui/badge';
 import { useTranslation } from '@web/i18n/use-translation';
+import { ROLE_KEY } from '@web/pages/studio/container/cards/ProjectOpenTarget';
 import type {
   ItemRole,
   StudioType,
@@ -37,7 +38,7 @@ export function ArchivedBadge(): React.JSX.Element {
 
 /**
  * The viewer's role badge (spec §3.5) — neutral only (brand forbidden for
- * roles, §F10); Owner reads slightly heavier than Editor / Viewer.
+ * roles, §F10); Owner reads slightly heavier than the other roles.
  * @param props the viewer's role.
  * @param props.itemRole the role to label.
  * @returns the role badge.
@@ -48,12 +49,6 @@ export function RoleBadge({
   itemRole: ItemRole;
 }): React.JSX.Element {
   const t = useTranslation();
-  const key =
-    itemRole === 'owner'
-      ? 'roleOwner'
-      : itemRole === 'editor'
-        ? 'roleEditor'
-        : 'roleViewer';
   return (
     <Badge
       variant='secondary'
@@ -61,7 +56,7 @@ export function RoleBadge({
         itemRole === 'owner' ? 'rounded-chrome text-foreground' : 'rounded-chrome'
       }
     >
-      {t(`studio.container.badge.${key}`)}
+      {t(ROLE_KEY[itemRole])}
     </Badge>
   );
 }

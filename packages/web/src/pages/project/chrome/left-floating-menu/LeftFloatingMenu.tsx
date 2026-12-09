@@ -90,6 +90,12 @@ interface LeftFloatingMenuProps {
    */
   disabled?: boolean;
   /**
+   * Whether the comment tool works. A Commenter cannot edit content but can
+   * comment (inner#2291), so their menu keeps only this tool enabled.
+   * Defaults to the opposite of `disabled`.
+   */
+  commentEnabled?: boolean;
+  /**
    * When `true` (a reference pick is running — batch-2 item 13), the menu
    * slides out through the LEFT edge but stays mounted (its dropdown state
    * survives) and goes `inert` (off-screen controls leave the tab order).
@@ -148,7 +154,8 @@ function toolButtonClassName(solid: boolean): string {
  * @param root0 - Component props.
  * @param root0.onPick - Fired once with the picked tool id when a menu button is clicked.
  * @param root0.onCreateNode - Fired with the picked node type from the node-library dropdown.
- * @param root0.disabled - When `true` (a viewer), every editing tool is disabled with an editor-permission-required tooltip; the shortcuts button stays usable.
+ * @param root0.disabled - When `true` (a viewer or commenter), every editing tool is disabled with an editor-permission-required tooltip; the shortcuts button stays usable.
+ * @param root0.commentEnabled - Whether the comment tool stays usable; defaults to the opposite of `disabled`.
  * @param root0.concealed - When `true` (reference pick running), the menu slides off through the left edge and goes inert.
  * @param root0.armedTool - The tool currently armed, whose button wears the pressed visual.
  * @returns The floating left tool menu with upper action zone, divider, and the shortcuts button.
@@ -157,6 +164,7 @@ export function LeftFloatingMenu({
   onPick,
   onCreateNode,
   disabled = false,
+  commentEnabled = !disabled,
   concealed = false,
   armedTool,
 }: LeftFloatingMenuProps): React.JSX.Element {
@@ -189,7 +197,7 @@ export function LeftFloatingMenu({
             key={it.id}
             item={it}
             onPick={onPick}
-            disabled={disabled}
+            disabled={it.id === 'comment' ? !commentEnabled : disabled}
             armedTool={armedTool}
           />
         ),

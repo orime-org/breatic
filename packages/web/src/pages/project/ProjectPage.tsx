@@ -12,7 +12,7 @@ import { useStore } from 'zustand';
 import { useLocation, useParams } from 'react-router-dom';
 import { toast } from '@web/lib/toast';
 
-import { MAX_SPACES_PER_PROJECT, newId, type SpaceRpcResponse } from '@breatic/shared';
+import { MAX_SPACES_PER_PROJECT, canComment, canEditContent, newId, type SpaceRpcResponse } from '@breatic/shared';
 import { projectsApi } from '@web/data/api';
 import { ApiException } from '@web/data/api/types';
 import type { ProjectDetail } from '@web/data/api/projects';
@@ -319,10 +319,12 @@ function ProjectWorkspace({
   const role = archived ? 'viewer' : actualRole;
   // Viewer affordance model (access-permission § 6.2, option B): the canvas
   // left creation menu stays visible + disabled (LeftFloatingMenu) and the
-  // canvas body is read-only (SpaceOutlet); everything else a viewer cannot
-  // do is HIDDEN (Agent column, share, manage, new-space, title edit, Space
-  // rename). The upgrade entry lives on the top-bar RoleTag.
-  const isViewer = role === 'viewer';
+  // canvas body is read-only (SpaceOutlet); everything else a role below
+  // Editor cannot do is HIDDEN (Agent column, share, manage, new-space, title
+  // edit, Space rename). The upgrade entry lives on the top-bar RoleTag. A
+  // Commenter reads like a viewer and keeps the comment tool (inner#2291);
+  // each Space's annotation entries read the role itself.
+  const contentReadOnly = !canEditContent(role);
   // Its own query, so a generation can refresh what the pool has left without
   // refetching the project's name and role, which do not change with it.
   const creditsQuery = useQuery({
@@ -573,7 +575,7 @@ function ProjectWorkspace({
   // The Agent's reads of Spaces are answered for as long as this page is open,
   // the Agent column collapsed or not, once the Space list has synced and for
   // a user the Agent column is shown to (inner#2258).
-  useSpaceReadWatcher(projectId, activeSpace, spaces, metaSynced, isViewer);
+  useSpaceReadWatcher(projectId, activeSpace, spaces, metaSynced, contentReadOnly);
 
   // The tabs that have been on screen since they opened. A tab's body mounts
   // the first time it is on screen, so restoring a strip of many tabs mounts
@@ -1052,7 +1054,7 @@ function ProjectWorkspace({
               backend gates agent chat on role; this hide is UX only. The
               handle goes with it: there is nothing to drag against once the
               column is gone, and the space region then has the row to itself. */}
-              {collapsed || isViewer ? null : (
+              {collapsed || contentReadOnly ? null : (
                 <>
                   <Panel
                     id={AGENT_PANEL_ID}
@@ -1120,7 +1122,7 @@ function ProjectWorkspace({
                     onClose={onCloseTab}
                     onDeleteSpace={onDeleteSpace}
                     onSetSpaceLocked={onSetSpaceLocked}
-                    onRenameSpace={isViewer ? undefined : onRenameSpace}
+                    onRenameSpace={contentReadOnly ? undefined : onRenameSpace}
                     onReorder={onReorderTab}
                     metaProvider={provider}
                     currentUserRole={role}
@@ -1149,7 +1151,7 @@ function ProjectWorkspace({
                             type={tab.type}
                             active={tab.id === activeSpace?.id}
                             visited={visited.has(tab.id)}
-                            readOnly={isViewer}
+                            readOnly={contentReadOnly}
                             myRole={role}
                           />
                         ))}
@@ -1181,7 +1183,8 @@ function ProjectWorkspace({
                             }}
                           />
                           <LeftFloatingMenu
-                            disabled={isViewer}
+                            disabled={contentReadOnly}
+                            commentEnabled={canComment(role)}
                             concealed={picking}
                             armedTool={placingAnnotation ? 'comment' : undefined}
                             onCreateNode={requestNodeCreate}

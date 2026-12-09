@@ -127,7 +127,7 @@ Invoke `/ui-demo-fidelity` ([skill](../../.claude/skills/ui-demo-fidelity/SKILL.
 | Kind | Words |
 |---|---|
 | Entities / types | `Studio` `Project` `Space` `Work` `Canvas` `Document` `Timeline` `Motion` `Agent` |
-| Roles | `Owner` `Editor` `Viewer` `Admin` `Maintainer` `Guest` |
+| Roles | `Owner` `Editor` `Commenter` `Viewer` `Admin` `Maintainer` `Guest` |
 | Field | `Slug` (capitalised as a label; slug values stay lowercase because they are URL parts) |
 
 ICU placeholders (`{studio}`) and URLs never change. repo-lint `no-translated-product-noun` and `src/i18n/__tests__/frozen-product-terms.test.ts` enforce it. Plural form, common-word homonyms and other copy detail: invoke `/web-i18n` ([skill](../../.claude/skills/web-i18n/SKILL.md)) before writing copy.

@@ -54,9 +54,10 @@ interface MembersModalProps {
 
 const ROLE_OPTIONS: ReadonlyArray<{
   value: Exclude<MemberRole, 'owner'>;
-  labelKey: 'role.editor' | 'role.viewer';
+  labelKey: 'role.editor' | 'role.commenter' | 'role.viewer';
 }> = [
   { value: 'editor', labelKey: 'role.editor' },
+  { value: 'commenter', labelKey: 'role.commenter' },
   { value: 'viewer', labelKey: 'role.viewer' },
 ];
 
@@ -511,7 +512,7 @@ function ModalMemberRow({
       </div>
       {member.role === 'owner' || isMe ? (
         <span className='shrink-0 text-sm font-medium text-foreground'>
-          {member.role === 'owner' ? t('role.owner') : t('role.' + (member.role === 'editor' ? 'editor' : 'viewer'))}
+          {t(`role.${member.role}`)}
         </span>
       ) : (
         <Select

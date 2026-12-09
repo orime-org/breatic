@@ -23,21 +23,25 @@ const FROZEN_TERMS: ReadonlyArray<readonly [string, string]> = [
   // Project roles — Title Case English.
   ['role.owner', 'Owner'],
   ['role.editor', 'Editor'],
+  ['role.commenter', 'Commenter'],
   ['role.viewer', 'Viewer'],
   // Studio container badge (project cards).
   ['studio.container.badge.roleOwner', 'Owner'],
   ['studio.container.badge.roleEditor', 'Editor'],
+  ['studio.container.badge.roleCommenter', 'Commenter'],
   ['studio.container.badge.roleViewer', 'Viewer'],
   // Recent landing card badge.
   ['studio.recent.role.owner', 'Owner'],
   ['studio.recent.role.editor', 'Editor'],
+  ['studio.recent.role.commenter', 'Commenter'],
   ['studio.recent.role.viewer', 'Viewer'],
   // Studio member roles.
   ['studio.container.members.roleAdmin', 'Admin'],
   ['studio.container.members.roleMaintainer', 'Maintainer'],
   ['studio.container.members.roleGuest', 'Guest'],
-  // Project-invite role labels (key name is edit/view, semantics editor/viewer).
+  // Project-invite role labels (key name is edit/comment/view, semantics editor/commenter/viewer).
   ['share.role.edit', 'Editor'],
+  ['share.role.comment', 'Commenter'],
   ['share.role.view', 'Viewer'],
   // Entity + space-type nouns — Title Case English.
   ['studio.container.tabs.projects', 'Projects'],

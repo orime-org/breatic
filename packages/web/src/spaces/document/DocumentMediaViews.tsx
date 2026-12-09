@@ -35,6 +35,8 @@ interface DocumentMediaViewsProps {
   editor: object & { readonly focus: () => void };
   /** Current project edit permission. */
   readOnly?: boolean;
+  /** Whether the user may comment; a Commenter may on a read-only body (inner#2291). Defaults to `!readOnly`. */
+  mayComment?: boolean;
   /** The document's vertical viewport, owned by its ScrollArea. */
   viewport?: HTMLElement | null;
 }
@@ -44,10 +46,11 @@ interface DocumentMediaViewsProps {
  * @param props - See {@link DocumentMediaViewsProps}.
  * @param props.editor - The editor.
  * @param props.readOnly - Current project edit permission.
+ * @param props.mayComment - Whether the user may comment.
  * @param props.viewport - The document's own scroll boundary.
  * @returns The portals.
  */
-export function DocumentMediaViews({ editor, readOnly = false, viewport = null }: DocumentMediaViewsProps): React.JSX.Element {
+export function DocumentMediaViews({ editor, readOnly = false, mayComment = !readOnly, viewport = null }: DocumentMediaViewsProps): React.JSX.Element {
   const subscribe = React.useCallback(
     (listener: () => void) => onMediaViewsChange(editor, listener),
     [editor],
@@ -76,7 +79,7 @@ export function DocumentMediaViews({ editor, readOnly = false, viewport = null }
   const hasComments = commentsOn(documentEditor) !== undefined;
   const commentActions = React.useMemo(
     (): MediaCommentActions => ({
-      comment: hasComments
+      comment: hasComments && mayComment
         ? (blockId) => {
           openMediaCommentDraft(documentEditor, blockId);
         }
@@ -90,7 +93,7 @@ export function DocumentMediaViews({ editor, readOnly = false, viewport = null }
           void attachToChat(projectId, [mediaItem(documentEditor, blockId)]);
         },
     }),
-    [documentEditor, hasComments, projectId],
+    [documentEditor, hasComments, mayComment, projectId],
   );
   const onHover = React.useCallback(
     (host: HTMLElement, on: boolean): void => {

@@ -94,7 +94,7 @@ export interface MediaBlockActions {
  * same for every media block in the body (inner#1316 §5.1, §5.4).
  */
 export interface MediaCommentActions {
-  /** Opens a comment draft on the block; null where the editor has no comments. */
+  /** Opens a comment draft on the block; null where the editor has no comments or the user may not comment. */
   readonly comment: ((blockId: string) => void) | null;
   /** Reads every open comment on the block. */
   readonly read: (blockId: string) => void;
@@ -660,8 +660,9 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
       <MediaPlayer ref={player} modality={type} src={props.url} size={mediaSize} videoControls={type === 'video' ? videoControls : undefined} />
     );
 
-  // A viewer's bar holds only full screen, which audio does not have.
-  const idle = readOnly && type === 'audio';
+  // A viewer's bar holds only full screen, which audio does not have; a
+  // Commenter's also holds Comment.
+  const idle = readOnly && comment === null && type === 'audio';
   const toolbar = (
     <div
       ref={holdToolbar}
@@ -753,7 +754,7 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
       >
         <MessageSquarePlus />
       </ToolButton>}
-      {!readOnly && !tableFullscreen && comment !== null && <ToolButton
+      {!tableFullscreen && comment !== null && <ToolButton
         tabbable={floating && panelShown}
         label={t('spaces.document.commands.comment')}
         action='comment'

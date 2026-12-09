@@ -85,7 +85,7 @@
       "restore_limit_reached": "{limit, plural, one {This studio's plan allows 1 project. Archive another project or upgrade to restore this one.} other {This studio's plan allows up to # projects. Archive another project or upgrade to restore this one.}}",
       "collaborator_limit_reached": "{limit, plural, =0 {This project does not allow collaborators. Upgrade to add some.} one {This project allows 1 collaborator. Upgrade to add more.} other {This project allows up to # collaborators. Upgrade to add more.}}",
       "collaborator_limit_reached_for_invitee": "This project is full. Ask its Owner to make room.",
-      "only_viewer_can_request_upgrade": "Only a Viewer can request a role upgrade",
+      "only_viewer_can_request_upgrade": "Only a Viewer or Commenter can request a role upgrade",
       "no_active_owner": "This project has no active Owner",
       "not_found": "Project not found",
       "archived": "This project is archived and can only be viewed.",
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} invited you to {project}",
-        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code>.",
+        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code>.",
         "action": "Open the invitation"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} asked for a bigger role on {project}",
-        "lead": "<b>{requester}</b> asked to become <code>{role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}</code> on <b>{project}</b>.",
+        "lead": "<b>{requester}</b> asked to become <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}}</code> on <b>{project}</b>.",
         "action": "Review this request"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} invited you to join {project}",
-        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code>.",
+        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code>.",
         "action": "Register and join"
       },
       "studio_signup_invite": {
@@ -3706,7 +3706,7 @@
     "upgradeRequest": {
       "ariaLabel": "Request editor access",
       "title": "Request editor access",
-      "description": "You are currently a viewer on this project. Send a message to the owner asking for editor access.",
+      "description": "You are currently a {role} on this project. Send a message to the owner asking for editor access.",
       "placeholder": "Optional message to the owner…",
       "submit": "Send request",
       "sending": "Sending…",
@@ -3834,7 +3834,7 @@
       "transferButton": "Transfer ownership…",
       "transferSelectPlaceholder": "Select a member",
       "transferSend": "Send request",
-      "transferNoCandidates": "No eligible members yet. Add an Editor or Viewer who also belongs to this Studio first.",
+      "transferNoCandidates": "No eligible members yet. Add an Editor, Commenter or Viewer who also belongs to this Studio first.",
       "transferSuccess": "Transfer request sent to {name}.",
       "transferFailed": "Could not send the transfer request. Please try again.",
       "transferPending": "Waiting for {name} to accept.",
@@ -4517,7 +4517,7 @@
         "filterEmpty": "No tasks match the filters."
       },
       "proposalBusy": "Another generation is being submitted.",
-      "readOnlyCreate": "Viewers can’t add, import or generate models.",
+      "readOnlyCreate": "Viewers and Commenters can’t add, import or generate models.",
       "force": {
         "low_poly_skips_parts": "Smart low-poly doesn't separate parts.",
         "parts_geometry_only": "Separate parts generates geometry only.",
@@ -4728,6 +4728,7 @@
   "role": {
     "owner": "Owner",
     "editor": "Editor",
+    "commenter": "Commenter",
     "viewer": "Viewer"
   },
   "share": {
@@ -4740,7 +4741,8 @@
     "invalidEmail": "Please enter a valid email address.",
     "role": {
       "view": "Viewer",
-      "edit": "Editor"
+      "edit": "Editor",
+      "comment": "Commenter"
     },
     "inviteSentPendingSignup": "{email} is not registered yet. We sent an email inviting them to register.",
     "awaitingSignup": "Waiting for registration",
@@ -4817,6 +4819,7 @@
       "studioTransferHint": "Accept to become the Studio Admin",
       "projectTransferHint": "Accept to become the Project Owner",
       "invitedAsEditor": "Joined as an editor",
+      "invitedAsCommenter": "Joined as a commenter",
       "invitedAsViewer": "Joined as a viewer"
     },
     "expiresLabel": {
@@ -4853,6 +4856,7 @@
       "role": {
         "owner": "Owner",
         "editor": "Editor",
+        "commenter": "Commenter",
         "viewer": "Viewer"
       },
       "title": "Recent",
@@ -4910,6 +4914,7 @@
       "badge": {
         "roleOwner": "Owner",
         "roleEditor": "Editor",
+        "roleCommenter": "Commenter",
         "roleViewer": "Viewer",
         "typePersonal": "Personal",
         "typeTeam": "Team",
@@ -5301,7 +5306,7 @@
     "loadingTitle": "Opening this request…",
     "loadingBody": "One moment while we look it up.",
     "title": "{kind, select, studio_invite {You've been invited to a Studio} project_invite {You've been invited to a Project} role_upgrade {Someone asked for a bigger role} project_join {Join request} project_transfer {A Project is being handed to you} studio_transfer {A Studio is being handed to you} other {Something needs your answer}}",
-    "body": "{kind, select, studio_invite {{actor} invited you to join {entity} as {role, select, maintainer {a Maintainer} guest {a Guest} other {a Member}}.} project_invite {{actor} invited you to work on {entity} as {role, select, editor {an Editor} viewer {a Viewer} other {a Member}}.} role_upgrade {{actor} asked to become {role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}} on {entity}.} project_join {{actor} asked to join {entity}.} project_transfer {{actor} wants to make you the Owner of {entity}.} studio_transfer {{actor} wants to make you the Admin of {entity}.} other {{actor} is waiting on your answer about {entity}.}}",
+    "body": "{kind, select, studio_invite {{actor} invited you to join {entity} as {role, select, maintainer {a Maintainer} guest {a Guest} other {a Member}}.} project_invite {{actor} invited you to work on {entity} as {role, select, editor {an Editor} commenter {a Commenter} viewer {a Viewer} other {a Member}}.} role_upgrade {{actor} asked to become {role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}} on {entity}.} project_join {{actor} asked to join {entity}.} project_transfer {{actor} wants to make you the Owner of {entity}.} studio_transfer {{actor} wants to make you the Admin of {entity}.} other {{actor} is waiting on your answer about {entity}.}}",
     "reason": "They said: {message}",
     "confirm": "{kind, select, role_upgrade {Approve} project_join {Approve} other {Accept}}",
     "decline": "{kind, select, role_upgrade {Decline} project_join {Decline} other {Decline}}",

@@ -85,7 +85,7 @@
       "restore_limit_reached": "{limit, plural, other {この Studio のプランで持てる Project は最大 # 件です。ほかの Project をアーカイブするか、アップグレードすると復元できます。}}",
       "collaborator_limit_reached": "{limit, plural, =0 {この Project ではコラボレーターを追加できません。アップグレードすると追加できます。} other {この Project のコラボレーターは最大 # 人です。アップグレードするとさらに追加できます。}}",
       "collaborator_limit_reached_for_invitee": "この Project のコラボレーター枠は満員です。Owner に空きを作ってもらってください。",
-      "only_viewer_can_request_upgrade": "ロールの昇格を申請できるのは Viewer だけです",
+      "only_viewer_can_request_upgrade": "ロールの昇格を申請できるのは Viewer と Commenter だけです",
       "no_active_owner": "この Project には現任の Owner がいません",
       "not_found": "Project が見つかりません",
       "archived": "この Project はアーカイブ済みのため閲覧のみです。",
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} さんから {project} への招待が届いています",
-        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> として招待しています。",
+        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code> として招待しています。",
         "action": "招待を開く"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} さんが {project} でより上位のロールを申請しています",
-        "lead": "<b>{requester}</b> さんが <b>{project}</b> で <code>{role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}</code> になることを申請しています。",
+        "lead": "<b>{requester}</b> さんが <b>{project}</b> で <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}}</code> になることを申請しています。",
         "action": "この申請を確認する"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} さんが {project} に招待しています",
-        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> として招待しています。",
+        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code> として招待しています。",
         "action": "登録して参加"
       },
       "studio_signup_invite": {
@@ -3706,7 +3706,7 @@
     "upgradeRequest": {
       "ariaLabel": "Editor 権限をリクエスト",
       "title": "Editor 権限をリクエスト",
-      "description": "現在この Project の Viewer です。Project Owner にメッセージを送り、Editor 権限をリクエストできます。",
+      "description": "現在この Project の {role} です。Project Owner にメッセージを送り、Editor 権限をリクエストできます。",
       "placeholder": "Project Owner へのメッセージ(任意)…",
       "submit": "リクエストを送信",
       "sending": "送信中…",
@@ -3834,7 +3834,7 @@
       "transferButton": "所有権を委譲…",
       "transferSelectPlaceholder": "メンバーを選択",
       "transferSend": "リクエストを送信",
-      "transferNoCandidates": "対象のメンバーがいません。まず同じ Studio に属する Editor または Viewer を追加してください。",
+      "transferNoCandidates": "対象のメンバーがいません。まず同じ Studio に属する Editor、Commenter、または Viewer を追加してください。",
       "transferSuccess": "{name} に委譲リクエストを送信しました。",
       "transferFailed": "委譲リクエストを送信できませんでした。もう一度お試しください。",
       "transferPending": "{name} の承諾を待っています。",
@@ -4517,7 +4517,7 @@
         "filterEmpty": "条件に合うタスクはありません。"
       },
       "proposalBusy": "別の生成を送信中です。",
-      "readOnlyCreate": "Viewer はモデルを追加・インポート・生成できません。",
+      "readOnlyCreate": "Viewer と Commenter はモデルを追加・インポート・生成できません。",
       "force": {
         "low_poly_skips_parts": "スマートローポリではパーツ分割できません。",
         "parts_geometry_only": "パーツ分割はジオメトリのみ生成します。",
@@ -4728,6 +4728,7 @@
   "role": {
     "owner": "Owner",
     "editor": "Editor",
+    "commenter": "Commenter",
     "viewer": "Viewer"
   },
   "share": {
@@ -4740,7 +4741,8 @@
     "invalidEmail": "有効なメールアドレスを入力してください。",
     "role": {
       "view": "Viewer",
-      "edit": "Editor"
+      "edit": "Editor",
+      "comment": "Commenter"
     },
     "inviteSentPendingSignup": "{email} は未登録です。登録を案内する招待メールを送信しました。",
     "awaitingSignup": "登録待ち",
@@ -4817,6 +4819,7 @@
       "studioTransferHint": "承認すると Studio の Admin になります",
       "projectTransferHint": "承認すると Project の Owner になります",
       "invitedAsEditor": "Editor として参加",
+      "invitedAsCommenter": "Commenter として参加",
       "invitedAsViewer": "Viewer として参加"
     },
     "expiresLabel": {
@@ -4853,6 +4856,7 @@
       "role": {
         "owner": "Owner",
         "editor": "Editor",
+        "commenter": "Commenter",
         "viewer": "Viewer"
       },
       "title": "最近",
@@ -4910,6 +4914,7 @@
       "badge": {
         "roleOwner": "Owner",
         "roleEditor": "Editor",
+        "roleCommenter": "Commenter",
         "roleViewer": "Viewer",
         "typePersonal": "個人",
         "typeTeam": "チーム",
@@ -5301,7 +5306,7 @@
     "loadingTitle": "リクエストを開いています…",
     "loadingBody": "少々お待ちください。",
     "title": "{kind, select, studio_invite {Studio に招待されています} project_invite {Project に招待されています} role_upgrade {権限の変更を求められています} project_join {参加リクエスト} project_transfer {Project を引き継ぐよう求められています} studio_transfer {Studio を引き継ぐよう求められています} other {回答が必要です}}",
-    "body": "{kind, select, studio_invite {{actor} さんが {entity} に {role, select, maintainer {Maintainer} guest {Guest} other {Member}} として招待しています。} project_invite {{actor} さんが {entity} に {role, select, editor {Editor} viewer {Viewer} other {Member}} として招待しています。} role_upgrade {{actor} さんが {entity} で {role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}} になることを申請しています。} project_join {{actor} さんが {entity} への参加をリクエストしています。} project_transfer {{actor} さんが {entity} の Owner をあなたに引き継ごうとしています。} studio_transfer {{actor} さんが {entity} の Admin をあなたに引き継ごうとしています。} other {{actor} さんが {entity} についてあなたの回答を待っています。}}",
+    "body": "{kind, select, studio_invite {{actor} さんが {entity} に {role, select, maintainer {Maintainer} guest {Guest} other {Member}} として招待しています。} project_invite {{actor} さんが {entity} に {role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}} として招待しています。} role_upgrade {{actor} さんが {entity} で {role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}} になることを申請しています。} project_join {{actor} さんが {entity} への参加をリクエストしています。} project_transfer {{actor} さんが {entity} の Owner をあなたに引き継ごうとしています。} studio_transfer {{actor} さんが {entity} の Admin をあなたに引き継ごうとしています。} other {{actor} さんが {entity} についてあなたの回答を待っています。}}",
     "reason": "コメント：{message}",
     "confirm": "{kind, select, role_upgrade {承認} project_join {承認} other {承諾する}}",
     "decline": "{kind, select, role_upgrade {却下} project_join {拒否} other {辞退する}}",

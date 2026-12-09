@@ -10,9 +10,9 @@ import { setLocale, type ProjectRole } from '@breatic/shared';
 
 import type { AnnotationNodeView } from '@web/data/yjs/node-view';
 import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky';
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import {
   NOTE_BOX_MAX_HEIGHT,
-  NOTE_MAX_CHARS,
   NOTE_MENTION_CLASS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';

@@ -460,13 +460,19 @@ interface SelectionBubbleBarProps {
    */
   viewport: HTMLElement;
   /**
-   * True for a viewer, and then the bar is not rendered at all.
+   * True for a viewer or commenter. A viewer gets no bar at all.
    *
    * Not "rendered but disabled": this bar only appears because someone
    * selected text, and a bar whose every button is dead is nothing but noise
    * (ruling §3.3.1).
    */
   readOnly?: boolean;
+  /**
+   * Whether the user may comment. On a read-only body a Commenter still may
+   * (inner#2291), and the bar then carries Comment alone. Defaults to
+   * `!readOnly`.
+   */
+  mayComment?: boolean;
 }
 
 /**
@@ -481,16 +487,18 @@ interface SelectionBubbleBarProps {
  * @param root0 - Bar props.
  * @param root0.editor - The editor this bar acts on.
  * @param root0.viewport - The body scroller's viewport, holding the editor.
- * @param root0.readOnly - True for a viewer; the bar stays away entirely.
+ * @param root0.readOnly - True for a viewer or commenter; the bar keeps only what they may do.
+ * @param root0.mayComment - Whether the user may comment; a read-only bar then carries Comment alone.
  * @returns The bar, or null for a viewer.
  */
 export function SelectionBubbleBar({
   editor,
   viewport,
   readOnly = false,
+  mayComment = !readOnly,
 }: SelectionBubbleBarProps): React.JSX.Element | null {
-  if (readOnly) return null;
-  return <BubbleBar editor={editor} viewport={viewport} />;
+  if (readOnly && !mayComment) return null;
+  return <BubbleBar editor={editor} viewport={viewport} commentOnly={readOnly} />;
 }
 
 /**
@@ -499,14 +507,17 @@ export function SelectionBubbleBar({
  * @param root0.editor - The editor this bar acts on.
  * @param root0.viewport - The body's visible box: what the anchor is judged
  *   against, what flip treats as its boundary, and what scrolling is watched on.
+ * @param root0.commentOnly - Whether the bar carries Comment alone (a Commenter on a read-only body).
  * @returns The bar.
  */
 function BubbleBar({
   editor,
   viewport,
+  commentOnly,
 }: {
   editor: BubbleEditor;
   viewport: HTMLElement;
+  commentOnly: boolean;
 }): React.JSX.Element | null {
   // The bar element, as state rather than only a ref: the four slots mount
   // their menus INSIDE it (`container`), and a ref is still null on the render
@@ -556,7 +567,7 @@ function BubbleBar({
   const projectId = useDocumentProjectId();
   const fullscreen = useTableFullscreen(editor).table !== null;
   const groups = React.useMemo(
-    () => BUBBLE_GROUPS.flatMap((group): BubbleGroup[] => {
+    () => BUBBLE_GROUPS.filter((group) => !commentOnly || group.key === 'comment').flatMap((group): BubbleGroup[] => {
       /**
        * The entries that can be on the bar here.
        * @param tools - A group's entries.
@@ -571,7 +582,7 @@ function BubbleBar({
       if (slot === undefined && tools.length === 0 && after.length === 0 && group.panels.length === 0) return [];
       return [{ ...group, slot, tools, after }];
     }),
-    [overCells, projectId, fullscreen],
+    [overCells, projectId, fullscreen, commentOnly],
   );
 
   /**
