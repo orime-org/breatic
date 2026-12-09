@@ -4,7 +4,8 @@
 /**
  * What stands at the top of the body column (inner#2142 design 6, 8): the
  * rail in the right-hand gutter and the extract panel above the text, with
- * the style settings dialog they open. Under the snapshot panel or a
+ * the style settings dialog they open and, in a Project, opening a file into
+ * the body (inner#2351). Under the snapshot panel or a
  * full-screen table they are hidden, and the extract session carries on
  * behind them (design 13.2 E14). Setting cards another document sent here
  * are written once this document is on screen and may write.
@@ -20,10 +21,13 @@ import { useDocumentSettingLandings } from '@web/stores/document-setting-landing
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
 import { landSettingCards } from '@web/spaces/document/document-setting-landing';
+import { OPEN_ACCEPT } from '@web/spaces/document/document-open-read';
 import { DocumentExtractPanel } from '@web/spaces/document/DocumentExtractPanel';
+import { DocumentOpenDialog } from '@web/spaces/document/DocumentOpenDialog';
 import { DocumentRail } from '@web/spaces/document/DocumentRail';
 import { DocumentStyleDialog } from '@web/spaces/document/DocumentStyleDialog';
 import { useDocumentExtract } from '@web/spaces/document/use-document-extract';
+import { useDocumentOpen } from '@web/spaces/document/use-document-open';
 import { useDocumentStyles } from '@web/spaces/document/use-document-styles';
 
 /** How long a card an insert wrote stays marked, as a landed proposal does. */
@@ -57,6 +61,8 @@ export function DocumentBodyTop(props: DocumentBodyTopProps): React.JSX.Element 
     if (props.hidden) return null;
     return (
       <DocumentRail
+        onOpenDocument={null}
+        openingDocument={false}
         commentsOpen={props.commentsOpen}
         onOpenComments={props.onOpenComments}
         unresolvedComments={props.unresolvedComments}
@@ -108,6 +114,8 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
     onLanded,
   });
 
+  const opened = useDocumentOpen({ handle, writeAccess, onLanded });
+
   // Cards another document sent here (design 6.5 step 3): written once the
   // connection has said whether it may write.
   const pending = useDocumentSettingLandings((s) => s.pending);
@@ -142,6 +150,8 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
     <>
       {hidden ? null : (
         <DocumentRail
+          onOpenDocument={readOnly ? null : opened.pick}
+          openingDocument={opened.opening}
           commentsOpen={props.commentsOpen}
           onOpenComments={props.onOpenComments}
           unresolvedComments={props.unresolvedComments}
@@ -166,6 +176,19 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
         />
       </div>
       <DocumentStyleDialog open={stylesOpen} onOpenChange={setStylesOpen} styles={styles} readOnly={readOnly} />
+      {readOnly ? null : (
+        <input
+          ref={opened.inputRef}
+          type='file'
+          accept={OPEN_ACCEPT}
+          className='hidden'
+          aria-hidden='true'
+          tabIndex={-1}
+          data-testid='doc-open-file-input'
+          onChange={opened.onPicked}
+        />
+      )}
+      <DocumentOpenDialog fileName={opened.waitingName} onCancel={opened.cancel} onInsert={opened.insert} onReplace={opened.replace} />
     </>
   );
 }

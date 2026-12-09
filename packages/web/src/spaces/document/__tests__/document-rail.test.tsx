@@ -32,7 +32,7 @@ const SCOPE = { projectId: 'p', spaceId: 's' };
 
 /** Each button top to bottom: its test id, the key of its name, and that name in English. */
 const BUTTONS = [
-  ['doc-rail-open', 'spaces.document.rail.open', 'Open document'],
+  ['doc-rail-open', 'spaces.document.rail.open', 'Open file'],
   ['doc-rail-comments', 'spaces.document.rail.comments', 'Comments'],
   ['doc-rail-snapshots', 'spaces.document.rail.snapshots', 'Snapshots'],
   ['doc-rail-extract-character', 'spaces.document.rail.extract.character', 'Character extraction'],

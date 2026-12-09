@@ -1,0 +1,127 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Opening a file into the body (inner#2351 design §3): the rail's button
+ * opens the file picker, the picked file is read in the browser while the
+ * button waits, and the read file waits for the user's choice of where it
+ * goes. Whether the body may be written is checked when it is written, as
+ * the extract's insert checks it.
+ */
+
+import * as React from 'react';
+import { getLocale } from '@breatic/shared';
+
+import type { WriteAccess } from '@web/data/yjs/collab-socket';
+import { docNameOf } from '@web/data/yjs/manager';
+import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
+import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
+import { readOpenFile } from '@web/spaces/document/document-open-read';
+import { writeOpenedAtEnd, writeOpenedOverBody, type OpenWriteResult } from '@web/spaces/document/document-open-write';
+import type { Transfer } from '@web/spaces/document/document-paste-read';
+
+/** A read file waiting for the user's choice. */
+interface Waiting {
+  readonly name: string;
+  readonly transfer: Transfer;
+}
+
+/** What the rail, the file picker and the dialog are given. */
+export interface DocumentOpen {
+  /** The file picker the button opens. */
+  readonly inputRef: React.RefObject<HTMLInputElement | null>;
+  /** Whether a picked file is being read. */
+  readonly opening: boolean;
+  /** The read file's name, or null while none waits. */
+  readonly waitingName: string | null;
+  /** Opens the file picker. */
+  readonly pick: () => void;
+  /** Reads the picked file. */
+  readonly onPicked: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  /** Drops the read file. */
+  readonly cancel: () => void;
+  /** Writes the read file at the end of the body. */
+  readonly insert: () => void;
+  /** Writes the read file over the whole body. */
+  readonly replace: () => void;
+}
+
+/**
+ * The open flow of one body.
+ * @param options - The body and what follows a write.
+ * @param options.handle - The body's editor and its undo manager.
+ * @param options.writeAccess - Whether the connection may write.
+ * @param options.onLanded - Shows a block that was just written.
+ * @returns What the rail, the file picker and the dialog are given.
+ */
+export function useDocumentOpen({
+  handle,
+  writeAccess,
+  onLanded,
+}: {
+  handle: Pick<DocumentEditorHandle, 'editor' | 'undoManager'>;
+  writeAccess: WriteAccess;
+  onLanded: (blockId: string) => void;
+}): DocumentOpen {
+  const t = useTranslation();
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const [opening, setOpening] = React.useState(false);
+  const [waiting, setWaiting] = React.useState<Waiting | null>(null);
+
+  const pick = React.useCallback((): void => inputRef.current?.click(), []);
+
+  const onPicked = React.useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>): void => {
+      const file = event.target.files?.[0];
+      // Picking the same file again must fire a change.
+      event.target.value = '';
+      if (file === undefined) return;
+      setOpening(true);
+      void readOpenFile(file, getLocale()).then((read) => {
+        setOpening(false);
+        if (read.ok) setWaiting({ name: file.name, transfer: read.transfer });
+        else if (read.reason === 'unsupported') toast.error(t('spaces.document.open.unsupported'));
+        else toast.error(t(`spaces.document.open.${read.reason}`, { file: file.name }));
+      });
+    },
+    [t],
+  );
+
+  const cancel = React.useCallback((): void => setWaiting(null), []);
+
+  /**
+   * Writes the waiting file, once the body may be written.
+   * @param write - How it is written.
+   * @returns How it went, or null when the body may not be written.
+   */
+  const write = React.useCallback(
+    (write: typeof writeOpenedAtEnd): OpenWriteResult | null => {
+      if (waiting === null) return null;
+      setWaiting(null);
+      if (writeAccess === 'unknown') {
+        toast.warning(t('project.space.error.notSynced'));
+        return null;
+      }
+      if (writeAccess === 'denied' || !handle.editor.isEditable) {
+        toast.warning(t('chat.documentProposal.readOnly'));
+        return null;
+      }
+      return write(handle, waiting.transfer, docNameOf(handle.undoManager.doc));
+    },
+    [waiting, writeAccess, handle, t],
+  );
+
+  const insert = React.useCallback((): void => {
+    const result = write(writeOpenedAtEnd);
+    if (result?.outcome === 'written') onLanded(result.firstBlockId);
+  }, [write, onLanded]);
+
+  const replace = React.useCallback((): void => {
+    const name = waiting?.name ?? '';
+    const result = write(writeOpenedOverBody);
+    if (result?.outcome === 'written') toast.success(t('spaces.document.open.replaced', { file: name }));
+  }, [write, waiting, t]);
+
+  return { inputRef, opening, waitingName: waiting?.name ?? null, pick, onPicked, cancel, insert, replace };
+}

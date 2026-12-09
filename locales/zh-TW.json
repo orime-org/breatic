@@ -4237,7 +4237,20 @@
         "placeholder": "[{field}待補]",
         "separator": "，"
       },
+      "open": {
+        "chooseTitle": "開啟「{file}」",
+        "replace": "覆蓋目前內容",
+        "insert": "插入到結尾",
+        "replaceTitle": "覆蓋目前內容？",
+        "replaceBody": "目前正文會換成「{file}」的內容，所有協作者會立即看到。可以按 Cmd/Ctrl+Z 復原。",
+        "replaceConfirm": "覆蓋",
+        "replaced": "已用「{file}」覆蓋。按 Cmd/Ctrl+Z 可以復原。",
+        "unsupported": "不支援這種檔案，可以開啟 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」裡沒有讀到文字。",
+        "unreadable": "「{file}」打不開，可能已損壞或設了密碼。"
+      },
       "rail": {
+        "open": "開啟檔案",
         "comments": "批註",
         "snapshots": "快照",
         "extract": {
