@@ -235,7 +235,7 @@ test('a PDF goes in as its paragraphs', async ({ page }) => {
   await expect.poll(() => blocks(page)).toEqual(['paragraph:Chapter One', 'paragraph:The rain came early that year.']);
 });
 
-test('a file of another kind, an empty one and a damaged one are refused with a message, the body kept', async ({ page }) => {
+test('a file of another kind, an empty one, one of only a picture beside it and a damaged one are refused with a message, the body kept', async ({ page }) => {
   await openFreshDocument(page);
   await page.keyboard.type('Kept as it is');
 
@@ -244,6 +244,12 @@ test('a file of another kind, an empty one and a damaged one are refused with a 
 
   await openFile(page, { name: 'blank.txt', mimeType: 'text/plain', buffer: Buffer.from(' \n\n ') });
   await expect(page.getByText('No text was found in “blank.txt”.')).toBeVisible();
+
+  // Only a picture beside the file, which a picked file cannot bring along:
+  // no choice is offered, and the picture left out is counted.
+  await openFile(page, { name: 'cover.md', mimeType: 'text/markdown', buffer: Buffer.from('![](images/cover.png)\n') });
+  await expect(page.getByText('No text was found in “cover.md”.')).toBeVisible();
+  await expect(page.getByText('1 image, video or audio was not pasted.', { exact: false })).toBeVisible();
 
   await openFile(page, { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf at all') });
   await expect(page.getByText('“broken.pdf” can’t be opened.', { exact: false })).toBeVisible({ timeout: 15_000 });
