@@ -20,7 +20,6 @@ import { Editor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer, type Rea
 import { Suggestion } from '@tiptap/suggestion';
 import * as React from 'react';
 
-import { Avatar, AvatarFallback, AvatarImage } from '@web/components/ui/avatar';
 import {
   ANNOTATION_MENTION_NODE,
   docFromMentionText,
@@ -32,6 +31,8 @@ import { makeMentionSuggestion } from '@web/features/reference-mention/mention-s
 import { createLocalUserInputTracker } from '@web/features/reference-mention/reference-mention-local-input';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
+import { useCurrentUserStore } from '@web/stores/current-user';
+import { StudioAvatar } from '@web/ui/StudioAvatar';
 
 export type { MentionMember };
 
@@ -138,18 +139,20 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
   const suggestion = makeMentionSuggestion<MentionMember>({
     resolveList: (query) => {
       const q = query.toLowerCase().replace(/\s+/g, '');
-      const items = live.current.members.filter((m) => m.name.toLowerCase().replace(/\s+/g, '').includes(q));
+      // The writer is listed last: mentioning oneself is allowed, and the list's first row is what Enter picks.
+      const self = useCurrentUserStore.getState().user?.id;
+      const items = live.current.members
+        .filter((m) => m.name.toLowerCase().replace(/\s+/g, '').includes(q))
+        .sort((a, b) => Number(a.id === self) - Number(b.id === self));
       return { items, emptyLabel: live.current.emptyLabel };
     },
     content: (member) => ({ type: ANNOTATION_MENTION_NODE, attrs: { userId: member.id, name: member.name } }),
     itemKey: (member) => member.id,
     renderItem: (member) => (
-      <span className='flex items-center gap-2'>
-        <Avatar className='h-5 w-5'>
-          {member.avatarUrl ? <AvatarImage src={member.avatarUrl} alt='' /> : null}
-          <AvatarFallback className='text-2xs'>{member.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-        </Avatar>
+      <span className='flex min-w-0 items-center gap-2'>
+        <StudioAvatar name={member.name} type='personal' avatarUrl={member.avatarUrl ?? null} size='xs' data-testid='mention-member-avatar' />
         <span data-mention-name='' className='truncate'>{member.name}</span>
+        {member.handle ? <span data-mention-handle='' className='ml-auto shrink-0 pl-2 text-xs text-muted-foreground'>@{member.handle}</span> : null}
       </span>
     ),
     // Above the `@`, its left edge on the `@`: a write box takes its lines below where they start (user 2026-12-08).

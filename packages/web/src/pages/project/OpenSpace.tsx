@@ -100,7 +100,7 @@ export const OpenSpace = React.memo(function OpenSpace({
   const place = React.useMemo(() => ({ projectId, spaceId, spaceType: type }), [projectId, spaceId, type]);
   // Who annotations in this Space can mention, and the names mentions show (inner#2342).
   const { members } = useProjectMembers(projectId);
-  const roster = React.useMemo(() => members.map((m) => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl })), [members]);
+  const roster = React.useMemo(() => members.map((m) => ({ id: m.userId, name: m.name, avatarUrl: m.avatarUrl, handle: m.handle })), [members]);
   const body = visited ? (
     <React.Activity mode={active ? 'visible' : 'hidden'}>
       <AnnotationPlaceProvider place={place}>

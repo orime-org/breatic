@@ -27,6 +27,8 @@ export interface Member {
   email: string;
   role: MemberRole;
   avatarUrl?: string;
+  /** The member's `@handle`, when their profile has one. */
+  handle?: string;
 }
 
 export const membersApi = {

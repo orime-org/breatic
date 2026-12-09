@@ -13,6 +13,8 @@ export interface MentionMember {
   id: string;
   name: string;
   avatarUrl: string | null | undefined;
+  /** Their `@handle`, which tells two members of the same name apart. */
+  handle?: string | null;
 }
 
 interface Roster {

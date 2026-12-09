@@ -14,19 +14,21 @@ import { mentionMarkdown } from '@breatic/shared';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
 import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
 import type { MentionMember } from '@web/features/annotation-mentions/MentionTextBox';
+import { useCurrentUserStore } from '@web/stores/current-user';
 
 const LI = '11111111-1111-4111-8111-111111111111';
 const LX = '22222222-2222-4222-8222-222222222222';
 const CHEN = '33333333-3333-4333-8333-333333333333';
 
 const MEMBERS: MentionMember[] = [
-  { id: LI, name: 'Li Yiming', avatarUrl: null },
-  { id: LX, name: 'Li Xiaohe', avatarUrl: null },
-  { id: CHEN, name: 'Chen Mo', avatarUrl: null },
+  { id: LI, name: 'Li Yiming', avatarUrl: null, handle: 'liyiming' },
+  { id: LX, name: 'Li Xiaohe', avatarUrl: null, handle: 'lixh' },
+  { id: CHEN, name: 'Chen Mo', avatarUrl: null, handle: 'chenmo' },
 ];
 
 afterEach(() => {
   document.body.innerHTML = '';
+  useCurrentUserStore.setState({ user: null });
 });
 
 /**
@@ -95,6 +97,28 @@ describe('MentionTextBox', () => {
     await waitFor(() => expect(listed()).toEqual(['Li Yiming', 'Li Xiaohe']));
     type(editor, 'x');
     await waitFor(() => expect(listed()).toEqual(['Li Xiaohe']));
+  });
+
+  it('shows each member\'s @handle beside their name, so two of the same name can be told apart (inner#2342 visual 3)', async () => {
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    const handles = [...document.querySelectorAll('[data-mention-handle]')].map((h) => h.textContent);
+    expect(handles).toEqual(['@liyiming', '@lixh', '@chenmo']);
+  });
+
+  it('draws each member\'s avatar as their studio avatar (inner#2342 visual 2)', async () => {
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    expect(document.querySelectorAll('[data-testid^="reference-mention-option-"] [data-testid="mention-member-avatar"]')).toHaveLength(3);
+  });
+
+  it('lists the writer last, still pickable (inner#2342 visual 7)', async () => {
+    useCurrentUserStore.setState({ user: { id: LI, name: 'Li Yiming' } as never });
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toEqual(['Li Xiaohe', 'Chen Mo', 'Li Yiming']));
   });
 
   it('shows no list once what follows the @ matches no member, as the shared @ list does', async () => {

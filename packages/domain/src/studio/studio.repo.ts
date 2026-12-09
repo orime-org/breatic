@@ -221,17 +221,18 @@ export async function lockStudio(studioId: string, tx: DbTx): Promise<boolean> {
  * absent from the map; callers fall back to the email local-part (and a
  * null avatar).
  * @param createdByUserIds - User UUIDs to resolve (empty input → empty map)
- * @returns Map of `userId → { name, avatarUrl }`
+ * @returns Map of `userId → { name, avatarUrl, slug }` (the slug is the user's `@handle`)
  */
 export async function getPersonalIdentitiesByCreators(
   createdByUserIds: string[],
-): Promise<Map<string, { name: string; avatarUrl: string | null }>> {
+): Promise<Map<string, { name: string; avatarUrl: string | null; slug: string }>> {
   if (createdByUserIds.length === 0) return new Map();
   const rows = await db
     .select({
       createdByUserId: studios.createdByUserId,
       name: studios.name,
       avatarUrl: studios.avatarUrl,
+      slug: studios.slug,
     })
     .from(studios)
     .where(
@@ -242,7 +243,7 @@ export async function getPersonalIdentitiesByCreators(
       ),
     );
   return new Map(
-    rows.map((r) => [r.createdByUserId, { name: r.name, avatarUrl: r.avatarUrl }]),
+    rows.map((r) => [r.createdByUserId, { name: r.name, avatarUrl: r.avatarUrl, slug: r.slug }]),
   );
 }
 
