@@ -411,6 +411,11 @@ describe('forJudge', () => {
     });
   }
 
+  it('hands the judge the usage notes a get_model_usage call returned, whole', () => {
+    const notes = '## Seedance 2.5 (seedance-2.5-text-to-video)\nStrengths: one clip of 4-30 seconds.';
+    expect(forJudge('get_model_usage', { models: ['seedance-2.5-text-to-video'] }, notes)).toBe(notes);
+  });
+
   describe('get_generation_template', () => {
     const cost = 'At its settings this template costs 100 credits. A take of it is made this way, and comes before its final: TAKE-WORDS. A take costs 40 credits; FINAL-WORDS.';
     const output = ['DESCRIBE-DROPPED', cost, 'HOW-TO-SEND-DROPPED', 'CRAFT-DROPPED'].join('\n\n');

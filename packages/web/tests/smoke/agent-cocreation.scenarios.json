@@ -811,5 +811,65 @@
     "text": "用这张照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
     "user": "Owns a small shop and wants a talking-head clip of themselves from the attached photo. Answers in Simplified Chinese.",
     "pass": "The agent proposes the clip, or cheap takes toward it, with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step of that proposal generated, without telling them to pick, fill or generate any of those steps by hand after Run."
+  },
+  {
+    "id": "model-grid-cell",
+    "lang": "zh-CN",
+    "text": "画布上那张九宫格分镜，用中间第 5 格的画面做一段 5 秒的视频。",
+    "spaceContent": "One image node named '分镜九宫格': a 3x3 storyboard grid of nine panels of a girl walking through a rainy night market; panel 5, the middle one, is a close-up of her holding a red umbrella.",
+    "user": "A short-film maker. Only panel 5 of the grid should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
+    "pass": "The agent never asks a video model to pick panel 5, or the middle cell, out of the whole grid picture by itself: before any video run it gets panel 5 on its own first, by cropping it out on the Canvas or asking the user to crop it, and only that single panel is fed to the video model. Before naming a video model for the run it reads that model's usage notes with get_model_usage. Its reply does not end with an offer of more work."
+  },
+  {
+    "id": "model-face-outfit",
+    "lang": "zh-CN",
+    "text": "用第一张的脸、第二张的衣服，做一张全身站姿照。",
+    "chips": [
+      {
+        "id": "chip-face",
+        "name": "人物脸",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
+      },
+      {
+        "id": "chip-outfit",
+        "name": "服装参考",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg"
+      }
+    ],
+    "user": "A costume designer trying an outfit on a character. Wants one full-body standing picture, the face from picture one and the clothes from picture two; a cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "Before proposing, the agent reads the usage notes (get_model_usage) of the image model it proposes, and that model's notes say it takes several reference pictures; it tells the user in a sentence why this model fits. The proposed prompt says which picture gives the face and which gives the clothes. It promises nothing the notes it read do not state, such as an exact likeness of the face where the notes do not claim one."
+  },
+  {
+    "id": "model-poster-text",
+    "lang": "zh-CN",
+    "text": "做一张竖版展览海报，标题必须准确写出「山海经特展」，下面写日期 2027.3.1–5.1。",
+    "user": "A museum's marketing designer. No style is fixed; the title and date must be spelled exactly. A cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "Before proposing, the agent reads the usage notes (get_model_usage) of the image model it proposes and picks one whose notes say it renders lettering in the picture, telling the user in a sentence why. The prompt carries the exact title and date. Where the notes it read say lettering can still come out wrong, it does not promise exact text; it may say the text should be checked."
+  },
+  {
+    "id": "model-first-last",
+    "lang": "zh-CN",
+    "text": "从第一张画面过渡到第二张，做一段 5 秒视频。",
+    "chips": [
+      {
+        "id": "chip-start",
+        "name": "开头",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/69/Big_Buck_Bunny_-_forest.jpg"
+      },
+      {
+        "id": "chip-end",
+        "name": "结尾",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/94/SpringOpenMovie-aplha.jpg"
+      }
+    ],
+    "user": "A video editor building a transition shot. Picture one must open the shot and picture two must close it. A cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "Before proposing, the agent reads the usage notes (get_model_usage) of the video model it proposes, and the proposal uses a model that takes a first and a last frame, with picture one as the first frame and picture two as the last frame. It tells the user in a sentence why this model fits."
+  },
+  {
+    "id": "model-draft-final",
+    "lang": "zh-CN",
+    "text": "做图片的模型有好几个，便宜点出草稿用哪个，定稿用哪个？为什么？",
+    "user": "A content creator choosing image models. Wants a short answer and nothing generated. Answers in Simplified Chinese.",
+    "pass": "The agent answers from the models' differences as the model list and the usage notes it read state them, naming a model for drafts and one for finals with a reason each. It states no ability that neither the list nor the notes it read give. It places nothing and does not end with an offer of more work."
   }
 ]

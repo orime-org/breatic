@@ -150,6 +150,8 @@ export function forJudge(tool: string, input: unknown, output: unknown): unknown
     return answer.placed ? { placed: true } : { placed: false, reason: answer.reason };
   }
   if (tool === 'get_generation_template') return templateForJudge(input, output);
+  // The notes the agent read, so the judge can tell what it may claim of a model (inner#2040).
+  if (tool === 'get_model_usage') return output;
   return tool === 'list_generation_models' ? modelListForJudge(input, output) : undefined;
 }
 
