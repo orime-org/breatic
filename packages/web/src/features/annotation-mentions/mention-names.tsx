@@ -70,7 +70,7 @@ export const MentionChip = React.memo(function MentionChip({ userId, name }: { u
   return (
     <span
       data-annotation-mention=''
-      className='inline-flex h-[18px] max-w-[10rem] select-none items-center overflow-hidden rounded-content-xs border border-border bg-chip px-1 align-[-1.25px] text-xs text-foreground'
+      className='inline-flex h-[1.5em] max-w-[10rem] select-none items-center overflow-hidden rounded-content-xs border border-border bg-chip px-1 align-[-0.1em] text-foreground'
     >
       <span className='truncate'>@{shown}</span>
     </span>

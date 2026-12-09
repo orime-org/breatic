@@ -110,6 +110,13 @@ describe('annotation notices in the bell', () => {
     expect(headline).toHaveTextContent('Script');
   });
 
+  it('draws Open as an outline button, as weighty as Mark read; a filled one is for requests waiting on the user (inner#2342 visual 6)', async () => {
+    await openBell([notice('n1', 'annotation.mention')]);
+    const open = await screen.findByTestId('bell-open-annotation-n1');
+    expect(open.className).toContain('border-border');
+    expect(open.className).not.toContain('bg-primary');
+  });
+
   it('marks the notice read and takes the user to the Project with the annotation to open', async () => {
     const user = await openBell([notice('n1', 'annotation.mention')]);
     await user.click(await screen.findByTestId('bell-open-annotation-n1'));

@@ -306,6 +306,7 @@ function NotificationItem({
         </span>
         {annotation !== null ? (
           <Button
+            variant='outline'
             size='sm'
             className='h-7 px-3 text-xs'
             onClick={() => onOpenAnnotation(annotation)}

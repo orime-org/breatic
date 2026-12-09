@@ -13,6 +13,7 @@ import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky
 import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_MAX_CHARS,
+  NOTE_MENTION_CLASS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
 import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
@@ -190,6 +191,12 @@ describe('a sticky on the canvas', () => {
   afterEach(() => {
     setLocale('en');
     useCurrentUserStore.setState({ user: null });
+  });
+
+  it('tints a mention with the note colour rather than the grey chip (inner#2342 visual 4)', () => {
+    mount(sticky());
+    expect(NOTE_MENTION_CLASS).toContain('[data-annotation-mention]');
+    expect(screen.getByTestId('annotation-sticky').className).toContain(NOTE_MENTION_CLASS);
   });
 
   it('draws the body through the markdown renderer', () => {

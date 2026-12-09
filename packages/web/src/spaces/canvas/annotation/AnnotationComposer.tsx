@@ -23,10 +23,12 @@ import {
   pressLandedOnTheBox,
   usePressKeepsFocus,
 } from '@web/lib/use-press-keeps-focus';
+import { cn } from '@web/lib/utils';
 import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_EDITOR_CLASS,
   NOTE_MAX_CHARS,
+  NOTE_MENTION_CLASS,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';
 import { NoteScroller } from '@web/spaces/canvas/annotation/NoteScroller';
@@ -93,7 +95,7 @@ export function AnnotationComposer({
   return (
     <div
       ref={setShell}
-      className='w-[200px] rounded-chrome border border-note-border bg-note p-2 text-note-foreground shadow-md'
+      className={cn('w-[200px] rounded-chrome border border-note-border bg-note p-2 text-note-foreground shadow-md', NOTE_MENTION_CLASS)}
       data-testid='annotation-composer'
     >
       <NoteScroller

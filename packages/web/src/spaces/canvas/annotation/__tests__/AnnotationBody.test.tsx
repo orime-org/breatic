@@ -127,6 +127,13 @@ describe('what an annotation deliberately does not understand', () => {
 });
 
 describe('a mention in a sticky (inner#2342)', () => {
+  it('sizes a mention by the words around it (inner#2342 visual 5)', () => {
+    const root = body(`ask ${mentionMarkdown('11111111-1111-4111-8111-111111111111', 'Ann')} now`);
+    const chip = root.querySelector('[data-annotation-mention]')!;
+    expect(chip.className).not.toMatch(/(^|\s)text-xs(\s|$)/);
+    expect(chip.className).not.toContain('h-[18px]');
+  });
+
   it('draws a mention as @name, not as a link', () => {
     const el = body('ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now');
     expect(el.querySelector('[data-annotation-mention]')).toHaveTextContent('@Ann');

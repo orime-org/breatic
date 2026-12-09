@@ -44,6 +44,7 @@ import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_EDITOR_CLASS,
   NOTE_MAX_CHARS,
+  NOTE_MENTION_CLASS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';
@@ -343,6 +344,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         // top of a picture, and an edge alone reads as pasted flat onto it
         // (1.06:1 against the canvas in light, 1.38:1 in dark).
         'shadow-md',
+        NOTE_MENTION_CLASS,
       )}
       data-testid='annotation-sticky'
     >
