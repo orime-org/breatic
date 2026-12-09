@@ -482,8 +482,8 @@ interface SelectionBubbleBarProps {
  * @returns True when both ends lie inside it.
  */
 function selectionInside(view: EditorView): boolean {
-  const range = view.domSelectionRange();
-  return range.anchorNode !== null && range.focusNode !== null
+  const range = view.dom.ownerDocument.getSelection();
+  return range !== null && range.anchorNode !== null && range.focusNode !== null
     && view.dom.contains(range.anchorNode) && view.dom.contains(range.focusNode);
 }
 
