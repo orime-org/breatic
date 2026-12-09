@@ -14,6 +14,7 @@
  * repeating and leaves the words what is left.
  */
 
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
@@ -32,7 +33,6 @@ import { AnnotationBody } from '@web/spaces/canvas/annotation/AnnotationBody';
 import {
   NOTE_EDITOR_CLASS,
   NOTE_BOX_MAX_HEIGHT,
-  NOTE_MAX_CHARS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';

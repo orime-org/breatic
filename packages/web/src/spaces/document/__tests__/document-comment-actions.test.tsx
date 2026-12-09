@@ -34,7 +34,7 @@ import {
   _resetDocumentEditorCacheForTests,
   type DocumentEditorHandle,
 } from '@web/spaces/document/document-editor-cache';
-import { NOTE_MAX_CHARS } from '@web/spaces/canvas/annotation/caps';
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import { selectThreads } from '@web/spaces/document/document-comment-selection';
 import { replyToThread } from '@web/spaces/document/document-comment-thread-actions';
 import {

@@ -148,6 +148,9 @@ export {
   LIVE_PROJECT_SORTS,
   ARCHIVED_PROJECT_SORTS,
   ROLE_RANK,
+  hasRoleAtLeast,
+  canEditContent,
+  canComment,
   STUDIO_ROLE_RANK,
   MEMBERSHIP_TIERS,
   CONFIGURED_MEMBERSHIP_TIERS,
@@ -195,6 +198,12 @@ export {
   DocumentStyleUpdatePayloadSchema,
   DocumentStyleIdPayloadSchema,
   SpaceRestorePayloadSchema,
+  AnnotationRpcRequestSchema,
+  AnnotationRpcResponseSchema,
+  AnnotationThreadTargetSchema,
+  AnnotationThreadCreatePayloadSchema,
+  ANNOTATION_RPC_PREFIX,
+  NOTE_MAX_CHARS,
 } from "@shared/types/index.js";
 
 export type {
@@ -209,6 +218,10 @@ export type {
   DocumentStyleUpdatePayload,
   DocumentStyleIdPayload,
   SpaceRestorePayload,
+  AnnotationRpcRequest,
+  AnnotationRpcResponse,
+  AnnotationThreadTarget,
+  AnnotationThreadCreatePayload,
 } from "@shared/types/index.js";
 
 export {

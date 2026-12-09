@@ -22,7 +22,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
-import { NOTE_MAX_CHARS } from '@web/spaces/canvas/annotation/caps';
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 
 /** Four lines of the box's own text, which is where it stops growing. */
 const BOX_MAX_HEIGHT = 'max-h-[88px]';

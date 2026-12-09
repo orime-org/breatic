@@ -14,6 +14,7 @@
  * covers all three.
  */
 
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
@@ -27,7 +28,6 @@ import { cn } from '@web/lib/utils';
 import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_EDITOR_CLASS,
-  NOTE_MAX_CHARS,
   NOTE_MENTION_CLASS,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';

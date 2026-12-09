@@ -12,7 +12,7 @@
  */
 
 /** The role an invite may grant — never `owner`. */
-export type InvitableProjectRole = "editor" | "viewer";
+export type InvitableProjectRole = "editor" | "commenter" | "viewer";
 
 /**
  * Project invitation lifecycle status (mirror of the studio invite lifecycle).

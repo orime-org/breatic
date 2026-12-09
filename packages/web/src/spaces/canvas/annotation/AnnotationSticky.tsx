@@ -20,6 +20,7 @@
  * the note.
  */
 
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 import { X } from 'lucide-react';
 
@@ -43,7 +44,6 @@ import { useAnnotationNames } from '@web/spaces/canvas/annotation/names';
 import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_EDITOR_CLASS,
-  NOTE_MAX_CHARS,
   NOTE_MENTION_CLASS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
