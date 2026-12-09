@@ -12,6 +12,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { fixtureUsage, slotsOf } from "./fixture-catalog.js";
 
 /**
  * A filesystem serving one video model and the mode declarations.
@@ -32,6 +33,7 @@ function fsWith(params: string[]): Record<string, unknown> {
     '  - name: "fixture"',
     '    mode: ["t2v", "i2v"]',
     "    takes_prompt: true",
+    ...fixtureUsage(slotsOf(params)),
     "    params:",
     ...params,
   ].join("\n");

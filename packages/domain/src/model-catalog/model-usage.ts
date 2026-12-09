@@ -10,8 +10,6 @@
  * notes: `mentions`, `into_prompt` and `camera_commands` carry those.
  */
 
-import { getFullModelConfig, MODALITIES } from "@domain/model-catalog/model-catalog.js";
-
 /** A model's usage notes as the yaml declares them. */
 export interface ModelUsage {
   /** What its documentation says it does well. */
@@ -104,17 +102,4 @@ export function assertUsageDeclared(modality: string, models: readonly UsageCand
     const wrong = wrongWith(model);
     if (wrong !== null) throw new Error(`config/models/${modality}: ${model.name} ${wrong}`);
   }
-}
-
-/**
- * A model's usage notes, by name across every modality.
- * @param name - The model name.
- * @returns Its notes, or undefined when the catalog has no such model.
- */
-export function modelUsage(name: string): ModelUsage | undefined {
-  for (const modality of MODALITIES) {
-    const found = getFullModelConfig(modality).models.find((model) => model.name === name);
-    if (found !== undefined) return found.usage;
-  }
-  return undefined;
 }

@@ -13,6 +13,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { assertParamDeclarations } from "../param-declaration.js";
+import { fixtureUsage, slotsOf } from "./fixture-catalog.js";
 
 /**
  * One model with the parameters a case wants to hold up.
@@ -634,6 +635,7 @@ describe("the loader refuses what these checks refuse", () => {
       `  - name: "${name}"`,
       '    mode: "t2v"',
       "    takes_prompt: true",
+      ...fixtureUsage(slotsOf(params)),
       "    params:",
       ...params,
       "    forces:",

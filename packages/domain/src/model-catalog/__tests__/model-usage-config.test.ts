@@ -12,8 +12,8 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MODALITIES, getFullModelConfig } from "../model-catalog.js";
-import { assertUsageDeclared, modelUsage } from "../model-usage.js";
+import { MODALITIES, getFullModelConfig, modelUsage } from "../model-catalog.js";
+import { assertUsageDeclared } from "../model-usage.js";
 import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 
 beforeAll(() => {

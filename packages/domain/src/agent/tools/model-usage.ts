@@ -8,8 +8,8 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { findCatalogEntry } from "@domain/model-catalog/model-catalog.js";
-import { modelUsage, type ModelUsage } from "@domain/model-catalog/model-usage.js";
+import { findCatalogEntry, modelUsage } from "@domain/model-catalog/model-catalog.js";
+import type { ModelUsage } from "@domain/model-catalog/model-usage.js";
 import { LIST_GENERATION_MODELS } from "@domain/agent/tools/tool-names.js";
 
 /** The most models one call reads; the agent compares a few candidates at a time. */
