@@ -1904,7 +1904,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.versions.renameTitle": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.document.versions.restoreTitle": { described: /asks first, then replaces the whole body/ },
   "spaces.document.open.chooseTitle": { described: /A dialog named after the file asks where it goes/ },
-  "spaces.document.open.replaceBody": { described: /replaces the whole body with the file's content for everyone at once/ },
   "spaces.document.open.replaced": { excluded: REASONS.ECHO },
   "spaces.document.open.unsupported": { described: /A file of another kind/ },
   "spaces.document.open.empty": { described: /one with no words/ },
