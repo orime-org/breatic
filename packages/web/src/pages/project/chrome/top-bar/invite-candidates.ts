@@ -47,7 +47,8 @@ export interface InviteCandidateInput {
 
 /**
  * Build the popover's list: picked outside addresses first, then a typed complete address that is no Studio member's,
- * then the Studio members matching the box by name or address (picked members always stay).
+ * then the Studio members matching the box by name or address (picked members always stay): those who can be picked
+ * first, then those already in the Project or invited, each group in the order the Studio lists them (inner#2357).
  * @param input - The Studio members, the Project's members and pending invitations, the box and the picks.
  * @returns The rows in display order, each with its state.
  */
@@ -83,16 +84,18 @@ export function buildInviteCandidates(input: InviteCandidateInput): InviteCandid
   const studioEmails = new Set(input.studioMembers.map((m) => normalizeEmail(m.email)));
   const rows = input.picked.filter((email) => !studioEmails.has(email)).map(outside);
   if (looksLikeEmail(query) && !studioEmails.has(query) && !input.picked.includes(query)) rows.push(outside(query));
+  const settled: InviteCandidate[] = [];
   for (const member of input.studioMembers) {
     const email = normalizeEmail(member.email);
     const matchesQuery = member.name.toLowerCase().includes(query) || email.includes(query);
     if (!matchesQuery && !input.picked.includes(email)) continue;
-    rows.push({
+    const row: InviteCandidate = {
       key: member.userId, email, name: member.name, avatarUrl: member.avatarUrl, external: false, matchesQuery,
       state: stateOf(member.userId, email),
-    });
+    };
+    (row.state.kind === 'open' ? rows : settled).push(row);
   }
-  return rows;
+  return [...rows, ...settled];
 }
 
 /**

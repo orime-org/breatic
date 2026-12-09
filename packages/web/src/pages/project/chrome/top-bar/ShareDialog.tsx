@@ -515,12 +515,8 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
         : 'flex-col items-stretch gap-1 data-[disabled=true]:opacity-100'}
     >
       <div className='flex items-center gap-2'>
-        <Checkbox
-          checked={picked}
-          tabIndex={-1}
-          aria-hidden
-          className={open ? 'pointer-events-none' : 'pointer-events-none invisible'}
-        />
+        {/* A row that cannot be picked starts at its avatar; the people who can be picked are listed above it. */}
+        {open ? <Checkbox checked={picked} tabIndex={-1} aria-hidden className='pointer-events-none' /> : null}
         {external ? <AddressAvatar /> : <StudioAvatar name={name ?? email} type='personal' avatarUrl={avatarUrl} size='sm' />}
         {/* An outside address fills the row without widening the popover; a member's text stops at 224px. */}
         <div className={external ? 'w-0 min-w-0 flex-1' : 'min-w-0 max-w-56 flex-1'}>
@@ -538,7 +534,11 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
           )}
         </div>
         {stateLabel === null ? null : (
-          <Badge variant='outline' className='shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
+          <Badge
+            variant='outline'
+            className='ml-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'
+            data-testid='share-row-state'
+          >
             {stateLabel}
           </Badge>
         )}
