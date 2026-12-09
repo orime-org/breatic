@@ -197,5 +197,20 @@ describe("a param that switches the upstream model (inner#2350)", () => {
       expect(await estimateCost(browser, availability, input(true), { mode: "default" })).toEqual({ usd: 0.14, bound: "exact", upstream: "orime" });
       expect(await estimateCost(browser, availability, input(false), { mode: "default" })).toEqual({ usd: 0.1, bound: "exact", upstream: "orime" });
     });
+
+    it("leaves a run unpriced whose chosen model the gateway has published no price for, and prices the other value", async () => {
+      gw.answer(({ method, path }) => (method === "GET" && path === "/v1/pricing"
+        ? { status: 200, body: { version: "v1", data: [{ model: "hw", pricing: flat(100_000) }] }, headers: { etag: '"v1"' } }
+        : undefined));
+      const { provider } = setup(GATEWAY);
+      for (let i = 0; i < 200 && !provider.pricingRules("hw").upstreams.some((u) => (u as { upstream: string }).upstream === "orime"); i++) {
+        await new Promise((done) => setTimeout(done, 10));
+      }
+      const input = (prime: boolean): EstimateInput => ({ params: { duration: 5, prime }, prompt: "a fox", durations: {}, placeholders: [], durationsMissing: [] });
+      expect(await provider.estimate("hw", input(true), { mode: "default" })).toBeNull();
+      expect(await provider.estimate("hw", input(false), { mode: "default" })).toEqual({ usd: 0.1, bound: "exact", upstream: "orime" });
+      const browser = parsePricingRules(JSON.parse(JSON.stringify(provider.pricingRules("hw"))));
+      expect(await estimateCost(browser, provider.availability("hw"), input(true), { mode: "default" })).toBeNull();
+    });
   });
 });
