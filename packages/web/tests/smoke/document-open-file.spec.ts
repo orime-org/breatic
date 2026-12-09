@@ -186,7 +186,13 @@ test('a Markdown file goes in at the end, the first new block shown, and one und
   await openFile(page, { name: 'outline.md', mimeType: 'text/markdown', buffer: Buffer.from('# Scene list\n\n- Rain night\n- Old photo\n') });
   const choose = page.getByTestId('doc-open-choose');
   await expect(choose).toContainText('outline.md');
-  await choose.getByTestId('doc-open-insert').click();
+  // The dialog fades out still naming the file.
+  const fadingTitle = await choose.evaluate(async (dialog) => {
+    (dialog.querySelector('[data-testid="doc-open-insert"]') as HTMLElement).click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return dialog.isConnected ? dialog.querySelector('h2')?.textContent ?? null : null;
+  });
+  expect(fadingTitle).toContain('outline.md');
 
   await expect(choose).toHaveCount(0);
   await expect.poll(() => blocks(page)).toEqual(['paragraph:Opening line', 'heading:Scene list', 'bulletListItem:Rain night', 'bulletListItem:Old photo']);
@@ -208,11 +214,18 @@ test('a Word file replaces the body at once, its picture uploading like any othe
   await openFreshDocument(page);
   await page.keyboard.type('Old draft');
 
-  await openFile(page, wordFile());
+  const file = wordFile();
+  await openFile(page, file);
+  // A long name wraps in the title, all of it readable inside the dialog.
+  const title = page.getByTestId('doc-open-choose').getByRole('heading');
+  await expect(title).toContainText(file.name);
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   // The choice is the user's decision: the body is replaced at once.
   await page.getByTestId('doc-open-replace').click();
 
-  await expect(page.getByText('Replaced with “Q4_campaign_script_final_v2_approved_by_client_revised_for_legal_and_localisation_review_round_3.docx”')).toBeVisible();
+  // The notice shortens the name in the middle; the first block is shown as after an insert.
+  await expect(page.getByText('Replaced with “Q4_campaign_script_final\u2026ew_round_3.docx”')).toBeVisible();
+  await expect(page.getByTestId('document-proposal-landed')).toBeVisible();
   await expect(page.locator(EDITOR)).not.toContainText('Old draft');
   await expect.poll(async () => (await blocks(page)).slice(0, 2)).toEqual(['heading:Rain Night', 'paragraph:Lin Xia opens the door.']);
   const picture = page.locator(`${EDITOR} [data-content-type="image"] img`);
