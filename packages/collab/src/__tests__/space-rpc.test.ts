@@ -278,7 +278,7 @@ describe("handleSpaceRpc — role validation", () => {
   it("ranks roles from the shared ROLE_RANK rather than a local copy", () => {
     const source = readFileSync(join(import.meta.dirname, "..", "services", "space-rpc.ts"), "utf8");
     expect(source).not.toMatch(/const ROLE_RANK\b/);
-    expect(source).toMatch(/import\s*\{[^}]*\bROLE_RANK\b[^}]*\}\s*from\s*"@breatic\/shared"/);
+    expect(source).toMatch(/import\s*\{[^}]*\b(?:ROLE_RANK|hasRoleAtLeast)\b[^}]*\}\s*from\s*"@breatic\/shared"/);
   });
 
   it("space:restore refuses editor role (owner-only)", async () => {

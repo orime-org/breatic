@@ -57,7 +57,7 @@ import {
   sessionId,
 } from "@breatic/core";
 import type { OwnSeat } from "@collab/services/connection-registry.js";
-import { parseDocName, READ_ONLY_COLLAB_TOKEN } from "@breatic/shared";
+import { canEditContent, parseDocName, READ_ONLY_COLLAB_TOKEN } from "@breatic/shared";
 import type { ProjectRole } from "@breatic/shared";
 
 /**
@@ -392,7 +392,7 @@ export function createAuthHook({
       const readsOnly = presentedToken === READ_ONLY_COLLAB_TOKEN;
       let atCapacity = false;
       let seatCap: number | null = null;
-      if (role !== "viewer" && !readsOnly && parsed.kind !== "meta") {
+      if (canEditContent(role) && !readsOnly && parsed.kind !== "meta") {
         // Resolving the ceiling is the one step here that can fail on OUR
         // data rather than on anything the user did: a tier value outside
         // the enum after a hand-written UPDATE, a missing account, a
@@ -484,7 +484,7 @@ export function createAuthHook({
       // Content docs are unaffected: a canvas or a document body is the
       // user's own work, it has no rules to enforce, and role decides.
       connectionConfig.readOnly =
-        parsed.kind === "meta" || role === "viewer" || readsOnly || atCapacity;
+        parsed.kind === "meta" || !canEditContent(role) || readsOnly || atCapacity;
 
       // NOTE: this connection takes its seat in the cross-instance registry
       // in the `connected` lifecycle hook (see hocuspocus.ts), NOT here; the

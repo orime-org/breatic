@@ -78,6 +78,7 @@ import {
   projectMetaDocName,
   encodeInitialSpaceContent,
   MAX_SPACES_PER_PROJECT,
+  hasRoleAtLeast,
   SpaceTypeSchema,
   type DocKind,
   type ProjectRole,
@@ -136,19 +137,6 @@ function err(
   message: string,
 ): SpaceRpcResponse {
   return { id, ok: false, error: { code, message } };
-}
-
-/** Role rank - higher is more privileged. */
-const ROLE_RANK: Record<ProjectRole, number> = { viewer: 1, editor: 2, owner: 3 };
-
-/**
- * Test whether a caller's role meets a minimum privilege threshold.
- * @param role - The caller's current project role.
- * @param min - Minimum role required for the operation.
- * @returns True when `role` ranks at or above `min`.
- */
-function requireAtLeast(role: ProjectRole, min: ProjectRole): boolean {
-  return ROLE_RANK[role] >= ROLE_RANK[min];
 }
 
 /**
@@ -672,7 +660,7 @@ async function handleCreate(
   caller: SpaceRpcCaller,
   req: Extract<SpaceRpcRequest, { type: "space:create" }>,
 ): Promise<SpaceRpcResponse> {
-  if (!requireAtLeast(caller.role, "editor")) {
+  if (!hasRoleAtLeast(caller.role, "editor")) {
     return err(req.id, "FORBIDDEN", `Role ${caller.role} cannot create Space`);
   }
   // Serialized with restore and delete: the cap check reads the PG count and
@@ -798,7 +786,7 @@ async function handleDelete(
   caller: SpaceRpcCaller,
   req: Extract<SpaceRpcRequest, { type: "space:delete" }>,
 ): Promise<SpaceRpcResponse> {
-  if (!requireAtLeast(caller.role, "editor")) {
+  if (!hasRoleAtLeast(caller.role, "editor")) {
     return err(req.id, "FORBIDDEN", `Role ${caller.role} cannot delete Space`);
   }
   const { spaceId } = req.payload;
@@ -964,7 +952,7 @@ async function handleLock(
   caller: SpaceRpcCaller,
   req: Extract<SpaceRpcRequest, { type: "space:lock" }>,
 ): Promise<SpaceRpcResponse> {
-  if (!requireAtLeast(caller.role, "editor")) {
+  if (!hasRoleAtLeast(caller.role, "editor")) {
     return err(req.id, "FORBIDDEN", `Role ${caller.role} cannot lock Space`);
   }
   const { spaceId, locked } = req.payload;
@@ -1017,7 +1005,7 @@ async function handleRename(
   caller: SpaceRpcCaller,
   req: Extract<SpaceRpcRequest, { type: "space:rename" }>,
 ): Promise<SpaceRpcResponse> {
-  if (!requireAtLeast(caller.role, "editor")) {
+  if (!hasRoleAtLeast(caller.role, "editor")) {
     return err(req.id, "FORBIDDEN", `Role ${caller.role} cannot rename Space`);
   }
   const { spaceId, name } = req.payload;
@@ -1319,7 +1307,7 @@ async function handleDocumentStyle(
   caller: SpaceRpcCaller,
   req: DocumentStyleRequest,
 ): Promise<SpaceRpcResponse> {
-  if (!requireAtLeast(caller.role, "editor")) {
+  if (!hasRoleAtLeast(caller.role, "editor")) {
     return err(req.id, "FORBIDDEN", `Role ${caller.role} cannot change document styles`);
   }
   if (req.type === "documentStyle:add" && req.payload.presetId !== null && !FILM_STYLE_IDS.has(req.payload.presetId)) {
