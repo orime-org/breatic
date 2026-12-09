@@ -27,8 +27,7 @@ const NOTICE_NAME_MAX = 40;
 
 /**
  * A file name short enough for a notice: a long one keeps its start and its
- * end (where the extension and version usually are) around an ellipsis; the
- * dialog before it shows the name whole.
+ * end (where the extension and version usually are) around an ellipsis.
  * @param name - The file name.
  * @returns The name to show.
  */

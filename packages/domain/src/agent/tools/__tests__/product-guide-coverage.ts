@@ -1906,7 +1906,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.open.chooseTitle": { described: /A dialog named after the file asks where it goes/ },
   "spaces.document.open.replaced": { excluded: REASONS.ECHO },
   "spaces.document.open.unsupported": { described: /A file of another kind/ },
-  "spaces.document.open.empty": { described: /one with no words/ },
+  "spaces.document.open.empty": { described: /one with neither words nor a picture that can come in/ },
   "spaces.document.open.unreadable": { described: /damaged or has a password is not\s+opened/ },
   "spaces.document.versions.restoreBody": { described: /replaces the whole body with the snapshot for everyone at once; Cmd\/Ctrl\+Z takes it back/ },
   "spaces.document.versions.deleteTitle": { described: /Deleting a snapshot asks first/ },

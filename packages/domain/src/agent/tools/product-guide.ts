@@ -2585,7 +2585,7 @@ export function renderProductGuide(): string {
       "notice saying how many. A dialog named after the file asks where it goes: " +
       `${quoted(t("spaces.document.open.insert"))} puts it after the last block and scrolls to the first new block, marking it; ` +
       `${quoted(t("spaces.document.open.replace"))} replaces the whole body with the file's content for everyone at once and marks its first block the same way. ` +
-      "Either is one Cmd/Ctrl+Z. A file of another kind, one with no words, or one that is damaged or has a password is not " +
+      "Either is one Cmd/Ctrl+Z. A file of another kind, one with neither words nor a picture that can come in, or one that is damaged or has a password is not " +
       "opened, and a message says which.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
