@@ -406,7 +406,8 @@ describe("a mode whose material arrives through the reference pool", () => {
     // user would have mentioned, so it takes one of the rows -- counting
     // only the empty nodes lets a group be placed that the panel then refuses.
     const at = pick(
-      (m) => m.byReference && m.poolCap !== undefined && m.nodeType === "video" && m.needs.length > 0,
+      // Fed by the pool alone: a mode with a slot too (a driving clip) puts its first need in the slot.
+      (m) => m.byReference && m.slots === 0 && m.poolCap !== undefined && m.nodeType === "video" && m.needs.length > 0,
       "video pool with a declared cap",
     );
     const kind = at.needs[0] as GenerationNodeType;

@@ -294,6 +294,7 @@ models:
 
   - name: "happywan-text-to-video"
     display_name: "HappyWan"
+    variant: "Text-to-Video"
     mode: "t2v"
     takes_prompt: true
     tier: "optional"
@@ -602,6 +603,7 @@ models:
 
   - name: "happywan-reference-to-video"
     display_name: "HappyWan"
+    variant: "Reference"
     mode: "ref"
     takes_prompt: true
     tier: "optional"
@@ -1574,6 +1576,7 @@ models:
 
   - name: "happywan-image-to-video"
     display_name: "HappyWan"
+    variant: "Image-to-Video"
     mode: ["i2v", "first_last"]
     takes_prompt: true
     tier: "optional"
@@ -1970,6 +1973,7 @@ models:
 
   - name: "happywan-motion-control"
     display_name: "HappyWan"
+    variant: "Motion Control"
     mode: "animate"
     takes_prompt: true
     tier: "optional"
@@ -2243,6 +2247,7 @@ models:
 
   - name: "happywan-talking-avatar"
     display_name: "HappyWan"
+    variant: "Talking Avatar"
     mode: "talking_head"
     takes_prompt: true
     tier: "optional"
