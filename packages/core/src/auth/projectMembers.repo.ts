@@ -261,7 +261,7 @@ export async function listTransferCandidates(
     .where(
       and(
         eq(projectMembers.projectId, projectId),
-        inArray(projectMembers.role, ["editor", "viewer"]),
+        inArray(projectMembers.role, ["editor", "commenter", "viewer"]),
         isNull(projectMembers.deletedAt),
         isNull(projects.deletedAt),
       ),

@@ -354,8 +354,8 @@ export const projects = pgTable(
 
 // ── 4. Project Members ───────────────────────────────────────────────
 //
-// Three roles: `owner` (unique per project, partial unique index) /
-// `editor` / `viewer`. The owner row is written in the same transaction as
+// Four roles: `owner` (unique per project, partial unique index) /
+// `editor` / `commenter` / `viewer`. The owner row is written in the same transaction as
 // the project insert - `addedBy` is null for that row (creator has no
 // inviter). `transfer-owner` is intentionally not implemented in V1
 // (v10 spec §7.2.5) - the partial unique index would have to be dance-
@@ -2789,8 +2789,9 @@ export const roleUpgradeRequests = pgTable(
  * A studio member who is not on a project asks its owner to let them in (#96).
  *
  * Mirrors `role_upgrade_requests`. The requester asks for membership, not for
- * a role: the owner picks viewer or editor when approving, and that choice is
- * `granted_role`, set exactly when `status = 'approved'` (CHECK in 0082). One
+ * a role: the owner picks viewer, commenter or editor when approving, and that
+ * choice is `granted_role`, set exactly when `status = 'approved'` (CHECK in
+ * 0082, commenter added in 0161). One
  * live pending request per (project, requester) is the partial unique index
  * `project_join_requests_one_pending` in the migration.
  */
@@ -2814,7 +2815,7 @@ export const projectJoinRequests = pgTable(
      * every other status (CHECK in 0098).
      */
     failedReason: varchar("failed_reason", { length: 16 }).$type<RequestFailedReason>(),
-    /** The role the owner granted: 'viewer' | 'editor'; non-null iff approved. */
+    /** The role the owner granted: 'viewer' | 'commenter' | 'editor'; non-null iff approved. */
     grantedRole: varchar("granted_role", { length: 16 }),
     decidedByUserId: uuid("decided_by_user_id").references(() => users.id, {
       onDelete: "restrict",
