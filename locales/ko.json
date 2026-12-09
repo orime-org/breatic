@@ -6003,13 +6003,13 @@
   },
   "annotation": {
     "mention": {
+      "contentGone": "이 주석이 달린 내용이 삭제되었습니다",
       "earlierMedia": "이 주석은 이전 버전에 있습니다. 기록에서 복원하면 볼 수 있습니다",
       "earlierMediaReadOnly": "이 주석은 이전 버전에 있습니다",
       "empty": "멤버가 없습니다",
       "noticeFailed": "알림을 보내지 못했습니다",
       "spaceGone": "이 Space는 삭제되었습니다",
-      "threadGone": "이 주석은 삭제되었습니다",
-      "wordsGone": "이 주석이 달린 텍스트가 삭제되었습니다"
+      "threadGone": "이 주석은 삭제되었습니다"
     }
   }
 }

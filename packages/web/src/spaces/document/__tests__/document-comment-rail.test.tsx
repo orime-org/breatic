@@ -49,7 +49,7 @@ import {
 import { openCommentDraft } from '@web/spaces/document/document-comment-entries';
 import { moveRowTo } from '@web/spaces/document/document-drag-move';
 import { rowById } from '@web/spaces/document/document-row-by-id';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { commentOn, postComment } from '@web/spaces/document/document-comment-post';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
@@ -440,7 +440,27 @@ describe('the comment panel', () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('This annotation was deleted'));
   });
 
-  it('says the words are gone when a notice points at a thread whose words were all deleted (A13 keeps the thread)', async () => {
+  it('says what it was on is gone when a notice points at a thread whose picture block was removed', async () => {
+    show();
+    const first = handle.editor.document[0]!;
+    act(() => {
+      handle.editor.insertBlocks([{ id: 'pic', type: 'image', props: { url: 'https://cdn.test/a.png', name: 'a.png' } }] as never, first, 'after');
+    });
+    let threadId = '';
+    await act(async () => {
+      threadId = ((await commentOn(handle.editor, asCommentBody('on the picture'), { mediaBlockId: 'pic' })) as { id: string }).id;
+    });
+    act(() => {
+      handle.editor.removeBlocks(['pic']);
+    });
+    unmountBody();
+    vi.mocked(toast.warning).mockClear();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this annotation was on was deleted'));
+    expect(toast.warning).not.toHaveBeenCalledWith('This annotation was deleted');
+  });
+
+  it('says what it was on is gone when a notice points at a thread whose words were all deleted (A13 keeps the thread)', async () => {
     show();
     await comment(0, 5, 'about alpha');
     const comments = handle.editor.getExtension(CommentsExtension)!;
@@ -453,7 +473,7 @@ describe('the comment panel', () => {
     unmountBody();
     vi.mocked(toast.warning).mockClear();
     await openFromNotice(threadId);
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The words this annotation was on were deleted'));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this annotation was on was deleted'));
     expect(toast.warning).not.toHaveBeenCalledWith('This annotation was deleted');
     expect(screen.queryByTestId('doc-comment-card')).toBeNull();
   });

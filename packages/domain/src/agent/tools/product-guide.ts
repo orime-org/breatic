@@ -434,8 +434,8 @@ export function renderProductGuide(): string {
       `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
       `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))} or ` +
       `${quoted(t("annotation.mention.threadGone"))} says when it is gone, ` +
-      `${quoted(t("annotation.mention.wordsGone"))} when the words a document comment was on were deleted (the comment ` +
-      `comes back with them), and ${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video ` +
+      `${quoted(t("annotation.mention.contentGone"))} when the words or media block a document comment was on were ` +
+      `deleted (the comment comes back with them), and ${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video ` +
       `or sound its node no longer shows, where someone who can only view is told ` +
       `${quoted(t("annotation.mention.earlierMediaReadOnly"))}; opening one also takes it off the list. ` +
       `Any other item shows ${quoted(t("notifications.markRead"))}, which takes it off the list. While any item no one ` +

@@ -6003,13 +6003,13 @@
   },
   "annotation": {
     "mention": {
+      "contentGone": "这条批注所在的内容已被删除",
       "earlierMedia": "这条批注在早先的版本上，从历史记录恢复后可以看到",
       "earlierMediaReadOnly": "这条批注在早先的版本上",
       "empty": "没有成员",
       "noticeFailed": "通知没有发出去",
       "spaceGone": "这个 Space 已删除",
-      "threadGone": "这条批注已删除",
-      "wordsGone": "这条批注所在的文字已被删除"
+      "threadGone": "这条批注已删除"
     }
   }
 }
