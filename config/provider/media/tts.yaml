@@ -375,7 +375,7 @@ models:
           duration:
             all_values: OpenRouter's speech API has no length field; the model sets the length from the prompt
         mentions:
-          audios: "@Audio{n}"
+          audios: "@Audio {n}"
           images: "@Image{n}"
         voice_map:
           voice_id:

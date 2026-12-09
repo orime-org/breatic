@@ -124,7 +124,10 @@ describe("the modes a model can write shots in", () => {
       secondsField: "duration",
       totalParam: "duration",
       maxShots: 6,
-      intoPrompt: "Shot {n} [{start}-{end}s]: {prompt}",
+      // MiniMax's guide writes the first shot bare and each later one at its cut time.
+      ...(name.startsWith("minimax-h3-")
+        ? { firstIntoPrompt: "[Shot 1] {prompt}", intoPrompt: "[Shot {n}] At {at}, {prompt}" }
+        : { firstIntoPrompt: undefined, intoPrompt: "Shot {n} [{start}-{end}s]: {prompt}" }),
     });
     expect(entry.params?.shots?.fields?.duration?.values).toEqual(Array.from({ length: longest(entry) }, (_, index) => index + 1));
   });

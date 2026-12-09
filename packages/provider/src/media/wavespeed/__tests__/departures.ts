@@ -21,8 +21,8 @@ export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-s
  * ignores the field (inner#1872, inner#1873), or a field WaveSpeed gained since, fixed to the value the run had before.
  */
 export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; add?: Record<string, unknown>; prompt?: (prompt: string) => string }>> = {
-  // WaveSpeed's prompt description names reference videos <VIDEO_REF_0>, ... from 0; the prompt before provider wrote "the reference video 1".
-  "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/the reference video (\d+)/g, (_m, n: string) => `<VIDEO_REF_${Number(n) - 1}>`) },
+  // Google deprecates control strings such as <IMAGE_REF_0> and asks for plain words (inner#2040); the prompt before provider wrote images as <IMAGE_REF_0>, ... from 0.
+  "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/<IMAGE_REF_(\d+)>/g, (_m, i: string) => `the reference image ${Number(i) + 1}`) },
   "flux-3-start-end-to-video": { rename: { start_image: "image", end_image: "last_image" } },
   "muse-image-edit": { rename: { image_urls: "images" } },
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },

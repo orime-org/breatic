@@ -42,7 +42,10 @@
 #   param.into_prompt    — for an `items` list the endpoint has no field for:
 #                          each entry is written into the prompt with this
 #                          template ({n} its place, {start}/{end} its running
-#                          seconds, {prompt} its text), one per line.
+#                          seconds, {at} its start as minutes:seconds.milliseconds,
+#                          {prompt} its text), one per line.
+#   param.first_into_prompt — the template the first entry is written with
+#                          instead, for a model that reads its opening shot apart.
 #   generation_time      — max generation time in seconds (worst case)
 
 models:
@@ -466,7 +469,8 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["ref"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        first_into_prompt: "[Shot 1] {prompt}"
+        into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
 
   - name: "gemini-omni-1.1-flash-reference-to-video"
@@ -513,7 +517,7 @@ models:
         accepts: "image"
         optional: true
         fill: "pool"
-        mention: "<IMAGE_REF_{i}>"
+        mention: "the reference image {n}"
       style_images:
         description: "Style reference images"
         default: null
@@ -1375,7 +1379,8 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["t2v"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        first_into_prompt: "[Shot 1] {prompt}"
+        into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
 
   - name: "kling-v4.0-text-to-video"
@@ -1644,7 +1649,8 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["i2v"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        first_into_prompt: "[Shot 1] {prompt}"
+        into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
 
   - name: "wan-3.0-image-to-video"

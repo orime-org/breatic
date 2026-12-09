@@ -1332,8 +1332,8 @@ models:
           style_images: "*"
           shots: "*"
         mentions:
-          images: <IMAGE_REF_{i}>
-          videos: <VIDEO_REF_{i}>
+          images: "the reference image {n}"
+          videos: "the reference video {n}"
         pricing:
           kind: formula
           base_price: 100000
@@ -1366,7 +1366,7 @@ models:
           provider.only:
             - google-ai-studio
         mentions:
-          images: <IMAGE_REF_{i}>
+          images: "the reference image {n}"
         # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
         # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
         # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.

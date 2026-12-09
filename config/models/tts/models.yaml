@@ -3457,7 +3457,7 @@ models:
         accepts: "audio"
         optional: true
         fill: "pool"
-        mention: "@Audio{n}"
+        mention: "@Audio {n}"
 
   # Seed TTS 3.0 (inner#2082), on OpenRouter alone. Voices carry the names of ByteDance's TTS 3.0 voice list; the five
   # it leaves out carry their 2.0 list names, and three whose only official names are Chinese are named from their ids.

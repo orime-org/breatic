@@ -295,7 +295,7 @@ models:
           audios:
             field: audios
         mentions:
-          audios: "@Audio{n}"
+          audios: "@Audio {n}"
         # WaveSpeed's price per second of input video, "rounded up to whole seconds, capped at 360 billed seconds".
         pricing:
           kind: formula
@@ -321,7 +321,7 @@ models:
               type: input_audio
             append: true
         mentions:
-          audios: "@Audio{n}"
+          audios: "@Audio {n}"
         rejects:
           # The video and the voice samples go in one list.
           - when: $count(input_references) > 4

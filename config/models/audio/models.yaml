@@ -342,7 +342,7 @@ models:
         accepts: "audio"
         optional: true
         fill: "pool"
-        mention: "@Audio{n}"
+        mention: "@Audio {n}"
 
   - name: "vocal-remover"
     display_name: "Vocal Remover"
