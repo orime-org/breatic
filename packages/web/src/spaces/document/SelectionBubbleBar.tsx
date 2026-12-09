@@ -476,6 +476,18 @@ interface SelectionBubbleBarProps {
 }
 
 /**
+ * Whether the page's selection starts and ends inside this view, the test
+ * ProseMirror applies to a read-only view (`hasSelection` in prosemirror-view).
+ * @param view - The editor view.
+ * @returns True when both ends lie inside it.
+ */
+function selectionInside(view: EditorView): boolean {
+  const range = view.domSelectionRange();
+  return range.anchorNode !== null && range.focusNode !== null
+    && view.dom.contains(range.anchorNode) && view.dom.contains(range.focusNode);
+}
+
+/**
  * The formatting bar that follows the selection.
  *
  * The viewport arrives as a prop from whoever mounted the editor, because that
@@ -612,7 +624,12 @@ function BubbleBar({
    */
   const isWarranted = React.useCallback((view: EditorView): boolean => {
     const { doc, selection } = view.state;
-    if (selection.empty || !editor.isEditable) return false;
+    if (selection.empty) return false;
+    // A Commenter's body is read-only and takes no focus. ProseMirror reads a
+    // read-only view's selection while both its ends lie inside the view
+    // (`hasSelection` in prosemirror-view), and the bar asks the same.
+    if (commentOnly) return selectionInside(view) && hasTextIn(doc, selection.from, selection.to);
+    if (!editor.isEditable) return false;
     // Focus first, then the text. Both answer in constant time now —
     // `hasTextIn` stops at the first text node — so this order is no longer
     // about cost; it is just the cheapest question asked first.
@@ -637,7 +654,7 @@ function BubbleBar({
     // bar is where they are aligned, filled and merged (inner#1126 A9).
     if (selection instanceof CellSelection) return true;
     return hasTextIn(doc, selection.from, selection.to);
-  }, [editor]);
+  }, [editor, commentOnly]);
 
   /**
    * Where the bar sits over a select-all, or null when it stays away.
@@ -1130,14 +1147,18 @@ function BubbleBar({
     const body = domElementOf(editor);
     body?.addEventListener('focusin', ask);
     body?.addEventListener('focusout', askOnFocusOut);
+    // A read-only body takes no focus, so selecting elsewhere reaches it only
+    // as a change of the page's selection.
+    if (commentOnly) document.addEventListener('selectionchange', ask);
     ask();
     return () => {
       stopSettled();
       stopFocus();
       body?.removeEventListener('focusin', ask);
       body?.removeEventListener('focusout', askOnFocusOut);
+      document.removeEventListener('selectionchange', ask);
     };
-  }, [editor, shouldShow, pinnedPoint, update]);
+  }, [editor, shouldShow, pinnedPoint, update, commentOnly]);
 
   // Up or not, for the controls that stand aside for the bar rather than for a
   // selection the body may no longer draw (`document-bars.ts`).
