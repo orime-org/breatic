@@ -334,8 +334,8 @@ const RUNS = [
 
 /**
  * The prompt a model's two shots go out as: MiniMax's guide writes the first
- * shot bare and the second at its cut time (inner#2040), the others give each
- * shot its running seconds.
+ * shot bare and the second at its cut time, Seedance 2.0 reads shot numbers
+ * only (inner#2040), the others give each shot its running seconds.
  * @param model - The model.
  * @param seconds - The run's total seconds.
  * @returns What the sent prompt has to match.
@@ -344,6 +344,7 @@ function twoShotPrompt(model: string, seconds: number): RegExp {
   if (model.startsWith('minimax-h3-')) {
     return /^\[Shot 1\] a red paper boat[^\n]*\n\[Shot 2\] At 00:01\.000, the camera pulls back/;
   }
+  if (model.startsWith('seedance-2.0-')) return /^Shot 1: a red paper boat[^\n]*\nShot 2: the camera pulls back/;
   return new RegExp(`^Shot 1 \\[0-1s\\]: a red paper boat[^\\n]*\\nShot 2 \\[1-${seconds}s\\]: the camera pulls back`);
 }
 

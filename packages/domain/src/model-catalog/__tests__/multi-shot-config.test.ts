@@ -101,6 +101,18 @@ describe("there is no multi-shot mode", () => {
   });
 });
 
+/**
+ * How a model's makers write its shot lines (inner#2040): MiniMax's guide writes the first shot bare and
+ * each later one at its cut time; ByteDance's says Seedance 2.0 responds to shot numbers, not timestamps.
+ * @param name - The model.
+ * @returns The templates its storyboard spec carries.
+ */
+function shotLinesOf(name: string): { firstIntoPrompt: string | undefined; intoPrompt: string } {
+  if (name.startsWith("minimax-h3-")) return { firstIntoPrompt: "[Shot 1] {prompt}", intoPrompt: "[Shot {n}] At {at}, {prompt}" };
+  if (name.startsWith("seedance-2.0-")) return { firstIntoPrompt: undefined, intoPrompt: "Shot {n}: {prompt}" };
+  return { firstIntoPrompt: undefined, intoPrompt: "Shot {n} [{start}-{end}s]: {prompt}" };
+}
+
 describe("the modes a model can write shots in", () => {
   it("is exactly these models", () => {
     const taking = getFullModelConfig("video")
@@ -117,17 +129,14 @@ describe("the modes a model can write shots in", () => {
     }
   });
 
-  it.each(SHOT_MODES)("%s writes each shot into the prompt with its running seconds", (name, modes) => {
+  it.each(SHOT_MODES)("%s writes each shot into the prompt as its makers write shot lines", (name, modes) => {
     const entry = videoEntry(name);
     expect(storyboardSpec(paramsOf(name), modes[0]!)).toMatchObject({
       shotsParam: "shots",
       secondsField: "duration",
       totalParam: "duration",
       maxShots: 6,
-      // MiniMax's guide writes the first shot bare and each later one at its cut time.
-      ...(name.startsWith("minimax-h3-")
-        ? { firstIntoPrompt: "[Shot 1] {prompt}", intoPrompt: "[Shot {n}] At {at}, {prompt}" }
-        : { firstIntoPrompt: undefined, intoPrompt: "Shot {n} [{start}-{end}s]: {prompt}" }),
+      ...shotLinesOf(name),
     });
     expect(entry.params?.shots?.fields?.duration?.values).toEqual(Array.from({ length: longest(entry) }, (_, index) => index + 1));
   });

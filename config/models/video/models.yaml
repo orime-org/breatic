@@ -1324,7 +1324,7 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["t2v", "ref"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        into_prompt: "Shot {n}: {prompt}"
         fill: "storyboard"
 
   - name: "minimax-h3-text-to-video"
@@ -2101,7 +2101,7 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["i2v"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        into_prompt: "Shot {n}: {prompt}"
         fill: "storyboard"
 
   - name: "wan-2.2-animate-2"
