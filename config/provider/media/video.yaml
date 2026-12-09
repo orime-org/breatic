@@ -1900,9 +1900,7 @@ models:
         weight: 1
         model_id: alibaba/happywan/text-to-video
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime/text-to-video
+          "true": alibaba/happywan-prime/text-to-video
         prompt_field: prompt
         params:
           aspect_ratio:
@@ -1922,9 +1920,7 @@ models:
         weight: 2
         model_id: alibaba/happywan
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime
+          "true": alibaba/happywan-prime
         api: video
         prompt_field: prompt
         params:
@@ -1954,9 +1950,7 @@ models:
         weight: 1
         model_id: alibaba/happywan/image-to-video
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime/image-to-video
+          "true": alibaba/happywan-prime/image-to-video
         prompt_field: prompt
         params:
           image:
@@ -1981,9 +1975,7 @@ models:
         weight: 2
         model_id: alibaba/happywan
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime
+          "true": alibaba/happywan-prime
         api: video
         prompt_field: prompt
         params:
@@ -2039,9 +2031,7 @@ models:
         weight: 1
         model_id: alibaba/happywan/reference-to-video
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime/reference-to-video
+          "true": alibaba/happywan-prime/reference-to-video
         prompt_field: prompt
         params:
           images:
@@ -2071,9 +2061,7 @@ models:
         weight: 2
         model_id: alibaba/happywan
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime
+          "true": alibaba/happywan-prime
         api: video
         prompt_field: prompt
         params:
@@ -2131,9 +2119,7 @@ models:
         weight: 1
         model_id: alibaba/happywan/motion-control
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime/motion-control
+          "true": alibaba/happywan-prime/motion-control
         prompt_field: prompt
         params:
           video:
@@ -2166,9 +2152,7 @@ models:
         weight: 1
         model_id: alibaba/happywan/talking-avatar
         model_id_by:
-          param: prime
-          values:
-            "true": alibaba/happywan-prime/talking-avatar
+          "true": alibaba/happywan-prime/talking-avatar
         prompt_field: prompt
         params:
           image:

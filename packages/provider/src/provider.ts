@@ -136,15 +136,14 @@ export function createProvider(options: ProviderOptions): Provider {
     const binding = exclusive === undefined ? undefined : bindingOn(config, model, exclusive);
     const pricing = binding === undefined ? undefined : prices?.ruleOf(model);
     if (binding === undefined || pricing === undefined) return undefined;
-    const by = binding.model_id_by;
     // A switched model the gateway has published no price for leaves its runs unpriced, as an unpriced model's are.
-    const rules = Object.fromEntries(Object.entries(by?.values ?? {}).map(([value, id]) => [value, prices?.ruleOf(id) ?? null]));
+    const rules = Object.fromEntries(Object.entries(binding.model_id_by ?? {}).map(([value, id]) => [value, prices?.ruleOf(id) ?? null]));
     return {
       upstream: binding.upstream,
       prompt_field: "prompt",
       fields: {},
       pricing,
-      ...(by === undefined ? {} : { pricing_by: { param: by.param, rules } }),
+      ...(binding.switch_param === undefined ? {} : { pricing_by: { param: binding.switch_param, rules } }),
       steps: (binding.extra_steps ?? []).map((step) => {
         const rule = prices?.ruleOf(step.endpoint);
         return { kind: step.kind, ...(step.for_param === undefined ? {} : { for_param: step.for_param }), ...(rule === undefined ? {} : { pricing: rule }) };

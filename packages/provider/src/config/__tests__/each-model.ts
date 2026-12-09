@@ -7,6 +7,6 @@
  * @param binding - The binding.
  * @returns The binding, and a copy of it for each switched model.
  */
-export function eachModelOf<T extends { model_id: string; model_id_by?: { values: Record<string, string> } }>(binding: T): T[] {
-  return [binding, ...Object.values(binding.model_id_by?.values ?? {}).map((model_id) => ({ ...binding, model_id }))];
+export function eachModelOf<T extends { model_id: string; model_id_by?: Record<string, string> }>(binding: T): T[] {
+  return [binding, ...Object.values(binding.model_id_by ?? {}).map((model_id) => ({ ...binding, model_id }))];
 }

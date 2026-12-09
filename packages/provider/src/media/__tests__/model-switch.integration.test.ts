@@ -51,7 +51,7 @@ function config(model: Record<string, unknown> = {}): ProviderConfigInput {
               upstream: "wavespeed",
               weight: 1,
               model_id: "alibaba/happywan/text-to-video",
-              model_id_by: { param: "prime", values: { true: "alibaba/happywan-prime/text-to-video" } },
+              model_id_by: { true: "alibaba/happywan-prime/text-to-video" },
               prompt_field: "prompt",
               params: { duration: { field: "duration" } },
               pricing: flat(100_000),
@@ -60,7 +60,7 @@ function config(model: Record<string, unknown> = {}): ProviderConfigInput {
               upstream: "openrouter",
               weight: 2,
               model_id: "alibaba/happywan",
-              model_id_by: { param: "prime", values: { true: "alibaba/happywan-prime" } },
+              model_id_by: { true: "alibaba/happywan-prime" },
               api: "video",
               prompt_field: "prompt",
               params: { duration: { field: "duration" } },
@@ -107,18 +107,28 @@ describe("a param that switches the upstream model (inner#2350)", () => {
   describe("at load", () => {
     it("generates the gateway's binding with the model's switch, our model id as its default", () => {
       const parsed = parseProviderConfig(config());
-      expect(parsed.exclusive?.bindings.hw).toMatchObject({ model_id: "hw", model_id_by: SWITCH, passthrough: true });
+      expect(parsed.exclusive?.bindings.hw).toMatchObject({ model_id: "hw", switch_param: "prime", model_id_by: SWITCH.values, passthrough: true });
     });
 
     it("refuses a binding that switches its model when the model declares no switch", () => {
       expect(() => parseProviderConfig(config({ model_by: undefined }))).toThrow(/hw: the binding to "wavespeed" has model_id_by, but the model declares no model_by/);
     });
 
-    it("refuses a binding whose switch reads another param than the model's", () => {
+    it("refuses a binding of a switched model that names no model for one of the switch's values, or for one it lacks", () => {
       const input = config();
-      const binding = (input.media.models.hw!.upstreams[0] as Record<string, unknown>);
-      binding.model_id_by = { param: "quality", values: { true: "x" } };
-      expect(() => parseProviderConfig(input)).toThrow(/hw: the binding to "wavespeed" switches its model by "quality", but the model switches by "prime"/);
+      const [first, second] = input.media.models.hw!.upstreams as Record<string, unknown>[];
+      delete first!.model_id_by;
+      second!.model_id_by = { maybe: "alibaba/happywan-maybe" };
+      expect(() => parseProviderConfig(input)).toThrow(ProviderConfigError);
+      try {
+        parseProviderConfig(input);
+      } catch (error) {
+        expect((error as ProviderConfigError).problems).toEqual(expect.arrayContaining([
+          'hw: the binding to "wavespeed" names no model for value "true" of "prime", which the model switches on',
+          'hw: the binding to "openrouter" names no model for value "true" of "prime", which the model switches on',
+          'hw: the binding to "openrouter" names a model for value "maybe" of "prime", which the model does not switch on',
+        ]));
+      }
     });
 
     it("refuses a binding that sends or drops the switch param", () => {
@@ -141,7 +151,9 @@ describe("a param that switches the upstream model (inner#2350)", () => {
       const parsed = parseProviderConfig(config());
       const catalog = { models: [{ name: "hw", params: { duration: {}, prime: { values: [true, false] } } }] };
       expect(() => assertBindsCatalog(parsed, catalog)).not.toThrow();
-      const odd = parseProviderConfig(config({ model_by: { param: "prime", values: { maybe: "hw-maybe" } } }));
+      const oddInput = config({ model_by: { param: "prime", values: { maybe: "hw-maybe" } } });
+      for (const binding of oddInput.media.models.hw!.upstreams) binding.model_id_by = { maybe: `${binding.model_id}-maybe` };
+      const odd = parseProviderConfig(oddInput);
       expect(() => assertBindsCatalog(odd, catalog)).toThrow(/hw: the model switches to "hw-maybe" for value "maybe" of "prime", which the param does not offer/);
     });
   });

@@ -38,11 +38,11 @@ describe.each(ENDPOINTS)("HappyWan $task", ({ task, mode, params, openrouter }) 
 
   it("switches to the gateway's HappyWan Prime model, and every binding to the upstream's Prime model", () => {
     const parsed = provider.config;
-    expect(parsed.exclusive?.bindings[name]).toMatchObject({ model_id: name, model_id_by: { param: "prime", values: { true: `happywan-prime-${task}` } } });
-    const bound = parsed.models[name]!.map((b) => [b.upstream, b.model_id, b.model_id_by]);
+    expect(parsed.exclusive?.bindings[name]).toMatchObject({ model_id: name, switch_param: "prime", model_id_by: { true: `happywan-prime-${task}` } });
+    const bound = parsed.models[name]!.map((b) => [b.upstream, b.model_id, b.switch_param, b.model_id_by]);
     expect(bound).toEqual([
-      ["wavespeed", `alibaba/happywan/${task}`, { param: "prime", values: { true: `alibaba/happywan-prime/${task}` } }],
-      ...(openrouter ? [["openrouter", "alibaba/happywan", { param: "prime", values: { true: "alibaba/happywan-prime" } }]] : []),
+      ["wavespeed", `alibaba/happywan/${task}`, "prime", { true: `alibaba/happywan-prime/${task}` }],
+      ...(openrouter ? [["openrouter", "alibaba/happywan", "prime", { true: "alibaba/happywan-prime" }]] : []),
     ]);
   });
 
