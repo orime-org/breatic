@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
+import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
+import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 
 const CARD: CommentCardView = {
   id: 't1',
@@ -48,9 +50,9 @@ describe('editing a comment on its card', () => {
     const edits = screen.getAllByTestId('doc-comment-edit');
     expect(edits).toHaveLength(1);
     fireEvent.click(edits[0]!);
-    const box = screen.getByTestId('doc-comment-edit-input') as HTMLTextAreaElement;
-    expect(box.value).toBe('warmer sky');
-    fireEvent.change(box, { target: { value: 'a warmer sky' } });
+    const box = screen.getByTestId('doc-comment-edit-input');
+    expect(mentionBoxText(box)).toBe('warmer sky');
+    fillMentionBox(box, 'a warmer sky');
     fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
     expect(onEdit).toHaveBeenCalledWith('t1', 'c1', 'a warmer sky');
     await vi.waitFor(() => expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull());
@@ -62,5 +64,35 @@ describe('editing a comment on its card', () => {
     cleanup();
     show({});
     expect(screen.queryByTestId('doc-comment-edit')).toBeNull();
+  });
+});
+
+describe('the reply box on a card whose annotations send no notices (inner#2342)', () => {
+  /**
+   * Shows the card among the Project's members and types @ in its reply box.
+   * @param allowMentions - Whether the card offers mentions.
+   * @returns Whether the member list opened.
+   */
+  async function listOpensOnAt(allowMentions: boolean | undefined): Promise<boolean> {
+    const noop = (): void => undefined;
+    render(
+      <MentionRosterProvider members={[{ id: '22222222-2222-4222-8222-222222222222', name: 'Bo', avatarUrl: null }]}>
+        <DocumentCommentCard card={CARD} marked={false} reading myRole='editor' viewerId='u1' draft='' onDraft={noop}
+          onReply={async () => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} allowMentions={allowMentions} />
+      </MentionRosterProvider>,
+    );
+    const editor = mentionBoxEditor(screen.getByTestId('doc-comment-reply-input'));
+    React.act(() => {
+      editor.view.dispatch(editor.state.tr.insertText('@'));
+    });
+    await new Promise((done) => setTimeout(done, 50));
+    const open = document.querySelector('[data-testid^="reference-mention-option-"]') !== null;
+    cleanup();
+    return open;
+  }
+
+  it('lists the members on @ by default, and offers no list where mentions are off', async () => {
+    expect(await listOpensOnAt(undefined)).toBe(true);
+    expect(await listOpensOnAt(false)).toBe(false);
   });
 });

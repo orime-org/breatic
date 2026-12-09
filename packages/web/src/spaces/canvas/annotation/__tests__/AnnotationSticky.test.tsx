@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -13,6 +13,7 @@ import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky
 import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_MAX_CHARS,
+  NOTE_MENTION_CLASS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
 import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
@@ -21,6 +22,7 @@ import { CanvasContext } from '@web/spaces/canvas/canvas-context';
 import { useCanvasStore } from '@web/stores/canvas';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 
 const addReply = vi.fn();
 const editAnnotationBody = vi.fn();
@@ -191,6 +193,12 @@ describe('a sticky on the canvas', () => {
     useCurrentUserStore.setState({ user: null });
   });
 
+  it('tints a mention with the note colour rather than the grey chip (inner#2342 visual 4)', () => {
+    mount(sticky());
+    expect(NOTE_MENTION_CLASS).toContain('[data-annotation-mention]');
+    expect(screen.getByTestId('annotation-sticky').className).toContain(NOTE_MENTION_CLASS);
+  });
+
   it('draws the body through the markdown renderer', () => {
     mount(sticky({ content: 'make it **slower**' }));
     const body = screen.getByTestId('annotation-sticky-body');
@@ -335,7 +343,7 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'agreed, slower' } });
+    fillMentionBox(box, 'agreed, slower');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(addReply).toHaveBeenCalledTimes(1);
     expect(addReply.mock.calls[0]?.[3]).toMatchObject({
@@ -348,7 +356,8 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
     expect(addReply).not.toHaveBeenCalled();
   });
@@ -357,21 +366,22 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
     expect(addReply).not.toHaveBeenCalled();
     fireEvent.keyDown(box, { key: 'Escape', isComposing: true });
-    expect(box).toHaveValue('镜头');
+    expect(mentionBoxText(box)).toBe('镜头');
   });
 
   it('throws a half-typed reply away on Escape', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'never mind' } });
+    fillMentionBox(box, 'never mind');
     fireEvent.keyDown(box, { key: 'Escape' });
     expect(addReply).not.toHaveBeenCalled();
-    expect(box).toHaveValue('');
+    expect(mentionBoxText(box)).toBe('');
   });
 
   it('shows no post button until the reply has something in it', () => {
@@ -382,7 +392,7 @@ describe('a sticky on the canvas', () => {
     expect(screen.queryByTestId('annotation-sticky-reply-post')).toBeNull();
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'agreed' } });
+    fillMentionBox(box, 'agreed');
     expect(screen.getByTestId('annotation-sticky-reply-post')).toBeInTheDocument();
   });
 
@@ -393,7 +403,7 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'agreed' } });
+    fillMentionBox(box, 'agreed');
     const cancel = screen.getByTestId('annotation-sticky-reply-cancel');
     const post = screen.getByTestId('annotation-sticky-reply-post');
     expect(
@@ -411,17 +421,17 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'never mind' } });
+    fillMentionBox(box, 'never mind');
     fireEvent.click(screen.getByTestId('annotation-sticky-reply-cancel'));
     expect(addReply).not.toHaveBeenCalled();
-    expect(box).toHaveValue('');
+    expect(mentionBoxText(box)).toBe('');
   });
 
   it('posts the reply on the post button, not only on Enter', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'agreed, slower' } });
+    fillMentionBox(box, 'agreed, slower');
     fireEvent.click(screen.getByTestId('annotation-sticky-reply-post'));
     expect(addReply).toHaveBeenCalledTimes(1);
     expect(addReply.mock.calls[0]?.[3]).toMatchObject({
@@ -437,7 +447,7 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'agreed' } });
+    fillMentionBox(box, 'agreed');
     const button = screen.getByTestId('annotation-sticky-reply-post');
     const scroller = screen.getByTestId('annotation-sticky-reply-scroller');
     expect(scroller.contains(button)).toBe(false);
@@ -451,9 +461,10 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Escape', isComposing: true });
-    expect(box).toHaveValue('镜头');
+    expect(mentionBoxText(box)).toBe('镜头');
   });
 
   it('keeps a rewrite when Escape only dismisses an IME candidate window', async () => {
@@ -462,9 +473,10 @@ describe('a sticky on the canvas', () => {
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
     const box = screen.getByTestId('annotation-sticky-body-input');
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Escape', isComposing: true });
-    expect(screen.getByTestId('annotation-sticky-body-input')).toHaveValue('镜头');
+    expect(mentionBoxText(screen.getByTestId('annotation-sticky-body-input'))).toBe('镜头');
   });
 
   it('writes a rewritten body and stamps when', async () => {
@@ -473,9 +485,7 @@ describe('a sticky on the canvas', () => {
     // Radix opens on a full pointer sequence, which `fireEvent.click` is not.
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
-    fireEvent.change(screen.getByTestId('annotation-sticky-body-input'), {
-      target: { value: 'a cooler, slower shot' },
-    });
+    fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'a cooler, slower shot');
     await user.click(screen.getByTestId('annotation-sticky-body-save'));
     expect(editAnnotationBody).toHaveBeenCalledWith(
       'p1',
@@ -493,7 +503,7 @@ describe('a sticky on the canvas', () => {
     mount(sticky({ content: 'a cooler shot here' }));
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
-    fireEvent.change(screen.getByTestId('annotation-sticky-body-input'), { target: { value: 'short' } });
+    fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'short');
     await user.click(screen.getByTestId('annotation-sticky-body-save'));
     expect(batchOptions).toHaveBeenCalledTimes(1);
     expect(batchOptions.mock.calls[0][0]).toMatchObject({ kind: 'add' });
@@ -505,9 +515,7 @@ describe('a sticky on the canvas', () => {
     mount(sticky());
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
-    fireEvent.change(screen.getByTestId('annotation-sticky-body-input'), {
-      target: { value: 'never mind' },
-    });
+    fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'never mind');
     await user.click(screen.getByTestId('annotation-sticky-body-cancel'));
     expect(editAnnotationBody).not.toHaveBeenCalled();
     expect(screen.queryByTestId('annotation-sticky-body-input')).toBeNull();
@@ -522,7 +530,7 @@ describe('a sticky on the canvas', () => {
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
     const box = screen.getByTestId('annotation-sticky-body-input');
     fireEvent.compositionStart(box);
-    fireEvent.change(box, { target: { value: 'nihao' } });
+    fillMentionBox(box, 'nihao');
     await user.click(screen.getByTestId('annotation-sticky-body-save'));
     expect(editAnnotationBody).not.toHaveBeenCalled();
 
@@ -542,7 +550,7 @@ describe('a sticky on the canvas', () => {
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
     const box = screen.getByTestId('annotation-sticky-body-input');
-    fireEvent.change(box, { target: { value: '   ' } });
+    fillMentionBox(box, '   ');
     const save = screen.getByTestId('annotation-sticky-body-save');
     expect(save).not.toBeDisabled();
     await user.click(save);
@@ -845,7 +853,8 @@ describe('one box at a time on a sticky', () => {
     // keystroke either way.
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
     expect(addReply).not.toHaveBeenCalled();
   });
@@ -862,7 +871,7 @@ describe('one box at a time on a sticky', () => {
 
     await user.tab();
     expect(screen.getByTestId('annotation-sticky-reply-cancel')).toHaveFocus();
-    expect(box).toHaveValue('half an answer');
+    expect(mentionBoxText(box)).toBe('half an answer');
 
     await user.tab();
     expect(screen.getByTestId('annotation-sticky-reply-post')).toHaveFocus();
@@ -885,7 +894,7 @@ describe('one box at a time on a sticky', () => {
     const box = screen.getByTestId('annotation-sticky-reply-input');
     await user.type(box, 'half an answer');
     await user.click(screen.getByTestId('annotation-sticky-body'));
-    expect(box).toHaveValue('half an answer');
+    expect(mentionBoxText(box)).toBe('half an answer');
     expect(addReply).not.toHaveBeenCalled();
   });
 
@@ -949,7 +958,7 @@ describe('one box at a time on a sticky', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.compositionStart(box);
-    fireEvent.change(box, { target: { value: 'nihao' } });
+    fillMentionBox(box, 'nihao');
     await user.click(screen.getByTestId('annotation-sticky-reply-post'));
     expect(addReply).not.toHaveBeenCalled();
 
@@ -965,7 +974,7 @@ describe('one box at a time on a sticky', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.compositionStart(box);
-    fireEvent.change(box, { target: { value: 'nihao' } });
+    fillMentionBox(box, 'nihao');
     await user.click(screen.getByTestId('annotation-sticky-reply-cancel'));
     expect(canvasSessions.of('s1').getState().annotationDrafts['n1']?.draft.text).toBe(
       'nihao',
@@ -978,7 +987,7 @@ describe('one box at a time on a sticky', () => {
     const box = screen.getByTestId('annotation-sticky-reply-input');
     await user.type(box, 'never mind');
     await user.click(screen.getByTestId('annotation-sticky-reply-cancel'));
-    expect(box).toHaveValue('');
+    expect(mentionBoxText(box)).toBe('');
     expect(addReply).not.toHaveBeenCalled();
   });
 
@@ -1042,7 +1051,8 @@ describe('one box at a time on a sticky', () => {
     mount(sticky());
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
-    expect(screen.getByTestId('annotation-sticky-body-input')).toHaveFocus();
+    // The editor takes the caret on the next frame.
+    await waitFor(() => expect(screen.getByTestId('annotation-sticky-body-input')).toHaveFocus());
 
     await user.click(screen.getByTestId('annotation-sticky-body-cancel'));
     expect(screen.getByTestId('annotation-sticky-body-menu')).toHaveFocus();
@@ -1050,7 +1060,7 @@ describe('one box at a time on a sticky', () => {
 
   it('opens a rewrite with the caret after the words, ready to carry on', async () => {
     // `focus()` does not move the selection (HTML, "focusing steps"), and a
-    // textarea starts at offset 0, so the box opens with the caret ahead of
+    // box starts at offset 0, so the box opens with the caret ahead of
     // the body it was prefilled with and the next keystroke goes to the front
     // of the note. A rewrite starts from what is already written.
     const user = userEvent.setup();
@@ -1058,12 +1068,11 @@ describe('one box at a time on a sticky', () => {
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
 
-    const box = screen.getByTestId(
-      'annotation-sticky-body-input',
-    ) as HTMLTextAreaElement;
-    expect(box).toHaveFocus();
-    expect(box.selectionStart).toBe('a cooler shot here'.length);
-    expect(box.selectionEnd).toBe('a cooler shot here'.length);
+    const box = screen.getByTestId('annotation-sticky-body-input');
+    await waitFor(() => expect(box).toHaveFocus());
+    const { selection, doc } = mentionBoxEditor(box).state;
+    expect(selection.empty).toBe(true);
+    expect(doc.textBetween(0, selection.from)).toBe('a cooler shot here');
   });
 
   it('answers twice in a row without the caret leaving the box', () => {
@@ -1074,12 +1083,12 @@ describe('one box at a time on a sticky', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'first' } });
+    fillMentionBox(box, 'first');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(addReply).toHaveBeenCalledTimes(1);
 
-    fireEvent.change(box, { target: { value: 'second' } });
-    expect(box).toHaveValue('second');
+    fillMentionBox(box, 'second');
+    expect(mentionBoxText(box)).toBe('second');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(addReply).toHaveBeenCalledTimes(2);
     expect(addReply.mock.calls[1]?.[3]).toMatchObject({ content: 'second' });
@@ -1144,9 +1153,7 @@ describe('a locked sticky', () => {
     const { rerender } = mount(sticky());
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
-    fireEvent.change(screen.getByTestId('annotation-sticky-body-input'), {
-      target: { value: 'rewritten while it was being locked' },
-    });
+    fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'rewritten while it was being locked');
     rerender(inCanvas(sticky(), 'editor', true));
     expect(screen.queryByTestId('annotation-sticky-body-input')).toBeNull();
     expect(editAnnotationBody).not.toHaveBeenCalled();
@@ -1178,16 +1185,22 @@ describe('the replies scroller', () => {
     useCurrentUserStore.setState({ user: null });
   });
 
-  it('refuses the 301st character in the reply box too', () => {
+  it('refuses the 301st character in the reply box too', async () => {
     // The third of a note's three boxes, and the only one that needs a whole
     // canvas around it to render — the other two are asserted in
     // `note-length.test.tsx`. Between them they cover the rule `caps.ts`
     // states: every box on a note takes the same number.
+    const user = userEvent.setup();
     mount(sticky());
-    expect(screen.getByTestId('annotation-sticky-reply-input')).toHaveAttribute(
-      'maxlength',
-      String(NOTE_MAX_CHARS),
-    );
+    const box = screen.getByTestId('annotation-sticky-reply-input');
+    const full = 'a'.repeat(NOTE_MAX_CHARS);
+    fillMentionBox(box, full);
+    expect(mentionBoxText(box)).toBe(full);
+    // Typed one more, and pasted in one go.
+    await user.type(box, 'b');
+    expect(mentionBoxText(box)).toBe(full);
+    fillMentionBox(box, `${full}b`);
+    expect(mentionBoxText(box)).toBe(full);
   });
 
   it('caps the element that actually scrolls, not the one around it', () => {
@@ -1261,6 +1274,19 @@ describe('the replies scroller', () => {
     expect(viewport?.querySelector(inner)).not.toBeNull();
   }
 
+  /**
+   * The write box itself carries no height and no cap of its own, so it grows
+   * with what is written and the scroller around it is the only thing that
+   * scrolls.
+   * @param testId - The box's test id.
+   */
+  function growsWithItsWords(testId: string): void {
+    const box = screen.getByTestId(testId);
+    expect(box.style.height).toBe('');
+    expect(box.style.maxHeight).toBe('');
+    expect(box.className).not.toMatch(/(^|\s)(max-h-|h-\[|overflow-(auto|scroll|y-auto|y-scroll))/);
+  }
+
   it('scrolls a long body rather than growing the note past the screen', () => {
     // `NOTE_MAX_CHARS` bounds what goes into a box, not how tall the words
     // draw: 300 characters of short lines still stand taller than a note may.
@@ -1283,9 +1309,7 @@ describe('the replies scroller', () => {
       NOTE_BOX_MAX_HEIGHT,
     );
     // Always as tall as what is written, so there is nothing to scroll past.
-    expect(
-      screen.getByTestId('annotation-sticky-reply-input').style.height,
-    ).not.toBe('');
+    growsWithItsWords('annotation-sticky-reply-input');
   });
 
   it('never lets the box that rewrites the body scroll itself', async () => {
@@ -1300,9 +1324,8 @@ describe('the replies scroller', () => {
       '[data-testid="annotation-sticky-body-input"]',
       NOTE_REGION_MAX_HEIGHT,
     );
-    expect(
-      screen.getByTestId('annotation-sticky-body-input').style.height,
-    ).not.toBe('');
+    // Always as tall as what is written, so there is nothing to scroll past.
+    growsWithItsWords('annotation-sticky-body-input');
   });
 
   it('puts the caret in the box it opens', async () => {
@@ -1312,7 +1335,7 @@ describe('the replies scroller', () => {
     mount(sticky());
     await user.click(screen.getByTestId('annotation-sticky-body-menu'));
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
-    expect(screen.getByTestId('annotation-sticky-body-input')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('annotation-sticky-body-input')).toHaveFocus());
   });
 
   it('leaves the caret alone when a sticky comes back with its box open', async () => {
@@ -1328,6 +1351,8 @@ describe('the replies scroller', () => {
     await user.click(screen.getByTestId('annotation-sticky-body-edit'));
     view.unmount();
     mount(sticky());
+    // The editor focuses on the next frame, so let one pass before asking.
+    await act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
     expect(screen.getByTestId('annotation-sticky-body-input')).not.toHaveFocus();
   });
 
@@ -1365,7 +1390,7 @@ describe('the replies scroller', () => {
     mount(sticky());
     const box = screen.getByTestId('annotation-sticky-reply-input');
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'agreed, slower' } });
+    fillMentionBox(box, 'agreed, slower');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(batchOptions).toHaveBeenCalledTimes(1);
     expect(batchOptions.mock.calls[0][0]).toMatchObject({ kind: 'add' });
@@ -1397,9 +1422,7 @@ describe('the replies scroller', () => {
     );
     view.unmount();
     mount(sticky());
-    expect(screen.getByTestId('annotation-sticky-reply-input')).toHaveValue(
-      'not sent yet',
-    );
+    expect(mentionBoxText(screen.getByTestId('annotation-sticky-reply-input'))).toBe('not sent yet');
   });
 
   it('never lets the box that rewrites a reply scroll itself', async () => {
@@ -1421,8 +1444,7 @@ describe('the replies scroller', () => {
       '[data-testid="annotation-sticky-reply-r1-input"]',
       NOTE_REGION_MAX_HEIGHT,
     );
-    expect(
-      screen.getByTestId('annotation-sticky-reply-r1-input').style.height,
-    ).not.toBe('');
+    // Always as tall as what is written, so there is nothing to scroll past.
+    growsWithItsWords('annotation-sticky-reply-r1-input');
   });
 });

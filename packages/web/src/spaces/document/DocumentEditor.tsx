@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
+import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
+import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { cn } from '@web/lib/utils';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { BODY_ROW_CLASS, BODY_SCROLLER_CLASS } from '@web/spaces/document/document-body-scroller';
@@ -308,6 +312,25 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     adoptDocumentEditor(handle, container);
   }, [handle]);
 
+  // A bell notice asked for one of this document's threads (inner#2342): selecting it opens the panel and brings its
+  // card into view, as a press on its highlight does. A thread settled since is opened all the same. Declared after the
+  // effect that mounts the editor, so the selection lands on the view the page shows.
+  const t = useTranslation();
+  // The panel opens on it: whether the thread still has a card, and under which filter, is the panel's to judge.
+  const [revealing, setRevealing] = React.useState<string | null>(null);
+  useTakeAnnotationOpen(spaceId, (target) => {
+    if (target.surface !== 'document') return;
+    const thread = commentsOn(handle.editor)?.threadStore.getThreads().get(target.threadId);
+    if (thread === undefined || thread.deletedAt !== undefined) {
+      toast.warning(t('annotation.mention.commentGone'));
+      return;
+    }
+    if (panelOpen) closePanel();
+    setRevealing(target.threadId);
+    setRailOpen(true);
+  });
+  const revealed = React.useCallback(() => setRevealing(null), []);
+
   // Where an Agent proposal landed is shown once per landing: a hidden Space
   // runs its effects again when shown, and the user may have scrolled away
   // since. Comment selection is issued once by the pickup's command outlet;
@@ -564,6 +587,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
                 <DocumentCommentRail
                   editor={handle.editor}
                   rail={rail}
+                  noticeThread={revealing}
+                  onRevealed={revealed}
                   myRole={myRole}
                   onClose={closeRail}
                   scroller={viewport}

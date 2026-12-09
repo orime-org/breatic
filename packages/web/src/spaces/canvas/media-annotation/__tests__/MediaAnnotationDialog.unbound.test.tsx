@@ -16,6 +16,7 @@ import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/
 import { frameSeek } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
+import { fillMentionBox } from '@web/test-utils/mention-box';
 
 const GRID = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
 const { FRAME, SRC } = vi.hoisted(() => ({ FRAME: 120 * 1001 / 30000, SRC: 'https://assets.example.test/clip.mp4' }));
@@ -54,6 +55,11 @@ vi.mock('@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer', async () => {
 });
 
 const node = { id: 'n1', type: 'video', data: { content: SRC, duration: 10, width: 640, height: 360, name: 'clip' } } as unknown as CanvasNodeView;
+const toastWarning = vi.hoisted(() => vi.fn());
+vi.mock('@web/lib/toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/lib/toast')>();
+  return { ...actual, toast: { ...actual.toast, warning: toastWarning } };
+});
 
 afterEach(() => vi.clearAllMocks());
 
@@ -123,11 +129,45 @@ describe('MediaAnnotationDialog on a node that gets locked', () => {
     const dialog = (locked: boolean): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={{ ...node, data: { ...node.data, locked } } as CanvasNodeView} myRole='editor' viewerId='u1' readOnly={false} onClose={onClose} /></TooltipProvider></QueryClientProvider>;
     const view = render(dialog(false));
     fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });
-    fireEvent.change(screen.getByTestId('doc-comment-media-annotation-input'), { target: { value: 'too dark' } });
+    fillMentionBox(screen.getByTestId('doc-comment-media-annotation-input'), 'too dark');
     ask();
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     view.rerender(dialog(true));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onClose).toHaveBeenCalledTimes(closes ? 1 : 0);
+  });
+});
+
+// inner#2342: opened from a bell notice on a thread the list does not hold.
+describe('MediaAnnotationDialog opened on a thread it does not list', () => {
+  /**
+   * Opens the dialog on one thread of a node.
+   * @param content - What the node shows.
+   * @param threadId - The thread asked for.
+   * @param readOnly - Whether the user only reads.
+   * @returns Nothing.
+   */
+  function openOn(content: string, threadId: string, readOnly = false): void {
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
+    const shown = { ...node, data: { ...node.data, content } } as unknown as CanvasNodeView;
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={shown} myRole={readOnly ? 'viewer' : 'editor'} viewerId='u1' readOnly={readOnly} initialThreadId={threadId} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
+  }
+
+  it('says a thread on media the node no longer shows is on an earlier version', () => {
+    openOn('https://assets.example.test/clip-v2.mp4', 't1');
+    expect(toastWarning).toHaveBeenCalledTimes(1);
+    expect(toastWarning).toHaveBeenCalledWith('This annotation is on an earlier version. Restore it from History to see it');
+  });
+
+  it('tells a viewer, who cannot restore, only where the thread is', () => {
+    openOn('https://assets.example.test/clip-v2.mp4', 't1', true);
+    expect(toastWarning).toHaveBeenCalledTimes(1);
+    expect(toastWarning).toHaveBeenCalledWith('This annotation is on an earlier version');
+  });
+
+  it('says a thread that is not there was deleted', () => {
+    openOn(SRC, 'gone');
+    expect(toastWarning).toHaveBeenCalledTimes(1);
+    expect(String(toastWarning.mock.calls[0]?.[0])).toMatch(/deleted|threadGone/i);
   });
 });

@@ -62,6 +62,7 @@ describe('the box that rewrites an entry', () => {
 
   it('keeps the Enter that confirms an IME candidate to itself', () => {
     const { box } = openTheBox('镜头');
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
     expect(onDraft).not.toHaveBeenCalled();
   });

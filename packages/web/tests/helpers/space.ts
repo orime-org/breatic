@@ -37,7 +37,8 @@ export type SpaceKind = 'canvas' | 'document' | '3d' | 'timeline' | 'web_animati
 export const VISIBLE_SPACE = '[data-space-outlet]:not([style*="display: none"])';
 
 /** The editable body of the document Space on screen. */
-export const DOCUMENT_EDITOR = `${VISIBLE_SPACE} [data-testid="document-space"] .ProseMirror`;
+// The body's editor; annotation write boxes inside the Space are editors too (inner#2342).
+export const DOCUMENT_EDITOR = `${VISIBLE_SPACE} [data-testid="document-space"] .ProseMirror.bn-editor`;
 
 /**
  * The Space on screen. Every open tab keeps its Space in the page, hidden

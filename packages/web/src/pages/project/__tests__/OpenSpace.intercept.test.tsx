@@ -35,6 +35,9 @@ import {
 import { viewOf } from '@web/spaces/document/document-editor-view';
 
 const socketAwareness = new Awareness(new Y.Doc());
+// The Space's mention roster (inner#2342) is read from the members query; these cases are about the connection.
+vi.mock('@web/data/use-project-members', () => ({ useProjectMembers: () => ({ members: [] }) }));
+
 vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: (): { provider: { awareness: unknown }; hasEverSynced: boolean } => ({
     provider: { awareness: socketAwareness },

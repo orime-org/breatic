@@ -112,8 +112,9 @@ export function makeReferenceSuggestion(input: {
     content: referenceMentionContent,
     itemKey: referenceKey,
     renderItem: renderReferenceRow,
-    // Below the caret: the prompt box sits on the canvas with room under it.
-    placement: 'bottom-start',
+    // Above the `@`, its left edge on the `@`, as the Agent composer's: the prompt is written downwards and a list
+    // below would cover it (user 2026-12-08).
+    placement: 'top-start',
     ...(input.refreshRef ? { refreshRef: input.refreshRef } : {}),
     ...(input.isLocalUserInput ? { isLocalUserInput: input.isLocalUserInput } : {}),
   });

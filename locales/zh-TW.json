@@ -4795,7 +4795,10 @@
       "storageQuotaExceeded": "儲存空間已滿",
       "creditRefundCompleted": "{credits} 點的退款已完成",
       "creditRefundRejected": "{credits} 點的退款申請未通過",
-      "creditRefundRestored": "{credits} 點已恢復到你的帳號"
+      "creditRefundRestored": "{credits} 點已恢復到你的帳號",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回覆了「{space}」裡的註解",
+      "annotationReply": "{actor} 回覆了「{space}」裡的註解"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4812,7 +4815,8 @@
       "hours": "{count} 小時後過期",
       "days": "{count} 天後過期"
     },
-    "openDecision": "去答覆"
+    "openDecision": "去答覆",
+    "openAnnotation": "開啟"
   },
   "connection": {
     "banner": {
@@ -5997,5 +6001,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下載 {received}",
     "close": "關閉"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "這則註解所在的內容已被刪除",
+      "earlierMedia": "這則註解在先前的版本上，從歷史記錄恢復後即可看到",
+      "earlierMediaReadOnly": "這則註解在先前的版本上",
+      "empty": "沒有成員",
+      "noticeFailed": "通知沒有送出",
+      "spaceGone": "這個 Space 已刪除",
+      "commentGone": "這則註解已刪除",
+      "threadGone": "這則註解已刪除"
+    }
   }
 }

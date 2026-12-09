@@ -41,6 +41,7 @@ import { WebAnimationSpace } from '@web/spaces/web-animation/WebAnimationSpace';
 import { useCurrentUserStore } from '@web/stores';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 vi.mock('@web/data/api/timeline', async (importOriginal) => {
   const actual = await importOriginal<typeof TimelineApiModule>();
@@ -195,6 +196,17 @@ async function seedThreads(anchors: Array<{ text: string; executionId: string; t
     ids.push(thread.id);
   }
   return ids;
+}
+
+/**
+ * Writes in an annotation box the way a user does: a press in it, then the words.
+ * @param user - The user.
+ * @param box - The box's editable element.
+ * @param text - What the user writes.
+ */
+async function writeIn(user: ReturnType<typeof userEvent.setup>, box: HTMLElement, text: string): Promise<void> {
+  await user.click(box);
+  fillMentionBox(box, text);
 }
 
 /**
@@ -489,7 +501,7 @@ describe('switching result while an annotation is being added', () => {
 
   it('asks before throwing words away, and shows the result asked for once the user agrees', async () => {
     const user = await onResultWithVideo();
-    await user.type(screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
+    await writeIn(user, screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('motion-action-view-video'));
     expect(await screen.findByTestId('motion-discard-annotation')).toBeInTheDocument();
     expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER);
@@ -500,7 +512,7 @@ describe('switching result while an annotation is being added', () => {
 
   it('opens the row picked in the execution list once the user agrees to discard', async () => {
     const user = await onResultWithVideo();
-    await user.type(screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
+    await writeIn(user, screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('motion-open-executions'));
     await user.click(await screen.findByTestId(`motion-row-${OLDER}`));
     await user.click(await screen.findByTestId('motion-discard-annotation'));
@@ -509,11 +521,11 @@ describe('switching result while an annotation is being added', () => {
 
   it('keeps the draft and the result when the user keeps writing', async () => {
     const user = await onResultWithVideo();
-    await user.type(screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
+    await writeIn(user, screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('motion-action-view-video'));
     await user.click(await screen.findByRole('button', { name: t('spaces.webAnimation.keepWriting') }));
     expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER);
-    expect(screen.getByTestId('doc-comment-motion-annotation-input')).toHaveValue('Logo too small');
+    expect(mentionBoxText(screen.getByTestId('doc-comment-motion-annotation-input'))).toBe('Logo too small');
   });
 
   it('closes the draft before an open request shows the result it names', async () => {
@@ -532,7 +544,7 @@ describe('opening an annotation', () => {
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
     const user = userEvent.setup();
     await user.click(screen.getByTestId('motion-action-add-annotation'));
-    await user.type(await screen.findByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
+    await writeIn(user, await screen.findByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('doc-comment-motion-annotation-save'));
     await waitFor(() => expect(screen.queryByTestId('motion-annotation-draft')).toBeNull());
     const bar = screen.getByTestId('motion-bottom-bar');
@@ -627,18 +639,18 @@ describe('opening an annotation', () => {
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
     const user = userEvent.setup();
     await openFromPanel(user, 'First note');
-    await user.type(within(await screen.findByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input'), 'For the first');
+    await writeIn(user, within(await screen.findByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input'), 'For the first');
     await openFromPanel(user, 'Second note');
     const card = screen.getByTestId('motion-thread-card');
-    expect(within(card).getByTestId('doc-comment-reply-input')).toHaveValue('');
-    await user.type(within(card).getByTestId('doc-comment-reply-input'), 'For the second');
+    expect(mentionBoxText(within(card).getByTestId('doc-comment-reply-input'))).toBe('');
+    await writeIn(user, within(card).getByTestId('doc-comment-reply-input'), 'For the second');
     await user.click(within(card).getByTestId('doc-comment-reply-save'));
     const threads = [...webAnimationAnnotationStore({ doc: getDoc(docName.webAnimationSpace(PROJECT, SPACE)), readWho: () => ({ role: 'editor', viewerId: 'u1' }) }).getThreads().values()];
     const bodies = (words: string): string[] => (threads.find((thread) => commentBodyText(thread.comments[0]!.body) === words)?.comments ?? []).map((comment) => commentBodyText(comment.body));
     await waitFor(() => expect(bodies('Second note')).toEqual(['Second note', 'For the second']));
     expect(bodies('First note')).toEqual(['First note']);
     await openFromPanel(user, 'First note');
-    expect(within(screen.getByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input')).toHaveValue('For the first');
+    expect(mentionBoxText(within(screen.getByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input'))).toBe('For the first');
   });
 });
 
@@ -709,44 +721,44 @@ describe('one owner for opening an annotation', () => {
   it('keeps an unsent reply when the card is closed and opened again', async () => {
     const { user } = await onNewer([{ text: 'First note', executionId: NEWER, timeSeconds: 1 }]);
     await fromPanel(user, 'First note');
-    await user.type(await replyBox(), 'Half a reply');
+    await writeIn(user, await replyBox(), 'Half a reply');
     await user.click(closeCardButton());
     expect(screen.queryByTestId('motion-thread-card')).toBeNull();
     await fromPanel(user, 'First note');
-    expect(await replyBox()).toHaveValue('Half a reply');
+    expect(mentionBoxText(await replyBox())).toBe('Half a reply');
   });
 
   it('keeps an unsent reply while a thread on a result still being read is open', async () => {
     vi.mocked(timelineApi.getExecution).mockReset().mockReturnValue(new Promise(() => {}));
     const { user } = await onNewer([{ text: 'First note', executionId: NEWER, timeSeconds: 1 }, { text: 'Far note', executionId: '90000000-0000-4000-8000-0000000000d2', timeSeconds: 1 }]);
     await fromPanel(user, 'First note');
-    await user.type(await replyBox(), 'Half a reply');
+    await writeIn(user, await replyBox(), 'Half a reply');
     await fromPanel(user, 'Far note');
     await waitFor(() => expect(timelineApi.getExecution).toHaveBeenCalled());
     await fromPanel(user, 'First note');
-    expect(await replyBox()).toHaveValue('Half a reply');
+    expect(mentionBoxText(await replyBox())).toBe('Half a reply');
   });
 
   it('keeps an unsent reply through adding an annotation and cancelling it', async () => {
     const { user } = await onNewer([{ text: 'First note', executionId: NEWER, timeSeconds: 1 }]);
     await fromPanel(user, 'First note');
-    await user.type(await replyBox(), 'Half a reply');
+    await writeIn(user, await replyBox(), 'Half a reply');
     await user.click(screen.getByTestId('motion-action-add-annotation'));
     await screen.findByTestId('motion-annotation-draft');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('motion-annotation-draft')).toBeNull());
-    expect(await replyBox()).toHaveValue('Half a reply');
+    expect(mentionBoxText(await replyBox())).toBe('Half a reply');
   });
 
   it('clears the reply once it is sent', async () => {
     const { user } = await onNewer([{ text: 'First note', executionId: NEWER, timeSeconds: 1 }]);
     await fromPanel(user, 'First note');
-    await user.type(await replyBox(), 'Done now');
+    await writeIn(user, await replyBox(), 'Done now');
     await user.click(within(screen.getByTestId('motion-thread-card')).getByTestId('doc-comment-reply-save'));
-    await waitFor(async () => expect(await replyBox()).toHaveValue(''));
+    await waitFor(async () => expect(mentionBoxText(await replyBox())).toBe(''));
     await user.click(closeCardButton());
     await fromPanel(user, 'First note');
-    expect(await replyBox()).toHaveValue('');
+    expect(mentionBoxText(await replyBox())).toBe('');
   });
 
   it('closes the open card when an open request shows another result, so it does not come back on returning', async () => {
@@ -913,11 +925,11 @@ describe('the thread card over the frame', () => {
     const user = userEvent.setup();
     await user.click(screen.getByTestId('motion-action-add-annotation'));
     const surface = await screen.findByTestId('motion-annotation-draft');
-    await user.type(screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
+    await writeIn(user, screen.getByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(within(surface).getByRole('button', { name: t('spaces.webAnimation.closePanel') }));
     await user.click(await screen.findByRole('button', { name: t('spaces.webAnimation.keepWriting') }));
     const input = screen.getByTestId('doc-comment-motion-annotation-input');
-    expect(input).toHaveValue('Logo too small');
+    expect(mentionBoxText(input)).toBe('Logo too small');
     await waitFor(() => expect(input).toHaveFocus());
   });
 
@@ -931,9 +943,9 @@ describe('the thread card over the frame', () => {
 
   it('leaves Esc in a reply box with words to the box, which drops the words, and closes on the next Esc', async () => {
     const user = await openCard();
-    await user.type(within(screen.getByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input'), 'Half a reply');
+    await writeIn(user, within(screen.getByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input'), 'Half a reply');
     await user.keyboard('{Escape}');
-    expect(within(screen.getByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input')).toHaveValue('');
+    expect(mentionBoxText(within(screen.getByTestId('motion-thread-card')).getByTestId('doc-comment-reply-input'))).toBe('');
     expect(screen.getByTestId('motion-panel-annotations')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByTestId('motion-thread-card')).toBeNull();
@@ -2040,7 +2052,7 @@ describe('discarding an annotation', () => {
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
     const user = userEvent.setup();
     await user.click(screen.getByTestId('motion-action-add-annotation'));
-    await user.type(await screen.findByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
+    await writeIn(user, await screen.findByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('motion-action-view-video'));
     expect(await screen.findByTestId('motion-discard-annotation')).toHaveClass('text-status-error-foreground');
   });

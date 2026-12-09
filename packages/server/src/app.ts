@@ -51,6 +51,7 @@ import {
   projectRoleUpgradeRequestsRoute,
   roleUpgradeRequestWithdrawRoute,
 } from "@server/routes/role-upgrade-requests.js";
+import { annotationNoticesRoute } from "@server/routes/annotation-notices.js";
 
 /**
  * Create and configure the Hono application.
@@ -103,6 +104,7 @@ export function createApp(): Hono {
     "/api/v1/role-upgrade-requests",
     roleUpgradeRequestWithdrawRoute,
   );
+  app.route("/api/v1/projects/:pid/annotation-notices", annotationNoticesRoute);
   // Spaces route removed 2026-05-23 (ADR yjs-collab-only-write-authz):
   // Space lifecycle (create / delete / lock / restore) now routes via
   // collab stateless RPC; the server no longer owns the write path.

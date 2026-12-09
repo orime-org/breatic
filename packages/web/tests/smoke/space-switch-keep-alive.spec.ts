@@ -294,7 +294,7 @@ test('a note being written stays open with its words across a switch', async ({ 
   await showSpace(page, second);
   await showSpace(page, first);
 
-  await expect(composer).toHaveValue('half a thought');
+  await expect(composer).toHaveText('half a thought');
   await composer.click();
   await page.keyboard.type(' finished');
   await page.keyboard.press('Enter');
@@ -455,7 +455,7 @@ test('a comment not sent yet is still being written after a switch', async ({ pa
   await showSpace(page, doc);
 
   await expect(draft).toBeVisible();
-  await expect(draft).toHaveValue('words not sent yet');
+  await expect(draft).toHaveText('words not sent yet');
 });
 
 test('the nodes selected on a canvas are still selected after a switch', async ({ page }) => {
@@ -997,12 +997,12 @@ test('a reply not sent yet and the comment panel are where they were after a swi
   await showSpace(page, canvas);
   await showSpace(page, doc);
 
-  await expect(reply).toHaveValue('half a reply');
+  await expect(reply).toHaveText('half a reply');
   expect(await card.boundingBox()).toEqual(before);
   // A19: the caret is back in the reply, so the next keys go on writing it.
   await expect(reply).toBeFocused();
   await page.keyboard.type('!');
-  await expect(reply).toHaveValue('half a reply!');
+  await expect(reply).toHaveText('half a reply!');
 });
 
 test('a hidden document does not take a drop made outside the shown one', async ({ page }) => {

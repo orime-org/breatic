@@ -107,6 +107,7 @@ import { hashFile } from '@web/data/upload/hash';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { waitForUploadEnding, type UploadEnding } from '@web/data/upload/upload-status';
 import { hasRetryFile, resetRetryFilesForTests } from '@web/spaces/canvas/upload-retry-files';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 const mockUseCanvasSpace = vi.mocked(canvasSpace.useCanvasSpace);
 
@@ -5085,7 +5086,7 @@ describe('placing a note (#1881)', () => {
       .mockImplementation(() => ({ ok: true }));
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
     const node = written.mock.calls[0][2] as unknown as {
@@ -5111,10 +5112,10 @@ describe('placing a note (#1881)', () => {
       .mockImplementation(() => ({ ok: false, reason: 'full' }));
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('annotation-composer-input')).toHaveValue('a cooler shot here');
+    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
     written.mockRestore();
   });
 

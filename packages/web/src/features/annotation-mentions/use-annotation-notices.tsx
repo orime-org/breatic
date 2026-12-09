@@ -1,0 +1,66 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Sending the notices an annotation write calls for (inner#2342). The write is already in the Space document when
+ * this runs; a failed request leaves it there and says the notice was not sent.
+ */
+import * as React from 'react';
+import { annotationNoticeExcerpt, type AnnotationTarget } from '@breatic/shared';
+
+import { annotationNoticesApi } from '@web/data/api/annotation-notices';
+import { spaceNameOf } from '@web/data/yjs/project-meta';
+import { noticeRecipients, type AnnotationWrite } from '@web/features/annotation-mentions/notice-recipients';
+import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
+
+/** The Space an annotation is written in. */
+export interface AnnotationPlace {
+  projectId: string;
+  spaceId: string;
+  spaceType: string;
+}
+
+const AnnotationPlaceContext = React.createContext<AnnotationPlace | null>(null);
+
+/**
+ * Tells every annotation write below it which Space it is in.
+ * @param root0 - The props.
+ * @param root0.place - The Space.
+ * @param root0.children - What it wraps.
+ * @returns The provider.
+ */
+export function AnnotationPlaceProvider({ place, children }: { place: AnnotationPlace; children: React.ReactNode }): React.JSX.Element {
+  return <AnnotationPlaceContext.Provider value={place}>{children}</AnnotationPlaceContext.Provider>;
+}
+
+/** Sends the notices for one write. */
+export type NotifyAnnotationWrite = (write: AnnotationWrite, target: AnnotationTarget, text: string) => void;
+
+/**
+ * The function that sends a write's notices; it does nothing outside a Space.
+ * @returns The function.
+ */
+export function useAnnotationNotices(): NotifyAnnotationWrite {
+  const place = React.useContext(AnnotationPlaceContext);
+  const t = useTranslation();
+  return React.useCallback<NotifyAnnotationWrite>(
+    (write, target, text) => {
+      if (place === null) return;
+      const { mentions, replies } = noticeRecipients(write);
+      if (mentions.length === 0 && replies.length === 0) return;
+      annotationNoticesApi
+        .send(place.projectId, {
+          mentions,
+          replies,
+          space: { id: place.spaceId, name: spaceNameOf(place.projectId, place.spaceId), type: place.spaceType },
+          target,
+          excerpt: annotationNoticeExcerpt(text),
+        })
+        .catch(() => {
+          toast.warning(t('annotation.mention.noticeFailed'));
+        });
+    },
+    [place, t],
+  );
+}

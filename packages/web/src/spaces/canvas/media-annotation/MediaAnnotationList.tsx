@@ -10,7 +10,7 @@
 import type { ThreadData } from '@blocknote/core/comments';
 import type { YjsThreadStore } from '@blocknote/core/yjs';
 import * as React from 'react';
-import type { MediaAnnotationAnchor, ProjectRole } from '@breatic/shared';
+import type { AnnotationTarget, MediaAnnotationAnchor, ProjectRole } from '@breatic/shared';
 
 import { FilterButton } from '@web/components/FilterButton';
 import { Button } from '@web/components/ui/button';
@@ -24,6 +24,7 @@ import type { DraftAnchor } from '@web/spaces/canvas/media-annotation/media-anno
 import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
+import { textBoxAt } from '@web/lib/is-editable-target';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -118,6 +119,8 @@ interface MediaAnnotationListProps {
   onCancel: () => void;
   /** Takes the time off, or puts the playhead's back. */
   onToggleTime: () => void;
+  /** Where a notice about a thread opens it (inner#2342). */
+  noticeTarget: (threadId: string) => AnnotationTarget;
 }
 
 /**
@@ -184,6 +187,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                     onDraft={onDraftReply}
                     failedMessage={t('canvas.mediaAnnotation.failed')}
                     editable
+                    noticeTarget={props.noticeTarget}
                   />
                 </div>
               ) : null}
@@ -194,7 +198,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).
         <div data-testid='media-annotation-write' className='shrink-0 border-t border-border p-2'
-          onPointerDown={(event) => { if (event.target instanceof HTMLTextAreaElement) props.onStart(); }}>
+          onPointerDown={(event) => { if (textBoxAt(event.target) !== null) props.onStart(); }}>
           {draft !== null && (timed || draft.anchor.pin !== null || draft.anchor.marks.length > 0) ? (
             <div className='mb-1.5 flex flex-wrap gap-1 text-2xs'>
               {timed ? (

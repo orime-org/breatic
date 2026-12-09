@@ -269,6 +269,30 @@ describe('the shared @ list', () => {
     expect(chips(e)).toEqual([]);
   });
 
+  it('keeps the focus in the editor when a row is pressed (inner#2342)', async () => {
+    const e = await makeEditor();
+    type(e, '@');
+    await listShown();
+    const row = document.querySelector('[data-testid="reference-mention-option-a"]')!;
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    row.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
+  it('keeps the focus in the editor when the list is pressed between or around its rows (inner#2342)', async () => {
+    // A box that acts on losing focus (a new sticky drops its words) would take a press on the list's padding, the
+    // gap between rows or its scrollbar for the user leaving.
+    const e = await makeEditor();
+    type(e, '@');
+    await listShown();
+    const row = document.querySelector('[data-testid="reference-mention-option-a"]')!;
+    for (const spot of [row.parentElement!, row.closest('[data-radix-scroll-area-viewport]')!]) {
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      spot.dispatchEvent(press);
+      expect(press.defaultPrevented).toBe(true);
+    }
+  });
+
   it('inserts the row that is clicked', async () => {
     const e = await makeEditor();
     type(e, '@');

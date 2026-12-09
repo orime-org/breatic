@@ -10,6 +10,8 @@ export interface UserSummary {
   name: string;
   email: string;
   avatarUrl?: string;
+  /** The personal studio's slug, shown as `@handle`; absent before onboarding. */
+  handle?: string;
 }
 
 /**
@@ -22,6 +24,7 @@ interface RawUserRow {
   email: string;
   username: string | null;
   avatar_url: string | null;
+  handle?: string | null;
 }
 
 /**
@@ -37,6 +40,7 @@ function toUserSummary(row: RawUserRow): UserSummary {
     name: row.username ?? row.email.split('@')[0]!,
     email: row.email,
     avatarUrl: row.avatar_url ?? undefined,
+    ...(row.handle ? { handle: row.handle } : {}),
   };
 }
 

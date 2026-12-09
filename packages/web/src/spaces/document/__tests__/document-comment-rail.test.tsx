@@ -49,10 +49,12 @@ import {
 import { openCommentDraft } from '@web/spaces/document/document-comment-entries';
 import { moveRowTo } from '@web/spaces/document/document-drag-move';
 import { rowById } from '@web/spaces/document/document-row-by-id';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { commentOn, postComment } from '@web/spaces/document/document-comment-post';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
+import { useAnnotationOpenStore } from '@web/features/annotation-mentions/annotation-open';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -370,11 +372,111 @@ describe('the comment panel', () => {
     );
   }
 
+  /**
+   * Writes in a comment box the way a user does: a press in it, then the words.
+   * @param box - The box's editable element.
+   * @param text - What the user writes.
+   */
+  async function writeIn(box: HTMLElement, text: string): Promise<void> {
+    await userEvent.click(box);
+    fillMentionBox(box, text);
+  }
+
+  /**
+   * Where the caret sits in a comment box, as offsets into its words.
+   * @param box - The box's editable element.
+   * @returns The selection's start and end.
+   */
+  function caretIn(box: HTMLElement): [number, number] {
+    const { doc, selection } = mentionBoxEditor(box).state;
+    return [doc.textBetween(0, selection.from, '\n').length, doc.textBetween(0, selection.to, '\n').length];
+  }
+
   /** Presses the comments button at the top of the rail (inner#2142 design 17.4). */
   async function pressCommentsRow(): Promise<void> {
     const user = userEvent.setup();
     await user.click(screen.getByTestId('doc-rail-comments'));
   }
+
+  /**
+   * Shows the body as the Space a bell notice asked for, and hands it the thread to open (inner#2342).
+   * @param threadId - The thread the notice points at.
+   */
+  async function openFromNotice(threadId: string): Promise<void> {
+    act(() => {
+      useAnnotationOpenStore.getState().request({ spaceId: 'space-1', target: { surface: 'document', threadId } });
+    });
+    render(<DocumentEditor handle={handle} myRole='editor' readOnly={false} spaceId='space-1' />);
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+  }
+
+  it('opens a settled thread a notice points at, showing every thread so its card is there', async () => {
+    show();
+    await comment(0, 5, 'about alpha');
+    const comments = handle.editor.getExtension(CommentsExtension)!;
+    const threadId = [...comments.threadStore.getThreads().keys()][0]!;
+    await act(async () => {
+      await comments.threadStore.resolveThread({ threadId });
+    });
+    unmountBody();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(screen.getByTestId('doc-comment-card')).toHaveAttribute('data-selected', 'true'));
+    expect(selectedThreadsIn(handle.editor.prosemirrorState)).toEqual([threadId]);
+  });
+
+  it('says a thread is gone when a notice points at a deleted one', async () => {
+    show();
+    await comment(0, 5, 'about alpha');
+    const comments = handle.editor.getExtension(CommentsExtension)!;
+    const threadId = [...comments.threadStore.getThreads().keys()][0]!;
+    await act(async () => {
+      await comments.threadStore.deleteThread({ threadId });
+    });
+    unmountBody();
+    vi.mocked(toast.warning).mockClear();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('This comment was deleted'));
+  });
+
+  it('says what it was on is gone when a notice points at a thread whose picture block was removed', async () => {
+    show();
+    const first = handle.editor.document[0]!;
+    act(() => {
+      handle.editor.insertBlocks([{ id: 'pic', type: 'image', props: { url: 'https://cdn.test/a.png', name: 'a.png' } }] as never, first, 'after');
+    });
+    let threadId = '';
+    await act(async () => {
+      threadId = ((await commentOn(handle.editor, asCommentBody('on the picture'), { mediaBlockId: 'pic' })) as { id: string }).id;
+    });
+    act(() => {
+      handle.editor.removeBlocks(['pic']);
+    });
+    unmountBody();
+    vi.mocked(toast.warning).mockClear();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this comment was on was deleted'));
+    expect(toast.warning).not.toHaveBeenCalledWith('This comment was deleted');
+  });
+
+  it('says what it was on is gone when a notice points at a thread whose words were all deleted (A13 keeps the thread)', async () => {
+    show();
+    await comment(0, 5, 'about alpha');
+    const comments = handle.editor.getExtension(CommentsExtension)!;
+    const threadId = [...comments.threadStore.getThreads().keys()][0]!;
+    const run = firstRun();
+    act(() => {
+      const view = handle.editor.prosemirrorView!;
+      view.dispatch(view.state.tr.delete(run.from, run.to));
+    });
+    unmountBody();
+    vi.mocked(toast.warning).mockClear();
+    await openFromNotice(threadId);
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('The content this comment was on was deleted'));
+    expect(toast.warning).not.toHaveBeenCalledWith('This comment was deleted');
+    expect(screen.queryByTestId('doc-comment-card')).toBeNull();
+  });
 
   it('stays away until the user opens it', () => {
     show();
@@ -774,10 +876,7 @@ describe('the comment panel', () => {
     await comment(0, 5, 'about alpha');
     await pressCommentsRow();
     await userEvent.click(await screen.findByTestId('doc-comment-card'));
-    await userEvent.type(
-      await screen.findByTestId('doc-comment-reply-input'),
-      'half written',
-    );
+    await writeIn(await screen.findByTestId('doc-comment-reply-input'), 'half written');
 
     await userEvent.click(screen.getByTestId('doc-comment-resolve'));
     await userEvent.click(screen.getByTestId('doc-comment-rail-filter-all'));
@@ -785,7 +884,7 @@ describe('the comment panel', () => {
     await userEvent.click(screen.getByTestId('doc-comment-reopen'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('doc-comment-reply-input')).toHaveValue(
+      expect(mentionBoxText(screen.getByTestId('doc-comment-reply-input'))).toBe(
         'half written',
       );
     });
@@ -796,18 +895,13 @@ describe('the comment panel', () => {
     await comment(0, 5, 'about alpha');
     await pressCommentsRow();
     await userEvent.click(await screen.findByTestId('doc-comment-card'));
-    await userEvent.type(
-      await screen.findByTestId('doc-comment-reply-input'),
-      'half written',
-    );
+    await writeIn(await screen.findByTestId('doc-comment-reply-input'), 'half written');
 
     // The card being read is kept in the editor, so the panel comes back
     // open on it by itself.
     remount();
 
-    expect(
-      await screen.findByTestId('doc-comment-reply-input'),
-    ).toHaveValue('half written');
+    expect(mentionBoxText(await screen.findByTestId('doc-comment-reply-input'))).toBe('half written');
   });
 
   it('drops a half-written reply when the user closes the panel', async () => {
@@ -817,16 +911,13 @@ describe('the comment panel', () => {
     await comment(0, 5, 'about alpha');
     await pressCommentsRow();
     await userEvent.click(await screen.findByTestId('doc-comment-card'));
-    await userEvent.type(
-      await screen.findByTestId('doc-comment-reply-input'),
-      'half written',
-    );
+    await writeIn(await screen.findByTestId('doc-comment-reply-input'), 'half written');
 
     await userEvent.click(screen.getByTestId('doc-comment-rail-close'));
     await pressCommentsRow();
     await userEvent.click(await screen.findByTestId('doc-comment-card'));
 
-    expect(await screen.findByTestId('doc-comment-reply-input')).toHaveValue('');
+    expect(mentionBoxText(await screen.findByTestId('doc-comment-reply-input'))).toBe('');
   });
 
   it('says the filter is empty rather than the document', async () => {
@@ -1039,10 +1130,7 @@ describe('the comment panel', () => {
       expect(screen.queryByTestId('doc-comment-draft-save')).toBeNull();
       expect(screen.queryByTestId('doc-comment-draft-cancel')).toBeNull();
 
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'worth saying',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'worth saying');
 
       expect(screen.getByTestId('doc-comment-draft-save')).toBeInTheDocument();
       expect(
@@ -1054,10 +1142,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'worth saying',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'worth saying');
 
       expect(screen.queryByTestId('doc-comment-resolve')).toBeNull();
       expect(screen.queryByTestId('doc-comment-delete')).toBeNull();
@@ -1137,14 +1222,14 @@ describe('the comment panel', () => {
       show();
       aimDraft(6, 11);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
 
       peerEdits((line) => {
         line.insert(line.length, 'x');
       });
 
       expect(screen.queryByTestId('doc-comment-draft-dropped')).toBeNull();
-      expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue('half');
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('half');
       expect(draftPaint()?.textContent).toBe('bravo');
     });
 
@@ -1221,7 +1306,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(6, 11);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       act(() => {
         handle.editor.updateBlock(handle.editor.document[0]!, {
           type: 'heading',
@@ -1235,7 +1320,7 @@ describe('the comment panel', () => {
 
       expect(screen.queryByTestId('doc-comment-draft-dropped')).toBeNull();
       expect(draftPaint()?.textContent).toBe('bravo');
-      expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue('half');
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('half');
     });
 
     it('keeps its range when the user deletes its last word\'s last letter and a peer edits', async () => {
@@ -1331,7 +1416,7 @@ describe('the comment panel', () => {
         show();
         aimDraft(6, 11);
         await screen.findByTestId('doc-comment-draft-card');
-        await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+        await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
 
         peerEdits((line) => {
           line.delete(at, length);
@@ -1341,7 +1426,7 @@ describe('the comment panel', () => {
         expect(lines()).toEqual([after]);
         expect(screen.queryByTestId('doc-comment-draft-dropped')).toBeNull();
         expect(aimedWords()).toBe(words);
-        expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue('half');
+        expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('half');
       },
     );
 
@@ -1352,7 +1437,7 @@ describe('the comment panel', () => {
       const second = lineStarts()[1]!;
       aimAt(second + 6, second + 10);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       const peer = await peerEditor();
 
       act(() => {
@@ -1368,7 +1453,7 @@ describe('the comment panel', () => {
       expect(screen.getByTestId('doc-comment-draft-dropped')).toBeInTheDocument();
       const again = lineStarts()[0]!;
       aimAt(again, again + 3);
-      expect(await screen.findByTestId('doc-comment-draft-input')).toHaveValue('half');
+      expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half');
     });
 
     it.each([
@@ -1431,14 +1516,14 @@ describe('the comment panel', () => {
         const second = lineStarts()[1]!;
         aimAt(second + 6, second + 10);
         await screen.findByTestId('doc-comment-draft-card');
-        await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+        await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
         const peer = await peerEditor();
 
         await change(peer);
 
         expect(screen.queryByTestId('doc-comment-draft-dropped')).toBeNull();
         expect(aimedWords()).toBe('echo');
-        expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue('half');
+        expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('half');
       },
     );
 
@@ -1766,7 +1851,7 @@ describe('the comment panel', () => {
           const second = lineStarts()[1]!;
           aimAt(second + (typing ? 1 : 0), second + (typing ? 6 : 5));
           await screen.findByTestId('doc-comment-draft-card');
-          await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+          await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
 
           act(() => {
             handle.undoManager.undo();
@@ -1776,7 +1861,7 @@ describe('the comment panel', () => {
           expect(screen.getByTestId('doc-comment-draft-dropped')).toBeInTheDocument();
           const again = lineStarts()[0]!;
           aimAt(again, again + 3);
-          expect(await screen.findByTestId('doc-comment-draft-input')).toHaveValue('half');
+          expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half');
         },
       );
 
@@ -1790,7 +1875,7 @@ describe('the comment panel', () => {
         });
         aimDraft(6, 11);
         await screen.findByTestId('doc-comment-draft-card');
-        await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+        await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
 
         act(() => {
           handle.undoManager.redo();
@@ -1800,7 +1885,7 @@ describe('the comment panel', () => {
         expect(screen.getByTestId('doc-comment-draft-dropped')).toBeInTheDocument();
         const again = lineStarts()[0]!;
         aimAt(again, again + 3);
-        expect(await screen.findByTestId('doc-comment-draft-input')).toHaveValue('half');
+        expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half');
       });
 
       it('stays on words it was aimed at after a move, when the user undoes the move', async () => {
@@ -2249,7 +2334,7 @@ describe('the comment panel', () => {
       const second = lineStarts()[1]!;
       aimAt(second + 4, second + 6);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       const peer = await peerEditor();
 
       if (typed === null) {
@@ -2265,7 +2350,7 @@ describe('the comment panel', () => {
       expect(await screen.findByTestId('doc-comment-draft-dropped')).toBeInTheDocument();
       const again = lineStarts()[0]!;
       aimAt(again, again + 3);
-      expect(await screen.findByTestId('doc-comment-draft-input')).toHaveValue('half');
+      expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half');
     });
 
     it('says so when a peer presses Enter before its words in their line', async () => {
@@ -2367,16 +2452,11 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a thought');
 
       remount();
 
-      expect(
-        await screen.findByTestId('doc-comment-draft-input'),
-      ).toHaveValue('half a thought');
+      expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half a thought');
     });
 
     it('posts what was written after a Space tab switch', async () => {
@@ -2385,10 +2465,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(6, 11);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a thought');
 
       remount();
       await userEvent.click(await screen.findByTestId('doc-comment-draft-save'));
@@ -2409,7 +2486,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(6, 11);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       unmountBody();
 
       peerEdits((line) => {
@@ -2445,7 +2522,7 @@ describe('the comment panel', () => {
       await comment(0, 5, 'about alpha');
       aimDraft(12, 19);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'words');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'words');
       await userEvent.click(screen.getByTestId('doc-comment-card'));
       const reading = selectedThreadsIn(handle.editor.prosemirrorState);
 
@@ -2461,32 +2538,24 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'thrown away',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'thrown away');
       await userEvent.click(screen.getByTestId('doc-comment-rail-close'));
 
       aimDraft(0, 5);
 
-      expect(
-        await screen.findByTestId('doc-comment-draft-input'),
-      ).toHaveValue('');
+      expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('');
     });
 
     it('keeps a draft that has words in it on a press in the body', async () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a thought');
 
       await clickTheBody();
 
       expect(screen.getByTestId('doc-comment-draft-card')).toBeInTheDocument();
-      expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue(
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe(
         'half a thought',
       );
     });
@@ -2497,16 +2566,13 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a thought');
       await clickTheBody();
 
       aimDraft(12, 19);
 
       expect(aimedWords()).toBe('charlie');
-      expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue(
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe(
         'half a thought',
       );
     });
@@ -2517,7 +2583,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       await clickTheBody();
 
       aimDraft(12, 19);
@@ -2531,7 +2597,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       await clickTheBody();
 
       aimDraft(12, 19);
@@ -2539,39 +2605,44 @@ describe('the comment panel', () => {
       await waitFor(() => {
         expect(screen.getByTestId('doc-comment-draft-input')).toHaveFocus();
       });
-      const box = screen.getByTestId<HTMLTextAreaElement>('doc-comment-draft-input');
-      expect([box.selectionStart, box.selectionEnd]).toEqual([4, 4]);
+      expect(caretIn(screen.getByTestId('doc-comment-draft-input'))).toEqual([4, 4]);
     });
 
     it('puts the caret after what was written when a tab switch brings the card back', async () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
 
       remount();
 
-      const box = await screen.findByTestId<HTMLTextAreaElement>('doc-comment-draft-input');
+      const box = await screen.findByTestId('doc-comment-draft-input');
       await waitFor(() => {
         expect(box).toHaveFocus();
       });
-      expect([box.selectionStart, box.selectionEnd]).toEqual([4, 4]);
+      expect(caretIn(box)).toEqual([4, 4]);
     });
 
     it('leaves the caret where the user puts it while they write', async () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      const box = screen.getByTestId<HTMLTextAreaElement>('doc-comment-draft-input');
-      await userEvent.type(box, 'half');
+      const box = screen.getByTestId('doc-comment-draft-input');
+      await writeIn(box, 'half');
 
-      box.setSelectionRange(1, 1);
-      await userEvent.type(box, 'xy', {
-        initialSelectionStart: 1,
-        initialSelectionEnd: 1,
+      // The caret after "h", then two letters typed one at a time there.
+      const editor = mentionBoxEditor(box);
+      act(() => {
+        editor.commands.setTextSelection(2);
+      });
+      act(() => {
+        editor.commands.insertContent('x');
+      });
+      act(() => {
+        editor.commands.insertContent('y');
       });
 
-      expect(box).toHaveValue('hxyalf');
+      expect(mentionBoxText(box)).toBe('hxyalf');
     });
 
     it('leaves the keyboard in the box while a peer edit moves its words', async () => {
@@ -2579,7 +2650,7 @@ describe('the comment panel', () => {
       aimDraft(6, 11);
       await screen.findByTestId('doc-comment-draft-card');
       const box = screen.getByTestId('doc-comment-draft-input');
-      await userEvent.type(box, 'half');
+      await writeIn(box, 'half');
 
       peerEdits((line) => {
         line.insert(0, 'q');
@@ -2593,7 +2664,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(6, 11);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       peerEdits((line) => {
         line.delete(6, 5);
       });
@@ -2602,9 +2673,7 @@ describe('the comment panel', () => {
       aimDraft(0, 5);
 
       expect(aimedWords()).toBe('alpha');
-      expect(
-        await screen.findByTestId('doc-comment-draft-input'),
-      ).toHaveValue('half');
+      expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half');
     });
 
     it('opens the panel on a notice after a tab switch while another thing was pressed', async () => {
@@ -2613,7 +2682,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(6, 11);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
       await clickTheBody();
       unmountBody();
 
@@ -2631,10 +2700,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'said something',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'said something');
 
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
@@ -2669,10 +2735,7 @@ describe('the comment panel', () => {
       await comment(6, 11, 'about bravo');
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a thought');
 
       await userEvent.click(screen.getByTestId('doc-comment-card'));
 
@@ -2684,7 +2747,7 @@ describe('the comment panel', () => {
       expect(
         screen.getByTestId('doc-comment-draft-card').dataset.selected,
       ).toBe('false');
-      expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue(
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe(
         'half a thought',
       );
       const paint = draftPaint();
@@ -2697,10 +2760,7 @@ describe('the comment panel', () => {
       await comment(6, 11, 'about bravo');
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a thought');
       await userEvent.click(screen.getByTestId('doc-comment-card'));
       await waitFor(() => {
         expect(
@@ -2726,10 +2786,7 @@ describe('the comment panel', () => {
       await comment(6, 11, 'about bravo');
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a thought');
       await userEvent.click(screen.getByTestId('doc-comment-card'));
 
       await userEvent.click(screen.getByTestId('doc-comment-draft-card'));
@@ -2751,10 +2808,7 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'never mind',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'never mind');
 
       await userEvent.click(screen.getByTestId('doc-comment-draft-cancel'));
 
@@ -2771,10 +2825,7 @@ describe('the comment panel', () => {
       await comment(6, 11, 'about bravo');
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'said something',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'said something');
 
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
@@ -2833,10 +2884,7 @@ describe('the comment panel', () => {
         new Error('refused'),
       );
 
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'a thought');
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       await waitFor(() => {
@@ -2855,16 +2903,13 @@ describe('the comment panel', () => {
         new Error('refused'),
       );
 
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'a thought');
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       await waitFor(() => {
         expect(vi.mocked(toast.error)).toHaveBeenCalled();
       });
-      expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue(
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe(
         'a thought',
       );
     });
@@ -2879,10 +2924,7 @@ describe('the comment panel', () => {
       await screen.findByTestId('doc-comment-draft-card');
       vi.mocked(postComment).mockResolvedValueOnce(null);
 
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'a thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'a thought');
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       expect(screen.getByTestId('doc-comment-draft-card')).toBeInTheDocument();
@@ -2893,10 +2935,7 @@ describe('the comment panel', () => {
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
 
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'a first thought',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'a first thought');
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       await waitFor(() => {
@@ -2918,7 +2957,7 @@ describe('the comment panel', () => {
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
 
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), '   ');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), '   ');
       await userEvent.keyboard('{Enter}');
 
       expect([...documentCommentThreads(doc).keys()]).toHaveLength(0);
@@ -2930,10 +2969,7 @@ describe('the comment panel', () => {
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
 
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'never mind',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'never mind');
       await userEvent.keyboard('{Escape}');
 
       await waitFor(() => {
@@ -2966,10 +3002,7 @@ describe('the comment panel', () => {
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
 
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'done',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'done');
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       await waitFor(() => {
@@ -3003,10 +3036,7 @@ describe('the comment panel', () => {
       const run = firstRun();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'about this',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'about this');
 
       const view = handle.editor.prosemirrorView!;
       act(() => {
@@ -3028,10 +3058,7 @@ describe('the comment panel', () => {
       const run = firstRun();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'about this',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'about this');
       const view = handle.editor.prosemirrorView!;
       act(() => {
         view.dispatch(view.state.tr.delete(run.from, run.from + 5));
@@ -3050,10 +3077,7 @@ describe('the comment panel', () => {
       show('editor');
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(
-        screen.getByTestId('doc-comment-draft-input'),
-        'half a',
-      );
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half a');
 
       act(() => {
         asRole('viewer');
@@ -3124,13 +3148,13 @@ describe('the comment panel', () => {
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      await userEvent.type(screen.getByTestId('doc-comment-draft-input'), 'half');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
 
       openTableFullscreen();
       fireEvent.click(await screen.findByTestId('doc-table-fullscreen-exit'));
 
       const box = await screen.findByTestId('doc-comment-draft-input');
-      expect(box).toHaveValue('half');
+      expect(mentionBoxText(box)).toBe('half');
       expect(box).not.toHaveFocus();
     });
   });

@@ -97,6 +97,7 @@ export function useProjectMembers(projectId: string): ProjectMembersResult {
         email: profile?.email ?? '',
         role: row.role,
         avatarUrl: profile?.avatarUrl,
+        handle: profile?.handle,
       };
     });
   }, [rolesQuery.data, profilesQuery.data]);

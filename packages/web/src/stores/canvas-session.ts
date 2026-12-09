@@ -399,8 +399,10 @@ export interface CanvasSessionState {
   setLoneSelectedId: (nodeId: string | null) => void;
   /** The media node whose annotations this user has open, or null (inner#2222); the node pauses its own player. */
   mediaAnnotationNodeId: string | null;
-  /** Set {@link CanvasSessionState.mediaAnnotationNodeId}. */
-  setMediaAnnotationNode: (nodeId: string | null) => void;
+  /** The annotation the dialog opens on, when it was opened for one (inner#2342). */
+  mediaAnnotationThreadId: string | null;
+  /** Set {@link CanvasSessionState.mediaAnnotationNodeId}, and the annotation to open on. */
+  setMediaAnnotationNode: (nodeId: string | null, threadId?: string | null) => void;
   /** Open a text node full screen. */
   openTextFullscreen: (nodeId: string) => void;
   /** Close a text node's full screen, if it is still the one open. */
@@ -564,9 +566,11 @@ export function createCanvasSessionStore(): CanvasSessionStore {
           s.loneSelectedId = nodeId;
         }),
       mediaAnnotationNodeId: null,
-      setMediaAnnotationNode: (nodeId) =>
+      mediaAnnotationThreadId: null,
+      setMediaAnnotationNode: (nodeId, threadId = null) =>
         set((s) => {
           s.mediaAnnotationNodeId = nodeId;
+          s.mediaAnnotationThreadId = nodeId === null ? null : threadId;
         }),
       taskPanelStatus: null,
       pickSession: null,
