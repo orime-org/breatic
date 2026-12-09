@@ -96,18 +96,13 @@ describe("get_model_usage answer", () => {
 describe("get_model_usage description", () => {
   const description = (): string => String((modelUsageTool as { description?: unknown }).description).replace(/\s+/g, " ");
 
-  it("asks for the notes before a model is proposed or its prompt written", () => {
-    expect(description()).toMatch(/before proposing a model or writing its prompt/i);
+  it("says what the notes hold and where they come from", () => {
+    expect(description()).toMatch(/maker's documentation/);
+    expect(description()).toMatch(/what a model does well, what it cannot do/);
   });
 
-  it("has models chosen by what their notes say, with the reason given", () => {
-    expect(description()).toMatch(/choose between models by what their notes say/i);
-    expect(description()).toMatch(/say why/i);
-  });
-
-  it("turns what no model can do into Canvas steps, such as cropping one cell of a storyboard grid", () => {
-    expect(description()).toMatch(/is not asked of a model/i);
-    expect(description()).toMatch(/Canvas steps/);
-    expect(description()).toMatch(/crop/i);
+  it("offers the notes as information and leaves how to use them to the agent (inner#2040)", () => {
+    expect(description()).toMatch(/only tells models apart; the notes say more/);
+    expect(description()).not.toMatch(/\bbefore proposing\b|\bmust\b|\balways\b|\bsay why\b|\bcrop/i);
   });
 });

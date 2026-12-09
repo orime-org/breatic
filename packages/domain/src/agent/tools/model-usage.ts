@@ -50,10 +50,8 @@ export const modelUsageTool: Tool<z.infer<typeof inputSchema>, string> = tool({
   description:
     "Usage notes of generation models, taken from each maker's documentation: what a model does well, what it cannot do, " +
     "what each place it takes material is to it, and what its prompt can point at. " +
-    "Before proposing a model or writing its prompt, read its usage here. " +
-    "Choose between models by what their notes say they do and say why. " +
-    "Something no model's notes say it can do, such as using one cell of a storyboard grid, is not asked of a model: " +
-    "plan Canvas steps that get there, such as cropping the cell out first. " +
+    `A line of ${LIST_GENERATION_MODELS} only tells models apart; the notes say more, for when a choice or a prompt ` +
+    "turns on what a model can or cannot do. " +
     `How a prompt names material, writes shot lines or camera commands is in ${LIST_GENERATION_MODELS}, not here.`,
   inputSchema,
   metadata: { runningLine: "chat.tool.readingModelUsage" },

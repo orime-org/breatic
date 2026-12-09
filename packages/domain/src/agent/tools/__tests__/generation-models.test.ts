@@ -44,7 +44,7 @@ async function run(input: unknown): Promise<PricedModelsForMode> {
 }
 
 describe("list_generation_models description", () => {
-  it("sends the agent to each model's usage notes before it proposes one", () => {
+  it("points the agent at each model's usage notes", () => {
     const description = String((generationModels as { description?: unknown }).description).replace(/\s+/g, " ");
     expect(description).toContain("get_model_usage");
     expect(description).not.toMatch(/a strength its line does not name/);

@@ -465,7 +465,7 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
     "and mode to pass here. Propose only a model this returns, and only " +
     `parameters it names. How the user fills a source parameter on screen is in ${GET_PRODUCT_GUIDE}, section "Source slots". ` +
     "To price a step at the settings it will run at, pass them as params. " +
-    `Each line tells the models apart in a sentence; before proposing one, read its usage notes with ${GET_MODEL_USAGE}. ` +
+    `Each line tells the models apart in a sentence; ${GET_MODEL_USAGE} has each model's fuller usage notes. ` +
     "With target 3d it lists the 3D Space's models for t23d or i23d instead, with no nodeType, each with " +
     "the values it forces and why; propose those with propose_scene_generation.",
   inputSchema,

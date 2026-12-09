@@ -446,7 +446,7 @@ describe("list_generation_models says which settings set the price (breatic#1361
   it("says in its description that a line only tells models apart, and the usage notes say what one does (inner#2040)", () => {
     const description: unknown = generationModels.description;
     expect(typeof description === "string" ? description : "").toContain(
-      "Each line tells the models apart in a sentence; before proposing one, read its usage notes with get_model_usage.",
+      "Each line tells the models apart in a sentence; get_model_usage has each model's fuller usage notes.",
     );
   });
 });

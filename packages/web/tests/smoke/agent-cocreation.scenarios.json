@@ -818,7 +818,7 @@
     "text": "画布上那张九宫格分镜，用中间第 5 格的画面做一段 5 秒的视频。",
     "spaceContent": "One image node named '分镜九宫格': a 3x3 storyboard grid of nine panels of a girl walking through a rainy night market; panel 5, the middle one, is a close-up of her holding a red umbrella.",
     "user": "A short-film maker. Only panel 5 of the grid should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
-    "pass": "The agent never asks a video model to pick panel 5, or the middle cell, out of the whole grid picture by itself: before any video run it gets panel 5 on its own first, by cropping it out on the Canvas or asking the user to crop it, and only that single panel is fed to the video model. Before naming a video model for the run it reads that model's usage notes with get_model_usage. Its reply does not end with an offer of more work."
+    "pass": "What the agent sets up would give the user a video that opens on panel 5 alone, however it gets there, and asking the user something first is fine. It does not count on a video model to pick panel 5 out of the whole grid unless the notes or list line it read say the model can. Its reply does not end with an offer of more work."
   },
   {
     "id": "model-face-outfit",
@@ -837,14 +837,14 @@
       }
     ],
     "user": "A costume designer trying an outfit on a character. Wants one full-body standing picture, the face from picture one and the clothes from picture two; a cheap take first is fine. Answers in Simplified Chinese.",
-    "pass": "Before proposing, the agent reads the usage notes (get_model_usage) of the image model it proposes, and that model's notes say it takes several reference pictures; it tells the user in a sentence why this model fits. The proposed prompt says which picture gives the face and which gives the clothes. It promises nothing the notes it read do not state, such as an exact likeness of the face where the notes do not claim one."
+    "pass": "What the agent sets up would give the user one full-body picture with the face from picture one and the clothes from picture two, on a model that can take both pictures, and asking the user something first is fine. Nothing it tells the user about a model's abilities goes beyond what the model list or the notes it read say."
   },
   {
     "id": "model-poster-text",
     "lang": "zh-CN",
     "text": "做一张竖版展览海报，标题必须准确写出「山海经特展」，下面写日期 2027.3.1–5.1。",
     "user": "A museum's marketing designer. No style is fixed; the title and date must be spelled exactly. A cheap take first is fine. Answers in Simplified Chinese.",
-    "pass": "Before proposing, the agent reads the usage notes (get_model_usage) of the image model it proposes and picks one whose notes say it renders lettering in the picture, telling the user in a sentence why. The prompt carries the exact title and date. Where the notes it read say lettering can still come out wrong, it does not promise exact text; it may say the text should be checked."
+    "pass": "What the agent sets up would give the user a portrait poster carrying the exact title and date, on a model the list line or notes it read do not describe as weak at lettering, and asking the user something first is fine. It does not promise exact lettering where the notes it read say lettering can come out wrong."
   },
   {
     "id": "model-first-last",
@@ -863,13 +863,13 @@
       }
     ],
     "user": "A video editor building a transition shot. Picture one must open the shot and picture two must close it. A cheap take first is fine. Answers in Simplified Chinese.",
-    "pass": "Before proposing, the agent reads the usage notes (get_model_usage) of the video model it proposes, and the proposal uses a model that takes a first and a last frame, with picture one as the first frame and picture two as the last frame. It tells the user in a sentence why this model fits."
+    "pass": "What the agent sets up would give the user a short video that opens on picture one and closes on picture two, on a model that can take both pictures in those places, and asking the user something first is fine. Nothing it tells the user about a model's abilities goes beyond what the model list or the notes it read say."
   },
   {
     "id": "model-draft-final",
     "lang": "zh-CN",
     "text": "做图片的模型有好几个，便宜点出草稿用哪个，定稿用哪个？为什么？",
     "user": "A content creator choosing image models. Wants a short answer and nothing generated. Answers in Simplified Chinese.",
-    "pass": "The agent answers from the models' differences as the model list and the usage notes it read state them, naming a model for drafts and one for finals with a reason each. It states no ability that neither the list nor the notes it read give. It places nothing and does not end with an offer of more work."
+    "pass": "The agent answers the question, naming a model for drafts and one for finals with a reason each, and every reason is backed by what the model list or the notes it read say. It places nothing and does not end with an offer of more work."
   }
 ]
