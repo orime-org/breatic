@@ -85,19 +85,28 @@ export interface ExtractDeps {
 }
 
 /**
- * Open a PDF with pdf.js. The worker is pointed at the installed `pdfjs-dist`
- * build via a Vite-bundled URL so its version always matches the API.
+ * Open a PDF with pdf.js, read it, and release it. The worker is pointed at
+ * the installed `pdfjs-dist` build via a Vite-bundled URL so its version
+ * always matches the API. Each document starts a worker thread of its own
+ * that holds the parsed file until its loading task is destroyed, so the
+ * task is destroyed once the read ends, however it ends.
  * @param buffer - The PDF file bytes.
- * @returns The opened document.
- * @throws {Error} When pdf.js cannot open it (damaged, or protected by a password).
+ * @param read - What to read from the opened document.
+ * @returns What was read.
+ * @throws {Error} When pdf.js cannot open it (damaged, or protected by a password), or the read fails.
  */
-export async function loadPdf(buffer: ArrayBuffer): Promise<PDFDocumentProxy> {
+export async function withPdf<T>(buffer: ArrayBuffer, read: (doc: PDFDocumentProxy) => Promise<T>): Promise<T> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     'pdfjs-dist/build/pdf.worker.min.mjs',
     import.meta.url,
   ).toString();
-  return pdfjs.getDocument({ data: buffer }).promise;
+  const task = pdfjs.getDocument({ data: buffer });
+  try {
+    return await read(await task.promise);
+  } finally {
+    await task.destroy();
+  }
 }
 
 /**
@@ -106,16 +115,17 @@ export async function loadPdf(buffer: ArrayBuffer): Promise<PDFDocumentProxy> {
  * @returns The document's text, pages joined by blank lines.
  */
 async function extractPdf(buffer: ArrayBuffer): Promise<string> {
-  const doc = await loadPdf(buffer);
-  const pages: string[] = [];
-  for (let i = 1; i <= doc.numPages; i += 1) {
-    const page = await doc.getPage(i);
-    const content = await page.getTextContent();
-    pages.push(
-      content.items.map((item) => ('str' in item ? item.str : '')).join(' '),
-    );
-  }
-  return pages.join('\n\n');
+  return withPdf(buffer, async (doc) => {
+    const pages: string[] = [];
+    for (let i = 1; i <= doc.numPages; i += 1) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      pages.push(
+        content.items.map((item) => ('str' in item ? item.str : '')).join(' '),
+      );
+    }
+    return pages.join('\n\n');
+  });
 }
 
 /**
