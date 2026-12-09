@@ -145,9 +145,18 @@ const PROPOSAL_TOOLS = new Set(['propose_canvas_action', 'propose_document_edit'
  */
 export function forJudge(tool: string, input: unknown, output: unknown): unknown {
   if (PROPOSAL_TOOLS.has(tool)) {
-    const answer = output as { placed?: unknown; reason?: unknown } | null;
+    const answer = output as { placed?: unknown; reason?: unknown; nodes?: unknown; prices?: unknown } | null;
     if (typeof answer !== 'object' || answer === null || typeof answer.placed !== 'boolean') return undefined;
-    return answer.placed ? { placed: true } : { placed: false, reason: answer.reason };
+    if (!answer.placed) return { placed: false, reason: answer.reason };
+    // The card's own estimates, priced with the material wired in: the reply quotes these, not the list's floor.
+    if (!Array.isArray(answer.prices) || answer.prices.length === 0) return { placed: true };
+    const nodes = Array.isArray(answer.nodes) ? (answer.nodes as { name?: unknown }[]) : [];
+    const prices = (answer.prices as { index: number; estimate?: { credits?: unknown; bound?: unknown } }[]).map((price) => ({
+      node: nodes[price.index]?.name,
+      credits: price.estimate?.credits,
+      bound: price.estimate?.bound,
+    }));
+    return { placed: true, prices };
   }
   if (tool === 'get_generation_template') return templateForJudge(input, output);
   // The notes the agent read, so the judge can tell what it may claim of a model (inner#2040).
