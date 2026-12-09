@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Writing what an opened file holds into the body (inner#2351 design §5): at
- * the end as `insertCanvasAtEnd` writes a canvas selection, or over the whole
- * body as `restoreSnapshot` writes a snapshot, each as one undo step. The size
- * check comes first; pictures are judged by the pasted-media extension only
- * once the write will run, so nothing is queued or told for a write that is
- * refused, and the extension starts the uploads of the blocks that went in.
+ * What an opened file brings into the body (inner#2351 design §5). It is read
+ * into blocks as a paste is read, before the user chooses where it goes, so a
+ * file that reads into nothing is told at once. Written at the end or over the
+ * whole body as one undo step (`writeBlocksIntoBody`), after the size check;
+ * pictures are judged by the pasted-media extension only once the write will
+ * run, so nothing is queued or told for a write that is refused, and the
+ * extension starts the uploads of the blocks that went in.
  */
 
 import { nodeToBlock } from '@blocknote/core';
@@ -15,36 +16,42 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import type * as Y from 'yjs';
 
 import { checkAdd, type SpaceRefusal } from '@web/data/yjs/space-write';
+import { writeBlocksIntoBody } from '@web/spaces/document/document-body-write';
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { PASTED_MEDIA_KEY, type PastedMediaJudge } from '@web/spaces/document/document-external-media';
 import { isMediaBlockType } from '@web/spaces/document/document-media-types';
 import { readTransfer, type ReadBlock, type Source, type Transfer } from '@web/spaces/document/document-paste-read';
-import { asOneUndoStep } from '@web/spaces/document/document-proposal-landing';
 import type { JudgeMedium } from '@web/spaces/document/document-put';
-import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
+
+type Editor = DocumentEditorHandle['editor'];
+
+/** What an opened file reads into. */
+export interface OpenedRead {
+  readonly blocks: readonly ReadBlock[];
+  /** Pictures left out reading it: at an address the body cannot bring in. */
+  readonly lost: number;
+  /** Whether it paints nothing: no words and no picture. */
+  readonly blank: boolean;
+}
 
 /** How a write went. */
 export type OpenWriteResult =
   | { readonly outcome: 'written'; readonly firstBlockId: string }
   | { readonly outcome: 'refused'; readonly refusal: SpaceRefusal }
-  | { readonly outcome: 'nothing' | 'notWritten' };
-
-/** The body's editor and its undo manager. */
-interface OpenHandle {
-  readonly editor: DocumentEditorHandle['editor'];
-  readonly undoManager: Y.UndoManager;
-}
-
-/** The block shape this reads off the body. */
-interface BodyBlock {
-  id: string;
-  type: string;
-  content?: unknown;
-  children?: unknown[];
-}
+  | { readonly outcome: 'notWritten' };
 
 /** Table cells, which keep at least one line. */
 const CELLS = new Set(['docTableCell', 'docTableHeader']);
+
+/**
+ * The pasted-media extension of the body, which judges pictures and tells
+ * how many were left out.
+ * @param editor - The editor.
+ * @returns The extension, or undefined on a body with none.
+ */
+function pastedMedia(editor: Editor): PastedMediaJudge | undefined {
+  return editor.getExtension(PASTED_MEDIA_KEY) as PastedMediaJudge | undefined;
+}
 
 /**
  * The blocks a read holds. A slice (an HTML file of a body's own copy) gives
@@ -92,62 +99,71 @@ function judged(blocks: readonly ReadBlock[], judge: JudgeMedium): ReadBlock[] {
 }
 
 /**
- * Reads a transfer and writes it, at the end or over the whole body.
+ * Reads what an opened file holds into the body's blocks, as a paste is read.
+ * @param editor - The body's editor.
+ * @param transfer - What the file holds.
+ * @returns The blocks, the pictures left out, and whether it paints nothing.
+ */
+export function readOpened(editor: Editor, transfer: Transfer): OpenedRead {
+  const read = readTransfer(editor as never, transfer, pastedMedia(editor)?.lands ?? (() => false));
+  const blocks = blocksOf(read.source, editor.prosemirrorState.doc);
+  return { blocks, lost: read.lost, blank: blocks.every(isBlank) };
+}
+
+/**
+ * Tells how many pictures a read left out, through the body's own notice.
+ * @param editor - The body's editor.
+ * @param read - The read.
+ */
+export function tellLeftOut(editor: Editor, read: OpenedRead): void {
+  pastedMedia(editor)?.leaveOut(read.lost);
+}
+
+/** The body's editor and its undo manager. */
+interface OpenHandle {
+  readonly editor: Editor;
+  readonly undoManager: Y.UndoManager;
+}
+
+/**
+ * Writes a read, at the end or over the whole body.
  * @param handle - The body's editor and its undo manager.
- * @param transfer - What the file holds, as a paste is read.
+ * @param read - What the file reads into.
  * @param space - The Space document the size state is kept for, or null.
  * @param over - Whether it replaces the whole body.
  * @returns How it went.
  */
-function writeOpened(handle: OpenHandle, transfer: Transfer, space: string | null, over: boolean): OpenWriteResult {
-  const { editor } = handle;
-  const pasted = editor.getExtension(PASTED_MEDIA_KEY) as PastedMediaJudge | undefined;
-  const read = readTransfer(editor as never, transfer, pasted?.lands ?? (() => false));
-  const blocks = blocksOf(read.source, editor.prosemirrorState.doc);
-  if (blocks.every(isBlank)) return { outcome: 'nothing' };
+function writeOpened(handle: OpenHandle, read: OpenedRead, space: string | null, over: boolean): OpenWriteResult {
   if (space !== null) {
     const check = checkAdd(space);
     if (!check.ok) return { outcome: 'refused', refusal: check };
   }
-  const kept = pasted === undefined ? blocks : judged(blocks, pasted.judge);
-  // A table open full screen lets no write outside it through.
-  setTableFullscreen(editor, null);
-  const present = editor.document as BodyBlock[];
-  const before = new Set(present.map((block) => block.id));
-  const last = present[present.length - 1]!;
-  const emptyEnd = last.type === 'paragraph' && Array.isArray(last.content) && last.content.length === 0 && (last.children ?? []).length === 0;
-  asOneUndoStep(handle.undoManager, () => {
-    editor.transact(() => {
-      if (over) editor.replaceBlocks(present.map((block) => block.id), kept as never);
-      else if (emptyEnd) editor.replaceBlocks([last.id], kept as never);
-      else editor.insertBlocks(kept as never, last.id, 'after');
-    });
-  });
-  const first = (editor.document as BodyBlock[]).find((block) => !before.has(block.id));
-  if (first === undefined) return { outcome: 'notWritten' };
-  pasted?.leaveOut(read.lost);
-  return { outcome: 'written', firstBlockId: first.id };
+  const pasted = pastedMedia(handle.editor);
+  const kept = pasted === undefined ? read.blocks : judged(read.blocks, pasted.judge);
+  const first = writeBlocksIntoBody(handle, kept, over);
+  if (first === null) return { outcome: 'notWritten' };
+  tellLeftOut(handle.editor, read);
+  return { outcome: 'written', firstBlockId: first };
 }
 
 /**
- * Writes what an opened file holds after the last block; an empty last
- * paragraph is the gap at the end and is taken over.
+ * Writes what an opened file reads into after the last block.
  * @param handle - The body's editor and its undo manager.
- * @param transfer - What the file holds.
+ * @param read - What the file reads into.
  * @param space - The Space document the size state is kept for, or null.
  * @returns How it went, and where the first new block is when it went in.
  */
-export function writeOpenedAtEnd(handle: OpenHandle, transfer: Transfer, space: string | null): OpenWriteResult {
-  return writeOpened(handle, transfer, space, false);
+export function writeOpenedAtEnd(handle: OpenHandle, read: OpenedRead, space: string | null): OpenWriteResult {
+  return writeOpened(handle, read, space, false);
 }
 
 /**
- * Replaces the whole body with what an opened file holds.
+ * Replaces the whole body with what an opened file reads into.
  * @param handle - The body's editor and its undo manager.
- * @param transfer - What the file holds.
+ * @param read - What the file reads into.
  * @param space - The Space document the size state is kept for, or null.
  * @returns How it went, and the first new block when it went in.
  */
-export function writeOpenedOverBody(handle: OpenHandle, transfer: Transfer, space: string | null): OpenWriteResult {
-  return writeOpened(handle, transfer, space, true);
+export function writeOpenedOverBody(handle: OpenHandle, read: OpenedRead, space: string | null): OpenWriteResult {
+  return writeOpened(handle, read, space, true);
 }

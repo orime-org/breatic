@@ -4,8 +4,8 @@
 /**
  * Opening a file into the body (inner#2351 design §3): the rail's button
  * opens the file picker, the picked file is read in the browser while the
- * button waits, and the read file waits for the user's choice of where it
- * goes. Whether the body may be written is checked when it is written, as
+ * button waits, and a file that reads into blocks waits for the user's choice
+ * of where it goes; one that reads into nothing is told at once. Whether the body may be written is checked when it is written, as
  * the extract's insert checks it; once written, the caret is back in the body
  * so Cmd/Ctrl+Z takes the write away, as a snapshot restore leaves it.
  */
@@ -20,13 +20,12 @@ import { toast } from '@web/lib/toast';
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { viewOf } from '@web/spaces/document/document-editor-view';
 import { readOpenFile } from '@web/spaces/document/document-open-read';
-import { writeOpenedAtEnd, writeOpenedOverBody, type OpenWriteResult } from '@web/spaces/document/document-open-write';
-import type { Transfer } from '@web/spaces/document/document-paste-read';
+import { readOpened, tellLeftOut, writeOpenedAtEnd, writeOpenedOverBody, type OpenedRead, type OpenWriteResult } from '@web/spaces/document/document-open-write';
 
 /** A read file waiting for the user's choice. */
 interface Waiting {
   readonly name: string;
-  readonly transfer: Transfer;
+  readonly read: OpenedRead;
 }
 
 /** What the rail, the file picker and the dialog are given. */
@@ -80,14 +79,22 @@ export function useDocumentOpen({
       event.target.value = '';
       if (file === undefined) return;
       setOpening(true);
-      void readOpenFile(file, getLocale()).then((read) => {
+      void readOpenFile(file, getLocale()).then((opened) => {
         setOpening(false);
-        if (read.ok) setWaiting({ name: file.name, transfer: read.transfer });
-        else if (read.reason === 'unsupported') toast.error(t('spaces.document.open.unsupported'));
-        else toast.error(t(`spaces.document.open.${read.reason}`, { file: file.name }));
+        if (!opened.ok) {
+          toast.error(opened.reason === 'unsupported' ? t('spaces.document.open.unsupported') : t('spaces.document.open.unreadable', { file: file.name }));
+          return;
+        }
+        const read = readOpened(handle.editor, opened.transfer);
+        if (!read.blank) {
+          setWaiting({ name: file.name, read });
+          return;
+        }
+        tellLeftOut(handle.editor, read);
+        toast.error(t('spaces.document.open.empty', { file: file.name }));
       });
     },
-    [t],
+    [handle, t],
   );
 
   const cancel = React.useCallback((): void => setWaiting(null), []);
@@ -109,7 +116,7 @@ export function useDocumentOpen({
         toast.warning(t('chat.documentProposal.readOnly'));
         return null;
       }
-      const result = write(handle, waiting.transfer, docNameOf(handle.undoManager.doc));
+      const result = write(handle, waiting.read, docNameOf(handle.undoManager.doc));
       if (result.outcome === 'written') requestAnimationFrame(() => viewOf(handle.editor)?.focus());
       return result;
     },

@@ -91,4 +91,15 @@ describe('DocumentOpenDialog', () => {
     expect(onInsert).not.toHaveBeenCalled();
     expect(onReplace).not.toHaveBeenCalled();
   });
+
+  it('keeps a long name without spaces inside the dialog: cut short in the title, wrapped in the confirmation', async () => {
+    const user = userEvent.setup();
+    const long = 'Q4_campaign_script_final_v2_approved_by_client_revised.docx';
+    show(long);
+
+    expect(within(screen.getByTestId('doc-open-choose')).getByRole('heading')).toHaveClass('truncate');
+    await user.click(screen.getByTestId('doc-open-replace'));
+    const body = within(await screen.findByTestId('doc-open-replace-dialog')).getByText(t('spaces.document.open.replaceBody', { file: long }));
+    expect(body).toHaveClass('break-words');
+  });
 });

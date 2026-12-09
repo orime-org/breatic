@@ -51,20 +51,21 @@ describe('openKindOf', () => {
     ['page.html', '', 'html'],
     ['page.htm', '', 'html'],
     ['log.txt', '', 'text'],
-    ['noext', 'application/pdf', 'pdf'],
-    ['noext', 'text/markdown', 'markdown'],
-    ['noext', 'text/plain', 'text'],
   ] as const)('reads %s (%s) as %s', (name, type, kind) => {
-    expect(openKindOf({ name, type })).toBe(kind);
+    expect(openKindOf(fileOf('', name, type))).toBe(kind);
   });
 
-  it.each([['old.doc'], ['poster.jpg'], ['sheet.xlsx'], ['noext']])('takes no %s', (name) => {
-    expect(openKindOf({ name, type: '' })).toBeNull();
+  it.each([['old.doc'], ['poster.jpg'], ['sheet.xlsx'], ['notes.text'], ['page.shtml'], ['noext']])('takes no %s', (name) => {
+    expect(openKindOf(fileOf('', name))).toBeNull();
   });
 
-  it('offers exactly the five kinds in the file picker', () => {
-    for (const ext of ['.pdf', '.docx', '.md', '.markdown', '.txt', '.html', '.htm']) expect(OPEN_ACCEPT.split(',')).toContain(ext);
-    expect(OPEN_ACCEPT).not.toMatch(/\.doc(,|$)/);
+  it('goes by the extension alone, whatever type the browser reports', () => {
+    expect(openKindOf(fileOf('', 'noext', 'application/pdf'))).toBeNull();
+    expect(openKindOf(fileOf('', 'notes.log', 'text/plain'))).toBeNull();
+  });
+
+  it('offers exactly the five kinds in the file picker, by extension', () => {
+    expect(OPEN_ACCEPT.split(',').sort()).toEqual(['.docx', '.htm', '.html', '.markdown', '.md', '.pdf', '.txt']);
   });
 });
 
@@ -155,18 +156,14 @@ describe('readOpenFile', () => {
     expect(read.ok && read.transfer.getData('text/html')).toBe('<p>Chapter 1</p><p>a &lt; b</p>');
   });
 
+  // Whether what was read holds anything is judged on the blocks it reads
+  // into (use-document-open), the one place a picture left out is known.
   it.each([
     ['a text file of blanks', () => fileOf('  \n\n ', 'a.txt'), noReaders()],
     ['a PDF with no words (a scan)', () => fileOf('%PDF', 'a.pdf'), { ...noReaders(), pdfParagraphs: () => Promise.resolve([]) }],
     ['a Word file with no words or pictures', () => fileOf('PK', 'a.docx'), { ...noReaders(), docxHtml: () => Promise.resolve('<p></p>') }],
-  ] as const)('says %s holds nothing', async (_label, make, readers) => {
-    expect(await readOpenFile(make(), 'en', readers)).toEqual({ ok: false, reason: 'empty' });
-  });
-
-  it('takes a Word file holding only a picture', async () => {
-    const readers = { ...noReaders(), docxHtml: () => Promise.resolve('<p><img src="data:image/png;base64,AA=="></p>') };
-
-    expect(await readOpenFile(fileOf('PK', 'a.docx'), 'en', readers)).toMatchObject({ ok: true });
+  ] as const)('hands %s over for the body to judge', async (_label, make, readers) => {
+    expect(await readOpenFile(make(), 'en', readers)).toMatchObject({ ok: true });
   });
 
   it('says a file its reader cannot open (damaged or with a password) is unreadable', async () => {

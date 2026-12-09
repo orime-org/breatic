@@ -12,14 +12,11 @@
  */
 
 import { decodeText, fallbackEncodingFor } from '@web/lib/text-decode';
-import { loadPdf } from '@web/spaces/canvas/text-extract';
-import { escapeHTML, type Transfer } from '@web/spaces/document/document-paste-read';
+import { withPdf } from '@web/spaces/canvas/text-extract';
+import { escapeHTML, transferOf, type Transfer } from '@web/spaces/document/document-paste-read';
 
 /** The kinds of file a Document opens. */
 export type OpenKind = 'pdf' | 'docx' | 'markdown' | 'html' | 'text';
-
-/** Office Open XML Word document MIME (.docx). */
-const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /** Each kind by file extension. */
 const BY_EXTENSION: Readonly<Record<string, OpenKind>> = {
@@ -32,28 +29,17 @@ const BY_EXTENSION: Readonly<Record<string, OpenKind>> = {
   txt: 'text',
 };
 
-/** Each kind by MIME type, for a file whose name has no extension. */
-const BY_MIME: Readonly<Record<string, OpenKind>> = {
-  'application/pdf': 'pdf',
-  [DOCX_MIME]: 'docx',
-  'text/markdown': 'markdown',
-  'text/x-markdown': 'markdown',
-  'text/html': 'html',
-  'text/plain': 'text',
-};
-
-/** What the file picker offers. */
-export const OPEN_ACCEPT = [...Object.keys(BY_EXTENSION).map((ext) => `.${ext}`), ...Object.keys(BY_MIME)].join(',');
+/** What the file picker offers: the extensions alone, which is also how a picked file is told apart. */
+export const OPEN_ACCEPT = Object.keys(BY_EXTENSION).map((ext) => `.${ext}`).join(',');
 
 /**
- * Which kind of file this is, by its extension first and its MIME type after.
- * @param file - The file's name and type.
+ * Which kind of file this is, by its extension.
+ * @param file - The file's name.
  * @returns The kind, or null for a file a Document does not open.
  */
-export function openKindOf(file: Pick<File, 'name' | 'type'>): OpenKind | null {
+export function openKindOf(file: Pick<File, 'name'>): OpenKind | null {
   const dot = file.name.lastIndexOf('.');
-  if (dot > 0) return BY_EXTENSION[file.name.slice(dot + 1).toLowerCase()] ?? null;
-  return BY_MIME[file.type] ?? null;
+  return dot > 0 ? BY_EXTENSION[file.name.slice(dot + 1).toLowerCase()] ?? null : null;
 }
 
 /** A run of text as pdf.js's `getTextContent` reports it. */
@@ -133,13 +119,14 @@ export interface OpenReaders {
  * @throws {Error} When pdf.js cannot open it.
  */
 async function readPdfParagraphs(buffer: ArrayBuffer): Promise<string[]> {
-  const doc = await loadPdf(buffer);
-  const pages: PdfTextItem[][] = [];
-  for (let i = 1; i <= doc.numPages; i += 1) {
-    const content = await (await doc.getPage(i)).getTextContent();
-    pages.push(content.items.filter((item): item is typeof item & PdfTextItem => 'str' in item));
-  }
-  return pdfParagraphsOf(pages);
+  return withPdf(buffer, async (doc) => {
+    const pages: PdfTextItem[][] = [];
+    for (let i = 1; i <= doc.numPages; i += 1) {
+      const content = await (await doc.getPage(i)).getTextContent();
+      pages.push(content.items.filter((item): item is typeof item & PdfTextItem => 'str' in item));
+    }
+    return pdfParagraphsOf(pages);
+  });
 }
 
 /**
@@ -159,17 +146,7 @@ export const defaultOpenReaders: OpenReaders = { pdfParagraphs: readPdfParagraph
 /** What reading a file came to. */
 export type OpenRead =
   | { readonly ok: true; readonly transfer: Transfer }
-  | { readonly ok: false; readonly reason: 'unsupported' | 'empty' | 'unreadable' };
-
-/**
- * A transfer holding one format.
- * @param format - The format.
- * @param data - What it holds.
- * @returns The transfer.
- */
-function transferOf(format: string, data: string): Transfer {
-  return { types: [format], getData: (asked: string) => (asked === format ? data : '') };
-}
+  | { readonly ok: false; readonly reason: 'unsupported' | 'unreadable' };
 
 /**
  * Paragraphs as HTML.
@@ -181,16 +158,9 @@ function paragraphsHtml(paragraphs: readonly (readonly string[])[]): string {
 }
 
 /**
- * Whether HTML holds any words or a picture.
- * @param html - The HTML.
- * @returns Whether it holds something.
- */
-function htmlHoldsSomething(html: string): boolean {
-  return /<img\b/i.test(html) || html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
-}
-
-/**
  * The words and pictures a file holds, as a transfer a paste is read from.
+ * Whether it holds anything is judged on the blocks it reads into
+ * (`readOpened`), where pictures the body cannot bring in are known.
  * @param file - The file the user picked.
  * @param locale - The interface language, whose usual encoding reads text not written in UTF-8.
  * @param readers - The PDF and Word parsers.
@@ -204,15 +174,11 @@ export async function readOpenFile(file: File, locale: string, readers: OpenRead
     const fallback = fallbackEncodingFor(locale);
     if (kind === 'pdf') {
       const paragraphs = (await readers.pdfParagraphs(buffer)).filter((paragraph) => paragraph.trim() !== '');
-      if (paragraphs.length === 0) return { ok: false, reason: 'empty' };
       return { ok: true, transfer: transferOf('text/html', paragraphsHtml(paragraphs.map((paragraph) => [paragraph]))) };
     }
-    if (kind === 'docx' || kind === 'html') {
-      const html = kind === 'docx' ? await readers.docxHtml(buffer) : decodeText(new Uint8Array(buffer), { fallback, html: true });
-      return htmlHoldsSomething(html) ? { ok: true, transfer: transferOf('text/html', html) } : { ok: false, reason: 'empty' };
-    }
+    if (kind === 'docx') return { ok: true, transfer: transferOf('text/html', await readers.docxHtml(buffer)) };
+    if (kind === 'html') return { ok: true, transfer: transferOf('text/html', decodeText(new Uint8Array(buffer), { fallback, html: true })) };
     const text = decodeText(new Uint8Array(buffer), { fallback }).replace(/\r\n?/g, '\n');
-    if (text.trim() === '') return { ok: false, reason: 'empty' };
     if (kind === 'markdown') return { ok: true, transfer: transferOf('text/markdown', text) };
     const paragraphs = text.split(/\n[ \t]*\n/).map((paragraph) => paragraph.replace(/^\n+|\n+$/g, '')).filter((paragraph) => paragraph.trim() !== '');
     return { ok: true, transfer: transferOf('text/html', paragraphsHtml(paragraphs.map((paragraph) => paragraph.split('\n')))) };

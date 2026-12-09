@@ -12,10 +12,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName } from '@web/data/yjs/manager';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
-import type { Transfer } from '@web/spaces/document/document-paste-read';
-import { writeOpenedAtEnd, writeOpenedOverBody } from '@web/spaces/document/document-open-write';
+import { transferOf } from '@web/spaces/document/document-paste-read';
+import { readOpened, writeOpenedAtEnd, writeOpenedOverBody, type OpenedRead } from '@web/spaces/document/document-open-write';
 
-import { caretIn, open, settled, shape, type, unmountAll } from './paste-harness';
+import { caretIn, open, settled, shape, type, unmountAll, type Editor } from './paste-harness';
 
 /** A Space document name the size state can refuse. */
 const SPACE = docName.documentSpace('p1', 'd1');
@@ -28,12 +28,13 @@ afterEach(() => {
 });
 
 /**
- * HTML as an opened file hands it over.
+ * HTML an opened file hands over, read by the body.
+ * @param editor - The body's editor.
  * @param html - The HTML.
- * @returns The transfer.
+ * @returns What it reads into.
  */
-function html(html: string): Transfer {
-  return { types: ['text/html'], getData: (format: string) => (format === 'text/html' ? html : '') };
+function html(editor: Editor, html: string): OpenedRead {
+  return readOpened(editor, transferOf('text/html', html));
 }
 
 describe('writeOpenedAtEnd', () => {
@@ -41,7 +42,7 @@ describe('writeOpenedAtEnd', () => {
     const { editor, manager } = open([{ type: 'paragraph', content: 'first' }, { type: 'paragraph', content: 'last' }]);
     caretIn(editor, 0);
 
-    const result = writeOpenedAtEnd({ editor, undoManager: manager }, html('<h1>Title</h1><ul><li>one</li></ul>'), null);
+    const result = writeOpenedAtEnd({ editor, undoManager: manager }, html(editor, '<h1>Title</h1><ul><li>one</li></ul>'), null);
 
     expect(result).toMatchObject({ outcome: 'written' });
     expect(shape(editor)).toEqual(['paragraph:first', 'paragraph:last', 'heading:Title', 'bulletListItem:one']);
@@ -50,7 +51,7 @@ describe('writeOpenedAtEnd', () => {
   it('takes the place of an empty last paragraph', () => {
     const { editor, manager } = open([{ type: 'paragraph', content: 'first' }, { type: 'paragraph', content: '' }]);
 
-    writeOpenedAtEnd({ editor, undoManager: manager }, html('<p>one</p>'), null);
+    writeOpenedAtEnd({ editor, undoManager: manager }, html(editor, '<p>one</p>'), null);
 
     expect(shape(editor)).toEqual(['paragraph:first', 'paragraph:one']);
   });
@@ -58,7 +59,7 @@ describe('writeOpenedAtEnd', () => {
   it('names the first block it wrote', () => {
     const { editor, manager } = open([{ type: 'paragraph', content: 'first' }]);
 
-    const result = writeOpenedAtEnd({ editor, undoManager: manager }, html('<p>one</p><p>two</p>'), null);
+    const result = writeOpenedAtEnd({ editor, undoManager: manager }, html(editor, '<p>one</p><p>two</p>'), null);
 
     const written = (editor.document as { id: string }[])[1];
     expect(result).toEqual({ outcome: 'written', firstBlockId: written?.id });
@@ -69,26 +70,19 @@ describe('writeOpenedAtEnd', () => {
     caretIn(editor, 0);
     type(editor, ' typed');
 
-    writeOpenedAtEnd({ editor, undoManager: manager }, html('<p>one</p><p>two</p>'), null);
+    writeOpenedAtEnd({ editor, undoManager: manager }, html(editor, '<p>one</p><p>two</p>'), null);
     editor.undo();
 
     expect(shape(editor)).toEqual(['paragraph:first typed']);
   });
 
-  it('writes nothing for a file that reads into nothing', () => {
-    const { editor, manager } = open([{ type: 'paragraph', content: 'first' }]);
-
-    expect(writeOpenedAtEnd({ editor, undoManager: manager }, html('<p></p>'), null)).toEqual({ outcome: 'nothing' });
-    expect(shape(editor)).toEqual(['paragraph:first']);
-    expect(manager.undoStack.length).toBe(0);
-  });
 });
 
 describe('writeOpenedOverBody', () => {
   it('replaces the whole body', () => {
     const { editor, manager } = open([{ type: 'heading', content: 'Old' }, { type: 'paragraph', content: 'old text' }]);
 
-    const result = writeOpenedOverBody({ editor, undoManager: manager }, html('<p>new</p>'), null);
+    const result = writeOpenedOverBody({ editor, undoManager: manager }, html(editor, '<p>new</p>'), null);
 
     expect(result).toMatchObject({ outcome: 'written' });
     expect(shape(editor)).toEqual(['paragraph:new']);
@@ -97,7 +91,7 @@ describe('writeOpenedOverBody', () => {
   it('is undone in one step, bringing the old body back', () => {
     const { editor, manager } = open([{ type: 'heading', content: 'Old' }, { type: 'paragraph', content: 'old text' }]);
 
-    writeOpenedOverBody({ editor, undoManager: manager }, html('<p>new</p><p>more</p>'), null);
+    writeOpenedOverBody({ editor, undoManager: manager }, html(editor, '<p>new</p><p>more</p>'), null);
     editor.undo();
 
     expect(shape(editor)).toEqual(['heading:Old', 'paragraph:old text']);
@@ -116,7 +110,7 @@ describe.each([
     const { editor, manager, sink } = open([{ type: 'paragraph', content: 'live' }]);
     enterSize(SPACE, code);
 
-    const result = write({ editor, undoManager: manager }, html(`<p>one</p><p><img src="${DATA}"></p><p><img src="img/a.png"></p>`), SPACE);
+    const result = write({ editor, undoManager: manager }, html(editor, `<p>one</p><p><img src="${DATA}"></p><p><img src="img/a.png"></p>`), SPACE);
     await settled();
 
     expect(result).toEqual({ outcome: 'refused', refusal: { ok: false, reason } });
@@ -130,13 +124,13 @@ describe.each([
     const { editor, manager } = open([{ type: 'paragraph', content: 'live' }]);
     enterSize(SPACE, 'W');
 
-    expect(write({ editor, undoManager: manager }, html('<p>one</p>'), SPACE)).toMatchObject({ outcome: 'written' });
+    expect(write({ editor, undoManager: manager }, html(editor, '<p>one</p>'), SPACE)).toMatchObject({ outcome: 'written' });
   });
 
   it('writes a picture the file carries inside itself as a pending block and starts its upload once written', async () => {
     const { editor, manager, sink } = open([{ type: 'paragraph', content: 'live' }]);
 
-    write({ editor, undoManager: manager }, html(`<p>words</p><p><img src="${DATA}"></p>`), null);
+    write({ editor, undoManager: manager }, html(editor, `<p>words</p><p><img src="${DATA}"></p>`), null);
     await settled();
 
     expect(shape(editor).some((label) => label.startsWith('image[pending'))).toBe(true);
@@ -147,11 +141,30 @@ describe.each([
   it('leaves out a picture at an address relative to the file, and says so once written', async () => {
     const { editor, manager, sink } = open([{ type: 'paragraph', content: 'live' }]);
 
-    write({ editor, undoManager: manager }, html('<p>words</p><p><img src="img/a.png"></p>'), null);
+    write({ editor, undoManager: manager }, html(editor, '<p>words</p><p><img src="img/a.png"></p>'), null);
     await settled();
 
     expect(shape(editor).some((label) => label.startsWith('image'))).toBe(false);
     expect(sink.onLeftOut).toHaveBeenCalledWith(1);
     expect(sink.start).not.toHaveBeenCalled();
+  });
+});
+
+describe('readOpened', () => {
+  it.each([
+    ['nothing at all', '<p></p>', 0],
+    ['only a picture at an address relative to the file', '<p><img src="img/a.png"></p>', 1],
+    ['only a title and a script', '<title>App</title><div id="root"></div><script>var x = 1</script>', 0],
+  ])('says a file holding %s is blank, counting the pictures left out', (_label, markup, lost) => {
+    const { editor } = open([{ type: 'paragraph', content: 'live' }]);
+
+    expect(readOpened(editor, transferOf('text/html', markup))).toMatchObject({ blank: true, lost });
+  });
+
+  it('says a file holding words or a picture it can bring in is not blank', () => {
+    const { editor } = open([{ type: 'paragraph', content: 'live' }]);
+
+    expect(readOpened(editor, transferOf('text/html', `<p><img src="${DATA}"></p>`))).toMatchObject({ blank: false });
+    expect(readOpened(editor, transferOf('text/html', '<p>words</p>'))).toMatchObject({ blank: false });
   });
 });

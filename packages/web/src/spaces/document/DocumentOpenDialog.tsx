@@ -59,7 +59,7 @@ export function DocumentOpenDialog({ fileName, onCancel, onInsert, onReplace }: 
       <Dialog open={fileName !== null && !confirming} onOpenChange={(open) => { if (!open) cancel(); }}>
         <DialogContent data-testid='doc-open-choose' aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader>
-            <DialogTitle>{t('spaces.document.open.chooseTitle', { file })}</DialogTitle>
+            <DialogTitle className='truncate'>{t('spaces.document.open.chooseTitle', { file })}</DialogTitle>
           </DialogHeader>
           <DialogFooter>
             <Button variant='outline' onClick={cancel}>{t('common.cancel')}</Button>
@@ -74,7 +74,7 @@ export function DocumentOpenDialog({ fileName, onCancel, onInsert, onReplace }: 
         <AlertDialogContent data-testid='doc-open-replace-dialog' onCloseAutoFocus={(event) => event.preventDefault()}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('spaces.document.open.replaceTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('spaces.document.open.replaceBody', { file })}</AlertDialogDescription>
+            <AlertDialogDescription className='break-words'>{t('spaces.document.open.replaceBody', { file })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
