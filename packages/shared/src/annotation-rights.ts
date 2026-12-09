@@ -34,6 +34,9 @@ export interface RightsInput {
 /**
  * The rights one person has over one annotation or reply.
  * @param input - Who is asking about what.
+ * @param input.role - Their role on the project.
+ * @param input.viewerId - Their user id.
+ * @param input.authorId - Who wrote it.
  * @returns What they may do.
  */
 export function annotationRights({ role, viewerId, authorId }: RightsInput): AnnotationRights {

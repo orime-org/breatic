@@ -35,7 +35,6 @@ export const ROLE_RANK: Record<ProjectRole, number> = {
  * A stored role string that is not on the ladder is refused: `undefined < n`
  * is false in JavaScript, so a bare `ROLE_RANK[role] < ROLE_RANK[min]` check
  * would let it through.
- *
  * @param role - The member's role as stored; any string.
  * @param min - The lowest role allowed.
  * @returns True only when `role` is on the ladder and at or above `min`.
@@ -47,7 +46,6 @@ export function hasRoleAtLeast(role: string | null | undefined, min: ProjectRole
 
 /**
  * Whether `role` may change a Project's content (Editor and Owner).
- *
  * @param role - The member's role.
  * @returns True for editor and owner.
  */
@@ -57,7 +55,6 @@ export function canEditContent(role: string | null | undefined): boolean {
 
 /**
  * Whether `role` may write annotations and comments (Commenter and above).
- *
  * @param role - The member's role.
  * @returns True for commenter, editor and owner.
  */
