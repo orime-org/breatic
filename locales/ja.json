@@ -986,6 +986,7 @@
         "generate_audio": "音声を生成",
         "enable_prompt_expansion": "プロンプトを拡張",
         "keep_original_sound": "元の音声を保持",
+        "prime": "Prime",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",

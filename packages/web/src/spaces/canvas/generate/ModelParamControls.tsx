@@ -242,6 +242,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           checked={shown === true}
           onCheckedChange={(next) => onChange({ [control.name]: next })}
           onLocked={lockNotice(lockedReason)}
+          hint={control.hint}
         />
       );
     case 'choice':

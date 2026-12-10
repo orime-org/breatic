@@ -32,6 +32,8 @@ interface PriceCase {
   readonly input: Readonly<Record<string, unknown>>;
   /** Clip lengths in seconds by upstream field, for a formula priced on its sources. */
   readonly durations?: Readonly<Record<string, readonly number[]>>;
+  /** The OpenRouter model whose stated price the run is held to, when a switch sends it to another than the binding's. */
+  readonly fact?: string;
   readonly usd: (fact: PriceFact) => number;
 }
 
@@ -60,6 +62,19 @@ const line = (billable: string, variant?: string) => (fact: PriceFact): number =
  * @returns Its price.
  */
 const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_skus![sku]);
+
+/**
+ * HappyWan runs with Prime off and on (inner#2350), each held to the skus of the model it is sent to: the seconds it
+ * makes and, with reference clips, the seconds of those clips.
+ * @param clips - Whether the runs carry a reference clip.
+ * @returns The cases.
+ */
+const happyWan = (clips: boolean): PriceCase[] => (["480p", "720p", "1080p"] as const).flatMap((resolution) => [false, true].map((prime): PriceCase => ({
+  input: { resolution, duration: 5, prime, ...(clips ? { input_references: ["https://cdn.example/clip.mp4"] } : {}) },
+  ...(clips ? { durations: { input_references: [7] } } : {}),
+  ...(prime ? { fact: "alibaba/happywan-prime" } : {}),
+  usd: (f) => 5 * sku(`duration_seconds_${resolution}`)(f) + (clips ? 7 * sku(`input_video_seconds_${resolution}`)(f) : 0),
+})));
 
 /**
  * A GPT Image 2.6 run on OpenRouter: OpenAI's own price for the image (as WaveSpeed lists it before its discount, since
@@ -210,6 +225,9 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     // ...and every other script read as Latin text is: 126 Cyrillic characters as 10 seconds, each an input token.
     { input: { input: "ж".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 126 * Number((f.pricing as Record<string, string>).prompt) },
   ],
+  "happywan-text-to-video": happyWan(false),
+  "happywan-image-to-video": happyWan(false),
+  "happywan-reference-to-video": happyWan(true),
   "lyria-3-pro-music": [{ input: {}, usd: (f) => Number(/\$(\d+(?:\.\d+)?) per song/.exec(f.price_text ?? "")?.[1]) }],
 };
 
@@ -222,7 +240,7 @@ const bindings = Object.entries(config.media.models).flatMap(([model, { upstream
  * @param binding - Its binding.
  * @returns The fact.
  */
-function factOf(binding: MediaBinding): PriceFact {
+function factOf(binding: Pick<MediaBinding, "model_id">): PriceFact {
   const path = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices/openrouter", `${binding.model_id}.json`);
   return (JSON.parse(readFileSync(path, "utf8")) as { price: PriceFact }).price;
 }
@@ -238,7 +256,7 @@ describe("OpenRouter's prices in the shipped configuration", () => {
       const { base_price, formula, discount_rate } = binding.pricing as { base_price: number; formula: string; discount_rate: number };
       for (const c of CASES[model] ?? []) {
         const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
-        expect(usd, JSON.stringify(c.input)).toBeCloseTo(c.usd(fact), 9);
+        expect(usd, JSON.stringify(c.input)).toBeCloseTo(c.usd(c.fact === undefined ? fact : factOf({ model_id: c.fact })), 9);
       }
     });
 

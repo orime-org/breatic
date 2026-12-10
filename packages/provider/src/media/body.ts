@@ -126,8 +126,8 @@ export function afterSwitches(binding: MediaBinding): string[] {
  * `prompt_field` when there is one and the prompt is not empty, or, when the binding has a dialogue rule and the run
  * names its speakers, the prompt as that rule's turns instead; and the binding's fixed
  * fields, written at their dotted paths as params are. A passthrough binding sends our present params under our own
- * names, except the switches that only ask for a step after the model (`afterSwitches`), and the prompt as `prompt`
- * when it is not empty.
+ * names, except the switches that only ask for a step after the model (`afterSwitches`) and the param that chooses
+ * the model (`switch_param`), and the prompt as `prompt` when it is not empty.
  * @param binding - The model's binding.
  * @param input - Our prepared params and prompt.
  * @returns The body.
@@ -136,7 +136,7 @@ export function buildBody(binding: MediaBinding, input: MediaInput): Record<stri
   // A binding generated for the exclusive gateway sends our params and prompt as they are: the gateway writes each
   // upstream's fields itself, from the same bindings.
   if (binding.passthrough === true) {
-    const after = new Set(afterSwitches(binding));
+    const after = new Set([...afterSwitches(binding), ...(binding.switch_param === undefined ? [] : [binding.switch_param])]);
     const passed = Object.fromEntries(Object.entries(input.params).filter(([name, value]) => isPresent(value) && !after.has(name)));
     return { ...(input.prompt === "" ? {} : { prompt: input.prompt }), ...passed };
   }

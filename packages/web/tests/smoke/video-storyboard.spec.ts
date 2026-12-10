@@ -20,6 +20,7 @@ import { test } from '../helpers/slot';
 import { openSmokeProject } from '../helpers/project';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace, VISIBLE_SPACE } from '../helpers/space';
+import { pickVideoDuration } from '../helpers/video-params';
 
 // The panel hangs below its node and grows with every shot; at 720 the last
 // shot's box falls past the window bottom.
@@ -237,7 +238,7 @@ test('puts add-shot in the middle under the shots, and the reason there in its p
 
   // Three seconds for three shots: no second left to give a fourth.
   await page.getByTestId('generate-video-params-trigger').click();
-  await page.getByTestId('generate-video-duration-option-3').click();
+  await pickVideoDuration(page, 3);
   await page.keyboard.press('Escape');
   await add.click();
   await expect(add).toHaveCount(0);
@@ -337,7 +338,7 @@ for (const [label, model, seconds, resolution] of RUNS) {
     await openGenerate(page, nodeId);
     await writeTwoShots(page, model);
     await page.getByTestId('generate-video-params-trigger').click();
-    await page.getByTestId(`generate-video-duration-option-${seconds}`).click();
+    await pickVideoDuration(page, seconds);
     if (resolution) await page.getByTestId(`generate-video-resolution-option-${resolution}`).click();
     const audio = page.getByTestId('generate-video-audio-toggle');
     if ((await audio.count()) > 0) {

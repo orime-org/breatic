@@ -409,6 +409,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.cameraCommandGroup.truck": { described: /laid out in rows by axis/ },
   "canvas.generatePanel.cameraCommandGroup.zoom": { described: /laid out in rows by axis/ },
   "canvas.generatePanel.param.chaos": { excluded: REASONS.MODEL_SETTING_NAME },
+  "canvas.generatePanel.param.prime": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.distance": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.emotion": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.strength": { excluded: REASONS.MODEL_SETTING_NAME },

@@ -40,7 +40,8 @@ export type ItemFieldControl =
 
 /** One control a model's own param calls for. */
 export type ModelControl =
-  | { kind: 'toggle'; name: string }
+  /** `hint` says under a switch that runs another model what turning it on does. */
+  | { kind: 'toggle'; name: string; hint?: string }
   | { kind: 'choice'; name: string; options: ParamOption[] }
   | { kind: 'range'; name: string; min: number; max: number; step: number; stops?: SliderStop[]; display?: 'percent' }
   | { kind: 'text'; name: string }
@@ -136,7 +137,9 @@ function controlFor(name: string, spec: ParamDescriptor): ModelControl | undefin
   if (spec.type === 'integer') return { kind: 'integer', name };
   const values = spec.values;
   if (values && values.length > 0) {
-    if (values.every((v) => typeof v === 'boolean')) return { kind: 'toggle', name };
+    if (values.every((v) => typeof v === 'boolean')) {
+      return spec.switches_model === true && spec.description !== '' ? { kind: 'toggle', name, hint: spec.description } : { kind: 'toggle', name };
+    }
     const options = values
       .filter((v): v is string | number => typeof v !== 'boolean')
       .map((v) => ({ value: v, label: optionLabel(spec, v) }));

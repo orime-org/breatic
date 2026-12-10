@@ -26,6 +26,10 @@
 #   param.label          — marks a control only this model has; on screen it
 #                          is named by canvas.generatePanel.param.<name> in
 #                          locales/*.json, like the shared controls.
+#   param.switches_model — on a switch that runs another model while on
+#                          (HappyWan's Prime): the panel shows the param's
+#                          description under it and, while it is on, names it
+#                          after the model's name on the model pill.
 #   param.value_labels   — how a value reads on screen, in English and never
 #                          localized: a value of `values`, or a step of a
 #                          `min`/`max`/`step` range; unlabelled values read as
@@ -34,6 +38,9 @@
 #                          `fields` and `max_items`), text (a free text field).
 #                          `values: [true, false]` draws a switch; `min`, `max`
 #                          and `step` draw a slider; other `values` an option group.
+#                          The video panel draws duration as buttons, and as a
+#                          slider when the model offers more than eight evenly
+#                          spaced lengths.
 #   param.default        — what the param holds when the user sets nothing.
 #   param.absent_value   — the value that stands for "let the upstream decide"
 #                          (`auto`); whether holding it sends nothing is set
@@ -291,6 +298,46 @@ models:
         modes: ["t2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+
+  - name: "happywan-text-to-video"
+    display_name: "HappyWan"
+    variant: "Text-to-Video"
+    mode: "t2v"
+    takes_prompt: true
+    tier: "optional"
+    description: "45s takes with audio, Prime for detail"
+    guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs the higher-quality HappyWan Prime model."
+    generation_time: 900
+    icon: "alibaba"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 2
+        max: 45
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      prime:
+        description: "Run on HappyWan Prime, the higher-quality tier"
+        label: "Prime"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
+        fill: "panel"
 
   - name: "minimax-h3-reference-to-video"
     display_name: "MiniMax H3"
@@ -561,6 +608,76 @@ models:
         modes: ["ref"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+
+  - name: "happywan-reference-to-video"
+    display_name: "HappyWan"
+    variant: "Reference"
+    mode: "ref"
+    takes_prompt: true
+    tier: "optional"
+    description: "45s scenes from images, clips, audio"
+    guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs the higher-quality HappyWan Prime model."
+    generation_time: 900
+    icon: "alibaba"
+    source_groups:
+      - mode: "ref"
+        any_of: ["images", "videos", "audios"]
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 2
+        max: 45
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      audios:
+        description: "Reference audios"
+        default: null
+        type: "list"
+        max_items: 10
+        accepts: "audio"
+        optional: true
+        fill: "pool"
+        mention: "Audio {n}"
+      images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        max_items: 50
+        accepts: "image"
+        optional: true
+        fill: "pool"
+        mention: "Image {n}"
+      videos:
+        description: "Reference videos"
+        default: null
+        type: "list"
+        max_items: 10
+        accepts: "video"
+        optional: true
+        fill: "pool"
+        mention: "Video {n}"
+      prime:
+        description: "Run on HappyWan Prime, the higher-quality tier"
+        label: "Prime"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
+        fill: "panel"
 
   - name: "happyhorse-1.1-reference-to-video"
     display_name: "HappyHorse 1.1"
@@ -1466,6 +1583,58 @@ models:
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
 
+  - name: "happywan-image-to-video"
+    display_name: "HappyWan"
+    variant: "Image-to-Video"
+    mode: ["i2v", "first_last"]
+    takes_prompt: true
+    tier: "optional"
+    description: "2-45s from a still, Prime for detail"
+    guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs the higher-quality HappyWan Prime model."
+    generation_time: 900
+    icon: "alibaba"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 2
+        max: 45
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "canvas"
+      end_image:
+        description: "Last frame image"
+        default: null
+        accepts: "image"
+        modes: ["first_last"]
+        fill: "canvas"
+      prime:
+        description: "Run on HappyWan Prime, the higher-quality tier"
+        label: "Prime"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
+        fill: "panel"
+
   - name: "seedance-2.5-image-to-video"
     display_name: "Seedance 2.5"
     variant: "Image-to-Video"
@@ -1812,6 +1981,49 @@ models:
         type: "text"
         fill: "tool"
 
+  - name: "happywan-motion-control"
+    display_name: "HappyWan"
+    variant: "Motion Control"
+    mode: "animate"
+    takes_prompt: true
+    tier: "optional"
+    description: "Characters copy a driving video"
+    guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs the higher-quality HappyWan Prime model."
+    generation_time: 900
+    icon: "alibaba"
+    params:
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      images:
+        description: "Character images"
+        default: null
+        type: "list"
+        max_items: 50
+        accepts: "image"
+        optional: true
+        fill: "pool"
+        mention: "Image {n}"
+      prime:
+        description: "Run on HappyWan Prime, the higher-quality tier"
+        label: "Prime"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
+        fill: "panel"
+      video:
+        description: "Driving video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
   - name: "dreamactor-v2"
     display_name: "ByteDance DreamActor V2"
     mode: "animate"
@@ -2038,6 +2250,40 @@ models:
         default: null
         accepts: "image"
         fill: "canvas"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p"]
+        fill: "panel"
+
+  - name: "happywan-talking-avatar"
+    display_name: "HappyWan"
+    variant: "Talking Avatar"
+    mode: "talking_head"
+    takes_prompt: true
+    tier: "optional"
+    description: "A portrait talks the audio"
+    guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs the higher-quality HappyWan Prime model."
+    generation_time: 600
+    icon: "alibaba"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "canvas"
+      prime:
+        description: "Run on HappyWan Prime, the higher-quality tier"
+        label: "Prime"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
       resolution:
         description: "Output resolution"
         default: "720p"
