@@ -158,7 +158,13 @@ async function answerAnnotationRequest(
   if (!user?.id || !user.role) return { id, ok: false, error: { code: "FORBIDDEN", message: "Anonymous caller" } };
   const request = AnnotationRpcRequestSchema.safeParse(json);
   if (!request.success) return { id, ok: false, error: { code: "INVALID_INPUT", message: "Malformed annotation request" } };
-  return handleAnnotationRpc(ctx, { userId: user.id, role: user.role }, documentName, request.data);
+  try {
+    return await handleAnnotationRpc(ctx, { userId: user.id, role: user.role }, documentName, request.data);
+  } catch (err) {
+    // Hocuspocus does not await the stateless hook, so nothing may reject past it.
+    logger.error({ err, ctx: { documentName, userId: user.id } }, "annotation_request_failed");
+    return { id, ok: false, error: { code: "INTERNAL", message: "Annotation write failed" } };
+  }
 }
 
 /** External infra config (env-based, not in YAML). */
@@ -863,14 +869,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
         }
       }
       if (parsed.kind !== "meta" && isAnnotationRequest(json)) {
-        let answer: AnnotationRpcResponse;
-        try {
-          answer = await answerAnnotationRequest({ hocuspocus: wsServer.hocuspocus, runRecords, limit: limitAnnotations }, connection, documentName, json);
-        } catch (err) {
-          logger.error({ err, ctx: { documentName } }, "annotation_request_failed");
-          const rawId = (json as { id?: unknown }).id;
-          answer = { id: typeof rawId === "string" && rawId.length > 0 && rawId.length <= 64 ? rawId : "invalid", ok: false, error: { code: "INTERNAL", message: "Annotation write failed" } };
-        }
+        const answer = await answerAnnotationRequest({ hocuspocus: wsServer.hocuspocus, runRecords, limit: limitAnnotations }, connection, documentName, json);
         connection.sendStateless(JSON.stringify(answer));
         return;
       }
