@@ -1384,7 +1384,7 @@ models:
     takes_prompt: false
     tier: "optional"
     description: "Sync's detail-keeping redub, 5 minutes"
-    guide: "Re-dubbing with Sync's pro model — keep the footage and replace only the mouth; audio past five minutes is trimmed."
+    guide: "Re-dubbing with Sync's pro model — keep the footage and replace only the mouth, for audio of up to five minutes."
     generation_time: 600
     icon: "sync"
     params:
@@ -1510,7 +1510,7 @@ models:
     takes_prompt: false
     tier: "optional"
     description: "Kling lip sync for clips of 2 to 10 s"
-    guide: "Short clips only — re-syncs the mouth on a video of two to ten seconds whose sides are 720 to 1920 pixels."
+    guide: "Short clips only — re-syncs the mouth on a video of two to ten seconds."
     generation_time: 600
     icon: "kling"
     params:
