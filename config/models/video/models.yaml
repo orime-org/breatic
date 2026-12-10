@@ -369,8 +369,8 @@ models:
     mode: "t2v"
     takes_prompt: true
     tier: "optional"
-    description: "45s takes with audio, Prime for detail"
-    guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs the higher-quality HappyWan Prime model."
+    description: "45s takes with audio, Prime for speed"
+    guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     generation_time: 900
     icon: "alibaba"
     params:
@@ -391,7 +391,7 @@ models:
         values: [true, false]
         fill: "panel"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -720,7 +720,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "45s scenes from images, clips, audio"
-    guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs the higher-quality HappyWan Prime model."
+    guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     generation_time: 900
     icon: "alibaba"
     source_groups:
@@ -771,7 +771,7 @@ models:
         fill: "pool"
         mention: "Video {n}"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -1855,8 +1855,8 @@ models:
     mode: ["i2v", "first_last"]
     takes_prompt: true
     tier: "optional"
-    description: "2-45s from a still, Prime for detail"
-    guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs the higher-quality HappyWan Prime model."
+    description: "2-45s from a still, Prime for speed"
+    guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     generation_time: 900
     icon: "alibaba"
     params:
@@ -1889,7 +1889,7 @@ models:
         modes: ["first_last"]
         fill: "canvas"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -2332,7 +2332,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Characters copy a driving video"
-    guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs the higher-quality HappyWan Prime model."
+    guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     generation_time: 900
     icon: "alibaba"
     params:
@@ -2351,7 +2351,7 @@ models:
         fill: "pool"
         mention: "Image {n}"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -2674,7 +2674,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "A portrait talks the audio"
-    guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs the higher-quality HappyWan Prime model."
+    guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs HappyWan Prime, which finishes faster with the same capabilities."
     generation_time: 600
     icon: "alibaba"
     params:
@@ -2689,7 +2689,7 @@ models:
         accepts: "image"
         fill: "canvas"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false

@@ -84,9 +84,9 @@ describe('ModelParamControls', () => {
   });
 
   it('says under a switch that runs another model what turning it on does, in the catalog\'s words', () => {
-    const described = model({ prime: { description: 'Run on HappyWan Prime, the higher-quality tier', label: 'Prime', values: [true, false], default: false, fill: 'panel', switches_model: true } });
+    const described = model({ prime: { description: 'Run on HappyWan Prime, which finishes faster with the same capabilities', label: 'Prime', values: [true, false], default: false, fill: 'panel', switches_model: true } });
     render(<ModelParamControls mode='t2i' model={described} value={{}} onChange={() => {}} />);
-    expect(screen.getByTestId('generate-param-prime-toggle-hint')).toHaveTextContent('Run on HappyWan Prime, the higher-quality tier');
+    expect(screen.getByTestId('generate-param-prime-toggle-hint')).toHaveTextContent('Run on HappyWan Prime, which finishes faster with the same capabilities');
   });
 
   it('draws no line under a switch that keeps the model, whose description only restates its name', () => {
