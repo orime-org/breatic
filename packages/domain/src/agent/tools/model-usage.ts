@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Model usage tool — a generation model's usage notes, read before the agent
- * picks the model or writes its prompt (inner#2040).
+ * Model usage tool — generation models' usage notes, for when the agent's
+ * choice of a model or its prompt turns on what a model can do (inner#2040).
  */
 import { tool, type Tool } from "ai";
 import { z } from "zod";

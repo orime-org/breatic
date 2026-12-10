@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * get_model_usage hands the agent a model's usage notes before it picks the
- * model or writes its prompt (inner#2040), so the plan rests on what the model
- * is documented to do.
+ * get_model_usage hands the agent a model's usage notes (inner#2040), so a
+ * choice or a prompt can rest on what the model is documented to do.
  */
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";

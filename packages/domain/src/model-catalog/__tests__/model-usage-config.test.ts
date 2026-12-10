@@ -5,9 +5,9 @@
  * Every generation model carries usage notes taken from its maker's own
  * documentation (inner#2040): what it does well, what it cannot do, what each
  * place it takes material is to it, and what its prompt can point at. The
- * agent reads them before it picks a model or writes a prompt, so a model with
- * none, or with a slot the notes leave out, is a model the agent plans on a
- * guess.
+ * agent reads them when a choice or a prompt turns on what a model can do, so a
+ * model with none, or with a slot the notes leave out, is a model the agent
+ * plans on a guess.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -98,7 +98,7 @@ describe("the catalog's notes", () => {
     expect(spelled).toEqual([]);
   });
 
-  it("are scanned for every spelling the catalog declares, and only for those", () => {
+  it("are scanned for every spelling the catalog declares and for quoted reference names, and nothing else", () => {
     const spelling = spellingPattern();
     for (const text of [
       "Name the subject <Picture 1>.",

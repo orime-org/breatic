@@ -4,8 +4,9 @@
 /**
  * A generation model's usage notes, taken from its maker's own documentation
  * (inner#2040): what it does well, what it cannot do, what each place it takes
- * material is to it, and what its prompt can point at. The agent reads them
- * before it picks a model or writes a prompt. How a prompt names material, how
+ * material is to it, and what its prompt can point at. The agent can read them
+ * through get_model_usage when a choice or a prompt turns on what a model can
+ * or cannot do. How a prompt names material, how
  * shot lines are written and which camera commands a model reads are not
  * notes: `mentions`, `into_prompt` and `camera_commands` carry those.
  */
