@@ -15,7 +15,7 @@ import { spaceReadWatcher } from '@web/stores/space-read-watcher';
  * Answer the Agent's reads of Spaces for as long as the Project page is open,
  * whether or not the Agent column shows the conversation (inner#2258). The
  * watcher opens once the Space list has synced, since an unsynced list reads
- * as a project with no Spaces, and never for a Viewer, who has no Agent
+ * as a project with no Spaces, and never for a Viewer or Commenter, who has no Agent
  * column; it closes when either stops holding.
  * @param projectId - The project.
  * @param activeSpace - The Space whose tab is active, if any.

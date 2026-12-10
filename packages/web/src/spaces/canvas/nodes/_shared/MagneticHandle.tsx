@@ -59,7 +59,7 @@ interface MagneticHandleProps {
   /**
    * Whether the handle accepts connections. Forwarded to all three xyflow
    * connectable flags — the gesture gates sit on Start/End, not the styling
-   * flag, so a viewer / reference pick that drops any of them keeps handles
+   * flag, so a viewer / commenter / reference pick that drops any of them keeps handles
    * live (adversarial round-1). Also gates the spring: a dead handle stays put.
    */
   isConnectable: boolean;

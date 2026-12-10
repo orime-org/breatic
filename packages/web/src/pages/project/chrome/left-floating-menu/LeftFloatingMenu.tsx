@@ -267,7 +267,7 @@ function MenuButton({
  * The node-library entry — a featured button that opens a dropdown of the 4
  * creatable node types instead of firing a fire-and-forget action. Picking a
  * type calls `onCreateNode`; the canvas (which owns the viewport) resolves
- * the drop point. Disabled for viewers (the trigger never opens).
+ * the drop point. Disabled for viewers and commenters (the trigger never opens).
  * @param root0 - Component props.
  * @param root0.item - The node-library menu item (icon, label, featured flag).
  * @param root0.onCreateNode - Called with the chosen creatable node type.
@@ -302,7 +302,7 @@ function NodesMenuButton({
     </Button>
   );
 
-  // Viewers see the featured button but it never opens — render it without
+  // Viewers and commenters see the featured button but it never opens — render it without
   // the dropdown wrapper at all (Radix's trigger ignores the child button's
   // `disabled`, so gating has to be structural, not just the attribute).
   if (disabled) {
@@ -337,7 +337,7 @@ function NodesMenuButton({
 
 /**
  * The keyboard shortcuts entry below the divider. Reading the list edits
- * nothing, so it stays usable for viewers, who get the rows that work for
+ * nothing, so it stays usable for viewers and commenters, who get the rows that work for
  * them. The dialog opens from state, so focus is handed back to this button
  * by `useReturnFocus`, and the button's tooltip does not pop on that refocus.
  * @param root0 - Component props.

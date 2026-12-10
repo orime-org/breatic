@@ -30,7 +30,7 @@ interface SpaceReadOnlyNoticeProps {
  * ## What it does and does not announce
  *
  * Only a connection-level degrade — the document is at the ceiling its tier
- * allows, or that ceiling could not be resolved at all. A viewer is told
+ * allows, or that ceiling could not be resolved at all. A viewer or commenter is told
  * nothing (read-only is their role, not something taken away), the project
  * meta document never reaches here, and a refused document is out of scope
  * (which is not the same as saying somebody else reports it — see the note in

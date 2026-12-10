@@ -671,7 +671,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     </div>
   );
 
-  // A viewer gets no media entries (A11); the menus that offer them are not
+  // A viewer or commenter gets no media entries (A11); the menus that offer them are not
   // drawn for one either.
   return (
     <DocumentMediaPicker files={readOnly ? null : files}>

@@ -400,7 +400,7 @@ export function getDocumentEditor(
   const handle = cache.get(doc, name, inputs);
   // Editability is settled HERE, on the way out, and nowhere else. The editor
   // defaults to editable and the effect in `useDocumentEditor` that keeps it in
-  // step runs after the first paint, so a viewer would otherwise get a writable
+  // step runs after the first paint, so a viewer or commenter would otherwise get a writable
   // document for a frame. Setting it at construction would only cover a fresh
   // editor — on a cache HIT the inputs are ignored by design, because
   // rebuilding would discard the undo stack and the selection. One correction

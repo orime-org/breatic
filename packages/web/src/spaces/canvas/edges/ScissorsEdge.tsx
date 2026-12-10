@@ -18,10 +18,10 @@ import { overlayCounterScale } from '@web/spaces/canvas/overlay-scale';
 
 /**
  * Whether the delete-scissors button should render on an edge: only when the
- * edge is selected AND the canvas is editable (read-only viewers never see a
+ * edge is selected AND the canvas is editable (read-only viewers and commenters never see a
  * delete affordance).
  * @param selected - Whether the edge is currently selected.
- * @param readOnly - Whether the canvas is in read-only viewer mode.
+ * @param readOnly - Whether the canvas is in read-only viewer or commenter mode.
  * @returns True when the scissors button should be shown.
  */
 export function shouldShowScissors(selected: boolean, readOnly: boolean): boolean {
@@ -35,7 +35,7 @@ export function shouldShowScissors(selected: boolean, readOnly: boolean): boolea
  * Yjs `removeEdge`, which is undo-tracked). The button counter-scales to a
  * constant screen size down to a floor zoom (then shrinks with the canvas) via
  * the shared `overlayCounterScale`, matching the node name header.
- * @param props - ReactFlow edge props; endpoints, `selected`, and `data` (which carries the viewer `readOnly` flag).
+ * @param props - ReactFlow edge props; endpoints, `selected`, and `data` (which carries the `readOnly` flag).
  * @returns The edge path plus the conditional scissors overlay.
  */
 export const ScissorsEdge = React.memo(function ScissorsEdge(props: EdgeProps): React.JSX.Element {

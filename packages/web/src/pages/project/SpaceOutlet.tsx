@@ -16,7 +16,7 @@ interface SpaceOutletProps {
   spaceId: string;
   type: SpaceType;
   /**
-   * Read-only mode for the current user (viewer role). Goes to BOTH the body,
+   * Read-only mode for the current user (viewer and commenter roles). Goes to BOTH the body,
    * which gates editing on it, and the notice, which stays quiet on it.
    */
   readOnly?: boolean;
@@ -84,9 +84,9 @@ export function SpaceOutlet({
   // to answer for its own — one place, and each type's body stays out of it.
   //
   // `readOnly` goes to BOTH: the body uses it to gate editing, and the notice
-  // uses it to stay quiet for a viewer, whose read-only is their role rather
+  // uses it to stay quiet for a viewer or commenter, whose read-only is their role rather
   // than something the server took away. The size notice (inner#1790) is not
-  // shown to a viewer either: they cannot add anything, so the cap is not theirs.
+  // shown to a viewer or commenter either: they cannot add content, so the cap is not theirs.
   // Both stack in one top-centre container, read-only first.
   return (
     <div

@@ -46,7 +46,7 @@ export interface UseDocumentEditorOptions {
    * once per document, and a role can change while it is open (A17).
    */
   readWho: () => DocumentCommentAuthInput;
-  /** False puts the editor in read-only mode (viewer role, history preview). */
+  /** False puts the editor in read-only mode (viewer and commenter roles, history preview). */
   editable?: boolean;
   /** Where files put into the body are uploaded to; construction-time. */
   uploadTarget?: DocumentUploadTarget;

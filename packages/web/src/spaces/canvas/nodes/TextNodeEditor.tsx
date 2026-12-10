@@ -143,7 +143,7 @@ interface TextNodeEditorProps {
   className?: string;
   /**
    * Whether this user may write. False builds a non-editable editor rather
-   * than none: a viewer never gets this far (the body refuses to open one),
+   * than none: a viewer or commenter never gets this far (the body refuses to open one),
    * and this is the second lock on the same door.
    */
   editable: boolean;

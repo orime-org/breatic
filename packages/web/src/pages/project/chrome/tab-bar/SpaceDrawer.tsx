@@ -54,7 +54,7 @@ interface SpaceDrawerProps {
    */
   onDeleteSpace?: (spaceId: string) => Promise<void> | void;
   onSetSpaceLocked?: (spaceId: string, locked: boolean) => Promise<void> | void;
-  /** Renames a Space; omitted for a viewer, whose rows then offer no Rename. */
+  /** Renames a Space; omitted for a viewer or commenter, whose rows then offer no Rename. */
   onRenameSpace?: (spaceId: string, name: string) => Promise<void> | void;
 }
 

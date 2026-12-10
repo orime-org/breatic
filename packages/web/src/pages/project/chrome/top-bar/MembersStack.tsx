@@ -33,7 +33,7 @@ interface MembersStackProps {
   /**
    * Current user's role on the project. Drives the owner-only "Manage
    * collaborators" footer button (B model — hidden, not disabled, for
-   * editor / viewer). Backend `requireRole` is the real enforcement.
+   * editor / commenter / viewer). Backend `requireRole` is the real enforcement.
    */
   currentUserRole?: MemberRole;
   /**

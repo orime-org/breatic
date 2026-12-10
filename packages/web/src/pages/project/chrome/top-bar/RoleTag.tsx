@@ -34,16 +34,16 @@ interface RoleTagProps {
  * Top-bar role chip.
  *
  * - `owner` / `editor` → read-only neutral pill (cursor default).
- * - `viewer` → clickable; the popover is either the request form or, once a
+ * - `viewer` / `commenter` → clickable; the popover is either the request form or, once a
  *   request is outstanding, its status and a withdraw button.
  * - on an archived project (`frozen`) → read-only for every role.
  *
  * The upgrade entry point lives on the chip rather than a separate button
- * because viewers see "Viewer" and intuitively know to click it — and the same
- * reasoning puts the PENDING state here too: a viewer who already asked looks
+ * because viewers and commenters see their role and intuitively know to click it — and the same
+ * reasoning puts the PENDING state here too: a viewer or commenter who already asked looks
  * in the one place they asked from.
  *
- * The chip's own label stays the role, which is still Viewer while the request
+ * The chip's own label stays the role, which is still Viewer or Commenter while the request
  * waits; a clock icon replaces the arrow so the pending state is visible
  * without opening the popover.
  * @param root0 - Role tag props.
@@ -87,7 +87,7 @@ function ReadOnlyRoleTag({ role }: { role: ProjectRole }): React.JSX.Element {
  * @param root0 - Clickable role tag props.
  * @param root0.role - The asker's role, Viewer or Commenter; the chip names it.
  * @param root0.projectId - Id of the project the role-upgrade request is submitted against.
- * @returns the clickable viewer chip with its request-edit-access popover form.
+ * @returns the clickable viewer or commenter chip with its request-edit-access popover form.
  */
 function ClickableRequestRoleTag({
   role,
@@ -260,7 +260,7 @@ interface PendingRequestProps {
 /**
  * What the chip's popover shows while a request is outstanding.
  *
- * Without this a viewer who already asked sees the request form again and has
+ * Without this a viewer or commenter who already asked sees the request form again and has
  * no way to tell whether their first ask landed — and no way to take it back.
  * That matters more than it sounds: one live request per person per project,
  * so an unanswered one locks them out of asking again until it times out, and

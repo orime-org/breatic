@@ -576,7 +576,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: T
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'web_animation' } });
   }, []);
   const selectedWeb = selected?.kind === 'web-animation' ? webClips.get(selected.id) : undefined;
-  // A Viewer can open a Motion Space but cannot make one, and no one makes one while the web offers no Motion.
+  // A Viewer or Commenter can open a Motion Space but cannot make one, and no one makes one while the web offers no Motion.
   const canOpenInMotion = hasMotionSpace || (!readOnly && isMotionOffered());
   const selectedOrigin = selectedWeb?.originExecutionId ?? null;
   /**

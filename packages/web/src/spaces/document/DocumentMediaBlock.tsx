@@ -8,8 +8,8 @@
  *
  * Editing controls carry `[data-media-chrome]`, whose events belong to the
  * node view and whose visibility follows current edit permission; the
- * picture and video toolbar layer (`[data-media-viewer]`) stays for a viewer,
- * holding full screen. Playback
+ * picture and video toolbar layer (`[data-media-viewer]`) stays for a viewer or commenter,
+ * holding full screen (and Comment for a commenter). Playback
  * controls and copyable caption drafts keep their own presentation lifetime.
  */
 

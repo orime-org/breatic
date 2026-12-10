@@ -592,7 +592,7 @@ function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined): Node
  * @param root0 - Space body props from the project space outlet.
  * @param root0.projectId - Owning project id.
  * @param root0.spaceId - Canvas space id.
- * @param root0.readOnly - Viewer read-only mode; blocks node creation.
+ * @param root0.readOnly - Viewer and commenter read-only mode; blocks node creation.
  * @param root0.myRole - The viewer's project role; decides whose annotations they may delete.
  * @param root0.synced - Whether the socket has finished syncing this document.
  * Closing the socket moves neither side's clock, so a re-send carrying the old
@@ -1054,7 +1054,7 @@ function CanvasSpaceInner({
   // matchHistoryShortcut) — and, while a drawing tool is open, [ and ] for the
   // brush size; undo / redo then act on the drawing (routeHistoryCommand).
   // Gated like the clipboard handlers: no-op while a field / node body is
-  // being edited (let the input's native undo win) or the viewer is read-only.
+  // being edited (let the input's native undo win) or the user is read-only (viewer, commenter).
   React.useEffect(() => {
     /**
      * Document keydown handler: [ and ] step the brush size while a drawing
@@ -1264,9 +1264,9 @@ function CanvasSpaceInner({
   // as nodes — a LOCAL edges array + onEdgesChange. Without a local buffer,
   // ReactFlow can't track per-user edge selection: the `selected` flag never
   // reaches the scissors edge (so no scissors appears) and the delete key has
-  // no selected edge to remove. Yjs stays the source of truth; the viewer
+  // no selected edge to remove. Yjs stays the source of truth; the
   // read-only flag rides on each edge's `data` so the scissors hides for
-  // viewers, and local `selected` is carried forward across Yjs re-mirrors.
+  // viewers and commenters, and local `selected` is carried forward across Yjs re-mirrors.
   React.useEffect(() => {
     setFlowEdges((prev) =>
       mergeMirroredEdgeSelection(
@@ -1304,7 +1304,7 @@ function CanvasSpaceInner({
   // edges out of it), so it never arms. The frozen set is read FRESH from the
   // graph store (not effect deps), so this wires once and never re-attaches as
   // nodes change; warnNodeGate de-dups by a stable id, so even a long drag
-  // surfaces a single toast. A viewer (readOnly) is exempt — nothing is
+  // surfaces a single toast. A viewer or commenter (readOnly) is exempt — nothing is
   // editable, so a lock warning would mislead.
   React.useEffect(() => {
     const container = containerRef.current;
@@ -1382,7 +1382,7 @@ function CanvasSpaceInner({
   // node AND both endpoints survive; an edge to a removed node still goes, and
   // an explicit edge delete is always allowed. onBeforeDelete is the only layer
   // that can stop removal at the source — onDelete fires AFTER ReactFlow has
-  // already dropped nodes/edges locally. Read-only viewers delete nothing.
+  // already dropped nodes/edges locally. Read-only viewers and commenters delete nothing.
   const onBeforeDelete = React.useCallback(
     async ({
       nodes: toDelete,
@@ -2173,10 +2173,10 @@ function CanvasSpaceInner({
   );
 
   // ---- Node creation (library mailbox + right-click) ----
-  // Viewers can't create. The chrome node-library button is already disabled,
+  // Viewers and commenters can't create. The chrome node-library button is already disabled,
   // but the canvas-internal right-click path has no chrome gate, so the canvas
   // gates on the `readOnly` prop (sourced from the project `myRole`). Broader
-  // viewer read-only for drag / delete / edit / rename is a separate,
+  // viewer and commenter read-only for drag / delete / edit / rename is a separate,
   // canvas-wide concern.
   const pendingNodeCreate = useCanvasStore((s) => s.pendingNodeCreate);
   const consumePendingNodeCreate = useCanvasStore(
@@ -2809,7 +2809,7 @@ function CanvasSpaceInner({
 
   // Selection / edge right-click: ReactFlow leaked the browser menu on these two
   // surfaces (the reported bug). Suppress it + open the matching custom menu at
-  // the cursor; viewers get neither (the readOnly gate — no mutating items).
+  // the cursor; viewers and commenters get neither (the readOnly gate — no mutating items).
   const onSelectionContextMenu = React.useCallback(
     (event: React.MouseEvent): void => {
       event.preventDefault();
@@ -2963,8 +2963,8 @@ function CanvasSpaceInner({
   // The system clipboard is the single source of truth. Copy serializes the
   // selected nodes (marker-tagged JSON); paste branches on the marker —
   // cloning nodes or, for plain text, creating a text node. Both bail when a
-  // field / node body is being edited (browser default) or the viewer is
-  // read-only. The copy handler reads the latest selection through a ref so
+  // field / node body is being edited (browser default) or the user is
+  // read-only (viewer, commenter). The copy handler reads the latest selection through a ref so
   // the document listener needn't re-attach on every render.
   React.useEffect(() => {
     /**
@@ -3133,7 +3133,7 @@ function CanvasSpaceInner({
   React.useEffect(() => {
     if (loneSelectedId !== null && marqueeRectActive) rfStoreApi.setState({ nodesSelectionActive: false });
   }, [loneSelectedId, marqueeRectActive, rfStoreApi]);
-  // Same concealment as the group toolbar: viewers cannot create, floating
+  // Same concealment as the group toolbar: viewers and commenters cannot create, floating
   // chrome over a reference pick would swallow candidate clicks, and a
   // marquee still being dragged has not decided the selection yet.
   const selectionAddVisible =
@@ -3888,7 +3888,7 @@ function CanvasSpaceInner({
   // (or replace) its content — the menu form of the empty-node double-click.
   // The node's ReactFlow `type` is its modality (text / image / video / audio /
   // ...); `activateNodeUpload` no-ops for modalities without a picker (3d / web)
-  // and for read-only viewers.
+  // and for read-only viewers and commenters.
   const uploadNodeFromMenu = React.useCallback((): void => {
     const node = buffer.settled().find(
       (item) => item.id === nodeMenu.nodeId,
@@ -4067,7 +4067,7 @@ function CanvasSpaceInner({
     [readOnly, nodes, nodeMenu.nodeId],
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
-  // The role term above is what its three neighbours state; a viewer's node
+  // The role term above is what its three neighbours state; a viewer's or commenter's node
   // menu is its read-only form, which holds Annotations alone (inner#2222).
   // The browser makes the request itself so the file lands in its download
   // list; nothing here learns how it went.
@@ -4708,9 +4708,9 @@ function CanvasSpaceInner({
         ...node,
         data: {
           ...node.data,
-          // A read-only viewer gets NO resize bounds, so GroupResizer renders
+          // A read-only viewer or commenter gets NO resize bounds, so GroupResizer renders
           // no handles — ReactFlow's NodeResizeControl works independently of
-          // `nodesDraggable`, so without this a viewer could grab + drag-resize
+          // `nodesDraggable`, so without this a viewer or commenter could grab + drag-resize
           // a group locally (the write is blocked, but the affordance must not
           // show — same rule as nodesDraggable / nodesConnectable).
           groupResizeBounds: readOnly ? [] : bounds,
@@ -4969,12 +4969,12 @@ function CanvasSpaceInner({
             // never reached the canvas.
             snapToGrid={snapToGrid}
             snapGrid={SNAP_GRID}
-            // Viewer backstop (#1377): a read-only viewer must not move nodes or
+            // Viewer backstop (#1377): a read-only viewer or commenter must not move nodes or
             // draw edges. The real boundary is the collab server (a read-only
-            // connection rejects the viewer's Yjs sync-update), but gating these
+            // connection rejects their Yjs sync-update), but gating these
             // here prevents the UI from optimistically moving a node only to have
             // the server reject it and snap it back. elementsSelectable stays on
-            // so viewers can still click a node to inspect it.
+            // so viewers and commenters can still click a node to inspect it.
             nodesDraggable={!readOnly}
             // A reference pick owns ALL connect gestures (adversarial round-1
             // HIGH): live handles let two candidate hot-zone clicks arm xyflow
@@ -4988,7 +4988,7 @@ function CanvasSpaceInner({
             // (dimmed) node still turned its border the selected violet, reading as
             // if the incompatible pick had taken. onNodeClick still fires with
             // selection off, so the pick + rejection-toast paths are untouched.
-            // Off pick this stays the default (true) so viewers can click-inspect.
+            // Off pick this stays the default (true) so viewers and commenters can click-inspect.
             elementsSelectable={pickForNodeId == null}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
@@ -5368,7 +5368,7 @@ function CanvasSpaceInner({
             readOnly={readOnly}
             onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
             // Upload fills / replaces the node's content (node-only; its presence
-            // also gates the Generate / Upload / Tools block). A viewer's menu
+            // also gates the Generate / Upload / Tools block). A viewer's or commenter's menu
             // holds Annotations alone (`readOnly`), and activateNodeUpload
             // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from
