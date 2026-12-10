@@ -1,0 +1,70 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The notes a box has sent and collab has not written yet (inner#2291 design 7.1, demo
+ * `2026-12-10-2291-annotation-sending`): at the end of their list or thread, faded and marked sending; failed ones
+ * marked so, with Retry and Discard. Every box the send queue serves draws them here, in its own surface's look.
+ */
+
+import * as React from 'react';
+
+import { Button } from '@web/components/ui/button';
+import { MentionText } from '@web/features/annotation-mentions/mention-names';
+import { useTranslation } from '@web/i18n/use-translation';
+import { cn } from '@web/lib/utils';
+import {
+  discardAnnotation,
+  retryAnnotation,
+  useQueuedAnnotations,
+  type QueuedAnnotation,
+} from '@web/stores/annotation-send-queue';
+
+interface AnnotationSendEntriesProps {
+  /** The list or thread: `annotationSendGroup`. */
+  group: string;
+  /** What leads each entry where a written one shows its author or its number. */
+  lead?: (entry: QueuedAnnotation) => React.ReactNode;
+  /** Each entry's box, in the surface's look. */
+  className?: string;
+  /** The words' look. */
+  textClassName?: string;
+}
+
+/**
+ * The group's sending and failed notes.
+ * @param props - The group and the surface's look.
+ * @returns The entries, or nothing while none wait.
+ */
+export const AnnotationSendEntries = React.memo(function AnnotationSendEntries({ group, lead, className, textClassName }: AnnotationSendEntriesProps): React.JSX.Element | null {
+  const t = useTranslation();
+  const entries = useQueuedAnnotations(group);
+  if (entries.length === 0) return null;
+  return (
+    <>
+      {entries.map((entry) => (
+        <div key={entry.id} data-testid='annotation-send-entry' data-status={entry.status} className={className}>
+          <div className='flex items-center gap-1.5 text-2xs'>
+            {lead?.(entry)}
+            <span className={entry.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground'}>
+              {t(entry.status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}
+            </span>
+          </div>
+          <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-60', textClassName)}>
+            <MentionText text={entry.text} />
+          </div>
+          {entry.status === 'failed' ? (
+            <div className='mt-1 flex gap-1'>
+              <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-retry' onClick={() => retryAnnotation(entry.id)}>
+                {t('annotationSend.retry')}
+              </Button>
+              <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-discard' onClick={() => discardAnnotation(entry.id)}>
+                {t('annotationSend.discard')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </>
+  );
+});

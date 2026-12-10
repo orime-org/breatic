@@ -6028,5 +6028,11 @@
       "commentGone": "このコメントは削除されました",
       "threadGone": "この注釈は削除されました"
     }
+  },
+  "annotationSend": {
+    "sending": "送信中",
+    "failed": "送信できませんでした",
+    "retry": "再試行",
+    "discard": "破棄"
   }
 }

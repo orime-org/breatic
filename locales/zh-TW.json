@@ -6028,5 +6028,11 @@
       "commentGone": "這則註解已刪除",
       "threadGone": "這則註解已刪除"
     }
+  },
+  "annotationSend": {
+    "sending": "傳送中",
+    "failed": "傳送失敗",
+    "retry": "重試",
+    "discard": "捨棄"
   }
 }

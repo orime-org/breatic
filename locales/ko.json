@@ -6028,5 +6028,11 @@
       "commentGone": "이 댓글은 삭제되었습니다",
       "threadGone": "이 주석은 삭제되었습니다"
     }
+  },
+  "annotationSend": {
+    "sending": "보내는 중",
+    "failed": "보내지 못함",
+    "retry": "다시 시도",
+    "discard": "버리기"
   }
 }

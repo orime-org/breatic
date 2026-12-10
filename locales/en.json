@@ -6028,5 +6028,11 @@
       "commentGone": "This comment was deleted",
       "threadGone": "This annotation was deleted"
     }
+  },
+  "annotationSend": {
+    "sending": "Sending",
+    "failed": "Not sent",
+    "retry": "Retry",
+    "discard": "Discard"
   }
 }
