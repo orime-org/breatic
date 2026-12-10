@@ -4818,9 +4818,9 @@
       "invitedAsGuest": "Joined as a Guest",
       "studioTransferHint": "Accept to become the Studio Admin",
       "projectTransferHint": "Accept to become the Project Owner",
-      "invitedAsEditor": "Joined as an editor",
-      "invitedAsCommenter": "Joined as a commenter",
-      "invitedAsViewer": "Joined as a viewer"
+      "invitedAsEditor": "Joined as an Editor",
+      "invitedAsCommenter": "Joined as a Commenter",
+      "invitedAsViewer": "Joined as a Viewer"
     },
     "expiresLabel": {
       "expired": "expired",
