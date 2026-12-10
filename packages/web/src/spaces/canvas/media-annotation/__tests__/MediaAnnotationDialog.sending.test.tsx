@@ -30,6 +30,7 @@ import { FakeRpcProvider, type SentRequest } from '@web/data/yjs/__tests__/helpe
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
+import { timeLabel } from '@web/spaces/canvas/media-annotation/MediaAnnotationList';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
@@ -52,15 +53,20 @@ vi.mock('@web/features/annotation-mentions/use-annotation-notices', async (impor
 }));
 const PRESENTATION = vi.hoisted(() => ({ source: { presentation: { display: { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 } } }, failure: null, query: { data: undefined } }));
 vi.mock('@web/spaces/canvas/video-presentation/use-resolved-video-presentation', () => ({ useResolvedVideoPresentation: () => PRESENTATION }));
-const stub = vi.hoisted(() => ({ onPlayback: null as ((state: unknown) => void) | null }));
+const stub = vi.hoisted(() => ({ onPlayback: null as ((state: unknown) => void) | null, onVideoBinding: null as ((snapshot: unknown) => void) | null }));
 const handle = vi.hoisted(() => ({ read: () => ({ time: 0, playing: false, muted: false, volume: 1 }), play: (): void => undefined, pause: (): void => undefined, seek: (): void => undefined, setVolume: (): void => undefined, apply: (): void => undefined }));
 vi.mock('@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer', async () => {
   const ReactModule = await import('react');
   return {
-    PresentedMediaPlayer: ReactModule.forwardRef(function Stub(props: { onPlayback?: (state: unknown) => void }, ref: React.Ref<unknown>) {
+    // Lays the dialog's picture over it as the real player does, so pins can be placed once a binding is reported.
+    PresentedMediaPlayer: ReactModule.forwardRef(function Stub(
+      props: { onPlayback?: (state: unknown) => void; onVideoBinding?: (snapshot: unknown) => void; children?: React.ReactNode },
+      ref: React.Ref<unknown>,
+    ) {
       stub.onPlayback = props.onPlayback ?? null;
+      stub.onVideoBinding = props.onVideoBinding ?? null;
       ReactModule.useImperativeHandle(ref, () => handle, []);
-      return null;
+      return ReactModule.createElement('div', { className: 'relative' }, props.children);
     }),
   };
 });
@@ -277,5 +283,82 @@ describe('what is selected when a sent media note lands', () => {
     fillMentionBox(box(), 'and brighter');
     const written = await lands(request);
     expect(selected(written)).toBe(false);
+  });
+});
+
+// A sent note's row carries what a written row carries: where it points and whether it has a pin or a drawing
+// (`Item` in MediaAnnotationList.tsx).
+describe('the row of a sent media note says where it points (A13)', () => {
+  /** Lets the picture take pins: the presented video plays, and its picture has a size. */
+  function pictureTakesPins(): void {
+    act(() => stub.onVideoBinding?.({ status: 'ready', binding: {}, error: null }));
+    fireEvent.click(screen.getByTestId('media-annotation-tool-pin'));
+    vi.spyOn(screen.getByTestId('media-annotation-picture'), 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, toJSON: () => ({}) } as DOMRect);
+  }
+
+  it('shows the time of a pinned note and Pinned while it is sending, and still when it failed', async () => {
+    pictureTakesPins();
+    fireEvent.pointerDown(screen.getByTestId('media-annotation-pin-target'), { button: 0, clientX: 100, clientY: 50 });
+    sendNote('next to the logo');
+    const request = await provider.waitForOnlyRequest();
+    const anchor = (request.payload as { threadMetadata: { mediaAnchor: { pin: unknown; time: { start: number; end: number } | null } } }).threadMetadata.mediaAnchor;
+    expect(anchor.pin).toEqual({ x: 0.5, y: 0.5 });
+    const sending = entries()[0]!.text;
+    expect(sending).toContain(timeLabel(anchor.time)!);
+    expect(sending).toContain('Pinned');
+    expect(sending).not.toContain('Drawn on picture');
+    await act(async () => {
+      provider.answer(request, { ok: false, error: { code: 'FORBIDDEN', message: 'locked' } });
+      await Promise.resolve();
+    });
+    expect(entries()).toEqual([expect.objectContaining({ status: 'failed' })]);
+    expect(entries()[0]!.text).toContain('Pinned');
+  });
+
+  it('says nothing of a pin or a drawing on a note that has neither', async () => {
+    sendNote('next to the logo');
+    await provider.waitForOnlyRequest();
+    expect(entries()[0]!.text).not.toContain('Pinned');
+    expect(entries()[0]!.text).not.toContain('Drawn on picture');
+  });
+});
+
+// While a note waits for collab the list is not empty, so it does not say so (inner#2291 design 7.1).
+describe('the empty list line while a note waits', () => {
+  /**
+   * The empty-state line, whichever filter is on.
+   * @returns It, or null.
+   */
+  const emptyLine = (): HTMLElement | null => screen.queryByText(/^No (open )?annotations( yet)?$/);
+
+  beforeEach(async () => {
+    await act(async () => {
+      await seeded.deleteThread({ threadId: T1 });
+    });
+  });
+
+  it('is hidden while the note is sending and after it failed, and back once it is discarded', async () => {
+    expect(emptyLine()).not.toBeNull();
+    sendNote('next to the logo');
+    const request = await provider.waitForOnlyRequest();
+    expect(entries()).toEqual([expect.objectContaining({ status: 'sending' })]);
+    expect(emptyLine()).toBeNull();
+    await act(async () => {
+      provider.answer(request, { ok: false, error: { code: 'FORBIDDEN', message: 'locked' } });
+      await Promise.resolve();
+    });
+    expect(entries()).toEqual([expect.objectContaining({ status: 'failed' })]);
+    expect(emptyLine()).toBeNull();
+    fireEvent.click(screen.getByTestId('annotation-send-discard'));
+    expect(entries()).toEqual([]);
+    expect(emptyLine()).not.toBeNull();
+  });
+
+  it('is hidden under the Open filter too while a note is sending', async () => {
+    fireEvent.click(screen.getByTestId('media-annotation-filter-open'));
+    expect(emptyLine()).not.toBeNull();
+    sendNote('next to the logo');
+    await provider.waitForOnlyRequest();
+    expect(emptyLine()).toBeNull();
   });
 });
