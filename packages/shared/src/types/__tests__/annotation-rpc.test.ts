@@ -4,7 +4,8 @@
 /**
  * The annotation request contract (inner#2291 design 4.2 and 4.6): every role's annotation write reaches collab as an
  * `annotation:*` stateless request shaped `{ id, type, payload }`. These cases pin what the shared schema accepts:
- * one valid request of each of the eleven types, the per-surface metadata whitelist, and the existing length cap.
+ * one valid request of each of the eleven types, the per-surface metadata whitelist, and the body bounds
+ * (NOTE_MAX_CHARS for a sticky, none but non-blank for a thread comment).
  *
  * The schema is read off the main entry (`@shared/index.js`), so a missing export fails as an assertion rather than
  * as a module load error, and a schema only reachable through a sub-barrel fails too.
@@ -191,7 +192,7 @@ describe("AnnotationRpcRequestSchema — document target", () => {
   });
 });
 
-describe("AnnotationRpcRequestSchema — body format and length (NOTE_MAX_CHARS)", () => {
+describe("AnnotationRpcRequestSchema — body format and length", () => {
   it("takes a sticky body up to the cap and refuses one past it", () => {
     expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "x".repeat(NOTE_MAX_CHARS) }))).toBe(true);
     expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "x".repeat(NOTE_MAX_CHARS + 1) }))).toBe(false);
@@ -212,13 +213,60 @@ describe("AnnotationRpcRequestSchema — body format and length (NOTE_MAX_CHARS)
     expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: BODY }))).toBe(false);
   });
 
-  it("takes a thread comment body up to the cap and refuses one past it", () => {
-    const at = shared.bodyFromMentionText("x".repeat(NOTE_MAX_CHARS));
-    const past = shared.bodyFromMentionText("x".repeat(NOTE_MAX_CHARS + 1));
-    expect(accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body: at }))).toBe(true);
-    expect(accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body: past }))).toBe(false);
-    expect(accepts(req("annotation:thread:create", { target: MOTION, body: past, threadMetadata: { webAnimationAnchor: MOTION_ANCHOR } }))).toBe(false);
-    expect(accepts(req("annotation:comment:update", { target: MEDIA, threadId: THREAD, commentId: COMMENT, body: past }))).toBe(false);
+  // Design 4.3 (user 2026-12-10): a thread comment body is not bounded by NOTE_MAX_CHARS or a paragraph count on the
+  // server; only the document size gate and the message limit stop it. The write box keeps its maxLength, and an
+  // Agent-landed comment carries a whole rewrite, as on main; an update carries no source, so the cap cannot be
+  // lifted for the Agent alone.
+  it.each([
+    ["one 400-character paragraph", shared.bodyFromMentionText("x".repeat(400))],
+    ["two 200-character paragraphs", ["a".repeat(200), "b".repeat(200)].flatMap((t) => shared.bodyFromMentionText(t) as unknown[])],
+    ["60 paragraphs", Array.from({ length: 60 }, (_unused, i) => shared.bodyFromMentionText(`p${i % 10}`) as unknown[]).flat()],
+  ])("takes a thread comment body past the write box cap: %s", (_case, body) => {
+    expect(accepts(req("annotation:thread:create", { target: { ...DOCUMENT, segments: [SEGMENT] }, body }))).toBe(true);
+    expect(accepts(req("annotation:thread:create", { target: DOCUMENT, body, threadMetadata: { mediaBlockId: "block-1" } }))).toBe(true);
+    expect(accepts(req("annotation:thread:create", { target: MEDIA, body, threadMetadata: { mediaAnchor: MEDIA_ANCHOR } }))).toBe(true);
+    expect(accepts(req("annotation:thread:create", { target: MOTION, body, threadMetadata: { webAnimationAnchor: MOTION_ANCHOR } }))).toBe(true);
+    expect(accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body }))).toBe(true);
+    expect(accepts(req("annotation:comment:update", { target: MEDIA, threadId: THREAD, commentId: COMMENT, body }))).toBe(true);
+  });
+
+  // The body web's prepareComment (document-proposal-landing.ts) builds from an Agent rewrite: the rewrite's
+  // non-blank blocks (commentTextOf), each through asCommentBody, flattened.
+  it("takes an Agent-landed document thread made from a 450-character rewrite", () => {
+    const rewrite = ["a".repeat(150), "", "b".repeat(150), "c".repeat(150)];
+    const body = rewrite.filter((t) => t.trim() !== "").flatMap((t) => shared.bodyFromMentionText(t) as unknown[]);
+    expect(
+      accepts(
+        req("annotation:thread:create", {
+          target: { ...DOCUMENT, segments: [SEGMENT] },
+          body,
+          threadMetadata: { proposalId: "p-1" },
+          commentMetadata: { fromAgent: true },
+        }),
+      ),
+    ).toBe(true);
+    const single = shared.bodyFromMentionText("x".repeat(450));
+    expect(
+      accepts(
+        req("annotation:thread:create", { target: DOCUMENT, body: single, threadMetadata: { mediaBlockId: "block-1", proposalId: "p-1" }, commentMetadata: { fromAgent: true } }),
+      ),
+    ).toBe(true);
+  });
+
+  it("still refuses a blank thread comment body and an empty one", () => {
+    for (const body of [shared.bodyFromMentionText(""), shared.bodyFromMentionText("   "), [], [{ type: "paragraph", content: [] }]]) {
+      expect(accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body }))).toBe(false);
+      expect(accepts(req("annotation:thread:create", { target: MOTION, body, threadMetadata: { webAnimationAnchor: MOTION_ANCHOR } }))).toBe(false);
+      expect(accepts(req("annotation:comment:update", { target: MEDIA, threadId: THREAD, commentId: COMMENT, body }))).toBe(false);
+    }
+  });
+
+  // A mention's name is bounded by the studio name contract (`.max(255)` in schemas/api.ts), the longest name a
+  // member can carry.
+  it("takes a mention named with a 255-character name and refuses 256", () => {
+    const named = (name: string): unknown => shared.bodyFromMentionText(`${shared.mentionMarkdown(MEMBER, name)} hi`);
+    expect(accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body: named("n".repeat(255)) }))).toBe(true);
+    expect(accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body: named("n".repeat(256)) }))).toBe(false);
   });
 
   it("refuses a thread comment body that is a plain string", () => {
