@@ -209,7 +209,10 @@ export class FakeCollab {
   readonly requests: FakeCollabRequest[] = [];
   /** When set, every request is refused with it instead of written. */
   refusal: { code: string; message: string } | null = null;
+  /** When set, requests are recorded but neither written nor answered until {@link release}, as a slow collab. */
+  holding = false;
   private readonly providers = new Map<string, object>();
+  private heldBack: Array<() => void> = [];
   private inFlight: Array<Promise<void>> = [];
 
   /**
@@ -227,14 +230,18 @@ export class FakeCollab {
         const message = JSON.parse(raw) as { id: string; type: string; payload: Record<string, unknown> };
         if (!message.type.startsWith('annotation:')) return;
         this.requests.push({ docName: name, ...message });
-        // Collab answers later, its write arriving as a remote update first.
-        this.inFlight.push(
-          Promise.resolve().then(async () => {
-            const answer = await this.answer(name, message);
-            const payload = JSON.stringify({ id: message.id, ...answer });
-            for (const listener of [...listeners]) listener({ payload });
-          }),
-        );
+        /** Collab answers later, its write arriving as a remote update first. */
+        const handle = (): void => {
+          this.inFlight.push(
+            Promise.resolve().then(async () => {
+              const answer = await this.answer(name, message);
+              const payload = JSON.stringify({ id: message.id, ...answer });
+              for (const listener of [...listeners]) listener({ payload });
+            }),
+          );
+        };
+        if (this.holding) this.heldBack.push(handle);
+        else handle();
       },
       on: (event: string, listener: StatelessListener): void => {
         if (event === 'stateless') listeners.add(listener);
@@ -260,11 +267,21 @@ export class FakeCollab {
     await Promise.resolve();
   }
 
-  /** Back to a fresh collab: default caller, no requests, no refusal, no connections. */
+  /** Stops holding and handles every request held back, in the order they arrived. */
+  release(): void {
+    this.holding = false;
+    const held = this.heldBack;
+    this.heldBack = [];
+    for (const handle of held) handle();
+  }
+
+  /** Back to a fresh collab: default caller, no requests, no refusal, no holding, no connections. */
   reset(): void {
     this.caller = { userId: 'u1', role: 'editor' };
     this.requests.length = 0;
     this.refusal = null;
+    this.holding = false;
+    this.heldBack = [];
     this.providers.clear();
     this.inFlight = [];
   }
