@@ -158,7 +158,7 @@ type AnalysisIdentity = Omit<MiniToolAnalysisRecord, "status" | "result" | "erro
  * @param write - Whether the request starts paid or compute work.
  * @returns Nothing.
  * @throws {NotFoundError} When the project is absent or hidden from this caller.
- * @throws {ForbiddenError} When a viewer tries to start work.
+ * @throws {ForbiddenError} When a viewer or commenter tries to start work.
  */
 async function assertAccess(projectId: string, userId: string, write: boolean): Promise<void> {
   const role = await projectAuthService.loadProjectRole(userId, projectId);

@@ -33,7 +33,7 @@ export async function list(projectId: string): Promise<ProjectMember[]> {
 
 /**
  * List a project's eligible owner-transfer recipients — active project members
- * (`editor` / `viewer`) who are ALSO active non-guest members of the project's
+ * (`editor` / `commenter` / `viewer`) who are ALSO active non-guest members of the project's
  * studio (ADR D3, 2026-07-08). The transfer route gates the caller as the
  * `owner`; the frontend recipient picker renders exactly this set (merged with
  * display profiles). Keeping the two-layer eligibility here means the picker can

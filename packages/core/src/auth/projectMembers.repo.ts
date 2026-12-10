@@ -234,7 +234,7 @@ export async function listByProjectId(
  * List a project's eligible OWNER-transfer recipients (2026-07-08).
  *
  * A recipient must satisfy BOTH layers (ADR D3): already an active project
- * member with the `editor` or `viewer` role (the current `owner` is excluded by
+ * member with the `editor`, `commenter` or `viewer` role (the current `owner` is excluded by
  * the role filter) AND an active NON-guest member of the project's studio. The
  * studio join blocks "outside collaborators" (project members who are not studio
  * members) so ownership can never leave the studio, and excludes guests.
@@ -685,7 +685,7 @@ export async function lockOwnedProjectsInStudio(
  * to active owner. The owner-reassignment half of a studio kick (slice 3).
  *
  * ON CONFLICT (project_id, user_id) DO UPDATE with no `setWhere`: a missing
- * row inserts an active owner; an existing row (active viewer/editor or
+ * row inserts an active owner; an existing row (active viewer/commenter/editor or
  * soft-deleted) is promoted/revived to active owner. The caller MUST have
  * already soft-deleted the kicked owner's row in the same tx — otherwise this
  * second active owner hits the `project_members_one_owner_per_project` partial

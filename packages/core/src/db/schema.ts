@@ -2462,9 +2462,9 @@ export const notifications = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     /**
      * Notification type. Allowed values (CHECK enforced at SQL level):
-     * - 'access.role_upgrade_request' - viewer asks owner for editor role
-     * - 'access.role_upgrade_approved' - owner approved viewer's request
-     * - 'access.role_upgrade_rejected' - owner rejected viewer's request
+     * - 'access.role_upgrade_request' - viewer or commenter asks owner for editor role
+     * - 'access.role_upgrade_approved' - owner approved the requester's request
+     * - 'access.role_upgrade_rejected' - owner rejected the requester's request
      * - 'studio.transfer_request' - admin asks the user to take admin (TTL)
      * - 'studio.transfer_approved' - user accepted; old admin is notified
      * - 'studio.invite_request' - admin invites the user to a studio (TTL; answered on the decision page)
@@ -2624,7 +2624,7 @@ export const studioInvitations = pgTable(
 // `failed` with reason `expired`: the `one_pending` partial index ignores `expires_at`, so re-invite
 // (`expireStalePending`) flips the stale row before taking the slot (#1769). All
 // FKs are `onDelete: restrict` except `notification_id` (`set null` — the bell
-// row may be GC'd). The granted `role` is `editor` | `viewer` only (never
+// row may be GC'd). The granted `role` is `editor` | `commenter` | `viewer` only (never
 // `owner` — owner is granted at project creation / transfer, never invited). One
 // LIVE pending invite per (project, invitee) is enforced by a partial unique
 // index in the migration. See the project-invite parity spec (2026-06-18).
@@ -2715,7 +2715,7 @@ export const projectInvitations = pgTable(
 //     the bell row may be GC'd).
 //
 // Uniqueness GRAIN differs by table and is deliberate: a role upgrade is one
-// live request per (project, requester), so two viewers may each ask; a
+// live request per (project, requester), so two requesters may each ask; a
 // transfer is one live request per CONTAINER, since a project has exactly one
 // owner and can never be offered to two people at once. All three partial
 // unique indexes live in the migration.

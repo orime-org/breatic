@@ -4,7 +4,7 @@
 /**
  * Role-upgrade requests repository — `role_upgrade_requests` table.
  *
- * A viewer asks for edit rights and the project's owner answers later. The
+ * A viewer or commenter asks for edit rights and the project's owner answers later. The
  * request used to live as a row in `notifications`, which has `read_at` and
  * nothing else: no status, no uniqueness, no expiry. It owns a table now, and
  * this module is the only place that table is touched.
@@ -359,7 +359,7 @@ export async function cancelIfPending(
  * ignores the deadline, so copying its predicate would keep showing a request
  * that died on day eight, under a cancel button that does nothing.
  * @param projectId - Project the surface belongs to.
- * @param requesterUserId - The signed-in viewer.
+ * @param requesterUserId - The signed-in viewer or commenter.
  * @returns Their live request, or null when they have none.
  */
 export async function findLiveForRequester(

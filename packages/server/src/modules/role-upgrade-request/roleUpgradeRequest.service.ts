@@ -23,7 +23,7 @@
  *   2. it must still be pending, else 409 "already handled"
  *   3. it must not have timed out, else retire it and 409
  *   4. the caller must be the project's CURRENT owner, else 403
- *   5. the requester must still be a viewer, else retire it and 409
+ *   5. the requester must still hold the role they asked from (viewer or commenter), else retire it and 409
  *   6. write, settle, retire the bell entry, announce the outcome
  *
  * Steps 3 and 5 end the request as `failed` — `expired` and `invalidated`
@@ -90,13 +90,13 @@ export interface FiledRequest {
  * that could have moved it had already run.
  *
  * The two carry the SAME `expires_at`, because they are two projections of one
- * fact and a viewer must never see them disagree. `createPending` reaps any
- * timed-out request on this key first, so a viewer whose earlier request was
+ * fact and the requester must never see them disagree. `createPending` reaps any
+ * timed-out request on this key first, so a requester whose earlier request was
  * never answered can file again rather than being locked out by their own
  * silence.
  * @param input - Requester, project, and the optional note.
  * @returns The new request's id and the bell entry announcing it.
- * @throws {ConflictError} when this viewer already has a live request here.
+ * @throws {ConflictError} when this requester already has a live request here.
  * @throws {NotFoundError} when the project is gone or has no active owner.
  */
 export async function request(
@@ -351,7 +351,7 @@ export async function reject(input: DecisionInput): Promise<void> {
 /**
  * The requester withdraws their own request, freeing the slot at once.
  *
- * Without this the viewer is held hostage by their own unanswered ask: the
+ * Without this the requester is held hostage by their own unanswered ask: the
  * unique index refuses a second one, and only time releases it. The owner's
  * bell entry goes down in the same transaction, since what it announced is
  * over.
@@ -444,7 +444,7 @@ export async function readdressOnOwnerChange(
  * The requester's own live request on a project, for the surface that replaces
  * their "request editor access" button with "requested · N days left · cancel".
  * @param projectId - The project being viewed.
- * @param requesterUserId - The signed-in viewer.
+ * @param requesterUserId - The signed-in viewer or commenter.
  * @returns Their live request, or null when they have none.
  */
 export async function findLive(
@@ -508,7 +508,7 @@ async function openForDecision(
   if (row.status !== "pending") return { refusal: "conflict" };
   if (row.expired) {
     // Nobody answered in time. Somebody has to write that down, or the row
-    // stays `pending` forever and holds this viewer's slot — a timed-out
+    // stays `pending` forever and holds this requester's slot — a timed-out
     // request is by definition the case where no other path runs.
     await fail(req, "expired", tx);
     return { refusal: "conflict" };

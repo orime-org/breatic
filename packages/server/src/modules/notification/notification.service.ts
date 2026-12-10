@@ -29,7 +29,7 @@ import type { BillingPeriod, DecisionGrantRole, InvitableProjectRole, Notificati
 export type { NotificationEntity };
 
 /**
- * Role-upgrade request payload — viewer asked owner for editor role.
+ * Role-upgrade request payload — viewer or commenter asked owner for editor role.
  * Stored on the `access.role_upgrade_request` notification that lives
  * in the owner's inbox.
  */
@@ -60,7 +60,7 @@ export interface RoleUpgradeRequestPayload {
 
 /**
  * Role-upgrade decision payload — owner approved or rejected the
- * viewer's request. Stored on `access.role_upgrade_approved` /
+ * requester's request. Stored on `access.role_upgrade_approved` /
  * `access.role_upgrade_rejected` notifications in the requester's
  * inbox.
  */
@@ -78,7 +78,7 @@ export interface RoleUpgradeDecisionPayload {
 // ── Constructors ────────────────────────────────────────────────────
 
 /**
- * Create a notification for the owner that a viewer wants editor
+ * Create a notification for the owner that a viewer or commenter wants editor
  * access. Returns the inserted row so the caller can return its id
  * to the requester (or surface it in the broadcast).
  *
@@ -118,7 +118,7 @@ export async function createRoleUpgradeRequest(input: {
  * Create a notification for the requester that their upgrade was
  * approved by the owner.
  * @param input - Requester inbox, project scope, payload, and optional transaction
- * @param input.requesterUserId - Viewer who receives the approval in their inbox
+ * @param input.requesterUserId - Requester who receives the approval in their inbox
  * @param input.projectId - Project the upgrade was approved for
  * @param input.payload - Project name and the newly granted role
  * @param input.tx - Optional transaction to bundle with the role-bump write
@@ -145,7 +145,7 @@ export async function createRoleUpgradeApproved(input: {
  * Create a notification for the requester that their upgrade was
  * rejected by the owner.
  * @param input - Requester inbox, project scope, payload, and optional transaction
- * @param input.requesterUserId - Viewer who receives the rejection in their inbox
+ * @param input.requesterUserId - Requester who receives the rejection in their inbox
  * @param input.projectId - Project the upgrade was rejected for
  * @param input.payload - Project name and decider identity
  * @param input.tx - Optional transaction to bundle with related writes

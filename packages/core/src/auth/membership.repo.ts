@@ -369,7 +369,7 @@ export async function lockLimitsForUser(
  * that walked its own path could answer from different facts. The extra primary-key
  * lookup is affordable here: this runs once per SPACE-DOCUMENT handshake, and
  * nowhere near per edit. The meta doc does not reach it at all — `auth.ts`
- * skips the whole ceiling decision for meta and for viewers. So the cost of
+ * skips the whole ceiling decision for meta and for viewers and commenters. So the cost of
  * opening a project is one lookup per open Space tab THAT HAS A DOCUMENT, not
  * one for the project: each such tab attaches its own document and each one
  * handshakes (see the web side's `OpenSpace`; `DOC_NAME_BUILDERS` in

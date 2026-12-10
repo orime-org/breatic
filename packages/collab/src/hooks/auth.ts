@@ -89,7 +89,7 @@ export interface AuthContext {
   };
   /**
    * The ceiling this handshake judged the connection by, or null when it
-   * takes no seat (meta doc, viewer, full document where the person holds no
+   * takes no seat (meta doc, viewer, commenter, full document where the person holds no
    * seat, unresolvable ceiling). The `connected` hook takes the seat
    * atomically under this cap; nothing is taken here, because the framework
    * can still abandon the connection before `connected`.
@@ -351,7 +351,7 @@ export function createAuthHook({
       // enforcement. Returning `{ connection: { readOnly } }` (the prior
       // bug) left every viewer connection writable — viewers could drag
       // canvas nodes around, bypassing the server path entirely.
-      // A connection is read-only when the viewer role forbids writes,
+      // A connection is read-only when the role forbids content writes (viewer, commenter),
       // OR the document is already at its connection cap, OR it is the
       // meta doc (no client writes that one, see below) — in the cap
       // case we degrade the extra connection to read-only rather
@@ -370,7 +370,7 @@ export function createAuthHook({
       //     doc already holds `cap` connections → this one is the extra),
       //     matching the old local `getConnectionsCount() >= cap`.
       //   - The count is evaluated only for roles that would otherwise be
-      //     writable: a viewer is already read-only, so we skip the Redis
+      //     writable: a viewer or commenter is already read-only, so we skip the Redis
       //     round-trip (the degrade log below then applies only to a real
       //     drop of an editor / owner).
       //   - THE OWNER GETS NO RESERVED SEAT. One predicate, everybody on

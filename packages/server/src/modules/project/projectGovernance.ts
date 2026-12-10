@@ -28,7 +28,7 @@ export interface ProjectPermissions {
   canDuplicate: boolean;
   canArchive: boolean;
   canRestore: boolean;
-  /** Leave the project: a live project's editors and viewers. */
+  /** Leave the project: a live project's editors, commenters and viewers. */
   canLeave: boolean;
 }
 

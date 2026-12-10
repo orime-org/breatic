@@ -375,7 +375,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
     // A handshake is per DOCUMENT, not per socket — one socket carries the
     // meta doc plus every open Space, and `onAuthenticate` fires for each
     // (@hocuspocus/server 4.6.0 keys its hook payloads by document). Meta
-    // and viewers skip the ceiling entirely (`auth.ts`), so the real cost
+    // viewers and commenters skip the ceiling entirely (`auth.ts`), so the real cost
     // is one lookup per Space document opened.
     resolveConnectionLimit: getProjectConcurrentEditorLimit,
     // Cluster-wide count via the cross-instance registry (#1421), NOT

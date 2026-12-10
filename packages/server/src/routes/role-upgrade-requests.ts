@@ -6,7 +6,7 @@
  *
  * Two mount points:
  *   - `/api/v1/projects/:pid/role-upgrade-requests`
- *       POST  — the viewer files a request
+ *       POST  — a viewer or commenter files a request
  *       GET   `/mine` — their own live request, for the button that turns into
  *               "requested · cancel"
  *   - `/api/v1/role-upgrade-requests/:requestId`
@@ -97,7 +97,7 @@ projectRoleUpgradeRequests.post(
  * `GET /api/v1/projects/:pid/role-upgrade-requests/mine` — the caller's own
  * live request on this project, or null.
  *
- * Open to any project member rather than to viewers only: a request that was
+ * Open to any project member rather than to viewers and commenters only: a request that was
  * just approved leaves its filer an editor, and an editor asking "do I still
  * have one outstanding" deserves the honest answer (none) rather than a 403.
  */
