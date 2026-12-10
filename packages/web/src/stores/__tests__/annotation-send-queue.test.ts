@@ -19,6 +19,12 @@ vi.mock('@web/data/yjs/annotation-rpc-client', async (importOriginal) => ({
 }));
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
+// The cases that answer through the real client read its connection here.
+const connection = vi.hoisted(() => ({ provider: null as unknown }));
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/data/yjs/collab-socket')>()),
+  readDocProvider: () => connection.provider,
+}));
 
 import { canvasSpaceDocName } from '@breatic/shared';
 import {
@@ -34,6 +40,7 @@ import {
   retryAnnotation,
   useQueuedAnnotations,
 } from '@web/stores/annotation-send-queue';
+import { FakeRpcProvider } from '@web/data/yjs/__tests__/helpers/fake-rpc-provider';
 
 const DOC = canvasSpaceDocName('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222');
 const STICKY = annotationSendGroup(DOC, 'sticky:n1');
@@ -221,5 +228,54 @@ describe('discarding a failed note', () => {
     discardAnnotation(entry);
     expect(shown()).toEqual([]);
     expect(sends).toHaveLength(1);
+  });
+});
+
+// inner#2291 design 4.7 (user 2026-12-10): collab over its rate limit (BUSY) or failing unexpectedly (INTERNAL) has
+// not answered for good, as task-actions-in-flight's resendWait treats 429 and 5xx. These cases send through the real
+// client and answer on its connection, so the queue sees what the client makes of each code.
+describe('a note collab could not take yet', () => {
+  let provider: FakeRpcProvider;
+
+  beforeEach(async () => {
+    provider = new FakeRpcProvider();
+    connection.provider = provider;
+    const real = await vi.importActual<typeof import('@web/data/yjs/annotation-rpc-client')>('@web/data/yjs/annotation-rpc-client');
+    rpc.send.mockImplementation(real.sendAnnotationWrite);
+  });
+
+  afterEach(() => {
+    connection.provider = null;
+  });
+
+  it.each(['BUSY', 'INTERNAL'])('after %s: failed with the queue\'s own message, and Retry resends under the same id', async (code) => {
+    const entry = post('agreed');
+    const first = await provider.waitForOnlyRequest();
+    provider.answer(first, { ok: false, error: { code, message: 'later' } });
+    await vi.waitFor(() => expect(shown()).toEqual([{ text: 'agreed', status: 'failed' }]));
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith(FAILED);
+
+    retryAnnotation(entry);
+    const resent = provider.annotationRequests();
+    expect(resent).toHaveLength(2);
+    expect(resent[1]!.id).toBe(first.id);
+    provider.answer(resent[1]!, { ok: true });
+    await vi.waitFor(() => expect(shown()).toEqual([]));
+  });
+
+  it('after FORBIDDEN: failed with the refusal\'s warning alone, and Retry is a new request', async () => {
+    const entry = post('agreed');
+    const first = await provider.waitForOnlyRequest();
+    provider.answer(first, { ok: false, error: { code: 'FORBIDDEN', message: 'no' } });
+    await vi.waitFor(() => expect(shown()).toEqual([{ text: 'agreed', status: 'failed' }]));
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    retryAnnotation(entry);
+    const resent = provider.annotationRequests();
+    expect(resent).toHaveLength(2);
+    expect(resent[1]!.id).not.toBe(first.id);
   });
 });

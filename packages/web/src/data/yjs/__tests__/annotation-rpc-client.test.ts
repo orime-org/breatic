@@ -58,3 +58,29 @@ describe('sendAnnotationWrite under a kept request id', () => {
     expect(toast.warning).not.toHaveBeenCalled();
   });
 });
+
+// inner#2291 design 4.7 (user 2026-12-10): an answer that leaves the outcome unknown keeps the request id, as
+// task-actions-in-flight's resendWait does for 429 and 5xx: collab still running it, collab over its rate limit, and
+// collab failing unexpectedly are no answer yet; only a refusal for good is a refusal, with its warning.
+describe('sendAnnotationWrite: which answers are a refusal for good', () => {
+  it.each(['IN_PROGRESS', 'BUSY', 'INTERNAL'])('takes %s as no answer: unanswered, not refused, and no toast', async (code) => {
+    const sent = sendAnnotationWrite(DOC, REPLY, `kept-${code}`);
+    const request = await provider.waitForOnlyRequest();
+    provider.answer(request, { ok: false, error: { code, message: 'later' } });
+    const err: unknown = await sent.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AnnotationRpcUnanswered);
+    expect(err).not.toBeInstanceOf(AnnotationWriteRefused);
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it.each(['FORBIDDEN', 'NOT_FOUND', 'INVALID_INPUT', 'CONFLICT'])('takes %s as a refusal, with its warning', async (code) => {
+    const sent = sendAnnotationWrite(DOC, REPLY, `refused-${code}`);
+    const request = await provider.waitForOnlyRequest();
+    provider.answer(request, { ok: false, error: { code, message: 'no' } });
+    const err: unknown = await sent.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AnnotationWriteRefused);
+    expect((err as AnnotationWriteRefused).code).toBe(code);
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+});
