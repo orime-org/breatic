@@ -85,7 +85,8 @@ const AS_ITSELF = new Set<string>(["tool_failed", "internal", "no_audio_track", 
 /**
  * The task row code of a lip-sync failure (§13.6): a person's faces or track join that found no face is `lipsync_no_face`,
  * a tracking result that no longer fits is ours to fix (`tool_failed`), other container reasons as the other tools store
- * them; only the lip-sync model's own refusal is `lipsync_rejected`, never the tracker's.
+ * them; only the lip-sync model's own refusal is `lipsync_rejected` and only its own failure of a task it accepted is
+ * `lipsync_model_failed`, never the tracker's.
  * @param step - Where it failed.
  * @param cause - Why it failed.
  * @returns The code.
@@ -97,7 +98,23 @@ function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureRea
     return AS_ITSELF.has(cause.reason) ? cause.reason as TaskFailureReason : "tool_failed";
   }
   const category = cause.category ?? modelStepCategory(cause.thrown, undefined);
-  return category === "model_rejected" && step === "generate" ? REFUSED["video.lip-sync"] : "tool_failed";
+  if (step !== "generate") return "tool_failed";
+  if (category === "model_rejected") return REFUSED["video.lip-sync"];
+  return cause.thrown instanceof MediaRunFailed && cause.thrown.reason instanceof UpstreamTaskFailed ? "lipsync_model_failed" : "tool_failed";
+}
+
+/**
+ * The lip-sync model's own words about a failure, as canvas generation stores them (`failureMessage` in media-run.ts):
+ * what the upstream said when it failed an accepted task, or its refusal's message.
+ * @param cause - Why it failed.
+ * @returns The words, or undefined when the model said none.
+ * @throws {never} Never.
+ */
+function modelWords(cause: VideoToolFailureCause): string | undefined {
+  if (!("thrown" in cause) || !(cause.thrown instanceof MediaRunFailed)) return undefined;
+  const reason = cause.thrown.reason;
+  if (reason instanceof UpstreamTaskFailed) return reason.upstreamError;
+  return reason instanceof UpstreamRequestRejected ? reason.message : undefined;
 }
 
 /**
@@ -152,6 +169,9 @@ export function videoToolFailure(tool: VideoModelTool, step: string, cause: Vide
   } else if (cause.reason === "expired") return { code: "expired", message: "expired", step: "expired" };
   if (tool !== "video.lip-sync") return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
   const code = lipSyncCode(step, cause);
-  const named = person !== undefined && (code === "lipsync_no_face" || code === "lipsync_rejected");
-  return { code: "mini_tool_failed", message: named ? encodeTaskFailure(code, { person }) : code, step };
+  if (code === "lipsync_rejected" || code === "lipsync_model_failed") {
+    const said = modelWords(cause);
+    return { code: "mini_tool_failed", message: encodeTaskFailure(code, { ...(person === undefined ? {} : { person }), ...(said === undefined ? {} : { said }) }), step };
+  }
+  return { code: "mini_tool_failed", message: code === "lipsync_no_face" && person !== undefined ? encodeTaskFailure(code, { person }) : code, step };
 }

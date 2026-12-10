@@ -1226,6 +1226,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   // inner#2047 (execution design §13.6): a failed lip-sync run's task-row reasons, each naming the person.
   "canvas.task.failure.lipsync_no_face": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.lipsync_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.lipsync_model_failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.panelClose": { excluded: REASONS.SCREEN_READER, look: /the list closes with its X/ },
   "canvas.task.panelEmpty": { excluded: REASONS.EMPTY_OR_SEARCH },
   "canvas.task.panelError": { excluded: REASONS.SAYS_WHAT_HAPPENED },

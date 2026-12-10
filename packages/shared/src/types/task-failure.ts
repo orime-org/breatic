@@ -140,8 +140,16 @@ export const TASK_FAILURE_REASONS = [
    * rows, or detecting people again on another anchor frame, may work.
    */
   "lipsync_no_face",
-  /** The lip-sync model would not take a person's input (inner#2047); another dialogue audio for that person may work. */
+  /**
+   * The lip-sync model would not take a person's input (inner#2047), in the model's own words when it gave any; another
+   * dialogue audio for that person may work.
+   */
   "lipsync_rejected",
+  /**
+   * The lip-sync model accepted a person's task and then failed it (inner#2047), in the model's own words when it gave
+   * any; running again or choosing another model may work.
+   */
+  "lipsync_model_failed",
 ] as const;
 
 /** How a run on an account's own key failed (inner#1953): its key, its key row, or the upstream it runs on. */
@@ -236,6 +244,8 @@ export type TaskFailureDetail = {
   keyOwner?: string;
   /** Which lip-sync person a cause is about: the frozen plan's detection number, from 1 (inner#2047). */
   person?: number;
+  /** The upstream's own words about a model failure (inner#2047). */
+  said?: string;
 };
 
 /** A stored failure, read back; a type rather than an interface, so it reads as a plain record of its fields. */
@@ -270,6 +280,7 @@ export function encodeTaskFailure(
     ...(isKeyReason(about.keyReason) && { keyReason: about.keyReason }),
     ...(about.keyOwner !== undefined && about.keyOwner !== "" && { keyOwner: about.keyOwner }),
     ...(isPerson(about.person) && { person: about.person }),
+    ...(about.said !== undefined && about.said !== "" && { said: about.said }),
   };
   return Object.keys(detail).length === 0
     ? reason
@@ -317,6 +328,7 @@ export function readTaskFailure(message: string | null): StoredTaskFailure {
     ...(isKeyReason(held.keyReason) && { keyReason: held.keyReason }),
     ...(typeof held.keyOwner === "string" && held.keyOwner !== "" && { keyOwner: held.keyOwner }),
     ...(isPerson(held.person) && { person: held.person }),
+    ...(typeof held.said === "string" && held.said !== "" && { said: held.said }),
   };
 }
 

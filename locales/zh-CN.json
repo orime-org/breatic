@@ -1143,7 +1143,8 @@
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
         "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
-        "lipsync_rejected": "{person, select, none {模型不接受某个人物的对白音频。换掉这段音频后再运行。} other {模型不接受人物 {person} 的对白音频。换掉这段音频后再运行。}}",
+        "lipsync_rejected": "{person, select, none {模型不接受某个人物的对白音频。{quoted, select, yes {模型的原话：「{said}」。} other {}}换掉这段音频后再运行。} other {模型不接受人物 {person} 的对白音频。{quoted, select, yes {模型的原话：「{said}」。} other {}}换掉这段音频后再运行。}}",
+        "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{quoted, select, yes {模型的原话：「{said}」。} other {}}再运行一次，或换一个模型。} other {模型没能完成人物 {person} 的对口型。{quoted, select, yes {模型的原话：「{said}」。} other {}}再运行一次，或换一个模型。}}",
         "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {

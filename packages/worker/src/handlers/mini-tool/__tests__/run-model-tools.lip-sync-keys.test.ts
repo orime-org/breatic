@@ -149,15 +149,6 @@ function refusal(upstream: string): MediaRunFailed {
   return new MediaRunFailed(new UpstreamRequestRejected("m", upstream, "refused", [], { status: 422 }), [], "Model");
 }
 
-/**
- * The numbers a stored task row code holds besides its reason, whatever field carries the person.
- * @param message - The stored code.
- * @returns Them.
- */
-function numbersIn(message: string): unknown[] {
-  return Object.entries(readTaskFailure(message)).filter(([key]) => key !== "reason").map(([, value]) => value);
-}
-
 /** The mocks' default answers: container steps done, every upstream still running, steps kept in `steps`. */
 function reset(): void {
   vi.resetAllMocks();
@@ -264,7 +255,7 @@ describe("a model step's failure names its own step and person (§13.6; restore 
     const result = pickup.results.get(0) as { status: string; error: { code: string; message: string } };
     expect(result.status).toBe("failed");
     expect(readTaskFailure(result.error.message).reason).toBe("lipsync_rejected");
-    expect(numbersIn(result.error.message)).toEqual([3]);
+    expect(readTaskFailure(result.error.message).person).toBe(3);
     // The step stores that same code, so a later pickup reads it back.
     expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: expect.objectContaining({ kind: "failed", category: "model_rejected",
       error: expect.objectContaining({ message: result.error.message }) }) }));
