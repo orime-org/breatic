@@ -29,6 +29,8 @@ import {
   type AccountIdentity,
   createRedisClient,
   getRedis,
+  getRunningLeaseMs,
+  createRunRecords,
   getSession,
   getCollabRedis,
   getProjectConcurrentEditorLimit,
@@ -120,7 +122,7 @@ import { fetchDocData } from "@collab/services/yjs-documents.repo.js";
 import {
   handleSpaceRpc,
 } from "@collab/services/space-rpc.js";
-import { handleAnnotationRpc } from "@collab/services/annotation-rpc.js";
+import { handleAnnotationRpc, type AnnotationRpcContext } from "@collab/services/annotation-rpc.js";
 
 const logger = createLogger("hocuspocus");
 
@@ -140,7 +142,7 @@ function isAnnotationRequest(kind: DocKind, json: unknown): boolean {
 
 /**
  * Answer one annotation request with the connection's own user and the document it arrived on.
- * @param hocuspocus - The running server.
+ * @param ctx - The running server and the run-once records.
  * @param connection - The connection it arrived on.
  * @param connection.context - Its context, holding the user `onAuthenticate` resolved.
  * @param documentName - That connection's document.
@@ -148,7 +150,7 @@ function isAnnotationRequest(kind: DocKind, json: unknown): boolean {
  * @returns The answer.
  */
 async function answerAnnotationRequest(
-  hocuspocus: Hocuspocus,
+  ctx: AnnotationRpcContext,
   connection: { context?: unknown },
   documentName: string,
   json: unknown,
@@ -159,7 +161,7 @@ async function answerAnnotationRequest(
   if (!user?.id || !user.role) return { id, ok: false, error: { code: "FORBIDDEN", message: "Anonymous caller" } };
   const request = AnnotationRpcRequestSchema.safeParse(json);
   if (!request.success) return { id, ok: false, error: { code: "INVALID_INPUT", message: "Malformed annotation request" } };
-  return handleAnnotationRpc({ hocuspocus }, { userId: user.id, role: user.role }, documentName, request.data);
+  return handleAnnotationRpc(ctx, { userId: user.id, role: user.role }, documentName, request.data);
 }
 
 /** External infra config (env-based, not in YAML). */
@@ -288,6 +290,18 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
   // connections below stay separate (protocol requires dedicated
   // sockets for blocking / subscribe modes).
   const authRedis = getRedis();
+  // Each caller's annotation request id runs once (inner#2291 design 4.7), on the records the server's run-once keeps.
+  const runRecords = createRunRecords({
+    redis: getRedis,
+    keyPrefix: () => infra.redisKeyPrefix,
+    leaseMs: getRunningLeaseMs,
+    service: "collab",
+    report: (event) => {
+      const { kind, ...rest } = event;
+      if (kind === "renew_failed") logger.warn(rest, "annotation_idempotency_renew_failed");
+      else logger.error(rest, `annotation_idempotency_${kind}`);
+    },
+  });
 
   // Build extensions list
   const extensions: Extension[] = [
@@ -844,7 +858,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
         }
       }
       if (isAnnotationRequest(parsed.kind, json)) {
-        connection.sendStateless(JSON.stringify(await answerAnnotationRequest(wsServer.hocuspocus, connection, documentName, json)));
+        connection.sendStateless(JSON.stringify(await answerAnnotationRequest({ hocuspocus: wsServer.hocuspocus, runRecords }, connection, documentName, json)));
         return;
       }
       if (confirmsSync(parsed.kind)) {

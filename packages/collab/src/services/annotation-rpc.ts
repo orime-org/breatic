@@ -16,7 +16,7 @@
  * BlockNote's own `YjsThreadStore`, so their shape is the one the editors read.
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import * as Y from "yjs";
 import * as sha256 from "lib0/hash/sha256";
 import * as buf from "lib0/buffer";
@@ -24,7 +24,7 @@ import type { Hocuspocus } from "@hocuspocus/server";
 import type { CommentData, ThreadData } from "@blocknote/core/comments";
 import { ThreadStoreAuth } from "@blocknote/core/comments";
 import { YjsThreadStore } from "@blocknote/core/yjs";
-import { createLogger } from "@breatic/core";
+import { createLogger, type RunRecords } from "@breatic/core";
 import {
   ANNOTATION_DEFAULT_NAME,
   CANVAS_NODES_KEY,
@@ -50,6 +50,8 @@ const logger = createLogger("annotation-rpc");
 /** What the handler needs from the running server. */
 export interface AnnotationRpcContext {
   hocuspocus: Hocuspocus;
+  /** Core's run-once records, which run one caller's request id once (inner#2291 design 4.7). */
+  runRecords: RunRecords;
 }
 
 /** The caller, as the connection's credential resolved it. */
@@ -111,14 +113,46 @@ function surfaceOf(request: AnnotationRpcRequest): keyof typeof SURFACE_KIND {
 }
 
 /**
- * Check, write and answer one annotation request.
- * @param ctx - The running server.
+ * Answer one annotation request, running each caller's request id once (inner#2291 design 4.7): a page that heard
+ * nothing resends under the same id, and gets the first run's answer instead of a second write.
+ * @param ctx - The running server and the run-once records.
  * @param caller - Who sent it, from the connection.
  * @param docName - The document the request arrived on.
  * @param request - The parsed request.
  * @returns The answer to send back on the same connection.
  */
 export async function handleAnnotationRpc(
+  ctx: AnnotationRpcContext,
+  caller: AnnotationRpcCaller,
+  docName: string,
+  request: AnnotationRpcRequest,
+): Promise<AnnotationRpcResponse> {
+  const run = { userId: caller.userId, scope: "annotation" as const, key: request.id };
+  const fingerprint = createHash("sha256").update(JSON.stringify({ docName, type: request.type, payload: request.payload })).digest("hex");
+  const claim = await ctx.runRecords.claim(run, fingerprint);
+  if (claim.state === "mismatch") return { id: request.id, ok: false, error: { code: "INVALID_INPUT", message: "This request id was sent with other content" } };
+  if (claim.state === "running") return { id: request.id, ok: false, error: { code: "IN_PROGRESS", message: "This request is still running" } };
+  if (claim.state === "done") return claim.answer as AnnotationRpcResponse;
+  const lease = ctx.runRecords.keepLease(run, claim.owner);
+  let answer: AnnotationRpcResponse;
+  try {
+    answer = await execute(ctx, caller, docName, request);
+  } finally {
+    await lease.stop();
+  }
+  await ctx.runRecords.finish(run, claim.owner, fingerprint, answer);
+  return answer;
+}
+
+/**
+ * Check, write and answer one annotation request.
+ * @param ctx - The running server.
+ * @param caller - Who sent it, from the connection.
+ * @param docName - The document the request arrived on.
+ * @param request - The parsed request.
+ * @returns The answer.
+ */
+async function execute(
   ctx: AnnotationRpcContext,
   caller: AnnotationRpcCaller,
   docName: string,
