@@ -62,6 +62,9 @@ export type AnnotationWrite = AnnotationRpcRequest extends infer R
 /** What a write answers with: a sticky create's node, a thread create's thread. */
 export type AnnotationWriteResult = { nodeId: string } | { threadId: string } | undefined;
 
+/** Answers that leave open whether the write landed. */
+const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set(['IN_PROGRESS', 'BUSY', 'INTERNAL']);
+
 /**
  * Send one annotation write on a Space document's connection and wait for collab's answer.
  *
@@ -115,8 +118,9 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
   if (!response.success) throw new AnnotationRpcUnanswered(`Unreadable answer to ${write.type}`);
   if (response.data.ok) return response.data.result;
   const { code, message } = response.data.error;
-  // Collab still runs this id (inner#2291 design 4.7): no answer yet, and a resend keeps the id.
-  if (code === 'IN_PROGRESS') throw new AnnotationRpcUnanswered(`${write.type} (id=${id}) is still running`);
+  // Still running, throttled before the id was looked up, or failed on the server: whether the write landed is
+  // unknown, so a resend keeps the id (inner#2291 design 4.7), as `resendWait` in task-actions-in-flight.ts does.
+  if (OUTCOME_UNKNOWN.has(code)) throw new AnnotationRpcUnanswered(`${write.type} (id=${id}) answered ${code}`);
   toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
   throw new AnnotationWriteRefused(code, message);
 }
