@@ -26,7 +26,7 @@ import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWri
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
 import { textBoxAt } from '@web/lib/is-editable-target';
 import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
-import type { QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -46,7 +46,7 @@ export function timeLabel(time: MediaAnnotationAnchor['time']): string | null {
  * @throws {never} Never.
  */
 function sendLead(entry: QueuedAnnotation): React.ReactNode {
-  return entry.label === undefined ? null : <span className='tabular-nums text-muted-foreground'>{entry.label}</span>;
+  return entry.label === undefined || entry.label === '' ? null : <span className='tabular-nums text-muted-foreground'>{entry.label}</span>;
 }
 
 /** One listed thread. */
@@ -158,6 +158,8 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
     return next;
   }), []);
   const draftTime = draft === null ? null : timeLabel(draft.anchor.time);
+  // A note on its way is in the list too, so the list is not empty while one waits (inner#2291 design 7.1).
+  const queued = useQueuedAnnotations(props.sendGroup);
   // A note selected anywhere (its pin, its mark, a send) is brought into the list with its card (inner#2222 DD §7.2).
   const viewport = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -173,7 +175,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
         <FilterButton testId='media-annotation-filter-all' on={!hideResolved} label={t('canvas.mediaAnnotation.filterAll')} count={listed.length} onPress={() => onHideResolved(false)} />
       </div>
       <ScrollArea className='min-h-0 flex-1' viewportRef={viewport}>
-        {shown.length === 0 ? (
+        {shown.length === 0 && queued.length === 0 ? (
           <p className='p-6 text-center text-xs text-muted-foreground'>
             {t(hideResolved && listed.length > 0 ? 'canvas.mediaAnnotation.noneOpen' : 'canvas.mediaAnnotation.none')}
           </p>

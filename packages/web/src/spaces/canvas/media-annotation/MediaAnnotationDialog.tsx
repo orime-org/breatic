@@ -292,7 +292,12 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       group: sendGroup,
       write: request.write,
       text,
-      ...(timeLabel(anchor.time) === null ? (timed ? { label: t('canvas.mediaAnnotation.whole') } : {}) : { label: timeLabel(anchor.time)! }),
+      // What its row will say once written (MediaAnnotationList Item): where it points, and that it has a pin or a drawing.
+      label: [
+        timeLabel(anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : null),
+        anchor.pin !== null ? t('canvas.mediaAnnotation.hasPin') : null,
+        anchor.marks.length > 0 ? t('canvas.mediaAnnotation.hasDrawing') : null,
+      ].filter((part): part is string => part !== null).join(' · '),
       failedMessage: t('canvas.mediaAnnotation.failed'),
       onLanded: (result) => {
         const threadId = (result as { threadId: string }).threadId;
