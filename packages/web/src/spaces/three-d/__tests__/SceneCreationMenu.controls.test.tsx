@@ -40,7 +40,7 @@ function renderMenu(canEdit = true, onImport = vi.fn()): ReturnType<typeof rende
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
-        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} canEdit={canEdit} onAdd={vi.fn()} onImport={onImport} />
+        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} archived={false} canEdit={canEdit} onAdd={vi.fn()} onImport={onImport} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -51,15 +51,16 @@ function renderMenu(canEdit = true, onImport = vi.fn()): ReturnType<typeof rende
  * @param root0 - The role and the scene's readiness.
  * @param root0.myRole - The member's project role.
  * @param root0.canEdit - Whether the scene is ready for shared edits.
+ * @param root0.archived - Whether the project is archived.
  * @returns The add and import handlers.
  */
-function renderRail({ myRole, canEdit }: { myRole: ProjectRole; canEdit: boolean }): { onAdd: ReturnType<typeof vi.fn>; onImport: ReturnType<typeof vi.fn> } {
+function renderRail({ myRole, canEdit, archived = false }: { myRole: ProjectRole; canEdit: boolean; archived?: boolean }): { onAdd: ReturnType<typeof vi.fn>; onImport: ReturnType<typeof vi.fn> } {
   const onAdd = vi.fn();
   const onImport = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
-        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} canEdit={canEdit} onAdd={onAdd} onImport={onImport} />
+        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} archived={archived} canEdit={canEdit} onAdd={onAdd} onImport={onImport} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -159,6 +160,39 @@ describe('SceneCreationMenu entries by project role and scene readiness (inner#1
   });
 });
 
+// An archived project reaches the rail as a viewer whatever the member's real role (ProjectPage), so the warning a
+// press gives must name the archive, not the role; a live project's Viewer or Commenter still hears about their role
+// (inner#2291).
+describe('SceneCreationMenu read-only warning names the archive in an archived project (inner#2291)', () => {
+  const ARCHIVED = 'This project is archived and can only be viewed';
+  const ROLE = 'Viewers and Commenters can’t add, import or generate models.';
+
+  /**
+   * Press Add, Import model and AI generation and read what each press said.
+   * @returns The warning of every press.
+   */
+  async function pressAll(): Promise<unknown[]> {
+    const user = userEvent.setup();
+    const rail = screen.getByTestId('scene-left-menu');
+    for (const name of ['Add', 'Import model', 'AI generation']) await user.click(within(rail).getByRole('button', { name }));
+    return vi.mocked(toast.warning).mock.calls.map((call) => call[0]);
+  }
+
+  // An Owner or Editor of an archived project arrives here as a viewer.
+  it.each<ProjectRole>(['viewer', 'commenter'])('says the project is archived to a %s of an archived project', async (myRole) => {
+    const { onAdd, onImport } = renderRail({ myRole, canEdit: false, archived: true });
+    expect(await pressAll()).toEqual([ARCHIVED, ARCHIVED, ARCHIVED]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
+  });
+
+  it.each<ProjectRole>(['viewer', 'commenter'])('still names the role to a %s of a live project', async (myRole) => {
+    renderRail({ myRole, canEdit: false, archived: false });
+    expect(await pressAll()).toEqual([ROLE, ROLE, ROLE]);
+  });
+});
+
 describe('SceneCreationMenu receiving Agent proposals (inner#1691 design 6.2, 8.5)', () => {
   /**
    * The proposal mailbox, imported by a runtime path so the store's absence
@@ -235,6 +269,7 @@ describe('SceneCreationMenu focus after the generation dialog closes (inner#1691
             projectId={PROJECT}
             spaceId={SPACE}
             myRole='editor'
+            archived={false}
             canEdit
             onAdd={vi.fn()}
             onImport={vi.fn()}
