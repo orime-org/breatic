@@ -946,7 +946,7 @@ describe("handleAnnotationRpc — one request id runs once (design 4.7)", () => 
    */
   async function send(id: string, userId: string, type: string, payload: Record<string, unknown>): Promise<Answer> {
     const request = { id, type, payload: { spaceId: SID_CANVAS, ...payload } };
-    return (await handleAnnotationRpc({ hocuspocus: world.server, runRecords: records }, { userId, role: "commenter" }, CANVAS, request as never)) as unknown as Answer;
+    return handleAnnotationRpc({ hocuspocus: world.server, runRecords: records }, { userId, role: "commenter" }, CANVAS, request as never);
   }
 
   /**
