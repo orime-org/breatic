@@ -21,14 +21,14 @@ import * as Y from "yjs";
 import type { Hocuspocus, Document } from "@hocuspocus/server";
 import type * as ConfigModule from "@collab/config.js";
 
-/** The handler's error log, which a failure it answers for must reach. */
-const logged = vi.hoisted(() => ({ error: vi.fn() }));
+/** The handler's logs: an error for a failure it answers for, a warning for an auth failure or a rate-limit hit. */
+const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn() }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
   const orig = await importOriginal<Record<string, unknown>>();
   return {
     ...orig,
-    createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: logged.error, debug: vi.fn() }),
+    createLogger: () => ({ info: vi.fn(), warn: logged.warn, error: logged.error, debug: vi.fn() }),
     accountActivityRepo: { recordActivity: vi.fn(async () => undefined) },
     projectActivitiesRepo: {
       insert: vi.fn(async () => "act-1"),
@@ -1229,5 +1229,59 @@ describe("handleAnnotationRpc — the run-once records fail (Redis down)", () =>
     expect(answer).toMatchObject({ id: "req-y", ok: false, error: { code: "INTERNAL" } });
     expect(logged.error).toHaveBeenCalled();
     expect(state(CANVAS)).toEqual(before);
+  });
+});
+
+// Root AGENTS.md "Health checks": auth failures and rate-limit hits produce structured logs. Every FORBIDDEN (a
+// Viewer, a request naming another Space, a rewrite or delete by someone it is not theirs to change) and every BUSY
+// is logged once as a warning; other refusals and writes that land are not (inner#2291).
+describe("handleAnnotationRpc — auth failures and rate-limit hits are logged", () => {
+  beforeEach(() => {
+    logged.warn.mockClear();
+  });
+
+  /**
+   * Assert the one warning a refusal leaves.
+   * @param docName - Where the request arrived.
+   * @param type - Its type.
+   * @param userId - Its caller.
+   * @param code - The refusal's code.
+   */
+  function expectRefusalLogged(docName: string, type: string, userId: string, code: string): void {
+    expect(logged.warn).toHaveBeenCalledTimes(1);
+    expect(logged.warn).toHaveBeenCalledWith({ ctx: { docName, type, userId }, code }, "annotation_request_refused");
+  }
+
+  it.each([
+    ["a Viewer's request", "viewer", AUTHOR, CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" }],
+    ["a request naming another Space", "commenter", AUTHOR, CANVAS, "annotation:sticky:create", { spaceId: SID_DOC, position: { x: 0, y: 0 }, body: "a note" }],
+    ["a rewrite by someone not its author", "commenter", OTHER, CANVAS, "annotation:sticky:edit", { nodeId: NOTE, body: "not mine" }],
+    ["a delete by neither its author nor the Owner", "commenter", OTHER, CANVAS, "annotation:sticky:delete", { nodeId: NOTE }],
+    ["a thread delete by neither its author nor the Owner", "editor", OTHER, DOCUMENT, "annotation:thread:delete", { target: { surface: "document" }, threadId: THREAD_DOC }],
+  ] as const)("logs %s once as FORBIDDEN", async (_case, role, userId, docName, type, payload) => {
+    await refused(role, userId, docName, type, payload, "FORBIDDEN");
+    expectRefusalLogged(docName, type, userId, "FORBIDDEN");
+  });
+
+  it("logs a caller over the rate limit once as BUSY", async () => {
+    const request = { id: "req-busy", type: "annotation:sticky:create", payload: { spaceId: SID_CANVAS, position: { x: 1, y: 2 }, body: "a note" } };
+    const answer = await handleAnnotationRpc({ hocuspocus: world.server, runRecords: memoryRunRecords(), limit: async () => false }, { userId: OTHER, role: "commenter" }, CANVAS, request as never);
+    expect(answer).toMatchObject({ ok: false, error: { code: "BUSY" } });
+    expectRefusalLogged(CANVAS, "annotation:sticky:create", OTHER, "BUSY");
+  });
+
+  it.each([
+    ["NOT_FOUND", "owner", OWNER, DOCUMENT, "annotation:thread:delete", { target: { surface: "document" }, threadId: "f0000000-0000-4000-8000-0000000000ff" }],
+    ["INVALID_INPUT", "commenter", AUTHOR, DOCUMENT, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" }],
+    ["CONFLICT", "owner", AUTHOR, CANVAS, "annotation:sticky:reply", { nodeId: NOTE_LOCKED, body: "a reply" }],
+  ] as const)("logs no warning for a %s refusal", async (code, role, userId, docName, type, payload) => {
+    await refused(role, userId, docName, type, payload, code);
+    expect(logged.warn).not.toHaveBeenCalled();
+  });
+
+  it("logs no warning for a write that lands", async () => {
+    const answer = await call("commenter", OTHER, CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" });
+    expect(answer.ok).toBe(true);
+    expect(logged.warn).not.toHaveBeenCalled();
   });
 });
