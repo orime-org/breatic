@@ -92,10 +92,12 @@ const render = (ui: React.ReactElement, options?: RenderOptions): ReturnType<typ
   rtlRender(ui, { wrapper: AllProviders, ...options });
 
 /**
- * Mount the page for a role, and wait until the Space body has been handed that role.
+ * Mount the page for a role, and wait until the Space body has been handed the role the page reads (a viewer's in an
+ * archived Project).
  * @param role - The role on the project.
+ * @param archivedAt - When the Project was archived, or null for a live one.
  */
-async function setup(role: ProjectRole): Promise<void> {
+async function setup(role: ProjectRole, archivedAt: string | null = null): Promise<void> {
   getMock.mockResolvedValue({
     id: PID,
     name: 'Demo project',
@@ -107,7 +109,7 @@ async function setup(role: ProjectRole): Promise<void> {
     createdByUserId: 'u-owner',
     myRole: role,
     deletedAt: null,
-    archivedAt: null,
+    archivedAt,
     canRestore: false,
   });
   membersListMock.mockResolvedValue({ members: [] });
@@ -118,7 +120,7 @@ async function setup(role: ProjectRole): Promise<void> {
       </Routes>
     </MemoryRouter>,
   );
-  await waitFor(() => expect(bodies.props.get(SPACE)?.myRole).toBe(role));
+  await waitFor(() => expect(bodies.props.get(SPACE)?.myRole).toBe(archivedAt === null ? role : 'viewer'));
   await screen.findByTestId('tool-comment');
 }
 
@@ -214,5 +216,26 @@ describe('ProjectPage for the other roles, unchanged', () => {
     expect(screen.getByTestId('tool-nodes')).toBeEnabled();
     expect(screen.getByTestId('tool-upload')).toBeEnabled();
     expect(screen.getByTestId('tool-comment')).toBeEnabled();
+  });
+});
+
+// An archived Project is read-only for every member whatever their role: the body reads a viewer, which keeps the
+// size notice from everyone, and every disabled left-menu tool names the archive, not a role (inner#2291).
+describe('ProjectPage for a Commenter in an archived Project', () => {
+  const ARCHIVED = '2026-10-01T00:00:00.000Z';
+
+  it('hands the Space body read-only content as a viewer', async () => {
+    await setup('commenter', ARCHIVED);
+    expect(bodies.props.get(SPACE)).toEqual({ readOnly: true, myRole: 'viewer' });
+  });
+
+  it.each(['tool-comment', 'tool-upload', 'tool-nodes'])('says the project is archived on the disabled %s', async (testId) => {
+    const user = userEvent.setup();
+    await setup('commenter', ARCHIVED);
+    expect(screen.getByTestId(testId)).toBeDisabled();
+    await user.hover(screen.getByTestId(testId));
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('This project is archived and can only be viewed');
+    expect(tooltip).not.toHaveTextContent('Requires');
   });
 });
