@@ -24,9 +24,11 @@ import {
   webAnimationSpaceDocName,
 } from "@breatic/shared";
 
-const { serverSpy, annotationRpc } = vi.hoisted(() => ({
+const { serverSpy, annotationRpc, checkRateLimit, loggerError } = vi.hoisted(() => ({
   serverSpy: vi.fn(),
   annotationRpc: vi.fn(),
+  checkRateLimit: vi.fn(async () => ({ allowed: true })),
+  loggerError: vi.fn(),
 }));
 
 vi.mock("@hocuspocus/server", async (importOriginal) => ({
@@ -49,7 +51,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModuleShape>()),
   createAccountConsumerRuntime: (await import("./helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
   withActorAdmission: (await import("./helpers/account-consumer-fixture.js")).withAdmittedAccountFixture,
-  createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+  createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: loggerError, debug: vi.fn() }),
   createRedisClient: vi.fn(() => ({ on: vi.fn(), subscribe: vi.fn(async () => 1), unsubscribe: vi.fn(async () => 1) })),
   getRedis: vi.fn(() => ({ on: vi.fn() })),
   getCollabRedis: vi.fn(() => ({ on: vi.fn(), publish: vi.fn(async () => 1), set: vi.fn(async () => null) })),
@@ -59,7 +61,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   getProjectConcurrentEditorLimit: vi.fn(async () => 100),
   projectAuthService: { loadProjectRole: vi.fn(async () => "editor") },
   runWithConsent: <T>(_consent: unknown, fn: () => T): T => fn(),
-  checkRateLimit: vi.fn(async () => ({ allowed: true })),
+  checkRateLimit,
 }));
 
 vi.mock("@collab/services/persistence.js", () => ({
@@ -208,10 +210,51 @@ describe("onStateless — annotation requests", () => {
     expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toMatchObject({ id: "rpc-7", ok: false });
   });
 
-  it("does not route an annotation request that arrived on the meta document or a 3D document", async () => {
-    for (const docName of [projectMetaDocName(PID), threeDSpaceDocName(PID, SID)]) {
-      await deliver(docName, connection(), request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }));
-    }
+  it("does not route an annotation request that arrived on the meta document", async () => {
+    await deliver(projectMetaDocName(PID), connection(), request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }));
     expect(annotationRpc).not.toHaveBeenCalled();
+  });
+
+  // Every `annotation:*` message on a Space document is answered; the handler refuses a Space kind that holds none.
+  it("routes an annotation request that arrived on a 3D document, so it is answered", async () => {
+    const conn = connection();
+    const docName = threeDSpaceDocName(PID, SID);
+    await deliver(docName, conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }));
+    expect(annotationRpc).toHaveBeenCalledTimes(1);
+    expect(annotationRpc.mock.calls[0]![2]).toBe(docName);
+    expect(conn.sendStateless).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers INTERNAL once and logs when the handler rejects, and nothing rejects past the hook", async () => {
+    annotationRpc.mockRejectedValueOnce(new Error("Connection is closed."));
+    loggerError.mockClear();
+    const conn = connection();
+    await expect(deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }))).resolves.toBeUndefined();
+    expect(conn.sendStateless).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toMatchObject({ id: "rpc-7", ok: false, error: { code: "INTERNAL" } });
+    expect(loggerError).toHaveBeenCalled();
+  });
+
+  // inner#2291: annotation requests are rate-limited per user, on core's sliding window, as every other rate limit is.
+  it("hands the handler a per-user rate limit counted on checkRateLimit over a minute", async () => {
+    await deliver(canvasSpaceDocName(PID, SID), connection(), request("annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" }));
+    const [ctx] = annotationRpc.mock.calls[0]!;
+    const limit = (ctx as { limit?: (userId: string) => Promise<boolean> }).limit;
+    expect(typeof limit).toBe("function");
+    const { getCollabConfig } = await import("@collab/config.js");
+    const max = (getCollabConfig() as { annotation_requests_per_minute?: number }).annotation_requests_per_minute;
+    expect(max).toBeGreaterThan(0);
+
+    checkRateLimit.mockClear();
+    checkRateLimit.mockResolvedValueOnce({ allowed: true });
+    expect(await limit!(COMMENTER)).toBe(true);
+    checkRateLimit.mockResolvedValueOnce({ allowed: false });
+    expect(await limit!(SOMEONE_ELSE)).toBe(false);
+    expect(checkRateLimit).toHaveBeenCalledTimes(2);
+    const [, first] = checkRateLimit.mock.calls[0] as unknown as [unknown, Array<{ key: string; max: number; windowSeconds: number }>];
+    const [, second] = checkRateLimit.mock.calls[1] as unknown as [unknown, Array<{ key: string; max: number; windowSeconds: number }>];
+    expect(first).toEqual([{ key: expect.stringContaining(COMMENTER), max, windowSeconds: 60 }]);
+    expect(second).toEqual([{ key: expect.stringContaining(SOMEONE_ELSE), max, windowSeconds: 60 }]);
+    expect(first[0]!.key).not.toBe(second[0]!.key);
   });
 });
