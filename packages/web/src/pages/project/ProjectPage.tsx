@@ -1185,6 +1185,7 @@ function ProjectWorkspace({
                           <LeftFloatingMenu
                             disabled={contentReadOnly}
                             commentEnabled={canComment(role)}
+                            archived={archived}
                             concealed={picking}
                             armedTool={placingAnnotation ? 'comment' : undefined}
                             onCreateNode={requestNodeCreate}

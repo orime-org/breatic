@@ -106,6 +106,8 @@ interface LeftFloatingMenuProps {
    * click to spend it. Only the comment button can be in this state today.
    */
   armedTool?: LeftMenuTool;
+  /** The project is archived: every tool is off for everyone, and the tooltips say so. */
+  archived?: boolean;
 }
 
 /**
@@ -158,6 +160,7 @@ function toolButtonClassName(solid: boolean): string {
  * @param root0.commentEnabled - Whether the comment tool stays usable; defaults to the opposite of `disabled`.
  * @param root0.concealed - When `true` (reference pick running), the menu slides off through the left edge and goes inert.
  * @param root0.armedTool - The tool currently armed, whose button wears the pressed visual.
+ * @param root0.archived - Whether the project is archived, which the disabled tools' tooltips name.
  * @returns The floating left tool menu with upper action zone, divider, and the shortcuts button.
  */
 export function LeftFloatingMenu({
@@ -167,6 +170,7 @@ export function LeftFloatingMenu({
   commentEnabled = !disabled,
   concealed = false,
   armedTool,
+  archived = false,
 }: LeftFloatingMenuProps): React.JSX.Element {
   const t = useTranslation();
   return (
@@ -191,6 +195,7 @@ export function LeftFloatingMenu({
             item={it}
             onCreateNode={onCreateNode}
             disabled={disabled}
+            archived={archived}
           />
         ) : (
           <MenuButton
@@ -198,6 +203,7 @@ export function LeftFloatingMenu({
             item={it}
             onPick={onPick}
             disabled={it.id === 'comment' ? !commentEnabled : disabled}
+            archived={archived}
             armedTool={armedTool}
           />
         ),
@@ -213,6 +219,18 @@ export function LeftFloatingMenu({
 }
 
 /**
+ * Why a tool is off, as its tooltip says it: an archived project is read-only for everyone; otherwise the
+ * comment tool needs the Commenter role and every other tool the Editor role.
+ * @param id - The tool.
+ * @param archived - Whether the project is archived.
+ * @returns The message key.
+ */
+function disabledReason(id: string, archived: boolean): 'project.archived.banner' | 'menu.commentDisabledTooltip' | 'menu.disabledTooltip' {
+  if (archived) return 'project.archived.banner';
+  return id === 'comment' ? 'menu.commentDisabledTooltip' : 'menu.disabledTooltip';
+}
+
+/**
  * Single tooltip-wrapped tool button rendered inside the floating menu,
  * styled by its `featured` flag and armed state.
  * @param root0 - Component props.
@@ -220,6 +238,7 @@ export function LeftFloatingMenu({
  * @param root0.onPick - Fired with the item's tool id when the button is clicked.
  * @param root0.disabled - When `true`, the button is disabled and shows the permission-required tooltip.
  * @param root0.armedTool - The tool armed right now, against which this button decides whether it is pressed.
+ * @param root0.archived - Whether the project is archived.
  * @returns The tool button with its tooltip.
  */
 function MenuButton({
@@ -227,17 +246,19 @@ function MenuButton({
   onPick,
   disabled,
   armedTool,
+  archived,
 }: {
   item: MenuItem;
   onPick: (tool: LeftMenuTool) => void;
   disabled: boolean;
   armedTool?: LeftMenuTool;
+  archived: boolean;
 }): React.JSX.Element {
   const t = useTranslation();
   const Icon = item.icon;
   const label = t(item.labelKey);
   // The comment tool needs the Commenter role, every other tool the Editor role.
-  const tooltipLabel = disabled ? t(item.id === 'comment' ? 'menu.commentDisabledTooltip' : 'menu.disabledTooltip') : label;
+  const tooltipLabel = disabled ? t(disabledReason(item.id, archived)) : label;
   // Only a button that arms something can be pressed, and only about the tool
   // it arms — an action button has nothing to be pressed about, so it carries
   // no `aria-pressed` at all rather than a permanent "false".
@@ -273,21 +294,24 @@ function MenuButton({
  * @param root0.item - The node-library menu item (icon, label, featured flag).
  * @param root0.onCreateNode - Called with the chosen creatable node type.
  * @param root0.disabled - When `true`, the trigger is disabled and never opens.
+ * @param root0.archived - Whether the project is archived.
  * @returns The node-library dropdown trigger with its tooltip.
  */
 function NodesMenuButton({
   item,
   onCreateNode,
   disabled,
+  archived,
 }: {
   item: MenuItem;
   onCreateNode: (type: CreatableNodeType) => void;
   disabled: boolean;
+  archived: boolean;
 }): React.JSX.Element {
   const t = useTranslation();
   const Icon = item.icon;
   const label = t(item.labelKey);
-  const tooltipLabel = disabled ? t('menu.disabledTooltip') : label;
+  const tooltipLabel = disabled ? t(disabledReason(item.id, archived)) : label;
   const button = (
     <Button
       variant={null}
