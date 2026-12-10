@@ -9,7 +9,7 @@ import { LeftFloatingMenu } from '@web/pages/project/chrome/left-floating-menu/L
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 
-function setup(disabled = false, armedTool?: 'comment') {
+function setup(disabled = false, armedTool?: 'comment', commentEnabled?: boolean) {
   const onPick = vi.fn();
   const onCreateNode = vi.fn();
   render(
@@ -19,6 +19,7 @@ function setup(disabled = false, armedTool?: 'comment') {
         onCreateNode={onCreateNode}
         disabled={disabled}
         armedTool={armedTool}
+        commentEnabled={commentEnabled}
       />
     </TooltipProvider>,
   );
@@ -77,6 +78,19 @@ describe('LeftFloatingMenu', () => {
     await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(screen.getByTestId('shortcut-row-pan')).toBeInTheDocument();
     expect(screen.queryByTestId('shortcut-row-undo')).toBeNull();
+    expect(screen.queryByTestId('shortcut-row-cancelNote')).toBeNull();
+  });
+
+  // inner#2291 R3-2: a Commenter's canvas is read-only but the note tool works, so the dialog tells them Esc cancels
+  // placing a note, and still lists no edit-only row.
+  it('commenter (disabled, comment enabled): the shortcuts dialog lists cancelling a note and no edit-only row', async () => {
+    const user = userEvent.setup();
+    setup(true, undefined, true);
+    await user.click(screen.getByTestId('tool-shortcuts'));
+    await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(screen.getByTestId('shortcut-row-cancelNote')).toBeInTheDocument();
+    expect(screen.queryByTestId('shortcut-row-undo')).toBeNull();
+    expect(screen.queryByTestId('shortcut-row-exitPick')).toBeNull();
   });
 
   it('lights the comment button while the annotation tool is armed', () => {
