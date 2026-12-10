@@ -236,7 +236,8 @@ function MenuButton({
   const t = useTranslation();
   const Icon = item.icon;
   const label = t(item.labelKey);
-  const tooltipLabel = disabled ? t('menu.disabledTooltip') : label;
+  // The comment tool needs the Commenter role, every other tool the Editor role.
+  const tooltipLabel = disabled ? t(item.id === 'comment' ? 'menu.commentDisabledTooltip' : 'menu.disabledTooltip') : label;
   // Only a button that arms something can be pressed, and only about the tool
   // it arms — an action button has nothing to be pressed about, so it carries
   // no `aria-pressed` at all rather than a permanent "false".

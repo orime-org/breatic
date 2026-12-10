@@ -4701,7 +4701,8 @@
       "comment": "在 Canvas 加註解",
       "shortcuts": "鍵盤快捷鍵"
     },
-    "disabledTooltip": "需要 Editor 權限"
+    "disabledTooltip": "需要 Editor 權限",
+    "commentDisabledTooltip": "需要 Commenter 權限"
   },
   "viewportToolbar": {
     "aria": "視口工具",

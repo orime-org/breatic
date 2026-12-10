@@ -4701,7 +4701,8 @@
       "comment": "在 Canvas 加批注",
       "shortcuts": "快捷键"
     },
-    "disabledTooltip": "需要 Editor 权限"
+    "disabledTooltip": "需要 Editor 权限",
+    "commentDisabledTooltip": "需要 Commenter 权限"
   },
   "viewportToolbar": {
     "aria": "视口工具",

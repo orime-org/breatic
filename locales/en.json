@@ -4701,7 +4701,8 @@
       "comment": "Annotate on canvas",
       "shortcuts": "Keyboard shortcuts"
     },
-    "disabledTooltip": "Requires Editor permission"
+    "disabledTooltip": "Requires Editor permission",
+    "commentDisabledTooltip": "Requires Commenter permission"
   },
   "viewportToolbar": {
     "aria": "Viewport tools",

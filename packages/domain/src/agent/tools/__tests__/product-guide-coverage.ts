@@ -1520,6 +1520,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "membership.period.year": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "menu.createAria": { excluded: REASONS.SCREEN_READER, look: /a floating menu of icons runs along the left edge/ },
   "menu.disabledTooltip": { excluded: REASONS.VIEWERS_ONLY },
+  "menu.commentDisabledTooltip": { excluded: REASONS.VIEWERS_ONLY },
   "notFound.body": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notFound.cta": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notFound.heading": { excluded: REASONS.SAYS_WHAT_HAPPENED },

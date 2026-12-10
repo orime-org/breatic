@@ -4701,7 +4701,8 @@
       "comment": "Canvas に注釈を追加",
       "shortcuts": "キーボードショートカット"
     },
-    "disabledTooltip": "Editor 権限が必要です"
+    "disabledTooltip": "Editor 権限が必要です",
+    "commentDisabledTooltip": "Commenter 権限が必要です"
   },
   "viewportToolbar": {
     "aria": "ビューポートツール",
