@@ -11,13 +11,13 @@
  * - `grid` is `{ fps, frameCount, realFrameCount }`; `dialogues` are execution dialogue rows with durations; `anchor` is
  *   `{ frameIndex }`; `generator` and `tracker` are `{ minSeconds, maxSeconds: number | null }` as `modelSecondsRange` and
  *   the panel's model list give them.
- * - It returns `{ timeline, usedRange, refusal }`: `timeline` is `lipsyncTimeline({ grid, dialogues, syncMode })` and
- *   `usedRange` is `lipsyncUsedSourceRange(timeline, grid, [anchor.frameIndex])`.
+ * - It returns `{ timeline, usedRange, usedSeconds, refusal }`: `timeline` is `lipsyncTimeline({ grid, dialogues, syncMode })`,
+ *   `usedRange` is `lipsyncUsedSourceRange(timeline, grid, [anchor.frameIndex])` and `usedSeconds` is the used range's
+ *   seconds the tracking refusal is judged on, so the panel names the same length it refused.
  * - `refusal` is `"duration"` when the timeline's duration lies outside the generator's seconds, else `"tracking"` when
  *   the used range's seconds (`usedRange.end · fps.denominator / fps.numerator`) lie outside the tracker's, else `null`.
- *   Both ends are inclusive. A `maxSeconds` of `null` bounds that range only from below (restore DD lipSyncRangeBlock
- *   row: with no maximum only the minimum is judged); admission answers a missing longest length 503 itself before calling the check (restore
- *   DD lipSyncTimeline row).
+ *   Both ends are inclusive. A `maxSeconds` of `null` bounds that range only from below: a model whose vendor states no
+ *   longest length is not limited from above, and the vendor's own error reaches the user.
  * - It throws `RangeError` when the anchor lies outside the grid, and whatever `lipsyncTimeline` throws for rows that do
  *   not fit; both callers already treat those as an unmeasurable or foreign draft.
  *
@@ -33,7 +33,7 @@ type PlanGrid = { fps: Fps; frameCount: number; realFrameCount: number };
 type Dialogue = { dialogueId: string; personId: string; audioInputId: string; startTime: number; duration: number };
 type Timeline = { duration: number; videoDuration: number; syncMode: Mode };
 type Range = { minSeconds: number; maxSeconds: number | null };
-type Check = { timeline: Timeline; usedRange: { start: 0; end: number }; refusal: "duration" | "tracking" | null };
+type Check = { timeline: Timeline; usedRange: { start: 0; end: number }; usedSeconds: number; refusal: "duration" | "tracking" | null };
 const lip = miniTools as unknown as {
   lipsyncTimeline: (input: { grid: PlanGrid; dialogues: readonly Dialogue[]; syncMode: Mode }) => Timeline;
   lipsyncUsedSourceRange: (timeline: Timeline, grid: PlanGrid, anchorFrames: readonly number[]) => { start: 0; end: number };
@@ -65,7 +65,7 @@ describe("lipsyncRangeCheck: the one lip-sync range check of the panel and admis
     const rows = [spoken(4)];
     const result = check()(GRID, rows, "silence", ORIGIN, { minSeconds: 1, maxSeconds: 5 }, WIDE);
     const timeline = lip.lipsyncTimeline({ grid: GRID, dialogues: rows, syncMode: "silence" });
-    expect(result).toEqual({ timeline, usedRange: lip.lipsyncUsedSourceRange(timeline, GRID, [0]), refusal: null });
+    expect(result).toEqual({ timeline, usedRange: lip.lipsyncUsedSourceRange(timeline, GRID, [0]), usedSeconds: 2, refusal: null });
   });
 
   it.each([
@@ -84,9 +84,9 @@ describe("lipsyncRangeCheck: the one lip-sync range check of the panel and admis
     // silence uses all of V (2 s): over 1.5 s.
     expect(check()(GRID, [spoken(4)], "silence", ORIGIN, generator, tracker).refusal).toBe("tracking");
     // cut_off with 1 s of dialogue uses 25 frames (1 s).
-    expect(check()(GRID, [spoken(1)], "cut_off", ORIGIN, generator, tracker)).toMatchObject({ usedRange: { start: 0, end: 25 }, refusal: null });
+    expect(check()(GRID, [spoken(1)], "cut_off", ORIGIN, generator, tracker)).toMatchObject({ usedRange: { start: 0, end: 25 }, usedSeconds: 1, refusal: null });
     // An anchor on frame 45 stretches the used range to 46 frames (1.84 s).
-    expect(check()(GRID, [spoken(1)], "cut_off", { frameIndex: 45 }, generator, tracker)).toMatchObject({ usedRange: { start: 0, end: 46 }, refusal: "tracking" });
+    expect(check()(GRID, [spoken(1)], "cut_off", { frameIndex: 45 }, generator, tracker)).toMatchObject({ usedRange: { start: 0, end: 46 }, usedSeconds: 1.84, refusal: "tracking" });
     // Below the tracker's shortest.
     expect(check()(GRID, [spoken(1)], "cut_off", ORIGIN, generator, { minSeconds: 3, maxSeconds: 600 }).refusal).toBe("tracking");
   });

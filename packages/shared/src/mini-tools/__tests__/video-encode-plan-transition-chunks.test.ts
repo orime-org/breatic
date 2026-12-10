@@ -137,6 +137,12 @@ describe("window chunks fit the GL container's disk (§13.8; frames-split §5.4 
       }), { seed: 204707, numRuns: 200 });
   });
 
+  it("TC08 a window whose frames cost unevenly still holds at most maxWindowFrames frames per chunk", () => {
+    // Window [96, 100): frame 96 costs far more than the share, so the even cost split leaves the other three frames together.
+    const plan = api.planTransitionChunks(timeline(100, 50, 4), { targetSeconds: 1000, frameSeconds: (frame) => (frame === 96 ? 100 : 1), maxWindowFrames: 1 });
+    expect(plan.window).toEqual([w(96, 97), w(97, 98), w(98, 99), w(99, 100)]);
+  });
+
   it("TC07 refuses a maxWindowFrames that is not a positive integer", () => {
     for (const maxWindowFrames of [0, -1, 1.5, Number.NaN]) {
       expect(() => api.planTransitionChunks(timeline(90, 120, 40), { ...frames(50), maxWindowFrames })).toThrow(RangeError);

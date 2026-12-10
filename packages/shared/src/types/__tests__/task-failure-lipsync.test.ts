@@ -56,3 +56,33 @@ describe("the lip-sync failure causes (§13.6)", () => {
     expect(readTaskFailure("tool_failed")).toEqual({ reason: "tool_failed" });
   });
 });
+
+/**
+ * inner#2047 implementation review round 2: the lip-sync model's own failures carry its words to the user. A person's
+ * model task that the vendor accepted and then failed is `lipsync_model_failed`; `TaskFailureDetail.said` holds the
+ * vendor's own words for it and for `lipsync_rejected`, written by `encodeTaskFailure` and read back by `readTaskFailure`.
+ */
+describe("the lip-sync model's own words (§13.6, review round 2)", () => {
+  const withSaid = (said: unknown, person = 2): TaskFailureDetail => ({ person, said } as unknown as TaskFailureDetail);
+
+  it("LF09 the vocabulary holds lipsync_model_failed, and a row holding it reads back as that cause", () => {
+    expect((TASK_FAILURE_REASONS as readonly string[]).includes("lipsync_model_failed")).toBe(true);
+    expect(readTaskFailure("lipsync_model_failed")).toEqual({ reason: "lipsync_model_failed" });
+  });
+
+  it.each(["lipsync_model_failed", "lipsync_rejected"])("LF10 %s keeps the person and the vendor's words through encoding", (value) => {
+    const said = "The job failed unexpectedly. Please try again.";
+    expect(readTaskFailure(encodeTaskFailure(value as TaskFailureReason, withSaid(said)))).toEqual({ reason: value, person: 2, said });
+  });
+
+  it("LF11 empty words are not stored, and stored words that are not text are not read back", () => {
+    expect(readTaskFailure(encodeTaskFailure("lipsync_model_failed" as TaskFailureReason, withSaid("")))).toEqual({ reason: "lipsync_model_failed", person: 2 });
+    expect(readTaskFailure(JSON.stringify({ reason: "lipsync_model_failed", person: 2, said: 7 }))).toEqual({ reason: "lipsync_model_failed", person: 2 });
+  });
+
+  it("LF12 any words round-trip (property)", () => {
+    fc.assert(fc.property(fc.string({ minLength: 1 }), (said) => {
+      expect(readTaskFailure(encodeTaskFailure("lipsync_model_failed" as TaskFailureReason, withSaid(said))).said).toBe(said);
+    }));
+  });
+});

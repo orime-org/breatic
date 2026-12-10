@@ -235,6 +235,24 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
     expect(videoToolFailure("video.lip-sync", "composite", { reason: "expired" })).toEqual({ code: "expired", message: "expired", step: "expired" });
   });
 
+  // Review round 2: the vendor's own failure reaches the user with the person and the vendor's words (user decision: a
+  // limit the vendor states nowhere is not ours to enforce, and the vendor's error goes back to the user).
+  it("RF26 the lip-sync model failing a person's task after accepting it stores lipsync_model_failed with its words", () => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", "The job failed unexpectedly.")) }, undefined, 2);
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_model_failed", person: 2, said: "The job failed unexpectedly." });
+  });
+
+  it("RF27 the lip-sync model refusing a person's input stores lipsync_rejected with the refusal's words", () => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamRequestRejected("m", "wavespeed", "HTTP 400: audio too long", [], { status: 400 })) }, undefined, 1);
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_rejected", person: 1, said: "HTTP 400: audio too long" });
+  });
+
+  it("RF28 the tracker failing a person's clip after accepting it is still tool_failed", () => {
+    expect(videoToolFailure("video.lip-sync", "track", { thrown: asyncFailure({ code: 1 }) }, undefined, 1))
+      .toEqual({ code: "mini_tool_failed", message: "tool_failed", step: "track" });
+  });
+
   it("RF25 both new codes are task failure reasons readTaskFailure reads back", () => {
     for (const code of ["lipsync_no_face", "lipsync_rejected"]) {
       expect((TASK_FAILURE_REASONS as readonly string[]).includes(code), code).toBe(true);

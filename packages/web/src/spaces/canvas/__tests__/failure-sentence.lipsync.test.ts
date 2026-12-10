@@ -89,3 +89,34 @@ describe('a lip-sync failure names the person (§13.6)', () => {
     }));
   });
 });
+
+// Review round 2: the lip-sync model's own failure names the person, says the vendor's words and the next step;
+// a refusal that carried the vendor's words says them too.
+describe('a lip-sync model\'s own failure says the vendor\'s words', () => {
+  const SAID = 'The job failed unexpectedly. Please try again.';
+  const withSaid = (code: string, person?: number, said?: string): string =>
+    encodeTaskFailure(code as TaskFailureReason, { ...(person === undefined ? {} : { person }), ...(said === undefined ? {} : { said }) } as unknown as TaskFailureDetail);
+
+  it.each(['lipsync_model_failed', 'lipsync_rejected'])('%s names the person and quotes the vendor in each language', (code) => {
+    for (const locale of LOCALES) {
+      const sentence = failureSentence(withSaid(code, 2, SAID), translator(locale), 'video');
+      expect(sentence, locale).toContain('2');
+      expect(sentence, locale).toContain(SAID);
+      expect(sentence, locale).not.toMatch(/lipsync_|\{|\}/);
+    }
+  });
+
+  it('lipsync_model_failed without words or a person still says the cause and leaves no placeholder', () => {
+    for (const locale of LOCALES) {
+      const sentence = failureSentence(withSaid('lipsync_model_failed'), translator(locale), 'video');
+      expect(sentence, locale).not.toBe('');
+      expect(sentence, locale).not.toMatch(/lipsync_|\{|\}|none/);
+    }
+  });
+
+  it('a refusal without words reads as it did before', () => {
+    const t = translator('en');
+    expect(failureSentence(withSaid('lipsync_rejected', 1), t, 'video')).toBe(failureSentence(stored('lipsync_rejected', 1), t, 'video'));
+    expect(failureSentence(withSaid('lipsync_rejected', 1), t, 'video')).not.toContain('said');
+  });
+});
