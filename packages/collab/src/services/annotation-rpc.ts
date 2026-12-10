@@ -130,6 +130,28 @@ export async function handleAnnotationRpc(
   docName: string,
   request: AnnotationRpcRequest,
 ): Promise<AnnotationRpcResponse> {
+  const answer = await runOnce(ctx, caller, docName, request);
+  // Auth failures and rate-limit hits are what on-call needs to trace a refused caller (AGENTS.md#health-checks).
+  if (!answer.ok && (answer.error.code === "FORBIDDEN" || answer.error.code === "BUSY")) {
+    logger.warn({ ctx: { docName, type: request.type, userId: caller.userId }, code: answer.error.code }, "annotation_request_refused");
+  }
+  return answer;
+}
+
+/**
+ * Refuse what the request alone refuses, count it, and run its id once.
+ * @param ctx - The running server, the run-once records and the limit.
+ * @param caller - Who sent it.
+ * @param docName - The document it arrived on.
+ * @param request - The parsed request.
+ * @returns The answer.
+ */
+async function runOnce(
+  ctx: AnnotationRpcContext,
+  caller: AnnotationRpcCaller,
+  docName: string,
+  request: AnnotationRpcRequest,
+): Promise<AnnotationRpcResponse> {
   try {
     // What can be refused from the request alone is refused before anything is counted or kept.
     const refusal = refusalOf(caller, docName, request);
