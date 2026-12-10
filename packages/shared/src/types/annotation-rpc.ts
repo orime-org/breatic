@@ -170,6 +170,13 @@ export type AnnotationRpcRequest = z.infer<typeof AnnotationRpcRequestSchema>;
 /** Every request type, for routing stateless messages by their `type` prefix. */
 export const ANNOTATION_RPC_PREFIX = "annotation:";
 
+/**
+ * Why collab did not write: a refusal (the Space RPC codes), or `IN_PROGRESS` for a repeat of a request id it is
+ * still running (inner#2291 design 4.7), which is no answer yet, as the server's run-once marks its 409.
+ */
+export const AnnotationRpcErrorCodeSchema = z.enum([...SpaceRpcErrorCodeSchema.options, "IN_PROGRESS"]);
+export type AnnotationRpcErrorCode = z.infer<typeof AnnotationRpcErrorCodeSchema>;
+
 export const AnnotationRpcResponseSchema = z.discriminatedUnion("ok", [
   z.object({
     id: z.string().min(1).max(64),
@@ -180,7 +187,7 @@ export const AnnotationRpcResponseSchema = z.discriminatedUnion("ok", [
   z.object({
     id: z.string().min(1).max(64),
     ok: z.literal(false),
-    error: z.object({ code: SpaceRpcErrorCodeSchema, message: z.string() }),
+    error: z.object({ code: AnnotationRpcErrorCodeSchema, message: z.string() }),
   }),
 ]);
 export type AnnotationRpcResponse = z.infer<typeof AnnotationRpcResponseSchema>;

@@ -307,6 +307,7 @@ export type {
 } from "@shared/types/space-rpc.js";
 export {
   AnnotationRpcRequestSchema,
+  AnnotationRpcErrorCodeSchema,
   AnnotationRpcResponseSchema,
   AnnotationThreadTargetSchema,
   AnnotationThreadCreatePayloadSchema,
@@ -316,6 +317,7 @@ export {
 } from "@shared/types/annotation-rpc.js";
 export type {
   AnnotationRpcRequest,
+  AnnotationRpcErrorCode,
   AnnotationRpcResponse,
   AnnotationThreadTarget,
   AnnotationThreadCreatePayload,
