@@ -64,6 +64,8 @@ import {
   useCanvasSessionStore,
 } from '@web/spaces/canvas/canvas-context';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
+import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 
 /**
  * Whether an entry is the one the open box belongs to.
@@ -101,6 +103,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   const t = useTranslation();
   const { projectId, spaceId, myRole } = useCanvasContext();
   const viewerId = useCurrentUserStore((s) => s.user?.id);
+  const myName = useCurrentUserStore((s) => s.user?.name ?? '');
 
   // Names come from the board, which asks for everybody on it in one request
   // rather than one per sticky. Resolved from their accounts and not from the
@@ -154,8 +157,8 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   );
 
   // Collab writes a note's words on the writer's behalf (inner#2291): a
-  // reply and a rewrite go as requests, and the box stays open, words and all,
-  // until collab has written them. A full Space says so before anything goes.
+  // rewrite goes as a request, and its box stays open, words and all, until
+  // collab has written them. A full Space says so before anything goes.
   const notify = useAnnotationNotices();
   const dataRef = React.useRef(data);
   dataRef.current = data;
@@ -164,25 +167,40 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
       const note = dataRef.current;
       const name = docName.canvasSpace(projectId, spaceId);
       if (!checkAdd(name).ok) return false;
-      const sent = await trySendAnnotationWrite(
-        name,
-        use === 'reply'
-          ? { type: 'annotation:sticky:reply', payload: { nodeId, body: text } }
-          : { type: 'annotation:sticky:edit', payload: { nodeId, ...(at?.kind === 'reply' ? { replyId: at.id } : {}), body: text } },
-      );
+      const sent = await trySendAnnotationWrite(name, {
+        type: 'annotation:sticky:edit',
+        payload: { nodeId, ...(at?.kind === 'reply' ? { replyId: at.id } : {}), body: text },
+      });
       if (sent === null) return false;
-      // Its notices (inner#2342): a reply tells everyone in the thread, a rewrite whoever it newly mentions.
-      const target = { surface: 'canvas-sticky', nodeId } as const;
-      if (use === 'reply') {
-        const thread = [{ authorId: note.createdBy, body: note.content }, ...note.replies.map((reply) => ({ authorId: reply.createdBy, body: reply.content }))];
-        notify({ action: 'reply', body: text, thread }, target, text);
-      } else {
-        const before = at?.kind === 'reply' ? note.replies.find((reply) => reply.id === at.id)?.content : note.content;
-        notify({ action: 'edit', before, body: text }, target, text);
-      }
+      // Its notices (inner#2342): a rewrite tells whoever it newly mentions.
+      const before = at?.kind === 'reply' ? note.replies.find((reply) => reply.id === at.id)?.content : note.content;
+      notify({ action: 'edit', before, body: text }, { surface: 'canvas-sticky', nodeId }, text);
       return true;
     },
     [nodeId, projectId, spaceId, notify],
+  );
+
+  // A reply goes to the send queue (inner#2291 design 7.1): shown at the end of
+  // the thread as sending, its notices sent once collab has written it.
+  const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), `sticky:${nodeId}`);
+  const post = React.useCallback(
+    (text: string): boolean => {
+      const name = docName.canvasSpace(projectId, spaceId);
+      if (!checkAdd(name).ok) return false;
+      const note = dataRef.current;
+      const thread = [{ authorId: note.createdBy, body: note.content }, ...note.replies.map((reply) => ({ authorId: reply.createdBy, body: reply.content }))];
+      postAnnotation({
+        docName: name,
+        group: annotationSendGroup(name, `sticky:${nodeId}`),
+        write: { type: 'annotation:sticky:reply', payload: { nodeId, body: text } },
+        text,
+        failedMessage: t('spaces.document.comment.writeFailed'),
+        // Its notices (inner#2342): a reply tells everyone in the thread.
+        onLanded: () => notify({ action: 'reply', body: text, thread }, { surface: 'canvas-sticky', nodeId }, text),
+      });
+      return true;
+    },
+    [nodeId, projectId, spaceId, notify, t],
   );
 
   /**
@@ -233,18 +251,21 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         settle();
         return;
       }
-      // The write goes first, because whether it landed decides what the store
+      // A reply leaves the box at once for the send queue, so the next one can
+      // be written while collab answers (inner#2291 design 7.1).
+      if (next.use === 'reply') {
+        if (!post(next.commit)) return;
+        followTheThread.current = true;
+        settle();
+        return;
+      }
+      // A rewrite goes first, because whether it landed decides what the store
       // is told: refused, or never answered, the box stays as it was.
       void write(held.target, next.use, next.commit).then((wrote) => {
-        if (!wrote) return;
-        // A reply goes on the end of a thread that is capped at 180px, so past
-        // the fourth one the author posts into a part of the sticky they cannot
-        // see. Their own reply is the one thing they are certainly looking for.
-        if (next.use === 'reply') followTheThread.current = true;
-        settle();
+        if (wrote) settle();
       });
     },
-    [nodeId, readDraft, setAnnotationDraft, write],
+    [nodeId, readDraft, setAnnotationDraft, write, post],
   );
 
   // §6.2's one criterion for the IME, asked by every way out of the reply box.
@@ -403,6 +424,13 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
           })}
         </NoteScroller>
       )}
+
+      <AnnotationSendEntries
+        group={sendGroup}
+        lead={() => <span className='font-medium'>{myName}</span>}
+        className='nodrag border-t border-note-border px-2 py-1.5'
+        textClassName='text-xs'
+      />
 
       {draft.dropped === undefined ? null : (
         // Where the words went, when it was not this person's doing. It needs

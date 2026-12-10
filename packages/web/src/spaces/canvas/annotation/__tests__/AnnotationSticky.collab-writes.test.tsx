@@ -28,6 +28,7 @@ import { useCanvasStore } from '@web/stores/canvas';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 
 const local = vi.hoisted(() => ({
   addReply: vi.fn(() => true),
@@ -171,6 +172,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetAnnotationSendQueueForTests();
   vi.useRealTimers();
   vi.clearAllMocks();
   useCurrentUserStore.setState({ user: null });

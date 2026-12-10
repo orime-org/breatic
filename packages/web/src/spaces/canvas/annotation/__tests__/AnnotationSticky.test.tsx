@@ -30,7 +30,12 @@ const deleteNode = vi.fn();
 // reply, rewrite and delete is a request; `AnnotationSticky.collab-writes`
 // pins the wire, and these cases read the requests the sticky sent.
 const { send, checkAdd } = vi.hoisted(() => ({ send: vi.fn(), checkAdd: vi.fn() }));
-vi.mock('@web/data/yjs/annotation-rpc-client', () => ({ trySendAnnotationWrite: send }));
+// A reply goes through the send queue, which sends with `sendAnnotationWrite` (inner#2291 design 7.1).
+vi.mock('@web/data/yjs/annotation-rpc-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/data/yjs/annotation-rpc-client')>()),
+  trySendAnnotationWrite: send,
+  sendAnnotationWrite: send,
+}));
 // A note's words are text the user writes, so every write is judged an add
 // for the size cap (inner#1790 v2 spec E-08) before it is sent.
 vi.mock('@web/data/yjs/space-write', async (importOriginal) => {
