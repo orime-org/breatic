@@ -9,6 +9,7 @@
  * final was heard, so collab runs it once, and under a new id after a refusal or once collab would have forgotten it.
  */
 
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.hoisted(() => ({ send: vi.fn() }));
@@ -29,9 +30,9 @@ import {
   annotationSendGroup,
   discardAnnotation,
   postAnnotation,
-  queuedAnnotations,
   resetAnnotationSendQueueForTests,
   retryAnnotation,
+  useQueuedAnnotations,
 } from '@web/stores/annotation-send-queue';
 
 const DOC = canvasSpaceDocName('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222');
@@ -99,7 +100,7 @@ async function settle(): Promise<void> {
  * @returns What it shows.
  */
 function shown(group: string = STICKY): Array<{ text: string; status: string }> {
-  return queuedAnnotations(group).map((entry) => ({ text: entry.text, status: entry.status }));
+  return renderHook(() => useQueuedAnnotations(group)).result.current.map((entry) => ({ text: entry.text, status: entry.status }));
 }
 
 describe('posting a note', () => {

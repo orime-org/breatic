@@ -171,16 +171,6 @@ function inGroup(group: string, held: readonly Held[]): QueuedAnnotation[] {
 }
 
 /**
- * The notes of one group now.
- * @param group - The group.
- * @returns Its notes, in send order.
- * @throws {never} Never.
- */
-export function queuedAnnotations(group: string): QueuedAnnotation[] {
-  return inGroup(group, useQueue.getState().held);
-}
-
-/**
  * The notes of one group, kept current.
  * @param group - The group.
  * @returns Its notes, in send order.
