@@ -41,7 +41,8 @@ export function lipsyncSourceTickAt(timeline: LipsyncTimeline, timescale: number
 
 /**
  * The grid frame result frame k shows: the source grid frame covering the source tick of k · step on the grid's clock
- * (fps.numerator ticks a second, fps.denominator ticks a frame), s = V giving the last frame.
+ * (fps.numerator ticks a second, fps.denominator ticks a frame). s = V gives the last real picture: the frame before any
+ * held tail, since V's tick starts the first held frame when the grid has one.
  * @param timeline - The frozen timeline.
  * @param grid - The source's frame grid.
  * @param k - The result frame.
@@ -53,7 +54,6 @@ export function lipsyncSourceFrameAt(timeline: LipsyncTimeline, grid: LipsyncGri
   const step = grid.fps.denominator;
   // Whole ticks over one clock divide exactly, so the covering frame is their quotient.
   const tick = lipsyncSourceTickAt(timeline, grid.fps.numerator, k * step).tick;
-  // s = V is the last real picture: V's tick is the start of the first held frame when the grid has a held tail.
   const lastTick = Math.round(timeline.videoDuration * grid.fps.numerator) - 1;
   return Math.min(grid.frameCount - 1, Math.max(0, Math.floor(Math.min(tick, lastTick) / step)));
 }

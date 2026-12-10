@@ -70,8 +70,6 @@ export async function runMiniToolTransitions(execution: Transitions, userId: str
    * @throws {never} Never.
    */
   const both = <T>(make: (clip: Clip, at: number) => T): [T, T] => [make(clips[0]!, 0), make(clips[1]!, 1)];
-  // Where each clip sits on the output frame, the one rectangle its window chunks use (§7.17).
-  const fits = clips.map((clip) => transitionFitRect(clip.version.display, profile));
   const run: ContainerRun = { taskId, projectId: execution.projectId, sourceKey: execution.sourceKey, container: execution.container, log: "transitions" };
   const contentType = profile.alpha ? "video/webm" : "video/mp4";
   /**
@@ -99,10 +97,12 @@ export async function runMiniToolTransitions(execution: Transitions, userId: str
     planned.push({ window: frames, step: work((attempt) => ({ kind: "run-window", taskId, output: 0, chunk: k, attempt }), () => ({
       recipe: { kind: "transition_window", frames: { start: frames.start, end: frames.end }, window: { startFrame: window.startFrame, frameCount: window.frameCount },
         transition: window.kind, profile,
-        // Each clip converts by its own plan's matrix and tone mapping before the blend.
-        clips: both((clip, at) => {
+        // Each clip converts by its own plan's matrix and tone mapping before the blend, and sits on the output frame in the
+        // one rectangle its window chunks use (§7.17).
+        clips: both((clip) => {
           const { colorMatrix, toneMap } = planColorOf(clip.version);
-          return { inputId: clip.input.inputId, grid: clip.input.grid, source: clip.input.source, placement: clip.placement, colorMatrix, toneMap, fit: fits[at]! };
+          return { inputId: clip.input.inputId, grid: clip.input.grid, source: clip.input.source, placement: clip.placement, colorMatrix, toneMap,
+            fit: transitionFitRect(clip.version.display, profile) };
         }) },
       inputs: clips.map((clip) => clip.input.inputs[0]!) }), true) });
   }

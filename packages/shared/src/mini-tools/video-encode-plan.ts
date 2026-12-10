@@ -654,8 +654,10 @@ export function planTransitionChunks(timeline: TransitionChunkTimeline, budget: 
         while (end < costs.length && before[end + 1]! <= part + 1e-9) end += 1;
         return end;
       });
+      // As many chunks as frames is one chunk per frame, which every bound holds.
+      if (count >= costs.length) return costs.map((_, at) => ({ start: from + at, end: from + at + 1 }));
       const chunks = ends.map((end, at) => ({ start: from + (at === 0 ? 0 : ends[at - 1]!), end: from + end })).filter((part) => part.end > part.start);
-      if (count >= costs.length || chunks.every((part) => part.end - part.start <= maxFrames && (before[part.end - from]! - before[part.start - from]! <= budget.targetSeconds + 1e-9 || part.end - part.start === 1))) return chunks;
+      if (chunks.every((part) => part.end - part.start <= maxFrames && (before[part.end - from]! - before[part.start - from]! <= budget.targetSeconds + 1e-9 || part.end - part.start === 1))) return chunks;
     }
   };
   const window = timeline.window;

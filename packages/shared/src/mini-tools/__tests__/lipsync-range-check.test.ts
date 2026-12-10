@@ -123,7 +123,7 @@ describe("lipsyncRangeCheck: the one lip-sync range check of the panel and admis
         const used = (usedRange.end * fps.denominator) / fps.numerator;
         const inside = (value: number, range: { minSeconds: number; maxSeconds: number }): boolean => value >= range.minSeconds && value <= range.maxSeconds;
         const refusal = !inside(timeline.duration, generator) ? "duration" : !inside(used, tracker) ? "tracking" : null;
-        expect(rangeCheck(grid, rows, syncMode, anchor, generator, tracker)).toEqual({ timeline, usedRange, refusal });
+        expect(rangeCheck(grid, rows, syncMode, anchor, generator, tracker)).toEqual({ timeline, usedRange, usedSeconds: used, refusal });
       },
     ), { seed: 204717, numRuns: 300 });
   });

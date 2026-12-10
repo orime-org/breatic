@@ -38,7 +38,7 @@ import { cutsOutsideGrid, splitCuts, VideoToolControls, type LipSyncChoices } fr
 import { useVideoToolModels } from '@web/spaces/canvas/mini-tool/video/use-video-tool-models';
 import { usePlannedVideoQuote } from '@web/spaces/canvas/mini-tool/video/use-planned-video-quote';
 import type { PlannedVideoFacts, PlannedVideoPress } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
-import { frameIndexOfMediaTime, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
+import { frameIndexOfMediaTime } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import type { SourceRangePlayback } from '@web/spaces/canvas/video-presentation/play-source-range';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useConnectionLost } from '@web/data/yjs/space-connection';
@@ -223,7 +223,7 @@ function lipSyncRangeBlock(draft: VideoToolDraftById['video.lip-sync'], grid: Vi
   }
   switch (checked.refusal) {
     case 'duration': return t('canvas.miniTool.videoUI.lipSyncDurationRange', { min: model.minSeconds, max: model.maxSeconds ?? 'none', duration: checked.timeline.duration });
-    case 'tracking': return t('canvas.miniTool.videoUI.lipSyncTrackingRange', { min: lipSync.tracking.minSeconds, max: lipSync.tracking.maxSeconds ?? 'none', length: gridSeconds(grid, checked.usedRange.end) });
+    case 'tracking': return t('canvas.miniTool.videoUI.lipSyncTrackingRange', { min: lipSync.tracking.minSeconds, max: lipSync.tracking.maxSeconds ?? 'none', length: checked.usedSeconds });
     case null: return undefined;
   }
 }

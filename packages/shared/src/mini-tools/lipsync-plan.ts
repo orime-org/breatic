@@ -65,18 +65,19 @@ export type LipsyncRangeRefusal = "duration" | "tracking";
  * @param anchor.frameIndex - Its grid frame.
  * @param generator - The lip-sync model's seconds.
  * @param tracker - The tracking model's seconds.
- * @returns The timeline, the used range and the refusal, null when both fit.
+ * @returns The timeline, the used range, the used range's seconds the tracker's range is judged on, and the refusal, null
+ * when both fit.
  * @throws {RangeError} When the anchor lies outside the grid, or what `lipsyncTimeline` throws for rows that do not fit.
  * @throws {z.ZodError} When a row or timing value is invalid.
  */
 export function lipsyncRangeCheck(grid: LipsyncPlanGrid, dialogues: readonly VideoExecutionDialogue[], syncMode: VideoToolSyncMode, anchor: { frameIndex: number },
-  generator: LipsyncSecondsRange, tracker: LipsyncSecondsRange): { timeline: LipsyncTimeline; usedRange: { start: 0; end: number }; refusal: LipsyncRangeRefusal | null } {
+  generator: LipsyncSecondsRange, tracker: LipsyncSecondsRange): { timeline: LipsyncTimeline; usedRange: { start: 0; end: number }; usedSeconds: number; refusal: LipsyncRangeRefusal | null } {
   if (!(anchor.frameIndex >= 0 && anchor.frameIndex < grid.frameCount)) throw new RangeError("The anchor lies outside the grid");
   const timeline = lipsyncTimeline({ grid, dialogues, syncMode });
   const usedRange = lipsyncUsedSourceRange(timeline, grid, [anchor.frameIndex]);
   const usedSeconds = (usedRange.end * grid.fps.denominator) / grid.fps.numerator;
   const refusal = !withinSeconds(timeline.duration, generator) ? "duration" : !withinSeconds(usedSeconds, tracker) ? "tracking" : null;
-  return { timeline, usedRange, refusal };
+  return { timeline, usedRange, usedSeconds, refusal };
 }
 
 /**
