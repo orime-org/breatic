@@ -21,8 +21,9 @@ interface SpaceSizeNoticeProps {
  * line once it is full, and past the hard ceiling the line that only whole
  * nodes or passages can go (marked `data-over-ceiling`). Every Space type
  * says the same. A rebuild after a refused update keeps the line of the
- * phase in effect before it, until the new connection has synced. Viewers and commenters
- * never see it; `SpaceOutlet` does not render it for them.
+ * phase in effect before it, until the new connection has synced. `SpaceOutlet`
+ * renders it only for someone who can add to the Space: an editor, or a
+ * commenter where notes go; never for a viewer.
  * @param root0 - Props.
  * @param root0.docName - Canonical name of the Space's content document.
  * @returns The notice, or null below the warning phase or while the size is unknown.
