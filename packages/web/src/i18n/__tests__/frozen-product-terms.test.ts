@@ -393,6 +393,20 @@ describe('frozen product terms (#1336)', () => {
   });
 
   /**
+   * The left menu's disabled comment tool names the role a Viewer lacks, Commenter (inner#2291 R4-4). It is the
+   * same sentence as `menu.disabledTooltip` with the role swapped, so Commenter stays English wherever Editor does.
+   */
+  describe('the disabled comment tool tooltip names Commenter as the product noun in every locale', () => {
+    for (const [locale, catalog] of LOCALE_CATALOGS) {
+      it(`${locale}: menu.commentDisabledTooltip is menu.disabledTooltip with Commenter for Editor`, () => {
+        const editorLine = readPath(catalog, 'menu.disabledTooltip') as string;
+        expect(editorLine).toContain('Editor');
+        expect(readPath(catalog, 'menu.commentDisabledTooltip')).toBe(editorLine.replace('Editor', 'Commenter'));
+      });
+    }
+  });
+
+  /**
    * Every English reference to a project role is the frozen product noun, capitalised: Owner, Editor, Commenter,
    * Viewer (inner#2291 R3-3), as `decision.body` ("as an Editor"), `server.mail.role_upgrade.lead` ("become Editor")
    * and the bell's `invitedAs*` subtitles write it. The guard reads only the text a user sees: ICU select and plural

@@ -93,6 +93,21 @@ describe('LeftFloatingMenu', () => {
     expect(screen.queryByTestId('shortcut-row-exitPick')).toBeNull();
   });
 
+  // A Viewer lacks Commenter, not Editor, for the comment tool (inner#2291).
+  it('viewer: the disabled comment tool says it requires Commenter permission', async () => {
+    const user = userEvent.setup();
+    setup(true, undefined, false);
+    await user.hover(screen.getByTestId('tool-comment'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Requires Commenter permission');
+  });
+
+  it('viewer: the other disabled tools still say they require Editor permission', async () => {
+    const user = userEvent.setup();
+    setup(true, undefined, false);
+    await user.hover(screen.getByTestId('tool-upload'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Requires Editor permission');
+  });
+
   it('lights the comment button while the annotation tool is armed', () => {
     // The tool is a mode, not a fire-and-forget action: until the next canvas
     // click lands the note, the button has to say it is the one that is on.
