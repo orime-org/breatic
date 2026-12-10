@@ -430,7 +430,6 @@ function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateP
   );
 }
 
-
 /** The invite labels, in the order the picker lists them: most rights first. */
 const INVITE_ROLE_KEY = { editor: 'share.role.edit', commenter: 'share.role.comment', viewer: 'share.role.view' } as const;
 

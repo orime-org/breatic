@@ -11,10 +11,8 @@
  * mention was written; screens show the member's current name and fall back to it once they have left.
  */
 
-/** Matches a user id: the canonical UUID text form. */
-/** What a mentioned user's id looks like. */
+/** What a mentioned user's id looks like: the canonical UUID text form. */
 export const MENTION_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const USER_ID = MENTION_USER_ID;
 
 /**
  * Whether a value is a user id.
@@ -23,7 +21,7 @@ const USER_ID = MENTION_USER_ID;
  * @throws {never} Never.
  */
 export function isUserId(value: string): boolean {
-  return USER_ID.test(value);
+  return MENTION_USER_ID.test(value);
 }
 
 /**
@@ -73,7 +71,7 @@ export function mentionParts(text: string): Array<string | MentionInline> {
   let last = 0;
   for (const match of text.matchAll(MENTION_LINK)) {
     const [whole, rawName = "", userId = ""] = match;
-    if (!USER_ID.test(userId)) continue;
+    if (!MENTION_USER_ID.test(userId)) continue;
     const at = match.index;
     if (at > last) parts.push(text.slice(last, at));
     parts.push(mentionInline(userId, rawName.replace(/\\(.)/g, "$1")));
@@ -94,7 +92,7 @@ function isMentionInline(run: unknown): run is MentionInline {
   const { type, props } = run as { type?: unknown; props?: unknown };
   if (type !== "mention" || typeof props !== "object" || props === null) return false;
   const { userId, name } = props as { userId?: unknown; name?: unknown };
-  return typeof userId === "string" && USER_ID.test(userId) && typeof name === "string";
+  return typeof userId === "string" && MENTION_USER_ID.test(userId) && typeof name === "string";
 }
 
 /**

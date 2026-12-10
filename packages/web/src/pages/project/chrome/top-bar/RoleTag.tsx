@@ -20,7 +20,6 @@ import { ApiException } from '@web/data/api/types';
 import { useTranslation } from '@web/i18n/use-translation';
 import { canRequestEditorAccess, type ProjectRole } from '@breatic/shared';
 
-
 interface RoleTagProps {
   role: ProjectRole;
   projectId: string;
