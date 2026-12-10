@@ -21,8 +21,8 @@ interface SpaceOutletProps {
    */
   readOnly?: boolean;
   /**
-   * The current user's role on the project. Goes to the body only: the notice
-   * asks whether this person may write at all, which `readOnly` answers.
+   * The current user's role on the project. Goes to the body, and with
+   * `readOnly` and the Space type decides whether the size notice shows (`mayAdd`).
    */
   myRole?: ProjectRole;
 }
@@ -53,7 +53,7 @@ function mayAdd(readOnly: boolean | undefined, role: ProjectRole | undefined, ty
  * @param root0.spaceId - The id of the Space to render.
  * @param root0.type - The Space type used to resolve the body component.
  * @param root0.readOnly - Read-only mode for the current user; goes to the body and the notice.
- * @param root0.myRole - The current user's role on the project; goes to the body.
+ * @param root0.myRole - The current user's role on the project; goes to the body and decides the size notice.
  * @returns The Space body and its notice, or an error message for an unknown type.
  */
 export function SpaceOutlet({
