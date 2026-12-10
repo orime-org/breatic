@@ -281,7 +281,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
           onChange={onToggleMode}
           triggerTestId='generate-video-mode-trigger'
         />
-        <ModelPicker models={models} value={model} params={params} onChange={onSelectModel} />
+        <ModelPicker models={models} value={model} onChange={onSelectModel} />
         {currentModel && (videoParamsPickerHasOptions(currentModel, mode) || shots !== undefined) ? (
           <VideoParamsPicker
             model={currentModel}
