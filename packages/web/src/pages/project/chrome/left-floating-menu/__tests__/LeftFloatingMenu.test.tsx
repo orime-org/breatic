@@ -108,6 +108,39 @@ describe('LeftFloatingMenu', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Requires Editor permission');
   });
 
+  // In an archived Project every editing tool is off for every member, so the disabled tools name the archive rather
+  // than a role the user may already hold (inner#2291). The page then hands a viewer's flags whatever the real role.
+  it.each(['tool-comment', 'tool-upload', 'tool-nodes'])(
+    'archived: the disabled %s says the project is archived',
+    async (testId) => {
+      const user = userEvent.setup();
+      render(
+        <TooltipProvider>
+          <LeftFloatingMenu onPick={vi.fn()} onCreateNode={vi.fn()} disabled commentEnabled={false} archived />
+        </TooltipProvider>,
+      );
+      await user.hover(screen.getByTestId(testId));
+      const tooltip = await screen.findByRole('tooltip');
+      expect(tooltip).toHaveTextContent('This project is archived and can only be viewed');
+      expect(tooltip).not.toHaveTextContent('Requires');
+    },
+  );
+
+  it.each([
+    ['tool-comment', 'Requires Commenter permission'],
+    ['tool-upload', 'Requires Editor permission'],
+    ['tool-nodes', 'Requires Editor permission'],
+  ])('not archived: the disabled %s keeps its permission tooltip', async (testId, text) => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <LeftFloatingMenu onPick={vi.fn()} onCreateNode={vi.fn()} disabled commentEnabled={false} archived={false} />
+      </TooltipProvider>,
+    );
+    await user.hover(screen.getByTestId(testId));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+  });
+
   it('lights the comment button while the annotation tool is armed', () => {
     // The tool is a mode, not a fire-and-forget action: until the next canvas
     // click lands the note, the button has to say it is the one that is on.
