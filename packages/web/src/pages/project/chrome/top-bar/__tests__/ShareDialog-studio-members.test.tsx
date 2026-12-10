@@ -116,6 +116,30 @@ describe('ShareDialog — Studio member list', () => {
     expect(screen.queryByTestId('share-candidate-u-invited')).toBeNull();
   });
 
+  it('lists the people who can be picked above those who cannot', async () => {
+    setup();
+    await waitFor(() => expect(row('u-invited')).toHaveAttribute('data-state', 'invited'));
+    const order = screen.getAllByTestId(/^share-candidate-/).map((el) => el.getAttribute('data-testid'));
+    expect(order).toEqual([
+      'share-candidate-u-zhou',
+      'share-candidate-u-maya',
+      'share-candidate-u-owner',
+      'share-candidate-u-editor',
+      'share-candidate-u-invited',
+    ]);
+  });
+
+  it('starts a row that cannot be picked at its avatar and pushes its state to the row end', async () => {
+    setup();
+    await waitFor(() => expect(row('u-owner')).toHaveAttribute('data-state', 'member'));
+    expect(within(row('u-zhou')).queryByRole('checkbox', { hidden: true })).not.toBeNull();
+    for (const key of ['u-owner', 'u-editor', 'u-invited']) {
+      expect(within(row(key)).queryByRole('checkbox', { hidden: true })).toBeNull();
+      const badge = within(row(key)).getByTestId('share-row-state');
+      expect(badge.className).toContain('ml-auto');
+    }
+  });
+
   it('filters the list by name or address as the Owner types', async () => {
     const user = userEvent.setup();
     setup();
