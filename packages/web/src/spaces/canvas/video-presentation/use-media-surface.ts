@@ -104,8 +104,9 @@ export function useMediaSurface({ host, container, source, active, createRendere
               if (!live || terminal || !Number.isFinite(seconds)) return;
               const mediaEnd = Number.isFinite(element.duration) && element.duration >= 0 ? element.duration : Infinity;
               const target = Math.min(mediaEnd, Math.max(0, seconds));
-              // Chromium presents no new frame for a seek to the current time, so the frame already shown stays current.
-              if (target === element.currentTime && frameClock.getFrame() !== null) return;
+              // Chromium keeps currentTime in whole microseconds, truncating the target, and presents no frame for a seek
+              // whose truncated target is the current time, so the frame already shown stays current.
+              if (Math.trunc(target * 1e6) === Math.round(element.currentTime * 1e6) && frameClock.getFrame() !== null) return;
               frameClock.invalidate();
               element.currentTime = target;
             },
