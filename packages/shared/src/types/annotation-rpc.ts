@@ -16,6 +16,7 @@ import { MENTION_USER_ID, mentionPlainText, mentionTextFromBody } from "@shared/
 import { MediaAnnotationAnchorSchema } from "@shared/canvas/media-annotation.js";
 import { WebAnimationAnchorSchema } from "@shared/timeline/web-animation-anchor.js";
 import { SpaceRpcErrorCodeSchema } from "@shared/types/space-rpc.js";
+import { STUDIO_NAME_MAX_CHARS } from "@shared/schemas/api.js";
 
 /**
  * How much one person may write on one note or comment, in characters, a
@@ -48,19 +49,19 @@ const CommentRunSchema = z.union([
   z.object({ type: z.literal("text"), text: z.string(), styles: z.object({}).strict() }).strict(),
   z.object({
     type: z.literal("mention"),
-    props: z.object({ userId: z.string().regex(MENTION_USER_ID), name: z.string().max(200) }).strict(),
+    props: z.object({ userId: z.string().regex(MENTION_USER_ID), name: z.string().max(STUDIO_NAME_MAX_CHARS) }).strict(),
   }).strict(),
 ]);
 
 /**
- * A thread comment's body: exactly the paragraphs of text and mentions the write box produces
- * (`bodyFromMentionText`), so nothing a note does not show can be stored in it (inner#2291 design 4.3).
+ * A thread comment's body: exactly the paragraphs of text and mentions the write box and an Agent landing produce
+ * (`bodyFromMentionText`), so nothing a note does not show can be stored in it. Its length is bounded by the
+ * write box and, on the server, by the document size gate: an Agent's comment was never held to `NOTE_MAX_CHARS`
+ * (inner#2291 design 4.3).
  */
 const CommentBodySchema = z
   .array(z.object({ type: z.literal("paragraph"), content: z.array(CommentRunSchema) }).strict())
-  .min(1)
-  .max(50)
-  .refine((body) => fitsNote(mentionTextFromBody(body)));
+  .refine((body) => mentionPlainText(mentionTextFromBody(body)).trim().length > 0);
 
 /** One run of words to mark: two `Y.encodeRelativePosition` results, base64. */
 const SegmentSchema = z

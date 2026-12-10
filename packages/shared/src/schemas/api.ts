@@ -193,6 +193,9 @@ export const setupStudioSchema = z.object({
 });
 export type SetupStudioInput = z.infer<typeof setupStudioSchema>;
 
+/** A studio's name, which is also its members' display name (the `studios.name` column). */
+export const STUDIO_NAME_MAX_CHARS = 255;
+
 /**
  * `POST /api/v1/studios` body — create a team studio. The authenticated user
  * picks a display name + a globally-unique slug (handle); the server validates
@@ -200,7 +203,7 @@ export type SetupStudioInput = z.infer<typeof setupStudioSchema>;
  * Name and slug are independent (the user types both — option C).
  */
 export const createTeamStudioSchema = z.object({
-  name: z.string().trim().min(1).max(255),
+  name: z.string().trim().min(1).max(STUDIO_NAME_MAX_CHARS),
   slug: studioSlug,
 });
 export type CreateTeamStudioInput = z.infer<typeof createTeamStudioSchema>;
@@ -217,7 +220,7 @@ export type CreateTeamStudioInput = z.infer<typeof createTeamStudioSchema>;
  */
 export const updateStudioSchema = z
   .object({
-    name: z.string().trim().min(1).max(255).optional(),
+    name: z.string().trim().min(1).max(STUDIO_NAME_MAX_CHARS).optional(),
     slug: studioSlug.optional(),
     bio: z.string().max(500).optional(),
   })
