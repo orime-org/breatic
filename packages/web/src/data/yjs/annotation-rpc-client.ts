@@ -68,17 +68,18 @@ export type AnnotationWriteResult = { nodeId: string } | { threadId: string } | 
  * {@link AnnotationRpcUnanswered} and leaves telling the user to the caller.
  * @param docName - The Space document the write belongs to.
  * @param write - The request's type and payload; `spaceId` is taken from `docName`.
+ * @param requestId - The request id; a resend of a write that got no answer keeps its first one (inner#2291 design 4.7).
  * @returns What collab answered with.
  * @throws {AnnotationWriteRefused} When collab refused it.
  * @throws {AnnotationRpcUnanswered} When there is no connection or no answer.
  */
-export async function sendAnnotationWrite(docName: string, write: AnnotationWrite): Promise<AnnotationWriteResult> {
+export async function sendAnnotationWrite(docName: string, write: AnnotationWrite, requestId: string = newId()): Promise<AnnotationWriteResult> {
   const parsed = parseDocName(docName);
   const provider = readDocProvider(docName) as RpcCapableProvider | null;
   if (parsed === null || parsed.kind === 'meta' || provider === null) {
     throw new AnnotationRpcUnanswered(`No connection for ${docName}`);
   }
-  const id = newId();
+  const id = requestId;
   const answer = await new Promise<unknown>((resolve, reject) => {
     /**
      * Take this request's answer and stop listening.
@@ -112,6 +113,8 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
   if (!response.success) throw new AnnotationRpcUnanswered(`Unreadable answer to ${write.type}`);
   if (response.data.ok) return response.data.result;
   const { code, message } = response.data.error;
+  // Collab still runs this id (inner#2291 design 4.7): no answer yet, and a resend keeps the id.
+  if (code === 'IN_PROGRESS') throw new AnnotationRpcUnanswered(`${write.type} (id=${id}) is still running`);
   toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
   throw new AnnotationWriteRefused(code, message);
 }
