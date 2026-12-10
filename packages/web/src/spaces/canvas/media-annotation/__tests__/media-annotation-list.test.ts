@@ -11,6 +11,7 @@ import { gridFrameCovering } from '@web/spaces/canvas/video-presentation/frame-g
 import {
   formatAnnotationTime,
   listMediaAnnotations,
+  missingThreadNotice,
   openOnly,
   nudgeStep,
   showsOnPicture,
@@ -204,5 +205,23 @@ describe('pictureToolBlockedKey', () => {
     expect(pictureToolBlockedKey({ readFailed: false, surfaceFailed: true, failure: null })).toBe('canvas.miniTool.videoUI.mediaError');
     expect(pictureToolBlockedKey({ readFailed: false, surfaceFailed: false, failure: 'too_long' })).toBe('canvas.miniTool.videoUI.tooLongToPrepare');
     expect(pictureToolBlockedKey({ readFailed: false, surfaceFailed: false, failure: null })).toBe('canvas.miniTool.videoUI.preparingVideo');
+  });
+});
+
+describe('missingThreadNotice (inner#2342)', () => {
+  it('names a thread on media the node no longer shows as on an earlier version, not deleted', () => {
+    const threads = [thread('t1', {}), thread('t2', { media: V2 })];
+    expect(missingThreadNotice(threads, 't2', false)).toBe('annotation.mention.earlierMedia');
+  });
+
+  it('gives someone who cannot restore it the fact without the step they cannot take', () => {
+    const threads = [thread('t1', {}), thread('t2', { media: V2 })];
+    expect(missingThreadNotice(threads, 't2', true)).toBe('annotation.mention.earlierMediaReadOnly');
+  });
+
+  it('names a deleted or unknown thread as deleted', () => {
+    const threads = [thread('t1', {}), thread('t2', { media: V2 }, { deletedAt: new Date(5) })];
+    expect(missingThreadNotice(threads, 't2', false)).toBe('annotation.mention.threadGone');
+    expect(missingThreadNotice(threads, 'nope', true)).toBe('annotation.mention.threadGone');
   });
 });

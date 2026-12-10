@@ -27,6 +27,9 @@ import * as React from 'react';
 import type { ProjectRole } from '@breatic/shared';
 
 import { FilterButton } from '@web/components/FilterButton';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
+import { toast } from '@web/lib/toast';
+import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -99,6 +102,10 @@ interface DocumentCommentRailProps {
   onClose: () => void;
   /** The body's scroller, which the panel shares; null before it mounts. */
   scroller: HTMLElement | null;
+  /** A thread a bell notice asked to open (inner#2342), until the panel has opened it. */
+  noticeThread?: string | null;
+  /** Called once the panel has opened the thread, or said it is gone. */
+  onRevealed?: () => void;
 }
 
 /** Which threads the panel is showing. */
@@ -139,6 +146,8 @@ type CardHandling = Omit<
  * @param root0.myRole - This user's role.
  * @param root0.onClose - Closes the panel.
  * @param root0.scroller - The body's scroller, moved to show a new draft card.
+ * @param root0.noticeThread - A thread a bell notice asked to open.
+ * @param root0.onRevealed - Called once it is opened or said to be gone.
  * @returns The panel.
  */
 export const DocumentCommentRail = React.memo(function DocumentCommentRail({
@@ -147,6 +156,8 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
   myRole,
   onClose,
   scroller,
+  noticeThread = null,
+  onRevealed,
 }: DocumentCommentRailProps): React.JSX.Element {
   const t = useTranslation();
   const cards = useCommentCards(editor, rail);
@@ -208,10 +219,16 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
 
   const said = useCommentWrite();
 
+  const notify = useAnnotationNotices();
   const onReply = React.useCallback(
-    async (threadId: string, body: string) =>
-      (await said(replyToThread(editor, threadId, body))) ?? false,
-    [editor, said],
+    async (threadId: string, body: string) => {
+      const thread = commentsOn(editor)?.threadStore.getThreads().get(threadId);
+      const before = (thread?.comments ?? []).filter((comment) => comment.deletedAt === undefined).map((comment) => ({ authorId: comment.userId, body: comment.body }));
+      const landed = (await said(replyToThread(editor, threadId, body))) ?? false;
+      if (landed) notify({ action: 'reply', body, thread: before }, { surface: 'document', threadId }, body);
+      return landed;
+    },
+    [editor, said, notify],
   );
   const onResolve = React.useCallback(
     (threadId: string) => {
@@ -255,8 +272,9 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
   );
 
   // Unsent words live as long as their card: both groups are asked, since a
-  // settled thread is one filter press away. A thread whose words are gone
-  // has no card (A13), and what was typed in it goes too — it was never sent.
+  // settled thread is one filter press away. A thread whose words or media
+  // block are gone has no card (A13), and what was typed in it goes too — it
+  // was never sent.
   React.useEffect(() => {
     keepRepliesOf(
       editor,
@@ -294,6 +312,22 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
     [cards, filter],
   );
   const ids = React.useMemo(() => shown.map((card) => card.id), [shown]);
+
+  // A thread a bell notice asked for (inner#2342) opens on its card: a settled one shows every thread first, as a
+  // located comment does above. DocumentEditor has already turned away deleted threads, so one with no card here is
+  // live with what it was on gone -- its words or its media block (A13 keeps it, and it comes back with them).
+  // Declared before the effect that lets go of threads the panel does not show, which would otherwise drop it.
+  React.useEffect(() => {
+    if (noticeThread === null) return;
+    const settled = cards.resolved.some((card) => card.id === noticeThread);
+    if (settled && filter !== 'all') {
+      setFilterState((state) => ({ ...state, filter: 'all' }));
+      return;
+    }
+    if (settled || cards.unresolved.some((card) => card.id === noticeThread)) selectThreads(editor, [noticeThread]);
+    else toast.warning(t('annotation.mention.contentGone'));
+    onRevealed?.();
+  }, [noticeThread, cards, filter, editor, onRevealed, t]);
 
   // Where each card's words are, and how far the body has been scrolled. The
   // first changes only when the text does; the second is one number applied

@@ -32,6 +32,7 @@ const SCOPE = { projectId: 'p', spaceId: 's' };
 
 /** Each button top to bottom: its test id, the key of its name, and that name in English. */
 const BUTTONS = [
+  ['doc-rail-open', 'spaces.document.rail.open', 'Open file'],
   ['doc-rail-comments', 'spaces.document.rail.comments', 'Comments'],
   ['doc-rail-snapshots', 'spaces.document.rail.snapshots', 'Snapshots'],
   ['doc-rail-extract-character', 'spaces.document.rail.extract.character', 'Character extraction'],
@@ -46,11 +47,14 @@ const BUTTONS = [
  * @param overrides - Props to change.
  * @returns The doubles behind its entries.
  */
-function showRail(overrides: Partial<ComponentProps<typeof DocumentRail>> = {}): { onOpenComments: ReturnType<typeof vi.fn>; onExtract: ReturnType<typeof vi.fn> } {
+function showRail(overrides: Partial<ComponentProps<typeof DocumentRail>> = {}): { onOpenComments: ReturnType<typeof vi.fn>; onExtract: ReturnType<typeof vi.fn>; onOpenDocument: ReturnType<typeof vi.fn> } {
   const onOpenComments = vi.fn();
   const onExtract = vi.fn();
+  const onOpenDocument = vi.fn();
   render(
     <DocumentRail
+      onOpenDocument={onOpenDocument}
+      openingDocument={false}
       commentsOpen={false}
       onOpenComments={onOpenComments}
       unresolvedComments={0}
@@ -61,11 +65,11 @@ function showRail(overrides: Partial<ComponentProps<typeof DocumentRail>> = {}):
       {...overrides}
     />,
   );
-  return { onOpenComments, onExtract };
+  return { onOpenComments, onExtract, onOpenDocument };
 }
 
 describe('the rail', () => {
-  it('lists comments, snapshots, the four extractions and the style settings, top to bottom', () => {
+  it('lists open document, comments, snapshots, the four extractions and the style settings, top to bottom', () => {
     showRail();
     const ids = within(screen.getByTestId('doc-rail')).getAllByRole('button').map((button) => button.getAttribute('data-testid'));
     expect(ids).toEqual(BUTTONS.map(([id]) => id));
@@ -104,7 +108,7 @@ describe('the rail', () => {
 
   it('marks the comments button with a dot while something is unresolved, and only then', () => {
     const { unmount } = render(
-      <DocumentRail commentsOpen={false} onOpenComments={vi.fn()} unresolvedComments={0} onOpenSnapshots={null} onExtract={null} extracting={null} onOpenStyles={null} />,
+      <DocumentRail onOpenDocument={null} openingDocument={false} commentsOpen={false} onOpenComments={vi.fn()} unresolvedComments={0} onOpenSnapshots={null} onExtract={null} extracting={null} onOpenStyles={null} />,
     );
     expect(screen.queryByTestId('doc-rail-comments-dot')).toBeNull();
     unmount();
@@ -122,13 +126,33 @@ describe('the rail', () => {
     expect(screen.getByTestId('doc-rail-extract-shot')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('opens a document on one press of its button, with a line between it and the comments', async () => {
+    const user = userEvent.setup();
+    const { onOpenDocument } = showRail();
+
+    await user.click(screen.getByTestId('doc-rail-open'));
+
+    expect(onOpenDocument).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('doc-rail-open').nextElementSibling?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows its button busy and takes no second press while a file is being read', async () => {
+    const user = userEvent.setup();
+    const { onOpenDocument } = showRail({ openingDocument: true });
+
+    await user.click(screen.getByTestId('doc-rail-open'));
+
+    expect(screen.getByTestId('doc-rail-open')).toHaveAttribute('aria-busy', 'true');
+    expect(onOpenDocument).not.toHaveBeenCalled();
+  });
+
   it('draws no column at all while the comment panel is open', () => {
     showRail({ commentsOpen: true });
     expect(screen.queryByTestId('doc-rail')).toBeNull();
   });
 
-  it('offers a viewer no extraction, and still the comments button first', () => {
-    showRail({ onExtract: null });
+  it('offers a viewer no opening and no extraction, and still the comments button first', () => {
+    showRail({ onOpenDocument: null, onExtract: null });
     const ids = within(screen.getByTestId('doc-rail')).getAllByRole('button').map((button) => button.getAttribute('data-testid'));
     expect(ids).toEqual(['doc-rail-comments', 'doc-rail-snapshots', 'doc-rail-styles']);
   });

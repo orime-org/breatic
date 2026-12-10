@@ -42,6 +42,7 @@ import { Pencil, X } from 'lucide-react';
 import * as React from 'react';
 
 import type { ProjectRole } from '@breatic/shared';
+import { MentionText } from '@web/features/annotation-mentions/mention-names';
 
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
@@ -178,6 +179,8 @@ interface DocumentCommentCardProps {
   onDeleteReply: (threadId: string, commentId: string) => void;
   /** Rewrites one comment, on cards that offer it to its author. Returns false when it did not land. */
   onEdit?: (threadId: string, commentId: string, body: string) => Promise<boolean>;
+  /** Whether its boxes mention members on @ (inner#2342); off where its annotations send no notices. */
+  allowMentions?: boolean;
 }
 
 /**
@@ -211,6 +214,8 @@ interface EntryProps {
   onDelete: () => void;
   /** Rewrites it; false when it did not land. */
   onEdit: (body: string) => Promise<boolean>;
+  /** Whether its rewrite box mentions members on @. */
+  allowMentions: boolean;
 }
 
 /**
@@ -222,6 +227,7 @@ interface EntryProps {
  * @param root0.shortened - Whether to cut it to three lines.
  * @param root0.onDelete - Withdraws it.
  * @param root0.onEdit - Rewrites it.
+ * @param root0.allowMentions - Whether its rewrite box mentions members on @.
  * @returns The entry.
  */
 function Entry({
@@ -231,6 +237,7 @@ function Entry({
   shortened,
   onDelete,
   onEdit,
+  allowMentions,
 }: EntryProps): React.JSX.Element {
   const t = useTranslation();
   const author = entry.author ?? t('spaces.document.comment.unknownAuthor');
@@ -298,11 +305,12 @@ function Entry({
             shortened ? FOLDED_LINE_CLAMP : ''
           }`}
           >
-            {entry.body}
+            <MentionText text={entry.body} />
           </div>
         ) : (
           <DocumentCommentWriteBox
             name='edit'
+            allowMentions={allowMentions}
             className='mt-1'
             value={editing}
             placeholder={t('spaces.document.comment.placeholder')}
@@ -334,6 +342,7 @@ function Entry({
  * @param root0.onDelete - Withdraws the thread.
  * @param root0.onDeleteReply - Withdraws one reply.
  * @param root0.onEdit - Rewrites one comment, where the card offers it.
+ * @param root0.allowMentions - Whether its boxes mention members on @.
  * @returns The card.
  */
 export const DocumentCommentCard = React.memo(function DocumentCommentCard({
@@ -350,6 +359,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
   onDelete,
   onDeleteReply,
   onEdit,
+  allowMentions = true,
 }: DocumentCommentCardProps): React.JSX.Element {
   const t = useTranslation();
   const reply = draft;
@@ -415,6 +425,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
                 authorId: entry.authorId,
               }).canDelete
             }
+            allowMentions={allowMentions}
             canEdit={reading && onEdit !== undefined && annotationRights({ role: myRole, viewerId, authorId: entry.authorId }).canEdit}
             shortened={shortened}
             onDelete={() => {
@@ -442,6 +453,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
       {mayWrite && reading && !settled && (
         <DocumentCommentWriteBox
           name='reply'
+          allowMentions={allowMentions}
           className='mt-2'
           value={reply}
           placeholder={t('spaces.document.comment.reply')}

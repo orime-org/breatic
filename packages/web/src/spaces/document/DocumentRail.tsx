@@ -3,14 +3,15 @@
 
 /**
  * The column of entries in the body's right-hand gutter (inner#2142 design
- * 8.1, 17.4), sticky at the top: comments, snapshots, the four extractions
- * (characters, scenes, props, shots) and the style settings, in that order
+ * 8.1, 17.4), sticky at the top: opening a document (inner#2351), comments,
+ * snapshots, the four extractions (characters, scenes, props, shots) and the
+ * style settings, in that order
  * with a line between the groups. Hovering a button shows its name and
  * nothing else. The gutter is as wide as one button (`--doc-entry-size`), so
  * the column adds no width.
  */
 
-import { Clapperboard, Film, History, MessageSquare, Package, Palette, UserRound, type LucideIcon } from 'lucide-react';
+import { Clapperboard, Film, FolderOpen, History, MessageSquare, Package, Palette, UserRound, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 import { SETTING_KINDS, type SettingKind } from '@breatic/shared';
 
@@ -23,6 +24,10 @@ import { cn } from '@web/lib/utils';
 const KIND_ICONS: Readonly<Record<SettingKind, LucideIcon>> = { character: UserRound, scene: Clapperboard, prop: Package, shot: Film };
 
 interface DocumentRailProps {
+  /** Opens a file into the body, or null for a viewer. */
+  readonly onOpenDocument: (() => void) | null;
+  /** Whether an opened file is being read. */
+  readonly openingDocument: boolean;
   /** Whether the comment panel is on screen. */
   readonly commentsOpen: boolean;
   /** Opens the comment panel; closing it is the panel's own button. */
@@ -46,11 +51,12 @@ interface DocumentRailProps {
  * @param props.label - Its name, which hovering shows.
  * @param props.pressed - Whether what it opens is on screen.
  * @param props.dot - Whether it carries the unresolved-comments dot.
+ * @param props.loading - Whether what it started is still running; a press then does nothing.
  * @param props.onClick - What a press does.
  * @param props.testId - Its test id.
  * @returns The button.
  */
-function RailButton({ icon: Icon, label, pressed = false, dot = false, onClick, testId }: { icon: LucideIcon; label: string; pressed?: boolean; dot?: boolean; onClick: () => void; testId: string }): React.JSX.Element {
+function RailButton({ icon: Icon, label, pressed = false, dot = false, loading = false, onClick, testId }: { icon: LucideIcon; label: string; pressed?: boolean; dot?: boolean; loading?: boolean; onClick: () => void; testId: string }): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -61,9 +67,10 @@ function RailButton({ icon: Icon, label, pressed = false, dot = false, onClick, 
           aria-pressed={pressed}
           data-testid={testId}
           className={cn('relative size-[var(--doc-entry-size)]', pressed && 'bg-accent-strong')}
+          loading={loading}
+          icon={<Icon className='h-4 w-4' />}
           onClick={onClick}
         >
-          <Icon className='h-4 w-4' />
           {/* Inside the button so it travels with it, and
               `pointer-events-none` so it never takes the press. `status-info`
               rather than the palette blue it aliases: the palette lives in
@@ -95,7 +102,7 @@ function Line(): React.JSX.Element {
  * @returns The column, or nothing while the comment panel is open.
  */
 export function DocumentRail(props: DocumentRailProps): React.JSX.Element | null {
-  const { commentsOpen, onOpenComments, unresolvedComments, onOpenSnapshots, onExtract, extracting, onOpenStyles } = props;
+  const { onOpenDocument, openingDocument, commentsOpen, onOpenComments, unresolvedComments, onOpenSnapshots, onExtract, extracting, onOpenStyles } = props;
   const t = useTranslation();
   if (commentsOpen) return null;
   return (
@@ -105,6 +112,12 @@ export function DocumentRail(props: DocumentRailProps): React.JSX.Element | null
     // zero-height row, it would shrink every button below its size.
     <div className='sticky top-5 z-10 mr-[calc((var(--doc-entry-size)+var(--doc-entry-clearance))*-1)] flex h-0 items-start justify-end'>
       <div className='flex w-[var(--doc-entry-size)] flex-col items-center gap-0.5' data-testid='doc-rail'>
+        {onOpenDocument === null ? null : (
+          <>
+            <RailButton icon={FolderOpen} label={t('spaces.document.rail.open')} loading={openingDocument} onClick={onOpenDocument} testId='doc-rail-open' />
+            <Line />
+          </>
+        )}
         <RailButton icon={MessageSquare} label={t('spaces.document.rail.comments')} dot={unresolvedComments > 0} onClick={onOpenComments} testId='doc-rail-comments' />
         {onOpenSnapshots === null ? null : (
           <RailButton icon={History} label={t('spaces.document.rail.snapshots')} onClick={onOpenSnapshots} testId='doc-rail-snapshots' />

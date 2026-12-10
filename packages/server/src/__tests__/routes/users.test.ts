@@ -51,7 +51,7 @@ describe("GET /api/v1/users", () => {
     // batch-resolved by the studio service (pointer model — #1808). u2 is
     // mid-onboarding (no studio) → absent from the map → name + avatar null.
     mocks.studioService.getPersonalStudioIdentitiesByUserIds.mockResolvedValue(
-      new Map([["u1", { name: "alice", avatarUrl: "https://cdn/a.png" }]]),
+      new Map([["u1", { name: "alice", avatarUrl: "https://cdn/a.png", slug: "alice-handle" }]]),
     );
 
     const app = createApp();
@@ -65,6 +65,7 @@ describe("GET /api/v1/users", () => {
       email: "a@x.com",
       username: "alice",
       avatar_url: "https://cdn/a.png",
+      handle: "alice-handle",
     });
     // u2 has no personal studio yet → username falls back to null.
     expect(body.data[1]).toEqual({
@@ -72,6 +73,7 @@ describe("GET /api/v1/users", () => {
       email: "b@x.com",
       username: null,
       avatar_url: null,
+      handle: null,
     });
     expect(body.data[0]).not.toHaveProperty("credits");
     expect(body.data[0]).not.toHaveProperty("emailVerified");

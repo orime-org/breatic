@@ -19,6 +19,7 @@
 import * as React from 'react';
 
 import type { DraftAction } from '@web/stores/annotation-draft';
+import { textBoxAt, textBoxHasWords } from '@web/lib/is-editable-target';
 
 /** What a note's box needs on its element, plus the IME question its panel asks. */
 export interface NoteBox {
@@ -102,5 +103,6 @@ export function useNoteBox(
  * @throws {never} Never.
  */
 export function leaveWordsToTheBox(event: KeyboardEvent): void {
-  if (event.target instanceof HTMLTextAreaElement && event.target.value !== '') event.preventDefault();
+  const box = textBoxAt(event.target);
+  if (box !== null && textBoxHasWords(box)) event.preventDefault();
 }

@@ -4238,7 +4238,17 @@
         "placeholder": "[{field}待補]",
         "separator": "，"
       },
+      "open": {
+        "chooseTitle": "開啟「{file}」",
+        "replace": "覆蓋目前內容",
+        "insert": "插入到結尾",
+        "replaced": "已用「{file}」覆蓋。按 Cmd/Ctrl+Z 可以復原。",
+        "unsupported": "不支援這種檔案，可以開啟 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」裡沒有讀到文字。",
+        "unreadable": "「{file}」打不開，可能已損壞或設了密碼。"
+      },
       "rail": {
+        "open": "開啟檔案",
         "comments": "批註",
         "snapshots": "快照",
         "extract": {
@@ -4796,7 +4806,10 @@
       "storageQuotaExceeded": "儲存空間已滿",
       "creditRefundCompleted": "{credits} 點的退款已完成",
       "creditRefundRejected": "{credits} 點的退款申請未通過",
-      "creditRefundRestored": "{credits} 點已恢復到你的帳號"
+      "creditRefundRestored": "{credits} 點已恢復到你的帳號",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回覆了「{space}」裡的註解",
+      "annotationReply": "{actor} 回覆了「{space}」裡的註解"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4813,7 +4826,8 @@
       "hours": "{count} 小時後過期",
       "days": "{count} 天後過期"
     },
-    "openDecision": "去答覆"
+    "openDecision": "去答覆",
+    "openAnnotation": "開啟"
   },
   "connection": {
     "banner": {
@@ -5998,5 +6012,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下載 {received}",
     "close": "關閉"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "這則註解所在的內容已被刪除",
+      "earlierMedia": "這則註解在先前的版本上，從歷史記錄恢復後即可看到",
+      "earlierMediaReadOnly": "這則註解在先前的版本上",
+      "empty": "沒有成員",
+      "noticeFailed": "通知沒有送出",
+      "spaceGone": "這個 Space 已刪除",
+      "commentGone": "這則註解已刪除",
+      "threadGone": "這則註解已刪除"
+    }
   }
 }

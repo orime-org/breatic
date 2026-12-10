@@ -189,9 +189,9 @@ describe("getPersonalStudio", () => {
 });
 
 describe("getPersonalStudioIdentitiesByUserIds", () => {
-  it("delegates to the repo's batch identity lookup (name + avatar)", async () => {
+  it("delegates to the repo's batch identity lookup (name, avatar and handle)", async () => {
     const identities = new Map([
-      ["user-1", { name: "alice-handle", avatarUrl: "https://cdn/a.png" }],
+      ["user-1", { name: "Alice", avatarUrl: "https://cdn/a.png", slug: "alice-handle" }],
     ]);
     vi.mocked(studioRepo.getPersonalIdentitiesByCreators).mockResolvedValueOnce(
       identities,

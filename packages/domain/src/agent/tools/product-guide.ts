@@ -50,7 +50,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
   {
     group: "Everywhere in a Project",
     sections: [
-      ["The top bar", "the project name, members, sharing, credits and the account menu"],
+      ["The top bar", "the project name, members, sharing, credits, the bell and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
@@ -61,8 +61,8 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
-      ["Node menus", "a node's right-click menu and toolbar, and the menus for a group or several nodes"],
-      ["Notes", "sticky notes on the canvas"],
+      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
@@ -79,10 +79,11 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Document spaces", "writing, formatting, pasting and media in a document"],
       ["Document formulas", "typing, inserting and editing LaTeX formulas in a document"],
-      ["Document comments", "leaving, answering, resolving and deleting comments in a document"],
+      ["Document comments", "leaving, answering, resolving and deleting comments in a document, and mentioning members in them"],
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
+      ["Document opening files", "opening a PDF, Word, Markdown, TXT or HTML file into a document, at the end or over the whole body"],
       ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at the end of that document or another one, editing them, the Project's style settings and each card's generation prompt"],
     ],
   },
@@ -111,6 +112,24 @@ const inputSchema = z
 export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies readonly NodeType[];
 
 type Creatable = (typeof CREATABLE)[number];
+
+/**
+ * How @ mentions a member and whom an annotation's notices reach (inner#2342), said of one kind of annotation, as
+ * the notice rules in `annotation-notices.service.ts` and web `notice-recipients.ts` decide them.
+ * @param where - The boxes that offer @, as the section names them.
+ * @param thing - What the annotation is called where it is described: a note, a comment.
+ * @param rewritable - Whether its words can be rewritten after posting.
+ * @returns The sentences.
+ * @throws {never} Never.
+ */
+function mentionsReach(where: string, thing: string, rewritable: boolean): string {
+  return `Typing @ in ${where} lists the Project's members, viewers included, and typing on narrows the list by name; ` +
+    `picking one puts @ and their name in the words. Once the ${thing} or reply is posted, each Project member it ` +
+    "mentions gets a notice in their bell, the writer excepted" +
+    (rewritable ? "; rewriting it tells only those newly mentioned. " : ". ") +
+    `Whoever wrote the ${thing}, replied to it or was mentioned in it is told in their bell of every reply someone ` +
+    "else posts later, once each: someone that reply mentions gets only the mention. ";
+}
 
 /**
  * A message as the user's screen shows it, quoted.
@@ -411,10 +430,19 @@ export function renderProductGuide(): string {
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +
-      `goes once it is answered or runs out. Any other item shows ${quoted(t("notifications.markRead"))}, ` +
-      "which takes it off the list. While any such item is there, the header has " +
-      `${quoted(t("notifications.markAllRead"))} beside the count, which takes all of them off at once and leaves ` +
-      "the items someone is waiting on.",
+      `goes once it is answered or runs out. Someone mentioning the user in an annotation, or replying to one ` +
+      `the user wrote, replied to or was mentioned in, shows who and in which Space, the words written, and ` +
+      `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
+      `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))}, ` +
+      `${quoted(t("annotation.mention.threadGone"))} or, for a document comment, ` +
+      `${quoted(t("annotation.mention.commentGone"))} says when it is gone, ` +
+      `${quoted(t("annotation.mention.contentGone"))} when the words or media block a document comment was on were ` +
+      `deleted (the comment comes back with them), and ${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video ` +
+      `or sound its node no longer shows, where someone who can only view is told ` +
+      `${quoted(t("annotation.mention.earlierMediaReadOnly"))}; opening one also takes it off the list. ` +
+      `Any other item shows ${quoted(t("notifications.markRead"))}, which takes it off the list. While any item no one ` +
+      `is waiting on is there, the header has ${quoted(t("notifications.markAllRead"))} beside the count, which takes ` +
+      "all of those off at once, annotation notices included, and leaves the items someone is waiting on.",
     `When a new version of the site is out, ${quoted(t("project.update.title"))} opens by itself with ` +
       `${quoted(t("project.update.description"))} (${quoted(t("project.update.busy"))} while an upload runs) ` +
       `and asks whether to refresh now (${quoted(t("project.update.refresh"))}) or ` +
@@ -922,7 +950,9 @@ export function renderProductGuide(): string {
       "range as a band (over a video's filmstrip, as a thin bar just above it), with a small tab at the top edge of the strip over where it starts that names the note on hover. " +
       "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
-      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
+      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
+      mentionsReach("a box there", "note", true) +
+      "Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
       "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +
@@ -987,7 +1017,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))} under the box; ` +
       `${quoted(t("canvas.annotation.save"))} or Enter posts it, Shift+Enter starts a new line. With words in the ` +
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
-      "opened again. The note and each " +
+      "opened again. " +
+      mentionsReach("the box that writes a note, a reply or a rewrite", "note", true) +
+      "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))}, and ` +
@@ -1653,7 +1685,8 @@ export function renderProductGuide(): string {
       "anything drawn or written on it is cleared.",
     "",
     "## Mentions",
-    "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
+    "Mentioning a Project member in a note or a comment: see the Notes section, the Node menus section and the Document comments section. " +
+      "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
       "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
       "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
       "up to eight rows and goes away while they match none; the arrow keys move through it, Enter picks and Esc closes it. Only choosing a row makes " +
@@ -2572,7 +2605,8 @@ export function renderProductGuide(): string {
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
     `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
-      "stands a column of buttons, each showing only its name on hover. First is a speech bubble, " +
+      "stands a column of buttons, each showing only its name on hover. First, for those who can edit, is an open-folder " +
+      "button (see the Document opening files section), then a line, then a speech bubble, " +
       `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
       "opens the comments panel. Then come a clock button (see Document snapshots), " +
       "four extract buttons and a palette button (see Document setting cards). " +
@@ -2580,10 +2614,11 @@ export function renderProductGuide(): string {
       "snapshots panel is open; that panel's X brings it back. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
+    "- Opening a file: putting a PDF, Word, Markdown, TXT or HTML file at the end of the body or over it is in the Document opening files section.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
-    "- The heading outline: an icon at the top left of the body, level with the comments button, opens and shuts " +
+    "- The heading outline: an icon at the top left of the body, level with the first button of the column at the top right, opens and shuts " +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
       "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for an " +
@@ -2612,7 +2647,9 @@ export function renderProductGuide(): string {
       `a highlight, and a box, ${quoted(t("spaces.document.comment.placeholder"))}, waits next to them. Enter ` +
       `or ${quoted(t("spaces.document.comment.save"))} posts it, Shift+Enter starts a new line, and Esc or ` +
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
-      "With nothing typed yet, clicking anywhere outside its card also drops it. A comment holds up to 300 " +
+      "With nothing typed yet, clicking anywhere outside its card also drops it. " +
+      mentionsReach("the box that writes a comment or a reply", "comment", false) +
+      "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +
       `${quoted(t("spaces.document.comment.cannotWrite"))} The panel's header has ` +
@@ -2638,8 +2675,8 @@ export function renderProductGuide(): string {
       `writer or an owner. ${quoted(t("spaces.document.comment.resolve"))} takes the highlight away and moves ` +
       `the card under ${quoted(t("spaces.document.comment.filterAll"))}, where ` +
       `${quoted(t("spaces.document.comment.reopen"))} brings it back; a resolved card takes no replies until it is reopened. Viewers can open the panel and read, but ` +
-      "not comment, answer, resolve or delete. A card whose words are all deleted leaves the panel until undo " +
-      `brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
+      "not comment, answer, resolve or delete. A card whose words or media block are all deleted leaves the panel " +
+      `until undo brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
       `was typed is kept. With no comments the panel shows ${quoted(t("spaces.document.comment.empty"))} ` +
       `With only resolved ones, ${quoted(t("spaces.document.comment.filterOpen"))} shows ` +
       `${quoted(t("spaces.document.comment.nothingUnresolved"))}`,
@@ -2686,6 +2723,17 @@ export function renderProductGuide(): string {
       "for everyone at once; Cmd/Ctrl+Z takes it back. Comments are kept: those the snapshot had go back where they " +
       "were; later ones lose their place as if their text were deleted. " +
       "Deleting a snapshot asks first and cannot be undone.",
+    "",
+    "## Document opening files",
+    `The open-folder button at the top of the column at the top right of the body, ${quoted(t("spaces.document.rail.open"))} on hover (not for a Viewer), opens the computer's file ` +
+      "picker for a PDF, a Word file (.docx), Markdown, TXT or HTML; the button spins while the file is read in the browser. " +
+      "Headings, lists, tables, links and a Word file's pictures come in as they are, and a PDF or a TXT as paragraphs; a " +
+      "scanned PDF has no words to read, and pictures a Markdown or HTML file points to on the computer are left out with a " +
+      "notice saying how many. A dialog named after the file asks where it goes: " +
+      `${quoted(t("spaces.document.open.insert"))} puts it after the last block and scrolls to the first new block, marking it; ` +
+      `${quoted(t("spaces.document.open.replace"))} replaces the whole body with the file's content for everyone at once and marks its first block the same way. ` +
+      "Either is one Cmd/Ctrl+Z. A file of another kind, one with neither words nor a picture that can come in, or one that is damaged or has a password is not " +
+      "opened, and a message says which.",
     "",
     "## Document setting cards",
     "The four extract buttons in the column at the top right of the body (a person, a clapperboard, a box and a film " +

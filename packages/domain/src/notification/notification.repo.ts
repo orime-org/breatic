@@ -48,7 +48,9 @@ export type NotificationType =
   | "storage.quota_exceeded"
   | "credit.refund_completed"
   | "credit.refund_rejected"
-  | "credit.refund_restored";
+  | "credit.refund_restored"
+  | "annotation.mention"
+  | "annotation.reply";
 
 REQUEST_NOTIFICATION_TYPES satisfies readonly NotificationType[];
 

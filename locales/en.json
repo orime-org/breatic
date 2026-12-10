@@ -4238,7 +4238,17 @@
         "placeholder": "[{field} to fill]",
         "separator": ", "
       },
+      "open": {
+        "chooseTitle": "Open “{file}”",
+        "replace": "Replace current content",
+        "insert": "Insert at end",
+        "replaced": "Replaced with “{file}”. Press Cmd/Ctrl+Z to undo.",
+        "unsupported": "This kind of file can’t be opened. You can open PDF, Word (.docx), Markdown, TXT and HTML.",
+        "empty": "No text was found in “{file}”.",
+        "unreadable": "“{file}” can’t be opened. It may be damaged or protected by a password."
+      },
       "rail": {
+        "open": "Open file",
         "comments": "Comments",
         "snapshots": "Snapshots",
         "extract": {
@@ -4796,7 +4806,10 @@
       "storageQuotaExceeded": "Your storage is full",
       "creditRefundCompleted": "Your refund for {credits} credits is complete",
       "creditRefundRejected": "Your refund request for {credits} credits was not approved",
-      "creditRefundRestored": "{credits} credits have been restored to your account"
+      "creditRefundRestored": "{credits} credits have been restored to your account",
+      "annotationMention": "{actor} mentioned you in “{space}”",
+      "commentReply": "{actor} replied to a comment in “{space}”",
+      "annotationReply": "{actor} replied to an annotation in “{space}”"
     },
     "actorFallback": "Someone",
     "subtitle": {
@@ -4813,7 +4826,8 @@
       "hours": "expires in {count}h",
       "days": "expires in {count}d"
     },
-    "openDecision": "Answer"
+    "openDecision": "Answer",
+    "openAnnotation": "Open"
   },
   "connection": {
     "banner": {
@@ -5998,5 +6012,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "{received} downloaded",
     "close": "Close"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "The content this comment was on was deleted",
+      "earlierMedia": "This annotation is on an earlier version. Restore it from History to see it",
+      "earlierMediaReadOnly": "This annotation is on an earlier version",
+      "empty": "No members",
+      "noticeFailed": "Notice not sent",
+      "spaceGone": "This Space was deleted",
+      "commentGone": "This comment was deleted",
+      "threadGone": "This annotation was deleted"
+    }
   }
 }

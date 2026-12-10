@@ -4238,7 +4238,17 @@
         "placeholder": "[{field}未入力]",
         "separator": "、"
       },
+      "open": {
+        "chooseTitle": "「{file}」を開く",
+        "replace": "現在の内容を置き換え",
+        "insert": "末尾に挿入",
+        "replaced": "「{file}」で置き換えました。Cmd/Ctrl+Z で元に戻せます。",
+        "unsupported": "この種類のファイルは開けません。PDF、Word（.docx）、Markdown、TXT、HTML を開けます。",
+        "empty": "「{file}」に文字が見つかりませんでした。",
+        "unreadable": "「{file}」を開けません。破損しているか、パスワードが設定されている可能性があります。"
+      },
       "rail": {
+        "open": "ファイルを開く",
         "comments": "コメント",
         "snapshots": "スナップショット",
         "extract": {
@@ -4796,7 +4806,10 @@
       "storageQuotaExceeded": "ストレージがいっぱいです",
       "creditRefundCompleted": "{credits} クレジットの返金が完了しました",
       "creditRefundRejected": "{credits} クレジットの返金リクエストは承認されませんでした",
-      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました"
+      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました",
+      "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
+      "commentReply": "{actor} さんが「{space}」のコメントに返信しました",
+      "annotationReply": "{actor} さんが「{space}」の注釈に返信しました"
     },
     "actorFallback": "誰か",
     "subtitle": {
@@ -4813,7 +4826,8 @@
       "hours": "あと{count}時間で期限切れ",
       "days": "あと{count}日で期限切れ"
     },
-    "openDecision": "回答する"
+    "openDecision": "回答する",
+    "openAnnotation": "開く"
   },
   "connection": {
     "banner": {
@@ -5998,5 +6012,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "{received} ダウンロード済み",
     "close": "閉じる"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "このコメントが付いていた内容は削除されました",
+      "earlierMedia": "この注釈は以前のバージョンにあります。履歴から復元すると表示されます",
+      "earlierMediaReadOnly": "この注釈は以前のバージョンにあります",
+      "empty": "メンバーがいません",
+      "noticeFailed": "通知を送信できませんでした",
+      "spaceGone": "この Space は削除されました",
+      "commentGone": "このコメントは削除されました",
+      "threadGone": "この注釈は削除されました"
+    }
   }
 }
