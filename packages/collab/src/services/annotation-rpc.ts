@@ -44,6 +44,7 @@ import {
   type SpaceRpcErrorCode,
 } from "@breatic/shared";
 import { refusesAdditions } from "@collab/services/document-size.js";
+import { handBack } from "@collab/services/space-rpc.js";
 
 const logger = createLogger("annotation-rpc");
 
@@ -181,7 +182,8 @@ async function execute(
       await pending;
       return result;
     } finally {
-      await conn.disconnect();
+      // The write was broadcast inside `transact`; the store that `disconnect()` awaits is not part of the answer.
+      handBack(conn, { docName, type: request.type, userId: caller.userId });
     }
   } catch (err) {
     if (err instanceof Refusal) return { id: request.id, ok: false, error: { code: err.code, message: err.message } };

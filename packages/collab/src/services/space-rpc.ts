@@ -341,7 +341,7 @@ async function undoContentRows(
  * @param conn.disconnect - Releases it.
  * @param logCtx - Fields for the line written when it fails.
  */
-function handBack(
+export function handBack(
   conn: { disconnect: () => Promise<unknown> },
   logCtx: Record<string, unknown>,
 ): void {
