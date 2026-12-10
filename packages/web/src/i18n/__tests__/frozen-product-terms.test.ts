@@ -347,6 +347,8 @@ describe('frozen product terms (#1336)', () => {
   > = [
     // Bell "invited as …" subtitles.
     ['notifications.subtitle.invitedAsEditor', 'Editor', EDITOR_COLLISION],
+    ['notifications.subtitle.invitedAsCommenter', 'Commenter', []],
+    ['notifications.subtitle.invitedAsViewer', 'Viewer', VIEWER_COLLISION],
     // The decision landing page's one ICU body carries the role vocabulary for
     // all five flows now, so the freeze that guarded the two deleted invite
     // pages moves onto it (raw message asserts the frozen branch literal).
@@ -365,6 +367,28 @@ describe('frozen product terms (#1336)', () => {
           for (const form of forbidden) expect(value).not.toContain(form);
         });
       }
+    }
+  });
+
+  /**
+   * The bell's "Joined as …" subtitle names the role as the product noun in English too, as its Maintainer and Guest
+   * siblings already do (inner#2291 A10): never the lowercase word.
+   */
+  const EN_ROLE_SUBTITLES: ReadonlyArray<readonly [key: string, value: string]> = [
+    ['notifications.subtitle.invitedAsMaintainer', 'Joined as a Maintainer'],
+    ['notifications.subtitle.invitedAsGuest', 'Joined as a Guest'],
+    ['notifications.subtitle.invitedAsEditor', 'Joined as an Editor'],
+    ['notifications.subtitle.invitedAsCommenter', 'Joined as a Commenter'],
+    ['notifications.subtitle.invitedAsViewer', 'Joined as a Viewer'],
+  ];
+
+  describe('English role subtitles name the role as the product noun', () => {
+    for (const [key, value] of EN_ROLE_SUBTITLES) {
+      it(`en: ${key} → "${value}"`, () => {
+        setLocale('en');
+        expect(t(key)).toBe(value);
+        expect(t(key)).not.toMatch(/\b(editor|commenter|viewer|maintainer|guest)\b/);
+      });
     }
   });
 
