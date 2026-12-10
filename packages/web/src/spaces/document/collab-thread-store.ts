@@ -26,6 +26,9 @@ export interface ThreadSegment {
   readonly end: string;
 }
 
+/** A comment body as the request carries it: BlockNote's body, in the shape the write box makes (`asCommentBody`). */
+type WireBody = Extract<AnnotationWrite, { type: 'annotation:comment:add' }>['payload']['body'];
+
 /** A comment that is not deleted, as BlockNote's stores answer a new one. */
 type LiveComment = Extract<CommentData, { deletedAt?: undefined }>;
 
@@ -95,7 +98,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @returns The write.
    */
   private replyWrite(threadId: string, body: CommentBody): AnnotationWrite {
-    return { type: 'annotation:comment:add', payload: { target: this.target, threadId, body: body as unknown[] } };
+    return { type: 'annotation:comment:add', payload: { target: this.target, threadId, body: body as WireBody } };
   }
 
   /** Marking words is part of opening a document thread here (`createThreadOn`). */
@@ -169,7 +172,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public updateComment = async (options: { comment: { body: CommentBody }; threadId: string; commentId: string }): Promise<void> => {
-    await this.send({ type: 'annotation:comment:update', payload: { target: this.target, threadId: options.threadId, commentId: options.commentId, body: options.comment.body as unknown[] } });
+    await this.send({ type: 'annotation:comment:update', payload: { target: this.target, threadId: options.threadId, commentId: options.commentId, body: options.comment.body as WireBody } });
   };
 
   /**
