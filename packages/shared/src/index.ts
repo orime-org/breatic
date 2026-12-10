@@ -254,6 +254,7 @@ export type {
   ReadCanvas,
   ReadCanvasNode,
   ReadGeneration,
+  ReadRecord,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -294,6 +295,7 @@ export {
   GENERATION_SETTINGS,
   readCanvasSchema,
   readGenerationSchema,
+  readRecordOf,
   proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,

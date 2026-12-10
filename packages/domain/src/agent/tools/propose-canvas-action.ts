@@ -608,7 +608,7 @@ export function answerFor(
     ...(groupName === undefined ? {} : { groupName }),
     edges: routed,
     nodes: nodes.map((node, index) => {
-      // A node already on the canvas is answered with what the proposal changes on it, and what that changes from.
+      // A node already on the canvas is answered with what the proposal changes on it, and the node as read.
       const answered = existing.answerNode(index, node, routed);
       if (answered !== undefined) return answered;
       const facts = node.material === undefined ? undefined : materials.get(node.material);

@@ -13,13 +13,14 @@
  * Two views come out. The judged view lays each existing node's changes over
  * what was read, so the proposal's checks and its prices see the settings the
  * node will run with; a node only referenced, holding a result or material,
- * stands as material there. The answer view keeps only what the proposal
- * changes, with the values it changes from (`before`), which is what the card
- * shows and the press lands.
+ * stands as material there. The answer view keeps what the proposal changes,
+ * and each node it acts on as read, whole (`before`): the card shows the old
+ * values from it, and the press lands only while the node still reads the same.
  */
 import {
   GENERATION_SETTINGS,
   markedSegments,
+  readRecordOf,
   runsOnRun,
   slotEdgesInto,
   type CanvasProposal,
@@ -207,8 +208,7 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
  */
 function beforeOf(node: SentNode, read: ReadCanvasNode, writtenInto: boolean): ProposalBefore | undefined {
   if (!changesAnything(node) && node.rerun !== true && node.remove !== true && !writtenInto) return undefined;
-  const { id: _id, type: _type, locked: _locked, partial: _partial, cut: _cut, ...fields } = read;
-  return fields;
+  return readRecordOf(read);
 }
 
 /**
@@ -234,7 +234,7 @@ function namedNode(node: SentNode, read: ReadCanvasNode): ProposalNode {
 
 /**
  * An existing node as the answer carries it: what it stands for, its role and
- * name, only the fields the proposal changes, and the values they change from.
+ * name, only the fields the proposal changes, and the node as read (`before`).
  * Its words are the resolved ones, so a style paragraph lands as any does; its
  * params are only the ones the proposal sets. A node Run generates also
  * carries the mode and model it runs with.

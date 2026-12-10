@@ -10,7 +10,7 @@
  * and nothing is written.
  */
 
-import type { CanvasProposal, ProposalBefore } from '@breatic/shared';
+import { readRecordOf, type CanvasProposal, type ProposalBefore } from '@breatic/shared';
 
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { snapshotOfPick, type NodeReaders } from '@web/spaces/canvas/attach-nodes';
@@ -71,8 +71,7 @@ function driftOf(before: ProposalBefore, now: NodeFields): EditConflictReason | 
   const was = before.generation;
   const is = now.generation;
   if (was !== undefined && (was.mode !== is?.mode || was.model !== is?.model)) return 'model';
-  const { id: _id, type: _type, locked: _locked, ...fields } = now;
-  return same(before, fields) ? null : 'changed';
+  return same(before, readRecordOf(now)) ? null : 'changed';
 }
 
 /**

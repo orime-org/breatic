@@ -11,7 +11,7 @@
 import fc from "fast-check";
 import { describe, it, expect } from "vitest";
 
-import { canvasProposalSchema, runsOnRun, type ProposalNode } from "@shared/index.js";
+import { canvasProposalSchema, readRecordOf, runsOnRun, type ProposalNode, type ReadCanvasNode } from "@shared/index.js";
 
 /** A proposal on canvas c1: a new generation fed by an existing picture, an existing generation changed, one removed. */
 const ON_EXISTING = {
@@ -25,9 +25,9 @@ const ON_EXISTING = {
       name: "Hero",
       existing: "n-hero",
       prompt: [{ text: "A hero at dawn." }],
-      before: { generation: { mode: "t2i", model: "nano-banana-2", prompt: "A hero on a cliff." } },
+      before: { name: "Hero", generation: { mode: "t2i", model: "nano-banana-2", params: {}, prompt: "A hero on a cliff." } },
     },
-    { role: "generate", type: "image", name: "Poster", existing: "n-poster", rerun: true, before: { generation: { mode: "t2i", model: "nano-banana-2", params: {}, prompt: "A poster.", outputCount: 1 } } },
+    { role: "generate", type: "image", name: "Poster", existing: "n-poster", rerun: true, before: { name: "Poster", generation: { mode: "t2i", model: "nano-banana-2", params: {}, prompt: "A poster.", outputCount: 1 } } },
     {
       role: "written",
       type: "text",
@@ -62,7 +62,7 @@ describe("canvasProposalSchema on existing nodes", () => {
     expect(nodes.map((node) => node.existing)).toEqual(["n-photo", "n-hero", "n-poster", "n-note", undefined]);
     expect(nodes.map((node) => node.rerun)).toEqual([undefined, undefined, true, undefined, undefined]);
     expect(nodes.map((node) => node.remove)).toEqual([undefined, undefined, undefined, true, undefined]);
-    expect(nodes[1]?.before).toEqual({ generation: { mode: "t2i", model: "nano-banana-2", prompt: "A hero on a cliff." } });
+    expect(nodes[1]?.before).toEqual({ name: "Hero", generation: { mode: "t2i", model: "nano-banana-2", params: {}, prompt: "A hero on a cliff." } });
     expect(nodes[3]?.before).toEqual({ name: "Note", text: "Opening line." });
   });
 
@@ -152,5 +152,45 @@ describe("runsOnRun (inner#2039 design 5.2)", () => {
       ),
       { numRuns: 200 },
     );
+  });
+});
+
+describe("a node's before, as the read record it is (implementation adversary round 4)", () => {
+  /** A generation node as a read records it, every field the read can carry set. */
+  const READ: ReadCanvasNode = {
+    id: "n-clip",
+    type: "video",
+    name: "Clip",
+    locked: true,
+    content: "https://ours.example/video/clip.mp4",
+    generation: {
+      mode: "t2v",
+      model: "kling",
+      params: { duration: 5 },
+      prompt: "A cat walks.",
+      multiShot: false,
+      heldShots: [{ prompt: "In.", duration: 3 }],
+      outputCount: 2,
+      promptsByMode: { t2v: "A cat walks." },
+      lyricsByMode: { t2v: "La." },
+      slots: { i2v: { image: "https://ours.example/image/frame.png" } },
+    },
+    partial: true,
+    cut: ["prompt"],
+  };
+
+  it("is the node read, without how it reached the model and without its lock", () => {
+    const { id: _id, type: _type, locked: _locked, partial: _partial, cut: _cut, ...fields } = READ;
+    expect(readRecordOf(READ)).toEqual(fields);
+  });
+
+  it("keeps every field of the record through the proposal's schema", () => {
+    const record = readRecordOf(READ);
+    const parsed = canvasProposalSchema.parse({
+      ...ON_EXISTING,
+      nodes: [{ role: "generate", type: "video", name: "Clip", existing: "n-clip", rerun: true, before: record }],
+      edges: [],
+    });
+    expect(parsed.nodes[0]?.before).toEqual(record);
   });
 });

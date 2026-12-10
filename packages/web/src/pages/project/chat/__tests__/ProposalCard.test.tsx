@@ -905,9 +905,9 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         model: 'some-model',
         takesPrompt: true,
         prompt: [{ text: 'a host with short hair' }],
-        before: { generation: { mode: 'i2i', model: 'some-model', promptsByMode: { i2i: 'a host with long hair' } } },
+        before: { name: 'Person', generation: { mode: 'i2i', model: 'some-model', params: {}, promptsByMode: { i2i: 'a host with long hair' } } },
       },
-      { existing: 'n-clip', role: 'generate', type: 'video', name: 'Talking video', rerun: true, before: { generation: { mode: 'i2v', model: 'clip-model', params: {}, prompt: 'talks' } } },
+      { existing: 'n-clip', role: 'generate', type: 'video', name: 'Talking video', rerun: true, before: { name: 'Talking video', generation: { mode: 'i2v', model: 'clip-model', params: {}, prompt: 'talks' } } },
     ] as Node[],
     edges: [{ fromIndex: 0, toIndex: 1 }],
     rationale: 'Short hair, and the clip again',
@@ -1081,7 +1081,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
       nodes: [{
         existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
         params: { aspect_ratio: '1:1' },
-        before: { generation: { mode: 'i2i', model: 'some-model', params: { aspect_ratio: '1:1' } } },
+        before: { name: 'Hero', generation: { mode: 'i2i', model: 'some-model', params: { aspect_ratio: '1:1' } } },
       }] as Node[],
     } as CanvasProposal);
 
@@ -1098,7 +1098,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         {
           existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
           fills: { style_images: [0] },
-          before: { generation: { mode: 'i2i', model: 'some-model', slots: { i2i: { style_images: ['https://ours.example/image/old-style.png'] } } } },
+          before: { name: 'Hero', generation: { mode: 'i2i', model: 'some-model', params: {}, slots: { i2i: { style_images: ['https://ours.example/image/old-style.png'] } } } },
         },
       ] as Node[],
     } as CanvasProposal);
@@ -1119,7 +1119,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         { role: 'generate', type: 'image', name: 'Cat', mode: 'i2i', model: 'some-model', takesPrompt: true, prompt: [{ text: 'a cat' }] },
         {
           existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true, rerun: true,
-          before: { generation: { mode: 'i2i', model: 'some-model', slots: { i2i: { style_images: ['https://ours.example/image/old-style.png'] } } } },
+          before: { name: 'Hero', generation: { mode: 'i2i', model: 'some-model', params: {}, slots: { i2i: { style_images: ['https://ours.example/image/old-style.png'] } } } },
         },
       ] as Node[],
       edges: [{ fromIndex: 0, toIndex: 1, into: 'style_images' }],
@@ -1139,7 +1139,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
       nodes: [{
         existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true,
         prompt: [{ text: 'keep the blue roof' }],
-        before: { generation: { mode: 't2i', model: 'some-model', promptsByMode: { i2i: 'keep the red roof' } } },
+        before: { name: 'Hero', generation: { mode: 't2i', model: 'some-model', params: {}, promptsByMode: { i2i: 'keep the red roof' } } },
       }] as Node[],
     } as CanvasProposal);
 
@@ -1188,7 +1188,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
       nodes: [{
         existing: 'n-clip', role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'some-model', takesPrompt: true,
         prompt: [{ text: 'a dog runs' }],
-        before: { generation: { mode: 't2v', model: 'some-model', multiShot: true, promptsByMode: { t2v: 'a cat runs' } } },
+        before: { name: 'Clip', generation: { mode: 't2v', model: 'some-model', params: {}, multiShot: true, promptsByMode: { t2v: 'a cat runs' } } },
       }] as Node[],
     } as CanvasProposal);
 
@@ -1210,7 +1210,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
       nodes: [{
         existing: 'n-clip', role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'some-model', takesPrompt: true,
         shots: [{ prompt: [{ text: 'in' }], duration: 5 }, { prompt: [{ text: 'out' }], duration: 10 }],
-        before: { generation: { mode: 't2v', model: 'some-model', multiShot: true, shots: [{ prompt: 'in', duration: 5 }, { prompt: 'out', duration: 5 }, { prompt: 'gone', duration: 5 }] } },
+        before: { name: 'Clip', generation: { mode: 't2v', model: 'some-model', params: {}, multiShot: true, shots: [{ prompt: 'in', duration: 5 }, { prompt: 'out', duration: 5 }, { prompt: 'gone', duration: 5 }] } },
       }] as Node[],
     } as CanvasProposal);
 
@@ -1227,7 +1227,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
       nodes: [{
         existing: 'n-talk', role: 'generate', type: 'audio', name: 'Talk', mode: 'tts', model: 'some-model', takesPrompt: true,
         lines: [{ speaker: 1, prompt: [{ text: 'Hi.' }] }, { speaker: 2, prompt: [{ text: 'Hey.' }] }],
-        before: { generation: { mode: 'tts', model: 'some-model', params: { speakers: [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }] }, promptsByMode: { tts: '[calm]\nAva: Hi.\nLeo: Hello.' } } },
+        before: { name: 'Talk', generation: { mode: 'tts', model: 'some-model', params: { speakers: [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }] }, promptsByMode: { tts: '[calm]\nAva: Hi.\nLeo: Hello.' } } },
       }] as Node[],
     } as CanvasProposal);
 
@@ -1242,7 +1242,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     renderCard({
       ...EDIT,
       nodes: [
-        { existing: 'n-song', role: 'generate', type: 'audio', name: 'Song', before: { generation: { mode: 'song', model: 'singer', lyricsByMode: { song: 'old words' } } } },
+        { existing: 'n-song', role: 'generate', type: 'audio', name: 'Song', before: { name: 'Song', generation: { mode: 'song', model: 'singer', params: {}, lyricsByMode: { song: 'old words' } } } },
         { role: 'written', type: 'text', name: 'Verse', prompt: [{ text: 'new words' }] },
       ] as Node[],
       edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }],

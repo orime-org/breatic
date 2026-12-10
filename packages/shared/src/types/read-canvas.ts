@@ -4,7 +4,7 @@
 /**
  * A canvas as the agent read it (inner#2039): the page sends it beside what
  * the model reads, the server keeps it, and a canvas proposal on existing
- * nodes is checked against it and carries the values it changes from.
+ * nodes is checked against it and carries each node it acts on as read.
  */
 import { z } from "zod";
 
@@ -48,7 +48,7 @@ export type ReadGeneration = z.infer<typeof readGenerationSchema>;
  * alone, `cut` names the fields whose words reached the model cut short; the
  * values here are whole either way.
  */
-const readCanvasNodeSchema = z.object({
+export const readCanvasNodeSchema = z.object({
   id: z.string().min(1),
   type: z.string().min(1),
   name: z.string(),
@@ -64,6 +64,28 @@ const readCanvasNodeSchema = z.object({
 
 /** One node of a read canvas, as {@link readCanvasNodeSchema} describes it. */
 export type ReadCanvasNode = z.infer<typeof readCanvasNodeSchema>;
+
+/**
+ * A node's read record (inner#2039): the node as read, without how it reached
+ * the model (`partial`, `cut`), what it is (`id`, `type`) and its lock, which
+ * the press judges on its own. A proposal carries it as a node's `before`, and
+ * the press finds the node unchanged only while it still reads the same.
+ */
+export const readRecordSchema = readCanvasNodeSchema.omit({ id: true, type: true, locked: true, partial: true, cut: true });
+
+/** A node's read record, as {@link readRecordSchema} describes it. */
+export type ReadRecord = z.infer<typeof readRecordSchema>;
+
+/**
+ * A read node's record, the same however the node was read.
+ * @param node - The node as read, with or without how it reached the model.
+ * @returns Its record.
+ * @throws {never} Never.
+ */
+export function readRecordOf(node: Omit<ReadCanvasNode, "partial" | "cut"> & Partial<Pick<ReadCanvasNode, "partial" | "cut">>): ReadRecord {
+  const { id: _id, type: _type, locked: _locked, partial: _partial, cut: _cut, ...record } = node;
+  return record;
+}
 
 /**
  * A canvas as one read in a conversation showed it (inner#2039): kept by the

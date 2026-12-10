@@ -394,9 +394,9 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     const settings: ChangedSetting[] = [];
     const words: ChangedWords[] = [];
     const before = node.before;
-    if (before?.name !== undefined && before.name !== node.name) settings.push({ field: 'name', before: before.name, after: node.name });
-    if (node.mode !== undefined && was?.mode !== undefined && was.mode !== node.mode) settings.push({ field: 'mode', before: was.mode, after: node.mode });
-    if (node.model !== undefined && was?.model !== undefined && was.model !== node.model) settings.push({ field: 'model', before: was.model, after: node.model });
+    if (before !== undefined && before.name !== node.name) settings.push({ field: 'name', before: before.name, after: node.name });
+    if (node.mode !== undefined && was !== undefined && was.mode !== node.mode) settings.push({ field: 'mode', before: was.mode, after: node.mode });
+    if (node.model !== undefined && was !== undefined && was.model !== node.model) settings.push({ field: 'model', before: was.model, after: node.model });
     for (const [param, value] of Object.entries(node.params ?? {})) {
       const old = was?.params?.[param];
       if (shown(old) !== shown(value)) settings.push({ field: { param }, before: shown(old), after: shown(value) });

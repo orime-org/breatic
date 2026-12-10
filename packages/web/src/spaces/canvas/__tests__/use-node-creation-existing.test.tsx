@@ -196,7 +196,7 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
       takesPrompt: true,
       params: { strength: 0.4 },
       prompt: [{ text: 'night version' }],
-      before: { generation: { mode: 't2i', model: 'paint' } },
+      before: { name: 'Hero', generation: { mode: 't2i', model: 'paint', params: {} } },
     } as Node]));
 
     const view = viewOf(hero);
@@ -219,7 +219,7 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     land(result.current, proposalOf([{
       existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 't2i', model: 'other', takesPrompt: true,
       params: { quality: 'low' },
-      before: { generation: { mode: 't2i', model: 'paint' } },
+      before: { name: 'Hero', generation: { mode: 't2i', model: 'paint', params: {} } },
     } as Node]));
 
     expect(viewOf(hero).paramsByModel).toEqual({ paint: { aspect_ratio: '1:1', quality: 'high' }, other: { quality: 'low' } });
@@ -243,7 +243,7 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     land(result.current, proposalOf([{
       existing: voice, role: 'generate', type: 'audio', name: 'Voice', mode: 'tts', model: 'gemini', takesPrompt: true,
       params: { speakers: pair },
-      before: { generation: { mode: 'tts', model: 'gemini', params: { speakers: null } } },
+      before: { name: 'Voice', generation: { mode: 'tts', model: 'gemini', params: { speakers: null } } },
     } as Node]));
 
     expect(viewOf(voice).paramsByModel?.gemini).toMatchObject({ speakers: pair, [STAND_IN_ON]: true });
@@ -258,7 +258,7 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     land(result.current, proposalOf([{
       existing: clip, role: 'generate', type: 'video', name: 'Clip', mode: 't2v', model: 'paint', takesPrompt: true,
       prompt: [{ text: 'a hero walks' }],
-      before: { generation: { mode: 't2v', model: 'paint', multiShot: true, promptsByMode: { t2v: '' } } },
+      before: { name: 'Clip', generation: { mode: 't2v', model: 'paint', params: {}, multiShot: true, promptsByMode: { t2v: '' } } },
     } as Node]));
 
     expect((viewOf(clip) as { multiShot?: boolean }).multiShot).toBe(false);
@@ -270,7 +270,7 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     const { result } = renderHook(() => useNodeCreation(PID, SID));
 
     const { nodeIds } = land(result.current, proposalOf([
-      { existing: song, role: 'generate', type: 'audio', name: 'Song', before: { generation: { mode: 'tts', model: 'paint', lyricsByMode: { tts: '' } } } } as Node,
+      { existing: song, role: 'generate', type: 'audio', name: 'Song', before: { name: 'Song', generation: { mode: 'tts', model: 'paint', params: {}, lyricsByMode: { tts: '' } } } } as Node,
       { role: 'written', type: 'text', name: 'Verse', prompt: [{ text: 'la la la' }] },
     ], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] }));
 
@@ -560,7 +560,7 @@ describe('one press, one undo (acceptance 4)', () => {
         takesPrompt: true,
         params: { aspect_ratio: '16:9' },
         prompt: [{ text: 'a seaside town, night' }],
-        before: { name: 'Hero', generation: { mode: 't2i', model: 'paint', prompt: 'a seaside town, morning' } },
+        before: { name: 'Hero', generation: { mode: 't2i', model: 'paint', params: {}, prompt: 'a seaside town, morning' } },
       } as Node,
       { existing: sketch, role: 'source', type: 'image', name: 'Sketch' } as Node,
       { existing: alt, role: 'source', type: 'image', name: 'Alt layout', remove: true, before: { name: 'Alt layout', content: 'https://ours.example/image/alt.png' } } as Node,

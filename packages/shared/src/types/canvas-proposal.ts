@@ -17,7 +17,7 @@ import { z } from "zod";
 import { t, tInEveryLocale } from "@shared/i18n/index.js";
 import { isGenerationNodeType, type GenerationNodeType } from "@shared/types/model-catalog.js";
 import type { TemplateStyleIdentity } from "@shared/canvas/template-styles.js";
-import { readGenerationSchema } from "@shared/types/read-canvas.js";
+import { readRecordSchema, type ReadRecord } from "@shared/types/read-canvas.js";
 import { PANEL_EDITOR_PARAM } from "@shared/types/generate-panel.js";
 
 /**
@@ -358,16 +358,8 @@ const proposalLineSchema = z.object({
 /** One line, as {@link proposalLineSchema} describes it. */
 export type ProposalLine = z.infer<typeof proposalLineSchema>;
 
-/** An existing node's fields as the agent read them, as a proposal on it carries them. */
-const proposalBeforeSchema = z.object({
-  name: z.string().optional(),
-  content: z.string().optional(),
-  text: z.string().optional(),
-  generation: readGenerationSchema.partial().optional(),
-});
-
-/** An existing node's fields as read, as {@link proposalBeforeSchema} describes them. */
-export type ProposalBefore = z.infer<typeof proposalBeforeSchema>;
+/** An existing node's fields as read, as {@link readRecordSchema} describes them. */
+export type ProposalBefore = ReadRecord;
 
 /** One node of a proposal, before anything is placed. */
 const proposalNodeSchema = z.object({
@@ -449,12 +441,12 @@ const proposalNodeSchema = z.object({
   /** An existing node the proposal deletes. */
   remove: z.literal(true).optional(),
   /**
-   * What the check read of an existing node, for the fields the proposal
-   * changes or the node as a whole when it is run again or removed: the card
-   * shows it as the old value, and the press lands only while the canvas still
-   * holds it. Written by the check, never by the model.
+   * An existing node as the check read it, whole, for every node the proposal
+   * changes, runs again, removes or wires into its lyrics box or a slot: the
+   * card shows its old values from it, and the press lands only while the node
+   * still reads the same. Written by the check, never by the model.
    */
-  before: proposalBeforeSchema.optional(),
+  before: readRecordSchema.optional(),
 });
 
 /** One node, as {@link proposalNodeSchema} describes it. */

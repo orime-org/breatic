@@ -163,8 +163,8 @@ export {
   promptTextOf,
 } from "@shared/types/canvas-proposal.js";
 
-export type { ReadCanvas, ReadCanvasNode, ReadGeneration } from "@shared/types/read-canvas.js";
-export { readCanvasSchema, readGenerationSchema } from "@shared/types/read-canvas.js";
+export type { ReadCanvas, ReadCanvasNode, ReadGeneration, ReadRecord } from "@shared/types/read-canvas.js";
+export { readCanvasSchema, readGenerationSchema, readRecordOf } from "@shared/types/read-canvas.js";
 
 export type { DocumentProposal, ProposedSettingCard } from "@shared/types/document-proposal.js";
 export { documentProposalSchema, hasWords, occurrences } from "@shared/types/document-proposal.js";
