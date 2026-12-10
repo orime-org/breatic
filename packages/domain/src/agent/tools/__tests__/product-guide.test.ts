@@ -187,7 +187,7 @@ describe("what the guide says", () => {
   it("says Annotations is on a media node's menu, for viewers too, and that notes follow what the node shows", () => {
     expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
     const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
-    expect(item).toMatch(/viewers too \(theirs is the only item on their menu\)/);
+    expect(item).toMatch(/Commenters and Viewers too \(theirs is the only item on their menu\)/);
     expect(item).toMatch(/Notes belong to what the node shows.*restored from History/s);
   });
 
@@ -389,7 +389,7 @@ describe("what the guide says", () => {
     expect(doc).toMatch(/^Select text and press the speech bubble/m);
     expect(doc).toMatch(/"Comments" panel opens beside the text/);
     expect(doc).toMatch(/"Resolve" takes the highlight away and moves the card under "All", where "Reopen" brings it back/);
-    expect(doc).toMatch(/for whoever wrote the first comment or a project owner/);
+    expect(doc).toMatch(/for whoever wrote the first comment or the project's Owner/);
     expect(doc).toMatch(/Viewers can open the panel and read/);
     expect(doc).not.toMatch(/Not available yet|There is no slash menu/);
     expect(doc).not.toMatch(/marked not open yet\)/);
@@ -660,7 +660,7 @@ describe("what the guide says", () => {
   it("says only the owner can invite", () => {
     expect(webSource("pages/project/chrome/top-bar/TopBar.tsx")).toContain("role === 'owner' ? <ShareDialog");
     const bar = section("The top bar");
-    expect(bar).toMatch(/The owner also has a person icon with a plus/);
+    expect(bar).toMatch(/The Owner also has a person icon with a plus/);
     expect(bar).toContain(`"${t("share.inviteButton")}"`);
   });
 
@@ -1071,7 +1071,7 @@ describe("what the guide says about each surface", () => {
   });
 
   it("says a transfer waits for the other member to accept", () => {
-    expect(section("The top bar")).toMatch(/Nothing changes until that member accepts: then they become the owner and the user becomes an editor/);
+    expect(section("The top bar")).toMatch(/Nothing changes until that member accepts: then they become the Owner and the user becomes an Editor/);
   });
 
   it("says a restored space comes back to the list, not as a tab", () => {
