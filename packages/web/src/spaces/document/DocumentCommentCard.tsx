@@ -402,12 +402,8 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
   const sendGroup = replyGroup?.(card.id) ?? null;
   const me = useCurrentUserStore((s) => s.user);
   const myName = me?.name ?? t('spaces.document.comment.unknownAuthor');
-  const leadAsMe = React.useCallback(() => (
-    <>
-      <StudioAvatar name={myName} type='personal' avatarUrl={me?.avatarUrl ?? null} size='sm' />
-      <span className='min-w-0 truncate font-medium'>{myName}</span>
-    </>
-  ), [myName, me?.avatarUrl]);
+  const leadAsMe = React.useCallback(() => <span className='min-w-0 truncate font-medium'>{myName}</span>, [myName]);
+  const myFace = React.useMemo(() => <StudioAvatar name={myName} type='personal' avatarUrl={me?.avatarUrl ?? null} size='sm' />, [myName, me?.avatarUrl]);
 
   /** Throws away what was written, which is what Cancel and Escape do. */
   const callOff = React.useCallback(() => {
@@ -465,7 +461,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
       ))}
 
       {sendGroup === null ? null : (
-        <AnnotationSendEntries group={sendGroup} lead={leadAsMe} className='mb-2' textClassName='text-sm' />
+        <AnnotationSendEntries group={sendGroup} lead={leadAsMe} aside={myFace} className='mb-2' textClassName='text-sm' />
       )}
 
       {/* A settled thread takes no replies: the discussion is over until

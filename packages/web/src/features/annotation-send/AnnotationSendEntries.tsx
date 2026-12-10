@@ -25,6 +25,8 @@ interface AnnotationSendEntriesProps {
   group: string;
   /** What leads each entry where a written one shows its author or its number. */
   lead?: (entry: QueuedAnnotation) => React.ReactNode;
+  /** What stands beside each entry in its own column, where a written one shows its author's face. */
+  aside?: React.ReactNode;
   /** Each entry's box, in the surface's look. */
   className?: string;
   /** The words' look. */
@@ -36,33 +38,36 @@ interface AnnotationSendEntriesProps {
  * @param props - The group and the surface's look.
  * @returns The entries, or nothing while none wait.
  */
-export const AnnotationSendEntries = React.memo(function AnnotationSendEntries({ group, lead, className, textClassName }: AnnotationSendEntriesProps): React.JSX.Element | null {
+export const AnnotationSendEntries = React.memo(function AnnotationSendEntries({ group, lead, aside, className, textClassName }: AnnotationSendEntriesProps): React.JSX.Element | null {
   const t = useTranslation();
   const entries = useQueuedAnnotations(group);
   if (entries.length === 0) return null;
   return (
     <>
       {entries.map((entry) => (
-        <div key={entry.id} data-testid='annotation-send-entry' data-status={entry.status} className={className}>
-          <div className='flex items-center gap-1.5 text-2xs'>
-            {lead?.(entry)}
-            <span className={entry.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground'}>
-              {t(entry.status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}
-            </span>
-          </div>
-          <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-60', textClassName)}>
-            <MentionText text={entry.text} />
-          </div>
-          {entry.status === 'failed' ? (
-            <div className='mt-1 flex gap-1'>
-              <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-retry' onClick={() => retryAnnotation(entry.id)}>
-                {t('annotationSend.retry')}
-              </Button>
-              <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-discard' onClick={() => discardAnnotation(entry.id)}>
-                {t('annotationSend.discard')}
-              </Button>
+        <div key={entry.id} data-testid='annotation-send-entry' data-status={entry.status} className={cn(aside !== undefined && 'flex gap-2', className)}>
+          {aside}
+          <div className='min-w-0 flex-1'>
+            <div className='flex items-center gap-1.5 text-2xs'>
+              {lead?.(entry)}
+              <span className={entry.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground'}>
+                {t(entry.status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}
+              </span>
             </div>
-          ) : null}
+            <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-60', textClassName)}>
+              <MentionText text={entry.text} />
+            </div>
+            {entry.status === 'failed' ? (
+              <div className='mt-1 flex gap-1'>
+                <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-retry' onClick={() => retryAnnotation(entry.id)}>
+                  {t('annotationSend.retry')}
+                </Button>
+                <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-discard' onClick={() => discardAnnotation(entry.id)}>
+                  {t('annotationSend.discard')}
+                </Button>
+              </div>
+            ) : null}
+          </div>
         </div>
       ))}
     </>
