@@ -32,7 +32,7 @@ import type { UserSummary } from '@web/data/api/users';
 import { usersApi } from '@web/data/api/users';
 import { AnnotationWriteRefused } from '@web/data/yjs/annotation-rpc-client';
 import { docNameOf } from '@web/data/yjs/manager';
-import { checkAdd, writeSpaceDoc, type SpaceWriteKind, type SpaceWriteResult } from '@web/data/yjs/space-write';
+import { checkAdd, checkWrite, type SpaceWriteKind, type SpaceWriteResult } from '@web/data/yjs/space-write';
 import { CollabThreadStore } from '@web/spaces/document/collab-thread-store';
 import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
@@ -65,9 +65,12 @@ export class SpaceFullError extends Error {
   }
 }
 
-/** What each thread store write produces in Yjs (inner#1790, design 5.2). */
+/**
+ * The size class of what collab writes for each thread store call (inner#1790, design 5.2). `createThread` goes
+ * through `createThreadOn`, which is checked once.
+ */
 const WRITE_KINDS: ReadonlyArray<readonly [keyof CollabThreadStore, SpaceWriteKind]> = [
-  ['createThread', 'add'],
+  ['createThreadOn', 'add'],
   ['addComment', 'add'],
   // The body is new text the user wrote, of any length.
   ['updateComment', 'add'],
@@ -108,16 +111,13 @@ export function checkCommentAdd(store: object, notify: boolean): SpaceWriteResul
 export function sizeGated(store: CollabThreadStore, doc: Y.Doc): CollabThreadStore {
   storeDocs.set(store, doc);
   const methods = store as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
-  for (const [method, kind] of [...WRITE_KINDS, ['createThreadOn', 'add'] as const]) {
+  for (const [method, kind] of WRITE_KINDS) {
     const write = methods[method]!;
     methods[method] = (...args: unknown[]): Promise<unknown> => {
       const name = docNameOf(doc);
-      if (name === null) return write(...args);
-      let written: Promise<unknown> = Promise.resolve(undefined);
-      const result = writeSpaceDoc(name, { kind }, () => {
-        written = write(...args);
-      });
-      return result.ok ? written : Promise.reject(new SpaceFullError());
+      // Collab writes it; this only asks the Space's size before the request goes.
+      if (name !== null && !checkWrite(name, { kind }).ok) return Promise.reject(new SpaceFullError());
+      return write(...args);
     };
   }
   return store;
@@ -157,13 +157,14 @@ export function postThreadReply(store: object, reply: ThreadReply): boolean {
   if (body === '' || !(store instanceof CollabThreadStore)) return false;
   if (!checkCommentAdd(store, true).ok) return false;
   const request = store.replyRequest(reply.threadId, asCommentBody(body) as CommentBody);
-  if (request === null) {
+  const group = threadReplyGroup(store, reply.threadId);
+  if (request === null || group === null) {
     toast.error(reply.failedMessage);
     return false;
   }
   postAnnotation({
     docName: request.docName,
-    group: annotationSendGroup(request.docName, `thread:${reply.threadId}`),
+    group,
     write: request.write,
     text: body,
     failedMessage: reply.failedMessage,

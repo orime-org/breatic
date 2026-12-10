@@ -493,7 +493,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   // A sent note keeps its pin and drawing on the picture until collab has written it (inner#2291 design 7.1).
   const queued = useQueuedAnnotations(sendGroup);
   const pending = React.useMemo(
-    () => queued.map((entry) => (entry.write.payload.threadMetadata as { mediaAnchor: MediaAnnotationAnchor }).mediaAnchor),
+    () => queued.flatMap((entry) => (entry.write.type === 'annotation:thread:create' && entry.write.payload.threadMetadata !== undefined && 'mediaAnchor' in entry.write.payload.threadMetadata ? [entry.write.payload.threadMetadata.mediaAnchor] : [])),
     [queued],
   );
   return (

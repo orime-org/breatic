@@ -58,17 +58,44 @@ export class CollabThreadStore extends YjsThreadStoreBase {
 
   /**
    * Send one write about this store's threads.
-   * @param type - The request type.
-   * @param payload - The payload, beside the target.
-   * @param target - The target to send; this store's own by default.
+   * @param write - The request.
    * @returns What collab answered with.
    * @throws {AnnotationRpcUnanswered} When the document is not open or nothing answered.
    * @throws {Error} When collab refused it, as `AnnotationWriteRefused`.
    */
-  private async send(type: string, payload: Record<string, unknown>, target: Readonly<Record<string, unknown>> = this.target): Promise<unknown> {
+  private async send(write: AnnotationWrite): Promise<unknown> {
     const name = docNameOf(this.doc);
     if (name === null) throw new AnnotationRpcUnanswered('The Space document is not open');
-    return sendAnnotationWrite(name, { type, payload: { target, ...payload } } as never);
+    return sendAnnotationWrite(name, write);
+  }
+
+  /**
+   * The request opening a thread.
+   * @param options - The first comment and the thread's metadata.
+   * @param segments - The runs to mark, on a document.
+   * @returns The write.
+   */
+  private createWrite(options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>): AnnotationWrite {
+    const target = segments === undefined ? this.target : { ...this.target, segments: [...segments] };
+    return {
+      type: 'annotation:thread:create',
+      payload: {
+        target,
+        body: options.initialComment.body,
+        ...(options.metadata === undefined ? {} : { threadMetadata: options.metadata }),
+        ...(options.initialComment.metadata === undefined ? {} : { commentMetadata: options.initialComment.metadata }),
+      },
+    } as AnnotationWrite;
+  }
+
+  /**
+   * The request replying in a thread.
+   * @param threadId - The thread.
+   * @param body - What the reply says.
+   * @returns The write.
+   */
+  private replyWrite(threadId: string, body: CommentBody): AnnotationWrite {
+    return { type: 'annotation:comment:add', payload: { target: this.target, threadId, body: body as unknown[] } };
   }
 
   /** Marking words is part of opening a document thread here (`createThreadOn`). */
@@ -90,12 +117,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public createThreadOn = async (options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>): Promise<ThreadData> => {
-    const target = segments === undefined ? this.target : { ...this.target, segments: [...segments] };
-    const result = (await this.send('annotation:thread:create', {
-      body: options.initialComment.body,
-      ...(options.metadata === undefined ? {} : { threadMetadata: options.metadata }),
-      ...(options.initialComment.metadata === undefined ? {} : { commentMetadata: options.initialComment.metadata }),
-    }, target)) as { threadId: string };
+    const result = (await this.send(this.createWrite(options, segments))) as { threadId: string };
     if (this.threadsYMap.has(result.threadId)) return this.getThread(result.threadId);
     const now = new Date();
     const comment = this.sentComment(options.initialComment.body, options.initialComment.metadata);
@@ -112,7 +134,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public addComment = async (options: { comment: { body: CommentBody }; threadId: string }): Promise<LiveComment> => {
-    await this.send('annotation:comment:add', { threadId: options.threadId, body: options.comment.body });
+    await this.send(this.replyWrite(options.threadId, options.comment.body));
     return this.sentComment(options.comment.body, undefined);
   };
 
@@ -123,19 +145,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    */
   public threadRequest(options: CreateThreadOptions): { docName: string; write: AnnotationWrite } | null {
     const name = docNameOf(this.doc);
-    if (name === null) return null;
-    return {
-      docName: name,
-      write: {
-        type: 'annotation:thread:create',
-        payload: {
-          target: this.target,
-          body: options.initialComment.body,
-          ...(options.metadata === undefined ? {} : { threadMetadata: options.metadata }),
-          ...(options.initialComment.metadata === undefined ? {} : { commentMetadata: options.initialComment.metadata }),
-        },
-      } as AnnotationWrite,
-    };
+    return name === null ? null : { docName: name, write: this.createWrite(options) };
   }
 
   /**
@@ -146,8 +156,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    */
   public replyRequest(threadId: string, body: CommentBody): { docName: string; write: AnnotationWrite } | null {
     const name = docNameOf(this.doc);
-    if (name === null) return null;
-    return { docName: name, write: { type: 'annotation:comment:add', payload: { target: this.target, threadId, body } } as AnnotationWrite };
+    return name === null ? null : { docName: name, write: this.replyWrite(threadId, body) };
   }
 
   /**
@@ -160,7 +169,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public updateComment = async (options: { comment: { body: CommentBody }; threadId: string; commentId: string }): Promise<void> => {
-    await this.send('annotation:comment:update', { threadId: options.threadId, commentId: options.commentId, body: options.comment.body });
+    await this.send({ type: 'annotation:comment:update', payload: { target: this.target, threadId: options.threadId, commentId: options.commentId, body: options.comment.body as unknown[] } });
   };
 
   /**
@@ -171,7 +180,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public deleteComment = async (options: { threadId: string; commentId: string }): Promise<void> => {
-    await this.send('annotation:comment:delete', { threadId: options.threadId, commentId: options.commentId });
+    await this.send({ type: 'annotation:comment:delete', payload: { target: this.target, threadId: options.threadId, commentId: options.commentId } });
   };
 
   /**
@@ -181,7 +190,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public deleteThread = async (options: { threadId: string }): Promise<void> => {
-    await this.send('annotation:thread:delete', { threadId: options.threadId });
+    await this.send({ type: 'annotation:thread:delete', payload: { target: this.target, threadId: options.threadId } });
   };
 
   /**
@@ -191,7 +200,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public resolveThread = async (options: { threadId: string }): Promise<void> => {
-    await this.send('annotation:thread:resolve', { threadId: options.threadId });
+    await this.send({ type: 'annotation:thread:resolve', payload: { target: this.target, threadId: options.threadId } });
   };
 
   /**
@@ -201,7 +210,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public unresolveThread = async (options: { threadId: string }): Promise<void> => {
-    await this.send('annotation:thread:unresolve', { threadId: options.threadId });
+    await this.send({ type: 'annotation:thread:unresolve', payload: { target: this.target, threadId: options.threadId } });
   };
 
   /**

@@ -5101,6 +5101,7 @@ describe('placing a note (#1881)', () => {
     const [name, request] = written.mock.calls[0]!;
     expect(name).toBe('project-p/canvas-s');
     expect(request.type).toBe('annotation:sticky:create');
+    if (request.type !== 'annotation:sticky:create') return;
     expect(request.payload.body).toBe('a cooler shot here');
     // Where it was dropped, which is half of "anywhere on the canvas" and was
     // the half nothing held: replacing the coordinate with a constant left all

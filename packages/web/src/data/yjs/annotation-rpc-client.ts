@@ -55,7 +55,9 @@ export class AnnotationRpcUnanswered extends Error {
 }
 
 /** A request without its id and Space, which the sender adds. */
-export type AnnotationWrite = Omit<AnnotationRpcRequest, 'id' | 'payload'> & { payload: Record<string, unknown> };
+export type AnnotationWrite = AnnotationRpcRequest extends infer R
+  ? R extends AnnotationRpcRequest ? { type: R['type']; payload: Omit<R['payload'], 'spaceId'> } : never
+  : never;
 
 /** What a write answers with: a sticky create's node, a thread create's thread. */
 export type AnnotationWriteResult = { nodeId: string } | { threadId: string } | undefined;
