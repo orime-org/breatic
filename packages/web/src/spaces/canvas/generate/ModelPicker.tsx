@@ -13,7 +13,6 @@ import {
   PopoverTrigger,
 } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
-import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { ModelIcon } from '@web/components/ModelIcon';
 import { ToolTip } from '@web/spaces/canvas/generate/generate-tools';
@@ -26,8 +25,6 @@ interface ModelPickerProps {
   value: string;
   /** Called with the picked model id. */
   onChange: (modelId: string) => void;
-  /** The node's params, whose switches that run another model are named after the model while on. */
-  params?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -42,16 +39,13 @@ interface ModelPickerProps {
  * @param root0.models - The catalog models to offer.
  * @param root0.value - The current model id.
  * @param root0.onChange - Called with the picked model id.
- * @param root0.params - The node's params.
  * @returns The model picker.
  */
 export const ModelPicker = React.memo(function ModelPicker({
   models,
   value,
   onChange,
-  params,
 }: ModelPickerProps): React.JSX.Element {
-  const t = useTranslation();
   const [open, setOpen] = React.useState(false);
   // Follow the ReactFlow viewport while open (#1796): Radix's Floating-UI
   // auto-update reacts to scroll / resize but not to the canvas's CSS-transform
@@ -59,13 +53,7 @@ export const ModelPicker = React.memo(function ModelPicker({
   // ratio / camera pickers use. Inert while closed.
   useFollowCanvasViewport(open);
   const current = models.find((m) => m.name === value);
-  // A switch that runs another model (HappyWan's Prime) is named after the model while on, so the pill says which
-  // model the next run takes.
-  const switched = current === undefined
-    ? []
-    : Object.entries(current.params).filter(([name, spec]) => spec.switches_model === true && (params?.[name] ?? spec.default) === true)
-      .map(([name]) => t(`canvas.generatePanel.param.${name}`));
-  const label = current ? [modelLabel(current, models), ...switched].join(' · ') : value;
+  const label = current ? modelLabel(current, models) : value;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {/* The trigger is capped at 8rem and cuts a long name ("Seedance 2.0
@@ -78,7 +66,7 @@ export const ModelPicker = React.memo(function ModelPicker({
             variant={null}
             size={null}
             data-testid='generate-model-trigger'
-            className={cn('flex h-8 shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring', switched.length > 0 ? 'max-w-[11rem]' : 'max-w-[8rem]')}
+            className='flex h-8 max-w-[8rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
           >
             <ModelIcon name={current?.icon} className='h-4 w-4 shrink-0' />
             <span className='truncate'>{label}</span>

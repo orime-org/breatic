@@ -237,7 +237,7 @@ export const GeneratePanel = React.memo(function GeneratePanel({
           onChange={onToggleMode}
           options={modeOptions}
         />
-        <ModelPicker models={models} value={model} params={params} onChange={onSelectModel} />
+        <ModelPicker models={models} value={model} onChange={onSelectModel} />
         {currentModel ? (
           <RatioResolutionPicker
             model={currentModel}
