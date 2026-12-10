@@ -191,6 +191,23 @@ describe("what the guide says", () => {
     expect(item).toMatch(/Notes belong to what the node shows.*restored from History/s);
   });
 
+  // Below Editor (a Commenter or a Viewer) the Space drawer's row menu holds View alone: SpaceDrawer renders Rename,
+  // Lock and Delete only when the page hands it their handlers, which it does for an Editor and up (inner#2291 A12).
+  it("says a Commenter's or a Viewer's Space drawer menu has only View", () => {
+    const quote = (id: string): string => `"${t(id)}"`;
+    const drawer = section("Spaces").split(`opens ${quote("spaces.drawer.title")}`)[1]?.split(`opens ${quote("activity.header")}`)[0] ?? "";
+    expect(drawer).toContain(quote("spaces.drawer.action.view"));
+    const sentences = drawer.split(/(?<=\.) /);
+    const belowEditor = sentences.filter((s) => /commenter/i.test(s) && /viewer/i.test(s));
+    expect(belowEditor).toHaveLength(1);
+    expect(belowEditor[0]).toMatch(/only/i);
+    expect(belowEditor[0]).toContain(quote("spaces.drawer.action.view"));
+    for (const id of ["spaces.drawer.action.rename", "spaces.drawer.action.lock", "spaces.drawer.action.delete"]) {
+      expect(belowEditor[0]).not.toContain(quote(id));
+    }
+    expect(drawer).not.toContain(`A viewer's menu has no ${quote("spaces.drawer.action.rename")}`);
+  });
+
   it("says the Space type row scrolls with the wheel and its arrow buttons, and names no arrow-key route", () => {
     expect(webSource("spaces/SpaceKindPicker.tsx")).not.toMatch(/ArrowLeft|ArrowRight/);
     const row = renderProductGuide().split("scrolls sideways")[1]?.split("Hovering them")[0] ?? "";
