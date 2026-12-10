@@ -246,3 +246,66 @@ describe("AnnotationRpcResponseSchema — a repeat of a request still running (d
     expect(answers({ id: "r1", ok: false, error: { code: "RUNNING", message: "x" } })).toBe(false);
   });
 });
+
+// A comment body is exactly what the write box makes (`bodyFromMentionText`, web's `asCommentBody`): paragraphs of
+// plain text runs and mention inlines, nothing else, so nothing the length cap does not count can ride along.
+describe("AnnotationRpcRequestSchema — a comment body is the write box's shape and nothing more", () => {
+  const RUN = { type: "text", text: "looks good", styles: {} };
+  const MENTION = { type: "mention", props: { userId: MEMBER, name: "Al" } };
+
+  /**
+   * Whether all three body-carrying requests take a body.
+   * @param body - The body.
+   * @returns One verdict per request type.
+   */
+  function takes(body: unknown): boolean[] {
+    return [
+      accepts(req("annotation:thread:create", { target: MOTION, body, threadMetadata: { webAnimationAnchor: MOTION_ANCHOR } })),
+      accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body })),
+      accepts(req("annotation:comment:update", { target: MEDIA, threadId: THREAD, commentId: COMMENT, body })),
+    ];
+  }
+
+  it("takes what the write box makes, with and without a mention", () => {
+    expect(takes(shared.bodyFromMentionText("looks good"))).toEqual([true, true, true]);
+    expect(takes(shared.bodyFromMentionText(`ask ${shared.mentionMarkdown(MEMBER, "Al")} about it`))).toEqual([true, true, true]);
+    expect(takes(shared.bodyFromMentionText(shared.mentionMarkdown(MEMBER, "Al")))).toEqual([true, true, true]);
+  });
+
+  it.each([
+    ["a block that is not a paragraph", [{ type: "heading", content: [RUN] }]],
+    ["props on a block", [{ type: "paragraph", props: { textColor: "red" }, content: [RUN] }]],
+    ["children on a block", [{ type: "paragraph", content: [RUN], children: [] }]],
+    ["an extra key on a block", [{ type: "paragraph", content: [RUN], id: "b1" }]],
+    ["a block whose content is a string", [{ type: "paragraph", content: "looks good" }]],
+    ["an inline of an unknown type", [{ type: "paragraph", content: [RUN, { type: "link", href: "https://example.test", content: [RUN] }] }]],
+    ["an extra key on a text run", [{ type: "paragraph", content: [{ ...RUN, colour: "red" }] }]],
+    ["a styled text run", [{ type: "paragraph", content: [{ ...RUN, styles: { bold: true } }] }]],
+    ["a text run without text", [{ type: "paragraph", content: [RUN, { type: "text", styles: {} }] }]],
+    ["a mention naming no user id", [{ type: "paragraph", content: [RUN, { type: "mention", props: { userId: "not-a-uuid", name: "Al" } }] }]],
+    ["an extra key on a mention", [{ type: "paragraph", content: [RUN, { ...MENTION, extra: 1 }] }]],
+    ["an extra key in a mention's props", [{ type: "paragraph", content: [RUN, { ...MENTION, props: { ...MENTION.props, role: "owner" } }] }]],
+    ["a block that is not an object", [{ type: "paragraph", content: [RUN] }, "looks good"]],
+  ])("refuses %s", (_case, body) => {
+    expect(takes(body)).toEqual([false, false, false]);
+  });
+
+  it("refuses huge text hidden outside the runs the cap counts", () => {
+    const hidden = "x".repeat(100_000);
+    for (const body of [
+      [{ type: "paragraph", content: [RUN], note: hidden }],
+      [{ type: "paragraph", content: [{ ...RUN, hidden }] }],
+      [{ type: "paragraph", content: [RUN, { type: "image", url: hidden }] }],
+      [{ type: "paragraph", content: [RUN] }, { type: "codeBlock", content: [{ type: "text", text: hidden, styles: {} }] }],
+    ]) {
+      expect(takes(body)).toEqual([false, false, false]);
+    }
+  });
+});
+
+// inner#2291: a caller over the annotation rate limit is told to wait, apart from a refusal (`BUSY`, a Space RPC code).
+describe("AnnotationRpcResponseSchema — a caller over the rate limit", () => {
+  it("takes an answer marked BUSY", () => {
+    expect(shared.AnnotationRpcResponseSchema.safeParse({ id: "r1", ok: false, error: { code: "BUSY", message: "Too many requests" } }).success).toBe(true);
+  });
+});
