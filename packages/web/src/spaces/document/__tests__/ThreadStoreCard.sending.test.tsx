@@ -87,7 +87,7 @@ async function openCard(): Promise<void> {
     return (
       <ThreadStoreCard thread={thread} quote='0:01.0' store={store} myRole='commenter' viewerId='u-me' canWrite
         draft={draft} onDraft={(_threadId, body) => setDraft(body)} failedMessage='Annotation failed'
-        noticeTarget={(threadId) => ({ surface: 'motion', threadId })} />
+        noticeTarget={(threadId) => ({ surface: 'canvas-media', nodeId: 'n1', threadId })} />
     );
   }
   render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><Card /></TooltipProvider></QueryClientProvider>);

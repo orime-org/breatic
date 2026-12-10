@@ -36,7 +36,6 @@ import {
 } from '@web/spaces/document/document-editor-cache';
 import { NOTE_MAX_CHARS } from '@breatic/shared';
 import { selectThreads } from '@web/spaces/document/document-comment-selection';
-import { replyToThread } from '@web/spaces/document/document-comment-thread-actions';
 import {
   COMMENT_MARK,
   asCommentBody,
@@ -162,7 +161,7 @@ describe('what a card lets a user do', () => {
     const store = handle.editor.getExtension(CommentsExtension)!.threadStore;
     const threadId = [...store.getThreads().keys()][0]!;
     await act(async () => {
-      await replyToThread(handle.editor, threadId, body);
+      await store.addComment({ threadId, comment: { body: asCommentBody(body) as never } });
     });
   }
 
@@ -344,9 +343,10 @@ describe('what a card lets a user do', () => {
     fillMentionBox(box, 'answered from the keyboard');
     fireEvent.keyDown(box, { key: 'Enter' });
 
-    expect(
-      await screen.findByText('answered from the keyboard'),
-    ).toBeInTheDocument();
+    // It shows as sending first and is replaced by the written reply (inner#2291 design 7.1).
+    await waitFor(() => {
+      expect(screen.getAllByTestId('doc-comment-entry').some((entry) => entry.textContent?.includes('answered from the keyboard'))).toBe(true);
+    });
     await waitFor(() => {
       expect(onlyThread().comments).toHaveLength(2);
     });
@@ -478,7 +478,7 @@ describe('what a card lets a user do', () => {
   });
 
   it('offers nothing to send on a reply of only spaces', async () => {
-    // `replyToThread` refuses blank words, so Save on a whitespace draft is a
+    // The card refuses blank words, so Save on a whitespace draft is a
     // control that looks live and answers nothing — measured 2026-09-23: the
     // thread stayed at one comment and no notice appeared, by pointer and by
     // key. What is drawn now asks what the write asks.

@@ -58,6 +58,8 @@ import { openedBy } from '@web/spaces/document/document-comment-auth';
 import { mediaNameOf, type MediaQuote } from '@web/spaces/document/document-comment-media';
 import { getNodeIcon } from '@web/spaces/canvas/lib/node-icon';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
+import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
+import { useCurrentUserStore } from '@web/stores/current-user';
 import type {
   CommentCardView,
   CommentEntryView,
@@ -167,8 +169,13 @@ interface DocumentCommentCardProps {
   draft: string;
   /** Remembers what has been written into the reply box. */
   onDraft: (threadId: string, body: string) => void;
-  /** Adds a reply. Returns false when the words were blank. */
-  onReply: (threadId: string, body: string) => Promise<boolean>;
+  /**
+   * Hands a reply to the send queue (inner#2291 design 7.1). Returns whether it went, so the box empties at once;
+   * false for blank words or a full Space.
+   */
+  onReply: (threadId: string, body: string) => boolean;
+  /** The send-queue group a thread's replies wait in, shown at its end; null where none can wait. */
+  replyGroup?: (threadId: string) => string | null;
   /** Marks the thread settled. */
   onResolve: (threadId: string) => void;
   /** Brings a settled thread back. */
@@ -342,6 +349,7 @@ function Entry({
  * @param root0.onDelete - Withdraws the thread.
  * @param root0.onDeleteReply - Withdraws one reply.
  * @param root0.onEdit - Rewrites one comment, where the card offers it.
+ * @param root0.replyGroup - The send-queue group its replies wait in.
  * @param root0.allowMentions - Whether its boxes mention members on @.
  * @returns The card.
  */
@@ -359,6 +367,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
   onDelete,
   onDeleteReply,
   onEdit,
+  replyGroup,
   allowMentions = true,
 }: DocumentCommentCardProps): React.JSX.Element {
   const t = useTranslation();
@@ -388,10 +397,17 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
     : card.entries;
 
   const send = React.useCallback(() => {
-    void onReply(card.id, reply).then((sent) => {
-      if (sent) setReply('');
-    });
+    if (onReply(card.id, reply)) setReply('');
   }, [card.id, onReply, reply, setReply]);
+  const sendGroup = replyGroup?.(card.id) ?? null;
+  const me = useCurrentUserStore((s) => s.user);
+  const myName = me?.name ?? t('spaces.document.comment.unknownAuthor');
+  const leadAsMe = React.useCallback(() => (
+    <>
+      <StudioAvatar name={myName} type='personal' avatarUrl={me?.avatarUrl ?? null} size='sm' />
+      <span className='min-w-0 truncate font-medium'>{myName}</span>
+    </>
+  ), [myName, me?.avatarUrl]);
 
   /** Throws away what was written, which is what Cancel and Escape do. */
   const callOff = React.useCallback(() => {
@@ -447,6 +463,10 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
           )}
         </React.Fragment>
       ))}
+
+      {sendGroup === null ? null : (
+        <AnnotationSendEntries group={sendGroup} lead={leadAsMe} className='mb-2' textClassName='text-sm' />
+      )}
 
       {/* A settled thread takes no replies: the discussion is over until
           somebody reopens it. */}

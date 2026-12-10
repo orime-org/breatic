@@ -30,6 +30,7 @@ import { FilterButton } from '@web/components/FilterButton';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
+import { postThreadReply, threadReplyGroup } from '@web/spaces/document/document-comment-thread-store';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -56,7 +57,6 @@ import {
   removeReply,
   removeThread,
   reopenThread,
-  replyToThread,
   resolveThread,
 } from '@web/spaces/document/document-comment-thread-actions';
 import type { ToolEditor } from '@web/spaces/document/document-tool-button';
@@ -221,14 +221,25 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
 
   const notify = useAnnotationNotices();
   const onReply = React.useCallback(
-    async (threadId: string, body: string) => {
-      const thread = commentsOn(editor)?.threadStore.getThreads().get(threadId);
-      const before = (thread?.comments ?? []).filter((comment) => comment.deletedAt === undefined).map((comment) => ({ authorId: comment.userId, body: comment.body }));
-      const landed = (await said(replyToThread(editor, threadId, body))) ?? false;
-      if (landed) notify({ action: 'reply', body, thread: before }, { surface: 'document', threadId }, body);
-      return landed;
+    (threadId: string, body: string): boolean => {
+      const store = commentsOn(editor)?.threadStore;
+      if (store === undefined) return false;
+      const before = (store.getThreads().get(threadId)?.comments ?? []).filter((comment) => comment.deletedAt === undefined).map((comment) => ({ authorId: comment.userId, body: comment.body }));
+      return postThreadReply(store, {
+        threadId,
+        body,
+        failedMessage: t('spaces.document.comment.writeFailed'),
+        onLanded: () => notify({ action: 'reply', body, thread: before }, { surface: 'document', threadId }, body),
+      });
     },
-    [editor, said, notify],
+    [editor, notify, t],
+  );
+  const replyGroup = React.useCallback(
+    (threadId: string): string | null => {
+      const store = commentsOn(editor)?.threadStore;
+      return store === undefined ? null : threadReplyGroup(store, threadId);
+    },
+    [editor],
   );
   const onResolve = React.useCallback(
     (threadId: string) => {
@@ -282,7 +293,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
     );
   }, [editor, cards]);
 
-  // One object, memoised: every card takes the same eight, and a fresh object
+  // One object, memoised: every card takes the same nine, and a fresh object
   // per render would stop `DocumentCommentCard`'s memo ever bailing out.
   const handling: CardHandling = React.useMemo(
     () => ({
@@ -290,6 +301,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
       viewerId,
       onDraft,
       onReply,
+      replyGroup,
       onResolve,
       onReopen,
       onDelete,
@@ -300,6 +312,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
       viewerId,
       onDraft,
       onReply,
+      replyGroup,
       onResolve,
       onReopen,
       onDelete,

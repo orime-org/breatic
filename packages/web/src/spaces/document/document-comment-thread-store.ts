@@ -23,7 +23,7 @@
  */
 
 import type { ExtensionFactoryInstance } from '@blocknote/core';
-import { CommentsExtension } from '@blocknote/core/comments';
+import { CommentsExtension, type CommentBody } from '@blocknote/core/comments';
 import type * as Y from 'yjs';
 
 import { documentCommentThreads } from '@breatic/shared';
@@ -34,6 +34,9 @@ import { AnnotationWriteRefused } from '@web/data/yjs/annotation-rpc-client';
 import { docNameOf } from '@web/data/yjs/manager';
 import { checkAdd, writeSpaceDoc, type SpaceWriteKind, type SpaceWriteResult } from '@web/data/yjs/space-write';
 import { CollabThreadStore } from '@web/spaces/document/collab-thread-store';
+import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
+import { asCommentBody } from '@web/spaces/document/document-comment-extension';
+import { toast } from '@web/lib/toast';
 import {
   documentCommentAuth,
   type DocumentCommentAuthInput,
@@ -118,6 +121,55 @@ export function sizeGated(store: CollabThreadStore, doc: Y.Doc): CollabThreadSto
     };
   }
   return store;
+}
+
+/**
+ * The send-queue group a thread's replies wait in.
+ * @param store - The thread store.
+ * @param threadId - The thread.
+ * @returns The group, or null for a store that does not write through collab or a document not open.
+ */
+export function threadReplyGroup(store: object, threadId: string): string | null {
+  if (!(store instanceof CollabThreadStore)) return null;
+  const doc = storeDocs.get(store);
+  const name = doc === undefined ? null : docNameOf(doc);
+  return name === null ? null : annotationSendGroup(name, `thread:${threadId}`);
+}
+
+/** A reply a card hands the send queue. */
+export interface ThreadReply {
+  threadId: string;
+  body: string;
+  /** What an unanswered send says. */
+  failedMessage: string;
+  /** What follows its landing: its notices. */
+  onLanded?: () => void;
+}
+
+/**
+ * Hand a reply to the send queue (inner#2291 design 7.1), behind the Space's size, so the box can take the next one.
+ * @param store - The thread store.
+ * @param reply - The reply.
+ * @returns Whether it was handed over; false for blank words, a full Space (which said so) or a document not open.
+ */
+export function postThreadReply(store: object, reply: ThreadReply): boolean {
+  const body = reply.body.trim();
+  if (body === '' || !(store instanceof CollabThreadStore)) return false;
+  if (!checkCommentAdd(store, true).ok) return false;
+  const request = store.replyRequest(reply.threadId, asCommentBody(body) as CommentBody);
+  if (request === null) {
+    toast.error(reply.failedMessage);
+    return false;
+  }
+  postAnnotation({
+    docName: request.docName,
+    group: annotationSendGroup(request.docName, `thread:${reply.threadId}`),
+    write: request.write,
+    text: body,
+    failedMessage: reply.failedMessage,
+    ...(reply.onLanded === undefined ? {} : { onLanded: reply.onLanded }),
+  });
+  return true;
 }
 
 /**

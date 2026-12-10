@@ -28,8 +28,8 @@ import { documentBodyFragment } from '@breatic/shared';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { DOCUMENT_COMMENT_DRAFT_RANGE } from '@web/spaces/document/document-comment-draft-range';
 import { postComment } from '@web/spaces/document/document-comment-post';
+import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import {
-  replyToThread,
   resolveThread,
 } from '@web/spaces/document/document-comment-thread-actions';
 import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
@@ -148,7 +148,7 @@ describe('a comment made by one of two people', () => {
     const { mine, theirs } = twoClients();
     const threadId = await comment(mine, 'have a look at this');
 
-    await replyToThread(theirs, threadId, 'looking now');
+    await theirs.getExtension(CommentsExtension)!.threadStore.addComment({ threadId, comment: { body: asCommentBody('looking now') as never } });
 
     const thread = threadsOf(mine).get(threadId) as { comments: unknown[] };
     expect(thread.comments).toHaveLength(2);

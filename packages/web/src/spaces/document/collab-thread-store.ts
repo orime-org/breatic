@@ -17,7 +17,7 @@ import type { CommentBody, CommentData, ThreadData, ThreadStoreAuth } from '@blo
 import { YjsThreadStoreBase } from '@blocknote/core/yjs';
 import type * as Y from 'yjs';
 import type { AnnotationThreadTarget } from '@breatic/shared';
-import { AnnotationRpcUnanswered, sendAnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
+import { AnnotationRpcUnanswered, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { docNameOf } from '@web/data/yjs/manager';
 
 /** One run of words a new document thread marks: its two ends, as `Y.encodeRelativePosition` in base64. */
@@ -115,6 +115,18 @@ export class CollabThreadStore extends YjsThreadStoreBase {
     await this.send('annotation:comment:add', { threadId: options.threadId, body: options.comment.body });
     return this.sentComment(options.comment.body, undefined);
   };
+
+  /**
+   * The request a reply in a thread is, for a box that hands its replies to the send queue (inner#2291 design 7.1).
+   * @param threadId - The thread.
+   * @param body - What the reply says.
+   * @returns The Space document and the write, or null while the document is not open.
+   */
+  public replyRequest(threadId: string, body: CommentBody): { docName: string; write: AnnotationWrite } | null {
+    const name = docNameOf(this.doc);
+    if (name === null) return null;
+    return { docName: name, write: { type: 'annotation:comment:add', payload: { target: this.target, threadId, body } } as AnnotationWrite };
+  }
 
   /**
    * Rewrite a comment.

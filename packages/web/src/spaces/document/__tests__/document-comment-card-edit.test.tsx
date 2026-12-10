@@ -37,7 +37,7 @@ function show({ role = 'editor', onEdit }: { role?: 'editor' | 'viewer'; onEdit?
   const noop = (): void => undefined;
   return render(
     <DocumentCommentCard card={CARD} marked={false} reading myRole={role} viewerId='u1' draft='' onDraft={noop}
-      onReply={async () => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} onEdit={onEdit} />,
+      onReply={() => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} onEdit={onEdit} />,
   );
 }
 
@@ -78,7 +78,7 @@ describe('the reply box on a card whose annotations send no notices (inner#2342)
     render(
       <MentionRosterProvider members={[{ id: '22222222-2222-4222-8222-222222222222', name: 'Bo', avatarUrl: null }]}>
         <DocumentCommentCard card={CARD} marked={false} reading myRole='editor' viewerId='u1' draft='' onDraft={noop}
-          onReply={async () => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} allowMentions={allowMentions} />
+          onReply={() => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} allowMentions={allowMentions} />
       </MentionRosterProvider>,
     );
     const editor = mentionBoxEditor(screen.getByTestId('doc-comment-reply-input'));

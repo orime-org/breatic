@@ -9,7 +9,7 @@ import { useUserProfiles } from '@web/data/use-user-profiles';
 import { toast } from '@web/lib/toast';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { alreadyAnnounced } from '@web/spaces/document/document-comment-thread-store';
+import { alreadyAnnounced, postThreadReply, threadReplyGroup } from '@web/spaces/document/document-comment-thread-store';
 import { mentionTextFromBody, type AnnotationTarget } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
@@ -86,13 +86,16 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
     }
   }, [failedMessage]);
   const notify = useAnnotationNotices();
-  const onReply = React.useCallback(async (threadId: string, body: string): Promise<boolean> => {
-    if (body.trim() === '') return false;
+  const onReply = React.useCallback((threadId: string, body: string): boolean => {
     const before = thread.comments.filter((comment) => comment.deletedAt === undefined).map((comment) => ({ authorId: comment.userId, body: comment.body }));
-    const landed = await run(() => store.addComment({ threadId, comment: { body: asCommentBody(body.trim()) } }));
-    if (landed && noticeTarget) notify({ action: 'reply', body: body.trim(), thread: before }, noticeTarget(threadId), body);
-    return landed;
-  }, [run, store, thread.comments, noticeTarget, notify]);
+    return postThreadReply(store, {
+      threadId,
+      body,
+      failedMessage,
+      ...(noticeTarget === undefined ? {} : { onLanded: () => notify({ action: 'reply', body: body.trim(), thread: before }, noticeTarget(threadId), body) }),
+    });
+  }, [store, thread.comments, noticeTarget, notify, failedMessage]);
+  const replyGroup = React.useCallback((threadId: string): string | null => threadReplyGroup(store, threadId), [store]);
   const onResolve = React.useCallback((threadId: string): void => { void run(() => store.resolveThread({ threadId })); }, [run, store]);
   const onReopen = React.useCallback((threadId: string): void => { void run(() => store.unresolveThread({ threadId })); }, [run, store]);
   const onDelete = React.useCallback((threadId: string): void => { void run(() => store.deleteThread({ threadId })); }, [run, store]);
@@ -107,6 +110,6 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
     [run, store, thread.comments, noticeTarget, notify],
   );
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
-    onReply={onReply} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
+    onReply={onReply} replyGroup={replyGroup} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
     onEdit={editable ? onEdit : undefined} allowMentions={noticeTarget !== undefined} />;
 }
