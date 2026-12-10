@@ -266,6 +266,11 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const closeAfterDiscard = React.useRef(false);
   // Where this picture's notes wait while collab writes them (inner#2291 design 7.1).
   const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), `media:${node.id}:${content ?? ''}`);
+  // Counts what the user did since a note was sent: a selection, a playhead move, a new note begun (inner#2222 DD §7.2).
+  const moved = React.useRef(0);
+  React.useEffect(() => {
+    moved.current += 1;
+  }, [pickedId, transport.playhead]);
   /**
    * Hand a sent note to the send queue (inner#2291 design 7.1). Once written, it is selected only if nothing moved
    * since it was sent: no selection, the playhead where it was, no new note begun (inner#2222 DD §7.2).
@@ -281,7 +286,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       toast.error(t('canvas.mediaAnnotation.failed'));
       return false;
     }
-    const sentAt = transportRef.current.playhead;
+    const sentAt = moved.current;
     postAnnotation({
       docName: request.docName,
       group: sendGroup,
@@ -292,13 +297,14 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       onLanded: (result) => {
         const threadId = (result as { threadId: string }).threadId;
         notify({ action: 'post', body: text }, noticeTargetRef.current(threadId), words);
-        if (pickedIdRef.current === null && draftRef.current.status === 'idle' && transportRef.current.playhead === sentAt) setPickedId(threadId);
+        if (moved.current === sentAt && pickedIdRef.current === null) setPickedId(threadId);
       },
     });
     return true;
   }, [store, sendGroup, timed, t, notify]);
   const write = React.useCallback((event: MediaAnnotationDraftEvent): void => {
     const { state, effects } = transitionMediaAnnotationDraft(draftRef.current, event);
+    if (draftRef.current.status === 'idle' && state.status === 'writing') moved.current += 1;
     // A note that cannot go stays in the box.
     const sent = effects.find((effect) => effect.type === 'write');
     if (sent !== undefined && !post(sent.anchor, sent.text)) return;
