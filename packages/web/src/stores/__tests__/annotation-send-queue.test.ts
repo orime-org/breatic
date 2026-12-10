@@ -231,9 +231,11 @@ describe('discarding a failed note', () => {
   });
 });
 
-// inner#2291 design 4.7 (user 2026-12-10): collab over its rate limit (BUSY) or failing unexpectedly (INTERNAL) has
-// not answered for good, as task-actions-in-flight's resendWait treats 429 and 5xx. These cases send through the real
-// client and answer on its connection, so the queue sees what the client makes of each code.
+// inner#2291 design 4.7 (user 2026-12-10, revised in review round 3): collab over its rate limit (BUSY) answered
+// before the run-once claim and stored nothing under the id, so it has not answered for good and Retry keeps the id.
+// INTERNAL from the run itself is stored under the id and replayed to a resend (collab's runOnce), so it is final, as
+// resendWait in task-actions-in-flight.ts treats `Idempotency-Status: done`: Retry must be a new request. These cases
+// send through the real client and answer on its connection, so the queue sees what the client makes of each code.
 describe('a note collab could not take yet', () => {
   let provider: FakeRpcProvider;
 
@@ -248,10 +250,10 @@ describe('a note collab could not take yet', () => {
     connection.provider = null;
   });
 
-  it.each(['BUSY', 'INTERNAL'])('after %s: failed with the queue\'s own message, and Retry resends under the same id', async (code) => {
+  it('after BUSY: failed with the queue\'s own message, and Retry resends under the same id', async () => {
     const entry = post('agreed');
     const first = await provider.waitForOnlyRequest();
-    provider.answer(first, { ok: false, error: { code, message: 'later' } });
+    provider.answer(first, { ok: false, error: { code: 'BUSY', message: 'later' } });
     await vi.waitFor(() => expect(shown()).toEqual([{ text: 'agreed', status: 'failed' }]));
     expect(toast.warning).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledTimes(1);
@@ -263,6 +265,24 @@ describe('a note collab could not take yet', () => {
     expect(resent[1]!.id).toBe(first.id);
     provider.answer(resent[1]!, { ok: true });
     await vi.waitFor(() => expect(shown()).toEqual([]));
+  });
+
+  it('after INTERNAL: failed with the refusal\'s warning alone, and Retry is a new request that lands', async () => {
+    const entry = post('agreed');
+    const first = await provider.waitForOnlyRequest();
+    const internal = { ok: false, error: { code: 'INTERNAL', message: 'failed' } } as const;
+    provider.answer(first, internal);
+    await vi.waitFor(() => expect(shown()).toEqual([{ text: 'agreed', status: 'failed' }]));
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    retryAnnotation(entry);
+    const resent = provider.annotationRequests();
+    expect(resent).toHaveLength(2);
+    // As real collab does: the stored INTERNAL is replayed for the first id, and only a new id runs the write again.
+    provider.answer(resent[1]!, resent[1]!.id === first.id ? internal : { ok: true });
+    await vi.waitFor(() => expect(shown()).toEqual([]));
+    expect(resent[1]!.id).not.toBe(first.id);
   });
 
   it('after FORBIDDEN: failed with the refusal\'s warning alone, and Retry is a new request', async () => {

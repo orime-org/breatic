@@ -59,11 +59,13 @@ describe('sendAnnotationWrite under a kept request id', () => {
   });
 });
 
-// inner#2291 design 4.7 (user 2026-12-10): an answer that leaves the outcome unknown keeps the request id, as
-// task-actions-in-flight's resendWait does for 429 and 5xx: collab still running it, collab over its rate limit, and
-// collab failing unexpectedly are no answer yet; only a refusal for good is a refusal, with its warning.
+// inner#2291 design 4.7 (user 2026-12-10, revised in review round 3): only the answers collab never stores under the
+// request id leave the outcome unknown: IN_PROGRESS (the run is still going) and BUSY (refused by the rate limit before
+// the run-once claim). Every other answer is final, INTERNAL included, because collab's runOnce stores execute()'s
+// INTERNAL under the id and replays it to a resend, as task-actions-in-flight's resendWait treats
+// `Idempotency-Status: done` as final.
 describe('sendAnnotationWrite: which answers are a refusal for good', () => {
-  it.each(['IN_PROGRESS', 'BUSY', 'INTERNAL'])('takes %s as no answer: unanswered, not refused, and no toast', async (code) => {
+  it.each(['IN_PROGRESS', 'BUSY'])('takes %s as no answer: unanswered, not refused, and no toast', async (code) => {
     const sent = sendAnnotationWrite(DOC, REPLY, `kept-${code}`);
     const request = await provider.waitForOnlyRequest();
     provider.answer(request, { ok: false, error: { code, message: 'later' } });
@@ -74,7 +76,7 @@ describe('sendAnnotationWrite: which answers are a refusal for good', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it.each(['FORBIDDEN', 'NOT_FOUND', 'INVALID_INPUT', 'CONFLICT'])('takes %s as a refusal, with its warning', async (code) => {
+  it.each(['INTERNAL', 'FORBIDDEN', 'NOT_FOUND', 'INVALID_INPUT', 'CONFLICT'])('takes %s as a refusal, with its warning', async (code) => {
     const sent = sendAnnotationWrite(DOC, REPLY, `refused-${code}`);
     const request = await provider.waitForOnlyRequest();
     provider.answer(request, { ok: false, error: { code, message: 'no' } });
