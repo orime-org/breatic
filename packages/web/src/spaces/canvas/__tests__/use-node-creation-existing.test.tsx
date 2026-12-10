@@ -306,6 +306,21 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     expect(viewOf(hero).styleImageUrls).toBeUndefined();
   });
 
+  it('keeps the params of the model a node was read on when its stored model field is empty', () => {
+    const hero = seed('image', { name: 'Hero', mode: 't2i', paramsByModel: { paint: { aspect_ratio: '9:16' } } });
+    writePrompt(hero, 't2i', 'a seaside town, morning');
+    expect(viewOf(hero).model).toBeUndefined();
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    land(result.current, proposalOf([{
+      existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 't2i', model: 'paint', takesPrompt: true,
+      prompt: [{ text: 'a seaside town, night' }],
+      before: { name: 'Hero', generation: { mode: 't2i', model: 'paint', params: { aspect_ratio: '9:16' }, prompt: 'a seaside town, morning' } },
+    } as Node]));
+
+    expect(viewOf(hero).paramsByModel?.paint).toMatchObject({ aspect_ratio: '9:16' });
+  });
+
   it('renames a node and leaves its settings as they were when only the name is proposed', () => {
     const hero = seedHero();
     const { result } = renderHook(() => useNodeCreation(PID, SID));
@@ -355,6 +370,20 @@ describe('a new node using a node already on the canvas (acceptance 7, 8)', () =
     expect(written).toContain(`sourceNodeId="${photo}"`);
     expect(written).toContain('label="Portrait"');
     expect(viewOf(photo)).toMatchObject({ name: 'Portrait', content: PHOTO_URL });
+  });
+
+  it('@s a node the same card renames by the name it ends with, as the card shows it', () => {
+    const photo = seed('image', { name: 'Shot A', content: PHOTO_URL });
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    const { nodeIds } = land(result.current, proposalOf([
+      { existing: photo, role: 'source', type: 'image', name: 'Hero', before: { name: 'Shot A', content: PHOTO_URL } } as Node,
+      { role: 'generate', type: 'image', name: 'Watercolour', mode: 'i2i', model: 'edit', takesPrompt: true, prompt: [{ text: 'close-up of ' }, { ref: 0 }] },
+    ], { edges: [{ fromIndex: 0, toIndex: 1 }] }));
+
+    const written = canvasSpace.getPromptFragment(PID, SID, nodeIds[1]!, 'i2i')!.toJSON();
+    expect(written).toContain('label="Hero"');
+    expect(viewOf(photo).name).toBe('Hero');
   });
 
   it('wires a material that fills a slot to the node it fills', () => {

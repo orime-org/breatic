@@ -396,9 +396,12 @@ function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[
     // new node's are (a model's old record was never read, so it was never checked or priced); a dialogue's speakers
     // switch the dialogue on, as the panel does.
     const proposed = withStandInOn(catalog && catalogEntryOf(catalog, node.model ?? ''), node.params ?? {});
-    const sameModel = node.model === data.model;
+    // The model the node was read on, which the press check has just found it still runs: its stored model field can be
+    // empty (a node never moved off its default model), and its params live under the model it runs.
+    const sameModel = node.model === (node.before?.generation?.model ?? data.model);
     const paramsByModel = node.model === undefined ? undefined : { ...records, [node.model]: sameModel ? { ...records[node.model], ...proposed } : proposed };
-    const label = typeof data.name === 'string' && data.name !== '' ? data.name : node.name;
+    // A node the card acts on is @'d by the name it ends with, as the card shows it; one only referenced keeps its own.
+    const label = node.before !== undefined ? node.name : typeof data.name === 'string' && data.name !== '' ? data.name : node.name;
     return [[i, { nodeId: view.id, mention: { sourceNodeId: view.id, label, kind: node.type }, ...(paramsByModel === undefined ? {} : { paramsByModel }) }]];
   }));
 }
