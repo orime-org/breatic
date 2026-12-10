@@ -20,17 +20,6 @@ import { ApiException } from '@web/data/api/types';
 import { useTranslation } from '@web/i18n/use-translation';
 import { canRequestEditorAccess, type ProjectRole } from '@breatic/shared';
 
-/**
- * Role → i18n key. Roles are frozen product vocabulary (#1336): the key
- * resolves to the same Title-Case English label ('Owner' / 'Editor' /
- * 'Commenter' / 'Viewer') in every locale, so the chip never localizes the role name.
- */
-const ROLE_KEY: Record<ProjectRole, string> = {
-  owner: 'role.owner',
-  editor: 'role.editor',
-  commenter: 'role.commenter',
-  viewer: 'role.viewer',
-};
 
 interface RoleTagProps {
   role: ProjectRole;
@@ -89,7 +78,7 @@ function ReadOnlyRoleTag({ role }: { role: ProjectRole }): React.JSX.Element {
       )}
       style={{ padding: '2px var(--space-3)' }}
     >
-      {t(ROLE_KEY[role])}
+      {t(`role.${role}`)}
     </span>
   );
 }
@@ -186,7 +175,7 @@ function ClickableRequestRoleTag({
           className='inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-chrome bg-chip text-2xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
           style={{ padding: '2px var(--space-3)' }}
         >
-          <span>{t(ROLE_KEY[role])}</span>
+          <span>{t(`role.${role}`)}</span>
           {live ? (
             <Clock
               className='h-3 w-3'
@@ -222,7 +211,7 @@ function ClickableRequestRoleTag({
               {t('roleTag.upgradeRequest.title')}
             </div>
             <p className='text-xs text-muted-foreground'>
-              {t('roleTag.upgradeRequest.description', { role: t(ROLE_KEY[role]) })}
+              {t('roleTag.upgradeRequest.description', { role: t(`role.${role}`) })}
             </p>
             <Textarea
               placeholder={t('roleTag.upgradeRequest.placeholder')}

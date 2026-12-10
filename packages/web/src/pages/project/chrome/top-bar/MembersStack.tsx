@@ -59,13 +59,6 @@ interface MembersStackProps {
 const NOBODY_ONLINE: ReadonlySet<string> = new Set();
 const NOBODY_FOLLOWING: ReadonlyMap<string, FollowOther> = new Map();
 
-const ROLE_KEY: Record<MemberRole, 'role.owner' | 'role.editor' | 'role.commenter' | 'role.viewer'> = {
-  owner: 'role.owner',
-  editor: 'role.editor',
-  commenter: 'role.commenter',
-  viewer: 'role.viewer',
-};
-
 /**
  * Members trigger + popover · TopBar group A.
  *
@@ -340,7 +333,7 @@ function MemberRow({ member, isMe, online, followed, busyNotice, onFollowChanged
           member.role === 'owner' ? 'text-foreground font-medium' : 'text-muted-foreground',
         )}
       >
-        {t(ROLE_KEY[member.role])}
+        {t(`role.${member.role}`)}
       </span>
       {isMe || !online ? null : followed ? (
         <Button

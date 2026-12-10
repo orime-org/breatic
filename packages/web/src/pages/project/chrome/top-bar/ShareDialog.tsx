@@ -430,8 +430,6 @@ function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateP
   );
 }
 
-/** The never-translated role names a Project member's row shows. */
-const ROLE_NAME_KEY = { owner: 'role.owner', editor: 'role.editor', commenter: 'role.commenter', viewer: 'role.viewer' } as const;
 
 /** The invite labels, in the order the picker lists them: most rights first. */
 const INVITE_ROLE_KEY = { editor: 'share.role.edit', commenter: 'share.role.comment', viewer: 'share.role.view' } as const;
@@ -500,7 +498,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
   /** Pick or unpick this row. */
   const handleSelect = React.useCallback((): void => onToggle(email), [onToggle, email]);
   const stateLabel = memberRole !== null
-    ? t('share.alreadyMember', { role: t(ROLE_NAME_KEY[memberRole]) })
+    ? t('share.alreadyMember', { role: t(`role.${memberRole}`) })
     : state === 'invited' ? t('share.alreadyInvited') : null;
   return (
     <CommandItem

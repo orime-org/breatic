@@ -5,11 +5,18 @@ import type * as React from 'react';
 
 import { Badge } from '@web/components/ui/badge';
 import { useTranslation } from '@web/i18n/use-translation';
-import { ROLE_KEY } from '@web/pages/studio/container/cards/ProjectOpenTarget';
 import type {
   ItemRole,
   StudioType,
 } from '@web/pages/studio/shared/studio-types';
+
+/** The locale key naming each project role. */
+export const ROLE_KEY: Record<ItemRole, string> = {
+  owner: 'studio.container.badge.roleOwner',
+  editor: 'studio.container.badge.roleEditor',
+  commenter: 'studio.container.badge.roleCommenter',
+  viewer: 'studio.container.badge.roleViewer',
+};
 
 // All badges carry TEXT (not color alone) for a11y (spec §3.5). Body badges use
 // the mode-aware `secondary` / `muted` tokens, never raw `neutral-*` (which is

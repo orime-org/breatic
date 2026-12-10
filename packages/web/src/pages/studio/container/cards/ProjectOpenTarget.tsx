@@ -7,15 +7,6 @@ import { Link } from 'react-router-dom';
 import { Button } from '@web/components/ui/button';
 import { JoinProjectDialog } from '@web/features/project-join/JoinProjectDialog';
 import type { ContainerProject } from '@web/pages/studio/container/container-types';
-import type { ItemRole } from '@web/pages/studio/shared/studio-types';
-
-/** The locale key naming each project role. */
-export const ROLE_KEY: Record<ItemRole, string> = {
-  owner: 'studio.container.badge.roleOwner',
-  editor: 'studio.container.badge.roleEditor',
-  commenter: 'studio.container.badge.roleCommenter',
-  viewer: 'studio.container.badge.roleViewer',
-};
 
 interface ProjectOpenTargetProps {
   project: ContainerProject;
