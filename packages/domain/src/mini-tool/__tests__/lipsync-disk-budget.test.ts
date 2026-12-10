@@ -18,7 +18,7 @@ import { REMOVAL_PLAN, presentedSource } from "../../../../server/src/__tests__/
 import {
   lipsyncPictureBytes, lipsyncResultSourceFrames, lipsyncSourceSpan, plannedStageJobs, type LipsyncTimeline,
 } from "@breatic/shared/mini-tools";
-import { lipsyncClipCropBytes, lipsyncCompositeChunks, lipsyncRawDiskBytes } from "../lipsync-admission.js";
+import { lipsyncClipCropBytes, lipsyncCompositeChunks, rawDiskBytes } from "../lipsync-admission.js";
 import { lipSyncLayout } from "../execution-admission.service.js";
 
 /**
@@ -82,7 +82,7 @@ describe("lip-sync admission over streamed steps (execution design paragraph bef
   it("LD03 freezes the disk budget once: the class's disk times encoding.raw_disk_share", async () => {
     const config = getMiniToolsConfig();
     expect((await layout(60, 180, { duration: 30, videoDuration: 3, syncMode: "loop" })).rawDiskBytes)
-      .toBe(lipsyncRawDiskBytes(config.classes.MiniToolContainerStd4!.disk_gb, config.encoding.raw_disk_share));
+      .toBe(rawDiskBytes(config.classes.MiniToolContainerStd4!.disk_gb, config.encoding.raw_disk_share));
   });
 
   it("LD04 prices the clip as one forward decode and each composite chunk's source window once", async () => {

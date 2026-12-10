@@ -15,7 +15,7 @@
  *   frame is refused.
  * - inner#2047 (§13.8 "4K window chunk on-disk size; beyond the GL class disk, cut smaller"): a window chunk writes three
  *   raw RGBA pictures of the output frame per frame (both clips and the render), so admission caps window chunks at
- *   `floor(lipsyncRawDiskBytes(gl.disk_gb, encoding.raw_disk_share) / (3 · width · height · 4))` frames of the output
+ *   `floor(rawDiskBytes(gl.disk_gb, encoding.raw_disk_share) / (3 · width · height · 4))` frames of the output
  *   profile, passed to `planTransitionChunks` as `maxWindowFrames`, and refuses with a 400 when not one frame fits.
  *
  * Each clip's in and out are frame numbers on that clip's own grid; the transition length is seconds (§13.5). Real

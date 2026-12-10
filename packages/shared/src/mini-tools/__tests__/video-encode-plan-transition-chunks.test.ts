@@ -16,7 +16,7 @@
  * - inner#2047 (execution design §13.8 "4K window chunk on-disk size; beyond the GL class disk, cut smaller"): the budget takes
  *   an optional `maxWindowFrames`, a positive integer, the most output frames one window chunk may hold because the GL
  *   container writes each window frame to disk three times as raw RGBA (both clips and the render). Admission passes
- *   `floor(lipsyncRawDiskBytes(gl.disk_gb, encoding.raw_disk_share) / (3 · width · height · 4))` of the output profile and
+ *   `floor(rawDiskBytes(gl.disk_gb, encoding.raw_disk_share) / (3 · width · height · 4))` of the output profile and
  *   refuses the run itself (400) when that is 0. Window chunks then hold at most that many frames as well as staying within
  *   the share, still the fewest chunks both bounds allow; encode chunks are not bounded by it; a `maxWindowFrames` that is
  *   not a positive integer throws a `RangeError`.

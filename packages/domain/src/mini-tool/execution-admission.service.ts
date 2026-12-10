@@ -23,7 +23,7 @@ import { prepareVideoRemoveBackground, type PreparedVideoRemoveBackground } from
 import { eraseTracking, expandBox, type EraseTracking, type ExpandBox } from "@domain/mini-tool/erase-expand-admission.js";
 import { assertOpaqueSource, eraseModelLimits, eraseRangeGrid, trackingClipSeconds } from "@domain/mini-tool/tracking-range.js";
 import {
-  lipsyncClipCropBytes, lipsyncCompositeChunks, lipSyncDialogues, lipSyncModel, lipSyncPeople, lipsyncRawDiskBytes, lipSyncTimeline, type LipSyncPerson,
+  lipsyncClipCropBytes, lipsyncCompositeChunks, lipSyncDialogues, lipSyncModel, lipSyncPeople, rawDiskBytes, lipSyncTimeline, type LipSyncPerson,
 } from "@domain/mini-tool/lipsync-admission.js";
 import { transitionSourceWindow } from "@domain/mini-tool/transition-source-window.js";
 import { admitModelCall, miniToolRunRoute, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
@@ -614,8 +614,8 @@ export function lipSyncLayout(version: VideoPresentationVersion,
   const clip = rates.startSeconds + (highest + 1) * decode(picture) + resultFrames * (crop / rates.encodePixelsPerSecond);
   const size = config.classes[timing.containerClass];
   if (size === undefined) throw new Error(`Container class ${timing.containerClass} is not configured`);
-  const rawDiskBytes = lipsyncRawDiskBytes(size.disk_gb, config.encoding.raw_disk_share);
-  if (lipsyncClipCropBytes(sources, timing.cropSize) > rawDiskBytes) throw new AppError(400, t("server.mini_tool.lipSyncStepTooLong"));
+  const diskBytes = rawDiskBytes(size.disk_gb, config.encoding.raw_disk_share);
+  if (lipsyncClipCropBytes(sources, timing.cropSize) > diskBytes) throw new AppError(400, t("server.mini_tool.lipSyncStepTooLong"));
   /**
    * One composite chunk's job seconds: its source window decoded once from the keyframe before it, every person's result
    * and the encode over its result frames.
@@ -632,7 +632,7 @@ export function lipSyncLayout(version: VideoPresentationVersion,
   let composite: FrameWindow[];
   try {
     composite = lipsyncCompositeChunks({ sources, segments: lipsyncMonotonicSegments(timing.timeline, grid, preroll), seconds: chunkSeconds, shareSeconds: share,
-      rawBytes: (span) => (span.end - span.start) * sourceBytes, diskBytes: rawDiskBytes });
+      rawBytes: (span) => (span.end - span.start) * sourceBytes, diskBytes });
   } catch (error) {
     if (error instanceof RangeError) throw new AppError(400, t("server.mini_tool.lipSyncStepTooLong"));
     throw error;
@@ -649,7 +649,7 @@ export function lipSyncLayout(version: VideoPresentationVersion,
   const trackingWork = trackingJobs.reduce((total, seconds) => total + seconds, 0) + (tracking.reverse.length > 1 ? rates.startSeconds : 0);
   const seconds = prepareWork + rates.startSeconds * (preparation.length + (preparation.length > 1 ? 1 : 0)) + trackingWork + timing.persons * (faces + clip + audio)
     + compositeSeconds.reduce((total, chunk) => total + chunk, 0) + audio;
-  return { layout: { preparation, persons: timing.persons, composite, tracking }, seconds, rawDiskBytes };
+  return { layout: { preparation, persons: timing.persons, composite, tracking }, seconds, rawDiskBytes: diskBytes };
 }
 
 /**
@@ -678,7 +678,7 @@ async function prepareLipSync(request: Extract<MiniToolPlannedRequest, { tool: "
   const { timeline, usedRange } = lipSyncTimeline(request, version.display, dialogues, settings, model);
   const generation = await admitModelCall(model.name, { params: {}, durations: { video: [timeline.duration], audio: [timeline.duration] }, sources: ["video", "audio"] }, generatorKeys);
   const anchor = persons[0]!.anchor.frameIndex;
-  const { layout, seconds: layoutWork, rawDiskBytes } = lipSyncLayout(version,
+  const { layout, seconds: layoutWork, rawDiskBytes: diskBytes } = lipSyncLayout(version,
     { timeline, usedRange, persons: persons.length, cropSize: model.crop_size, containerClass: settings.container_class, anchor }, config);
   // §10.2, §13.4: each person is tracked on the anchor's forward and reversed clips, one SAM3 call per clip, prompted with
   // `person` from the anchor face box.
@@ -695,7 +695,7 @@ async function prepareLipSync(request: Extract<MiniToolPlannedRequest, { tool: "
     throw new AppError(400, t("server.mini_tool.lipSyncAnchorTooLate"));
   }
   assertWithinParallelCap(stageJobs, config);
-  const container = { ...runContainer(settings, config), rawDiskBytes };
+  const container = { ...runContainer(settings, config), rawDiskBytes: diskBytes };
   const modelKeys: Record<string, MiniToolModelKeys> = {
     [model.name]: { keyId: generatorKeys.media.keyId, route: miniToolRunRoute(generatorKeys) },
     [settings.tracking.model]: { keyId: trackerKeys.media.keyId, route: miniToolRunRoute(trackerKeys) },
@@ -788,7 +788,7 @@ async function prepareTransitions(request: Extract<MiniToolPlannedRequest, { too
     frame >= clip.startFrame && frame < clip.startFrame + clip.frameCount ? total + decodeFrame(inputs[at]!.version) : total, 0)
     + outputPixels / rateCard.encodePixelsPerSecond + (window ? outputPixels / renderRate : 0);
   // §13.8: a window chunk writes both clips' and the rendered raw RGBA picture of each of its frames to the GL class's disk.
-  const maxWindowFrames = Math.floor(lipsyncRawDiskBytes(gl.disk_gb, config.encoding.raw_disk_share) / (3 * outputPixels * 4));
+  const maxWindowFrames = Math.floor(rawDiskBytes(gl.disk_gb, config.encoding.raw_disk_share) / (3 * outputPixels * 4));
   if (timeline.window !== null && maxWindowFrames === 0) throw new AppError(400, t("server.mini_tool.clipsTooLarge"));
   const layout = planTransitionChunks(timeline, { targetSeconds: shareSeconds(config) - rateCard.startSeconds, frameSeconds, ...(maxWindowFrames > 0 ? { maxWindowFrames } : {}) });
   const stageJobs = plannedStageJobs(layout);

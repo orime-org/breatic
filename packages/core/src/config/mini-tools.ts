@@ -129,7 +129,8 @@ const encodingSchema = z.strictObject({
   // (execution design §10.2).
   reverse_buffer_bytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(encodingDefaults.reverse_buffer_bytes),
   // The share of a job's instance disk its raw decoded frames may fill, frozen into a lip-sync plan at admission (execution
-  // design paragraph before §9.4).
+  // design paragraph before §9.4); it also caps a transition window chunk, whose GL container writes three raw RGBA
+  // pictures per window frame.
   raw_disk_share: z.number().positive().max(1).default(encodingDefaults.raw_disk_share),
   encoder: tierRates.extend({
     container_class: z.literal("MiniToolContainerStd4").default(encoderDefaults.container_class),

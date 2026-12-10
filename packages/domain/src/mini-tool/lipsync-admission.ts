@@ -135,14 +135,14 @@ export function lipSyncTimeline(request: LipSyncRequest, display: VideoPresentat
 }
 
 /**
- * The disk a lip-sync job's raw decoded frames may fill (execution design paragraph before §9.4): the configured share of
- * its instance class's disk, the rest left to its downloaded inputs and its encoded output.
+ * The share of an instance class's disk that raw decoded frames may fill (execution design paragraph before §9.4), the
+ * rest left to a job's downloaded inputs and its encoded output.
  * @param diskGb - The class's disk in GB (10^9 bytes, as Cloudflare publishes it).
  * @param share - The configured `encoding.raw_disk_share`.
  * @returns The bytes.
  * @throws {never} Never.
  */
-export function lipsyncRawDiskBytes(diskGb: number, share: number): number {
+export function rawDiskBytes(diskGb: number, share: number): number {
   return Math.floor(diskGb * 1_000_000_000 * share);
 }
 
