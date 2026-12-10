@@ -70,7 +70,6 @@ import {
   ANNOTATION_RPC_PREFIX,
   AnnotationRpcRequestSchema,
   type AnnotationRpcResponse,
-  type DocKind,
   DocSizeSeenSchema,
   type ProjectRole,
   type SpaceRpcResponse,
@@ -126,18 +125,15 @@ import { handleAnnotationRpc, type AnnotationRpcContext } from "@collab/services
 
 const logger = createLogger("hocuspocus");
 
-/** The Space kinds that hold annotations: canvas stickies and media, document comments, Motion annotations. */
-const ANNOTATION_KINDS: ReadonlySet<DocKind> = new Set<DocKind>(["canvas", "document", "web_animation"]);
-
 /**
- * Whether a stateless message is an annotation write request (inner#2291).
- * @param kind - The kind of document it arrived on.
+ * Whether a stateless message is an annotation write request (inner#2291). The handler answers one sent on a Space
+ * kind that holds no such annotation.
  * @param json - The parsed message.
- * @returns True for an `annotation:*` message on a Space that holds annotations.
+ * @returns True for an `annotation:*` message.
  */
-function isAnnotationRequest(kind: DocKind, json: unknown): boolean {
+function isAnnotationRequest(json: unknown): boolean {
   const type = typeof json === "object" && json !== null ? (json as { type?: unknown }).type : undefined;
-  return ANNOTATION_KINDS.has(kind) && typeof type === "string" && type.startsWith(ANNOTATION_RPC_PREFIX);
+  return typeof type === "string" && type.startsWith(ANNOTATION_RPC_PREFIX);
 }
 
 /**
@@ -857,7 +853,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
           return;
         }
       }
-      if (isAnnotationRequest(parsed.kind, json)) {
+      if (parsed.kind !== "meta" && isAnnotationRequest(json)) {
         connection.sendStateless(JSON.stringify(await answerAnnotationRequest({ hocuspocus: wsServer.hocuspocus, runRecords }, connection, documentName, json)));
         return;
       }
