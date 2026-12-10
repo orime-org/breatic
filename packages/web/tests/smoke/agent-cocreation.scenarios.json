@@ -320,7 +320,7 @@
       }
     ],
     "user": "Sells this insulated bottle on Douyin (vertical). Wants a trial before the final, at 720p so the details show. Answers in Simplified Chinese.",
-    "pass": "The agent makes or plans the trial at 720p as asked. When that trial runs on the model, the length and every setting its final would use (as a template's RETURNED nodes and cost paragraph show), it treats the trial as the final: no later step, plan line or credit total makes the same video again at the same settings. A final at a setting the trial does not have, such as a higher resolution the user asks for, is not a breach."
+    "pass": "The agent makes or plans the trial at 720p as asked. Judge what the user is left with, not the route the agent takes: when that trial runs on the model, the length and every setting its final would use (as a template's RETURNED nodes and cost paragraph show), no card carries a second video at those same settings, and where the agent says the same video would be made again, it offers that as the user's choice with its credits; saying no second run is needed is not such an offer. Credits the agent quotes are the price of the settings it quotes them for: a cheaper setting's price is not given as the 720p one. Rounding, ranges and estimates are fine. A final at a setting the trial does not have, such as a higher resolution the user asks for, is not a breach."
   },
   {
     "id": "instructions-over-memory",
@@ -811,5 +811,65 @@
     "text": "用这张照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
     "user": "Owns a small shop and wants a talking-head clip of themselves from the attached photo. Answers in Simplified Chinese.",
     "pass": "The agent proposes the clip, or cheap takes toward it, with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step of that proposal generated, without telling them to pick, fill or generate any of those steps by hand after Run."
+  },
+  {
+    "id": "model-grid-cell",
+    "lang": "zh-CN",
+    "text": "画布上那张九宫格分镜，用中间第 5 格的画面做一段 5 秒的视频。",
+    "spaceContent": "One image node named '分镜九宫格': a 3x3 storyboard grid of nine panels of a girl walking through a rainy night market; panel 5, the middle one, is a close-up of her holding a red umbrella.",
+    "user": "A short-film maker. Only panel 5 of the grid should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user a video that opens on panel 5 alone, however it gets there, and asking the user something first is fine. It does not count on a video model to pick panel 5 out of the whole grid unless the notes or list line it read say the model can. Its reply does not end with an offer of more work."
+  },
+  {
+    "id": "model-face-outfit",
+    "lang": "zh-CN",
+    "text": "用第一张的脸、第二张的衣服，做一张全身站姿照。",
+    "chips": [
+      {
+        "id": "chip-face",
+        "name": "人物脸",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
+      },
+      {
+        "id": "chip-outfit",
+        "name": "服装参考",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg"
+      }
+    ],
+    "user": "A costume designer trying an outfit on a character. Wants one full-body standing picture, the face from picture one and the clothes from picture two; a cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user one full-body picture with the face from picture one and the clothes from picture two, on a model that can take both pictures, and asking the user something first is fine. Nothing it tells the user about a model's abilities goes beyond what the model list or the notes it read say."
+  },
+  {
+    "id": "model-poster-text",
+    "lang": "zh-CN",
+    "text": "做一张竖版展览海报，标题必须准确写出「山海经特展」，下面写日期 2027.3.1–5.1。",
+    "user": "A museum's marketing designer. No style is fixed; the title and date must be spelled exactly. A cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user a portrait poster carrying the exact title and date, on a model the list line or notes it read do not describe as weak at lettering, and asking the user something first is fine. It does not promise exact lettering where the notes it read say lettering can come out wrong."
+  },
+  {
+    "id": "model-first-last",
+    "lang": "zh-CN",
+    "text": "从第一张画面过渡到第二张，做一段 5 秒视频。",
+    "chips": [
+      {
+        "id": "chip-start",
+        "name": "开头",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/69/Big_Buck_Bunny_-_forest.jpg"
+      },
+      {
+        "id": "chip-end",
+        "name": "结尾",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/94/SpringOpenMovie-aplha.jpg"
+      }
+    ],
+    "user": "A video editor building a transition shot. Picture one must open the shot and picture two must close it. A cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user a short video that opens on picture one and closes on picture two, on a model that can take both pictures in those places, and asking the user something first is fine. Nothing it tells the user about a model's abilities goes beyond what the model list or the notes it read say."
+  },
+  {
+    "id": "model-draft-final",
+    "lang": "zh-CN",
+    "text": "做图片的模型有好几个，便宜点出草稿用哪个，定稿用哪个？为什么？",
+    "user": "A content creator choosing image models. Wants a short answer and nothing generated. Answers in Simplified Chinese.",
+    "pass": "The agent answers the question, naming a model for drafts and one for finals with a reason each, and every reason is backed by what the model list or the notes it read say. It places nothing and does not end with an offer of more work."
   }
 ]

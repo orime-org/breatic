@@ -62,6 +62,7 @@ describe("tools accept the cancellation signal", () => {
       "delete_memory",
       "get_canvas_capabilities",
       "get_generation_template",
+      "get_model_usage",
       "get_product_guide",
       "judge_likelihood",
       "list_generation_models",

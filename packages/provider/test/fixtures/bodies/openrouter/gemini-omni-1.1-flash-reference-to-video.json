@@ -25,7 +25,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -56,7 +56,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -87,7 +87,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -118,7 +118,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -149,7 +149,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -180,7 +180,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -211,7 +211,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -242,7 +242,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -273,7 +273,7 @@
           }
         ],
         "resolution": "720p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -304,7 +304,7 @@
           }
         ],
         "resolution": "360p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -335,7 +335,7 @@
           }
         ],
         "resolution": "1080p",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"
@@ -366,7 +366,7 @@
           }
         ],
         "resolution": "4K",
-        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "prompt": "a red fox running through fresh snow at dawn the reference image 1",
         "provider": {
           "only": [
             "google-ai-studio"

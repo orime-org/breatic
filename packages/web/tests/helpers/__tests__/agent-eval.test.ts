@@ -400,6 +400,15 @@ describe('forJudge', () => {
       expect(forJudge(tool, { nodes: ['NODE-SENT'] }, { placed: true, proposalId: 'PROPOSAL-ID', nodes: ['NODE-DROPPED'], summary: 'SUMMARY-DROPPED' })).toEqual({ placed: true });
     });
 
+    it(`keeps each priced generation's name and estimate from a placed ${tool} answer, which the reply quotes`, () => {
+      const nodes = [{ name: 'Face', role: 'source' }, { name: 'Take A', role: 'generate' }];
+      const prices = [{ index: 1, estimate: { credits: 3.42, bound: 'exact' } }];
+      expect(forJudge(tool, { nodes: ['NODE-SENT'] }, { placed: true, proposalId: 'PROPOSAL-ID', nodes, prices })).toEqual({
+        placed: true,
+        prices: [{ node: 'Take A', credits: 3.42, bound: 'exact' }],
+      });
+    });
+
     it(`keeps placed false and the reason of a refused ${tool} answer`, () => {
       expect(forJudge(tool, { nodes: ['NODE-SENT'] }, { placed: false, reason: 'REASON-REFUSED', extra: 'EXTRA-DROPPED' })).toEqual({ placed: false, reason: 'REASON-REFUSED' });
     });
@@ -410,6 +419,11 @@ describe('forJudge', () => {
       }
     });
   }
+
+  it('hands the judge the usage notes a get_model_usage call returned, whole', () => {
+    const notes = '## Seedance 2.5 (seedance-2.5-text-to-video)\nStrengths: one clip of 4-30 seconds.';
+    expect(forJudge('get_model_usage', { models: ['seedance-2.5-text-to-video'] }, notes)).toBe(notes);
+  });
 
   describe('get_generation_template', () => {
     const cost = 'At its settings this template costs 100 credits. A take of it is made this way, and comes before its final: TAKE-WORDS. A take costs 40 credits; FINAL-WORDS.';

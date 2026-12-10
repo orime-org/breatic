@@ -13,6 +13,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { assertParamDeclarations } from "../param-declaration.js";
+import { fixtureUsage, slotsOf } from "./fixture-catalog.js";
 
 /**
  * One model with the parameters a case wants to hold up.
@@ -589,6 +590,29 @@ describe("a panel parameter's default", () => {
       ),
     ).toThrow(/a-model\.tone.*into_prompt/s);
   });
+
+  it("lets a first entry be written apart only beside into_prompt, and only with a place for its text", () => {
+    const shots = {
+      fill: "storyboard",
+      type: "items",
+      default: null,
+      modes: ["t2v"],
+      into_prompt: "[Shot {n}] At {at}, {prompt}",
+      fields: { prompt: { type: "text" }, duration: { values: [1, 2] } },
+    };
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, first_into_prompt: "[Shot 1] {prompt}" } }, "t2v")),
+    ).not.toThrow();
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, first_into_prompt: "[Shot 1]" } }, "t2v")),
+    ).toThrow(/a-model\.shots.*first_into_prompt/s);
+    expect(() =>
+      assertParamDeclarations(
+        "video",
+        modelWith({ tone: { fill: "panel", values: ["a"], default: "a", first_into_prompt: "{prompt}" } }, "t2v"),
+      ),
+    ).toThrow(/a-model\.tone.*first_into_prompt/s);
+  });
 });
 
 describe("the loader refuses what these checks refuse", () => {
@@ -610,6 +634,15 @@ describe("the loader refuses what these checks refuse", () => {
       readFileSync: (path: string) => (String(path).endsWith("modes.yaml") ? modes : fixture),
     };
   }
+
+  it("throws on a model without usage notes (inner#2040)", async () => {
+    vi.resetModules();
+    vi.doMock("node:fs", () =>
+      fsWith(["models:", '  - name: "unnoted"', '    mode: "t2v"', "    takes_prompt: true"].join("\n")),
+    );
+    const mod = await import("../model-catalog.js");
+    expect(() => mod.getFullModelConfig("video")).toThrow(/unnoted declares no usage notes/);
+  });
 
   it("throws on a slot that does not say which kind of node it takes", async () => {
     vi.resetModules();
@@ -643,6 +676,7 @@ describe("the loader refuses what these checks refuse", () => {
       `  - name: "${name}"`,
       '    mode: "t2v"',
       "    takes_prompt: true",
+      ...fixtureUsage(slotsOf(params)),
       "    params:",
       ...params,
       "    forces:",

@@ -50,7 +50,7 @@
             }
           }
         ],
-        "input": "a red fox running through fresh snow at dawn @Audio1",
+        "input": "a red fox running through fresh snow at dawn @Audio 1",
         "response_format": "mp3",
         "provider": {
           "sort": "price"

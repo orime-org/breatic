@@ -32,6 +32,7 @@ import {
   type DeclaredCameraCommand,
 } from "@domain/model-catalog/camera-commands.js";
 import { assertCameraAngle, shipCameraAngle } from "@domain/model-catalog/camera-angle.js";
+import { assertUsageDeclared, type ModelUsage } from "@domain/model-catalog/model-usage.js";
 import type {
   CameraAngleParams,
   ModelCatalog,
@@ -110,6 +111,8 @@ export interface FullModelEntry {
   tier?: string;
   description?: string;
   guide?: string;
+  /** Usage notes from the maker's documentation, for the agent (inner#2040); checked by `assertUsageDeclared`. */
+  usage: ModelUsage;
   generation_time?: number;
   icon?: string;
   /**
@@ -229,6 +232,7 @@ export function getFullModelConfig(modality: string): FullModalityConfig {
   assertNamesTellApart(modality, models);
   assertCameraCommands(modality, models);
   assertCameraAngle(modality, models);
+  assertUsageDeclared(modality, models);
 
   const config = { models };
   _fullConfigCache.set(modality, config);
@@ -611,4 +615,17 @@ export function resetModelCatalog(): void {
   _cache = null;
   _fullConfigCache.clear();
   resetModeConfig();
+}
+
+/**
+ * A model's full catalog entry, by name across every modality.
+ * @param name - The model name.
+ * @returns The entry, or undefined when the catalog has no such model.
+ */
+export function fullModelEntry(name: string): FullModelEntry | undefined {
+  for (const modality of MODALITIES) {
+    const found = getFullModelConfig(modality).models.find((model) => model.name === name);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }

@@ -60,6 +60,7 @@ describe("buildAgentConfig", () => {
       "delete_memory",
       "get_canvas_capabilities",
       "get_generation_template",
+      "get_model_usage",
       "get_product_guide",
       "list_generation_models",
       "list_project_activity",

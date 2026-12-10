@@ -20,6 +20,17 @@
 #                          sentence here the catalog or the panel can prove wrong
 #                          is a promise nothing keeps. Guarded by domain's
 #                          guides-name-what-the-model-takes test.
+#   model.usage          — the model's notes for the agent, read through the
+#                          get_model_usage tool, in English and only what the
+#                          maker's documentation states: strengths, limits,
+#                          inputs (one line per canvas or pool param saying what
+#                          that material is to the model; {} when it has none),
+#                          prompt (what the prompt can point at, its languages
+#                          and length) and sources (https addresses of the docs).
+#                          No prompt syntax: mention spellings, shot lines and
+#                          camera commands live in mentions, into_prompt and
+#                          camera_commands. The loader refuses a model without
+#                          complete notes.
 #   model.source_groups  — per mode, params of which at least one has to carry
 #                          material, for inputs the upstream schema leaves
 #                          optional one by one but refuses all empty.
@@ -57,7 +68,22 @@ models:
     prompt_when: { equals: { compose_from: "references" } }
     tier: "recommended"
     description: "Top-ranked; sings lyrics you write"
-    guide: "The full song when you have written the lyrics yourself."
+    guide: "The music model that sings lyrics the user writes, optionally steered by a reference song, a cloned voice or a melody idea."
+    usage:
+      strengths: "Generates one complete song from lyrics the user supplies, optionally guided by a style prompt and by a reference song, a cloned voice or a melody. Mureka says V9.5 makes vocals that blend more naturally with the overall production and arrangements that feel more intentional. Mureka lists ten supported song languages."
+      limits: "Lyrics are required, at most 5000 characters; the style prompt is at most 1024 characters. A melody cannot be combined with a prompt, a reference song or a voice. A reference song must be 30 seconds, a voice sample 15-30 seconds and a melody 5-60 seconds; anything longer is trimmed."
+      inputs:
+        melody: "A melody idea the song follows, 5-60 seconds, excess trimmed; from an audio file Mureka uses the vocal it extracts. It cannot be combined with a prompt, a reference song or a voice."
+        song: "A reference track that guides the song's style or arrangement direction; Mureka uses 30 seconds of it, trimming any excess. It can be combined with a voice sample."
+        vocal: "A voice sample, 15-30 seconds, excess trimmed, cloned to guide the vocal identity or singing style. It can be combined with a reference song or a prompt."
+      prompt: "Style prompt: genre, mood, instruments, tempo or vocal style, at most 1024 characters; not usable with a melody. Lyrics go in their own field, at most 5000 characters, in sections such as verse, chorus, bridge, outro. Languages: Chinese, English, Japanese, Korean, Portuguese, Spanish, German, French, Italian, Russian."
+      sources:
+        - "https://wavespeed.ai/models/mureka-ai/mureka-v9.5/generate-song"
+        - "https://news.marketersmedia.com/mureka-introduces-next-generation-ai-music-model-v95-advancing-toward-more-human-like-song-creation/89202109"
+        - "https://platform.mureka.ai/docs/en/faq.html"
+        - "https://platform.mureka.ai/docs/assets/chunks/theme.p0PmNDRk.js"
+        - "https://platform.mureka.ai/docs/api/operations/post-v1-files-upload.html"
+        - "https://platform.mureka.ai/docs/api/operations/post-v1-song-vocal-clone.html"
     generation_time: 300
     icon: "mureka"
     source_groups:
@@ -108,7 +134,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Instrumental beds, no vocals"
-    guide: "An instrumental bed when you have no lyrics and do not want vocals."
+    guide: "Instrumental background music from a text prompt alone, with no lyrics, vocals or reference audio."
+    usage:
+      strengths: "Generates one instrumental background-music track from a text prompt, without lyrics or vocal references, for videos, games, ads, social content and other creative work."
+      limits: "Instrumental only: the prompt should stay on instrumental music, not lyrics or vocals. Prompt at most 1024 characters; each request generates one track."
+      inputs: {}
+      prompt: "Describe the mood, genre, instruments, tempo and scene or use case, such as cinematic trailer, cozy vlog, product ad or fantasy game menu; at most 1024 characters."
+      sources:
+        - "https://wavespeed.ai/models/mureka-ai/mureka-v9.5/generate-bgm"
+        - "https://platform.mureka.ai/docs/api/operations/post-v1-instrumental-generate.html"
     generation_time: 300
     icon: "mureka"
     params: {}
@@ -119,7 +153,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Mood steered by a reference image"
-    guide: "Music whose mood is set by a picture rather than by words."
+    guide: "Text-to-music that can also take a picture to set the mood, and writes or sings lyrics in the prompt's language across a full-length song."
+    usage:
+      strengths: "Full-length songs with complex structural coherence, including multiple verses, choruses and bridges, as 48 kHz stereo audio from text prompts or image inputs. It writes lyrics itself, sings lyrics given in the prompt, or makes instrumental-only tracks. Timestamps in the prompt can set when instruments enter and lyrics are delivered."
+      limits: "Single-turn: a result cannot be refined through further prompts. Songs last a couple of minutes; exact length is influenced through the prompt. Prompts requesting specific artist voices or copyrighted lyrics are blocked. Results vary between calls with the same prompt. All audio carries an imperceptible SynthID watermark. A preview model."
+      inputs:
+        image: "A reference picture: the model composes music inspired by its visual content, guiding mood and atmosphere."
+      prompt: "Genre, instruments, BPM, key, mood and structure; vocal gender, range and timbre; the user's own lyrics beneath a Lyrics: header with section tags, kept separate from instructions; a target length; or instrumental only, no vocals. Lyrics come out in the prompt's language."
+      sources:
+        - "https://aistudio.google.com/docs/models/lyria-3-pro-preview.md.txt"
+        - "https://ai.google.dev/gemini-api/docs/lyria-prompt-guide.md.txt"
+        - "https://aistudio.google.com/docs/music-generation.md.txt"
+        - "https://wavespeed.ai/models/google/lyria-3-pro/music"
     generation_time: 300
     icon: "gemini"
     params:
@@ -136,7 +181,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Keeps the melody, swaps the style"
-    guide: "An existing recording kept as the melody and re-recorded in another style."
+    guide: "Starts from an existing recording: keeps its melody and re-renders it in a new style instead of composing a new piece."
+    usage:
+      strengths: "Makes a new rendition of an existing song in a different style. MiniMax says Cover pulls out the melodic skeleton, so the melody stays while the genre or arrangement changes, such as folk to metal or a symphony to synths. Lyrics are extracted from the source automatically by speech recognition."
+      limits: "Prompt required, 10-300 characters. Source audio 6 seconds to 6 minutes, at most 50 MB, in common audio formats such as mp3, wav and flac."
+      inputs:
+        audio: "The song to cover: its melody is kept and its lyrics are extracted by speech recognition, while the new style comes from the prompt."
+      prompt: "Describes the target cover style in 10-300 characters: genre, instruments, tempo and mood (MiniMax's example: Jazz, smooth, late night lounge, saxophone)."
+      sources:
+        - "https://platform.minimax.io/docs/guides/music-generation.md"
+        - "https://www.minimax.io/news/music-26"
+        - "https://platform.minimax.io/docs/api-reference/music-generation.md"
+        - "https://wavespeed.ai/models/minimax/music-cover"
     generation_time: 300
     icon: "minimax"
     params:
@@ -152,7 +208,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Music timed to a clip's cuts"
-    guide: "A moving image as the reference, with the music following its pacing."
+    guide: "Music generated from a video and matched to its pacing, cuts and mood, rather than from an existing recording or written lyrics."
+    usage:
+      strengths: "Generates a licensed soundtrack from a video, matched to its pacing, cuts and mood, for music beds rather than isolated sound effects. Suited to short films, ads, social content, trailers and highlight clips."
+      limits: "Video at most 6 minutes and 300 MB. It makes music, not sound effects. Generated audio carries an inaudible provenance watermark."
+      inputs:
+        video: "The video the soundtrack is generated for, matched to its pacing, cuts and mood; at most 6 minutes."
+      prompt: "Optional style guidance (mood, genre, instrumentation or production feel), up to 2000 characters. Sonilo says that for best results the prompt is left out so the music comes from the video content."
+      sources:
+        - "https://platform.sonilo.com/docs/api/video-to-music"
+        - "https://sonilo.com/openapi.json"
+        - "https://wavespeed.ai/models/sonilo/video-to-music"
     generation_time: 300
     icon: "sonilo"
     params:
@@ -168,7 +234,17 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Foley-grade effects, up to a minute"
-    guide: "Text input — one effect per take, up to a minute long."
+    guide: "Text-only sound effects or ambience up to 60 seconds, with duration settable from 0.1 seconds; no video input."
+    usage:
+      strengths: "Sound effects, ambience and short audio clips from a natural-language prompt, 0.1 to 60 seconds long, as 44.1 kHz mono audio. Mirelo positions text-to-SFX for when there is no matching footage, or for layers not visible on camera."
+      limits: "Duration 0.1-60 seconds. A prompt over 5000 characters is rejected rather than truncated. No video input; Mirelo points to a video-to-sound flow when you have footage. Output is mono."
+      inputs: {}
+      prompt: "Describe the sound, not the picture: its source, material, space and intensity. At most 5000 characters; WaveSpeed needs at least 4."
+      sources:
+        - "https://wavespeed.ai/models/mirelo-ai/sfx-1.6/text-to-audio"
+        - "https://mirelo.ai/api-docs.md"
+        - "https://mirelo.ai/docs"
+        - "https://api.mirelo.ai/v3/openapi.json"
     generation_time: 300
     icon: "mirelo"
     max_input_chars: 5000
@@ -192,7 +268,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "One unbroken bed up to 3 minutes"
-    guide: "Text input — one long unbroken bed, up to three minutes."
+    guide: "Text-only sound effects, ambience or transitions up to 180 seconds, longer than Mirelo SFX 1.6's 60-second limit."
+    usage:
+      strengths: "Isolated sound effects from a text prompt, for SFX, Foley, impacts, ambience, UI sounds and transitions, up to 180 seconds long."
+      limits: "Prompt 1-2000 characters; duration at most 180 seconds. For effects that must sync to video timing, Sonilo points to its video-to-SFX endpoint instead. Generated audio carries an inaudible provenance watermark."
+      inputs: {}
+      prompt: "Describe the sound source, action, environment, timing and intensity, for example heavy rain on a tin roof with distant thunder; up to 2000 characters."
+      sources:
+        - "https://sonilo.com/openapi.json"
+        - "https://platform.sonilo.com/docs/api/text-to-sfx"
+        - "https://wavespeed.ai/models/sonilo/v1/text-to-sfx"
+        - "https://wavespeed.ai/models/mirelo-ai/sfx-1.6/text-to-audio"
     generation_time: 10
     icon: "sonilo"
     params:
@@ -214,7 +300,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "48 kHz foley locked to footage"
-    guide: "Video input — the model watches the footage and places the foley itself."
+    guide: "Video in, Foley and ambient sound out, aligned to on-screen actions and scene context, with only an optional short prompt."
+    usage:
+      strengths: "End-to-end text-video-to-audio Foley: audio synchronized and semantically aligned with complex video scenes, balancing visual and textual information. A 48 kHz audio VAE reconstructs sound effects, music and vocals. Tencent reports leading results on MovieGen-Audio-Bench and Kling-Audio-Eval."
+      limits: "Requires a video; the text prompt is optional. Benchmark claims are Tencent's own evaluations in its README."
+      inputs:
+        video: "The footage to sound: a pre-trained encoder extracts visual features from its frames, and the audio is synchronized to them at frame level."
+      prompt: "Optional and brief: the mood or key sounds, for example rainy street ambience, soft footsteps, distant cars. Tencent says the model balances textual and visual information."
+      sources:
+        - "https://arxiv.org/abs/2508.16930"
+        - "https://raw.githubusercontent.com/Tencent-Hunyuan/HunyuanVideo-Foley/main/README.md"
+        - "https://wavespeed.ai/models/wavespeed-ai/hunyuan-video-foley"
     generation_time: 300
     icon: "hunyuan"
     params:
@@ -232,7 +328,19 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Dialogue and foley for footage"
-    guide: "Video input — the model watches the footage and writes its dialogue, effects and ambience, each spoken line written out in quotes in the prompt; up to six voice samples to speak in."
+    guide: "Video in, with spoken lines written in quotes and up to six voice samples: dialogue plus effects and ambience for the footage."
+    usage:
+      strengths: "Generates dialogue, sound effects, ambience and background music for a video from a prompt: mouth movements indicate when a character speaks, object contact cues brief effects, scene changes shift ambience or music. Up to six voice samples are cloned with their paralinguistic features. 29 generation languages; up to 6 minutes per request."
+      limits: "Every spoken line must be in the prompt: without it the request errors, and lines are never added or completed. No standalone instrumental music, and background music has no singing. Video MP4 or MOV, 4-360 seconds, up to 1080p, 12-60 fps, aspect 0.4-2.5, at most 200 MB. Seed says adherence to complex timestamp instructions needs refinement."
+      inputs:
+        video: "The footage the audio is generated for; the model reads its frames itself, using its content, character actions and scene rhythm. It is not referred to by name in the prompt."
+        audios: "Voice samples, each 2-30 seconds and at most 15 MB, WAV or MP3; each sample's voice and paralinguistic features are cloned, and samples are told apart by fixed upload order."
+      prompt: "Every spoken line in full, in quotes, with its speaker, emotion and pace; which voice sample each speaker uses, by upload order; effects, ambience and music with their timing, music kept below the voice. Up to 10,000 characters, excess truncated; 29 languages."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5.md"
+        - "https://seed.bytedance.com/en/blog/introducing-seed-audio-1-5-audio-creation-for-professional-production"
+        - "https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-to-audio"
+        - "https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5-prompt-guide.md"
     generation_time: 600
     icon: "seedream"
     params:
@@ -249,7 +357,7 @@ models:
         accepts: "audio"
         optional: true
         fill: "pool"
-        mention: "@Audio{n}"
+        mention: "@Audio {n}"
 
   - name: "vocal-remover"
     display_name: "Vocal Remover"
@@ -257,7 +365,14 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Voice out, backing track out"
-    guide: "A track split into the voice and everything else."
+    guide: "Splits a track into just two outputs, vocals and one instrumental track, rather than separate speech, effects and music."
+    usage:
+      strengths: "Splits a song, podcast, live recording or mixed track into an isolated vocal track and an instrumental track in one request; WaveSpeed claims minimal bleed or artifacts."
+      limits: "Two outputs only: the vocal track and the instrumental track. Separation is cleanest on high-quality, well-mixed audio with clear frequency separation between vocals and instruments."
+      inputs: {}
+      prompt: "Takes no prompt: the source audio is its only parameter."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/audio-vocal-isolator"
     generation_time: 30
     icon: "vocal-isolator"
     params:
@@ -275,7 +390,17 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Speech, effects and music apart"
-    guide: "A track split into three: its speech, its sound effects and its music."
+    guide: "Splits a mix into three tracks, speech, sound effects and background music, where Vocal Remover gives only vocals and an instrumental."
+    usage:
+      strengths: "Splits one mixed audio clip into separate speech, background-music and sound-effect tracks. Seed reports over 96% availability isolating speech; recombined tracks preserve the vocal timbre, event timing, loudness balance and spatial imaging of the full mix."
+      limits: "One clip, 2-360 seconds, at most 90 MB. Separated tracks may still contain some leakage. Singing stays in the music track only when the separation instruction explicitly says so. BytePlus suggests 45-60 second clips for better results."
+      inputs: {}
+      prompt: "Input is one audio clip; output is speech, background music and sound effects, each in its own track."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5.md"
+        - "https://seed.bytedance.com/en/blog/introducing-seed-audio-1-5-audio-creation-for-professional-production"
+        - "https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5-prompt-guide.md"
+        - "https://wavespeed.ai/models/wavespeed-ai/audio-vocal-isolator"
     generation_time: 300
     icon: "seedream"
     params:

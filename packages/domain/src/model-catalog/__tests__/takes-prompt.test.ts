@@ -25,6 +25,7 @@ import {
 } from "../model-catalog.js";
 import { assertTakesPromptDeclared } from "../takes-prompt.js";
 import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
+import { fixtureUsage } from "./fixture-catalog.js";
 
 // 目录一律按 provider 可用性过滤（#1951），而 CI 跑单测时一个 key 都不设 ——
 // 不声明这个前提，`getModelCatalog()` 在 CI 上返回空目录。这个文件里读它的
@@ -195,9 +196,7 @@ describe("the loader refuses a modality whose yaml forgot it (#1966)", () => {
     vi.resetModules();
     vi.doMock("node:fs", () =>
       fsWith(
-        ["models:", '  - name: "declared"', '    mode: "t2v"', "    takes_prompt: true"].join(
-          "\n",
-        ),
+        ["models:", '  - name: "declared"', '    mode: "t2v"', "    takes_prompt: true", ...fixtureUsage([])].join("\n"),
       ),
     );
     const mod = await import("../model-catalog.js");

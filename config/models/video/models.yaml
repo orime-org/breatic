@@ -20,6 +20,17 @@
 #                          sentence here the catalog or the panel can prove wrong
 #                          is a promise nothing keeps. Guarded by domain's
 #                          guides-name-what-the-model-takes test.
+#   model.usage          — the model's notes for the agent, read through the
+#                          get_model_usage tool, in English and only what the
+#                          maker's documentation states: strengths, limits,
+#                          inputs (one line per canvas or pool param saying what
+#                          that material is to the model; {} when it has none),
+#                          prompt (what the prompt can point at, its languages
+#                          and length) and sources (https addresses of the docs).
+#                          No prompt syntax: mention spellings, shot lines and
+#                          camera commands live in mentions, into_prompt and
+#                          camera_commands. The loader refuses a model without
+#                          complete notes.
 #   model.source_groups  — per mode, params of which at least one has to carry
 #                          material, for inputs the upstream schema leaves
 #                          optional one by one but refuses all empty.
@@ -49,7 +60,10 @@
 #   param.into_prompt    — for an `items` list the endpoint has no field for:
 #                          each entry is written into the prompt with this
 #                          template ({n} its place, {start}/{end} its running
-#                          seconds, {prompt} its text), one per line.
+#                          seconds, {at} its start as minutes:seconds.milliseconds,
+#                          {prompt} its text), one per line.
+#   param.first_into_prompt — the template the first entry is written with
+#                          instead, for a model that reads its opening shot apart.
 #   generation_time      — max generation time in seconds (worst case)
 
 models:
@@ -61,7 +75,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Track a selected object as frame masks"
-    guide: "Track a selected object in a video and return per-frame run-length encoded masks for mini-tools."
+    guide: "Segments and tracks objects named in the prompt or picked by points and boxes across a video, returning frame-level RLE mask data for downstream tools."
+    usage:
+      strengths: "SAM 3 can detect, segment and track objects using text or visual prompts such as points and boxes, and can segment all instances of an open-vocabulary concept given as a short text phrase. A presence token improves discrimination between closely related prompts such as 'a player in white' vs 'a player in red'. This endpoint returns frame-level RLE masks."
+      limits: "Only the first 600 seconds of a video are processed. The result is RLE mask data in JSON plus a preview video, for downstream processing. Stable footage with clear subject separation gives better tracking consistency."
+      inputs: {}
+      prompt: "Name what to track with short, concrete labels such as person, dog, car or shirt; list several targets separated by commas. Point and box selections help when the text alone is ambiguous or the target sits in a specific region."
+      sources:
+        - "https://github.com/facebookresearch/sam3"
+        - "https://wavespeed.ai/models/wavespeed-ai/sam3-video-rle"
     generation_time: 600
     icon: "meta"
     params:
@@ -94,7 +116,16 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Transparent cutout with source audio"
-    guide: "Remove a video's background and return transparent VP9 WebM while preserving its source audio."
+    guide: "Removes the whole background of a clip of up to 60 seconds, keeping its frame rate, resolution and audio, rather than erasing one masked object."
+    usage:
+      strengths: "Removes the background from a whole video. The output keeps the input's aspect ratio, resolution, frame rate and audio if present. Accepts .mp4, .mov, .webm, .avi or .gif in H.264, H.265, VP9, AV1 or PhotoJPEG, at input resolutions up to 16K. The webm_vp9 output used here carries alpha, so the background is transparent."
+      limits: "Maximum input duration is 60 seconds; inputs larger than 16000x16000 are rejected."
+      inputs: {}
+      prompt: "Takes no prompt; the source video is the only material."
+      sources:
+        - "https://docs.bria.ai/video-editing/editing/remove-background.md"
+        - "https://wavespeed.ai/docs/docs-api/bria/bria-fibo-video-background-remover"
+        - "https://docs.bria.ai/video-editing/editing/erase-object.md"
     generation_time: 600
     output_type: "video/webm"
     icon: "bria"
@@ -127,7 +158,15 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Erases a masked object across a clip"
-    guide: "Remove the object a white mask video marks from a short video and fill in the background."
+    guide: "Erases what a white-on-black mask video marks from a clip of up to 5 seconds and reconstructs the background behind it."
+    usage:
+      strengths: "Removes the objects a mask video defines and reconstructs the background, preserving frame rate and aspect ratio (within a 16:9 constraint)."
+      limits: "Source and mask must be no longer than 5 seconds; longer videos are rejected, not trimmed. Inputs above 750p are downscaled; 24 fps is recommended. Fast motion, motion blur, occlusion and complex backgrounds can affect removal quality. Audio is not copied here, so the output is silent."
+      inputs: {}
+      prompt: "Takes no prompt: a mask video, white on the areas to remove and black on those to keep, matching the source's duration, dimensions, frame rate and timing, decides what is erased."
+      sources:
+        - "https://docs.bria.ai/video-editing/editing/erase-object.md"
+        - "https://wavespeed.ai/docs/docs-api/bria/bria-video-eraser-mask"
     generation_time: 600
     icon: "bria"
     params:
@@ -154,7 +193,15 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Fills a masked area of a clip"
-    guide: "Generate what a mask video marks around a clip, continuing its content and motion."
+    guide: "Regenerates only the white-masked region of a clip and keeps the black areas, rather than rewriting the whole clip from a prompt."
+    usage:
+      strengths: "An all-in-one video creation and editing model, used here for masked video-to-video editing (inpainting). It takes a source video, a mask video and a prompt; white mask areas are generated and black areas kept."
+      limits: "Very long video is trimmed or uniformly sampled to around 5 seconds, and very high-resolution video is resized. The 14B model is listed at about 81 frames."
+      inputs: {}
+      prompt: "Describe the content of the output video as a descriptive prompt, not as an instruction."
+      sources:
+        - "https://github.com/ali-vilab/VACE"
+        - "https://github.com/ali-vilab/VACE/blob/main/UserGuide.md"
     generation_time: 600
     icon: "alibaba"
     params:
@@ -222,6 +269,14 @@ models:
     tier: "recommended"
     description: "Top-ranked; synced audio up to 4K"
     guide: "The default for a final prompt-only shot: the highest-rated model on both independent boards, a short shot that arrives with its own soundtrack."
+    usage:
+      strengths: "Generates video with synchronized native audio. Its world knowledge means prompts need not be as prescriptive as with Veo. Renders on-screen text accurately and in sync with the visuals. Follows camera directions such as push in, dolly zoom or a static shot. By default it composes a few different shots. Outputs 360p, 720p, 1080p or 4K."
+      limits: "Aspect ratios are 16:9 and 9:16 only. 1080p and 4K are upscaled. Negative prompts are not supported; write negatives into the prompt ('Do not do X'). Only English has been evaluated; other languages may work but results can vary. Every output carries SynthID watermarking."
+      inputs: {}
+      prompt: "Describe scene, camera movement, lighting, mood and action, the audio or music you want, and any on-screen text (type, placement, animation). Events can be placed at given times in plain words. Ask for a single continuous shot to avoid the default few shots. English is fully supported."
+      sources:
+        - "https://aistudio.google.com/docs/omni.md.txt"
+        - "https://deepmind.google/models/gemini-omni/prompt-guide/"
     generation_time: 600
     icon: "gemini"
     params:
@@ -262,6 +317,15 @@ models:
     tier: "optional"
     description: "30s in one take with native audio"
     guide: "The strongest plain prompt-to-video when there are no assets to feed it: second-best measured model in the world, at up to 30 seconds with audio."
+    usage:
+      strengths: "Generates up to 30 seconds of video in a single pass from text, with an audio track by default and natural multilingual voice output. Alibaba cites continuous unbroken shots, one-take sequences and realistic faces with synchronized micro-expressions. Outputs 480P, 720P or 1080P MP4 at 30 fps."
+      limits: "Duration is an integer from 2 to 30 s. Alibaba says audio texture and on-screen text rendering accuracy 'are improving but not yet where we want them'. The model is in preview."
+      inputs: {}
+      prompt: "Chinese and English are supported, up to 20,000 characters; longer prompts are truncated. A 30 s take leaves room for narrative pacing, continuous camera moves and one-take sequences, so describe the whole take."
+      sources:
+        - "https://alibabacloud.com/blog/alibaba-unveils-wan3-0-with-twice-as-long-video-outputs-from-a-richer-variety-of-inputs_603439"
+        - "https://www.alibabacloud.com/blog/603452"
+        - "https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference"
     generation_time: 600
     icon: "alibaba"
     params:
@@ -305,8 +369,18 @@ models:
     mode: "t2v"
     takes_prompt: true
     tier: "optional"
-    description: "45s takes with audio, Prime for detail"
-    guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs the higher-quality HappyWan Prime model."
+    description: "45s takes with audio, Prime for speed"
+    guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Generates up to 45 s of video in a single pass from text, at 480P, 720P or 1080P, with an audio track that can be turned off. One prompt can direct subject movement, camera work, lighting and visual style, and the audio can carry dialogue, ambience or sound. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "Duration is an integer from 2 to 45 s, set only by the duration setting; a length written in the prompt does not change it."
+      inputs: {}
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Describe one main action with its setting, camera movement, lighting and atmosphere. For speech, name the spoken language and write the lines clearly, kept apart from the visual instructions."
+      sources:
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://wavespeed.ai/models/alibaba/happywan/text-to-video"
     generation_time: 900
     icon: "alibaba"
     params:
@@ -327,7 +401,7 @@ models:
         values: [true, false]
         fill: "panel"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -378,6 +452,21 @@ models:
     tier: "recommended"
     description: "Top-rated, 2K from mixed refs"
     guide: "The default for a final reference shot: the highest-rated model in the catalog, at the sharpest single-clip resolution any reference endpoint offers."
+    usage:
+      strengths: "MiniMax describes H3 as understanding unified context across text, images, video and audio, generating video with native stereo sound up to 15 seconds at 2K. Voice, sound effects and music are jointly modelled, with native multi-shot modelling. A reference video can supply camera movement, cuts or rhythm, and MiniMax highlights V2V motion transfer."
+      limits: "Up to 9 reference images across the image and style slots, 3 videos and 3 audios. Each video or audio clip is 2-15 s, at most 15 s per kind in total. Images must be 256-5760 px, aspect ratio 0.4-2.5. Output is 4-15 s at 768p or 2K. WaveSpeed needs an image or video; audio cannot be sent alone."
+      inputs:
+        audios: "A standalone audio asset that the prompt either copies in full or in part (its dialogue, lyrics or sound effects) or follows only for voice timbre and delivery, music style, beat or rhythm. MiniMax's example has a character from an image sing with vocals matching a reference audio."
+        images: "Each image either supplies visible content to reuse (a person, animal, object, scene, costume, prop, style, action or pose), or serves as a concrete frame (first frame, keyframe, last frame or composition anchor), or as a storyboard mapped to shots. One subject may be defined by several images; the prompt states what each provides."
+        style_images: "Reference images for the visual style of the result. MiniMax's guide lists styles among the content a reference can supply, kept either by transfer to another subject or as broad similarity in style, composition or atmosphere."
+        videos: "A whole-video source whose camera movement, cuts, rhythm or temporal structure the result follows, or which is edited or continued from its end; a person, object, scene or action in it can also be reused. Its sound is not an audio reference merely because the file contains sound."
+      prompt: "MiniMax's guides write the prompt in English, keeping dialogue, lyrics and visible on-screen text in their original language. State each reference's role and how closely it is kept; describe shots and cuts, camera moves as plain English sentences, each speaker's lines, ambience and audience-only music. At most 7000 characters."
+      sources:
+        - "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md"
+        - "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md"
+        - "https://minimax.io/blog/minimax-h3"
+        - "https://platform.minimax.io/docs/api-reference/video-generation-v2-create"
+        - "https://wavespeed.ai/models/minimax/h3/reference-to-video"
     generation_time: 600
     icon: "minimax"
     source_groups:
@@ -448,7 +537,8 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["ref"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        first_into_prompt: "[Shot 1] {prompt}"
+        into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
 
   - name: "gemini-omni-1.1-flash-reference-to-video"
@@ -458,7 +548,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "6 refs, 4K, lip-synced audio"
-    guide: "For a short reference-locked shot built from up to six images, at 4K, with spoken dialogue produced in the same pass."
+    guide: "Reference shots from up to six images (at most two characters) and up to three 3-second likeness clips, up to 4K, with no audio references."
+    usage:
+      strengths: "Keeps a character, object or environment consistent across the scene from reference images, and can take short reference videos for visual likeness. Generates synchronized native audio and renders on-screen text in sync with the visuals. Outputs up to 4K (1080p and 4K are upscaled)."
+      limits: "Up to 6 reference images, at most 3 per character and 2 characters. Up to 3 reference videos of up to 3 s each for 3 to 10 s outputs; their audio is ignored. Multi-video prompting may degrade results. Audio references are not supported. Aspect ratios 16:9 and 9:16 only. Only English has been evaluated."
+      inputs:
+        images: "Subject reference images of characters, objects or environments the model keeps consistent: up to 3 per character for up to 2 characters, within a 6-image total. The prompt says in plain words how each is used. A storyboard picture works if the prompt says to follow it in order starting top left."
+        style_images: "Style reference images, sent as further reference images within the 6-image total; the prompt says in plain words that their style is to be applied."
+        videos: "Reference clips for visual likeness only; any audio in them is ignored. Up to 3 clips of up to 3 s each for 3 to 10 s outputs. Referencing or reasoning across several videos is not supported and may give degraded or unexpected outputs."
+      prompt: "Say in plain words how each reference image or video should be used. Describe scene, camera movement, lighting, mood and the audio you want; events can be placed at given times in plain words. Ask for a single continuous shot to avoid multiple shots. English is fully supported."
+      sources:
+        - "https://aistudio.google.com/docs/omni.md.txt"
+        - "https://deepmind.google/models/gemini-omni/prompt-guide/"
     generation_time: 600
     icon: "gemini"
     source_groups:
@@ -484,7 +585,7 @@ models:
         accepts: "image"
         optional: true
         fill: "pool"
-        mention: "<IMAGE_REF_{i}>"
+        mention: "the reference image {n}"
       style_images:
         description: "Style reference images"
         default: null
@@ -530,7 +631,20 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "30s takes from 20 mixed assets"
-    guide: "For assembling one long continuous scene out of many supplied assets, including reference audio, rather than locking one subject into a short shot."
+    guide: "Mixes reference images, video clips and audio clips in one request for takes of 2 to 30 s, longer than the other reference models' shots."
+    usage:
+      strengths: "Freely combines reference images, videos and audio in one request and generates up to 30 s with audio. Alibaba says it replicates characters, props, audio, spatial layouts and styles from references, keeps facial features, hairstyle, clothing, accessories, logos and material details stable, and keeps voices consistent."
+      limits: "Up to 10 images, 5 videos and 5 audio clips. Video and audio clips are 1 to 15 s each, at most 15 s in total per type. With video input, input plus output duration must not exceed 30 s; without it, 2 to 30 s. Audio texture and on-screen text accuracy are still improving. The model is in preview."
+      inputs:
+        audios: "Reference audio clips (wav or mp3, 1 to 15 s each, 15 s in total) whose audio and voices the model replicates. Alibaba recommends reference images plus reference audio for audio-driven generation. Clips are numbered by their order among the audio inputs."
+        images: "Reference images (240 to 8000 px per side, aspect ratio at most 8:1, up to 20 MB) of characters, props, spatial layouts or styles that the model replicates. Images are numbered by their order among the image inputs."
+        style_images: "Style references, sent as further reference images within the 10-image total; Alibaba says cinematic tone is rendered accurately and multi-style projects avoid style bleed."
+        videos: "Reference clips (mp4 or mov, 1 to 15 s each, 15 s in total, at least 16 fps); their total length plus the output length must not exceed 30 s. Clips are numbered by their order among the video inputs."
+      prompt: "Chinese and English are supported, up to 20,000 characters; longer prompts are truncated. The prompt can refer to each reference by its type and order, counted separately for images, videos and audio."
+      sources:
+        - "https://alibabacloud.com/blog/alibaba-unveils-wan3-0-with-twice-as-long-video-outputs-from-a-richer-variety-of-inputs_603439"
+        - "https://www.alibabacloud.com/blog/603452"
+        - "https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference"
     generation_time: 600
     icon: "alibaba"
     source_groups:
@@ -616,7 +730,22 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "45s scenes from images, clips, audio"
-    guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs the higher-quality HappyWan Prime model."
+    guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Freely combines reference images, video clips and audio clips in one request and generates up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. Images can guide characters, objects, environments and visual style; video clips can convey movement, gestures, pacing and camera behaviour; audio clips give sound references. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "At least one reference is required. Up to 50 images, 10 videos and 10 audio clips; video and audio clips are 2 to 45 s each, at most 45 s in total per type. References guide the result and may not be reproduced exactly, and extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
+      inputs:
+        audios: "Reference audio clips (wav or mp3, 2 to 45 s each, 45 s in total, up to 15 MB each) that guide sound, paired with written instructions."
+        images: "Reference images (JPEG, JPG, PNG, BMP, WEBP, HEIC, HEIF, TIFF or GIF; 240 to 8000 px per side, aspect ratio at most 8:1, up to 30 MB) of characters, objects, environments or visual style."
+        videos: "Reference clips (mp4 or mov, 2 to 45 s each, 45 s in total, 24 to 60 fps, 240 to 4096 px per side, up to 200 MB) for movement, gestures, pacing or camera behaviour; keep them focused on the wanted action."
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. State which reference controls appearance, motion or sound. For speech, name the spoken language and write the lines clearly."
+      sources:
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://www.alibabacloud.com/help/en/model-studio/video-generate-edit-model/"
+        - "https://wavespeed.ai/models/alibaba/happywan/reference-to-video"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/reference-to-video"
     generation_time: 900
     icon: "alibaba"
     source_groups:
@@ -667,7 +796,7 @@ models:
         fill: "pool"
         mention: "Video {n}"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -685,7 +814,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Holds visual style, not just faces"
-    guide: "For carrying a look — art style, palette, scene treatment — into a new shot, not only a face or a prop."
+    guide: "Image-only references (up to nine), with the prompt naming the exact subject in each picture; 3 to 15 s, no video or audio references."
+    usage:
+      strengths: "Fuses the main characters from multiple reference images into a smooth video of the scene the prompt describes. Alibaba says version 1.1 integrates multiple references better for precise visual fidelity of products, characters and scenes, with smoother motion in complex action, better instruction following and richer visual detail."
+      limits: "Reference images only, 1 to 9 per request. Duration is an integer from 3 to 15 s. The prompt is limited to 5,000 non-Chinese or 2,500 Chinese characters; anything beyond is truncated."
+      inputs:
+        images: "Reference images (JPEG, PNG or WEBP; short side at least 400 px, 720P or higher recommended; up to 20 MB), up to 9 in total with style images. Their main characters, products or scene elements are fused into the video. Images are numbered in order, and the prompt must name the exact subject in each."
+        style_images: "Style references, sent as further reference images within the 9-image total; as with any reference image, the prompt must specify exactly what to take from it."
+      prompt: "Any language, up to 5,000 non-Chinese or 2,500 Chinese characters. Describe the elements and visual features you want in the video, and name the exact subject in each referenced image (for example, the woman in a red qipao)."
+      sources:
+        - "https://www.alibabacloud.com/blog/603293"
+        - "https://www.alibabacloud.com/help/en/model-studio/happyhorse-reference-to-video-api-reference"
     generation_time: 600
     icon: "alibaba"
     params:
@@ -744,7 +883,19 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Up to 4K from images, videos and audio"
-    guide: "Builds a new 3-30 second shot from reference images, reference videos and reference audio you name in the prompt, up to 4K with optional HDR at 1080p and 4K; it can keep a reference video's own sound."
+    guide: "Kling's full reference tier: up to 15 references including voice samples, 3-30 seconds, up to 4K with optional HDR and stereo sound."
+    usage:
+      strengths: "Kling describes 4.0 as a native multimodal model with more stable complex motion and stronger consistency across diverse references. Different references can supply character appearance, actions, camera shots, scenes or audio. It adds two-channel stereo audio with synchronized voices and dialogue, 21:9 framing, and 4K HDR and 1080p HDR output."
+      limits: "At most 15 references: 10 images across the image and style slots, 5 videos and 3 audios. Each video 3-30 s, all videos together at most 30 s. Each audio 5-30 s, used only as a voice; music and sound effects cannot be uploaded. No HDR at 720p. Subtitles and background music may appear unless excluded."
+      inputs:
+        audios: "A voice sample that gives a speaker their voice; it does not reproduce the original recording, music or timing. Background music and sound effects are generated from the prompt instead. Each sample is 5-30 s."
+        images: "Each image is given a role in the prompt: a character's facial features, hairstyle and clothing, a scene whose spatial layout and lighting are kept, or a composition to preserve. A storyboard image can set shot order, framing and camera paths; ask for finished frames, or its grid lines and annotations may appear."
+        style_images: "Reference images whose style the result should take; Kling lists style among what its reference mode controls."
+        videos: "Each clip is given a role in the prompt: action choreography and pacing, or camera path and pacing, with the subject and scene supplied separately. With Keep original sound on, the clip's own audio is kept instead of new audio being generated."
+      prompt: "State each reference's role and what should not carry over; organize events in time segments; write dialogue in quotation marks in Chinese, English, Japanese, Korean, Spanish, Portuguese, German, French or Hindi. Fewer than 8,000 tokens. Panel duration and a set aspect ratio override the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/usage-guide/kling-4-0.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video"
     generation_time: 600
     icon: "kling"
     source_groups:
@@ -840,7 +991,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Fast 720p from image and video refs"
-    guide: "Quick 720p shots of 3-20 seconds from reference images and reference videos you name in the prompt; it can keep a reference video's own sound."
+    guide: "Kling's fast reference tier: 720p, 3-20 seconds, from reference images and videos only, with no voice samples."
+    usage:
+      strengths: "Kling designs 4.0 Flash for high-frequency creative experimentation and short video creation. WaveSpeed describes it taking reference images for characters, products or styles and reference videos for motion, camera and pacing, with synchronized audio, optionally keeping a reference video's own sound."
+      limits: "Output is 720p only, so SDR only, and 3-20 s long. Kling lists voice cloning and element-bound voice as not supported on Flash. Each reference video 3-20 s, all videos together at most 20 s. Up to 10 images across the image and style slots, and 5 videos."
+      inputs:
+        images: "Each image is given a role in the prompt, such as a character, product or style to keep consistent."
+        style_images: "Reference images whose style the result should take; WaveSpeed lists styles among what Flash's reference images keep consistent."
+        videos: "Each clip is given a role in the prompt for motion, camera or pacing; together the clips are used for up to 20 s. With Keep original sound on, the clip's own audio is kept instead of new audio being generated."
+      prompt: "Give each reference image or video its role, then describe the subject, scene, action, camera and sound you want. Kling 4.0's documented limit is fewer than 8,000 tokens, with dialogue in quotation marks in the language to be spoken. Panel duration overrides the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/usage-guide/kling-4-0.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/reference-to-video"
     generation_time: 300
     icon: "kling"
     source_groups:
@@ -914,7 +1076,20 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "30s from images, videos and audio"
-    guide: "Builds a 4-30 second shot with generated sound from reference images, reference videos and reference audio; say in the prompt what each one is for."
+    guide: "MAGI-2's reference mode: mixes reference images, video clips and audio clips in one generation, for 4–30 second clips with generated sound."
+    usage:
+      strengths: "MAGI-2 generates synchronized video and audio natively, including dialogue with lip-sync, foley, ambient sound and music, up to 30 seconds at 1080p and 25 fps. Omni-reference combines images, video clips and audio clips in one generation; Sand AI's example locks character appearance, wardrobe and environments via reference images. It offers precision timeline and shot-cut control."
+      limits: "Sand AI says extreme high-speed motion can occasionally produce trajectory or continuity artifacts, medium- and wide-shot 2D animation can look overly smooth in fine local motion, and complex soundscapes have room for richer layering. Reference videos and audio each have a 30-second total; longer clips may be shortened."
+      inputs:
+        audios: "Reference audio clips (2–30 seconds each, 30 seconds combined) that provide speech or sound for the new clip; say what each contributes. References guide generation; source audio is not kept unchanged."
+        images: "Reference images for subjects, setting or style. Say which features of each to use and what can change, and tell apart subjects sharing one image by position or appearance."
+        style_images: "Images whose visual style the result should take on. Sand AI advises pairing a style reference image with concrete details, and shows one take conditioned on five paintings with smooth stylistic transitions."
+        videos: "Reference video clips (2–30 seconds each, 30 seconds combined), for example to communicate movement. Keep the important action near the beginning of each clip; clips guide generation and are not spliced into the result."
+      prompt: "Describe subjects, setting, action and outcome, plus visual style, camera, pace and sound; for dialogue name the speaker and quote the line. Say what each reference contributes and which details must stay. Match any timeline to the selected duration, or content is compressed. Up to 15,000 characters."
+      sources:
+        - "https://sand.ai/blog/magi-2"
+        - "https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video"
+        - "https://sand.ai/resource/magi-2-prompt-guide/"
     generation_time: 600
     icon: "sandai"
     source_groups:
@@ -995,7 +1170,20 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "4K from a prompt, or from up to 50 refs"
-    guide: "Bring your own cast, look and soundtrack: in reference to video it takes reference images, videos and audio together and returns 4K; in text to video it works from the prompt alone."
+    guide: "Seedance 2.5's full model: up to 30 reference images, 10 videos and 10 audio clips, 4-30 seconds, rendered natively up to 4K."
+    usage:
+      strengths: "Generates one coherent clip of 4-30 seconds with native audio, from the prompt alone or from up to 30 reference images, 10 videos and 10 audio clips; audio can be the only reference. References can carry subjects, motion, 3D clay-model previz, style, audio, storyboards or keyframes. Outputs up to 4K, 10-bit at 1080p and 4K."
+      limits: "Directly uploaded reference images or videos containing real human faces are not supported. Each reference video or audio clip must be 2-30 s, at most 30 s in total per type. 1080p and 4K use H.265, which some players cannot play. Rendered text can be misspelled, and subtitles or music can appear despite 'no subtitles' or 'no BGM'."
+      inputs:
+        audios: "Reference audio clips (wav or mp3), numbered by upload order; each can supply music, dialogue, voice or timbre, and the prompt binds it to a character. Audio can be the only reference."
+        images: "Reference images numbered by upload order: a subject (person, object, scene or virtual character; multi-view supported), lighting and filters, a line-art storyboard (best at 15 panels or fewer, followed loosely) or keyframes (followed closely). The prompt states each role and which part to use."
+        style_images: "Style references: images whose visual style the video takes, the style-reference role ByteDance lists among reference roles."
+        videos: "Reference videos (mp4 or mov), numbered by upload order: action, expression, camera movement or effects to follow, or a coarse 3D clay-model video whose motion is re-rendered in the target style. The prompt says which part of which video to follow."
+      prompt: "Name each reference by upload order and say what it provides; integer-second timestamps are supported. Asking to edit or extend a reference video makes it an editing or extension task, which allows only an adaptive ratio. 11 languages; at most 500 Chinese characters or 1,000 English words recommended."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md"
+        - "https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md"
     generation_time: 600
     icon: "seedream"
     source_groups:
@@ -1087,6 +1275,20 @@ models:
     tier: "optional"
     description: "Quick takes up to 30s, or up to 20 refs"
     guide: "The faster, cheaper tier of Seedance 2.5: 4-30 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
+    usage:
+      strengths: "The flash model of the Seedance 2.5 series: one coherent clip of 4-30 seconds with native audio, from the prompt alone or from reference images, videos and audio; audio can be the only reference. References can carry subjects, motion, 3D clay-model previz, style, audio, storyboards or keyframes."
+      limits: "At most 10 reference images, 5 videos and 5 audio clips. ByteDance renders only 480p and 720p; WaveSpeed says its 1080p and 4K 'are generated at 720p and upscaled'. Directly uploaded reference images or videos containing real human faces are not supported. Each reference video or audio clip must be 2-30 s, 30 s in total per type."
+      inputs:
+        audios: "Reference audio clips (wav or mp3), numbered by upload order; each can supply music, dialogue, voice or timbre, and the prompt binds it to a character. Audio can be the only reference."
+        images: "Reference images numbered by upload order: a subject (person, object, scene or virtual character; multi-view supported), lighting and filters, a line-art storyboard (best at 15 panels or fewer, followed loosely) or keyframes (followed closely). The prompt states each role and which part to use."
+        style_images: "Style references: images whose visual style the video takes, the style-reference role ByteDance lists among reference roles."
+        videos: "Reference videos (mp4 or mov), numbered by upload order: action, expression, camera movement or effects to follow, or a coarse 3D clay-model video whose motion is re-rendered in the target style. The prompt says which part of which video to follow."
+      prompt: "Name each reference by upload order and say what it provides; integer-second timestamps are supported. Asking to edit or extend a reference video makes it an editing or extension task, which allows only an adaptive ratio. 11 languages; at most 500 Chinese characters or 1,000 English words recommended."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md"
+        - "https://wavespeed.ai/models/bytedance/seedance-2.5-flash/text-to-video"
+        - "https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md"
     generation_time: 300
     icon: "seedream"
     source_groups:
@@ -1178,6 +1380,23 @@ models:
     tier: "optional"
     description: "Quick drafts to try an idea, 4-15s"
     guide: "Quick drafts to see how an idea moves before a longer take: 4-15 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
+    usage:
+      strengths: "Seedance 2.0's tier for a balance of cost and speed when top-tier quality is not required: 4-15 second clips with native audio, from the prompt alone or from reference images, videos and audio. Images give character, style and composition; videos subject, camera movement, action and style; audio timbre, melody and dialogue."
+      limits: "Audio cannot be the only reference. Each reference video or audio clip must be 2-15 s, 15 s in total per type. ByteDance renders only 480p and 720p. Reference images or videos with real human faces are not supported. Using the full reference limit is discouraged; 4-5 assets are recommended. Precise timing such as 0-3 seconds is unstable."
+      inputs:
+        audios: "Reference audio (wav or mp3): voice timbre, music melody or dialogue content for the video. It needs a reference image or video beside it."
+        images: "Reference images numbered by upload order: character appearance, scene, style or composition. For a face, an extra head-only close-up beside a full-body photo helps; multi-view character images are not recommended."
+        style_images: "Style references: images whose visual style the video takes; ByteDance lists style among the elements omni reference extracts from assets."
+        videos: "Reference videos (mp4 or mov): subject, action, camera movement, style or sound effects to follow; the prompt names which part of which video."
+      prompt: "Bind each subject to its reference and say what to take from it. Order events by numbered shots: the model responds to shot numbers, not timestamps. Keep dialogue in one language. Chinese, English, Spanish, Indonesian, Portuguese and Japanese; at most 500 Chinese characters or 1,000 English words recommended."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-0.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-0-prompt-guide.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md"
+        - "https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md"
+        - "https://docs.byteplus.com/docs/en/modelark/video-generation-tutorial.md"
+        - "https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md"
     generation_time: 300
     icon: "seedream"
     source_groups:
@@ -1258,7 +1477,7 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["t2v", "ref"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        into_prompt: "Shot {n}: {prompt}"
         fill: "storyboard"
 
   - name: "minimax-h3-text-to-video"
@@ -1272,7 +1491,18 @@ models:
     camera_commands: *minimax_h3_camera_commands
     tier: "optional"
     description: "2K with sound, 21:9 through 9:16"
-    guide: "A 2K clip with generated sound, in the widest range of framings, from 21:9 through 9:16."
+    guide: "Builds sound and picture together from one prompt, for 4-15 seconds at up to 2K in six framings from 21:9 to 9:16."
+    usage:
+      strengths: "From text alone, H3 builds a complete audiovisual timeline: up to 15 seconds at 2K with native stereo sound, voice, sound effects and music jointly modelled, and native multi-shot modelling. MiniMax highlights instruction following and accurate text and brand rendering."
+      limits: "Output is 4-15 s at 768p or 2K, in 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16; text-to-video needs a concrete ratio, not adaptive. The prompt is at most 7000 characters. MiniMax says visual detail can still be improved in certain scenarios."
+      inputs: {}
+      prompt: "MiniMax's guides write the prompt in English, keeping dialogue and on-screen text in their original wording. Describe shots and cuts, camera moves as plain English sentences, each speaker's lines, ambience and audience-only music, or ask for complete silence. At most 7000 characters."
+      sources:
+        - "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md"
+        - "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md"
+        - "https://minimax.io/blog/minimax-h3"
+        - "https://platform.minimax.io/docs/api-reference/video-generation-v2-create"
+        - "https://wavespeed.ai/models/minimax/h3/text-to-video"
     generation_time: 600
     icon: "minimax"
     params:
@@ -1302,7 +1532,8 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["t2v"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        first_into_prompt: "[Shot 1] {prompt}"
+        into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
 
   - name: "kling-v4.0-text-to-video"
@@ -1312,7 +1543,15 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Up to 4K HDR, 21:9, with stereo sound"
-    guide: "Cinematic clips of 3-30 seconds from a prompt alone, up to 4K with optional HDR at 1080p and 4K, framed as wide as 21:9, with stereo sound."
+    guide: "Kling's full text tier: 3-30 seconds, up to 4K with optional HDR, framed as wide as 21:9, with stereo dialogue."
+    usage:
+      strengths: "Kling describes 4.0 as a native multimodal model with more stable complex motion and more controllable storytelling, generating up to 30 seconds natively with smart shot-splitting on by default. A short idea is expanded; a clear description is followed faithfully. Output has two-channel stereo audio, 21:9 framing, and 4K HDR and 1080p HDR."
+      limits: "Output is 3-30 s at 720p, 1080p or 4K, framed 16:9, 9:16, 1:1 or 21:9. HDR is available only at 1080p and 4K. Subtitles and background music may be added unless the prompt says not to. The prompt must be fewer than 8,000 tokens."
+      inputs: {}
+      prompt: "Describe the subject and event; organize events in time segments, with hard cuts if wanted; describe camera moves such as push-in, pan, tracking or orbit; quote dialogue in the language to be spoken, with age, tone and emotion. Fewer than 8,000 tokens; panel duration overrides the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/usage-guide/kling-4-0.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.0/text-to-video"
     generation_time: 600
     icon: "kling"
     params:
@@ -1361,6 +1600,14 @@ models:
     tier: "optional"
     description: "Fast 720p drafts from a prompt, 3-20s"
     guide: "Quick 720p drafts of 3-20 seconds from a prompt alone, framed as wide as 21:9, to try an idea before a longer take."
+    usage:
+      strengths: "Kling designs 4.0 Flash for high-frequency creative experimentation and short video creation, with up to 20 seconds per generation. WaveSpeed describes sound generated together with the picture, steered through the prompt (ambience, music, a line of dialogue), and a 21:9 ultrawide option."
+      limits: "Output is 720p only and 3-20 s long, framed 16:9, 9:16, 1:1 or 21:9. At 720p there is no HDR."
+      inputs: {}
+      prompt: "Name the subject, action, setting and camera movement, and describe the sound wanted. Kling 4.0's documented limit is fewer than 8,000 tokens, with dialogue in quotation marks in the language to be spoken; panel duration overrides the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/usage-guide/kling-4-0.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/text-to-video"
     generation_time: 300
     icon: "kling"
     params:
@@ -1395,7 +1642,16 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Up to 30s with sound and dialogue"
-    guide: "Long single takes of 4-30 seconds from a prompt, with generated sound and spoken lines written in quotation marks."
+    guide: "MAGI-2 from text alone, for 4–30 second clips with generated dialogue, sound effects or music."
+    usage:
+      strengths: "Generates synchronized video and audio natively, including dialogue with lip-sync, foley, ambient sound and music, up to 30 seconds at 1080p and 25 fps in six aspect ratios, with precision timeline and shot-cut control. Sand AI shows continuous single-take style transitions."
+      limits: "Sand AI says extreme high-speed motion can occasionally produce trajectory or continuity artifacts, medium- and wide-shot 2D animation can look overly smooth in fine local motion, and complex soundscapes have room for richer layering. Quoted dialogue is guidance; wording, pronunciation and timing may vary."
+      inputs: {}
+      prompt: "Describe subjects, setting, action and outcome, plus style, camera and sound; put dialogue in quotation marks and identify the speaker. Plan cuts and sound cues on a timeline that matches the selected duration, or content is compressed. Up to 15,000 characters."
+      sources:
+        - "https://sand.ai/blog/magi-2"
+        - "https://wavespeed.ai/models/sand-ai/magi-2/text-to-video"
+        - "https://sand.ai/resource/magi-2-prompt-guide/"
     generation_time: 600
     icon: "sandai"
     params:
@@ -1436,6 +1692,16 @@ models:
     tier: "recommended"
     description: "Native audio, 4K ladder, end frame"
     guide: "The highest-fidelity short shot: 4K picture with synchronized audio in one pass."
+    usage:
+      strengths: "Brings a still to life as video with synchronized native audio. First-and-last-frame mode generates continuous video between two frames, suited to complex camera orbits, zoom transitions and seamless loops. Renders on-screen text in sync with the visuals. Outputs up to 4K (1080p and 4K are upscaled)."
+      limits: "First-and-last-frame interpolation supports 3 to 10 s. Aspect ratios 16:9 and 9:16 only. Negative prompts are not supported; write negatives into the prompt. Only English has been evaluated. Images with certain recognizable people are not supported; images containing minors cannot be uploaded in the EEA, Switzerland or the UK."
+      inputs:
+        image: "Source image; the model decides how to use it depending on the prompt. Google recommends high-resolution images with specific motion descriptions. In first-last mode it is the starting frame. A storyboard picture works if the prompt says to follow it in order starting top left."
+        end_image: "Ending frame: the model animates the scene from the first frame to this frame, at 3 to 10 s. The prompt should state precisely what the final frame reveals."
+      prompt: "Describe the camera movement, subject motion and environmental effects specifically, plus lighting and audio. With two frames, define what is in the first frame, the camera movement or transition between, and what the final frame reveals. Ask for one continuous shot to avoid cuts. English is fully supported."
+      sources:
+        - "https://aistudio.google.com/docs/omni.md.txt"
+        - "https://deepmind.google/models/gemini-omni/prompt-guide/"
     generation_time: 600
     icon: "gemini"
     params:
@@ -1487,7 +1753,20 @@ models:
     camera_commands: *minimax_h3_camera_commands
     tier: "recommended"
     description: "Most-voted #1; native 2K, 15s"
-    guide: "The most-voted #1 on blind preference, at native 2K and up to 15 seconds."
+    guide: "Develops a first frame, or bridges a first and last frame usually in one continuous shot, into 4-15 seconds at up to 2K, with the image setting the framing."
+    usage:
+      strengths: "From a first frame, the video develops forward from that picture; with a first and last frame, it follows a continuous path between them. Output is up to 15 seconds at 2K with native stereo sound, voice, sound effects and music jointly modelled. MiniMax's guide keeps the image's character identity, clothing, colours, key objects and spatial relationships consistent."
+      limits: "Output is 4-15 s at 768p or 2K; the aspect ratio always follows the input image. Images must be 256-5760 px per side, aspect ratio 0.4-2.5, at most 30 MB. With first and last frames, MiniMax generally favours a single shot and uses multiple shots only when specified. The prompt is at most 7000 characters."
+      inputs:
+        image: "The first frame, the picture at 0.00 seconds belonging to the first shot; the video develops forward from it, keeping its character identity, clothing and spatial relationships."
+        end_image: "The last frame, reached by the final shot at the end of the video; with the first frame, the prompt describes how subject, poses, composition and lighting change from one to the other."
+      prompt: "MiniMax's guides write the prompt in English, keeping dialogue and on-screen text in their original wording. Describe how the picture develops or the path to the last frame, shots and cuts, camera moves as plain English sentences, speakers' lines, ambience and audience-only music. At most 7000 characters."
+      sources:
+        - "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md"
+        - "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md"
+        - "https://minimax.io/blog/minimax-h3"
+        - "https://platform.minimax.io/docs/api-reference/video-generation-v2-create"
+        - "https://wavespeed.ai/models/minimax/h3/image-to-video"
     generation_time: 600
     icon: "minimax"
     params:
@@ -1523,7 +1802,8 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["i2v"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        first_into_prompt: "[Shot 1] {prompt}"
+        into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
 
   - name: "wan-3.0-image-to-video"
@@ -1533,7 +1813,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "2-30s, audio you can switch off"
-    guide: "Long form from a still: anything from a 2-second beat to a 30-second take, with audio you can switch off."
+    guide: "Takes from a first frame, or first and last frames, of 2 to 30 s with audio you can switch off; longer than Gemini Omni's image shots."
+    usage:
+      strengths: "Generates from a first frame, or from first and last frames, up to 30 s in one pass, with an audio track that can be turned off and natural multilingual voice output. Alibaba cites continuous, unbroken shots. Outputs 480P, 720P or 1080P; the adaptive ratio recommends a ratio from the input."
+      limits: "First-frame and first-last modes take no audio or other reference inputs. Duration is an integer from 2 to 30 s. Audio texture and on-screen text accuracy are still improving. The model is in preview."
+      inputs:
+        image: "First frame of the video, strictly used as the first frame (JPEG, JPG, PNG without transparency, BMP or WEBP; 240 to 8000 px per side; up to 20 MB)."
+        end_image: "Last frame of the video, strictly used as the last frame."
+      prompt: "Chinese and English are supported, up to 20,000 characters; longer prompts are truncated. Describe the desired video content."
+      sources:
+        - "https://alibabacloud.com/blog/alibaba-unveils-wan3-0-with-twice-as-long-video-outputs-from-a-richer-variety-of-inputs_603439"
+        - "https://www.alibabacloud.com/blog/603452"
+        - "https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference"
     generation_time: 600
     icon: "alibaba"
     params:
@@ -1589,8 +1880,21 @@ models:
     mode: ["i2v", "first_last"]
     takes_prompt: true
     tier: "optional"
-    description: "2-45s from a still, Prime for detail"
-    guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs the higher-quality HappyWan Prime model."
+    description: "2-45s from a still, Prime for speed"
+    guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Animates a first frame, or first and last frames, into a clip of up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. The prompt directs gestures, subject motion, camera movement and how the scene develops; with the ratio left automatic, the framing adapts to the input image. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "First and last frames cannot be combined with reference images, videos or audio. Frames guide the output, but exact reproduction of every detail is not guaranteed, and images with extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
+      inputs:
+        image: "First frame of the video (JPEG, JPG, PNG, BMP, WEBP, HEIC, HEIF, TIFF or GIF, of which only the first frame is used; 240 to 8000 px per side, aspect ratio at most 8:1, up to 30 MB); a clear image showing the intended subject and composition works best."
+        end_image: "Last frame of the video, with the same format limits; its subject and composition should be compatible with the first frame."
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Focus on what should move and how the scene should develop, including gestures and camera direction. For dialogue, name the spoken language and write the lines plainly."
+      sources:
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://wavespeed.ai/models/alibaba/happywan/image-to-video"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/image-to-video"
     generation_time: 900
     icon: "alibaba"
     params:
@@ -1623,7 +1927,7 @@ models:
         modes: ["first_last"]
         fill: "canvas"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -1642,7 +1946,19 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "4K from a frame, up to 30s"
-    guide: "Start from a still, optionally end on another, and get up to 30 seconds at up to 4K with native sound."
+    guide: "Seedance 2.5's full model from a first or first-and-last frame: 4-30 seconds, rendered natively up to 4K, aspect ratio taken from the first frame."
+    usage:
+      strengths: "Animates a first frame, or moves from a first to a last frame, into one coherent clip of 4-30 seconds with native audio, rendered up to 4K with 10-bit colour at 1080p and 4K. The output aspect ratio automatically matches the first-frame image."
+      limits: "The aspect ratio is locked to the first frame and cannot be chosen. A last frame of a different aspect ratio is stretched, so match the two. Images: width/height 0.4-2.5, sides 300-6000 px, under 30 MB. 1080p and 4K use H.265, which some players cannot play."
+      inputs:
+        image: "First frame: the clip opens on this picture and takes its aspect ratio."
+        end_image: "Last frame, used only in first-last-frame mode: the clip ends on this picture; give it the same aspect ratio as the first frame."
+      prompt: "Direct what happens from the first frame: subject action, scene, style, camera movement and sound; integer-second timestamps are supported. 11 languages, including Chinese, English, Japanese and Korean; at most 500 Chinese characters or 1,000 English words recommended."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md"
+        - "https://wavespeed.ai/models/bytedance/seedance-2.5/image-to-video"
+        - "https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md"
     generation_time: 600
     icon: "seedream"
     params:
@@ -1695,6 +2011,18 @@ models:
     tier: "optional"
     description: "Quick takes up to 30s from a frame"
     guide: "The faster, cheaper tier of Seedance 2.5: start from a still, optionally end on another, and get 4-30 seconds with native sound."
+    usage:
+      strengths: "The flash model of the Seedance 2.5 series from a first frame, or from a first to a last frame: one coherent clip of 4-30 seconds with native audio. The output aspect ratio automatically matches the first-frame image."
+      limits: "ByteDance renders only 480p and 720p; WaveSpeed says its 1080p and 4K 'are generated at 720p and upscaled'. The aspect ratio is locked to the first frame. A last frame of a different aspect ratio is stretched. Images: width/height 0.4-2.5, sides 300-6000 px, under 30 MB."
+      inputs:
+        image: "First frame: the clip opens on this picture and takes its aspect ratio."
+        end_image: "Last frame, used only in first-last-frame mode: the clip ends on this picture; give it the same aspect ratio as the first frame."
+      prompt: "Direct what happens from the first frame: subject action, scene, style, camera movement and sound; integer-second timestamps are supported. 11 languages, including Chinese, English, Japanese and Korean; at most 500 Chinese characters or 1,000 English words recommended."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md"
+        - "https://wavespeed.ai/models/bytedance/seedance-2.5-flash/image-to-video"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md"
+        - "https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md"
     generation_time: 300
     icon: "seedream"
     params:
@@ -1746,7 +2074,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Up to 4K HDR from a frame, 3-30s"
-    guide: "Start from a first frame, optionally end on another, and get 3-30 seconds at up to 4K, with optional HDR at 1080p and 4K and stereo sound."
+    guide: "Kling's full frame tier: a first frame with an optional last frame, 3-30 seconds, up to 4K with optional HDR and stereo sound."
+    usage:
+      strengths: "Kling 4.0 starts from a first frame and can end on a set last frame, producing 3-30 seconds at up to 4K, with 4K HDR and 1080p HDR, and two-channel stereo audio with synchronized voices and dialogue. Kling cites more stable complex motion."
+      limits: "Output is 3-30 s at 720p, 1080p or 4K; HDR only at 1080p and 4K. Kling's own image-to-video API follows the first image's aspect ratio, while WaveSpeed's endpoint also accepts a chosen ratio. Subtitles and background music may be added unless the prompt says not to. The prompt must be fewer than 8,000 tokens."
+      inputs:
+        image: "The first frame; the video starts from it, and the prompt describes what happens next."
+        end_image: "The last frame (first-and-last mode); with the first frame it sets the start and end points, and the prompt describes the process that leads to it."
+      prompt: "Describe the motion rather than the picture: what moves after the first frame or the change leading to the last frame, the camera, the sound and events in time segments. Dialogue goes in quotation marks in the language to be spoken. Fewer than 8,000 tokens; panel duration overrides the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/usage-guide/kling-4-0.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.0/image-to-video"
     generation_time: 600
     icon: "kling"
     params:
@@ -1807,6 +2145,15 @@ models:
     tier: "optional"
     description: "Fast 720p drafts from a frame, 3-20s"
     guide: "Quick 720p drafts of 3-20 seconds that start from a first frame, to see how a still moves before a longer take."
+    usage:
+      strengths: "Kling designs 4.0 Flash for high-frequency creative experimentation and short video creation, with up to 20 seconds per generation. WaveSpeed describes the video starting from the given image and keeping its composition, with synchronized audio, so several motions can be tried on the same frame."
+      limits: "First frame only: Kling states first-and-last-frame and multi-keyframe inputs are not supported on Flash. Output is 720p only, so SDR only, and 3-20 s long. Kling's image-to-video API follows the image's aspect ratio, while WaveSpeed's endpoint also accepts a chosen ratio."
+      inputs:
+        image: "The first frame; the video starts from it, keeping its composition, and the prompt describes what happens next."
+      prompt: "Describe the motion, camera and sound after the first frame. Kling 4.0's documented limit is fewer than 8,000 tokens, with dialogue in quotation marks in the language to be spoken; panel duration overrides the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/usage-guide/kling-4-0.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.0-flash/image-to-video"
     generation_time: 300
     icon: "kling"
     params:
@@ -1847,7 +2194,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "30s from a frame with sound, end frame"
-    guide: "Start from a first frame, optionally end on another, and get 4-30 seconds with generated sound."
+    guide: "MAGI-2 from a starting image, optionally guided toward a last frame, for 4–30 second clips with generated sound."
+    usage:
+      strengths: "Animates a starting image into a 1080p video of 4–30 seconds with generated audio, such as dialogue with lip-sync, foley, ambient sound and music; an optional last frame guides the ending. Sand AI describes precision timeline and shot-cut control."
+      limits: "Sand AI says extreme high-speed motion can occasionally produce trajectory or continuity artifacts, medium- and wide-shot 2D animation can look overly smooth in fine local motion, and complex soundscapes have room for richer layering. The starting image may be cropped to fill the selected aspect ratio."
+      inputs:
+        image: "The starting image the clip animates from; it may be cropped to fill the selected aspect ratio, so keep important details away from the edges."
+        end_image: "Optional image that guides the final frame; use subjects and framing compatible with the starting image."
+      prompt: "Optional; describe the movement, camera and sound you want instead of repeating every detail in the image, and for dialogue name the speaker and quote the line. Up to 15,000 characters."
+      sources:
+        - "https://wavespeed.ai/models/sand-ai/magi-2/image-to-video"
+        - "https://sand.ai/blog/magi-2"
+        - "https://sand.ai/resource/magi-2-prompt-guide/"
     generation_time: 600
     icon: "sandai"
     params:
@@ -1900,6 +2258,20 @@ models:
     tier: "optional"
     description: "Quick drafts from a frame, 4-15s"
     guide: "Quick drafts from a still to see how it moves before a longer take: start from a first frame, optionally end on another, 4-15 seconds with native sound."
+    usage:
+      strengths: "Seedance 2.0's tier for a balance of cost and speed when top-tier quality is not required, from a first frame or a first and a last frame: 4-15 second clips with native audio. The aspect ratio can be chosen or left to follow the first frame."
+      limits: "When the chosen aspect ratio differs from the image, the image is cropped around its centre; keep them close. Mismatched image and output sizes can cause stretched or compressed frames. A last frame of a different ratio is cropped to fit. ByteDance renders only 480p and 720p. Precise timing such as 0-3 seconds is unstable."
+      inputs:
+        image: "First frame: the clip opens on this picture; it is cropped around the centre if the chosen aspect ratio differs."
+        end_image: "Last frame, used only in first-last-frame mode: the clip ends on this picture; if its aspect ratio differs, the first frame takes precedence and this one is cropped to fit."
+      prompt: "Direct what happens from the first frame: motion, camera movement, lighting and performance. Order events by numbered shots: the model responds to shot numbers, not timestamps. Chinese, English, Spanish, Indonesian, Portuguese and Japanese; at most 500 Chinese characters or 1,000 English words recommended."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-0.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-0-prompt-guide.md"
+        - "https://docs.byteplus.com/docs/en/modelark/create-video-generation-task-api.md"
+        - "https://docs.byteplus.com/docs/en/modelark/video-generation-tutorial.md"
+        - "https://wavespeed.ai/models/bytedance/seedance-2.0-fast/image-to-video"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md"
     generation_time: 300
     icon: "seedream"
     params:
@@ -1947,7 +2319,7 @@ models:
           duration:
             values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
         modes: ["i2v"]
-        into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
+        into_prompt: "Shot {n}: {prompt}"
         fill: "storyboard"
 
   - name: "wan-2.2-animate-2"
@@ -1956,7 +2328,17 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "Driving video, identity holds 120s"
-    guide: "Recast one character into a scene you describe, holding their identity across a long clip."
+    guide: "Puts the character from one picture through a driving video of up to 120 s, holding identity, with the background described by the prompt."
+    usage:
+      strengths: "End-to-end character animation: the character in the image performs the driving video's full-body motion, hand gestures and facial expressions, with no pose extraction and strong identity preservation, including long videos. The output background follows the prompt. Output runs at 30 fps and follows the driving video's duration and aspect ratio."
+      limits: "Driving videos up to 120 seconds. The image background is ignored. Framing mismatch between image and driving video (camera distance and crop) is the most common cause of weak results; avoid heavy occlusion and strong motion blur. It has no replace mode for keeping the original scene."
+      inputs:
+        image: "A clear character image; the character's identity comes from it and its background is ignored."
+        video: "The driving video whose motion and expressions the character performs, up to 120 seconds; keep the performer clear and the framing similar to the image."
+      prompt: "Describe only how the character and the output background look, not motion; motion wording goes in the separate motion prompt. The official template describes appearance and background objectively, without actions, subjective judgment or inferred emotion."
+      sources:
+        - "https://huggingface.co/Wan-AI/Wan2.2-Animate-2-14B"
+        - "https://wavespeed.ai/models/wavespeed-ai/wan-2.2/animate-2"
     generation_time: 600
     icon: "alibaba"
     params:
@@ -1988,7 +2370,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Characters copy a driving video"
-    guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs the higher-quality HappyWan Prime model."
+    guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Transfers the motion of a driving video, such as dance, gestures, walking, turns or full-body action, onto a character; the video guides movement, timing and camera framing, and the pictures guide appearance and scene details. Outputs 480p, 720p or 1080p for up to 45 s; with audio generation on it generates synchronized audio, and with it off it keeps the driving video's soundtrack. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "Output duration and aspect ratio follow the driving video; only its first 45 s are used and clips under 2 s are extended to 2 s. Movement, appearance and scene details may vary; heavily occluded limbs are harder to follow, and fast, complex motion is followed best when the performer stays in frame. The result may keep the source audio even when audio generation is on. Animals and objects need a reference picture; a text description works only for human-like characters."
+      inputs:
+        images: "Character and scene pictures, up to 50. The first is the performing character and guides face and hairstyle: keep the face and clothing clearly visible and the pose and framing close to the driving video's first frame, full body for full-body motion. Later pictures can add outfits, props or locations."
+        video: "The driving video, 2 to 45 s recommended, with one clearly visible performer and a stable camera; it sets movement, timing, camera framing, duration and aspect ratio."
+      prompt: "Up to 5,000 characters. Required when no character picture is given, in which case it describes a human-like character; otherwise it adds optional direction."
+      sources:
+        - "https://wavespeed.ai/models/alibaba/happywan/motion-control"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/motion-control"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
     generation_time: 900
     icon: "alibaba"
     params:
@@ -2007,7 +2400,7 @@ models:
         fill: "pool"
         mention: "Image {n}"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -2031,6 +2424,15 @@ models:
     tier: "optional"
     description: "Non-human and multi-character casts"
     guide: "Casts the strongest model cannot take: creatures, mascots, and several figures in one frame."
+    usage:
+      strengths: "Makes the character in an image perform the movements, expressions and gestures of the person in a driving video, matching its timing. Works with photos, illustrations, anime characters or any portrait-style image, and WaveSpeed cites great performance for non-human and multiple characters."
+      limits: "Works best with a clear, front-facing character image and a well-lit driving video of a single person with clear, visible movements and expressions and minimal background movement."
+      inputs:
+        image: "The character to animate: a photo, illustration, anime character or other portrait-style image; clear and front-facing works best."
+        video: "The driving video whose movements, expressions and gestures the character performs; one person with minimal background movement works best."
+      prompt: "Takes no prompt: the endpoint has just two inputs, an image and a video."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/dreamactor-v2"
     generation_time: 600
     icon: "seedream"
     params:
@@ -2051,7 +2453,19 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "End frame enforced, not hinted"
-    guide: "For when the end frame must actually be hit rather than merely suggested — the two-frame contract enforced upstream."
+    guide: "Two required keyframes, start and end, with FLUX 3 generating the transition between them; 5–20 seconds at 720p or 1080p with synchronized audio."
+    usage:
+      strengths: "Given the frame a shot opens on and the frame it lands on, FLUX 3 generates the motion that carries one into the other. BFL suggests it for reveals resolving on a set composition, before-and-after transformations and loops returning to the start. Audio is generated in the same call, with on-camera speech in many languages and tight lip-sync."
+      limits: "Whole seconds from 5 to 20. Keep the two frames related; a wider gap gives the model more freedom and unpredictability, and motion and audio may vary with that distance. Speech timing, language, accent and speaker attribution are directable targets, not exact controls; the same performer's voice is not guaranteed across generations."
+      inputs:
+        end_image: "The frame the shot should land on; FLUX 3 generates the motion that carries the start frame into it."
+        image: "The frame the shot should open on; keep it related to the end frame (same subject, scene or camera setup)."
+      prompt: "Describe the visual path from start to end image: what moves, transforms, appears or disappears, the camera path and pace, and what stays stable. For speech, quote the exact words and name a visible speaker or say voiceover; name ambience, effects and music by their source."
+      sources:
+        - "https://docs.bfl.ai/guides/prompting_video_image_to_video.md"
+        - "https://docs.bfl.ml/flux_3/flux3_video.md"
+        - "https://wavespeed.ai/docs/docs-api/black-forest-labs/black-forest-labs-flux-3-start-end-to-video"
+        - "https://docs.bfl.ml/guides/prompting_video_audio.md"
     generation_time: 600
     icon: "flux"
     params:
@@ -2096,7 +2510,16 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Adds 5s at 720p with native audio"
-    guide: "Continues any source clip with a segment the prompt directs, with its own audio"
+    guide: "Continues an existing clip by 4-30 seconds in its own aspect ratio, returned joined to the source, with audio generated for the new part."
+    usage:
+      strengths: "Appends a new 4-30 second segment to an existing video, continuing from its ending and preserving movement, subject continuity and sound flow; the prompt directs what happens next. Audio is generated for the new segment and the original's is kept, returned joined to the original. The aspect ratio stays the source's."
+      limits: "Uses at most the last 30 seconds of the source as context. The aspect ratio cannot be chosen. The new part's volume may differ slightly from the source. Reference videos with real human faces are not supported. Abrupt changes from the source's ending break the seam; a clear ending frame and stable final motion help."
+      inputs: {}
+      prompt: "Use a continuation trigger such as 'continue' or 'extend forward', then describe what happens next: action, camera, lighting, mood, sound. Keep motion and pacing flowing from the ending rather than restating the original. Integer-second timestamps are supported. 11 languages, including Chinese, English, Japanese and Korean."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/seedance-2.5/video-extend"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md"
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5-prompt-guide.md"
     generation_time: 600
     icon: "seedream"
     params:
@@ -2131,6 +2554,17 @@ models:
     tier: "internal"
     description: "#1 on two blind-vote leaderboards"
     guide: "The best-judged prompt-driven rewrite of a whole clip — the default for a final rewrite a human is going to look at"
+    usage:
+      strengths: "Edits a supplied video from a prompt instruction; Alibaba says visuals, plot and dialogue can be modified without full regeneration. Reference images and audio can guide the edit, and Alibaba says characters, props, audio and styles in references are replicated with voice consistency. Outputs 480p, 720p or 1080p."
+      limits: "The source video is trimmed to its first 15 seconds, the output is 2 to 15 s, and the output aspect ratio follows the input video. Up to 10 reference images and 5 audio clips (15 s combined). With audio off, the source audio track is preserved when available. Audio texture and on-screen text accuracy are still improving."
+      inputs: {}
+      prompt: "Chinese and English are supported, up to 20,000 characters. Write the editing instruction describing the desired result. Prompt expansion has a language model rewrite the prompt, which helps short prompts but adds latency."
+      sources:
+        - "https://alibabacloud.com/blog/alibaba-unveils-wan3-0-with-twice-as-long-video-outputs-from-a-richer-variety-of-inputs_603439"
+        - "https://wavespeed.ai/models/alibaba/wan-3.0/video-edit"
+        - "https://www.alibabacloud.com/blog/603452"
+        - "https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference"
+        - "https://github.com/ali-vilab/VACE/blob/main/UserGuide.md"
     generation_time: 600
     icon: "alibaba"
     params:
@@ -2185,7 +2619,14 @@ models:
     takes_prompt: true
     tier: "internal"
     description: "Up to 30s, keeps original audio"
-    guide: "Puts the character from a picture through the moves, gestures and camera of a driving clip of up to 30 seconds, keeping the clip's own soundtrack or making new sound."
+    guide: "Re-casts a 4-30 second driving clip with the character from a picture, following its movements, gestures and camera, and can keep the clip's soundtrack."
+    usage:
+      strengths: "Transfers the motion of a reference video onto the character from a picture: movements, gestures and timing, plus the camera motion, framing and pacing. The output duration and aspect ratio follow the video. It can generate synchronized audio or keep the video's original soundtrack."
+      limits: "Expects a 4-30 second video; only the first 30 seconds of a longer one are used. 1080p 'is generated at 720p and upscaled'. Works best with one clearly visible performer, a stable camera, limbs not heavily occluded, and a picture whose pose and framing are close to the video's first frame."
+      inputs: {}
+      prompt: "Optional extra direction; left empty, the motion is transferred as it is."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/seedance-2.5-flash/motion-control"
     generation_time: 600
     icon: "seedream"
     params:
@@ -2215,7 +2656,17 @@ models:
     takes_prompt: false
     tier: "recommended"
     description: "Acts the audio, not just the mouth"
-    guide: "A still portrait that acts the audio — emotion and reaction, not a mouth stuck on a photo."
+    guide: "Performs the audio from one image with emotion-matched expression and movement, for people, animated characters or pets, without a prompt."
+    usage:
+      strengths: "Animates a single image from an audio file; the emotions and movements of the figure correlate strongly with the audio, with lip-sync, micro-expressions and reactive behaviour. Also supports animated characters and pets, and suits speech, singing and performances."
+      limits: "ByteDance requires audio shorter than 60 seconds; longer audio fails, and long audio may degrade the result. Images under 5 MB and under 4096x4096 px; the clearer the image, the better. Clear, high-quality audio and well-lit frontal images work best."
+      inputs:
+        audio: "The speech or singing the figure performs (WAV or MP3); it drives lip-sync, emotion, expression and movement."
+        image: "The single picture to animate: a portrait or character image (JPG or PNG), including animated characters and pets."
+      prompt: "Takes no prompt: the endpoint's inputs are an image and an audio file."
+      sources:
+        - "https://docs.byteplus.com/docs/en/byteplus-vision/omnihuman-video_generation.md"
+        - "https://wavespeed.ai/models/bytedance/avatar-omni-human-1.5"
     generation_time: 180
     icon: "seedream"
     params:
@@ -2236,7 +2687,16 @@ models:
     takes_prompt: true
     tier: "recommended"
     description: "A portrait talks the audio, up to 2 min"
-    guide: "Turn a portrait and a voice recording into a presenter clip; the prompt steers expression and movement."
+    guide: "Presenter clips of up to two minutes from a portrait and speech, with an optional prompt steering expression, movement and product presentation; 480p or 720p."
+    usage:
+      strengths: "Turns a portrait and a voice recording into a talking-avatar video at 480p or 720p, for virtual presenters, product demonstrations, explainers and spoken social content. The output length follows the processed audio, up to 120 seconds."
+      limits: "Only the first 120 seconds of audio are processed. The generated audio can differ from the original recording. Works best with one clearly visible speaker, good lighting, a face toward the camera, the mouth visible, and products and hands below the face."
+      inputs:
+        audio: "The speech: it guides the voice, words and speaking pace; only the first 120 seconds are processed, and clean speech with little background noise or music works best."
+        image: "The portrait to animate: a clear, unobstructed face; for a product demonstration, include the product below the face."
+      prompt: "Optional guidance for expression, movement or product presentation, focused on visible behaviour, since the audio supplies the words. Left empty, the presenter speaks naturally. Subtle movement directions keep the presentation consistent."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/seedance-2.5/talking-avatar"
     generation_time: 180
     icon: "seedream"
     params:
@@ -2263,7 +2723,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "A portrait talks the audio"
-    guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs the higher-quality HappyWan Prime model."
+    guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Turns one portrait and one speech recording into a talking-avatar video at 480p or 720p, for virtual presenters, product demos, explainers and short social videos. The audio sets the words and pacing, and up to its first 45 s are processed. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "Audio past 45 s is ignored, and recordings under 2 s are extended with silence. The generated voice can differ from the original recording. The output takes a supported aspect ratio close to the portrait's proportions. Works best with one clearly visible speaker, good lighting, a face toward the camera, the mouth visible, and products and hands below the face."
+      inputs:
+        audio: "A nonempty speech recording, 2 to 45 s recommended, that drives the words and pacing; clean speech with little background noise or music works best."
+        image: "The portrait to animate: a clear, unobstructed face, in a picture that already matches the intended scene, clothing and product."
+      prompt: "Optional, up to 5,000 characters, guiding expression and movement; left empty, the presenter speaks naturally. Subtle movement directions keep the presentation consistent."
+      sources:
+        - "https://wavespeed.ai/models/alibaba/happywan/talking-avatar"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/talking-avatar"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
     generation_time: 600
     icon: "alibaba"
     params:
@@ -2278,7 +2749,7 @@ models:
         accepts: "image"
         fill: "canvas"
       prime:
-        description: "Run on HappyWan Prime, the higher-quality tier"
+        description: "Run on HappyWan Prime, which finishes faster with the same capabilities"
         label: "Prime"
         switches_model: true
         default: false
@@ -2296,7 +2767,18 @@ models:
     takes_prompt: false
     tier: "optional"
     description: "Redubs real footage up to 5 minutes"
-    guide: "Re-dubbing — keep the original performance exactly as shot and change only the mouth, for up to five minutes."
+    guide: "Re-lip-syncs existing footage to new audio, keeping the speaker's own cadence and expression, with no emotion or face-region setting."
+    usage:
+      strengths: "Syncs the speaker's lip movements in an existing video to new audio. Sync's sync-3 looks at the person across the entire shot at once, handles close-ups, partially obscured faces, profiles and over-the-shoulder angles, and generates around hands, microphones and scarves. It keeps the original speaker's cadence and emotional expression, covers 95+ languages and outputs faces at 4K native resolution."
+      limits: "No expressiveness setting: sync-3 sets expressiveness itself. Animals and non-humanoid characters are not supported. The output is as long as the audio, whatever the video's length."
+      inputs:
+        audio: "The replacement audio the speaker's lips are synced to; the output is as long as this audio."
+        video: "The footage whose speaker is lip-synced; clean, well-lit footage with a clearly visible face gives the most accurate sync."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/docs/docs-api/sync/sync-lipsync-3"
+        - "https://sync.so/docs/models/sync-3.md"
+        - "https://sync.so/docs/models.md"
     generation_time: 600
     icon: "sync"
     params:
@@ -2318,7 +2800,17 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Reperforms footage: head and body"
-    guide: "Re-performing — drive an existing video's head, expression and posture from new speech."
+    guide: "Re-performs a person in existing footage to new audio, syncing not only the lips but also head, body and expressions."
+    usage:
+      strengths: "Turns a video plus audio into a talking or singing video, matching lip motion to the audio and aligning head pose, facial expressions and posture with the speech, while keeping visual identity consistent across frames. MeiGen reports better lip sync and fewer hand and body distortions than MultiTalk."
+      limits: "480p or 720p only; up to 10 minutes per job. MeiGen notes video-to-video mimics the original camera movement, though not identically."
+      inputs:
+        audio: "The speech or singing that drives lip motion, head pose, facial expressions and posture."
+        video: "The base video whose person is re-performed; its camera movement is mimicked, though not identically."
+      prompt: "Optional; it can guide style, pose or expressions while lip motion follows the audio."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/infinitetalk/video-to-video"
+        - "https://github.com/MeiGen-AI/InfiniteTalk"
     generation_time: 600
     icon: "infinitetalk"
     params:
@@ -2345,7 +2837,18 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Two speakers in one shot, 10 minutes"
-    guide: "A two-person conversation rendered in one shot, with each voice on its own track and a speaking order."
+    guide: "Animates two people from one image, each driven by their own audio track, speaking together or one after the other."
+    usage:
+      strengths: "Turns one image and two audio inputs into a multi-character talking or singing video. It aligns lip motion with the audio and captures head movements, facial expressions and posture, while keeping facial identity and visual style consistent."
+      limits: "The image should clearly show two people. 480p or 720p; up to 10 minutes per job. MeiGen notes that from a single image, color shifts become more pronounced beyond 1 minute."
+      inputs:
+        image: "One picture that clearly shows the two people who will speak."
+        left_audio: "The audio track for the left speaker; with Together both speak at once, otherwise the two tracks play one after the other in the chosen order."
+        right_audio: "The audio track for the right speaker; with Together both speak at once, otherwise the two tracks play one after the other in the chosen order."
+      prompt: "Optional; text can control scene, pose or behavior while the lips sync to the audio."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/infinitetalk/multi"
+        - "https://github.com/MeiGen-AI/InfiniteTalk"
     generation_time: 600
     icon: "infinitetalk"
     params:
@@ -2383,7 +2886,16 @@ models:
     takes_prompt: false
     tier: "optional"
     description: "Pick the emotion: happy, angry, sad"
-    guide: "The only one where the user directs the emotional read of the delivery, and chooses how much of the face moves."
+    guide: "Re-dubs a clip of up to 15 seconds with facial expressions rewritten to a chosen emotion, editing lips only, the face, or face and head."
+    usage:
+      strengths: "Lip-syncs existing footage to new audio while rewriting facial expressions from a chosen emotion, keeping micro-expressions in time with the speech. It edits a much larger region of the face than standard lipsync, and in head mode synchronizes head movements to the pacing, prosody and intonation of the new dialogue."
+      limits: "Inputs up to 15 seconds. The video must contain a single, clearly visible speaker. Speaker selection, occlusion detection and multi-segment audio are not supported."
+      inputs:
+        audio: "The new speech; lip movements, facial expressions and, in head mode, head movements are synchronized to it."
+        video: "Footage with a single, clearly visible speaker whose mouth, facial expressions or head movements are edited, per the Region setting."
+      prompt: "Takes no free-text prompt. Emotion (happy, angry, sad, neutral, disgusted, surprised) and Region (lips, face, head) are panel settings; the emotion shapes facial expressions throughout."
+      sources:
+        - "https://sync.so/docs/models/react.md"
     generation_time: 600
     icon: "sync"
     params:
@@ -2416,7 +2928,16 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "1080p, and the speaker is optional"
-    guide: "The only 1080p option, and the only one that can invent the speaker instead of being handed one."
+    guide: "Makes a new talking-head video from a 5–20 second audio clip and an optional portrait, rather than re-syncing existing footage."
+    usage:
+      strengths: "Generates a talking-head video from an audio track, with lip movements and natural facial expressions synchronized to it; the video length matches the audio. It animates a supplied portrait, or a default portrait when none is given. Outputs 480p, 720p or 1080p."
+      limits: "Audio must be 5–20 seconds. Audio quality directly affects lip-sync accuracy, so use clear audio and, for best results, a frontal portrait."
+      inputs:
+        audio: "The audio track that drives the video; its duration (5–20 seconds) sets the video length."
+        image: "Optional reference portrait used as the base character; without it a default portrait is used. A frontal portrait gives the best results."
+      prompt: "Optional; guides generation style, motion and facial expressions while the lips follow the audio."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/ltx-2.3/lipsync"
     generation_time: 600
     icon: "ltx"
     params:
@@ -2443,7 +2964,15 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Stays closest to the source frame"
-    guide: "For enlarging a clip when nothing in the frame may be reinvented — the faithful reconstructor, and the only kept upscaler that handles long footage at 4K."
+    guide: "Restores and enlarges an existing clip of up to 10 minutes to 720p-4K without a prompt; may oversharpen lightly degraded footage such as 720p AI video."
+    usage:
+      strengths: "ByteDance Seed's one-step diffusion video restoration model, which performs comparably to or better than existing restoration approaches in a single step; its window attention adapts to the output resolution. Here it upscales a clip of up to 10 minutes to 720p, 1080p, 2K or 4K."
+      limits: "ByteDance says its prototype models are 'sometimes not robust to heavy degradations and very large motions' and tend to overly generate details on lightly degraded inputs such as 720p AIGC video, occasionally oversharpening, especially at small resolutions such as 480p. Clips over 10 minutes must be split."
+      inputs: {}
+      prompt: "Takes no prompt: the endpoint's inputs are the video and the target resolution."
+      sources:
+        - "https://github.com/ByteDance-Seed/SeedVR"
+        - "https://wavespeed.ai/models/wavespeed-ai/seedvr2/video"
     generation_time: 600
     icon: "seedream"
     params:
@@ -2465,7 +2994,15 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Smooth slow-mo from choppy footage"
-    guide: "For turning an existing clip's own frames into smoother motion or slow-motion — densifying a real frame rate, never inventing new footage."
+    guide: "Raises an existing clip's frame rate by generating intermediate frames between its own frames, for smoother motion or slow motion."
+    usage:
+      strengths: "Generates smooth intermediate frames between a clip's existing frames for higher frame rates and smoother motion, for slow motion, frame rate upscaling or fixing choppy video. The authors report 30+ FPS for 2X 720p interpolation on a 2080Ti GPU."
+      limits: "Video up to 10 minutes. Works best on well-lit, stable footage; heavily compressed or noisy input may interpolate less cleanly."
+      inputs: {}
+      prompt: "Takes no prompt; the video is the only required input."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/rife"
+        - "https://github.com/hzwer/ECCV2022-RIFE"
     generation_time: 30
     icon: "rife"
     params:
@@ -2484,7 +3021,15 @@ models:
     takes_prompt: false
     tier: "internal"
     description: "Dubs speech into 30 languages"
-    guide: "For a video whose speech is Chinese or English: the same video back with its speech dubbed into another language, names and terms held to a glossary."
+    guide: "Re-voices a Chinese or English video's speech in one of 30 languages, fitting the original timing and voice, with terms held to a glossary; lips are not reanimated."
+    usage:
+      strengths: "Dubs a video's Chinese or English speech into one of 30 target languages, fitting translated lines and pauses to the original speaking intervals and aiming to keep the speaker's voice and emotional delivery, breaths and laughter included, aligned with the video. A glossary guides how names and specialist terms are translated."
+      limits: "Source video: MP4 or MOV, 4-360 seconds, up to 1080p and 200 MB, with audible Chinese or English speech; clips without detectable speech may fail, and overlapping voices should be minimal. Mouth movements are not reanimated. ByteDance says prosody in low-resource languages and accents still needs improvement."
+      inputs: {}
+      prompt: "Takes no prompt; up to 100 glossary entries, each an original term and its preferred translation, are the text that guides the translation."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/seed-audio-1.5/video-dubbing"
+        - "https://seed.bytedance.com/en/blog/introducing-seed-audio-1-5-audio-creation-for-professional-production"
     generation_time: 900
     icon: "seedream"
     params:
