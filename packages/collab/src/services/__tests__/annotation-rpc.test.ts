@@ -21,11 +21,14 @@ import * as Y from "yjs";
 import type { Hocuspocus, Document } from "@hocuspocus/server";
 import type * as ConfigModule from "@collab/config.js";
 
+/** The handler's error log, which a failure it answers for must reach. */
+const logged = vi.hoisted(() => ({ error: vi.fn() }));
+
 vi.mock("@breatic/core", async (importOriginal) => {
   const orig = await importOriginal<Record<string, unknown>>();
   return {
     ...orig,
-    createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+    createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: logged.error, debug: vi.fn() }),
     accountActivityRepo: { recordActivity: vi.fn(async () => undefined) },
     projectActivitiesRepo: {
       insert: vi.fn(async () => "act-1"),
@@ -56,6 +59,7 @@ import {
   documentCommentThreads,
   documentSpaceDocName,
   projectMetaDocName,
+  threeDSpaceDocName,
   webAnimationAnnotationThreads,
   webAnimationSpaceDocName,
 } from "@breatic/shared";
@@ -71,6 +75,7 @@ const PID = "11111111-1111-4111-8111-111111111111";
 const SID_CANVAS = "22222222-2222-4222-8222-222222222201";
 const SID_DOC = "22222222-2222-4222-8222-222222222202";
 const SID_MOTION = "22222222-2222-4222-8222-222222222203";
+const SID_3D = "22222222-2222-4222-8222-222222222204";
 const CANVAS = canvasSpaceDocName(PID, SID_CANVAS);
 const DOCUMENT = documentSpaceDocName(PID, SID_DOC);
 const MOTION = webAnimationSpaceDocName(PID, SID_MOTION);
@@ -104,6 +109,9 @@ const HASHED_COMMENT_KEY = /^comment--[a-zA-Z0-9+/=]{8}$/;
 type Role = "viewer" | "commenter" | "editor" | "owner";
 
 // ── World ───────────────────────────────────────────────────────────
+
+/** A rate limit that lets every request through, for the cases that are not about it (inner#2291). */
+const UNLIMITED = async (): Promise<boolean> => true;
 
 /** One live server with the three Space documents loaded and held open. */
 interface World {
@@ -310,7 +318,7 @@ async function call(
   const spaceId = docName.split("-").slice(-5).join("-");
   const request = { id: "rpc-1", type, payload: { spaceId, ...payload } };
   // Fresh records per call: these cases reuse one request id for unrelated requests; run-once has its own cases.
-  const answer = (await handleAnnotationRpc({ hocuspocus: w.server, runRecords: memoryRunRecords() }, { userId, role: role as Role }, docName, request as never)) as unknown as Answer;
+  const answer = (await handleAnnotationRpc({ hocuspocus: w.server, runRecords: memoryRunRecords(), limit: UNLIMITED }, { userId, role: role as Role }, docName, request as never)) as unknown as Answer;
   expect(answer.id).toBe("rpc-1");
   return answer;
 }
@@ -376,10 +384,11 @@ function mediaThreads(id: string): Y.Map<Y.Map<unknown>> {
 /**
  * A paragraph's text in the seeded document body.
  * @param index - 0 for "Hello world", 1 for "Second line".
+ * @param w - The world.
  * @returns The text.
  */
-function paragraphText(index: number): Y.XmlText {
-  const group = documentBodyFragment(world.docs[DOCUMENT]!).get(0) as Y.XmlElement;
+function paragraphText(index: number, w: World = world): Y.XmlText {
+  const group = documentBodyFragment(w.docs[DOCUMENT]!).get(0) as Y.XmlElement;
   const container = group.get(index) as Y.XmlElement;
   return (container.get(0) as Y.XmlElement).get(0) as Y.XmlText;
 }
@@ -946,7 +955,7 @@ describe("handleAnnotationRpc — one request id runs once (design 4.7)", () => 
    */
   async function send(id: string, userId: string, type: string, payload: Record<string, unknown>): Promise<Answer> {
     const request = { id, type, payload: { spaceId: SID_CANVAS, ...payload } };
-    return handleAnnotationRpc({ hocuspocus: world.server, runRecords: records }, { userId, role: "commenter" }, CANVAS, request as never);
+    return handleAnnotationRpc({ hocuspocus: world.server, runRecords: records, limit: UNLIMITED }, { userId, role: "commenter" }, CANVAS, request as never);
   }
 
   /**
@@ -1027,5 +1036,198 @@ describe("handleAnnotationRpc — one request id runs once (design 4.7)", () => 
     await send("req-g", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" });
     expect((await send("req-g", AUTHOR, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" })).ok).toBe(true);
     expect(replies(NOTE)).toBe(3);
+  });
+});
+
+// ── A settled document thread's marks move only with the thread (inner#2291 F4) ──
+
+/**
+ * Open a document thread on "Hello" as the author, so the body carries its comment mark.
+ * @param w - The world.
+ * @returns The thread's id.
+ */
+async function markedThread(w: World = world): Promise<string> {
+  const text = paragraphText(0, w);
+  const created = await call("commenter", AUTHOR, DOCUMENT, "annotation:thread:create", {
+    target: { surface: "document", segments: [{ start: rel(text, 0), end: rel(text, 5) }] },
+    body: BODY,
+  }, w);
+  expect(created.ok).toBe(true);
+  return created.result?.threadId as string;
+}
+
+describe("handleAnnotationRpc — a refused resolve, reopen or delete leaves the thread's marks as they were", () => {
+  it("refuses a thread delete by someone who neither opened it nor owns the project, marks included", async () => {
+    const threadId = await markedThread();
+    expect(allMarks()).toHaveLength(1);
+    await refused("editor", OTHER, DOCUMENT, "annotation:thread:delete", { target: { surface: "document" }, threadId }, "FORBIDDEN");
+    await refused("commenter", OTHER, DOCUMENT, "annotation:thread:delete", { target: { surface: "document" }, threadId }, "FORBIDDEN");
+    expect(allMarks().map(({ insert, value }) => ({ insert, value }))).toEqual([{ insert: "Hello", value: { orphan: false, threadId } }]);
+  });
+
+  it.each(["annotation:thread:resolve", "annotation:thread:unresolve", "annotation:thread:delete"])(
+    "answers %s of a thread that was never there NOT_FOUND and changes nothing",
+    async (type) => {
+      await markedThread();
+      await refused("owner", OWNER, DOCUMENT, type, { target: { surface: "document" }, threadId: "f0000000-0000-4000-8000-0000000000ff" }, "NOT_FOUND");
+    },
+  );
+
+  it.each(["annotation:thread:resolve", "annotation:thread:unresolve", "annotation:thread:delete"])(
+    "answers %s of a deleted thread whose marks remain NOT_FOUND and leaves those marks settled",
+    async (type) => {
+      const threadId = await markedThread();
+      expect((await call("commenter", AUTHOR, DOCUMENT, "annotation:thread:delete", { target: { surface: "document" }, threadId })).ok).toBe(true);
+      expect(allMarks().map(({ value }) => value)).toEqual([{ orphan: true, threadId }]);
+      await refused("owner", OWNER, DOCUMENT, type, { target: { surface: "document" }, threadId }, "NOT_FOUND");
+    },
+  );
+});
+
+describe("handleAnnotationRpc — property: a refused document thread request leaves the body byte-identical", () => {
+  it("holds over role x operation x caller x a live or deleted marked thread", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom("viewer", "commenter", "editor", "owner", "admin"),
+        fc.constantFrom("annotation:thread:resolve", "annotation:thread:unresolve", "annotation:thread:delete"),
+        fc.constantFrom(AUTHOR, OTHER),
+        fc.boolean(),
+        async (role, type, caller, gone) => {
+          const w = await boot();
+          try {
+            const threadId = await markedThread(w);
+            if (gone) expect((await call("commenter", AUTHOR, DOCUMENT, "annotation:thread:delete", { target: { surface: "document" }, threadId }, w)).ok).toBe(true);
+            const canComment = role === "commenter" || role === "editor" || role === "owner";
+            const mustRefuse = !canComment || gone || (type === "annotation:thread:delete" && caller !== AUTHOR && role !== "owner");
+            const before = state(DOCUMENT, w);
+            const answer = await call(role, caller, DOCUMENT, type, { target: { surface: "document" }, threadId }, w);
+            if (mustRefuse) {
+              expect(answer.ok).toBe(false);
+              expect(state(DOCUMENT, w)).toEqual(before);
+            } else {
+              expect(answer.ok).toBe(true);
+            }
+          } finally {
+            await w.close();
+          }
+        },
+      ),
+      { numRuns: 60 },
+    );
+  });
+});
+
+// ── The 3D Space holds no annotation (inner#2291 F9) ────────────────
+
+describe("handleAnnotationRpc — a request that arrived on a 3D Space document", () => {
+  it("is answered INVALID_INPUT and writes nothing there", async () => {
+    const name = threeDSpaceDocName(PID, SID_3D);
+    const holder = await world.server.openDirectConnection(name, { user: { id: "seed" } });
+    try {
+      const doc = holder.document as unknown as Y.Doc;
+      const before = Y.encodeStateAsUpdate(doc);
+      const others = [CANVAS, DOCUMENT, MOTION].map((n) => state(n));
+      for (const [type, payload] of [
+        ["annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }],
+        ["annotation:thread:create", { target: { surface: "motion" }, body: BODY, threadMetadata: { webAnimationAnchor: MOTION_ANCHOR } }],
+        ["annotation:thread:resolve", { target: { surface: "document" }, threadId: THREAD_DOC }],
+      ] as const) {
+        const answer = await call("owner", OWNER, name, type, payload);
+        expect(answer).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      }
+      expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+      expect([CANVAS, DOCUMENT, MOTION].map((n) => state(n))).toEqual(others);
+    } finally {
+      await holder.disconnect();
+    }
+  });
+});
+
+// ── Refusals, a rate limit and a failing claim around the run-once records (inner#2291 F5, F19) ──
+
+describe("handleAnnotationRpc — what is refused before the request id is claimed", () => {
+  /**
+   * Send one request with the given records and limit.
+   * @param records - The run-once records.
+   * @param role - The caller's role.
+   * @param docName - Where it arrived.
+   * @param type - Its type.
+   * @param payload - Its payload, `spaceId` taken from `docName` unless given.
+   * @param limit - The rate limit.
+   * @returns The answer.
+   */
+  async function sendWith(
+    records: ReturnType<typeof memoryRunRecords>,
+    role: string,
+    docName: string,
+    type: string,
+    payload: Record<string, unknown>,
+    limit: (userId: string) => Promise<boolean> = UNLIMITED,
+  ): Promise<Answer> {
+    const spaceId = docName.split("-").slice(-5).join("-");
+    const request = { id: "req-x", type, payload: { spaceId, ...payload } };
+    return handleAnnotationRpc({ hocuspocus: world.server, runRecords: records, limit }, { userId: OTHER, role: role as Role }, docName, request as never);
+  }
+
+  it("answers a viewer FORBIDDEN and claims nothing", async () => {
+    const records = memoryRunRecords();
+    const answer = await sendWith(records, "viewer", CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" });
+    expect(answer).toMatchObject({ id: "req-x", ok: false, error: { code: "FORBIDDEN" } });
+    expect(records.claims).toEqual([]);
+  });
+
+  it("answers a request naming another Space FORBIDDEN and claims nothing", async () => {
+    const records = memoryRunRecords();
+    const answer = await sendWith(records, "commenter", CANVAS, "annotation:sticky:reply", { spaceId: SID_DOC, nodeId: NOTE, body: "hi" });
+    expect(answer).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+    expect(records.claims).toEqual([]);
+  });
+
+  it("answers a surface its Space kind does not hold INVALID_INPUT and claims nothing", async () => {
+    const records = memoryRunRecords();
+    const answer = await sendWith(records, "commenter", DOCUMENT, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" });
+    expect(answer).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(records.claims).toEqual([]);
+  });
+
+  it("answers a viewer the same way on a repeat, so a refusal is never stored under the id", async () => {
+    const records = memoryRunRecords();
+    await sendWith(records, "viewer", CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" });
+    const before = state(CANVAS);
+    // The same id from the same person once they may comment is a new request, not the stored refusal.
+    const later = await sendWith(records, "commenter", CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" });
+    expect(later.ok).toBe(true);
+    expect(state(CANVAS)).not.toEqual(before);
+  });
+
+  it("counts each request against its caller's rate limit", async () => {
+    const limit = vi.fn(async (): Promise<boolean> => true);
+    const answer = await sendWith(memoryRunRecords(), "commenter", CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" }, limit);
+    expect(answer.ok).toBe(true);
+    expect(limit).toHaveBeenCalledTimes(1);
+    expect(limit).toHaveBeenCalledWith(OTHER);
+  });
+
+  it("answers a caller over the rate limit BUSY, claims nothing and writes nothing", async () => {
+    const records = memoryRunRecords();
+    const before = [CANVAS, DOCUMENT, MOTION].map((n) => state(n));
+    const answer = await sendWith(records, "commenter", CANVAS, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" }, async () => false);
+    expect(answer).toMatchObject({ id: "req-x", ok: false, error: { code: "BUSY" } });
+    expect(records.claims).toEqual([]);
+    expect([CANVAS, DOCUMENT, MOTION].map((n) => state(n))).toEqual(before);
+  });
+});
+
+describe("handleAnnotationRpc — the run-once records fail (Redis down)", () => {
+  it("answers INTERNAL, logs the failure and lets no rejection escape", async () => {
+    logged.error.mockClear();
+    const records = memoryRunRecords();
+    const down = { ...records, claim: vi.fn(async () => Promise.reject(new Error("Connection is closed."))) };
+    const before = state(CANVAS);
+    const request = { id: "req-y", type: "annotation:sticky:reply", payload: { spaceId: SID_CANVAS, nodeId: NOTE, body: "hi" } };
+    const answer = await handleAnnotationRpc({ hocuspocus: world.server, runRecords: down, limit: UNLIMITED }, { userId: OTHER, role: "commenter" }, CANVAS, request as never);
+    expect(answer).toMatchObject({ id: "req-y", ok: false, error: { code: "INTERNAL" } });
+    expect(logged.error).toHaveBeenCalled();
+    expect(state(CANVAS)).toEqual(before);
   });
 });
