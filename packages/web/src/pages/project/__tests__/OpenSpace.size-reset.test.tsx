@@ -9,6 +9,9 @@ const { probe } = vi.hoisted(() => ({
   probe: { mounts: 0, providers: [] as unknown[], generations: [] as number[] },
 }));
 
+// The Space's mention roster (inner#2342) is read from the members query; these cases are about the connection.
+vi.mock('@web/data/use-project-members', () => ({ useProjectMembers: () => ({ members: [] }) }));
+
 vi.mock('@web/lib/toast', () => ({ toast: { warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure: vi.fn() }));
 vi.mock('@hocuspocus/provider', async (importOriginal) =>

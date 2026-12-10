@@ -535,9 +535,9 @@ export const conversations = pgTable(
     // The storage key of an upload on its way; its registration lands only
     // while this still matches, as `studios.avatar_pending_key` does.
     avatarPendingKey: text("avatar_pending_key"),
-    // The role template this Agent's role was copied from (one of five; a
-    // label only), and the role text it holds, which the user may rewrite or
-    // empty. No defaults: every insert names both.
+    // The role template this Agent's role was copied from (one of
+    // `AGENT_ROLE_TEMPLATE_KEYS`; a label only), and the role text it holds,
+    // which the user may rewrite or empty. No defaults: every insert names both.
     rolePreset: varchar("role_preset", { length: 32 }).notNull(),
     rolePrompt: text("role_prompt").notNull(),
     // The default avatar's palette hue, picked at creation to differ from the
@@ -890,11 +890,17 @@ export const tasks = pgTable(
     slotCheckedAt: timestamp("slot_checked_at", { withTimezone: true }),
     /** The running-task limit the gate used at that judgement. */
     slotWaitLimit: integer("slot_wait_limit"),
+    /**
+     * The tasks a step of a proposal card's run waits on, whose results it takes (inner#2193, 0158); empty for every
+     * other task, and emptied in the transaction that admits the step.
+     */
+    waitsOn: uuid("waits_on").array().default(sql`'{}'::uuid[]`).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("tasks_user_id_idx").on(table.userId),
+    index("tasks_waits_on_idx").using("gin", table.waitsOn),
     index("tasks_user_running_idx")
       .on(table.userId, table.startedAt)
       .where(sql`${table.status} = 'running'`),
@@ -2477,6 +2483,8 @@ export const notifications = pgTable(
      *   account is out of storage (0060)
      * - 'credit.refund_completed' / 'credit.refund_rejected' / 'credit.refund_restored' -
      *   a credit-pack refund's outcome for the buyer (0094)
+     * - 'annotation.mention' / 'annotation.reply' - someone mentioned the user in an
+     *   annotation, or replied to one the user is part of (0160)
      */
     type: varchar("type", { length: 64 }).notNull(),
     /**

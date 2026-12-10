@@ -279,8 +279,8 @@ export async function getPersonalStudio(userId: string): Promise<Studio | null> 
 }
 
 /**
- * Resolve the display `name` + `avatarUrl` of each user's personal studio in
- * one query.
+ * Resolve the display `name`, `avatarUrl` and URL `slug` (the `@handle`) of
+ * each user's personal studio in one query.
  *
  * Backs the `/users` batch display-info endpoint — name and avatar both live
  * on the personal studio now (pointer model; avatar moved off `users`
@@ -288,11 +288,11 @@ export async function getPersonalStudio(userId: string): Promise<Studio | null> 
  * simply absent from the returned map; callers fall back to the email
  * local-part (and a null avatar).
  * @param userIds - User UUIDs to resolve (deduped + capped by the caller)
- * @returns Map of `userId → { name, avatarUrl }` (missing for users with no studio)
+ * @returns Map of `userId → { name, avatarUrl, slug }` (missing for users with no studio)
  */
 export async function getPersonalStudioIdentitiesByUserIds(
   userIds: string[],
-): Promise<Map<string, { name: string; avatarUrl: string | null }>> {
+): Promise<Map<string, { name: string; avatarUrl: string | null; slug: string }>> {
   return studioRepo.getPersonalIdentitiesByCreators(userIds);
 }
 

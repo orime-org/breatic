@@ -9,9 +9,9 @@
  * first group's length, counted where it is drawn.
  *
  * Which group a thread is in is whether it has been settled, and nothing
- * else. A thread whose words were all deleted is in neither: with its words
- * gone there is nothing on its card to read (A13). It stays in the document,
- * so an undo that brings its words back brings it back to the panel too.
+ * else. A thread whose words or media block were all deleted is in neither:
+ * with them gone there is nothing on its card to read (A13). It stays in the
+ * document, so an undo that brings them back brings it back to the panel too.
  *
  * ORDER. Body order is the position table's `from`. Ties are broken by age so
  * the order is total. Two comments can start at the same offset — overlapping
@@ -69,7 +69,7 @@ function inBodyOrder(a: Sortable, b: Sortable): number {
  * Reads a set of threads into what the panel draws.
  * @param threads - Every thread in this document, in any order.
  * @param positions - Where each thread's marks reach in the body; a thread
- *   missing from it has lost the text it pointed at, and is left out.
+ *   missing from it has lost the words or media block it was on, and is left out.
  * @returns The two groups, each in body order.
  */
 export function commentRail(

@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseProviderConfig } from "../../config/schema.js";
 import { shipped } from "../../config/__tests__/shipped.js";
 import { sampledCalls, type SampleRun, type SampleStep } from "./reseller-bodies.js";
 
@@ -15,7 +16,10 @@ interface BodySample {
 
 const BODIES = resolve(__dirname, "../../../test/fixtures/bodies");
 const config = shipped();
-const cases = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream !== "wavespeed").map((binding) => ({ model, binding })));
+const resellers = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream !== "wavespeed").map((binding) => ({ model, binding })));
+/** Our gateway's bindings, generated from the resellers' (inner#2339). */
+const gateway = Object.entries(parseProviderConfig(config).exclusive?.bindings ?? {}).map(([model, binding]) => ({ model, binding }));
+const cases = [...resellers, ...gateway];
 
 describe.each(cases)("the request bodies of $model on $binding.upstream", ({ model, binding }) => {
   const path = resolve(BODIES, binding.upstream, `${model}.json`);

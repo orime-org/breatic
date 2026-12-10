@@ -32,6 +32,7 @@ import {
   type DeclaredCameraCommand,
 } from "@domain/model-catalog/camera-commands.js";
 import { assertCameraAngle, shipCameraAngle } from "@domain/model-catalog/camera-angle.js";
+import { assertUsageDeclared, type ModelUsage } from "@domain/model-catalog/model-usage.js";
 import type {
   CameraAngleParams,
   ModelCatalog,
@@ -46,7 +47,7 @@ import type {
 } from "@breatic/shared";
 import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, promptTaken, resolveParams } from "@breatic/shared";
 import { creditEstimateOf, estimateForResults, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
-import type { KeySet, RejectedInput, Route } from "@breatic/provider";
+import { routeOn, type Availability, type KeySet, type RejectedInput, type Route } from "@breatic/provider";
 import { provider } from "@domain/provider/instance.js";
 
 /** Root directory for model YAML configs. */
@@ -110,6 +111,8 @@ export interface FullModelEntry {
   tier?: string;
   description?: string;
   guide?: string;
+  /** Usage notes from the maker's documentation, for the agent (inner#2040); checked by `assertUsageDeclared`. */
+  usage: ModelUsage;
   generation_time?: number;
   icon?: string;
   /**
@@ -229,6 +232,7 @@ export function getFullModelConfig(modality: string): FullModalityConfig {
   assertNamesTellApart(modality, models);
   assertCameraCommands(modality, models);
   assertCameraAngle(modality, models);
+  assertUsageDeclared(modality, models);
 
   const config = { models };
   _fullConfigCache.set(modality, config);
@@ -279,7 +283,8 @@ function projectModelEntry(m: FullModelEntry, modality: Modality): ModelEntry {
       }),
     ),
     availability: provider().availability(m.name),
-    pricing_rules: provider().pricingRules(m.name),
+    // What a user's own key can run the model on, apart from where our keys run it (inner#2339).
+    bound_upstreams: (provider().config.models[m.name] ?? []).map((b) => b.upstream),
     // #1966: declared per model in yaml, never derived. The loader has
     // already refused any modality where a model omits it, so the wire
     // field is a plain boolean the panels can read without a fallback.
@@ -309,14 +314,38 @@ let _cache: ModelCatalog | null = null;
 /**
  * Load the full model catalog from YAML configs.
  *
- * Results are cached after first load. Every model is listed, one no upstream can serve here included: its
+ * The list is built once and cached. Every model is listed, one no upstream can serve here included: its
  * availability names the environment variables its keys are missing from, and a run of it is refused before it is
  * queued, saying which (inner#1743). Availability asks only whether the variable is non-empty, never whether the
  * key works.
  * @returns Complete model catalog grouped by modality
  */
 export function getModelCatalog(): ModelCatalog {
-  if (_cache) return _cache;
+  _cache ??= buildModelCatalog();
+  return _cache;
+}
+
+/**
+ * The catalog as clients are handed it: each model's pricing read from provider now, since the exclusive gateway's
+ * prices change as it publishes them (inner#2339).
+ * @returns The catalog to hand out.
+ */
+export function getPricedModelCatalog(): ModelCatalog {
+  const catalog = getModelCatalog();
+  /**
+   * Entries with their pricing as provider answers now.
+   * @param entries - The cached entries of one modality.
+   * @returns The entries to hand out.
+   */
+  const priced = (entries: ModelEntry[]): ModelEntry[] => entries.map((entry) => ({ ...entry, pricing_rules: provider().pricingRules(entry.name) }));
+  return { ...catalog, image: priced(catalog.image), video: priced(catalog.video), audio: priced(catalog.audio), tts: priced(catalog.tts), three_d: priced(catalog.three_d) };
+}
+
+/**
+ * Read every modality's yaml into the catalog.
+ * @returns The catalog.
+ */
+function buildModelCatalog(): ModelCatalog {
 
   const catalog: Record<Modality, ModelEntry[]> = {
     image: [],
@@ -339,9 +368,7 @@ export function getModelCatalog(): ModelCatalog {
 
   const total = MODALITIES.reduce((sum, m) => sum + catalog[m].length, 0);
 
-  const built: ModelCatalog = { ...catalog, total, credit_multiplier: env.CREDIT_MULTIPLIER };
-  _cache = built;
-  return built;
+  return { ...catalog, total, credit_multiplier: env.CREDIT_MULTIPLIER };
 }
 
 /**
@@ -445,7 +472,7 @@ export type Servability =
  * @returns Servable, or why not.
  */
 export function servability(model: string, route: Route = { mode: "default" }, keys?: KeySet): Servability {
-  return servabilityOn(provider().availability(model, keys).upstreams, route);
+  return servabilityOn(provider().availability(model, keys), route);
 }
 
 /**
@@ -458,16 +485,19 @@ export function servability(model: string, route: Route = { mode: "default" }, k
  * @returns Servable, or why not.
  */
 export function llmServability(model: string, use: "call" | "understand", route: Route = { mode: "default" }, keys?: KeySet): Servability {
-  return servabilityOn(provider().llm.availability(model, use, keys).upstreams, route);
+  return servabilityOn(provider().llm.availability(model, use, keys), route);
 }
 
 /**
- * Whether a route can be served by the upstreams a model is offered on.
- * @param upstreams - Each upstream, and whether its key is set.
- * @param route - How the run chooses its upstream.
+ * Whether a route can be served by the upstreams a model is offered on. On the exclusive gateway a route naming another
+ * upstream is served there as the default route is (inner#2339).
+ * @param availability - Each upstream, whether its key is set, and the exclusive one when there is one.
+ * @param given - How the run chooses its upstream.
  * @returns Servable, or why not.
  */
-function servabilityOn(upstreams: readonly { upstream: string; configured: boolean; envVar: string }[], route: Route): Servability {
+function servabilityOn(availability: Availability, given: Route): Servability {
+  const { upstreams } = availability;
+  const route = routeOn(availability.exclusive, given);
   const pool = route.mode === "upstream" ? upstreams.filter((u) => u.upstream === route.upstream) : upstreams;
   if (route.mode === "upstream" && pool.length === 0) return { servable: false, reason: "unbound", upstream: route.upstream };
   if (pool.some((u) => u.configured)) return { servable: true };
@@ -585,4 +615,17 @@ export function resetModelCatalog(): void {
   _cache = null;
   _fullConfigCache.clear();
   resetModeConfig();
+}
+
+/**
+ * A model's full catalog entry, by name across every modality.
+ * @param name - The model name.
+ * @returns The entry, or undefined when the catalog has no such model.
+ */
+export function fullModelEntry(name: string): FullModelEntry | undefined {
+  for (const modality of MODALITIES) {
+    const found = getFullModelConfig(modality).models.find((model) => model.name === name);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }

@@ -2,20 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The five role templates (inner#2250 design 5.4, 6): one catalog per
- * interface language under `locales/agent-roles/<code>.json`, five templates
- * each under `chat.agent.roleTemplate`. English is the source, worded as the
+ * The six role templates (inner#2250 design 5.4, 6; the actor, inner#2322
+ * design 2.2): one catalog per interface language under
+ * `locales/agent-roles/<code>.json`, six templates each under
+ * `chat.agent.roleTemplate`. English is the source, worded as the
  * design approved it; the four translations keep its structure, so every
  * paragraph, numbered step and list item has its counterpart in the same
  * place. Each paragraph, step and item is one line, because the user edits
  * the text in a box. The text is plain words for the model: no ICU
  * placeholder, and it stays inside the 12000 characters an Agent's role may
  * hold.
- *
- * The migration that gives every existing conversation its copy writes the
- * English General template as a literal; while this task ships, the literal
- * and the catalog must be the same text. A later change to the General
- * template deletes that case, since old Agents keep the copy they have.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -23,7 +19,7 @@ import { APPROVED_EN_TEMPLATES_WRAPPED, unwrapped } from "@domain/agent/__tests_
 
 const ROOT = new URL("../../../../../", import.meta.url);
 const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
-const KEYS = ["general", "screenwriter", "director", "art_director", "storyboard_artist"] as const;
+const KEYS = ["general", "screenwriter", "director", "art_director", "storyboard_artist", "character"] as const;
 const MAX_CHARS = 12000;
 
 type Key = (typeof KEYS)[number];
@@ -76,7 +72,7 @@ describe("the role template catalogs", () => {
     expect(files).toEqual([...LOCALES].map((l) => `${l}.json`).sort());
   });
 
-  it.each(LOCALES)("hold the five templates in %s, each a non-empty text within the limit", (locale) => {
+  it.each(LOCALES)("hold the six templates in %s, each a non-empty text within the limit", (locale) => {
     const all = templates(locale);
 
     expect(Object.keys(all).sort()).toEqual([...KEYS].sort());
@@ -168,15 +164,30 @@ describe("the translations", () => {
   });
 });
 
-describe("the copy every existing conversation gets", () => {
-  it("is the English General template, word for word, in the migration that adds the role columns", () => {
-    const dir = new URL("packages/core/src/db/migrations/", ROOT);
-    const migration = readdirSync(dir)
-      .filter((f) => f.endsWith(".sql"))
-      .map((f) => readFileSync(new URL(f, dir), "utf8"))
-      .find((text) => /role_prompt/.test(text) && /read_turn_index/.test(text));
-    const literal = /\$role\$([\s\S]*?)\$role\$/.exec(migration ?? "")?.[1];
+describe("the setting cards each template makes (inner#2322 design 4.2, 6)", () => {
+  it.each([
+    ["general", "setting cards"],
+    ["screenwriter", "character card"],
+    ["director", "shot cards"],
+    ["art_director", "scene cards and prop cards"],
+    ["storyboard_artist", "shot cards"],
+    ["character", "a character card for yourself"],
+  ] as const)("name in %s the cards it usually makes", (key, cards) => {
+    expect(template("en", key)).toContain(cards);
+  });
+});
 
-    expect(literal).toBe(template("en", "general"));
+describe("the actor template (inner#2322 design 2.2)", () => {
+  it("opens by casting the Agent as one character of the user's work, with a place for the character's name", () => {
+    expect(template("en", "character").split("\n")[0]).toBe(
+      "In this conversation you are the actor cast as one character in the user's work. Your character: [write the character's name here].",
+    );
+  });
+
+  it("keeps a director's notes in this conversation's own memory and suggests renaming the Agent after the character", () => {
+    const actor = template("en", "character");
+
+    expect(actor).toContain("goes into this conversation's own memory, never the project's");
+    expect(actor).toContain("suggests renaming this Agent to the character's name");
   });
 });

@@ -235,7 +235,7 @@
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的音訊。",
+      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
       "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
@@ -356,6 +356,53 @@
         "buildWorkflow": "幫我在 Canvas 上搭一個生成角色三視圖的流程",
         "annotateDocument": "幫我給 Document 提修改意見",
         "writePrompt": "幫我寫一個生成插畫的提示詞"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "我來寫故事：結構、人物、對白和劇本格式",
+          "quick": {
+            "q1": "幫我把這個點子寫成三分鐘短片劇本",
+            "q2": "幫我梳理這個故事的結構",
+            "q3": "幫我給主角寫一份人物小傳",
+            "q4": "幫我把劇本裡的人物都建成角色卡"
+          }
+        },
+        "director": {
+          "intro": "我來把握整體：風格、節奏、表演和每個鏡頭的意圖",
+          "quick": {
+            "q1": "幫我定這支片子的整體風格和節奏",
+            "q2": "幫我把劇本拆成場次並說明每場的意圖",
+            "q3": "這場戲演員該怎麼演",
+            "q4": "幫我把劇本拆成分鏡卡"
+          }
+        },
+        "art_director": {
+          "intro": "我來定視覺：畫風、色彩、場景和服化道",
+          "quick": {
+            "q1": "幫我給這個故事出幾個視覺方向",
+            "q2": "幫我做一份風格表：色板、光線、材質",
+            "q3": "幫我把主要場景建成場景卡",
+            "q4": "幫我把劇本裡的道具建成道具卡"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "我來拆鏡頭：分鏡表、景別、機位、運鏡和時長",
+          "quick": {
+            "q1": "幫我把這段劇本拆成分鏡表",
+            "q2": "幫我把分鏡建成分鏡卡",
+            "q3": "幫我畫出第 1 場的分鏡",
+            "q4": "幫我檢查這幾個鏡頭接得順不順"
+          }
+        },
+        "character": {
+          "intro": "我演你故事裡的一個人物：怎麼理解角色、我的形象、出場鏡頭和角色卡",
+          "quick": {
+            "q1": "說說你對這個人物的理解",
+            "q2": "你的形象描述在哪個 Space 裡",
+            "q3": "幫我建你的角色卡",
+            "q4": "第 1 場你打算怎麼演"
+          }
+        }
       }
     },
     "history": {
@@ -421,6 +468,7 @@
       "savingImage": "正在儲存圖片",
       "checkingModels": "正在查可用的模型",
       "readingGuide": "正在查產品怎麼用",
+      "readingModelUsage": "正在查模型的用法",
       "readingTemplate": "正在讀範本",
       "readingSkill": "正在讀做法",
       "understanding": "正在檢視媒體",
@@ -445,6 +493,7 @@
         "listModels": "查可用的模型",
         "canvasCapabilities": "查 Canvas 能做什麼",
         "productGuide": "查產品怎麼用",
+        "modelUsage": "查模型的用法",
         "searchConversations": "查找你的對話",
         "readConversation": "讀對話紀錄",
         "readNodeHistory": "查節點的歷史",
@@ -495,13 +544,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使用",
-      "building": "正在建…",
       "failed": "沒建成，可以再試一次。",
       "expired": "這張提議已過期，請讓 Agent 重新提議。",
-      "needCanvas": "先開啟一個 Canvas。",
-      "promptReady": "提示詞已寫好，右鍵節點選「生成」，在開啟的生成面板裡查看",
-      "settingsReady": "設定已配好，右鍵節點選「生成」，在開啟的生成面板裡查看"
+      "promptReady": "提示詞已寫好，可在節點的生成面板裡查看",
+      "settingsReady": "設定已配好，可在節點的生成面板裡查看",
+      "place": "放置",
+      "run": "執行",
+      "pickCanvas": "放到哪個 Canvas",
+      "currentCanvas": "目前",
+      "newCanvas": "新建 Canvas",
+      "total": "執行約 {credits} 積分",
+      "totalAtLeast": "執行至少 {credits} 積分",
+      "totalAtMost": "執行最多 {credits} 積分",
+      "totalLeftOut": "執行約 {credits} 積分，另有 {count} 個未定價"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -595,22 +650,21 @@
         "screenwriter": "編劇",
         "director": "導演",
         "art_director": "美術",
-        "storyboard_artist": "分鏡師"
+        "storyboard_artist": "分鏡師",
+        "character": "演員"
       },
       "roleDesc": {
         "general": "什麼都能幫，照常規出片流程推進",
         "screenwriter": "故事、結構、人物、對白、劇本格式",
         "director": "整體風格、節奏、表演、鏡頭意圖",
         "art_director": "視覺風格、色彩、場景、服化道",
-        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長"
+        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長",
+        "character": "故事裡的一個人物：形象、出場鏡頭、表演"
       },
       "roleEditor": {
-        "title": "角色",
-        "description": "只改這個 Agent 自己的一份，從下一輪回答起生效。",
         "content": "角色內容",
         "restore": "恢復範本",
-        "loadFailed": "角色範本沒有載入，請重新整理頁面後再試。",
-        "open": "編輯角色"
+        "loadFailed": "角色範本沒有載入，請重新整理頁面後再試。"
       },
       "status": {
         "running": "執行任務中",
@@ -742,6 +796,8 @@
       "reference": "參考",
       "referenceTip": "從 Canvas 選圖作為參考",
       "referenceTipAudio": "從 Canvas 選文字作為參考",
+      "referenceTipAudioMedia": "從 Canvas 選文字、圖片或音訊作為參考",
+      "referenceTipAudioSound": "從 Canvas 選文字或音訊作為參考",
       "emptyImageReference": "尚未生成或上傳",
       "emptyTextReference": "暫無內容",
       "refuseInsertModeOff": "這一檔不使用參考素材",
@@ -934,6 +990,7 @@
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
         "keep_original_sound": "保留原聲",
+        "prime": "Prime",
         "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
@@ -960,13 +1017,20 @@
         "texture_seed": "貼圖種子",
         "texture_alignment": "貼圖對齊",
         "orientation": "朝向",
-        "enable_image_autofix": "圖片自動修正"
+        "enable_image_autofix": "圖片自動修正",
+        "complexity": "構圖規劃",
+        "background_mode": "背景",
+        "instructions": "表達指示",
+        "glossaries": "術語表",
+        "split": "拆成"
       },
       "paramField": {
         "speaker": "名字",
         "voice": "音色",
         "text": "文字",
-        "pronunciation": "讀作"
+        "pronunciation": "讀作",
+        "source": "原詞",
+        "target": "譯為"
       },
       "storyboard": {
         "shots": "鏡頭",
@@ -1018,16 +1082,23 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "上傳",
+      "replace": "替換",
       "tools": "工具",
       "lock": "鎖定節點",
       "unlock": "解鎖節點",
       "resetEmpty": "重設為空白圖片",
       "history": "歷史記錄",
+      "annotate": "註解",
       "snapshot": "儲存快照",
       "download": "下載",
       "understand": "理解",
       "transcribe": "轉寫",
       "openSourceAnimation": "開啟來源動畫"
+    },
+    "replaceContent": {
+      "pickBanner": "點選一個同類節點，用它的內容替換",
+      "failed": "替換沒有完成，請重試",
+      "pending": "替換中…"
     },
     "edge": {
       "delete": "刪除連線"
@@ -1158,6 +1229,15 @@
         "tool_failed": "工具沒能處理這個檔案。",
         "no_audio_track": "{kind, select, audio {這段音訊讀不出聲音。} other {這個影片沒有音軌。}}",
         "cut_short": "內容太長，沒能轉寫完。",
+        "upstream_failed": "上一步沒有生成出來，這一步沒有執行。",
+        "missing_source": "這個模型需要來源素材，這一步沒有給，沒有執行。",
+        "prompt_not_taken": "這個模型在目前設定下不接受提示詞，沒有執行。",
+        "too_many_inputs": "這一步給模型的同類輸入超過了它能接受的個數，沒有執行。",
+        "param_too_short": "這個模型需要的一項設定是空的，沒有執行。",
+        "storage_full": "Studio 儲存空間已滿，沒有執行。",
+        "spend_cap_reached": "已達到每月消耗上限，沒有執行。",
+        "account_inactive": "輪到這一步時，執行它的帳號無法開始執行，沒有執行。",
+        "no_access": "輪到這一步時，執行它的人已不能編輯這個 Project，沒有執行。",
         "cancelled": "已取消。",
         "input_refused": "{model} 無法使用目前的設定，請修改設定或換個模型。",
         "model_not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
@@ -1166,6 +1246,8 @@
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
         "upstream_not_offered": "這次執行用的上游在這裡已不再提供 {model}，請重新執行。",
         "tool_not_offered": "這個工具已不再提供。",
+        "model_retired": "這次執行用的模型已下架。",
+        "track_missing": "{track, select, speaker {這段音訊裡沒有對白。} sfx {這段音訊裡沒有音效。} bgm {這段音訊裡沒有音樂。} other {這段音訊裡沒有這類音軌。}}",
         "erase_rejected": "模型不接受這段區間或選區。換一個區間或選區後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",
@@ -1185,6 +1267,8 @@
       "waitReasonOther": "發起人同時執行的任務已達上限，等發起人前面的任務結束後自動開始。",
       "waitReasonOtherLimit": "發起人同時執行的任務已達上限（{limit} 個），等發起人前面的任務結束後自動開始。",
       "waitReasonEach": "{count, plural, =1 {這條排隊任務會在它的發起人同時執行的任務少於上限後自動開始。} other {每條排隊任務會在它的發起人同時執行的任務少於上限後自動開始。}}",
+      "waitUpstream": "等上一步完成後開始。",
+      "waitUpstreamEach": "{count} 個任務在等上一步完成",
       "waitReasonEachLimit": "{count, plural, =1 {這條排隊任務會在它的發起人同時執行的任務少於上限（{limit} 個）後自動開始。} other {每條排隊任務會在它的發起人同時執行的任務少於上限（{limit} 個）後自動開始。}}"
     },
     "panel": {
@@ -1326,11 +1410,14 @@
         },
         "split": {
           "label": "分割"
+        },
+        "translate": {
+          "label": "影片翻譯"
         }
       },
       "audio": {
         "separate": {
-          "label": "人聲分離"
+          "label": "音軌分離"
         },
         "denoise": {
           "label": "降噪"
@@ -1464,13 +1551,14 @@
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能做的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的音訊。",
+        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
         "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再加一段才能執行。",
-        "joinTooMany": "最多 {n} 段"
+        "joinTooMany": "最多 {n} 段",
+        "outputsNote": "結果放進 {count} 個新節點：{names}"
       },
       "adjust": {
         "exposure": "曝光",
@@ -3433,8 +3521,7 @@
         "nudgeFar": "移得更遠",
         "pan": "平移",
         "zoom": "縮放",
-        "brushSize": "畫筆或備註大小",
-        "deleteMark": "刪除選取的備註",
+        "brushSize": "畫筆大小",
         "closePanel": "關閉面板",
         "exitPick": "退出選取",
         "cancelNote": "取消放置註解"
@@ -3465,6 +3552,26 @@
     },
     "toolsBar": {
       "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "註解 · {name}",
+      "failed": "註解未能儲存。",
+      "placeholder": "寫下要修改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解決",
+      "discardTitle": "捨棄這則註解？",
+      "discard": "捨棄",
+      "keepWriting": "繼續寫",
+      "none": "還沒有註解",
+      "noneOpen": "沒有未解決的註解",
+      "replies": "{count} 則回覆",
+      "whole": "整體",
+      "pin": "釘",
+      "hasPin": "有位置",
+      "hasDrawing": "有圖形",
+      "draw": "畫圖",
+      "audioHint": "點時間條跳轉，在上面拖動標出時間段",
+      "openCount": "{count} 則未解決的註解"
     }
   },
   "auth": {
@@ -3914,7 +4021,8 @@
         "resolve": "解決",
         "reopen": "重新開啟",
         "deleteThread": "刪除",
-        "deleteReply": "刪除這條回覆"
+        "deleteReply": "刪除這條回覆",
+        "edit": "編輯這條評論"
       },
       "schemaOutdated": {
         "headline": "Document 編輯器已更新",
@@ -4121,8 +4229,8 @@
         "adopt": "採用",
         "noSuggestion": "劇本裡沒寫到，生成時會依模型的理解來，建議補上",
         "style": "風格",
-        "styleNote": "擷取時選的，已經寫進這張卡",
-        "noStyle": "擷取時沒有選風格",
+        "styleNote": "建卡時選的，已經寫進這張卡",
+        "noStyle": "建卡時沒有選風格",
         "prompt": "生成提示詞",
         "promptStyle": "含風格「{style}」",
         "copy": "複製",
@@ -4130,7 +4238,17 @@
         "placeholder": "[{field}待補]",
         "separator": "，"
       },
+      "open": {
+        "chooseTitle": "開啟「{file}」",
+        "replace": "覆蓋目前內容",
+        "insert": "插入到結尾",
+        "replaced": "已用「{file}」覆蓋。按 Cmd/Ctrl+Z 可以復原。",
+        "unsupported": "不支援這種檔案，可以開啟 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」裡沒有讀到文字。",
+        "unreadable": "「{file}」打不開，可能已損壞或設了密碼。"
+      },
       "rail": {
+        "open": "開啟檔案",
         "comments": "批註",
         "snapshots": "快照",
         "extract": {
@@ -4614,8 +4732,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "透過電子郵件邀請",
-    "invitePlaceholder": "電子郵件地址",
+    "inviteSection": "邀請",
+    "invitePlaceholder": "輸入名字或電子郵件",
     "inviteButton": "傳送邀請",
     "inviteSending": "傳送中…",
     "inviteSent": "邀請已傳送。",
@@ -4631,7 +4749,14 @@
     "pendingBadge": "{role} · 待確認",
     "revoke": "撤銷",
     "revokeSuccess": "邀請已撤銷。",
-    "revokeFailed": "無法撤銷邀請，請重試。"
+    "revokeFailed": "無法撤銷邀請，請重試。",
+    "inviteButtonCount": "傳送邀請（{count}）",
+    "inviteEmailRow": "邀請 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀請",
+    "noOtherMembers": "Studio 裡沒有其他成員",
+    "noMatch": "沒有符合的成員",
+    "invitesSent": "已傳送 {count} 份邀請。"
   },
   "notifications": {
     "title": "通知",
@@ -4681,7 +4806,10 @@
       "storageQuotaExceeded": "儲存空間已滿",
       "creditRefundCompleted": "{credits} 點的退款已完成",
       "creditRefundRejected": "{credits} 點的退款申請未通過",
-      "creditRefundRestored": "{credits} 點已恢復到你的帳號"
+      "creditRefundRestored": "{credits} 點已恢復到你的帳號",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回覆了「{space}」裡的註解",
+      "annotationReply": "{actor} 回覆了「{space}」裡的註解"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4698,7 +4826,8 @@
       "hours": "{count} 小時後過期",
       "days": "{count} 天後過期"
     },
-    "openDecision": "去答覆"
+    "openDecision": "去答覆",
+    "openAnnotation": "開啟"
   },
   "connection": {
     "banner": {
@@ -5883,5 +6012,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下載 {received}",
     "close": "關閉"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "這則註解所在的內容已被刪除",
+      "earlierMedia": "這則註解在先前的版本上，從歷史記錄恢復後即可看到",
+      "earlierMediaReadOnly": "這則註解在先前的版本上",
+      "empty": "沒有成員",
+      "noticeFailed": "通知沒有送出",
+      "spaceGone": "這個 Space 已刪除",
+      "commentGone": "這則註解已刪除",
+      "threadGone": "這則註解已刪除"
+    }
   }
 }

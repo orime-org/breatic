@@ -4,7 +4,7 @@
 import { alphaPackedManifestMatchesVersion, alphaPackedManifestSchema, videoPresentationVersionSchema } from '@breatic/shared';
 import type { AlphaPackedManifest } from '@breatic/shared';
 import type { VapPlayer } from 'video-animation-player';
-import { presentedSizeOf, type PresentedSize, type VideoPresentationSource, type VideoRendererCallbacks, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
+import { presentedSizeOf, type PresentedSize, type VideoPresentationSource, type VideoRendererCallbacks, type MediaElementState, type VideoRendererResource } from '@web/spaces/canvas/video-presentation/types';
 
 /** One pending platform callback, whose logical handle survives a seek rearm. */
 interface PendingFrame { logical: number; actual: number; callback: VideoFrameRequestCallback }
@@ -260,6 +260,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     event.preventDefault();
     if (!live || suspended) return;
     suspended = true;
+    const leaving = readElementState(video);
     video.pause();
     player?.cancelRequestAnimation();
     // Delete while the context is lost. After restoration these handles are
@@ -267,7 +268,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     if (player && settled && !destroyed) { destroyed = true; player.destroy(); }
     video.removeAttribute('src');
     video.load();
-    callbacks.contextLost();
+    callbacks.contextLost(leaving);
   }
   /**
    * Requests a new effect-owned instance after the old context is restored.
@@ -410,7 +411,7 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
     video.remove();
     root.remove();
   }
-  const entry: AlphaPoolEntry = { idle: () => video.paused, release: () => { dispose(); (callbacks.evicted ?? callbacks.contextLost)(); } };
+  const entry: AlphaPoolEntry = { idle: () => video.paused, release: () => { const leaving = readElementState(video); dispose(); (callbacks.evicted ?? callbacks.contextLost)(leaving); } };
   /**
    * Marks this renderer as just used, so the pool releases others first.
    * @throws {never} Never.
@@ -420,6 +421,17 @@ function createAlphaRenderer(host: HTMLElement, source: VideoPresentationSource,
   video.addEventListener('seeking', used);
   joinAlphaPool(entry);
   return { dispose };
+}
+
+/**
+ * A media element as it stands: its time, whether it plays, and its sound. A renderer reads it before clearing the
+ * element (`load()` resets time and paused); every other reader of an element's state uses it too.
+ * @param element - The element.
+ * @returns Its state.
+ * @throws {never} Never.
+ */
+export function readElementState(element: HTMLMediaElement): MediaElementState {
+  return { time: element.currentTime, playing: !element.paused, volume: element.volume, muted: element.muted };
 }
 
 /**

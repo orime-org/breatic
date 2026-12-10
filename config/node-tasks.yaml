@@ -29,3 +29,11 @@ cost_wait_attempts: 6
 # wakes it earlier. Still running at that check, it rechecks every
 # poll_interval (config/worker.yaml) until the deadline.
 final_check_lead_ms: 300000
+
+# A step of a proposal card's run that takes another step's result waits until
+# that step has ended on its node (inner#2193). The worker releases it as soon
+# as it settles that step; this sweep releases the ones whose upstream ended
+# some other way (a cancel, the expiry harvest, a cleanup) or ended alongside
+# another, every run_step_sweep_ms, at most run_step_sweep_batch_size a round.
+run_step_sweep_ms: 60000
+run_step_sweep_batch_size: 200

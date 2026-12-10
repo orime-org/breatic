@@ -6,6 +6,9 @@
  * (inner#1743); when the rewrite fails or answers no JSON, the shape the catalog writes itself is sent.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parse } from "yaml";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const h = vi.hoisted(() => ({ warn: vi.fn(), prepare: vi.fn() }));
@@ -19,7 +22,7 @@ vi.mock("@breatic/domain", async () => ({
 }));
 
 import { generateTextRetry } from "@breatic/domain";
-import { rewrittenPrompt, REWRITTEN_MODELS } from "@worker/handlers/prompt-rewrite.js";
+import { rewrittenPrompt, REWRITE_MODEL, REWRITTEN_MODELS } from "@worker/handlers/prompt-rewrite.js";
 
 const mockLlm = vi.mocked(generateTextRetry);
 
@@ -37,6 +40,11 @@ beforeEach(() => {
 });
 
 describe("rewrittenPrompt", () => {
+  it("rewrites on a model the shipped configuration holds to its maker's own OpenRouter backend (inner#2345)", () => {
+    const llm = parse(readFileSync(resolve(import.meta.dirname, "../../../../../config/provider/llm.yaml"), "utf8")) as { openrouter_backends?: Record<string, { allow_fallbacks: boolean }> };
+    expect(llm.openrouter_backends?.[REWRITE_MODEL]).toMatchObject({ allow_fallbacks: false });
+  });
+
   it("rewrites Nano Banana 2 alone", () => {
     expect([...REWRITTEN_MODELS]).toEqual(["nano-banana-2"]);
   });

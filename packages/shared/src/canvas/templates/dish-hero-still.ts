@@ -8,7 +8,7 @@ export const DISH_HERO_STILL: GenerationTemplate = {
   id: "dish-hero-still",
   anchor: "result",
   nodes: [
-    { key: "result", role: "generate", type: "image", mode: "i2i", model: "gpt-image-2.5-sunburst-edit", params: { aspect_ratio: "4:5" } },
+    { key: "result", role: "generate", type: "image", mode: "i2i", model: "gpt-image-2.6-sunburst-edit", params: { aspect_ratio: "4:5" } },
   ],
   edges: [],
   inputs: [

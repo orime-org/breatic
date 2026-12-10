@@ -7,6 +7,7 @@ import { dependenciesDeclareWhatShips } from "#repo-lint/checks/dependencies-dec
 import { eofNewline } from "#repo-lint/checks/eof-newline";
 import { eslintRulesEnabled } from "#repo-lint/checks/eslint-rules-enabled";
 import { everyDockerfileCopiesTheOverview } from "#repo-lint/checks/every-dockerfile-copies-the-overview";
+import { fastCheckSetupLoaded } from "#repo-lint/checks/fast-check-setup-loaded";
 import { i18nKeysNamespaced } from "#repo-lint/checks/i18n-keys-namespaced";
 import { i18nNoDeadKeys } from "#repo-lint/checks/i18n-no-dead-keys";
 import { i18nNoMissingKeys } from "#repo-lint/checks/i18n-no-missing-keys";
@@ -50,6 +51,7 @@ export const CHECKS: readonly Check[] = [
   eofNewline,
   eslintRulesEnabled,
   everyDockerfileCopiesTheOverview,
+  fastCheckSetupLoaded,
   i18nKeysNamespaced,
   i18nNoDeadKeys,
   i18nNoMissingKeys,

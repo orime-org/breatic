@@ -618,6 +618,11 @@ export interface NodeTaskCounts {
    */
   waiting?: number;
   /**
+   * Of `waiting`, the steps of a proposal card's run waiting for a step they take a result from (inner#2193). Absent
+   * reads as 0.
+   */
+  waitingUpstream?: number;
+  /**
    * The running-task limit the node's earliest waiting task waits under
    * (inner#1968, design 21 row 22); absent while nothing waits.
    */

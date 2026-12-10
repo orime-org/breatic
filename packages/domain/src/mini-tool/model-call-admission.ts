@@ -12,7 +12,7 @@ import { AppError, ValidationError, getMiniToolsConfig } from "@breatic/core";
 import type { Route } from "@breatic/provider";
 import { inputRefusalText, t } from "@breatic/shared";
 import type { EstimateInput } from "@breatic/shared/pricing";
-import { estimateModelCredits, findCatalogEntry, inputRefusalFor, servability } from "@domain/model-catalog/model-catalog.js";
+import { estimateModelCredits, findCatalogEntry, inputRefusalFor, MIN_TASK_CREDIT_COST, servability } from "@domain/model-catalog/model-catalog.js";
 import { provider } from "@domain/provider/instance.js";
 import type { ResolvedKeys } from "@domain/provider/provider-keys.js";
 import { accountKeys } from "@domain/provider/run-keys.js";
@@ -51,9 +51,9 @@ export function miniToolModelRoute(): MiniToolModelRoute {
  * @param input - The call, as it is priced.
  * @param keys - The run's keys, resolved once at its preparation.
  * @param keys.media - The media's keys.
- * @returns Its credits as the catalog estimates them.
- * @throws {AppError} 503 when the model is not in the catalog, not configured on these keys or not priced; 400 when the
- *   upstream refuses the call.
+ * @returns Its credits as the catalog estimates them; the floor every unpriced run holds when nothing prices it.
+ * @throws {AppError} 503 when the model is not in the catalog or not configured on these keys; 400 when the upstream
+ *   refuses the call.
  * @throws {ValidationError} When the route names an upstream the model is not bound on.
  */
 export async function admitModelCall(model: string, input: EstimateInput, keys: { media: ResolvedKeys }): Promise<number> {
@@ -71,8 +71,9 @@ export async function admitModelCall(model: string, input: EstimateInput, keys: 
   // A vendor limit is refused as the tools' own range checks are (a 400 the panel shows), before anything is priced.
   if (refusal !== null) throw new AppError(400, inputRefusalText(refusal, name));
   const estimate = await estimateModelCredits(model, input, route, held);
-  if (estimate === undefined) throw new AppError(503, t("server.mini_tool.unavailable"));
-  return estimate.credits;
+  // A servable call no upstream prices here (the gateway before it publishes the model's price) holds the floor every
+  // unpriced run holds (inner#2339).
+  return estimate === undefined ? MIN_TASK_CREDIT_COST : estimate.credits;
 }
 
 /**

@@ -16,6 +16,7 @@ import { useZoomedPastPreview } from '@web/spaces/canvas/nodes/_shared/preview-z
 import { useNodeResolution } from '@web/spaces/canvas/nodes/_shared/use-node-resolution';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
 import { orientPreviewTransform, useOrientPreview } from '@web/spaces/canvas/mini-tool/orient-preview';
+import { MediaAnnotationBadge } from '@web/spaces/canvas/media-annotation/MediaAnnotationBadge';
 
 interface ImageNodeProps {
   data: ImageNodeView;
@@ -106,6 +107,7 @@ export const ImageNode = React.memo(function ImageNode({
                 size: knowsSize ? { width: data.width!, height: data.height! } : undefined,
               })
             }
+            badge={<MediaAnnotationBadge kind='image' content={data.content} />}
           >
             <div
               className='relative transition-transform duration-200'

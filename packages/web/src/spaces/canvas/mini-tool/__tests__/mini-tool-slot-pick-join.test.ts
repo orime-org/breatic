@@ -35,7 +35,6 @@ function joinDraft(clips: readonly MiniToolSlotValue[]): MiniToolDraft {
     sourceSize: null,
     drawing: null,
     expand: null,
-    mark: null,
     exporting: false,
   };
 }

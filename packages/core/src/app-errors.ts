@@ -8,7 +8,7 @@
  * middleware converts them to structured JSON responses.
  */
 
-import { formatCredits, getActiveLocale, t } from "@breatic/shared";
+import { formatCredits, getActiveLocale, t, type ProjectCreditsView } from "@breatic/shared";
 
 /** Base application error with an HTTP status code. */
 export class AppError extends Error {
@@ -165,5 +165,25 @@ export class SpendCapReachedError extends AppError {
     this.scope = cap.scope;
     this.limit = cap.limit;
     this.resetsAt = cap.resetsAt;
+  }
+}
+
+/** The figures a balance refusal is explained with: the studio and its position when it was refused. */
+export type HoldRefusalFigures = { studioId: string } & ProjectCreditsView;
+
+/**
+ * A run refused because the Studio cannot cover its estimate. Its sentence reads the account and the Studio's debt, so
+ * it is built by the application once the admission's transaction has ended, never while it holds a connection.
+ */
+export class HoldRefused extends Error {
+  /**
+   * Carry what the refusal's sentence is built from.
+   * @param userId - The caller.
+   * @param required - The run's settled estimate.
+   * @param figures - The studio's position when it was refused.
+   */
+  constructor(readonly userId: string, readonly required: number, readonly figures: HoldRefusalFigures) {
+    super("Run hold refused");
+    this.name = "HoldRefused";
   }
 }

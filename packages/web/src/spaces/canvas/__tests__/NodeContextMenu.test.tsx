@@ -111,6 +111,27 @@ describe('NodeContextMenu', () => {
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
+  // inner#2222: image, video and audio nodes open their annotations from here.
+  it('offers Annotations when a handler is supplied and opens them on selection', () => {
+    const onAnnotate = vi.fn();
+    setup({ target: 'node', onAnnotate });
+    fireEvent.click(screen.getByTestId('node-menu-annotate'));
+    expect(onAnnotate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Annotations out when no handler is supplied', () => {
+    setup({ target: 'node' });
+    expect(screen.queryByTestId('node-menu-annotate')).toBeNull();
+  });
+
+  // A viewer may read annotations and nothing else on a node.
+  it('shows a viewer only Annotations, without the lock', () => {
+    setup({ target: 'node', readOnly: true, onAnnotate: () => {} });
+    expect(screen.getByTestId('node-menu-annotate')).toBeInTheDocument();
+    expect(screen.queryByTestId('node-menu-lock-toggle')).toBeNull();
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+  });
+
   it('omits action items whose handlers are not supplied (lock always present)', () => {
     setup({ target: 'node' });
     expect(screen.queryByTestId('node-menu-copy')).toBeNull();
@@ -526,3 +547,21 @@ describe('NodeContextMenu — open source animation (#1490)', () => {
   });
 });
 
+
+describe('NodeContextMenu — Replace (inner#2329)', () => {
+  it('offers Replace right after Upload when the node takes one, and runs it', () => {
+    const onReplace = vi.fn();
+    setup({ target: 'node', onUpload: () => {}, onOpenHistory: () => {}, onReplace });
+    const item = screen.getByTestId('node-menu-replace');
+    expect(item).toHaveTextContent('Replace');
+    const items = screen.getAllByRole('menuitem').map((element) => element.getAttribute('data-testid'));
+    expect(items.indexOf('node-menu-replace')).toBe(items.indexOf('node-menu-upload') + 1);
+    fireEvent.click(item);
+    expect(onReplace).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Replace out for a node without it', () => {
+    setup({ target: 'node', onUpload: () => {} });
+    expect(screen.queryByTestId('node-menu-replace')).not.toBeInTheDocument();
+  });
+});

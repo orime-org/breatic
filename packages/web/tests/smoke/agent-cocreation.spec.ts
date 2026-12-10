@@ -25,7 +25,8 @@
  *   pnpm --filter @breatic/web exec playwright test --project=smoke --workers=1 tests/smoke/agent-cocreation.spec.ts
  * It needs OPENROUTER_API_KEY for the simulated user and the judge, read from
  * the environment or from the repository's `.env`. EVAL_ONLY (scenario ids,
- * comma-separated) and EVAL_RUNS narrow a run.
+ * comma-separated) and EVAL_RUNS narrow a run. EVAL_MODEL runs every row on
+ * another model from the picker, for a comparison on the same rows and runs.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -63,7 +64,8 @@ if (process.env.OPENROUTER_API_KEY !== undefined) registerSecret(process.env.OPE
  * The body and headers that create a conversation the way a page in this
  * row's language does (inner#2250): the interface language as
  * `Accept-Language`, so the server copies its General template, and the
- * row's role as the dialog sends it, the template's text in that language.
+ * row's role as the dialog sends it, the template's text in that language
+ * with its character cast when the row names one, and the row's Agent name.
  * @param scenario - The row.
  * @param projectId - The Project.
  * @returns What `api.post` takes.
@@ -73,11 +75,14 @@ function conversationRequest(scenario: Scenario, projectId: string): { headers: 
     const catalog = JSON.parse(readFileSync(join(__dirname, '../../../../locales/agent-roles', `${scenario.lang}.json`), 'utf8')) as {
       chat: { agent: { roleTemplate: Record<string, string> } };
     };
-    return { template: scenario.role, prompt: catalog.chat.agent.roleTemplate[scenario.role] };
+    const template = catalog.chat.agent.roleTemplate[scenario.role];
+    const prompt = scenario.cast === undefined ? template : template.replace(/[〔[][^〕\]]*[〕\]]/u, scenario.cast);
+    if (scenario.cast !== undefined && prompt === template) throw new Error(`${scenario.id}: the ${scenario.role} template has no name placeholder to cast`);
+    return { template: scenario.role, prompt };
   })();
   return {
     headers: { 'Idempotency-Key': randomUUID(), 'Accept-Language': scenario.lang },
-    data: { project_id: projectId, ...(role === undefined ? {} : { role }) },
+    data: { project_id: projectId, ...(role === undefined ? {} : { role }), ...(scenario.name === undefined ? {} : { title: scenario.name }) },
   };
 }
 
@@ -87,8 +92,8 @@ const ONLY = (process.env.EVAL_ONLY ?? '').split(',').filter((id) => id !== '');
 const UNKNOWN_IDS = ONLY.filter((id) => !ALL_SCENARIOS.some((one) => one.id === id));
 const SCENARIOS = ALL_SCENARIOS.filter((one) => ONLY.length === 0 || ONLY.includes(one.id));
 const RUNS = Number(process.env.EVAL_RUNS ?? '5');
-/** The model a conversation runs on when it names none: the deployment's default. */
-const DEFAULT_MODEL = undefined;
+/** The model every row runs on: EVAL_MODEL, else none named, which is the deployment's default. */
+const DEFAULT_MODEL = process.env.EVAL_MODEL;
 /** The model the rows marked `compare` run on as well. */
 const COMPARE_MODEL = process.env.EVAL_COMPARE_MODEL ?? 'anthropic/claude-sonnet-5.5';
 /** The simulated user and the judge: a model neither run under test uses. */

@@ -29,20 +29,6 @@ import {
   type MaskDisplayColor,
 } from '@web/stores/drawing-draft';
 import { EMPTY_EXPAND, type ExpandDraft, type ExpandView } from '@web/stores/expand-draft';
-import {
-  EMPTY_MARK,
-  editStyleOf,
-  redoneMark,
-  restyled,
-  undoneMark,
-  withEditingText,
-  withObjects,
-  selectedMark,
-  type MarkChannel,
-  type MarkDraft,
-  type MarkObject,
-  type MarkTool,
-} from '@web/stores/mark-draft';
 import { immer } from 'zustand/middleware/immer';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
@@ -110,6 +96,8 @@ export interface OpenAnnotationDraft {
  *   - `soundVideo` / `moodImage` — the picture a sound or a score follows,
  *     from a VIDEO node, and the picture music takes its mood from, from an
  *     IMAGE node (#2156).
+ *   - `replaceContent` — the node whose content is replaced; the click names
+ *     the node of the same kind whose content it takes (inner#2329).
  */
 export type PickPurpose =
   | 'reference'
@@ -129,6 +117,7 @@ export type PickPurpose =
   | 'soundVideo'
   | 'moodImage'
   | 'style'
+  | 'replaceContent'
   | 'miniToolSlot';
 
 /**
@@ -173,8 +162,6 @@ export interface MiniToolDraft {
   readonly drawing: DrawingDraft | null;
   /** The expand frame and its ratio; null on a tool that does not expand (inner#1303 §6.3). */
   readonly expand: ExpandDraft | null;
-  /** What the user has marked up; null on a tool that is not markup (inner#1303 §6.2). */
-  readonly mark: MarkDraft | null;
   /**
    * Run was pressed and what it makes in the browser (a browser tool's file,
    * or a drawing tool's images and their upload) is being made. Only the run
@@ -185,21 +172,6 @@ export interface MiniToolDraft {
 
 /** One canvas's session state and its writers. */
 export interface CanvasSessionState {
-  /**
-   * How the open markup's canvas is told to leave a text edit or drop its
-   * selection, registered by that canvas while it is mounted (inner#1303
-   * §6.2). The handlers that need it run outside the canvas and cannot reach
-   * its Fabric instance.
-   */
-  markChannel: MarkChannel | null;
-  /** Register the markup canvas's channel, or null when it unmounts. */
-  registerMarkChannel: (channel: MarkChannel | null) => void;
-  /**
-   * The colour and size the text being edited in the open markup shows
-   * (`editStyleOf`), or null when no text is being edited. Read through the
-   * session by the markup canvas, which loads apart from the page.
-   */
-  markEditStyle: () => { color: string; size: number } | null;
   /**
    * Whether the annotation tool is armed: the left menu's comment button was
    * pressed and the next canvas click says where the note goes (#1881 §6.4).
@@ -270,6 +242,15 @@ export interface CanvasSessionState {
    * session (continuous select) until Exit. Local UI only (never Yjs).
    */
   pickSession: PickSession | null;
+  /**
+   * The nodes a Replace is running for, once per replacement in flight (inner#2329): from the click on the
+   * source until the replacement settles. Local UI only (never Yjs).
+   */
+  replacingNodeIds: string[];
+  /** A replacement of this node has started. */
+  startReplacing: (nodeId: string) => void;
+  /** A replacement of this node has settled, written or not. */
+  endReplacing: (nodeId: string) => void;
   /**
    * The zoom the last canvas move ended at, or null before the first. A
    * drawing layer re-paints its bitmap at this zoom once a zoom has stopped.
@@ -343,24 +324,6 @@ export interface CanvasSessionState {
   setExpand: (next: Pick<ExpandDraft, 'frame' | 'ratio'> & { shift?: ExpandDraft['shift'] }) => void;
   /** Record where the node shows the picture, for the expand frame drawn outside it. */
   setExpandView: (view: ExpandView) => void;
-  /** Pick what a press on the node does in markup. */
-  setMarkTool: (tool: MarkTool) => void;
-  /** Set the markup colour; the selected object takes it too. */
-  setMarkColor: (color: string) => void;
-  /** Set the markup size; the selected object takes it too. */
-  setMarkSize: (size: number) => void;
-  /** Write the markup's objects as the canvas holds them, one step when they changed. */
-  commitMark: (objects: readonly MarkObject[]) => void;
-  /** Take the last markup step back. */
-  undoMark: () => void;
-  /** Put the last undone markup step back. */
-  redoMark: () => void;
-  /** Remove every markup object, as one step. */
-  clearMark: () => void;
-  /** Record which markup object is selected. */
-  selectMark: (id: string | null) => void;
-  /** Record the text being edited, or null when no text is. */
-  setMarkEditingText: (text: string | null) => void;
   /** Pick the shape a press on the node draws. */
   setDrawingTool: (tool: DrawTool) => void;
   /** Set the brush diameter, in percent of the source's shorter side. */
@@ -434,6 +397,12 @@ export interface CanvasSessionState {
   loneSelectedId: string | null;
   /** Set {@link CanvasSessionState.loneSelectedId}. */
   setLoneSelectedId: (nodeId: string | null) => void;
+  /** The media node whose annotations this user has open, or null (inner#2222); the node pauses its own player. */
+  mediaAnnotationNodeId: string | null;
+  /** The annotation the dialog opens on, when it was opened for one (inner#2342). */
+  mediaAnnotationThreadId: string | null;
+  /** Set {@link CanvasSessionState.mediaAnnotationNodeId}, and the annotation to open on. */
+  setMediaAnnotationNode: (nodeId: string | null, threadId?: string | null) => void;
   /** Open a text node full screen. */
   openTextFullscreen: (nodeId: string) => void;
   /** Close a text node's full screen, if it is still the one open. */
@@ -472,6 +441,8 @@ export interface CanvasSessionState {
   startMoodImagePick: (nodeId: string) => void;
   /** Start picking style images for a node; `capacity` is the model's cap (inner#826). */
   startStylePick: (nodeId: string, capacity: number) => void;
+  /** Start picking the node whose content replaces this node's (inner#2329). */
+  startReplaceContentPick: (nodeId: string) => void;
   /** Exit the current pick session (after a node is picked, or on cancel). */
   endPick: () => void;
 }
@@ -574,36 +545,18 @@ function updateDrawing(s: CanvasSessionState, next: (drawing: DrawingDraft) => D
 }
 
 /**
- * Apply a change to the open markup draft, when there is one.
- * @param s - The state being drafted.
- * @param next - The change.
- */
-function updateMark(s: CanvasSessionState, next: (mark: MarkDraft) => MarkDraft): void {
-  if (s.miniTool?.mark) s.miniTool = { ...s.miniTool, mark: castDraft(next(s.miniTool.mark as MarkDraft)) };
-}
-
-/**
  * Create one canvas's session store.
  * @returns The store.
  */
 export function createCanvasSessionStore(): CanvasSessionStore {
   return createStore<CanvasSessionState>()(
-    immer((set, get) => ({
+    immer((set) => ({
       placingAnnotation: false,
       annotationDrafts: {},
       panelHostId: null,
       panelKind: null,
       panelSession: 0,
       miniTool: null,
-      markChannel: null,
-      registerMarkChannel: (channel) =>
-        set((s) => {
-          s.markChannel = channel;
-        }),
-      markEditStyle: () => {
-        const mark = get().miniTool?.mark;
-        return mark == null ? null : editStyleOf(mark);
-      },
       historyFocus: null,
       editingTextNode: null,
       fullscreenTextNode: null,
@@ -612,8 +565,25 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         set((s) => {
           s.loneSelectedId = nodeId;
         }),
+      mediaAnnotationNodeId: null,
+      mediaAnnotationThreadId: null,
+      setMediaAnnotationNode: (nodeId, threadId = null) =>
+        set((s) => {
+          s.mediaAnnotationNodeId = nodeId;
+          s.mediaAnnotationThreadId = nodeId === null ? null : threadId;
+        }),
       taskPanelStatus: null,
       pickSession: null,
+      replacingNodeIds: [],
+      startReplacing: (nodeId) =>
+        set((s) => {
+          s.replacingNodeIds.push(nodeId);
+        }),
+      endReplacing: (nodeId) =>
+        set((s) => {
+          const at = s.replacingNodeIds.indexOf(nodeId);
+          if (at >= 0) s.replacingNodeIds.splice(at, 1);
+        }),
       settledZoom: null,
       setSettledZoom: (zoom) =>
         set((s) => {
@@ -670,7 +640,6 @@ export function createCanvasSessionStore(): CanvasSessionStore {
               sourceSize: null,
               drawing: miniToolById(toolId)?.drawing === undefined ? null : castDraft(EMPTY_DRAWING),
               expand: miniToolById(toolId)?.expand === undefined ? null : castDraft(EMPTY_EXPAND),
-              mark: miniToolById(toolId)?.markup === true ? castDraft(EMPTY_MARK) : null,
               exporting: false,
             };
           }
@@ -724,7 +693,6 @@ export function createCanvasSessionStore(): CanvasSessionStore {
             sourceSize: null,
             drawing: null,
             expand: null,
-            mark: null,
             exporting: false,
           };
         }),
@@ -757,11 +725,6 @@ export function createCanvasSessionStore(): CanvasSessionStore {
               sourceSize: null,
               drawing,
               expand: s.miniTool.expand === null ? null : castDraft(EMPTY_EXPAND),
-              // The tool, colour and size stay as the user set them; what was drawn goes.
-              mark:
-                s.miniTool.mark === null
-                  ? null
-                  : castDraft({ ...EMPTY_MARK, tool: s.miniTool.mark.tool, color: s.miniTool.mark.color, size: s.miniTool.mark.size }),
             };
           }
         }),
@@ -783,19 +746,6 @@ export function createCanvasSessionStore(): CanvasSessionStore {
             s.miniTool = { ...s.miniTool, expand: castDraft({ ...s.miniTool.expand, view }) };
           }
         }),
-      // A drawing tool lets go of the selected object, so the next colour or
-      // size is the next object's (inner#1303 §6.6).
-      setMarkTool: (tool) =>
-        set((s) => updateMark(s, (m) => ({ ...m, tool, selectedId: tool === 'select' ? m.selectedId : null }))),
-      setMarkColor: (color) => set((s) => updateMark(s, (m) => restyled(m, { color }))),
-      setMarkSize: (size) => set((s) => updateMark(s, (m) => restyled(m, { size }))),
-      commitMark: (objects) => set((s) => updateMark(s, (m) => withObjects(m, objects))),
-      undoMark: () => set((s) => updateMark(s, undoneMark)),
-      redoMark: () => set((s) => updateMark(s, redoneMark)),
-      clearMark: () =>
-        set((s) => updateMark(s, (m) => ({ ...withObjects(m, []), selectedId: null }))),
-      selectMark: (id) => set((s) => updateMark(s, (m) => selectedMark(m, id))),
-      setMarkEditingText: (text) => set((s) => updateMark(s, (m) => withEditingText(m, text))),
       setMiniToolSourceSize: (size) =>
         set((s) => {
           if (s.miniTool) s.miniTool = { ...s.miniTool, sourceSize: { width: size.width, height: size.height } };
@@ -865,6 +815,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       startSoundVideoPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'soundVideo' })),
       startMoodImagePick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'moodImage' })),
       startStylePick: (nodeId, capacity) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'style', capacity })),
+      startReplaceContentPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'replaceContent' })),
       endPick: () =>
         set((s) => {
           s.pickSession = null;

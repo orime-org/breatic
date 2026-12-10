@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
 
 import { VideoParamsPicker } from '@web/spaces/canvas/generate/VideoParamsPicker';
@@ -267,6 +268,53 @@ describe('VideoParamsPicker', () => {
     expect(screen.getByTestId('generate-video-duration-option-6')).toBeVisible();
     fireEvent.click(screen.getByTestId('generate-video-duration-option-5'));
     expect(onChange).toHaveBeenCalledWith({ duration: 5 });
+  });
+
+  it('draws more than eight evenly spaced durations as one slider, every second still reachable', async () => {
+    // HappyWan states 2 to 45 seconds: as buttons, 44 of them push the popover
+    // past the top of the screen.
+    const long = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 45, default: 5 } });
+    const onChange = vi.fn();
+    render(<VideoParamsPicker mode='t2v' model={long} params={{ duration: 5 }} onChange={onChange} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.queryByTestId('generate-video-duration-option-5')).toBeNull();
+    const slider = screen.getByRole('slider');
+    expect(slider).toHaveAttribute('aria-valuemin', '2');
+    expect(slider).toHaveAttribute('aria-valuemax', '45');
+    expect(slider).toHaveAttribute('aria-valuenow', '5');
+    expect(screen.getByTestId('generate-video-duration-value')).toHaveTextContent('5s');
+    slider.focus();
+    await userEvent.setup().keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith({ duration: 6 });
+  });
+
+  it('keeps eight durations, two rows, as buttons, and draws nine as a slider', () => {
+    const eight = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 9, default: 5 } });
+    const { unmount } = render(<VideoParamsPicker mode='t2v' model={eight} params={{ duration: 5 }} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-duration-option-9')).toBeVisible();
+    expect(screen.queryByRole('slider')).toBeNull();
+    unmount();
+    const nine = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 10, default: 5 } });
+    render(<VideoParamsPicker mode='t2v' model={nine} params={{ duration: 5 }} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.queryByTestId('generate-video-duration-option-10')).toBeNull();
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuemax', '10');
+  });
+
+  it('keeps more than eight unevenly spaced durations as buttons, which a slider could land between', () => {
+    const uneven = model({ aspect_ratio: RATIO, duration: { description: '', values: [1, 2, 3, 4, 5, 6, 8, 10, 20], default: 5 } });
+    render(<VideoParamsPicker mode='t2v' model={uneven} params={{ duration: 5 }} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-duration-option-20')).toBeVisible();
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  it('starts the duration slider at the floor the shots hold it to', () => {
+    const long = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 45, default: 5 } });
+    render(<VideoParamsPicker mode='t2v' model={long} params={{ duration: 8 }} onChange={() => {}} durationFloor={6} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuemin', '6');
   });
 
   it('toggling audio reports a boolean', () => {

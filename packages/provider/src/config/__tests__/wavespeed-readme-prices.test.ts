@@ -55,6 +55,27 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { video: "v" }, durations: { video: [5] }, usd: 0.05 },
     { input: { video: "v" }, durations: { video: [5.000001] }, usd: 0.06 },
   ],
+  // Seed Audio 1.5 (inner#2082): text to audio on the length chosen, rounded up, at least 10 s; video to audio and
+  // dubbing on the input video's seconds, rounded up, at most 360 billed.
+  "bytedance/seed-audio-1.5/text-to-audio": [
+    { input: { duration: 1 }, usd: 0.06 },
+    { input: { duration: 10 }, usd: 0.06 },
+    { input: { duration: 30 }, usd: 0.18 },
+    { input: { duration: 59.5 }, usd: 0.36 },
+    { input: { duration: 360 }, usd: 2.16 },
+  ],
+  "bytedance/seed-audio-1.5/video-to-audio": [
+    { input: { video: "v" }, durations: { video: [10] }, usd: 0.36 },
+    { input: { video: "v" }, durations: { video: [29.4] }, usd: 1.08 },
+    { input: { video: "v" }, durations: { video: [60] }, usd: 2.16 },
+    { input: { video: "v" }, durations: { video: [400] }, usd: 12.96 },
+  ],
+  "bytedance/seed-audio-1.5/video-dubbing": [
+    { input: { video: "v", language: "ja" }, durations: { video: [10] }, usd: 0.24 },
+    { input: { video: "v", language: "ja" }, durations: { video: [29.4] }, usd: 0.72 },
+    { input: { video: "v", language: "ja" }, durations: { video: [60] }, usd: 1.44 },
+    { input: { video: "v", language: "ja" }, durations: { video: [400] }, usd: 8.64 },
+  ],
   "alibaba/happyhorse-1.1/reference-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.7 },
     { input: { resolution: "1080p", duration: 5 }, usd: 0.945 },
@@ -68,6 +89,33 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.0 },
   ],
   "alibaba/wan-3.0/text-to-video": [{ input: { resolution: "1080p", duration: 10 }, usd: 2.0 }],
+  // inner#2350: HappyWan at its page's table, $0.10 a second at 720p, Prime $0.14; the Prime switch prices both.
+  "alibaba/happywan/text-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: 0.5 },
+    { input: { resolution: "1080p", duration: 10, prime: true }, usd: 2.8 },
+    { input: { resolution: "480p", duration: 5, prime: false }, usd: 0.25 },
+  ],
+  "alibaba/happywan/image-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: 0.5 },
+    { input: { resolution: "720p", duration: 5, prime: true }, usd: 0.7 },
+  ],
+  // Prime reference is $0.15 a second of output and 60% of that a second of reference clip.
+  "alibaba/happywan/reference-to-video": [
+    { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 0.5 },
+    { input: { resolution: "720p", duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.0 },
+    { input: { resolution: "720p", duration: 5, reference_videos: urls(1), prime: true }, durations: { reference_videos: [5] }, usd: 1.2 },
+  ],
+  // Motion control bills the driving clip's seconds, at least 2: twice the rate, Prime 1.6 times its own.
+  "alibaba/happywan/motion-control": [
+    { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.0 },
+    { input: { resolution: "720p", video: "v", prime: true }, durations: { video: [5] }, usd: 1.12 },
+    { input: { resolution: "480p", video: "v" }, durations: { video: [1] }, usd: 0.2 },
+  ],
+  "alibaba/happywan/talking-avatar": [
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 1.0 },
+    { input: { resolution: "720p", audio: "a", prime: true }, durations: { audio: [10] }, usd: 1.4 },
+    { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 0.5 },
+  ],
   "alibaba/wan-3.0/video-edit": [
     { input: { resolution: "480p", video: "v" }, durations: { video: [1] }, usd: 0.15 },
     { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.0 },
@@ -262,6 +310,20 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "inworld/realtime-tts-2": [{ input: { text: text(1000) }, usd: 0.05 }],
   // inner#2037: Kling 4.0's list prices, from WaveSpeed's /model/price for the same runs, with clips uploaded to
   // WaveSpeed (2026-11-30 and 2026-12-01). Reference video seconds round up to a whole second: 7.42 s and 7.29 s bill 8.
+  // inner#2082: Kling 4.0 Flash, 720p only, per output second; any reference video moves it to the higher rate.
+  "kwaivgi/kling-v4.0-flash/text-to-video": [
+    { input: { duration: 5 }, usd: 0.47 },
+    { input: { duration: 3 }, usd: 0.282 },
+  ],
+  "kwaivgi/kling-v4.0-flash/image-to-video": [{ input: { duration: 5 }, usd: 0.47 }],
+  "kwaivgi/kling-v4.0-flash/reference-to-video": [
+    { input: { duration: 3 }, usd: 0.282 },
+    { input: { duration: 5, videos: [] }, usd: 0.47 },
+    { input: { duration: 20, images: urls(2) }, usd: 1.88 },
+    { input: { duration: 3, videos: urls(1) }, usd: 0.378 },
+    { input: { duration: 5, videos: urls(1) }, usd: 0.63 },
+    { input: { duration: 20, videos: urls(5) }, usd: 2.52 },
+  ],
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
     { input: { resolution: "720p", duration: 10 }, usd: 1.57 },
@@ -322,15 +384,26 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "mirelo-ai/sfx-1.6/text-to-audio": [{ input: { duration: 30, num_samples: 1 }, usd: 0.6 }],
   "mureka-ai/mureka-v9.5/generate-bgm": [{ input: {}, usd: 0.225 }],
   "mureka-ai/mureka-v9.5/generate-song": [{ input: {}, usd: 0.225 }],
-  "openai/gpt-image-2.5-sunburst/edit": [
-    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.039 },
-    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.195 },
+  "openai/gpt-image-2.6-sunburst/edit": [
+    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.065 },
+    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.165 },
+    { input: { quality: "max", resolution: "4k", images: urls(1) }, usd: 0.865 },
   ],
-  "openai/gpt-image-2.5-sunburst/text-to-image": [
-    { input: { quality: "medium", resolution: "1k" }, usd: 0.024 },
-    { input: { quality: "max", resolution: "4k" }, usd: 1.0 },
+  "openai/gpt-image-2.6-sunburst/text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: 0.05 },
+    { input: { quality: "max", resolution: "4k" }, usd: 0.85 },
+    { input: { quality: "low", resolution: "2k" }, usd: 0.06 },
   ],
-  "recraft-ai/recraft-v4.1-pro/text-to-vector": [{ input: {}, usd: 0.36 }],
+  "openai/gpt-image-2.6-flare/edit": [
+    { input: { quality: "medium", resolution: "1k", images: urls(1) }, usd: 0.065 },
+    { input: { quality: "high", resolution: "2k", images: urls(3) }, usd: 0.165 },
+    { input: { quality: "max", resolution: "4k", images: urls(1) }, usd: 0.865 },
+  ],
+  "openai/gpt-image-2.6-flare/text-to-image": [
+    { input: { quality: "medium", resolution: "1k" }, usd: 0.05 },
+    { input: { quality: "max", resolution: "4k" }, usd: 0.85 },
+    { input: { quality: "low", resolution: "2k" }, usd: 0.06 },
+  ],
   "wavespeed-ai/krea-v2-large/text-to-image": [
     { input: {}, usd: 0.06 },
     { input: { reference: urls(3) }, usd: 0.065 },
@@ -378,6 +451,17 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { target_resolution: "4k", video: "v" }, durations: { video: [5] }, usd: 0.3 },
   ],
   "wavespeed-ai/wan-2.2/animate-2": [{ input: { resolution: "720p", video: "v" }, durations: { video: [10] }, usd: 0.8 }],
+  // inner#2082: MAGI-2 bills the selected seconds; audio and references add nothing.
+  "sand-ai/magi-2/text-to-video": [
+    { input: { duration: 5 }, usd: 0.4 },
+    { input: { duration: 10 }, usd: 0.8 },
+    { input: { duration: 30, generate_audio: false }, usd: 2.4 },
+  ],
+  "sand-ai/magi-2/image-to-video": [{ input: { duration: 5 }, usd: 0.4 }, { input: { duration: 30 }, usd: 2.4 }],
+  "sand-ai/magi-2/reference-to-video": [
+    { input: { duration: 5, images: urls(3) }, usd: 0.4 },
+    { input: { duration: 10, videos: urls(2), audios: urls(1) }, durations: { videos: [10, 10], audios: [5] }, usd: 0.8 },
+  ],
   "x-ai/grok-imagine-image-v2.0/text-to-image": [{ input: {}, usd: 0.08 }, { input: { resolution: "1k" }, usd: 0.06 }],
   // inner#1691: Tripo H3.1's price table, a geometry-only base plus texture by quality and add-ons.
   "tripo3d/h3.1/text-to-3d": [

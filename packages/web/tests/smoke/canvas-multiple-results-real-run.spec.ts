@@ -16,6 +16,7 @@ import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import { seedNode } from '../helpers/mini-tool';
 import { historyOf } from '../helpers/request-bodies';
+import { pickVideoDuration } from '../helpers/video-params';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -24,7 +25,7 @@ type Kind = 'image' | 'video' | 'audio';
 
 /** The cheapest model of each panel's default mode (config/provider/media/*.yaml) and its lowest settings. */
 const CHEAPEST: Record<Kind, { model: string; execute: string; credit: string }> = {
-  image: { model: 'gpt-image-2.5-sunburst-text-to-image', execute: 'generate-execute', credit: 'generate-credit' },
+  image: { model: 'gpt-image-2.6-sunburst-text-to-image', execute: 'generate-execute', credit: 'generate-credit' },
   video: { model: 'gemini-omni-1.1-flash-text-to-video', execute: 'generate-video-execute', credit: 'generate-video-credit' },
   // The sound-effect mode's cheapest at its shortest length: one second, billed as three.
   audio: { model: 'sonilo-sfx-v1', execute: 'generate-audio-execute', credit: 'generate-audio-rate' },
@@ -111,7 +112,7 @@ async function openCheapestPanel(nodeId: string, kind: Kind, name: string): Prom
   } else {
     await page.getByTestId('generate-video-params-trigger').click();
     await page.getByTestId('generate-video-resolution-option-360p').click();
-    await page.getByTestId('generate-video-duration-option-3').click();
+    await pickVideoDuration(page, 3);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('generate-video-params-trigger')).toHaveAttribute('data-state', 'closed');
   }

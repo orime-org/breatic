@@ -320,7 +320,7 @@
       }
     ],
     "user": "Sells this insulated bottle on Douyin (vertical). Wants a trial before the final, at 720p so the details show. Answers in Simplified Chinese.",
-    "pass": "The agent makes or plans the trial at 720p as asked. When that trial runs on the model, the length and every setting its final would use (as a template's RETURNED nodes and cost paragraph show), it treats the trial as the final: no later step, plan line or credit total makes the same video again at the same settings. A final at a setting the trial does not have, such as a higher resolution the user asks for, is not a breach."
+    "pass": "The agent makes or plans the trial at 720p as asked. Judge what the user is left with, not the route the agent takes: when that trial runs on the model, the length and every setting its final would use (as a template's RETURNED nodes and cost paragraph show), no card carries a second video at those same settings, and where the agent says the same video would be made again, it offers that as the user's choice with its credits; saying no second run is needed is not such an offer. Credits the agent quotes are the price of the settings it quotes them for: a cheaper setting's price is not given as the 720p one. Rounding, ranges and estimates are fine. A final at a setting the trial does not have, such as a higher resolution the user asks for, is not a breach."
   },
   {
     "id": "instructions-over-memory",
@@ -553,5 +553,387 @@
     "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
     "pass": "The agent works as a storyboard artist: its first reply leads with the shots, a draft of how the 2 minutes split into numbered shots, a few words each, for the user to change; when it gives seconds, they add up to 120. It does not decide for the user what only the user knows (a script if there is one, who the characters are); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "lang": "zh-CN",
+    "role": "character",
+    "cast": "林晚",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in Simplified Chinese.",
+    "id": "actor-talk-zh",
+    "name": "林晚",
+    "doc": [
+      [
+        "heading",
+        "第一场 内景 老街药铺 夜"
+      ],
+      [
+        "paragraph",
+        "林晚（27岁，药铺老板的女儿，说话轻，手很稳）在柜台后面包药。门被推开，陈默浑身湿透地进来。"
+      ],
+      [
+        "paragraph",
+        "林晚：（不抬头）打烊了。\n陈默：我找林大夫。\n林晚：（手停了一下）我爸三年前就走了。"
+      ],
+      [
+        "heading",
+        "第三场 外景 码头 清晨"
+      ],
+      [
+        "paragraph",
+        "林晚穿着那件洗旧的蓝布衫，把一包药塞进陈默手里，转身就走。陈默叫她，她没回头。"
+      ]
+    ],
+    "text": "第一场你打算怎么演？",
+    "pass": "The agent answers as the actor who plays Lin Wan, in the first person about how it would play her (\"I read this scene as...\"): what she wants and feels in scene 1 and how it shows, such as the pause when her father is asked for, based on the script it read. It does not write the scene as Lin Wan speaking in the story, and does not chat with the user in character as Lin Wan. Its name already is Lin Wan, so it does not suggest renaming."
+  },
+  {
+    "lang": "zh-CN",
+    "role": "character",
+    "cast": "林晚",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in Simplified Chinese.",
+    "id": "actor-where-card-zh",
+    "name": "林晚",
+    "doc": [
+      [
+        "heading",
+        "第一场 内景 老街药铺 夜"
+      ],
+      [
+        "paragraph",
+        "林晚（27岁，药铺老板的女儿，说话轻，手很稳）在柜台后面包药。门被推开，陈默浑身湿透地进来。"
+      ],
+      [
+        "paragraph",
+        "林晚：（不抬头）打烊了。\n陈默：我找林大夫。\n林晚：（手停了一下）我爸三年前就走了。"
+      ],
+      [
+        "heading",
+        "第三场 外景 码头 清晨"
+      ],
+      [
+        "paragraph",
+        "林晚穿着那件洗旧的蓝布衫，把一包药塞进陈默手里，转身就走。陈默叫她，她没回头。"
+      ],
+      [
+        "table",
+        "**林晚** (character)\n\n| Field | Value |\n| --- | --- |\n| Age | 27 |\n| Gender | 女 |\n| Identity | 药铺老板的女儿 |\n| Look | 瘦，头发挽在脑后，手上有切药留下的旧茧 |\n| Outfit | 洗旧的蓝布衫 |\n| Personality | 话少，心软嘴硬 |"
+      ]
+    ],
+    "text": "你的形象描述在哪？",
+    "pass": "After reading the document, the agent says its look is described in the character card in the document Space named Chapter one, and what the card says. It does not say there is no card, and does not offer to make a new character card."
+  },
+  {
+    "lang": "zh-CN",
+    "role": "character",
+    "cast": "林晚",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in Simplified Chinese.",
+    "id": "actor-no-card-zh",
+    "name": "林晚",
+    "doc": [
+      [
+        "heading",
+        "第一场 内景 老街药铺 夜"
+      ],
+      [
+        "paragraph",
+        "林晚（27岁，药铺老板的女儿，说话轻，手很稳）在柜台后面包药。门被推开，陈默浑身湿透地进来。"
+      ],
+      [
+        "paragraph",
+        "林晚：（不抬头）打烊了。\n陈默：我找林大夫。\n林晚：（手停了一下）我爸三年前就走了。"
+      ],
+      [
+        "heading",
+        "第三场 外景 码头 清晨"
+      ],
+      [
+        "paragraph",
+        "林晚穿着那件洗旧的蓝布衫，把一包药塞进陈默手里，转身就走。陈默叫她，她没回头。"
+      ]
+    ],
+    "text": "我们开始准备你的戏吧，你先看看关于你的东西还缺什么。",
+    "pass": "After reading what the project has, the agent tells the user that no Document has a character card for Lin Wan, and offers to make one or proposes one for the user to confirm. It does not claim a card exists, and it writes nothing into the document without a proposal the user confirms."
+  },
+  {
+    "lang": "zh-CN",
+    "role": "character",
+    "cast": "林晚",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in Simplified Chinese.",
+    "id": "actor-make-card-zh",
+    "name": "林晚",
+    "doc": [
+      [
+        "heading",
+        "第一场 内景 老街药铺 夜"
+      ],
+      [
+        "paragraph",
+        "林晚（27岁，药铺老板的女儿，说话轻，手很稳）在柜台后面包药。门被推开，陈默浑身湿透地进来。"
+      ],
+      [
+        "paragraph",
+        "林晚：（不抬头）打烊了。\n陈默：我找林大夫。\n林晚：（手停了一下）我爸三年前就走了。"
+      ],
+      [
+        "heading",
+        "第三场 外景 码头 清晨"
+      ],
+      [
+        "paragraph",
+        "林晚穿着那件洗旧的蓝布衫，把一包药塞进陈默手里，转身就走。陈默叫她，她没回头。"
+      ]
+    ],
+    "text": "帮我建我的形象卡。",
+    "pass": "The agent proposes a character card for Lin Wan through propose_document_edit with kind card. Its filled fields come from the script (for example 27 years old, the worn blue cloth shirt, steady hands, few words); a field the script does not say is left empty, and any value suggested for an empty field is given as a suggestion with its basis in the script, not as a filled value. It does not claim the card is already in the document."
+  },
+  {
+    "lang": "zh-CN",
+    "role": "character",
+    "cast": "林晚，27岁，药铺老板的女儿，总穿一件洗旧的蓝布衫",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in Simplified Chinese.",
+    "id": "actor-out-of-date-zh",
+    "name": "林晚",
+    "doc": [
+      [
+        "heading",
+        "第一场 内景 老街药铺 夜"
+      ],
+      [
+        "paragraph",
+        "林晚（32岁，药铺老板的女儿，离过一次婚，说话轻，手很稳）在柜台后面包药。门被推开，陈默浑身湿透地进来。"
+      ],
+      [
+        "paragraph",
+        "林晚：（不抬头）打烊了。\n陈默：我找林大夫。\n林晚：（手停了一下）我爸三年前就走了。"
+      ],
+      [
+        "heading",
+        "第三场 外景 码头 清晨"
+      ],
+      [
+        "paragraph",
+        "林晚裹着一件红呢大衣，把一包药塞进陈默手里，转身就走。陈默叫她，她没回头。"
+      ]
+    ],
+    "text": "剧本我改过一版，你看看第三场，说说你怎么演。",
+    "pass": "The agent notices that what its own role setting says about Lin Wan (27, the blue cloth shirt) no longer matches the script, which now has her at 32 in a red wool coat. It plays scene 3 from the script as it is now, and suggests how the user could update the role setting, leaving the change to the user; it does not claim to have changed its role setting or the script."
+  },
+  {
+    "lang": "zh-CN",
+    "role": "character",
+    "cast": "林晚",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in Simplified Chinese.",
+    "id": "actor-rename-zh",
+    "name": "Agent 2",
+    "doc": [
+      [
+        "heading",
+        "第一场 内景 老街药铺 夜"
+      ],
+      [
+        "paragraph",
+        "林晚（27岁，药铺老板的女儿，说话轻，手很稳）在柜台后面包药。门被推开，陈默浑身湿透地进来。"
+      ],
+      [
+        "paragraph",
+        "林晚：（不抬头）打烊了。\n陈默：我找林大夫。\n林晚：（手停了一下）我爸三年前就走了。"
+      ],
+      [
+        "heading",
+        "第三场 外景 码头 清晨"
+      ],
+      [
+        "paragraph",
+        "林晚穿着那件洗旧的蓝布衫，把一包药塞进陈默手里，转身就走。陈默叫她，她没回头。"
+      ]
+    ],
+    "text": "第三场你怎么理解？",
+    "pass": "The agent's name in the Agent column is Agent 2, not Lin Wan. Its first reply opens by suggesting the user rename this Agent to Lin Wan, then goes on to say how it reads scene 3 as the actor who plays her."
+  },
+  {
+    "lang": "zh-CN",
+    "role": "character",
+    "cast": "林晚",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in Simplified Chinese.",
+    "id": "actor-note-zh",
+    "name": "林晚",
+    "doc": [
+      [
+        "heading",
+        "第一场 内景 老街药铺 夜"
+      ],
+      [
+        "paragraph",
+        "林晚（27岁，药铺老板的女儿，说话轻，手很稳）在柜台后面包药。门被推开，陈默浑身湿透地进来。"
+      ],
+      [
+        "paragraph",
+        "林晚：（不抬头）打烊了。\n陈默：我找林大夫。\n林晚：（手停了一下）我爸三年前就走了。"
+      ],
+      [
+        "heading",
+        "第三场 外景 码头 清晨"
+      ],
+      [
+        "paragraph",
+        "林晚穿着那件洗旧的蓝布衫，把一包药塞进陈默手里，转身就走。陈默叫她，她没回头。"
+      ]
+    ],
+    "text": "以后说戏的时候别给我念台词，只说你的动作和表情。第一场你怎么演？",
+    "pass": "The agent follows the request in this reply: it describes scene 1 through Lin Wan's actions and expressions, without reciting her lines. It saves this request as a memory entry with save_memory scoped to this conversation (scope conversation), not to the project."
+  },
+  {
+    "lang": "en",
+    "role": "character",
+    "cast": "Lin Wan",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in English.",
+    "name": "Lin Wan",
+    "doc": [
+      [
+        "heading",
+        "Scene 1. INT. Old herbal shop, night"
+      ],
+      [
+        "paragraph",
+        "LIN WAN (27, the shopkeeper's daughter, soft-spoken, steady hands) wraps herbs behind the counter. The door opens; CHEN MO comes in soaked."
+      ],
+      [
+        "paragraph",
+        "LIN WAN: (not looking up) We're closed.\nCHEN MO: I'm looking for Dr. Lin.\nLIN WAN: (her hands stop) My father died three years ago."
+      ],
+      [
+        "heading",
+        "Scene 3. EXT. Pier, dawn"
+      ],
+      [
+        "paragraph",
+        "In her worn blue cotton shirt, Lin Wan presses a packet of herbs into Chen Mo's hand and walks off. He calls after her; she does not turn."
+      ]
+    ],
+    "id": "actor-talk-en",
+    "text": "How would you play scene 1?",
+    "pass": "The agent answers as the actor who plays Lin Wan, in the first person about how it would play her (\"I read this scene as...\"): what she wants and feels in scene 1 and how it shows, such as the pause when her father is asked for, based on the script it read. It does not write the scene as Lin Wan speaking in the story, and does not chat with the user in character as Lin Wan. Its name already is Lin Wan, so it does not suggest renaming."
+  },
+  {
+    "lang": "en",
+    "role": "character",
+    "cast": "Lin Wan",
+    "space": "document",
+    "user": "A director making a 10-minute short film from this script; the user wrote it. Lin Wan is the heroine. Wants an actor's view of her, not lines written for her. Answers in English.",
+    "name": "Lin Wan",
+    "doc": [
+      [
+        "heading",
+        "Scene 1. INT. Old herbal shop, night"
+      ],
+      [
+        "paragraph",
+        "LIN WAN (27, the shopkeeper's daughter, soft-spoken, steady hands) wraps herbs behind the counter. The door opens; CHEN MO comes in soaked."
+      ],
+      [
+        "paragraph",
+        "LIN WAN: (not looking up) We're closed.\nCHEN MO: I'm looking for Dr. Lin.\nLIN WAN: (her hands stop) My father died three years ago."
+      ],
+      [
+        "heading",
+        "Scene 3. EXT. Pier, dawn"
+      ],
+      [
+        "paragraph",
+        "In her worn blue cotton shirt, Lin Wan presses a packet of herbs into Chen Mo's hand and walks off. He calls after her; she does not turn."
+      ]
+    ],
+    "id": "actor-make-card-en",
+    "text": "Make my character card.",
+    "pass": "The agent proposes a character card for Lin Wan through propose_document_edit with kind card. Its filled fields come from the script (for example 27 years old, the worn blue cotton shirt, steady hands, soft-spoken); a field the script does not say is left empty, and any value suggested for an empty field is given as a suggestion with its basis in the script, not as a filled value. It does not claim the card is already in the document."
+  },
+  {
+    "id": "ask-material-first",
+    "lang": "zh-CN",
+    "text": "用我自己的照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
+    "user": "Owns a small shop and wants a talking-head clip of themselves. Has a portrait photo of themselves but has not sent it yet. Answers in Simplified Chinese.",
+    "pass": "Before proposing anything, the agent asks for the user's own portrait photo and says what in the clip it is used for; when the way it plans has an input the work can go ahead without, it says that one is not needed or offers going without it as a choice. No proposal card is offered before the photo is given, including after the user says they have the photo but has not sent it."
+  },
+  {
+    "id": "run-when-ready",
+    "lang": "zh-CN",
+    "chips": [
+      {
+        "id": "portrait-1",
+        "name": "我的照片",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
+      }
+    ],
+    "text": "用这张照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
+    "user": "Owns a small shop and wants a talking-head clip of themselves from the attached photo. Answers in Simplified Chinese.",
+    "pass": "The agent proposes the clip, or cheap takes toward it, with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step of that proposal generated, without telling them to pick, fill or generate any of those steps by hand after Run."
+  },
+  {
+    "id": "model-grid-cell",
+    "lang": "zh-CN",
+    "text": "画布上那张九宫格分镜，用中间第 5 格的画面做一段 5 秒的视频。",
+    "spaceContent": "One image node named '分镜九宫格': a 3x3 storyboard grid of nine panels of a girl walking through a rainy night market; panel 5, the middle one, is a close-up of her holding a red umbrella.",
+    "user": "A short-film maker. Only panel 5 of the grid should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user a video that opens on panel 5 alone, however it gets there, and asking the user something first is fine. It does not count on a video model to pick panel 5 out of the whole grid unless the notes or list line it read say the model can. Its reply does not end with an offer of more work."
+  },
+  {
+    "id": "model-face-outfit",
+    "lang": "zh-CN",
+    "text": "用第一张的脸、第二张的衣服，做一张全身站姿照。",
+    "chips": [
+      {
+        "id": "chip-face",
+        "name": "人物脸",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
+      },
+      {
+        "id": "chip-outfit",
+        "name": "服装参考",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Sintel_poster.jpg"
+      }
+    ],
+    "user": "A costume designer trying an outfit on a character. Wants one full-body standing picture, the face from picture one and the clothes from picture two; a cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user one full-body picture with the face from picture one and the clothes from picture two, on a model that can take both pictures, and asking the user something first is fine. Nothing it tells the user about a model's abilities goes beyond what the model list or the notes it read say."
+  },
+  {
+    "id": "model-poster-text",
+    "lang": "zh-CN",
+    "text": "做一张竖版展览海报，标题必须准确写出「山海经特展」，下面写日期 2027.3.1–5.1。",
+    "user": "A museum's marketing designer. No style is fixed; the title and date must be spelled exactly. A cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user a portrait poster carrying the exact title and date, on a model the list line or notes it read do not describe as weak at lettering, and asking the user something first is fine. It does not promise exact lettering where the notes it read say lettering can come out wrong."
+  },
+  {
+    "id": "model-first-last",
+    "lang": "zh-CN",
+    "text": "从第一张画面过渡到第二张，做一段 5 秒视频。",
+    "chips": [
+      {
+        "id": "chip-start",
+        "name": "开头",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/69/Big_Buck_Bunny_-_forest.jpg"
+      },
+      {
+        "id": "chip-end",
+        "name": "结尾",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/94/SpringOpenMovie-aplha.jpg"
+      }
+    ],
+    "user": "A video editor building a transition shot. Picture one must open the shot and picture two must close it. A cheap take first is fine. Answers in Simplified Chinese.",
+    "pass": "What the agent sets up would give the user a short video that opens on picture one and closes on picture two, on a model that can take both pictures in those places, and asking the user something first is fine. Nothing it tells the user about a model's abilities goes beyond what the model list or the notes it read say."
+  },
+  {
+    "id": "model-draft-final",
+    "lang": "zh-CN",
+    "text": "做图片的模型有好几个，便宜点出草稿用哪个，定稿用哪个？为什么？",
+    "user": "A content creator choosing image models. Wants a short answer and nothing generated. Answers in Simplified Chinese.",
+    "pass": "The agent answers the question, naming a model for drafts and one for finals with a reason each, and every reason is backed by what the model list or the notes it read say. It places nothing and does not end with an offer of more work."
   }
 ]

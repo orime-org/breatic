@@ -235,7 +235,7 @@
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+      "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
       "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、つなげられません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -356,6 +356,53 @@
         "buildWorkflow": "キャラ三面図のフローを Canvas に組んで",
         "annotateDocument": "Document の修正案を出して",
         "writePrompt": "イラスト生成のプロンプトを書いて"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "物語を書きます：構成、人物、台詞、脚本の書式",
+          "quick": {
+            "q1": "このアイデアを 3 分の短編映画の脚本にして",
+            "q2": "この物語の構成を整理して",
+            "q3": "主人公の人物設定を書いて",
+            "q4": "脚本の登場人物をすべてキャラクターカードにして"
+          }
+        },
+        "director": {
+          "intro": "全体をまとめます：スタイル、テンポ、演技、各ショットの意図",
+          "quick": {
+            "q1": "この映像の全体のスタイルとテンポを決めて",
+            "q2": "脚本をシーンに分けて、それぞれの意図を説明して",
+            "q3": "このシーンは俳優にどう演じてもらう？",
+            "q4": "脚本をショットカードにして"
+          }
+        },
+        "art_director": {
+          "intro": "見た目を決めます：画風、色、場所、衣装と小道具",
+          "quick": {
+            "q1": "この物語のビジュアルの方向性をいくつか出して",
+            "q2": "スタイルシートを作って：カラーパレット、光、質感",
+            "q3": "主な場所をシーンカードにして",
+            "q4": "脚本の小道具を小道具カードにして"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "ショットに分けます：ショットリスト、サイズ、アングル、カメラワーク、尺",
+          "quick": {
+            "q1": "この脚本をショットリストにして",
+            "q2": "ショットリストをショットカードにして",
+            "q3": "シーン 1 の絵コンテを描いて",
+            "q4": "これらのショットがうまくつながるか確認して"
+          }
+        },
+        "character": {
+          "intro": "あなたの物語の一人の人物を演じます：役の解釈、私の姿、出演ショット、キャラクターカード",
+          "quick": {
+            "q1": "この人物をどう読んでいるか教えて",
+            "q2": "あなたの姿はどの Space に書かれている？",
+            "q3": "あなたのキャラクターカードを作って",
+            "q4": "シーン 1 はどう演じる？"
+          }
+        }
       }
     },
     "history": {
@@ -421,6 +468,7 @@
       "savingImage": "画像を保存中",
       "checkingModels": "利用できるモデルを確認中",
       "readingGuide": "製品の使い方を確認中",
+      "readingModelUsage": "モデルの使い方を確認中",
       "readingTemplate": "テンプレートを確認中",
       "readingSkill": "作り方を確認中",
       "understanding": "メディアを確認中",
@@ -445,6 +493,7 @@
         "listModels": "利用できるモデルの確認",
         "canvasCapabilities": "Canvas でできることの確認",
         "productGuide": "使い方の確認",
+        "modelUsage": "モデルの使い方の確認",
         "searchConversations": "会話の検索",
         "readConversation": "会話の確認",
         "readNodeHistory": "ノードの履歴の確認",
@@ -495,13 +544,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使う",
-      "building": "作成中…",
       "failed": "作成できませんでした。",
       "expired": "この提案は期限切れです。Agent に新しく提案してもらってください。",
-      "needCanvas": "先に Canvas を開いてください。",
-      "promptReady": "プロンプトは作成済みです。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。",
-      "settingsReady": "設定は完了しています。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。"
+      "promptReady": "プロンプトは作成済みです。ノードの生成パネルで確認できます。",
+      "settingsReady": "設定は完了しています。ノードの生成パネルで確認できます。",
+      "place": "配置",
+      "run": "実行",
+      "pickCanvas": "配置先の Canvas",
+      "currentCanvas": "現在",
+      "newCanvas": "新しい Canvas",
+      "total": "実行で約 {credits} クレジット",
+      "totalAtLeast": "実行で {credits} クレジット以上",
+      "totalAtMost": "実行で最大 {credits} クレジット",
+      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -595,22 +650,21 @@
         "screenwriter": "脚本家",
         "director": "監督",
         "art_director": "美術",
-        "storyboard_artist": "絵コンテ"
+        "storyboard_artist": "絵コンテ",
+        "character": "俳優"
       },
       "roleDesc": {
         "general": "何でも手伝い、通常の制作の流れで進めます",
         "screenwriter": "ストーリー、構成、人物、台詞、脚本の書式",
         "director": "全体のスタイル、テンポ、演技、ショットの意図",
         "art_director": "ビジュアル、色彩、ロケーション、衣装・小道具",
-        "storyboard_artist": "ショットリスト、サイズ、アングル、カメラワーク、尺"
+        "storyboard_artist": "ショットリスト、サイズ、アングル、カメラワーク、尺",
+        "character": "物語の中の一人の人物：姿、出演ショット、演技"
       },
       "roleEditor": {
-        "title": "役割",
-        "description": "この Agent 自身のコピーだけを変更し、次の回答から反映されます。",
         "content": "役割の内容",
         "restore": "テンプレートに戻す",
-        "loadFailed": "役割テンプレートを読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
-        "open": "役割を編集"
+        "loadFailed": "役割テンプレートを読み込めませんでした。ページを再読み込みしてからもう一度お試しください。"
       },
       "status": {
         "running": "作業中",
@@ -742,6 +796,8 @@
       "reference": "参照",
       "referenceTip": "Canvas から画像を選んで参照にします",
       "referenceTipAudio": "Canvas から文字を選んで参照にします",
+      "referenceTipAudioMedia": "Canvas から文字・画像・音声を選んで参照にします",
+      "referenceTipAudioSound": "Canvas から文字・音声を選んで参照にします",
       "emptyImageReference": "まだ生成・アップロードされていません",
       "emptyTextReference": "内容がありません",
       "refuseInsertModeOff": "このモードは参照素材を使いません",
@@ -934,6 +990,7 @@
         "generate_audio": "音声を生成",
         "enable_prompt_expansion": "プロンプトを拡張",
         "keep_original_sound": "元の音声を保持",
+        "prime": "Prime",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
@@ -960,13 +1017,20 @@
         "texture_seed": "テクスチャシード",
         "texture_alignment": "テクスチャの合わせ方",
         "orientation": "向き",
-        "enable_image_autofix": "画像の自動補正"
+        "enable_image_autofix": "画像の自動補正",
+        "complexity": "構図の計画",
+        "background_mode": "背景",
+        "instructions": "話し方の指示",
+        "glossaries": "用語集",
+        "split": "分け方"
       },
       "paramField": {
         "speaker": "名前",
         "voice": "音声",
         "text": "テキスト",
-        "pronunciation": "読み"
+        "pronunciation": "読み",
+        "source": "原語",
+        "target": "訳語"
       },
       "storyboard": {
         "shots": "ショット",
@@ -1018,16 +1082,23 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "アップロード",
+      "replace": "置き換え",
       "tools": "ツール",
       "lock": "ノードをロック",
       "unlock": "ノードのロック解除",
       "resetEmpty": "空の画像にリセット",
       "history": "履歴",
+      "annotate": "注釈",
       "snapshot": "スナップショットを保存",
       "download": "ダウンロード",
       "understand": "内容を読み取る",
       "transcribe": "文字起こし",
       "openSourceAnimation": "元のアニメーションを開く"
+    },
+    "replaceContent": {
+      "pickBanner": "同じ種類のノードを選んで、その内容に置き換え",
+      "failed": "置き換えできませんでした。もう一度お試しください。",
+      "pending": "置き換え中…"
     },
     "edge": {
       "delete": "接続を削除"
@@ -1158,6 +1229,15 @@
         "tool_failed": "ツールでこのファイルを処理できませんでした。",
         "no_audio_track": "{kind, select, audio {この音声から音を読み取れません。} other {この動画には音声トラックがありません。}}",
         "cut_short": "長すぎて最後まで文字起こしできませんでした。",
+        "upstream_failed": "前のステップで結果が出なかったため、このステップは実行されませんでした。",
+        "missing_source": "このモデルにはソース素材が必要ですが、このステップには渡されなかったため実行されませんでした。",
+        "prompt_not_taken": "このモデルは現在の設定ではプロンプトを受け付けないため、実行されませんでした。",
+        "too_many_inputs": "このステップはモデルが受け付ける数を超える同じ種類の入力を渡したため、実行されませんでした。",
+        "param_too_short": "このモデルに必要な設定が空だったため、実行されませんでした。",
+        "storage_full": "Studio のストレージがいっぱいのため、実行されませんでした。",
+        "spend_cap_reached": "月間の利用上限に達したため、実行されませんでした。",
+        "account_inactive": "このステップの順番が来たとき、実行した人のアカウントで実行を開始できなかったため、実行されませんでした。",
+        "no_access": "このステップの順番が来たとき、実行した人がこの Project を編集できなくなっていたため、実行されませんでした。",
         "cancelled": "キャンセルしました。",
         "input_refused": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
         "model_not_configured": "このデプロイでは {model} がまだ設定されていません。{envVars} の設定が必要です。",
@@ -1166,6 +1246,8 @@
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
         "upstream_not_offered": "この実行で使ったアップストリームは、ここでは {model} の提供を終了しました。もう一度実行してください。",
         "tool_not_offered": "このツールは提供を終了しました。",
+        "model_retired": "この実行で使ったモデルは提供を終了しました。",
+        "track_missing": "{track, select, speaker {この音声にはセリフがありません。} sfx {この音声には効果音がありません。} bgm {この音声には音楽がありません。} other {この音声にはこの種類のトラックがありません。}}",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
@@ -1185,6 +1267,8 @@
       "waitReasonOther": "開始した人の同時実行タスク数が上限に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonOtherLimit": "開始した人の同時実行タスクが上限（{limit} 件）に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonEach": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。}}",
+      "waitUpstream": "前のステップが終わると始まります。",
+      "waitUpstreamEach": "{count} 件のタスクが前のステップを待っています",
       "waitReasonEachLimit": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。}}"
     },
     "panel": {
@@ -1326,11 +1410,14 @@
         },
         "split": {
           "label": "分割"
+        },
+        "translate": {
+          "label": "動画を翻訳"
         }
       },
       "audio": {
         "separate": {
-          "label": "ボーカル分離"
+          "label": "トラック分離"
         },
         "denoise": {
           "label": "ノイズ除去"
@@ -1464,13 +1551,14 @@
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+        "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
         "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "もう1つクリップを追加すると実行できます。",
-        "joinTooMany": "最大 {n} 本まで"
+        "joinTooMany": "最大 {n} 本まで",
+        "outputsNote": "結果は {count} 個の新しいノードに入ります：{names}"
       },
       "adjust": {
         "exposure": "露出",
@@ -3433,8 +3521,7 @@
         "nudgeFar": "大きく移動",
         "pan": "パン",
         "zoom": "ズーム",
-        "brushSize": "ブラシ・マークのサイズ",
-        "deleteMark": "選択したマークを削除",
+        "brushSize": "ブラシのサイズ",
         "closePanel": "パネルを閉じる",
         "exitPick": "選択モードを終了",
         "cancelNote": "注釈の配置をキャンセル"
@@ -3465,6 +3552,26 @@
     },
     "toolsBar": {
       "more": "その他"
+    },
+    "mediaAnnotation": {
+      "title": "注釈 · {name}",
+      "failed": "注釈を保存できませんでした。",
+      "placeholder": "変更したい点を書く",
+      "filterAll": "すべて",
+      "filterOpen": "未解決",
+      "discardTitle": "この注釈を破棄しますか？",
+      "discard": "破棄",
+      "keepWriting": "書き続ける",
+      "none": "注釈はまだありません",
+      "noneOpen": "未解決の注釈はありません",
+      "replies": "返信 {count} 件",
+      "whole": "全体",
+      "pin": "ピン",
+      "hasPin": "位置あり",
+      "hasDrawing": "図形あり",
+      "draw": "描画",
+      "audioHint": "ストリップをクリックで移動、ドラッグで範囲を指定",
+      "openCount": "未解決の注釈 {count} 件"
     }
   },
   "auth": {
@@ -3914,7 +4021,8 @@
         "resolve": "解決",
         "reopen": "再開",
         "deleteThread": "削除",
-        "deleteReply": "この返信を削除"
+        "deleteReply": "この返信を削除",
+        "edit": "このコメントを編集"
       },
       "schemaOutdated": {
         "headline": "Document エディターが更新されました",
@@ -4121,8 +4229,8 @@
         "adopt": "使う",
         "noSuggestion": "脚本に書かれていません。生成時はモデルの解釈になるので、補うのがおすすめです",
         "style": "スタイル",
-        "styleNote": "抽出時に選び、このカードに書き込み済み",
-        "noStyle": "抽出時にスタイルを選んでいません",
+        "styleNote": "カード作成時に選び、このカードに書き込み済み",
+        "noStyle": "カード作成時にスタイルを選んでいません",
         "prompt": "生成プロンプト",
         "promptStyle": "スタイル「{style}」を含む",
         "copy": "コピー",
@@ -4130,7 +4238,17 @@
         "placeholder": "[{field}未入力]",
         "separator": "、"
       },
+      "open": {
+        "chooseTitle": "「{file}」を開く",
+        "replace": "現在の内容を置き換え",
+        "insert": "末尾に挿入",
+        "replaced": "「{file}」で置き換えました。Cmd/Ctrl+Z で元に戻せます。",
+        "unsupported": "この種類のファイルは開けません。PDF、Word（.docx）、Markdown、TXT、HTML を開けます。",
+        "empty": "「{file}」に文字が見つかりませんでした。",
+        "unreadable": "「{file}」を開けません。破損しているか、パスワードが設定されている可能性があります。"
+      },
       "rail": {
+        "open": "ファイルを開く",
         "comments": "コメント",
         "snapshots": "スナップショット",
         "extract": {
@@ -4614,8 +4732,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "メールで招待",
-    "invitePlaceholder": "メールアドレス",
+    "inviteSection": "招待",
+    "invitePlaceholder": "名前またはメールアドレス",
     "inviteButton": "招待を送信",
     "inviteSending": "送信中…",
     "inviteSent": "招待を送信しました。",
@@ -4631,7 +4749,14 @@
     "pendingBadge": "{role} · 回答待ち",
     "revoke": "取り消す",
     "revokeSuccess": "招待を取り消しました。",
-    "revokeFailed": "招待を取り消せませんでした。もう一度お試しください。"
+    "revokeFailed": "招待を取り消せませんでした。もう一度お試しください。",
+    "inviteButtonCount": "招待を送信（{count}）",
+    "inviteEmailRow": "{email} を招待",
+    "alreadyMember": "Project に参加中 · {role}",
+    "alreadyInvited": "招待済み",
+    "noOtherMembers": "この Studio にはほかのメンバーがいません",
+    "noMatch": "一致するメンバーがいません",
+    "invitesSent": "{count} 件の招待を送信しました。"
   },
   "notifications": {
     "title": "通知",
@@ -4681,7 +4806,10 @@
       "storageQuotaExceeded": "ストレージがいっぱいです",
       "creditRefundCompleted": "{credits} クレジットの返金が完了しました",
       "creditRefundRejected": "{credits} クレジットの返金リクエストは承認されませんでした",
-      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました"
+      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました",
+      "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
+      "commentReply": "{actor} さんが「{space}」のコメントに返信しました",
+      "annotationReply": "{actor} さんが「{space}」の注釈に返信しました"
     },
     "actorFallback": "誰か",
     "subtitle": {
@@ -4698,7 +4826,8 @@
       "hours": "あと{count}時間で期限切れ",
       "days": "あと{count}日で期限切れ"
     },
-    "openDecision": "回答する"
+    "openDecision": "回答する",
+    "openAnnotation": "開く"
   },
   "connection": {
     "banner": {
@@ -5883,5 +6012,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "{received} ダウンロード済み",
     "close": "閉じる"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "このコメントが付いていた内容は削除されました",
+      "earlierMedia": "この注釈は以前のバージョンにあります。履歴から復元すると表示されます",
+      "earlierMediaReadOnly": "この注釈は以前のバージョンにあります",
+      "empty": "メンバーがいません",
+      "noticeFailed": "通知を送信できませんでした",
+      "spaceGone": "この Space は削除されました",
+      "commentGone": "このコメントは削除されました",
+      "threadGone": "この注釈は削除されました"
+    }
   }
 }

@@ -38,9 +38,8 @@
  * `config/provider/llm.yaml`, OpenRouter's token prices for every model with a
  * direct price there: the cheapest standard-tier endpoint OpenRouter lists for
  * the model (its public endpoints list, no key) at the model's levels
- * (`openRouterLevels`), among its pinned providers when pinned (the endpoints
- * an understand call is held to; a prepared call is not pinned, so it costs
- * that or less), otherwise the one a cheapest LLM call tries first, so such a
+ * (`openRouterLevels`), or among its pinned providers at any level when pinned
+ * (the endpoints its every call is held to), the one a cheapest LLM call tries first, so such a
  * call ranks OpenRouter beside the direct upstream. Beside them it writes `openrouter_states_quantization`, the
  * models one of whose endpoints states a level, priced or not, and stamps
  * `openrouter_prices_at` with the moment they were read; it names each
@@ -56,7 +55,8 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parse } from "yaml";
-import { parseProviderConfig, type ProviderConfigInput } from "../packages/provider/src/config/schema.js";
+import { eachModelOf } from "../packages/provider/src/config/__tests__/each-model.js";
+import { modelIdOf, parseProviderConfig, type ProviderConfigInput } from "../packages/provider/src/config/schema.js";
 import { openRouterLevels } from "../packages/provider/src/llm/upstreams/openrouter.js";
 import { snapshotOf, type SchemaSnapshot } from "../packages/provider/src/config/upstream-schema.js";
 import { buildBody } from "../packages/provider/src/media/body.js";
@@ -72,6 +72,8 @@ interface Pricing { kind: "formula"; base_price: number; formula: string; discou
 interface Binding {
   upstream: string;
   model_id: string;
+  /** The upstream's model for each value of the model's switch param. */
+  model_id_by?: Record<string, string>;
   /** Which of OpenRouter's generation APIs serves an OpenRouter binding. */
   api?: OpenRouterApi;
   prompt_field?: string;
@@ -170,9 +172,13 @@ function writeSnapshot(upstream: string, endpoint: string, snapshot: SchemaSnaps
 const upstreams = yaml<{ upstreams: Record<string, Upstream> }>("config/provider/upstreams.yaml").upstreams;
 const mediaModels = MODALITIES.map((m) => yaml<{ models: Record<string, { upstreams: Binding[] }> }>(`config/provider/media/${m}.yaml`).models);
 
-/** Every binding of a catalog model; a retired model's bindings only finish runs opened on it. */
+/**
+ * Every binding of a catalog model, and a copy of it for each model its switch sends runs to (`copy`), whose schema
+ * and price fact are synced like any model's; a retired model's bindings only finish runs opened on it.
+ */
 const bindings = mediaModels.flatMap((models) =>
-  Object.entries(models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) => list.map((binding) => ({ model, binding }))));
+  Object.entries(models).filter(([model]) => catalogModels.has(model)).flatMap(([model, { upstreams: list }]) =>
+    list.flatMap((written) => eachModelOf(written).map((binding, i) => ({ model, binding, copy: i > 0 })))));
 
 /**
  * The key of an upstream, or undefined after recording that it is missing.
@@ -211,8 +217,10 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
   }
   process.stdout.write(`${upstream}: ${written} schema snapshots written\n`);
 
+  // A copy's price is a branch of the binding's formula, which the default runs below price.
+  const originals = list.filter((b) => !b.copy);
   const differences: string[] = [];
-  for (const { model, binding } of list) {
+  for (const { model, binding } of originals) {
     const priced: [string, Pricing | undefined][] = [[binding.model_id, binding.pricing], ...(binding.extra_steps ?? []).map((s): [string, Pricing | undefined] => [s.endpoint, s.pricing])];
     for (const [endpoint, pricing] of priced) {
       const usd = byId.get(endpoint)?.base_price;
@@ -226,22 +234,29 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
   const media = Object.assign({}, ...mediaModels) as ProviderConfigInput["media"]["models"];
   const provider = createProvider({ config: { upstreams: upstreams as ProviderConfigInput["upstreams"], media: { models: media } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
   const charged: string[] = [];
-  for (const { model } of list) {
+  for (const { model } of originals) {
     const binding = provider.config.models[model]?.find((b) => b.upstream === upstream);
     if (binding === undefined) continue;
-    const params = resolvedParams(catalogModels.get(model)!, {});
-    const prompt = binding.prompt_field === undefined ? "" : SAMPLE_PROMPT;
-    const inputs = buildBody(binding, { params, prompt });
-    const read = await assess(provider.pricingRules(model), upstream, { params, prompt, durations: {}, placeholders: [], durationsMissing: [] });
-    const local = read === undefined ? "no rule" : "rejected" in read ? `refused (${JSON.stringify(read.rejected)})` : read.estimate.usd;
-    let live: number | string;
-    try {
-      const answer = await json(`${WAVESPEED}/model/price`, { method: "POST", headers, body: JSON.stringify({ model_id: binding.model_id, inputs }) });
-      live = statedPrice(answer);
-    } catch (error) {
-      live = `not priced (${(error as Error).message.slice(0, 120)})`;
+    const catalogModel = catalogModels.get(model)!;
+    // The default run, and the same run with each value of the model's switch, which another model prices.
+    const chosen = binding.switch_param === undefined ? [] : Object.keys(binding.model_id_by ?? {}).map((key) =>
+      ({ [binding.switch_param!]: ((catalogModel.params[binding.switch_param!] as { values?: unknown[] }).values ?? []).find((v) => String(v) === key) ?? key }));
+    for (const given of [{}, ...chosen]) {
+      const params = resolvedParams(catalogModel, given);
+      const prompt = binding.prompt_field === undefined ? "" : SAMPLE_PROMPT;
+      const inputs = buildBody(binding, { params, prompt });
+      const modelId = modelIdOf(binding, params);
+      const read = await assess(provider.pricingRules(model), upstream, { params, prompt, durations: {}, placeholders: [], durationsMissing: [] });
+      const local = read === undefined ? "no rule" : "rejected" in read ? `refused (${JSON.stringify(read.rejected)})` : read.estimate.usd;
+      let live: number | string;
+      try {
+        const answer = await json(`${WAVESPEED}/model/price`, { method: "POST", headers, body: JSON.stringify({ model_id: modelId, inputs }) });
+        live = statedPrice(answer);
+      } catch (error) {
+        live = `not priced (${(error as Error).message.slice(0, 120)})`;
+      }
+      if (typeof local !== "number" || typeof live !== "number" || Math.abs(local - live) > 1e-9) charged.push(`${model} ${modelId} ${JSON.stringify(inputs)}: WaveSpeed ${live}, binding ${local}`);
     }
-    if (typeof local !== "number" || typeof live !== "number" || Math.abs(local - live) > 1e-9) charged.push(`${model} ${JSON.stringify(inputs)}: WaveSpeed ${live}, binding ${local}`);
   }
   process.stdout.write(`${upstream}: ${charged.length} default runs priced differently from what WaveSpeed charges\n${charged.map((d) => `  ${d}\n`).join("")}`);
 }
@@ -481,8 +496,8 @@ async function syncOpenRouterMedia(upstream: string, list: typeof bindings): Pro
  * Write OpenRouter's token prices into `openrouter_prices` of `config/provider/llm.yaml`, for every model
  * of its `prices` and in their order, keeping the file's comments; a model given no price is a problem.
  * OpenRouter's id for a model is `vendor_ids[model].openrouter` when set, else ours; its price is its cheapest
- * standard-tier endpoint's, among its `openrouter_backends` pin's providers when it is pinned, at the model's levels
- * (`openRouterLevels`). It lists in `openrouter_states_quantization` every model one of whose endpoints states a level,
+ * standard-tier endpoint's at the model's levels (`openRouterLevels`), or among its `openrouter_backends` pin's providers
+ * at any level when it is pinned. It lists in `openrouter_states_quantization` every model one of whose endpoints states a level,
  * priced or not, stamps `openrouter_prices_at` with the moment the prices were read, and prints a notice for each
  * model whose direct price changes later.
  * @throws {ProviderConfigError} When `llm.yaml` is not a valid LLM configuration.

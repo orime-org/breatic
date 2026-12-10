@@ -8,33 +8,27 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { createCanvasSessionStore } from '@web/stores/canvas-session';
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
-import { markCanClear, markCanRedo, markCanUndo, markEmpty, steppedMarkSize, type MarkObject } from '@web/stores/mark-draft';
+import { createMarkStore, deleteMarkSelection, escapeMark, markCanClear, markCanRedo, markCanUndo, markEmpty, stepMarkHistory, type MarkObject } from '@web/stores/mark-draft';
 
-const OPEN = { sourceContent: 'https://cdn.example.com/a.png', params: {} };
 const A: MarkObject = { id: 'a', kind: 'rect', color: INK[0], size: 5, x: 0.1, y: 0.1, w: 0.3, h: 0.2 };
 const B: MarkObject = { id: 'b', kind: 'line', color: INK[1], size: 5, x1: 0.2, y1: 0.2, x2: 0.6, y2: 0.4 };
 
 /**
- * A store with the markup tool open.
+ * A fresh drawing store.
  * @returns The store.
  */
-function withMark(): ReturnType<typeof createCanvasSessionStore> {
-  const store = createCanvasSessionStore();
-  store.getState().openMiniTool('node-a', 'image.mark', OPEN);
-  return store;
+function withMark(): ReturnType<typeof createMarkStore> {
+  return createMarkStore();
 }
 
 /**
- * The open markup draft.
+ * The drawing's draft.
  * @param store - The store.
  * @returns The draft.
  */
-function mark(store: ReturnType<typeof createCanvasSessionStore>) {
-  const draft = store.getState().miniTool?.mark;
-  if (!draft) throw new Error('no markup draft');
-  return draft;
+function mark(store: ReturnType<typeof createMarkStore>) {
+  return store.getState().mark;
 }
 
 describe('the markup draft', () => {
@@ -59,12 +53,6 @@ describe('the markup draft', () => {
     store.getState().setMarkEditingText('eye');
     store.getState().setMarkColor(INK[2]);
     expect(store.getState().markEditStyle()).toEqual({ color: INK[2], size: BRUSH_SIZE.initial });
-  });
-
-  it('holds no markup on another tool', () => {
-    const store = createCanvasSessionStore();
-    store.getState().openMiniTool('node-a', 'image.crop', OPEN);
-    expect(store.getState().miniTool?.mark).toBeNull();
   });
 
   it('takes each change to the objects as one step, and an unchanged write as none', () => {
@@ -161,7 +149,7 @@ describe('the markup draft', () => {
     store.getState().selectMark('a');
     store.getState().setMarkEditingText('hi');
     store.getState().setMarkTool('pen');
-    store.getState().resetMiniToolSource('https://cdn.example.com/b.png', {});
+    store.getState().resetMark();
     expect(mark(store)).toMatchObject({ objects: [], undo: [], redo: [], selectedId: null, editingText: null, tool: 'pen' });
   });
 });
@@ -264,8 +252,8 @@ describe('redo as leaving the text edit would leave it', () => {
   // Leaving the edit writes the text's new colour or size back as a step, and
   // a new step empties redo.
   it.each([
-    ['colour', (store: ReturnType<typeof createCanvasSessionStore>) => store.getState().setMarkColor(INK[1])],
-    ['size', (store: ReturnType<typeof createCanvasSessionStore>) => store.getState().setMarkSize(20)],
+    ['colour', (store: ReturnType<typeof createMarkStore>) => store.getState().setMarkColor(INK[1])],
+    ['size', (store: ReturnType<typeof createMarkStore>) => store.getState().setMarkSize(20)],
   ])('has nothing to redo once the %s of the text being edited changed', (_, restyle) => {
     const store = withMark();
     store.getState().commitMark([T]);
@@ -317,45 +305,76 @@ describe('redo as leaving the text edit would leave it', () => {
   });
 });
 
-describe('steppedMarkSize', () => {
-  const big: MarkObject = { id: 'b', kind: 'text', color: INK[0], size: 40.5, x: 0.1, y: 0.1, text: 'big' };
-  const small: MarkObject = { ...big, id: 's', size: 0.5 };
+// Moved from the markup tool's keyboard routing (inner#2222): the annotation
+// dialog's keys act on its drawing the same way.
+describe('the keyboard on a drawing', () => {
+  /**
+   * A drawing whose channel records what it was asked.
+   * @returns The store and the calls.
+   */
+  function withChannel(): { store: ReturnType<typeof createMarkStore>; calls: string[] } {
+    const store = createMarkStore();
+    const calls: string[] = [];
+    store.getState().registerChannel({
+      exitEditing: () => {
+        calls.push('exitEditing');
+        store.getState().setMarkEditingText(null);
+      },
+      discardSelection: () => {
+        calls.push('discardSelection');
+        store.getState().selectMark(null);
+      },
+    });
+    return { store, calls };
+  }
 
-  it('steps from the selected object\'s own size, never against the key', () => {
-    const store = withMark();
-    store.getState().commitMark([big, small]);
-    store.getState().selectMark('b');
-    expect(steppedMarkSize(mark(store), 1)).toBeNull();
-    expect(steppedMarkSize(mark(store), -1)).toBe(BRUSH_SIZE.max);
-    store.getState().selectMark('s');
-    expect(steppedMarkSize(mark(store), -1)).toBeNull();
-    expect(steppedMarkSize(mark(store), 1)).toBe(1.5);
+  it('takes Escape to leave a text edit, then to drop a selection, and leaves it alone after that', () => {
+    const { store, calls } = withChannel();
+    store.getState().commitMark([A]);
+    store.getState().selectMark('a');
+    store.getState().setMarkEditingText('hi');
+    expect(escapeMark(store.getState())).toBe(true);
+    expect(escapeMark(store.getState())).toBe(true);
+    expect(escapeMark(store.getState())).toBe(false);
+    expect(calls).toEqual(['exitEditing', 'discardSelection']);
   });
 
-  // In its edit a text shows the panel's size once that changed; the canvas
-  // writes it back only when the edit ends.
-  it('steps from the size a text shows in its edit', () => {
-    const store = withMark();
-    store.getState().commitMark([{ ...big, size: 5 }]);
-    store.getState().selectMark('b');
-    store.getState().setMarkEditingText('big');
-    store.getState().setMarkSize(20);
-    expect(steppedMarkSize(mark(store), 1)).toBe(20 + BRUSH_SIZE.step);
+  it('takes undo and redo for the drawing', () => {
+    const { store } = withChannel();
+    store.getState().commitMark([A]);
+    stepMarkHistory(store.getState(), 'undo');
+    expect(mark(store).objects).toEqual([]);
+    stepMarkHistory(store.getState(), 'redo');
+    expect(mark(store).objects).toEqual([A]);
   });
 
-  it('steps from a scaled text\'s own size in its edit while the size is untouched', () => {
-    const store = withMark();
-    store.getState().commitMark([big]);
-    store.getState().selectMark('b');
-    store.getState().setMarkEditingText('big');
-    expect(steppedMarkSize(mark(store), 1)).toBeNull();
-    expect(steppedMarkSize(mark(store), -1)).toBe(BRUSH_SIZE.max);
+  it('leaves the text being edited before it undoes', () => {
+    const { store, calls } = withChannel();
+    store.getState().setMarkEditingText('hi');
+    stepMarkHistory(store.getState(), 'undo');
+    expect(calls).toEqual(['exitEditing']);
   });
 
-  it('steps the pen size with nothing selected, holding at the ends', () => {
-    const store = withMark();
-    expect(steppedMarkSize(mark(store), 1)).toBe(BRUSH_SIZE.initial + BRUSH_SIZE.step);
-    store.getState().setMarkSize(BRUSH_SIZE.max);
-    expect(steppedMarkSize(mark(store), 1)).toBeNull();
+  it('leaves the delete key alone with nothing selected', () => {
+    expect(deleteMarkSelection(createMarkStore().getState())).toBe(false);
   });
+
+  it('deletes the selected object', () => {
+    const store = createMarkStore();
+    store.getState().commitMark([A]);
+    store.getState().selectMark('a');
+    expect(deleteMarkSelection(store.getState())).toBe(true);
+    expect(mark(store)).toMatchObject({ objects: [], selectedId: null });
+  });
+
+  it('only leaves the text being edited when the caret is not in it', () => {
+    const { store, calls } = withChannel();
+    store.getState().commitMark([A]);
+    store.getState().selectMark('a');
+    store.getState().setMarkEditingText('hi');
+    expect(deleteMarkSelection(store.getState())).toBe(true);
+    expect(calls).toEqual(['exitEditing']);
+    expect(mark(store).objects).toEqual([A]);
+  });
+
 });

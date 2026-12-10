@@ -1,0 +1,35 @@
+{
+  "model": "gpt-image-2.6-flare-edit",
+  "upstream": "orime",
+  "model_id": "gpt-image-2.6-flare-edit",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "quality": "medium",
+        "resolution": "1k",
+        "complexity": "high",
+        "background_mode": "auto"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "gpt-image-2.6-flare-edit",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "auto",
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "quality": "medium",
+          "resolution": "1k",
+          "complexity": "high",
+          "background_mode": "auto"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

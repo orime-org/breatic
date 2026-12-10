@@ -223,7 +223,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
       pauseConfig(waiting);
       const execute = watchExecution();
       useDocumentProposals.getState().start(proposal(), 'write');
-      const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+      const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
       await waiting.entered;
 
       act(() => {
@@ -250,7 +250,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
     pauseConfig(old, fresh);
     const execute = watchExecution();
     useDocumentProposals.getState().start(proposal(), 'write');
-    renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+    renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
     await old.entered;
 
     act(() => {
@@ -275,7 +275,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
     pauseConfig(waiting);
     const execute = watchExecution();
     useDocumentProposals.getState().start(proposal(), 'write');
-    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
     await waiting.entered;
     const pending = useDocumentProposals.getState().pending[PROPOSAL_ID];
 
@@ -303,7 +303,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
     pauseConfig(waiting);
     const execute = watchExecution();
     useDocumentProposals.getState().start(proposal(), 'write');
-    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
     await waiting.entered;
     const pending = useDocumentProposals.getState().pending[PROPOSAL_ID];
     const replica = replicaOf(transport.providers[0]!.document);
@@ -328,7 +328,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
     const execute = watchExecution();
     useDocumentProposals.getState().start(proposal(), 'write');
     const { result, rerender } = renderHook(
-      ({ unbuildable }) => useDocumentProposalPickup(SPACE_ID, handle, 'granted', unbuildable, NAME),
+      ({ unbuildable }) => useDocumentProposalPickup(SPACE_ID, handle, 'granted', unbuildable, NAME, { name: '', text: '' }),
       { initialProps: { unbuildable: false } },
     );
     await waiting.entered;
@@ -359,7 +359,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
     const execute = watchExecution();
     useDocumentProposals.getState().start(proposal(), 'write');
     const { rerender } = renderHook(
-      ({ handle }) => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME),
+      ({ handle }) => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }),
       { initialProps: { handle: firstHandle } },
     );
     await first.entered;
@@ -401,7 +401,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
     const handle = open();
     vi.spyOn(assetsApi, 'fetchUploadConfig').mockResolvedValue(CONFIG);
     useDocumentProposals.getState().start(proposal(), 'write');
-    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => expect(useDocumentProposals.getState().pending).toEqual({}));
 
@@ -424,7 +424,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
       const fetchConfig = vi.spyOn(assetsApi, 'fetchUploadConfig');
       if (action === 'view') useDocumentProposals.getState().view(proposal(), 'write');
       else useDocumentProposals.getState().start(proposal(), 'write');
-      const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'denied', false, NAME));
+      const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'denied', false, NAME, { name: '', text: '' }));
 
       await waitFor(() => expect(useDocumentProposals.getState().pending).toEqual({}));
 
@@ -453,7 +453,7 @@ describe('proposal pickup completion ownership (inner#1619)', () => {
     const result = await landing.landProposal(handle, proposal(), 'write', () => ({
       available: true,
       writeAccess: readDocConnection(NAME)!.writeAccess,
-    }));
+    }), { name: '', text: '' });
 
     expect(result).toEqual({ outcome: 'applied', how: 'write', blockId });
     expect(textOf(handle)).toBe('TARGETALREADY LANDED');
@@ -486,7 +486,7 @@ describe('proposal pickup admission while its body is hidden', () => {
       function Body(): null {
         const connection = useSocket({ name: NAME, doc: provider.document });
         lastBodyAccess = connection.writeAccess;
-        useDocumentProposalPickup(SPACE_ID, handle, connection.writeAccess, false, NAME);
+        useDocumentProposalPickup(SPACE_ID, handle, connection.writeAccess, false, NAME, { name: '', text: '' });
         return null;
       }
 
@@ -552,7 +552,7 @@ describe('locating a proposal in its document (inner#1646)', () => {
   it('publishes where the proposal points and leaves the document, its undo and the card as they were', async () => {
     const handle = open();
     useDocumentProposals.getState().locate(proposal());
-    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
 
     await waitFor(() => expect(useDocumentProposals.getState().pending).toEqual({}));
 
@@ -568,7 +568,7 @@ describe('locating a proposal in its document (inner#1646)', () => {
     vi.spyOn(assetsApi, 'fetchUploadConfig').mockResolvedValue(CONFIG);
     const rewrite: DocumentProposal = { ...proposal(), kind: 'rewrite' };
     useDocumentProposals.getState().start(rewrite, 'write');
-    const first = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+    const first = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
     await waitFor(() => expect(useDocumentProposals.getState().pending).toEqual({}));
     first.unmount();
     // A reload: the store forgets the press; the document keeps the rewrite.
@@ -576,7 +576,7 @@ describe('locating a proposal in its document (inner#1646)', () => {
     const steps = handle.undoManager.undoStack.length;
 
     useDocumentProposals.getState().locate(rewrite);
-    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME));
+    const { result } = renderHook(() => useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' }));
     await waitFor(() => expect(useDocumentProposals.getState().pending).toEqual({}));
 
     expect(result.current).toMatchObject({ how: 'write', blockId: deriveId(`document-proposal:${PROPOSAL_ID}:0`) });
@@ -604,7 +604,7 @@ describe('locating a proposal in its document (inner#1646)', () => {
     function Body(): null {
       const connection = useSocket({ name: NAME, doc: provider.document });
       lastBodyAccess = connection.writeAccess;
-      published = useDocumentProposalPickup(SPACE_ID, handle, connection.writeAccess, false, NAME);
+      published = useDocumentProposalPickup(SPACE_ID, handle, connection.writeAccess, false, NAME, { name: '', text: '' });
       return null;
     }
 

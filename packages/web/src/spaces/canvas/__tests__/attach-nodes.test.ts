@@ -423,3 +423,9 @@ describe('a dialogue handed over (inner#1825)', () => {
     expect(handed({ speakers: PAIR, _stand_in_on: false })?.data).toMatchObject({ prompts: { tts: 'Hi.\nHello.\nBye.' } });
   });
 });
+
+describe('the name of a sticky with a mention (inner#2342)', () => {
+  it('reads the mention as @name', () => {
+    expect(nodeNameOf('annotation', { content: 'ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now' })).toBe('ask @Ann now');
+  });
+});

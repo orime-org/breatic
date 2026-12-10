@@ -103,7 +103,7 @@ export interface Vendor {
   /** The price a cheapest call ranks it by; without it the direct price in effect. */
   listedPrice?: (llm: LlmConfig, modelId: string, at: number) => LlmPrice | undefined;
   /** What it is told about where to send a call (its own routing options), or nothing. */
-  routing?: (llm: LlmConfig, modelId: string, cheapest: boolean, pinned: boolean) => VendorOptions | undefined;
+  routing?: (llm: LlmConfig, modelId: string, cheapest: boolean) => VendorOptions | undefined;
   /**
    * Its model list, read for which models take pictures, and each model's own endpoint list, read for the context
    * window a turn can count on.

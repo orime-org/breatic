@@ -790,6 +790,8 @@ export interface ProjectEntity {
 export interface ProjectDetail {
   id: string;
   studioId: string;
+  /** The URL handle of the studio that houses the project; the share popover reads that studio's members by it. */
+  studioSlug: string;
   createdByUserId: string;
   name: string;
   description: string | null;

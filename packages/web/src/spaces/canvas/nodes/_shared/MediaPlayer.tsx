@@ -3,10 +3,12 @@
 
 import * as React from 'react';
 import type { VideoPresentationSourceBinding } from '@breatic/shared';
-import { presentedSizeOf, runtimeSourceKeyOf, type VideoPresentationSource, type MediaSurfaceSnapshot, type PresentedMediaFrame, type MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
-import { Camera, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { presentedSizeOf, runtimeSourceKeyOf, type VideoPresentationSource, type MediaSurfaceSnapshot, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaElementState } from '@web/spaces/canvas/video-presentation/types';
+import { Camera, Play, Pause } from 'lucide-react';
 
 import { VideoPresentationSurface } from '@web/spaces/canvas/video-presentation/VideoPresentationSurface';
+import { CONTEXT_LOST_ERROR, type MediaSurfaceLeaving } from '@web/spaces/canvas/video-presentation/use-media-surface';
+import { readElementState } from '@web/spaces/canvas/video-presentation/create-video-renderer';
 import { bindVideoDisplay } from '@web/spaces/canvas/video-presentation/video-display-geometry';
 import { VideoPreparationNotice, type VideoPreparationState } from '@web/spaces/canvas/video-presentation/VideoPreparationNotice';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -15,27 +17,37 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { Slider } from '@web/components/ui/slider';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@web/components/ui/popover';
 import { usePreviewSrc, usePreviewWidth } from '@web/lib/preview-src';
 import { cn } from '@web/lib/utils';
 import { formatSeconds } from '@web/spaces/canvas/lib/duration';
 import type { NodeResolution } from '@web/spaces/canvas/nodes/_shared/NodeResolutionBadge';
-import { useMediaPlayer, writePlayerState, type MediaPlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
+import { useMediaPlayer, writePlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
 import { Waveform } from '@web/spaces/canvas/nodes/_shared/Waveform';
+import { MediaVolumeControl } from '@web/spaces/canvas/nodes/_shared/MediaVolumeControl';
 import { MediaControlsPortal, useSeekPointer, type VideoControlsTarget } from '@web/spaces/canvas/nodes/_shared/media-video-controls';
 
 /** What a player lets its owner do from outside (inner#1844). */
 export interface MediaPlayerHandle {
   /** Where the player stands now. */
-  read: () => MediaPlayerState;
+  read: () => MediaElementState;
+  /** Play it; a player resting after the page pool released it wakes. */
+  play: () => void;
   /** Pause it. */
   pause: () => void;
+  /** Move it to a time, leaving it paused or playing as it is. */
+  seek: (seconds: number) => void;
+  /** Set its volume, 0..1. */
+  setVolume: (volume: number) => void;
   /** Move it to a time and set its sound, leaving it paused or playing as it is. */
-  apply: (state: MediaPlayerState) => void;
+  apply: (state: MediaElementState) => void;
+}
+
+/** What a player pushes to a host that draws its own controls (inner#2222 design 4.1.1). */
+export interface MediaPlaybackState extends MediaElementState {
+  /** Seconds; 0 while unknown. */
+  duration: number;
+  /** The element playing now and the presented time read at call time; `element` is null while there is none. */
+  clock: { element: HTMLMediaElement | null; read: () => number };
 }
 
 /** Actual resource notice plus an independently React-owned overlay host. */
@@ -45,7 +57,7 @@ export interface MediaPlayerProps {
   /** The handle a full-screen view reads and writes the player through. */
   ref?: React.Ref<MediaPlayerHandle>;
   /** Where to start: a full-screen view goes on from its source player. */
-  start?: MediaPlayerState;
+  start?: MediaElementState;
   /**
    * The selected version to play; null while there is none, when the original plays for display only (frames-split §7.8
    * detached × Attach) and a publish swaps to the version keeping time and play or pause (§7.9 T).
@@ -65,6 +77,8 @@ export interface MediaPlayerProps {
   onVideoBinding?: (snapshot: MediaPlayerVideoSnapshot) => void;
   /** Synchronous actual-frame consumer. */
   onPresentedFrame?: (frame: PresentedMediaFrame) => void;
+  /** Pushed on every change of where the player stands, and again whenever the element under it changes. */
+  onPlayback?: (state: MediaPlaybackState) => void;
   /** Existing tool overlays sharing the displayed canonical box. */
   children?: React.ReactNode;
   /** Which media kind to render. */
@@ -158,6 +172,9 @@ function FrameCaptureMenu(props: { className: string; onPickFrame: (mode: FrameM
  */
 const BUTTON_SIZE = 'h-[var(--btn-inline)] w-[var(--btn-inline)]';
 
+/** Where a player stood when another took over its file, waiting to be handed to the next element bound for it. */
+type Handoff = { src: string } & MediaElementState;
+
 /** Where the off-screen load of an original cover stands. */
 type CoverOutcome = 'loading' | 'loaded' | 'failed';
 
@@ -203,6 +220,7 @@ function useOriginalCover(url: string | undefined): CoverOutcome {
  * @param root0.restsOnCover - Whether a transparent version may start at rest on its cover while unused.
  * @param root0.onVideoBinding - Actual resource and independent overlay target.
  * @param root0.onPresentedFrame - Synchronous canonical frame consumer.
+ * @param root0.onPlayback - Told where the player stands whenever that or the element under it changes.
  * @param root0.children - Tool overlays in the same canonical display box.
  * @param root0.modality - `'audio'` or `'video'`.
  * @param root0.src - Media source URL.
@@ -228,6 +246,7 @@ export function MediaPlayer({
   restsOnCover = false,
   onVideoBinding,
   onPresentedFrame,
+  onPlayback,
   children,
   poster,
   fullPoster = false,
@@ -244,15 +263,54 @@ export function MediaPlayer({
   const isVideo = modality === 'video';
   const ownsVideo = isVideo && videoSource != null;
   const key = videoSource ? runtimeSourceKeyOf(videoSource) : JSON.stringify([src, null]);
-  const wanted = React.useRef({ key, active });
-  wanted.current = { key, active };
-  const consumers = React.useRef({ onVideoBinding, onPresentedFrame, onDimensions });
-  consumers.current = { onVideoBinding, onPresentedFrame, onDimensions };
+  const wanted = React.useRef({ key, active, src });
+  wanted.current = { key, active, src };
+  const consumers = React.useRef({ onVideoBinding, onPresentedFrame, onDimensions, onPlayback });
+  consumers.current = { onVideoBinding, onPresentedFrame, onDimensions, onPlayback };
   // The host the erase selection is drawn into over the canonical display (inner#2048).
   const overlayHost = React.useRef<HTMLDivElement>(null);
-  const handoff = React.useRef<{ src: string; time: number; playing: boolean } | null>(null);
-  const previousElement = React.useRef<HTMLVideoElement | null>(null);
+  // Where the opening player stood (full screen over a node) reaches the first presented element the same way.
+  const handoff = React.useRef<Handoff | null>(isVideo && start !== undefined ? { src, ...start } : null);
+  // A file change empties the place before any element of the new file can enter (design 4.1.1 handoff table).
+  React.useLayoutEffect(() => {
+    if (handoff.current !== null && handoff.current.src !== src) handoff.current = null;
+  }, [src]);
+  // The sound is the player's, kept across elements and files; a file change drops only the place.
+  const sound = React.useRef({ volume: start?.volume ?? 1, muted: start?.muted ?? false });
+  const [held, setHeld] = React.useState(0);
+  /**
+   * The one writer of the place waiting for the next element of this file (design 4.1.1, 9.5).
+   * @param fields - What is known now: a leaving element's state, or what a command set.
+   * @throws {never} Never.
+   */
+  const hold = React.useCallback((fields: Partial<MediaElementState>): void => {
+    if (fields.volume !== undefined) sound.current = { ...sound.current, volume: fields.volume };
+    if (fields.muted !== undefined) sound.current = { ...sound.current, muted: fields.muted };
+    handoff.current = { time: 0, playing: false, ...sound.current, ...handoff.current, ...fields, src: wanted.current.src };
+    setHeld((count) => count + 1);
+  }, []);
+  /**
+   * The one place an element entering takes the waiting place: sound always, then time and play when one waits.
+   * @param element - The element entering.
+   * @param seek - How to move it.
+   * @param play - How to play it.
+   * @throws {never} Never.
+   */
+  const enter = React.useCallback((element: HTMLMediaElement, seek: (seconds: number) => void, play: () => Promise<void> | undefined): void => {
+    const carried = handoff.current;
+    const settings = carried ?? sound.current;
+    element.volume = settings.volume;
+    element.muted = settings.muted;
+    if (carried === null) return;
+    handoff.current = null;
+    sound.current = { volume: carried.volume, muted: carried.muted };
+    seek(carried.time);
+    if (carried.playing) void Promise.resolve(play()).catch(() => undefined);
+    setHeld((count) => count + 1);
+  }, []);
   const adapted = React.useRef<{ original: MediaSurfaceBinding; binding: MediaSurfaceBinding } | null>(null);
+  // The presented binding bound now, read when used: a leave clears it before the surface's notice renders again.
+  const bound = React.useCallback((): MediaSurfaceBinding | null => adapted.current?.binding ?? null, []);
   const [notice, setNotice] = React.useState<{ key: string; value: MediaSurfaceSnapshot } | null>(null);
   /**
    * Adapts only the current actual owner and preserves the node's native sound settings.
@@ -260,15 +318,13 @@ export function MediaPlayer({
    * @throws {never} Never.
    */
   const acceptBinding = React.useCallback((value: MediaSurfaceSnapshot): void => {
-    if (wanted.current.key !== key) return;
+    // A notice that an old source let go still reaches consumers, who would otherwise keep driving its dead binding.
+    if (wanted.current.key !== key && value.binding !== null) return;
     if (value.binding !== null && (!wanted.current.active || value.binding.sourceKey !== key)) return;
     let binding: MediaSurfaceBinding | null = null;
     if (value.binding !== null) {
       const original = value.binding;
-      if (previousElement.current !== original.element) {
-        if (previousElement.current !== null) { original.element.volume = previousElement.current.volume; original.element.muted = previousElement.current.muted; }
-        previousElement.current = original.element;
-      }
+      const entering = adapted.current?.original !== original;
       bindVideoDisplay(original.surface, original.element, src);
       original.surface.setAttribute('data-testid', 'media-element');
       if (adapted.current?.original !== original) {
@@ -283,54 +339,47 @@ export function MediaPlayer({
         adapted.current = { original, binding: owned };
       }
       binding = adapted.current.binding;
-      // A publish over the original for display keeps where the user was and whether they were playing (§7.9 T).
-      const carried = handoff.current;
-      if (carried !== null && carried.src === src) {
-        handoff.current = null;
-        original.seek(carried.time);
-        if (carried.playing) void original.play().catch(() => undefined);
-      }
+      // A publish over the original for display keeps where the user was, whether they were playing and the sound (§7.9 T).
+      if (entering) enter(original.element, original.seek, original.play);
       consumers.current.onDimensions?.({ width: original.original.width, height: original.original.height });
     } else adapted.current = null;
     const next = { ...value, binding };
     setNotice((before) => before?.key === key && before.value.status === next.status && before.value.binding === next.binding && before.value.error === next.error ? before : { key, value: next });
     consumers.current.onVideoBinding?.({ ...next, overlayTarget: overlayHost.current });
-  }, [key, src]);
+  }, [key, src, enter]);
   /**
    * Delivers just-drawn pixels before the renderer's buffer can clear.
    * @param frame - Actual current source and seek frame.
    * @throws {never} Consumers own pixel-read failures.
    */
   const acceptFrame = React.useCallback((frame: PresentedMediaFrame): void => {
-    if (wanted.current.active && frame.sourceKey === wanted.current.key) consumers.current.onPresentedFrame?.(frame);
+    if (!wanted.current.active || frame.sourceKey !== wanted.current.key) return;
+    consumers.current.onPresentedFrame?.(frame);
+    // A paused element's new frame is news only a push carries (a seek landing); a playing one is followed through the clock.
+    if (adapted.current?.original.element.paused) setHeld((count) => count + 1);
   }, []);
+  /**
+   * Lets a bound element go and keeps where it stood (design 4.1.1): only for this file, and playing only when the same
+   * file's picture is replaced or lost; an eviction or a failure stops it. Where the next element lands decides the
+   * rest, in the effect that stops a place that may not play.
+   * @param leaving - The element as it stood.
+   * @throws {never} Never.
+   */
+  const acceptLeave = React.useCallback((leaving: MediaSurfaceLeaving): void => {
+    adapted.current = null;
+    if (leaving.canonicalURL !== wanted.current.src) return;
+    const keeps = leaving.cause === 'lost' || leaving.cause === 'released';
+    hold({ time: leaving.time, playing: keeps && leaving.playing, volume: leaving.volume, muted: leaving.muted });
+  }, [hold]);
   const snapshot = notice?.key === key && active ? notice.value : null;
   const binding = snapshot?.binding ?? null;
   const p = useMediaPlayer(ref, duration, start, ownsVideo ? binding : undefined);
-  // A presented video is read and moved through its owned element; the native ref is the original's.
-  React.useImperativeHandle(handleRef, () => ({
-    read: () => {
-      const el = binding?.element ?? ref.current;
-      return el
-        ? { time: el.currentTime, playing: !el.paused, muted: el.muted, volume: el.volume }
-        : { time: 0, playing: false, muted: false, volume: 1 };
-    },
-    pause: () => {
-      if (binding) binding.pause();
-      else ref.current?.pause();
-    },
-    apply: (state) => {
-      if (binding) {
-        binding.seek(state.time);
-        binding.element.muted = state.muted;
-        binding.element.volume = state.volume;
-        return;
-      }
-      const el = ref.current;
-      if (el) writePlayerState(el, state);
-    },
-  }), [binding]);
-  const unavailable = ownsVideo && binding === null;
+  // A native element mounted with this player takes `start` in the commit of the click that opened it (Safari needs play
+  // there, useMediaPlayer); a presented mount takes it through enter().
+  const startHandoff = React.useRef(ownsVideo ? null : handoff.current);
+  // Whether the original played the last time it was shown; read once it has gone, after its transport paused it.
+  const originalPlaying = React.useRef(false);
+  if (isVideo && videoSource === null) originalPlaying.current = p.playing;
   // Chromium keeps at most 16 live WebGL contexts per page, so an unused transparent node shows its cover instead of one,
   // and a player whose renderer the page pool releases rests (on its cover, or the loading placeholder) until the user
   // reaches it: restarting at once would release the next one, and a page of them would release each other forever.
@@ -339,10 +388,101 @@ export function MediaPlayer({
   const awake = wake?.key === key ? wake.awake : !restsAtFirst;
   const reach = React.useCallback((): void => setWake({ key, awake: true }), [key]);
   const rest = React.useCallback((): void => setWake({ key, awake: false }), [key]);
+  // A renderer that failed for good, not one whose context went and may come back (design 4.1.1 lost row).
+  const failed = snapshot?.status === 'failed' && snapshot.error !== CONTEXT_LOST_ERROR;
+  // The element playing now, read when used (the original's is mounted by then): the presented version's binding, the
+  // original's, or audio; none while a presented version loads or rests.
+  const current = React.useCallback((): HTMLMediaElement | null => bound()?.element ?? (ownsVideo ? null : ref.current), [bound, ownsVideo]);
+  // Where the player stands: the element, its time the presented frame on screen when there is one; else the place held.
+  const standing = React.useCallback((): MediaElementState => {
+    const el = current();
+    if (el) return { ...readElementState(el), time: bound()?.getPresentedFrame()?.mediaTime ?? el.currentTime };
+    const pending = handoff.current;
+    return pending ? { time: pending.time, playing: pending.playing, muted: pending.muted, volume: pending.volume } : { time: 0, playing: false, ...sound.current };
+  }, [current, bound]);
+  React.useImperativeHandle(handleRef, () => {
+    /**
+     * Wakes a player resting after the page pool released it, so a waiting command reaches the next element.
+     * @throws {never} Never.
+     */
+    const wakeIfResting = (): void => { if (ownsVideo && !awake) reach(); };
+    return {
+      read: standing,
+      play: () => {
+        const binding = bound();
+        if (binding) void binding.play().catch(() => undefined);
+        else if (!ownsVideo && ref.current) void ref.current.play().catch(() => undefined);
+        else { hold({ playing: true }); wakeIfResting(); }
+      },
+      pause: () => {
+        const binding = bound();
+        if (binding) binding.pause();
+        else if (!ownsVideo && ref.current) ref.current.pause();
+        else if (handoff.current) hold({ playing: false });
+      },
+      seek: (seconds) => {
+        const binding = bound();
+        if (binding) binding.seek(seconds);
+        else if (!ownsVideo && ref.current) ref.current.currentTime = seconds;
+        else { hold({ time: seconds }); wakeIfResting(); }
+      },
+      setVolume: (volume) => {
+        sound.current = { ...sound.current, volume };
+        const el = current();
+        if (el) el.volume = volume;
+        else hold({ volume });
+      },
+      apply: (state) => {
+        const binding = bound();
+        if (binding) {
+          binding.seek(state.time);
+          binding.element.muted = state.muted;
+          binding.element.volume = state.volume;
+          return;
+        }
+        if (!ownsVideo && ref.current) writePlayerState(ref.current, state);
+        else { hold({ time: state.time, muted: state.muted, volume: state.volume }); wakeIfResting(); }
+      },
+    };
+  }, [bound, ownsVideo, hold, awake, reach, current, standing]);
+  const unavailable = ownsVideo && binding === null;
   const displaysOriginal = isVideo && videoSource === null;
+  // The one rule for a place that may not play on (design 4.1.1): a surface not shown, a player asleep or a renderer that
+  // failed keeps its place but never starts by itself, and a play sent to it is not held. It runs after every write of
+  // the place, so after every leave of the same commit and every command.
   React.useEffect(() => {
-    if (displaysOriginal) handoff.current = { src, time: p.currentTime, playing: p.playing };
-  }, [displaysOriginal, src, p.currentTime, p.playing]);
+    if (ownsVideo && (!(active && awake) || failed) && handoff.current?.playing) hold({ playing: false });
+  }, [ownsVideo, active, awake, failed, hold, held]);
+  // The original's element enters with the waiting place and leaves with its own (design 4.1.1 original row). A passive
+  // effect: a presented surface that goes in the same commit reports where it stood from its own passive cleanup, which
+  // React runs before this one.
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!displaysOriginal || el === null) return undefined;
+    // The native element mounted with the player took `start` there.
+    if (handoff.current !== null && handoff.current === startHandoff.current) handoff.current = null;
+    else enter(el, (seconds) => { el.currentTime = seconds; }, () => el.play());
+    const mountedFor = src;
+    return () => {
+      if (wanted.current.src !== mountedFor) return;
+      // The transport's own cleanup has paused the element by now; whether it played is the last state it showed.
+      hold({ time: el.currentTime, playing: originalPlaying.current, volume: el.volume, muted: el.muted });
+    };
+  }, [displaysOriginal, src, enter, hold]);
+  // One clock per element, so a host following it is not restarted by every push.
+  const clockOf = React.useRef<MediaPlaybackState['clock'] | null>(null);
+  // Pushed whenever where the player stands, or the element under it, changes (`binding` marks a presented one entering).
+  // The element is read here, in the commit that mounted it, and itself: the mirrored state lags one commit behind an
+  // element that just entered.
+  React.useEffect(() => {
+    const el = current();
+    // The element's sound is the player's, whoever changed it (its own controls included).
+    if (el) sound.current = { volume: el.volume, muted: el.muted };
+    const push = consumers.current.onPlayback;
+    if (!push) return;
+    if (clockOf.current === null || clockOf.current.element !== el) clockOf.current = { element: el, read: () => standing().time };
+    push({ ...standing(), duration: p.duration, clock: clockOf.current });
+  }, [current, standing, binding, src, p.currentTime, p.playing, p.volume, p.muted, p.duration, held]);
   const [originalFailedFor, setOriginalFailedFor] = React.useState<string | null>(null);
   const t = useTranslation();
   const pointer = useSeekPointer(p.seekFraction, videoControls);
@@ -401,7 +541,6 @@ export function MediaPlayer({
       ? 'hover:bg-white/20 focus-visible:ring-white'
       : 'hover:bg-accent hover:text-accent-foreground'
   }`;
-  const volumePct = Math.round((p.muted ? 0 : p.volume) * 100);
 
   const playButton = (
     <Button
@@ -419,47 +558,7 @@ export function MediaPlayer({
   );
 
   const volumeControl = (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type='button'
-          variant={null}
-          size={null}
-          disabled={unavailable}
-          aria-label={p.muted ? 'Unmute' : 'Mute'}
-          data-testid='volume-button'
-          className={btnCls}
-        >
-          {p.muted ? (
-            <VolumeX className='h-4 w-4' />
-          ) : (
-            <Volume2 className='h-4 w-4' />
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        side='top'
-        className='nodrag flex w-auto min-w-0 flex-col items-center gap-2 p-2'
-      >
-        <span
-          data-testid='volume-pct'
-          className='w-6 text-center text-2xs tabular-nums text-muted-foreground'
-        >
-          {volumePct}
-        </span>
-        <Slider
-          orientation='vertical'
-          data-testid='volume'
-          aria-label='Volume'
-          min={0}
-          max={100}
-          step={1}
-          value={[volumePct]}
-          onValueChange={([v]) => p.setVolumeLevel(v / 100)}
-          className='nokey h-24 text-foreground'
-        />
-      </PopoverContent>
-    </Popover>
+    <MediaVolumeControl volume={p.volume} muted={p.muted} disabled={unavailable} onVolume={p.setVolumeLevel} className={btnCls} />
   );
 
   const videoControlsRow = (
@@ -472,7 +571,7 @@ export function MediaPlayer({
       onBlurCapture={(event) => {
         if (!pointer.migrating.current && !event.currentTarget.contains(event.relatedTarget)) videoControls?.onFocusChange?.(false, event.relatedTarget);
       }}
-      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : `nodrag absolute z-10 inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-white transition-transform ${controlsHidden ? 'translate-y-full' : ''}`}
+      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : `nodrag absolute z-10 inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-white transition-[translate,visibility] ${controlsHidden ? 'invisible translate-y-full' : ''}`}
     >
       {playButton}
       <span
@@ -530,7 +629,7 @@ export function MediaPlayer({
     const skeleton = loadingOwner && (withoutRenderer ? shownPoster === undefined || coverSettledFor !== shownPoster : !posterLoaded);
     return <div className='group/player @container relative' data-testid='media-player' style={{ aspectRatio: `${original.width}/${original.height}` }}
       onPointerEnter={awake ? undefined : reach} onFocus={awake ? undefined : reach}>
-      <VideoPresentationSurface source={videoSource} active={active && awake} onBinding={acceptBinding} onPresentedFrame={acceptFrame} onEvicted={rest}>
+      <VideoPresentationSurface source={videoSource} active={active && awake} onBinding={acceptBinding} onPresentedFrame={acceptFrame} onEvicted={rest} onLeave={acceptLeave}>
         {loadingOwner && shownPoster ? <img src={shownPoster} alt='' className='pointer-events-none absolute inset-0 h-full w-full object-contain'
           onLoad={() => setCoverSettledFor(shownPoster)} onError={() => setCoverSettledFor(shownPoster)} /> : null}
         {skeleton ? <Skeleton data-testid='media-skeleton' className='pointer-events-none absolute inset-0 rounded-none' /> : null}

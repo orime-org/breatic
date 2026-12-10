@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { textBoxAt } from '@web/lib/is-editable-target';
 
 /**
  * Refuse the focus change a press inside an element would otherwise cause.
@@ -67,5 +68,5 @@ export function usePressKeepsFocus(
  * @returns True when the press landed on the box itself.
  */
 export function pressLandedOnTheBox(event: MouseEvent): boolean {
-  return (event.target as HTMLElement | null)?.tagName === 'TEXTAREA';
+  return textBoxAt(event.target) !== null;
 }

@@ -70,6 +70,7 @@ function setup(overrides: Partial<Parameters<typeof TopBar>[0]> = {}) {
         credits={{ status: 'ready', value: '42.000000' }}
         onRename={onRename}
         members={MEMBERS}
+        studioSlug='lumen'
         {...overrides}
       />
     </MemoryRouter>,
@@ -108,6 +109,7 @@ describe('TopBar', () => {
         canLeave={false}
         credits={{ status: 'ready', value: '42.000000' }}
         onRename={onRename}
+        studioSlug='lumen'
       />
     );
     expect(element).toBeTruthy();

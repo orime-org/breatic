@@ -12,7 +12,7 @@
 import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 
-import { NODE_MEDIA_KEYS, writeNodeMedia } from '@shared/canvas/node-media.js';
+import { NODE_MEDIA_KEYS, nodeMediaEntries, nodeMediaOf, writeNodeMedia } from '@shared/canvas/node-media.js';
 
 /**
  * A node's data map, attached to a document so writes behave as in the app.
@@ -87,5 +87,30 @@ describe('writeNodeMedia', () => {
     expect(data.get('content')).toBe('https://cdn.example.com/a.mp4');
     expect(data.get('name')).toBe('clip');
     expect(data.get('width')).toBe(300);
+  });
+});
+
+describe('nodeMediaOf', () => {
+  it('reads back what writeNodeMedia wrote', () => {
+    const data = nodeData();
+    writeNodeMedia(data, VIDEO);
+    expect(nodeMediaOf(data.toJSON() as Record<string, unknown>)).toEqual(VIDEO);
+  });
+
+  it('reads a missing or mistyped field as null', () => {
+    expect(nodeMediaOf({ coverUrl: 3, mediaWidth: '1920', size: 10 })).toEqual({
+      coverUrl: null,
+      width: null,
+      height: null,
+      duration: null,
+      mimeType: null,
+      size: 10,
+    });
+  });
+
+  it('reads every key nodeMediaEntries writes', () => {
+    const keys = nodeMediaEntries(VIDEO).map(([key]) => key);
+    const data = Object.fromEntries(keys.map((key) => [key, key === 'coverUrl' || key === 'mimeType' ? 'x' : 1]));
+    expect(Object.values(nodeMediaOf(data)).every((value) => value !== null)).toBe(true);
   });
 });

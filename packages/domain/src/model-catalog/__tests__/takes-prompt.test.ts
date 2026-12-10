@@ -25,6 +25,7 @@ import {
 } from "../model-catalog.js";
 import { assertTakesPromptDeclared } from "../takes-prompt.js";
 import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
+import { fixtureUsage } from "./fixture-catalog.js";
 
 // 目录一律按 provider 可用性过滤（#1951），而 CI 跑单测时一个 key 都不设 ——
 // 不声明这个前提，`getModelCatalog()` 在 CI 上返回空目录。这个文件里读它的
@@ -48,12 +49,12 @@ describe("takes_prompt is declared by every model (#1966)", () => {
     expect(missing).toEqual([]);
   });
 
-  it("covers all 78 catalogued models across the five modalities", () => {
+  it("covers all 95 catalogued models across the five modalities", () => {
     const total = MODALITIES.reduce(
       (sum, m) => sum + getFullModelConfig(m).models.length,
       0,
     );
-    expect(total).toBe(78);
+    expect(total).toBe(95);
   });
 });
 
@@ -98,7 +99,7 @@ describe("the values the panels will read (#1966)", () => {
   // Text-to-image models take a prompt without declaring a prompt param.
   it.each([
     "nano-banana-2",
-    "gpt-image-2.5-sunburst-text-to-image",
+    "gpt-image-2.6-sunburst-text-to-image",
     "grok-imagine-image-v2.0-text-to-image",
   ])("%s takes one even though it never declared a prompt param", (name) => {
     expect(takesPromptOf(name)).toBe(true);
@@ -195,9 +196,7 @@ describe("the loader refuses a modality whose yaml forgot it (#1966)", () => {
     vi.resetModules();
     vi.doMock("node:fs", () =>
       fsWith(
-        ["models:", '  - name: "declared"', '    mode: "t2v"', "    takes_prompt: true"].join(
-          "\n",
-        ),
+        ["models:", '  - name: "declared"', '    mode: "t2v"', "    takes_prompt: true", ...fixtureUsage([])].join("\n"),
       ),
     );
     const mod = await import("../model-catalog.js");

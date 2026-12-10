@@ -16,6 +16,7 @@ vi.mock("@domain/provider/instance.js", () => ({
   provider: () => ({
     availability: () => ({ upstreams: [{ upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" }] }),
     pricingRules: (model: string) => ({ model, upstreams: [] }),
+    config: { models: {} },
     inputLimits: () => [],
     estimate: async () => null,
     llm: {

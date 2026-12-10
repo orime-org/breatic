@@ -26,7 +26,8 @@ import { X } from 'lucide-react';
 import { newId, type ProjectRole } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
-import { Textarea } from '@web/components/ui/textarea';
+import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import {
   addReply,
   editAnnotationBody,
@@ -36,14 +37,14 @@ import {
 } from '@web/data/yjs/canvas-space';
 import type { AnnotationNodeView } from '@web/data/yjs/node-view';
 import { useTranslation } from '@web/i18n/use-translation';
-import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { cn } from '@web/lib/utils';
 import { AnnotationEntry } from '@web/spaces/canvas/annotation/AnnotationEntry';
 import { useAnnotationNames } from '@web/spaces/canvas/annotation/names';
 import {
-  NOTE_BOX_CLASS,
   NOTE_BOX_MAX_HEIGHT,
+  NOTE_EDITOR_CLASS,
   NOTE_MAX_CHARS,
+  NOTE_MENTION_CLASS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';
@@ -124,12 +125,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
 
   const frozen = locked === true;
   const open = draft.mode !== 'closed';
-  // Always exactly as tall as what is written, so the box itself never
-  // scrolls and never draws the browser's scrollbar; the row's own
-  // `ScrollArea` owns the cap and the bar.
-  const replyBox = React.useRef<HTMLTextAreaElement>(null);
   const composing = open && draft.use === 'reply' ? draft.text : '';
-  useAutosizeTextarea(replyBox, composing);
 
   // The thread, and whether this client has a reply of its own arriving in it.
   // Set when a post lands, spent when the reply it wrote turns up — which is
@@ -167,9 +163,13 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   // Judged here as one batch so a Space without room keeps the box and its
   // words open (the size cap says why) rather than reading as a note gone.
   // A reply and a rewrite are both words the user wrote: an add.
+  const notify = useAnnotationNotices();
+  const dataRef = React.useRef(data);
+  dataRef.current = data;
   const write = React.useCallback(
     (at: DraftTarget, use: DraftState['use'], text: string): boolean | 'refused' => {
       const now = Date.now();
+      const note = dataRef.current;
       let wrote = false;
       const written = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {
         if (use === 'reply') {
@@ -185,9 +185,21 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
           wrote = editAnnotationBody(projectId, spaceId, nodeId, text, now);
         }
       });
-      return written.ok ? wrote : 'refused';
+      if (!written.ok) return 'refused';
+      // Its notices (inner#2342): a reply tells everyone in the thread, a rewrite whoever it newly mentions.
+      if (wrote) {
+        const target = { surface: 'canvas-sticky', nodeId } as const;
+        if (use === 'reply') {
+          const thread = [{ authorId: note.createdBy, body: note.content }, ...note.replies.map((reply) => ({ authorId: reply.createdBy, body: reply.content }))];
+          notify({ action: 'reply', body: text, thread }, target, text);
+        } else {
+          const before = at?.kind === 'reply' ? note.replies.find((reply) => reply.id === at.id)?.content : note.content;
+          notify({ action: 'edit', before, body: text }, target, text);
+        }
+      }
+      return wrote;
     },
-    [nodeId, projectId, spaceId, viewerId],
+    [nodeId, projectId, spaceId, viewerId, notify],
   );
 
   /**
@@ -332,6 +344,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         // top of a picture, and an edge alone reads as pasted flat onto it
         // (1.06:1 against the canvas in light, 1.38:1 in dark).
         'shadow-md',
+        NOTE_MENTION_CLASS,
       )}
       data-testid='annotation-sticky'
     >
@@ -443,32 +456,37 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
             className='min-w-0'
             data-testid='annotation-sticky-reply-scroller'
           >
-            <Textarea
-              ref={replyBox}
-              rows={1}
-              maxLength={NOTE_MAX_CHARS}
-              value={composing}
-              placeholder={t('canvas.annotation.replyPlaceholder')}
-              className={NOTE_BOX_CLASS}
-              data-testid='annotation-sticky-reply-input'
-              // Opens on the first character worth writing and ends on the
-              // last. "Is somebody writing in this box" has one answer, and it
-              // is `worthWriting`'s — the reducer refuses to write anything
-              // else. Asked a second way here, the band between the two was a
-              // state nothing was designed for: whitespace held a draft open,
-              // which stands every entry point down (§6.2), so Rewrite went
-              // off the whole note with nothing on screen to put it back.
-              onChange={(e) =>
-                e.target.value.trim() === ''
-                  ? apply({ type: 'cancel' })
-                  : intoReplyBox({ type: 'type', text: e.target.value })
-              }
-              // Escape is this box's only while it holds a reply. With nothing
-              // typed it belongs to the sticky, which collapses on it (§8.7.3);
-              // swallowing it here left a user whose caret sat in this box
-              // unable to collapse the note from the keyboard at all.
-              {...replyBoxKeys.box}
-            />
+            <div onCompositionStart={replyBoxKeys.box.onCompositionStart} onCompositionEnd={replyBoxKeys.box.onCompositionEnd}>
+              <MentionTextBox
+                value={composing}
+                placeholder={t('canvas.annotation.replyPlaceholder')}
+                maxLength={NOTE_MAX_CHARS}
+                testId='annotation-sticky-reply-input'
+                className={NOTE_EDITOR_CLASS}
+                // Opens on the first character worth writing and ends on the
+                // last. "Is somebody writing in this box" has one answer, and it
+                // is `worthWriting`'s — the reducer refuses to write anything
+                // else. Asked a second way here, the band between the two was a
+                // state nothing was designed for: whitespace held a draft open,
+                // which stands every entry point down (§6.2), so Rewrite went
+                // off the whole note with nothing on screen to put it back.
+                onChange={(text) =>
+                  text.trim() === ''
+                    ? apply({ type: 'cancel' })
+                    : intoReplyBox({ type: 'type', text })
+                }
+                onSubmit={() => apply({ type: 'save' })}
+                // Escape is this box's only while it holds a reply. With nothing
+                // typed it belongs to the sticky, which collapses on it (§8.7.3);
+                // swallowing it here left a user whose caret sat in this box
+                // unable to collapse the note from the keyboard at all.
+                onEscape={() => {
+                  if (readDraft().draft.mode === 'closed') return false;
+                  apply({ type: 'escape' });
+                  return true;
+                }}
+              />
+            </div>
           </NoteScroller>
           {composing.length === 0 ? null : (
             // Drawn for exactly as long as the box holds a draft — the same

@@ -25,6 +25,7 @@ import { docName, getDoc } from '@web/data/yjs/manager';
 import { useProjectRpc } from '@web/data/yjs/project-rpc-context';
 import { useTranslation } from '@web/i18n/use-translation';
 import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
+import type { CardStyle } from '@web/spaces/document/document-setting-model';
 
 /** A style as the dialog and the panel show it. */
 export interface ShownStyle {
@@ -49,6 +50,28 @@ export function chosenStyle(styles: Pick<DocumentStyles, 'styles' | 'defaultId'>
 
 /** Whether the film styles' words of the interface language are in. */
 export type StyleWordsState = 'loading' | 'ready' | 'failed';
+
+/** A setting card written with no style. */
+export const NO_CARD_STYLE: CardStyle = Object.freeze({ name: '', text: '' });
+
+/** The style a setting card is written with, or, for a film style, that its words are not in yet or failed. */
+export type CardStyleState = CardStyle | 'loading' | 'failed';
+
+/**
+ * The style a setting card is written with, for an extract insert and an
+ * Agent's card alike: a film style's words come from the language pack, so
+ * the card waits while they load and cannot be written when they failed
+ * (design 6.2).
+ * @param styles - The Project's styles and whether the film styles' words are in.
+ * @param id - The chosen style's id, null for no style.
+ * @returns The name and text to write, both empty for no style; or where a film style's words are.
+ */
+export function cardStyleFor(styles: Pick<DocumentStyles, 'styles' | 'defaultId' | 'words'>, id: string | null): CardStyleState {
+  const style = chosenStyle(styles, id);
+  if (style === undefined) return NO_CARD_STYLE;
+  if (style.stored.presetId !== null && styles.words !== 'ready') return styles.words;
+  return { name: style.name, text: style.text };
+}
 
 /** The Project's styles and the requests that change them. */
 export interface DocumentStyles {

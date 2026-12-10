@@ -89,4 +89,15 @@ describe('Command', () => {
     expect(viewport?.className).toContain('max-h-[300px]');
   });
 
+  it('takes the viewport class from a caller that scrolls the list itself', () => {
+    const { container } = render(
+      <Command>
+        <CommandList viewportClassName=''>
+          <CommandItem>Item</CommandItem>
+        </CommandList>
+      </Command>,
+    );
+    const viewport = container.querySelector('[data-radix-scroll-area-viewport]');
+    expect(viewport?.className).not.toContain('max-h-[300px]');
+  });
 });

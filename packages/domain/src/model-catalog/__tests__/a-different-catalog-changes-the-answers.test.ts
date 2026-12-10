@@ -24,6 +24,7 @@ import {
   useFixtureCatalog,
   restoreRealCatalog,
   reviseFixtureCatalog,
+  fixtureUsage,
 } from "@domain/model-catalog/__tests__/fixture-catalog.js";
 
 /**
@@ -36,6 +37,7 @@ const VIDEO = [
   '    display_name: "Own Words Model"',
   '    mode: "i2v"',
   "    takes_prompt: true",
+  ...fixtureUsage(["portrait", "closing_frame"]),
   "    generation_time: 10",
   "    params:",
   "      portrait:",
@@ -68,6 +70,7 @@ const VIDEO = [
   '    display_name: "Orbiting Model"',
   '    mode: "orbit"',
   "    takes_prompt: true",
+  ...fixtureUsage(["subject"]),
   "    generation_time: 10",
   "    params:",
   "      subject:",

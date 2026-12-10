@@ -1196,9 +1196,9 @@ describe("a refused understand call", () => {
 });
 
 describe("OpenRouter's backend pin", () => {
-  it("is not sent on a prepared call: only understand pins the backend, as before provider", () => {
+  it("is sent on a prepared call as on an understand call: every call of the model is held to it (inner#2345)", () => {
     const prepared = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.prepare("google/gemini-3.8-flash", { thinking: false, cache: false });
-    expect(prepared.options.providerOptions.openrouter).not.toHaveProperty("provider");
+    expect(prepared.options.providerOptions.openrouter?.provider).toEqual({ only: ["google-vertex"], allow_fallbacks: false });
   });
 });
 
@@ -1275,6 +1275,26 @@ describe("cheapest mode for LLM calls", () => {
     const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false });
     await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
     expect(posted(fakes.openrouter)[0]).not.toHaveProperty("provider");
+  });
+
+  it("holds a prepared call of a pinned model to its backends, in default mode (inner#2345)", async () => {
+    const config = llmConfig(fakes);
+    config.llm!.openrouter_backends = { "deepseek/deepseek-v4-pro": { only: ["deepseek"], allow_fallbacks: false } };
+    const provider = createProvider({ config, keyOf: (name) => ({ OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false });
+    await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    expect(posted(fakes.openrouter)[0]?.provider).toEqual({ only: ["deepseek"], allow_fallbacks: false });
+  });
+
+  it("holds a cheapest prepared call of a pinned model to its backends, with no quantization filter that would drop them (inner#2345)", async () => {
+    const config = llmConfig(fakes);
+    config.llm!.openrouter_prices = { "deepseek/deepseek-v4-pro": { input_cache_miss_per_mtok: 0.01, output_per_mtok: 0.01 } };
+    config.llm!.openrouter_states_quantization = ["deepseek/deepseek-v4-pro"];
+    config.llm!.openrouter_backends = { "deepseek/deepseek-v4-pro": { only: ["deepseek"], allow_fallbacks: false } };
+    const provider = createProvider({ config, keyOf: (name) => ({ DEEPSEEK_API_KEY: "ds", OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false }, { mode: "cheapest" });
+    await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    expect(posted(fakes.openrouter)[0]?.provider).toEqual({ only: ["deepseek"], allow_fallbacks: false, sort: "price" });
   });
 
   it("tells OpenRouter to skip the backends a deployment ignores for the model, in default mode (inner#2217)", async () => {

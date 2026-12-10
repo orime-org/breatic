@@ -14,11 +14,11 @@ import { GENERATION_NODE_MODES } from "@breatic/shared";
 import type { GenerationNodeType } from "@breatic/shared";
 
 import { modelsForMode } from "../mode-catalog.js";
-import { allProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
+import { directProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {
@@ -54,10 +54,9 @@ describe("modelsForMode", () => {
   });
 
   it("includes a model that reaches the mode through a multi-mode declaration", () => {
-    // The edit models declare `["i2i", "edit"]`: they are offerable because of
-    // the first, and a lookup that compares the field to the mode as a string
-    // drops them from the only mode an image node can use them in.
-    const answer = modelsForMode("image", "i2i");
+    // The image-to-video models declare `["i2v", "first_last"]`: a lookup that
+    // compares the field to the mode as a string drops them from both modes.
+    const answer = modelsForMode("video", "first_last");
     expect(answer.available).toBe(true);
     if (!answer.available) return;
     expect(answer.models.length).toBeGreaterThan(0);

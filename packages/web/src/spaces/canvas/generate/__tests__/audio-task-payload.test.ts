@@ -6,6 +6,7 @@ import type { ModelEntry } from '@breatic/shared';
 
 import { audioEstimateInput, buildAudioTaskPayload } from '@web/spaces/canvas/generate/audio-task-payload';
 import { AUDIO_SLOTS, audioSlotsForModel } from '@web/spaces/canvas/generate/audio-slots';
+import { NO_REFERENCE_URLS } from '@web/spaces/canvas/generate/reference-urls';
 
 /**
  * A model in the given bucket.
@@ -38,7 +39,11 @@ const BASE = {
   spaceId: 's1',
   params: {},
   promptText: 'Good evening.',
+  poolParams: {},
 };
+
+/** A model that takes nothing through the `@` pool. */
+const NO_POOL = { pool: {}, referenceUrls: NO_REFERENCE_URLS, mentionDurations: {} };
 
 describe('buildAudioTaskPayload — the task type comes from the model', () => {
   it('sends tts for a model out of the tts bucket', () => {
@@ -268,7 +273,7 @@ describe('buildAudioTaskPayload — how many results (inner#2037)', () => {
   });
 
   it('prices the count the run asks for', () => {
-    const input = audioEstimateInput({ modelEntry: undefined, params: {}, slotUrls: {}, slotDurations: {}, outputCount: 2 }, [], 'rain');
+    const input = audioEstimateInput({ ...NO_POOL, modelEntry: undefined, params: {}, slotUrls: {}, slotDurations: {}, outputCount: 2 }, [], 'rain');
     expect(input.outputCount).toBe(2);
   });
 });
@@ -277,6 +282,7 @@ describe('audioEstimateInput — the run the price is quoted for', () => {
   it('carries the drawn slots\' picks and lengths, and nothing from a slot this mode does not draw', () => {
     const input = audioEstimateInput(
       {
+        ...NO_POOL,
         modelEntry: undefined,
         params: { model_version: 'v9' },
         slotUrls: { musicSong: 'https://cdn/song.mp3', refAudio: 'https://cdn/ref.mp3' },
@@ -306,7 +312,7 @@ describe('audioEstimateInput — a song composing from a melody (breatic#1393)',
     };
     const params = { compose_from: 'melody' };
     const input = audioEstimateInput(
-      { modelEntry: composer, params, slotUrls: { musicVocal: 'https://cdn/vocal.mp3', musicMelody: 'https://cdn/melody.mp3' }, slotDurations: {} },
+      { ...NO_POOL, modelEntry: composer, params, slotUrls: { musicVocal: 'https://cdn/vocal.mp3', musicMelody: 'https://cdn/melody.mp3' }, slotDurations: {} },
       audioSlotsForModel(composer, 'a2m', params),
       '',
     );
@@ -348,10 +354,54 @@ describe('buildAudioTaskPayload — a model that reads a dialogue (#2156)', () =
 
   it('prices what is sent', () => {
     const input = audioEstimateInput(
-      { modelEntry: gemini, params: { voice_id: 'Kore', speakers: pair, _stand_in_on: true }, slotUrls: {}, slotDurations: {} },
+      { ...NO_POOL, modelEntry: gemini, params: { voice_id: 'Kore', speakers: pair, _stand_in_on: true }, slotUrls: {}, slotDurations: {} },
       [],
       'hi',
     );
     expect(input.params).toEqual({ speakers: pair });
+  });
+});
+
+describe('the reference pool reaches the vendor and the price (inner#2082)', () => {
+  const pooled: ModelEntry = {
+    ...model('pooled-sound', 'audio'),
+    mode: 'sfx',
+    params: {
+      images: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'image', optional: true },
+      audios: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'audio', optional: true },
+    },
+  };
+
+  it('sends the mentioned pictures and sounds under their pool params, beside the serialized prompt', () => {
+    const payload = buildAudioTaskPayload({
+      ...BASE,
+      generation: { mode: 'sfx', declared: pooled.params },
+      model: pooled,
+      promptText: 'rain like {{ref:audios:1}} over {{ref:images:1}}',
+      poolParams: { images: ['https://cdn/pic.png'], audios: ['https://cdn/rain.mp3'] },
+    });
+    expect(payload.params).toMatchObject({
+      prompt: 'rain like {{ref:audios:1}} over {{ref:images:1}}',
+      images: ['https://cdn/pic.png'],
+      audios: ['https://cdn/rain.mp3'],
+    });
+  });
+
+  it('prices the mentioned references the run sends', () => {
+    const input = audioEstimateInput(
+      {
+        modelEntry: pooled,
+        params: {},
+        slotUrls: {},
+        slotDurations: {},
+        pool: { image: { param: 'images', cap: undefined }, audio: { param: 'audios', cap: undefined } },
+        referenceUrls: { image: ['https://cdn/pic.png'], video: [], audio: ['https://cdn/rain.mp3'] },
+        mentionDurations: { audios: [5] },
+      },
+      [],
+      'rain',
+    );
+    expect(input.params).toMatchObject({ images: ['https://cdn/pic.png'], audios: ['https://cdn/rain.mp3'] });
+    expect(input.durations).toEqual({ audios: [5] });
   });
 });

@@ -243,11 +243,13 @@ export type {
   ProposalNodeType,
   CanvasProposal,
   DocumentProposal,
+  ProposedSettingCard,
   SceneGenerationOrigin,
   SceneTaskNotice,
   SceneGenerationProposal,
   ProposalRefused,
   ProposalAnswer,
+  ProposalPrice,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -284,6 +286,7 @@ export {
   insertRefusal,
   isReferenceMaterial,
   canvasProposalSchema,
+  proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
   SCENE_TASK_NOTICES,
@@ -1023,6 +1026,7 @@ export {
   readTaskFailure,
   type AccountKeyFailureKind,
   type AccountKeyFailureReason,
+  type TaskFailureDetail,
   type TaskFailureReason,
 } from "@shared/types/task-failure.js";
 // Which media the understanding endpoint takes. Both ends ask it: the browser
@@ -1089,9 +1093,22 @@ export {
 export {
   NODE_MEDIA_KEYS,
   nodeMediaEntries,
+  nodeMediaOf,
   writeNodeMedia,
   type NodeMediaFields,
 } from "@shared/canvas/node-media.js";
+// Review annotations on media nodes (inner#2222): the thread map's key and the anchor format.
+export {
+  MEDIA_ANNOTATION_NODE_TYPES,
+  MEDIA_ANNOTATION_THREADS_KEY,
+  MarkObjectSchema,
+  MediaAnnotationAnchorSchema,
+  isMediaAnnotationNodeType,
+  readMediaAnnotationAnchor,
+  type MarkObject,
+  type MediaAnnotationAnchor,
+  type MediaAnnotationNodeType,
+} from "@shared/canvas/media-annotation.js";
 export {
   GENERATION_TEMPLATES,
   TEMPLATE_GOALS,
@@ -1547,3 +1564,8 @@ export type {
 export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
 
 export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";
+
+export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type CanvasRunCreateInput } from "@shared/canvas/run-plan.js";
+
+export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
+export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";

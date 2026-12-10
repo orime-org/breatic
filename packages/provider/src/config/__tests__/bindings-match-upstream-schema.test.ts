@@ -11,7 +11,8 @@ import { buildBody } from "@provider/media/body.js";
 import type { StepContext } from "@provider/media/adapter.js";
 import { rejectedInput, type EstimateInput } from "@provider/pricing/estimate.js";
 import { createProvider } from "@provider/provider.js";
-import { ROOT, catalog, disjuncts, rangeEnds, resolvedParams, shipped, type CatalogBound } from "./shipped.js";
+import { eachModelOf } from "./each-model.js";
+import { ROOT, catalog, disjuncts, rangeEnds, resolvedParams, shipped, type CatalogBound, directKeys } from "./shipped.js";
 import { RESELLER_LACKS, WAVESPEED_LACKS } from "./wavespeed-lacks.js";
 
 /**
@@ -259,13 +260,20 @@ function counterpart(path: string, other: SchemaSnapshot): string | undefined {
 const SAME_EFFECT: Readonly<Record<string, string>> = {
   "openrouter bytedance/seedance-2.5 provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
   "openrouter bytedance/seedance-2.5-flash provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
+  "openrouter bytedance-seed/seed-audio-1-5 speed": "Seed Audio 1.5's video to audio sets no speed on either upstream; OpenRouter's speed is a multiplier left at normal speed when unset, WaveSpeed's default 1",
+  "openrouter openai/gpt-image-2.6-sunburst output_format": "OpenAI's image API answers a PNG when no output_format is given (developers.openai.com/api/reference/resources/images/methods/generate.md), WaveSpeed's default png",
+  "openrouter openai/gpt-image-2.6-sunburst frame_count": "A frame count applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
+  "openrouter openai/gpt-image-2.6-sunburst frame_duration_ms": "A frame duration applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
+  "openrouter openai/gpt-image-2.6-flare output_format": "OpenAI's image API answers a PNG when no output_format is given (developers.openai.com/api/reference/resources/images/methods/generate.md), WaveSpeed's default png",
+  "openrouter openai/gpt-image-2.6-flare frame_count": "A frame count applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
+  "openrouter openai/gpt-image-2.6-flare frame_duration_ms": "A frame duration applies only to GIF output (developers.openai.com/api/docs/guides/image-generation, GIF output); neither upstream is asked for a GIF, so both answer a still PNG",
 };
 
 const config = shipped();
 const catalogModels = new Map(catalog().models.map((m) => [m.name, m]));
 const models = new Map([...catalogModels].map(([name, m]) => [name, m.params as Record<string, CatalogParam>]));
-const cases = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.map((binding) => ({ model, binding })));
-const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const cases = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.flatMap(eachModelOf).map((binding) => ({ model, binding })));
+const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 /**
  * The longest text the model's vendor takes in one of our params (`prompt` for the prompt), from its limits.
  * @param model - Our model.

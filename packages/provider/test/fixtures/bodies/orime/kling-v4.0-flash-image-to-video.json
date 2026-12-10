@@ -1,0 +1,25 @@
+{
+  "model": "kling-v4.0-flash-image-to-video",
+  "upstream": "orime",
+  "model_id": "kling-v4.0-flash-image-to-video",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "duration": 5,
+        "image": "https://example.com/image.png"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "kling-v4.0-flash-image-to-video",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "auto",
+          "duration": 5,
+          "image": "https://example.com/image.png"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

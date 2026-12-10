@@ -1,0 +1,23 @@
+{
+  "model": "elevenlabs-voice-changer",
+  "upstream": "orime",
+  "model_id": "elevenlabs-voice-changer",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "voice_id": "Alicia"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "elevenlabs-voice-changer",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3",
+          "voice_id": "Alicia"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

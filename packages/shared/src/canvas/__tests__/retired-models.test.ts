@@ -7,8 +7,11 @@
  * record all read the new name, and nothing it held is lost.
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 import { RETIRED_MODELS, currentModelName, withCurrentModelNames } from '@shared/canvas/retired-models.js';
 import * as entry from '@shared/index.js';
@@ -26,6 +29,39 @@ describe('the retired model table', () => {
     expect(entry.RETIRED_MODELS).toBe(RETIRED_MODELS);
     expect(entry.currentModelName).toBe(currentModelName);
     expect(entry.withCurrentModelNames).toBe(withCurrentModelNames);
+  });
+
+  it.each([
+    ['gpt-image-2.5-sunburst-text-to-image', 'gpt-image-2.6-sunburst-text-to-image'],
+    ['gpt-image-2.5-sunburst-edit', 'gpt-image-2.6-sunburst-edit'],
+    ['kling-v3.0-4k-text-to-video', 'kling-v4.0-text-to-video'],
+    ['kling-video-o3-4k-image-to-video', 'kling-v4.0-image-to-video'],
+    ['kling-v3-pro-motion', 'seedance-2.5-flash-motion-control'],
+    ['recraft-v4.1-pro-text-to-vector', 'gpt-image-2.6-sunburst-text-to-image'],
+  ])('reads %s as %s', (retired, replacement) => {
+    expect(currentModelName(retired)).toBe(replacement);
+  });
+
+  it('names only catalog models as replacements, and no retired name is in the catalog', () => {
+    const catalog = new Set(['audio', 'image', 'three_d', 'tts', 'video'].flatMap((kind) => {
+      const file = resolve(import.meta.dirname, `../../../../../config/models/${kind}/models.yaml`);
+      return (parse(readFileSync(file, 'utf-8')) as { models: Array<{ name: string }> }).models.map((model) => model.name);
+    }));
+    for (const [retired, replacement] of Object.entries(RETIRED_MODELS)) {
+      expect(catalog.has(replacement), replacement).toBe(true);
+      expect(catalog.has(retired), retired).toBe(false);
+    }
+  });
+
+  // inner#2082: an old vector node held a prompt and one of five ratios and nothing else, so its replacement must
+  // draw from a prompt alone and offer all five.
+  it('reads an old vector node as a model that draws from its prompt alone in any of its five ratios', () => {
+    const file = resolve(import.meta.dirname, '../../../../../config/models/image/models.yaml');
+    const models = (parse(readFileSync(file, 'utf-8')) as { models: Array<{ name: string; params?: Record<string, { values?: unknown[]; fill?: string; default?: unknown }> }> }).models;
+    const replacement = models.find((model) => model.name === currentModelName('recraft-v4.1-pro-text-to-vector'));
+    expect(replacement?.params?.aspect_ratio?.values).toEqual(expect.arrayContaining(['1:1', '16:9', '9:16', '4:3', '3:4']));
+    const canvasInputs = Object.entries(replacement?.params ?? {}).filter(([, spec]) => spec.fill === 'canvas').map(([key]) => key);
+    expect(canvasInputs).toEqual([]);
   });
 
   it('never names a retired model as a replacement', () => {

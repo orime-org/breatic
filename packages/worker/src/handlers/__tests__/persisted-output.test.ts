@@ -182,3 +182,14 @@ describe("what a history row says about the run behind it", () => {
     expect(generationMetadata({ ...run, toolId: undefined })).not.toHaveProperty("toolId");
   });
 });
+
+describe("nodeResultsFrom — a run that left some of its nodes without a result (inner#2082)", () => {
+  it("puts the outputs on the nodes in order around the ones it left, each of those failing with its own reason", () => {
+    const results = nodeResultsFrom(["n1", "n2", "n3"], [{ url: "https://our-bucket/a.mp3" }, { url: "https://our-bucket/c.mp3" }], undefined, [{ index: 1, reason: "track_missing" }]);
+    expect(results.map((r) => [r.nodeId, r.content, r.failure])).toEqual([
+      ["n1", "https://our-bucket/a.mp3", undefined],
+      ["n2", undefined, "track_missing"],
+      ["n3", "https://our-bucket/c.mp3", undefined],
+    ]);
+  });
+});

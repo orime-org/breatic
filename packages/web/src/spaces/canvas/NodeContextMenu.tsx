@@ -11,8 +11,10 @@ import {
   ImagePlus,
   Loader2,
   Lock,
+  MessageCircle,
   MessageSquarePlus,
   Pencil,
+  Replace,
   ScanText,
   Sparkles,
   Trash2,
@@ -114,6 +116,12 @@ interface NodeContextMenuProps {
    */
   onUpload?: () => void;
   /**
+   * Start picking a node of the same kind on the canvas whose content replaces
+   * this node's (inner#2329). Passed for node kinds that keep a history, the
+   * one the old content comes back from; when absent the item does not render.
+   */
+  onReplace?: () => void;
+  /**
    * Open the Generate panel for this node. Passed for content nodes of a
    * modality that generates (`canGenerate`); when absent the Generate item
    * does not render, so a text node never shows it. Which PANEL opens is
@@ -202,6 +210,10 @@ interface NodeContextMenuProps {
   onAddToAgent?: () => void;
   /** Shown but held still: the chat is changing conversation. */
   addToAgentDisabled?: boolean;
+  /** Open the node's annotations (image, video and audio nodes); absent leaves the item out. */
+  onAnnotate?: () => void;
+  /** The person may only read: the menu holds Annotations and nothing else that changes the node. */
+  readOnly?: boolean;
 }
 
 /**
@@ -223,7 +235,7 @@ interface NodeContextMenuProps {
  * material missing, which is also why their cursor refuses rather than saying
  * nothing. The rest — generate, reset, history, copy, duplicate, rename,
  * delete — render only when their handler is supplied.
- * Lock / unlock is always present. Shortcut hints are platform-aware via
+ * Lock / unlock is always present for someone who may write. Shortcut hints are platform-aware via
  * {@link formatShortcut}.
  * @param root0 - Component props.
  * @param root0.open - Whether the menu is open.
@@ -236,6 +248,7 @@ interface NodeContextMenuProps {
  * @param root0.onRename - Enter inline rename.
  * @param root0.onDelete - Delete the node / group.
  * @param root0.onUpload - Fill / replace the node's content via the file picker (node target only).
+ * @param root0.onReplace - Replace the node's content with a node picked on the canvas.
  * @param root0.onGenerate - Open the Generate panel (content nodes that support it, e.g. image).
  * @param root0.onResetImage - Reset an image node to a fresh blank image (image nodes only).
  * @param root0.onOpenHistory - Open the node-history panel (content nodes only).
@@ -256,6 +269,8 @@ interface NodeContextMenuProps {
  * @param root0.onUngroup - Ungroup the group (group target only).
  * @param root0.onAddToAgent - Hand the node, or the group's members, to the agent.
  * @param root0.addToAgentDisabled - Hold the add-to-agent item still.
+ * @param root0.onAnnotate - Open the node's annotations; absent leaves the item out.
+ * @param root0.readOnly - The person may only read: the menu holds Annotations alone.
  * @returns The cursor-anchored node / group action menu.
  */
 export const NodeContextMenu = React.memo(function NodeContextMenu({
@@ -269,6 +284,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onRename,
   onDelete,
   onUpload,
+  onReplace,
   onGenerate,
   onResetImage,
   onOpenHistory,
@@ -289,6 +305,8 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onUngroup,
   onAddToAgent,
   addToAgentDisabled = false,
+  onAnnotate,
+  readOnly = false,
 }: NodeContextMenuProps): React.JSX.Element {
   const t = useTranslation();
   const isGroup = target === 'group';
@@ -318,7 +336,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
           onRename?.();
         }}
       >
-        {!isGroup && onUpload ? (
+        {/* Someone who may only read is offered what reads and nothing that
+            changes the node: Annotations alone (inner#2222). */}
+        {!readOnly && !isGroup && onUpload ? (
           <>
             {/* Generate is on the menu of a node kind that generates and
                 nowhere else: the handler is passed exactly for those. */}
@@ -335,6 +355,12 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
               <Upload className='mr-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.nodeMenu.upload')}
             </DropdownMenuItem>
+            {onReplace ? (
+              <DropdownMenuItem data-testid='node-menu-replace' onSelect={onReplace}>
+                <Replace className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.nodeMenu.replace')}
+              </DropdownMenuItem>
+            ) : null}
             {onResetImage ? (
               <DropdownMenuItem
                 data-testid='node-menu-reset-image'
@@ -443,103 +469,114 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        {onCopy || onDuplicate ? (
+        {!isGroup && onAnnotate ? (
           <>
-            {onCopy ? (
-              <DropdownMenuItem data-testid='node-menu-copy' onSelect={onCopy}>
-                <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
-                {t('canvas.contextMenu.copy')}
-                <DropdownMenuShortcut>
-                  {formatShortcut(CANVAS_KEY_SHORTCUTS.copy)}
-                </DropdownMenuShortcut>
-              </DropdownMenuItem>
-            ) : null}
-            {onDuplicate ? (
+            <DropdownMenuItem data-testid='node-menu-annotate' onSelect={onAnnotate}>
+              <MessageCircle className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t('canvas.nodeMenu.annotate')}
+            </DropdownMenuItem>
+            {readOnly ? null : <DropdownMenuSeparator />}
+          </>
+        ) : null}
+        {readOnly ? null : <>
+          {onCopy || onDuplicate ? (
+            <>
+              {onCopy ? (
+                <DropdownMenuItem data-testid='node-menu-copy' onSelect={onCopy}>
+                  <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('canvas.contextMenu.copy')}
+                  <DropdownMenuShortcut>
+                    {formatShortcut(CANVAS_KEY_SHORTCUTS.copy)}
+                  </DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ) : null}
+              {onDuplicate ? (
+                <DropdownMenuItem
+                  data-testid='node-menu-duplicate'
+                  onSelect={onDuplicate}
+                >
+                  <CopyPlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('canvas.contextMenu.duplicate')}
+                  <DropdownMenuShortcut>
+                    {formatShortcut(CANVAS_KEY_SHORTCUTS.duplicate)}
+                  </DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
+          {isGroup && onUngroup ? (
+            <>
               <DropdownMenuItem
-                data-testid='node-menu-duplicate'
-                onSelect={onDuplicate}
+                data-testid='node-menu-ungroup'
+                onSelect={onUngroup}
               >
-                <CopyPlus className='mr-2 h-4 w-4' aria-hidden='true' />
-                {t('canvas.contextMenu.duplicate')}
+                <Ungroup className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.group.ungroup')}
                 <DropdownMenuShortcut>
-                  {formatShortcut(CANVAS_KEY_SHORTCUTS.duplicate)}
+                  {formatShortcut(CANVAS_KEY_SHORTCUTS.ungroup)}
                 </DropdownMenuShortcut>
               </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
-        {isGroup && onUngroup ? (
-          <>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
+          {onRename ? (
             <DropdownMenuItem
-              data-testid='node-menu-ungroup'
-              onSelect={onUngroup}
+              data-testid='node-menu-rename'
+              onSelect={() => {
+                renamePending.current = true;
+              }}
             >
-              <Ungroup className='mr-2 h-4 w-4' aria-hidden='true' />
-              {t('canvas.group.ungroup')}
-              <DropdownMenuShortcut>
-                {formatShortcut(CANVAS_KEY_SHORTCUTS.ungroup)}
-              </DropdownMenuShortcut>
+              <Pencil className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t('canvas.contextMenu.rename')}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
-        {onRename ? (
+          ) : null}
           <DropdownMenuItem
-            data-testid='node-menu-rename'
-            onSelect={() => {
-              renamePending.current = true;
-            }}
+            data-testid='node-menu-lock-toggle'
+            onSelect={onToggleLock}
           >
-            <Pencil className='mr-2 h-4 w-4' aria-hidden='true' />
-            {t('canvas.contextMenu.rename')}
+            {locked ? (
+              <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
+            ) : (
+              <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
+            )}
+            {locked
+              ? t(isGroup ? 'canvas.group.unlock' : 'canvas.nodeMenu.unlock')
+              : t(isGroup ? 'canvas.group.lock' : 'canvas.nodeMenu.lock')}
           </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem
-          data-testid='node-menu-lock-toggle'
-          onSelect={onToggleLock}
-        >
-          {locked ? (
-            <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
-          ) : (
-            <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
-          )}
-          {locked
-            ? t(isGroup ? 'canvas.group.unlock' : 'canvas.nodeMenu.unlock')
-            : t(isGroup ? 'canvas.group.lock' : 'canvas.nodeMenu.lock')}
-        </DropdownMenuItem>
-        {onAddToAgent ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              data-testid='node-menu-add-to-agent'
-              disabled={addToAgentDisabled}
-              onSelect={onAddToAgent}
-            >
-              <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
-              {t('canvas.contextMenu.addToAgent')}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-        {onDelete ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              data-testid='node-menu-delete'
-              onSelect={onDelete}
-            >
-              <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
-              {t(
-                isGroup
-                  ? 'canvas.contextMenu.deleteGroup'
-                  : 'canvas.contextMenu.deleteNode',
-              )}
-              <DropdownMenuShortcut>
-                {formatShortcut(CANVAS_KEY_SHORTCUTS.delete)}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-          </>
-        ) : null}
+          {onAddToAgent ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                data-testid='node-menu-add-to-agent'
+                disabled={addToAgentDisabled}
+                onSelect={onAddToAgent}
+              >
+                <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.contextMenu.addToAgent')}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+          {onDelete ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                data-testid='node-menu-delete'
+                onSelect={onDelete}
+              >
+                <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t(
+                  isGroup
+                    ? 'canvas.contextMenu.deleteGroup'
+                    : 'canvas.contextMenu.deleteNode',
+                )}
+                <DropdownMenuShortcut>
+                  {formatShortcut(CANVAS_KEY_SHORTCUTS.delete)}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

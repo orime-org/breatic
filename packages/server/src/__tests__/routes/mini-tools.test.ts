@@ -86,7 +86,7 @@ const RELIGHT = {
   },
 };
 const RESTYLE = {
-  name: "gpt-image-2.5-sunburst-edit",
+  name: "gpt-image-2.6-sunburst-edit",
   takes_prompt: true,
   params: {
     images: { ...LIST_IMAGES, max_items: 4 },
@@ -98,6 +98,11 @@ const VOCALS = {
   name: "vocal-remover",
   takes_prompt: false,
   params: { audio: { fill: "tool", accepts: "audio", max_total_duration: 1800, max_bytes: 536_870_912 } },
+};
+const STEMS = {
+  name: "seed-audio-1.5-stem-separation",
+  takes_prompt: false,
+  params: { audio: { fill: "tool", accepts: "audio" } },
 };
 const OUR_AUDIO = "https://assets.example.com/a/abc.m4a";
 
@@ -131,7 +136,7 @@ describe("POST /mini-tools", () => {
     vi.mocked(modelCatalog.getModelCatalog).mockReturnValue({
       image: [CRYSTAL, GENFILL, SEEDREAM, RELIGHT, RESTYLE, QUICK_EDIT],
       video: [],
-      audio: [VOCALS],
+      audio: [VOCALS, STEMS],
       tts: [],
       three_d: [],
     } as never);
@@ -204,6 +209,21 @@ describe("POST /mini-tools", () => {
       expect(res.status, JSON.stringify(measured)).toBe(201);
     }
     expect(mocks.taskService.create.mock.calls[0]?.[6]).toBe("vocal-remover");
+  });
+
+  // inner#2082: the way the user picked runs its own model, and the task keeps the pick so the worker reads its results.
+  it("runs the separate tool on the model of the split the user picked, keeping the pick on the task", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(null);
+    const res = await post({
+      tool: "audio.separate",
+      node_ids: [NODE_A, NODE_B, "55555555-5555-4555-8555-555555555555"],
+      source: { url: OUR_AUDIO, duration: 10 },
+      params: { split: "stems" },
+    });
+    expect(res.status).toBe(201);
+    const call = mocks.taskService.create.mock.calls[0]!;
+    expect(call[6]).toBe("seed-audio-1.5-stem-separation");
+    expect(call[5]).toMatchObject({ split: "stems", audio: OUR_AUDIO });
   });
 
   it("opens a mini_tool row on the new node and queues the run on the pinned model", async () => {

@@ -56,6 +56,7 @@ function config(): ProviderConfigInput {
         image: { upstreams: [onOpenRouter("image", { model_id: "google/gemini-3-pro-image", params: { aspect_ratio: { field: "aspect_ratio" } } }), ws2] },
         krea: { upstreams: [onOpenRouter("image", { model_id: "krea/krea-2-large", params: { creativity: { field: "provider.options.krea.creativity" } } })] },
         tts: { upstreams: [onOpenRouter("speech", { model_id: "openai/gpt-4o-mini-tts", prompt_field: "input", params: { voice: { field: "voice" } } })] },
+        stems: { upstreams: [onOpenRouter("speech", { model_id: "bytedance-seed/seed-audio-1-5", prompt_field: "input", fixed: { separate_tracks: true } })] },
         lyria: { upstreams: [onOpenRouter("music", { model_id: "google/lyria-3" })] },
       },
     },
@@ -446,6 +447,40 @@ describe("OpenRouter speech, made in the one request", () => {
     });
     const failed = expectState(await sent(run, "tts"), "failed");
     expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", predictionId: "gen-tts-4" } }]);
+  });
+
+  it("reads separated tracks as outputs in their order, each labelled with its track type", async () => {
+    const { run } = runner();
+    const bgm = Buffer.from("ID3 bgm");
+    or.answer(({ path }) => {
+      if (path === "/api/v1/audio/speech") {
+        return {
+          status: 200,
+          headers: { "x-generation-id": "gen-tts-5" },
+          body: { tracks: [
+            { type: "speaker", description: "all speech", url: "https://openrouter.example/speech/s.mp3", expires_at: 1748458800, media_type: "audio/mpeg" },
+            { type: "bgm", description: "background music", audio: bgm.toString("base64"), media_type: "audio/mpeg" },
+          ] },
+        };
+      }
+      return path === "/api/v1/generation" ? generation(null) : undefined;
+    });
+    const done = expectState(await sent(run, "stems"), "done");
+    expect(submits(or.seen)[0]!.body).toMatchObject({ separate_tracks: true, output_delivery: "url" });
+    expect(done.outputs).toEqual([
+      { kind: "url", url: "https://openrouter.example/speech/s.mp3", label: "speaker" },
+      { kind: "bytes", bytes: new Uint8Array(bgm), contentType: "audio/mpeg", label: "bgm" },
+    ]);
+    expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", generationId: "gen-tts-5" } }]);
+  });
+
+  it("fails the step on no tracks or a track with no audio, billed by its generation", async () => {
+    for (const tracks of [[], [{ type: "speaker", media_type: "audio/mpeg" }]]) {
+      const { run } = runner();
+      or.answer(({ path }) => (path === "/api/v1/audio/speech" ? { status: 200, headers: { "x-generation-id": "gen-tts-6" }, body: { tracks } } : generation(null)));
+      const failed = expectState(await sent(run, "stems"), "failed");
+      expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", predictionId: "gen-tts-6" } }]);
+    }
   });
 
   it("an answer without a link fails the step, billed by its generation", async () => {

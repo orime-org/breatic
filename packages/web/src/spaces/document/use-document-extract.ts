@@ -33,7 +33,7 @@ import {
 import { withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { landSettingCards } from '@web/spaces/document/document-setting-landing';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
-import { chosenStyle, type DocumentStyles } from '@web/spaces/document/use-document-styles';
+import { cardStyleFor, type DocumentStyles } from '@web/spaces/document/use-document-styles';
 
 /** What the hook needs from the document it runs in. */
 export interface ExtractContext {
@@ -157,8 +157,9 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
         );
         return;
       case 'write': {
-        const picked = chosenStyle(ctx.styles, effect.styleId);
-        const style = picked === undefined ? { name: '', text: '' } : { name: picked.name, text: picked.text };
+        const style = cardStyleFor(ctx.styles, effect.styleId);
+        // insert() lets a write through only with the style's words in.
+        if (typeof style === 'string') return;
         const heading = t(`spaces.document.settings.heading.${effect.extract}`);
         const note = t('spaces.document.settings.sourceNote', { document: ctx.documentName, date: new Date().toLocaleDateString(getLocale()) });
         if (effect.target.kind === 'other') {
@@ -241,6 +242,14 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
    */
   const insert = (target: ExtractTarget): void => {
     const ctx = contextRef.current;
+    // A film style's words may have gone missing since the menu opened (the
+    // chosen style deleted meanwhile): say so and keep the list (design 6.2).
+    const style = cardStyleFor(ctx.styles, sessionRef.current?.styleId ?? null);
+    if (typeof style === 'string') {
+      if (style === 'failed') toast.error(t('spaces.document.extract.stylesFailed'));
+      else toast.info(t('spaces.document.extract.stylesLoading'));
+      return;
+    }
     let refusal: ExtractRefusal | null = null;
     if (target.kind === 'here') {
       // The connection not yet knowing whether it may write is a wait, not a failure (E10).

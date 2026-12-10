@@ -7,7 +7,10 @@ import type { AudioNodeView } from '@web/data/yjs/node-view';
 import { ContentNodeFrame } from '@web/spaces/canvas/nodes/_shared/ContentNodeFrame';
 import { NodeContent } from '@web/spaces/canvas/nodes/_shared/NodeContent';
 import { NodePlaceholder } from '@web/spaces/canvas/nodes/_shared/NodePlaceholder';
-import { MediaPlayer } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { usePauseWhenAnnotated } from '@web/spaces/canvas/nodes/_shared/use-pause-when-annotated';
+import { MediaAnnotationBadge } from '@web/spaces/canvas/media-annotation/MediaAnnotationBadge';
+import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
 
 interface AudioNodeProps {
   data: AudioNodeView;
@@ -37,6 +40,8 @@ export const AudioNode = React.memo(function AudioNode({
   onRename,
 }: AudioNodeProps): React.JSX.Element {
   const hasContent = Boolean(data.content);
+  const player = React.useRef<MediaPlayerHandle>(null);
+  usePauseWhenAnnotated(player);
   return (
     <ContentNodeFrame
       modality='audio'
@@ -52,8 +57,16 @@ export const AudioNode = React.memo(function AudioNode({
           <NodePlaceholder modality='audio' onActivate={onActivate} />
         }
         content={
-          <div className='p-3'>
+          <div className='relative p-3'>
+            {/* Over the waveform's top-right corner, where a picture's full-screen button would be; a solid chip, as
+                there is no picture under it for a scrim to read against. */}
+            <ZoomCounterScaled className='absolute right-1 top-1 z-10 origin-top-right'>
+              <div className='pr-1.5 pt-1.5'>
+                <MediaAnnotationBadge kind='audio' content={data.content} className='border border-border bg-popover text-foreground hover:bg-accent' />
+              </div>
+            </ZoomCounterScaled>
             <MediaPlayer
+              ref={player}
               modality='audio'
               src={data.content ?? ''}
               duration={data.duration}

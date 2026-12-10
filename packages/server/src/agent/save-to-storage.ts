@@ -16,6 +16,7 @@
 import { AccountAccessError, AppError, checkRateLimit, env, getRedis, logger, type AccountIdentity } from "@breatic/core";
 import {
   backendUploadService,
+  INSUFFICIENT_STORAGE,
   isUserLinkFault,
   measuredFromMessage,
   SaveRefused,
@@ -44,7 +45,6 @@ import { awaitAcceptedUpload, trackUploadAdmission } from "@server/agent/accepte
 const THROTTLE = "ingest-url";
 
 /** The status the storage gate refuses with. */
-const INSUFFICIENT_STORAGE = 507;
 
 /**
  * Turn a gate's refusal into the kind the tool reads, or leave it as it is.

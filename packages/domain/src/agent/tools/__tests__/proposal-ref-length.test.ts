@@ -13,7 +13,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { neutralReference, type CanvasProposal } from "@breatic/shared";
 
-import { restoreRealCatalog, useFixtureCatalog } from "@domain/model-catalog/__tests__/fixture-catalog.js";
+import { restoreRealCatalog, useFixtureCatalog, fixtureUsage } from "@domain/model-catalog/__tests__/fixture-catalog.js";
 
 const CAP = 40;
 
@@ -27,6 +27,7 @@ const IMAGE = [
   '    display_name: "Capped Edit"',
   '    mode: ["t2i", "i2i"]',
   "    takes_prompt: true",
+  ...fixtureUsage(["references", "images"]),
   `    max_input_chars: ${String(CAP)}`,
   "    cost_per_call: 1",
   "    generation_time: 10",

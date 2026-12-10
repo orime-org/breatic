@@ -27,15 +27,15 @@ vi.mock("ai", () => ({
   tool: (config: Record<string, unknown>) => config,
 }));
 
-// `taskService.setJobId` is wrapped in a spy that delegates to the real one,
-// so one case can make recording the job id fail after the job was queued.
+// `recordJobId` is wrapped in a spy that delegates to the real one, so one case can make recording the job id fail
+// after the job was queued: domain answers that failure as the lines to log (`recordJobId` in domain's admission).
 // A plain `vi.spyOn` cannot redefine the non-configurable ESM export.
-const { setJobIdSpy } = vi.hoisted(() => ({ setJobIdSpy: vi.fn() }));
+const { recordJobIdSpy } = vi.hoisted(() => ({ recordJobIdSpy: vi.fn() }));
 vi.mock("@breatic/domain", async (importOriginal: () => Promise<Record<string, unknown>>) => {
   const actual = await importOriginal();
-  const realTasks = actual.taskService as { setJobId: (...args: unknown[]) => Promise<void> };
-  setJobIdSpy.mockImplementation((...args: unknown[]) => realTasks.setJobId(...args));
-  return { ...actual, taskService: { ...realTasks, setJobId: setJobIdSpy } };
+  const real = actual.recordJobId as (...args: unknown[]) => Promise<unknown>;
+  recordJobIdSpy.mockImplementation((...args: unknown[]) => real(...args));
+  return { ...actual, recordJobId: recordJobIdSpy };
 });
 
 import crypto from "node:crypto";
@@ -92,7 +92,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  setJobIdSpy.mockClear();
+  recordJobIdSpy.mockClear();
   await spaceSignals.mark();
 });
 
@@ -724,10 +724,10 @@ describe("submitting a generation: admission", () => {
 
   it("still answers 201 pending with a running row when recording the job id throws after queueing", async () => {
     const s = await seedProject();
-    setJobIdSpy.mockRejectedValueOnce(new Error("the connection dropped"));
+    recordJobIdSpy.mockResolvedValueOnce([{ level: "error", event: "scene_generation_job_id_not_recorded", fields: { err: new Error("the connection dropped") } }]);
     const answer = await admitted(s);
 
-    expect(setJobIdSpy).toHaveBeenCalledTimes(1);
+    expect(recordJobIdSpy).toHaveBeenCalledTimes(1);
     expect(answer.status).toBe("pending");
     expect(await rowById(answer.row_id)).toMatchObject({ status: "running" });
     expect(await holds(s)).toEqual([expect.objectContaining({ reference_id: answer.task_id, status: "held" })]);

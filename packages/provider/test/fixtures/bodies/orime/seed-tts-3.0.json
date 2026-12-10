@@ -1,0 +1,23 @@
+{
+  "model": "seed-tts-3.0",
+  "upstream": "orime",
+  "model_id": "seed-tts-3.0",
+  "runs": [
+    {
+      "params": {
+        "voice_id": "multi_female_sarah_v3_uranus_bigtts",
+        "speed": 1
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seed-tts-3.0",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "voice_id": "multi_female_sarah_v3_uranus_bigtts",
+          "speed": 1
+        }
+      }
+    }
+  ],
+  "steps": []
+}

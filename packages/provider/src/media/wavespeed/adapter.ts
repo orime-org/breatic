@@ -19,7 +19,6 @@ import {
   bearerHeaders as headers,
   billingFailure,
   readOptions,
-  minimaxVoiceGone,
   outputField,
   outputUrls,
   submitText,
@@ -32,20 +31,11 @@ import {
   type RequestBounds,
   type StepCodec,
   type Submitted,
+  vendorCloneGone,
 } from "@provider/media/adapter.js";
 import type { MediaWarning } from "@provider/media/runner.js";
 import { readBilling } from "@provider/media/wavespeed/billing.js";
 import { buildBody } from "@provider/media/body.js";
-
-/**
- * How the upstream says a cloned id it once gave is gone, by clone kind (the
- * error text probed 2026-09-28 for voice). Mureka
- * answers an unknown vocal with the words it uses for any refused input, so
- * vocal has no rule.
- */
-const GONE: Readonly<Partial<Record<string, (message: string, id: string) => boolean>>> = {
-  voice: minimaxVoiceGone,
-};
 
 /** A submit answer, as far as it is read. */
 const submittedSchema = z.looseObject({
@@ -169,17 +159,6 @@ function refusal(error: HttpStatus): Refusal {
 }
 
 /**
- * Whether the upstream's failure says a cached clone is gone.
- * @param kind - The clone's kind.
- * @param message - The upstream's words.
- * @param id - The clone's upstream id.
- * @returns True when the clone should be retired.
- */
-function gone(kind: string, message: string, id: string): boolean {
-  return GONE[kind]?.(message, id) === true;
-}
-
-/**
  * An upload step: the source sent for a purpose, its id read back.
  * @param purpose - `reference` or `melody`.
  * @returns The step's codec.
@@ -221,6 +200,6 @@ export const wavespeedAdapter: MediaAdapter = {
   ask,
   billed,
   refusal,
-  gone,
+  gone: vendorCloneGone,
   steps: STEPS,
 };

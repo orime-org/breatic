@@ -1,0 +1,353 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The admission of a generation request (`POST /canvas/tasks`, inner#2193 design 4.5.1): the gates in their order,
+ * the hold under the id the task row is then created with (inner#1611), the storage gate after the hold and before
+ * anything is written (#89), and every way out after the hold releasing it and settling what was written
+ * (inner#1968 design 3.10 L5). The collaborators that write are doubles; their own behaviour is pinned where they live.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({
+  loadProjectRole: vi.fn(),
+  queueAdd: vi.fn(),
+  withActorAdmission: vi.fn(),
+  catalog: { image: [] as Array<{ name: string; display_name: string }>, video: [], audio: [], tts: [], three_d: [], total: 0 },
+  estimateTaskCredits: vi.fn(),
+  inputRefusalFor: vi.fn(),
+  sendsUntakenPrompt: vi.fn(),
+  servability: vi.fn(),
+  violatesReferenceCountForModel: vi.fn(),
+  violatesSourceRequirementForModel: vi.fn(),
+  violatesTextLengthForModel: vi.fn(),
+  resolveKeys: vi.fn(),
+  reserveCredits: vi.fn(),
+  releaseHold: vi.fn(),
+  judgeBalanceAdmission: vi.fn(),
+  storageFullFor: vi.fn(),
+  admitGeneration: vi.fn(),
+  markFailed: vi.fn(),
+  setJobId: vi.fn(),
+  open: vi.fn(),
+  settle: vi.fn(),
+  emit: vi.fn(),
+  order: [] as string[],
+}));
+
+vi.mock("@breatic/core", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  withActorAdmission: h.withActorAdmission,
+  projectAuthService: { loadProjectRole: h.loadProjectRole },
+  createQueue: () => ({ add: h.queueAdd }),
+  defaultJobOpts: () => ({ attempts: 3 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000 }),
+  getStreamRedis: () => ({}),
+  // Holds are written only where credits are charged; every case here holds.
+  env: { CHARGING_ENABLED: true },
+}));
+vi.mock("@domain/model-catalog/model-catalog.js", () => ({
+  getModelCatalog: () => h.catalog,
+  estimateTaskCredits: h.estimateTaskCredits,
+  inputRefusalFor: h.inputRefusalFor,
+  sendsUntakenPrompt: h.sendsUntakenPrompt,
+  servability: h.servability,
+  violatesReferenceCountForModel: h.violatesReferenceCountForModel,
+  violatesSourceRequirementForModel: h.violatesSourceRequirementForModel,
+  violatesTextLengthForModel: h.violatesTextLengthForModel,
+}));
+vi.mock("@domain/provider/provider-keys.js", () => ({
+  resolveKeys: h.resolveKeys,
+  runCallsLlm: () => false,
+}));
+vi.mock("@domain/credit/creditHold.service.js", () => ({
+  reserveCredits: h.reserveCredits,
+  releaseHold: h.releaseHold,
+  judgeBalanceAdmission: h.judgeBalanceAdmission,
+}));
+vi.mock("@domain/asset/storage-full.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  storageFullFor: h.storageFullFor,
+}));
+vi.mock("@domain/task/admit-generation.js", () => ({ admitGeneration: h.admitGeneration }));
+vi.mock("@domain/task/task.service.js", () => ({ markFailed: h.markFailed, setJobId: h.setJobId }));
+vi.mock("@domain/task/running-slot.service.js", () => ({
+  withPendingTask: async <T>(_taskId: string, callback: () => Promise<T>): Promise<T> => callback(),
+  failTask: vi.fn(),
+}));
+vi.mock("@domain/node-task/node-task.service.js", () => ({ open: h.open, settle: h.settle }));
+vi.mock("@domain/canvas-node/node-state-events.js", () => ({ emitNodeTaskCounts: h.emit }));
+
+import { HoldRefused, SpendCapReachedError } from "@breatic/core";
+import type { TaskCreateInput } from "@breatic/shared";
+import { admitGenerationRequest } from "@domain/task/generation-admission.service.js";
+
+const PID = "11111111-1111-4111-8111-111111111111";
+const SID = "22222222-2222-4222-9222-222222222222";
+const NODE = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
+const COUNTS = { running: 1, waiting: 0, done: 0, failed: 0, expired: 0 };
+const FULL = { studioId: "s1", adminUserId: "admin", enterprise: false, storageBytes: 10, usedBytes: 10 };
+const SHORT = { ok: false, studioId: "s1", spendable: "0.000000", held: "0.000000", available: "0.000000" };
+
+/**
+ * A request, with what a case changes.
+ * @param over - The fields the case sets.
+ * @returns The request.
+ */
+function request(over: Partial<TaskCreateInput> = {}): TaskCreateInput {
+  return {
+    project_id: PID, space_id: SID, task_type: "image", mode: "overwrite", target_node_id: NODE,
+    params: { prompt: "<p>a slow pan</p>", duration: 10 }, model: "test-model", source: "task", ...over,
+  };
+}
+
+/**
+ * Admit a request as the route does.
+ * @param over - The fields the case sets.
+ * @returns What it came to.
+ */
+function admit(over: Partial<TaskCreateInput> = {}): ReturnType<typeof admitGenerationRequest> {
+  return admitGenerationRequest({ userId: "user-1", accessVersion: 3, request: request(over) });
+}
+
+/**
+ * The key the admission held under.
+ * @returns It.
+ */
+function heldKey(): string {
+  const call = h.reserveCredits.mock.calls[0]?.[0] as { referenceId: string } | undefined;
+  if (call === undefined) throw new Error("nothing was held");
+  return call.referenceId;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.order.length = 0;
+  h.catalog.image = [{ name: "test-model", display_name: "Test Model" }];
+  h.loadProjectRole.mockResolvedValue("editor");
+  h.withActorAdmission.mockImplementation(async (userId: string, callback: (tx: unknown, identity: unknown) => Promise<unknown>, version = 0) =>
+    callback({}, { userId, accessVersion: version }));
+  h.estimateTaskCredits.mockResolvedValue(12);
+  h.inputRefusalFor.mockResolvedValue(null);
+  h.sendsUntakenPrompt.mockReturnValue(false);
+  h.servability.mockReturnValue({ servable: true });
+  h.violatesReferenceCountForModel.mockReturnValue(null);
+  h.violatesSourceRequirementForModel.mockReturnValue(false);
+  h.violatesTextLengthForModel.mockReturnValue(null);
+  h.resolveKeys.mockResolvedValue({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null });
+  h.reserveCredits.mockImplementation(async () => { h.order.push("hold"); return { ok: true }; });
+  h.storageFullFor.mockImplementation(async () => { h.order.push("storage"); return null; });
+  h.admitGeneration.mockImplementation(async (...args: unknown[]) => { h.order.push("task"); return { id: args[8] as string }; });
+  h.open.mockImplementation(async () => { h.order.push("row"); return { id: "row-1", counts: COUNTS }; });
+  h.settle.mockResolvedValue({ applied: true, landed: true, counts: COUNTS });
+  h.queueAdd.mockImplementation(async () => { h.order.push("queue"); return { id: "job-1" }; });
+  h.setJobId.mockResolvedValue(undefined);
+});
+
+describe("admitting a generation request", () => {
+  it("holds, checks storage, writes the task under the held id, opens the node's row, then queues", async () => {
+    const admitted = await admit();
+    expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [] });
+    expect(h.order).toEqual(["hold", "storage", "task", "row", "queue"]);
+    expect(h.reserveCredits.mock.calls[0]?.[0]).toMatchObject({ projectId: PID, actorUserId: "user-1", amount: 12, ttlMs: 7_200_000 });
+    // The task row takes the held id, the run's params and the request's access epoch.
+    expect(h.admitGeneration).toHaveBeenCalledWith("user-1", PID, SID, "image", "overwrite", request().params, "test-model", "task", heldKey(), { keyId: null, llmKeyId: null }, 3);
+    expect(h.open).toHaveBeenCalledWith(expect.objectContaining({ projectId: PID, nodeId: NODE, taskId: heldKey(), kind: "generation", action: "generate", label: "test-model" }));
+    expect(h.setJobId).toHaveBeenCalledWith(heldKey(), "job-1");
+    expect(h.releaseHold).not.toHaveBeenCalled();
+  });
+
+  it("prices the run the request describes, its prompt stripped, on the weights when no route is asked", async () => {
+    await admit();
+    // A request naming no count makes one result, and the estimate carries that count (inner#2037).
+    expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", { params: request().params, prompt: "a slow pan", outputCount: 1 }, undefined);
+  });
+
+  it("prices the results a request asks for and hands the count to the worker in the run's params (inner#2037)", async () => {
+    await admit({ output_count: 2 });
+    expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", expect.objectContaining({ outputCount: 2 }), undefined);
+    expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ params: { ...request().params, output_count: 2 } }), { attempts: 3 });
+  });
+
+  it("hands the worker the route the run was checked, priced and held on", async () => {
+    const route = { mode: "upstream" as const, upstream: "openrouter" };
+    await admit({ route });
+    expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", expect.anything(), route);
+    expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ params: { ...request().params, route }, targetNodeIds: [NODE], mode: "overwrite" }), { attempts: 3 });
+  });
+
+  it("opens no row for an append run, whose result lands on a node the browser creates", async () => {
+    await admit({ mode: "append", target_node_id: undefined });
+    expect(h.open).not.toHaveBeenCalled();
+    expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ targetNodeIds: [] }), expect.anything());
+  });
+
+  describe("refusals, each before anything is held or written", () => {
+    const gates: Array<[string, () => void, number, string]> = [
+      ["no role on the Project", () => h.loadProjectRole.mockResolvedValue(null), 404, "no_access"],
+      ["a viewer", () => h.loadProjectRole.mockResolvedValue("viewer"), 403, "no_access"],
+      ["a model needing a source given none (#1675)", () => h.violatesSourceRequirementForModel.mockReturnValue(true), 422, "missing_source"],
+      ["a prompt the model takes none of (breatic#1393)", () => h.sendsUntakenPrompt.mockReturnValue(true), 422, "prompt_not_taken"],
+      ["too many references (#1735)", () => h.violatesReferenceCountForModel.mockReturnValue({ field: "images", limit: 14, actual: 15 }), 422, "too_many_inputs"],
+      ["a model no upstream here has a key for", () => h.servability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["FAL_KEY"] }), 503, "model_not_configured"],
+      ["a route through an upstream the model is not on", () => h.servability.mockReturnValue({ servable: false, reason: "unbound", upstream: "fal" }), 422, "input_refused"],
+      ["a setting emptied below its least length (inner#1825)", () => h.violatesTextLengthForModel.mockReturnValue({ param: "voice_description", min: 1 }), 422, "param_too_short"],
+      ["a run no upstream takes (#1521)", () => h.inputRefusalFor.mockResolvedValue({ reason: "too long", limit: { field: "prompt", measure: "characters", max: 8000 } }), 422, "input_refused"],
+    ];
+
+    for (const [name, arm, status, reason] of gates) {
+      it(`refuses ${name}`, async () => {
+        arm();
+        const admitted = await admit();
+        expect(admitted.outcome).toBe("refused");
+        if (admitted.outcome !== "refused") return;
+        expect(admitted.refusal.reason).toBe(reason);
+        expect((admitted.refusal.error as { statusCode?: number }).statusCode).toBe(status);
+        expect(h.reserveCredits).not.toHaveBeenCalled();
+        expect(h.admitGeneration).not.toHaveBeenCalled();
+        expect(h.queueAdd).not.toHaveBeenCalled();
+      });
+    }
+
+    it("asks the gates in order: access, source, prompt, references, servability, text length, input", async () => {
+      // Arm every gate; each case below lifts the earliest, and the next one must answer.
+      h.loadProjectRole.mockResolvedValue("viewer");
+      h.violatesSourceRequirementForModel.mockReturnValue(true);
+      h.sendsUntakenPrompt.mockReturnValue(true);
+      h.violatesReferenceCountForModel.mockReturnValue({ field: "images", limit: 1, actual: 2 });
+      h.servability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["FAL_KEY"] });
+      h.violatesTextLengthForModel.mockReturnValue({ param: "voice_description", min: 1 });
+      h.inputRefusalFor.mockResolvedValue({ reason: "too long" });
+      const lifts = [
+        () => h.loadProjectRole.mockResolvedValue("editor"),
+        () => h.violatesSourceRequirementForModel.mockReturnValue(false),
+        () => h.sendsUntakenPrompt.mockReturnValue(false),
+        () => h.violatesReferenceCountForModel.mockReturnValue(null),
+        () => h.servability.mockReturnValue({ servable: true }),
+        () => h.violatesTextLengthForModel.mockReturnValue(null),
+      ];
+      const seen: string[] = [];
+      for (const lift of [() => undefined, ...lifts]) {
+        lift();
+        const admitted = await admit();
+        seen.push(admitted.outcome === "refused" ? `${admitted.refusal.reason}:${(admitted.refusal.error as { statusCode?: number }).statusCode}` : admitted.outcome);
+      }
+      expect(seen).toEqual(["no_access:403", "missing_source:422", "prompt_not_taken:422", "too_many_inputs:422", "model_not_configured:503", "param_too_short:422", "input_refused:422"]);
+    });
+
+    it("says what the run's model is known as when no upstream takes it", async () => {
+      h.inputRefusalFor.mockResolvedValue({ reason: "too long", limit: { field: "prompt", measure: "characters", max: 8000 } });
+      const admitted = await admit();
+      expect(admitted.outcome === "refused" && admitted.refusal.detail).toEqual({ model: "Test Model", limit: { field: "prompt", measure: "characters", max: 8000 } });
+      expect(admitted.outcome === "refused" && admitted.refusal.log).toEqual(expect.objectContaining({ reason: "input_refused" }));
+    });
+  });
+
+  describe("the credit hold (inner#1611)", () => {
+    it("writes nothing when the balance does not cover the estimate, and hands back the figures to explain", async () => {
+      h.reserveCredits.mockResolvedValue(SHORT);
+      const admitted = await admit();
+      expect(admitted.outcome === "refused" && admitted.refusal.error).toBeInstanceOf(HoldRefused);
+      expect(admitted.outcome === "refused" && admitted.refusal.reason).toBe("no_credits");
+      expect(h.storageFullFor).not.toHaveBeenCalled();
+      expect(h.admitGeneration).not.toHaveBeenCalled();
+      expect(h.releaseHold).not.toHaveBeenCalled();
+    });
+
+    it("refuses a run past a monthly spend limit with the limit's own refusal", async () => {
+      h.reserveCredits.mockResolvedValue({ ok: false, cap: { scope: "studio", limit: "100", resetsAt: "2027-01-01T00:00:00.000Z" } });
+      const admitted = await admit();
+      expect(admitted.outcome === "refused" && admitted.refusal.error).toBeInstanceOf(SpendCapReachedError);
+      expect(h.admitGeneration).not.toHaveBeenCalled();
+    });
+
+    it("holds under the request's account admission, at its access epoch", async () => {
+      await admit();
+      expect(h.withActorAdmission).toHaveBeenCalledWith("user-1", expect.any(Function), 3);
+    });
+  });
+
+  describe("the storage gate (#89)", () => {
+    it("refuses after the hold, tells the application who is full, and releases what was held", async () => {
+      h.storageFullFor.mockResolvedValue(FULL);
+      const admitted = await admit();
+      expect(admitted.outcome === "refused" && admitted.refusal.reason).toBe("storage_full");
+      expect(admitted.outcome === "refused" && (admitted.refusal.error as { statusCode?: number }).statusCode).toBe(507);
+      // Who is full rides on the refusal, for the application to tell the Studio's admin.
+      expect(admitted.outcome === "refused" && admitted.refusal.full).toEqual(FULL);
+      expect(h.releaseHold).toHaveBeenCalledWith(heldKey());
+      expect(h.admitGeneration).not.toHaveBeenCalled();
+      expect(h.queueAdd).not.toHaveBeenCalled();
+    });
+
+    it("is not asked when the hold is refused", async () => {
+      h.reserveCredits.mockResolvedValue(SHORT);
+      const admitted = await admit();
+      expect(h.storageFullFor).not.toHaveBeenCalled();
+      expect(admitted.outcome === "refused" && admitted.refusal.full).toBeUndefined();
+    });
+  });
+
+  describe("a failure after the hold settles what it left (inner#1968 design 3.10 L5)", () => {
+    it("releases the hold and fails the task when the node's row cannot be opened, queueing nothing", async () => {
+      h.open.mockRejectedValueOnce(new Error("collab down"));
+      const admitted = await admit();
+      expect(admitted.outcome).toBe("failed");
+      expect(admitted.outcome === "failed" && (admitted.error as { statusCode?: number }).statusCode).toBe(503);
+      expect(h.releaseHold).toHaveBeenCalledWith(heldKey());
+      expect(h.markFailed).toHaveBeenCalledWith(heldKey(), "internal");
+      expect(h.queueAdd).not.toHaveBeenCalled();
+    });
+
+    it("names a node row that could not be opened, with its node, as the canvas route always did", async () => {
+      const down = new Error("collab down");
+      h.open.mockRejectedValueOnce(down);
+      const admitted = await admit();
+      expect(admitted.failures).toContainEqual({ level: "error", event: "node_task_open_failed", fields: { err: down, nodeId: expect.any(String) } });
+    });
+
+    it("releases the hold, fails the task and its row when the job cannot be queued", async () => {
+      h.queueAdd.mockRejectedValueOnce(new Error("redis down"));
+      const admitted = await admit();
+      expect(admitted.outcome === "failed" && (admitted.error as Error).message).toBe("redis down");
+      expect(h.releaseHold).toHaveBeenCalledWith(heldKey());
+      expect(h.markFailed).toHaveBeenCalledWith(heldKey(), "internal");
+      expect(h.settle).toHaveBeenCalledWith({ taskId: "row-1", outcome: "failed", errorMessage: "internal" });
+    });
+
+    it("releases the hold when the task row cannot be written", async () => {
+      h.admitGeneration.mockRejectedValueOnce(new Error("db down"));
+      const admitted = await admit();
+      expect(admitted.outcome).toBe("failed");
+      expect(h.releaseHold).toHaveBeenCalledWith(heldKey());
+      expect(h.open).not.toHaveBeenCalled();
+    });
+
+    it("names a hold that could not be released, as the run's own settle failing, not as node counts", async () => {
+      const stuck = new Error("db down");
+      h.queueAdd.mockRejectedValueOnce(new Error("redis down"));
+      h.releaseHold.mockRejectedValueOnce(stuck);
+      const admitted = await admit();
+      expect(admitted.failures).toContainEqual({ level: "error", event: "canvas_task_run_settle_failed", fields: { err: stuck } });
+    });
+
+    it("names counts that did not reach the canvas after a failed admission as node counts, not as the run's settle", async () => {
+      const lost = new Error("stream down");
+      h.queueAdd.mockRejectedValueOnce(new Error("redis down"));
+      // The open publishes the counts once, then the failure's settle publishes them again: only that one is lost.
+      h.emit.mockResolvedValueOnce(undefined).mockRejectedValueOnce(lost);
+      const admitted = await admit();
+      expect(admitted.failures).toContainEqual({ level: "error", event: "node_task_counts_publish_failed", fields: { err: lost } });
+      expect(admitted.failures.filter((line) => line.event === "canvas_task_run_settle_failed")).toEqual([]);
+    });
+
+    it("keeps the hold of a queued run whose job id cannot be recorded, and hands the failure back under its own name", async () => {
+      const lost = new Error("db down");
+      h.setJobId.mockRejectedValueOnce(lost);
+      const admitted = await admit();
+      expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [{ level: "error", event: "canvas_task_job_id_not_recorded", fields: { err: lost } }] });
+      expect(h.releaseHold).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -47,7 +47,7 @@ import type { Hono } from "hono";
 const SECRET = randomBytes(32);
 const RING = { current: "t1", keys: { t1: SECRET } };
 /** A media model bound on WaveSpeed alone, so an OpenRouter key does not run it. */
-const MODEL = "gpt-image-2.5-sunburst-text-to-image";
+const MODEL = "gpt-image-2.6-sunburst-text-to-image";
 /** A model only WaveSpeed runs. */
 const WAVESPEED_ONLY = "ideogram-v3-quality";
 

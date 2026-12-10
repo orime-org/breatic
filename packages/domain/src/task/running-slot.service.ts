@@ -162,7 +162,7 @@ async function renewHoldings(creditHold: string, always: boolean, tx: DbTx): Pro
  * @param places - The task rows that changed.
  * @returns The signals that failed.
  */
-async function publish(places: readonly TaskRowPlace[]): Promise<unknown[]> {
+export async function publishPlaces(places: readonly TaskRowPlace[]): Promise<unknown[]> {
   const sends: Promise<void>[] = places.map(async (place) => {
     if (place.nodeId === null) return announceSpaceTasksVersion(threeDSpaceDocName(place.projectId, place.spaceId));
     const counts = await nodeTaskRepo.countsFor(place.projectId, place.nodeId);
@@ -182,7 +182,7 @@ async function publish(places: readonly TaskRowPlace[]): Promise<unknown[]> {
 async function failRows(taskId: string, errorMessage: string, sceneReason: TaskFailureReason): Promise<{ counts: Map<string, NodeTaskCounts>; publishFailures: unknown[] }> {
   const places = await nodeTaskRepo.listRunningForTask(taskId);
   const counts = await settleRows(taskId, errorMessage, sceneReason);
-  return { counts, publishFailures: await publish(places) };
+  return { counts, publishFailures: await publishPlaces(places) };
 }
 
 /**
@@ -375,7 +375,7 @@ async function settleJudgement<S>(
 ): Promise<GateOutcome<S>> {
   if (judged.kind === "busy") throw new StillRunning(Date.now() + getWorkerConfig().poll_interval);
   if (judged.kind === "ended") return { outcome: "ended", publishFailures: [] };
-  const failures = await publish(judged.places);
+  const failures = await publishPlaces(judged.places);
   if (judged.announce && execution !== null) {
     try {
       await announceExecutionChange(execution);
@@ -413,7 +413,7 @@ export async function cancelQueued(taskId: string): Promise<CancelOutcome> {
     await taskRepo.lockRunningSlots(row.userId, tx);
     return cancelPendingInTransaction(taskId, tx);
   });
-  return { ...result, publishFailures: result.cancelled ? await publish(await nodeTaskRepo.listPlacesForTask(taskId)) : [] };
+  return { ...result, publishFailures: result.cancelled ? await publishPlaces(await nodeTaskRepo.listPlacesForTask(taskId)) : [] };
 }
 
 /**
@@ -482,7 +482,7 @@ export async function cancelAccountTasksBefore(input: { userId: string; cutoffVe
         return ended.cancelled;
       });
       if (result) cancelled++;
-      publishFailures.push(...await publish(await nodeTaskRepo.listPlacesForTask(id)));
+      publishFailures.push(...await publishPlaces(await nodeTaskRepo.listPlacesForTask(id)));
     }
     if (ids.length < limit) break;
     afterId = ids[ids.length - 1];

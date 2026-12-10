@@ -1,0 +1,23 @@
+{
+  "model": "sonilo-sfx-v1",
+  "upstream": "orime",
+  "model_id": "sonilo-sfx-v1",
+  "runs": [
+    {
+      "params": {
+        "audio_format": "mp3",
+        "duration": 5
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "sonilo-sfx-v1",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio_format": "mp3",
+          "duration": 5
+        }
+      }
+    }
+  ],
+  "steps": []
+}

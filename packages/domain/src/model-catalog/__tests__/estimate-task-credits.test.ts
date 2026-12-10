@@ -17,7 +17,7 @@ import {
   MIN_TASK_CREDIT_COST,
   resetModelCatalog,
 } from "../model-catalog.js";
-import { allProviderKeyNames, restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
+import { directProviderKeyNames, restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 
 // The catalog carries a model only when its provider has a key; without this
 // the catalog is empty on CI and every case below prices nothing.
@@ -61,7 +61,7 @@ describe("estimateTaskCredits", () => {
 
   it("converts by the deployment's credit multiplier", async () => {
     const env: Record<string, string | undefined> = { ...process.env, CREDIT_MULTIPLIER: "2" };
-    for (const name of allProviderKeyNames()) env[name] = "test-key";
+    for (const name of directProviderKeyNames()) env[name] = "test-key";
     initCore(env);
     resetModelCatalog();
     try {

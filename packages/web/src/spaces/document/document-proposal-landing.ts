@@ -34,8 +34,10 @@ import { threadRangesByThread } from '@web/spaces/document/document-comment-rang
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { markdownBlocks, type MarkdownBlock } from '@web/spaces/document/document-markdown';
 import { proposalBlocks, writtenBlockId } from '@web/spaces/document/document-proposal-blocks';
+import { settingCardBlock } from '@web/spaces/document/document-setting-card';
+import { newSettingCards, type CardStyle } from '@web/spaces/document/document-setting-model';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
-import { blockInTableCell } from '@web/spaces/document/document-table-nodes';
+import { blockInTableCell, tableAround } from '@web/spaces/document/document-table-nodes';
 import type { LandingAction } from '@web/stores/document-proposals';
 
 
@@ -198,7 +200,7 @@ export type Landed = { how: 'comment'; blockId: string; threadId: string } | { h
  * @returns How and where it landed, or null when it has not.
  */
 export function landedAt(handle: Pick<Landable, 'editor'>, proposal: DocumentProposal): Landed | null {
-  if (proposal.kind !== 'insert') {
+  if (proposal.kind !== 'insert' && proposal.kind !== 'card') {
     const comment = commentOf(handle, proposal.proposalId);
     if (comment !== null) return { how: 'comment', ...comment };
   }
@@ -392,6 +394,20 @@ export function writeRefusal(admission: ProposalAdmission, editor: Landable['edi
 }
 
 /**
+ * The block a setting card lands after: the one the proposal names, or, when
+ * that one stands in a table cell, the table holding it, since a card is a
+ * table and tables do not nest.
+ * @param doc - The document.
+ * @param blockId - The block the proposal names.
+ * @returns The block id to land after.
+ */
+function cardAnchor(doc: ProseMirrorNode, blockId: string): string {
+  const block = blockById(doc, blockId);
+  const table = block === null ? null : tableAround(doc.resolve(block.pos));
+  return table === null ? blockId : (table.node.attrs['id'] as string);
+}
+
+/**
  * Writes prepared output in the target's current context as one undo step,
  * once the Space is known to take an add.
  * @param handle - The document.
@@ -403,8 +419,9 @@ export function writeRefusal(admission: ProposalAdmission, editor: Landable['edi
 function landBlocks(handle: Landable, proposal: DocumentProposal, blocks: readonly WrittenBlock[]): LandingResult | null {
   const { editor, undoManager } = handle;
   const last = editor.document[editor.document.length - 1] as { id: string; type: string; content?: unknown; children?: unknown[] };
-  const targetId = proposal.blockId ?? last.id;
   const doc = editor.prosemirrorState.doc;
+  const anchorId = proposal.card !== undefined && proposal.blockId !== null ? cardAnchor(doc, proposal.blockId) : proposal.blockId;
+  const targetId = anchorId ?? last.id;
   const written = proposalBlocks(blocks, doc, blockInTableCell(doc, targetId), proposal.proposalId);
   if (written.length === 0) return null;
   // A rewrite or an insert writes new blocks: an add, asked before writing.
@@ -415,7 +432,7 @@ function landBlocks(handle: Landable, proposal: DocumentProposal, blocks: readon
     editor.transact(() => {
       if (proposal.kind === 'rewrite') {
         editor.replaceBlocks([targetId], written as never);
-      } else if (proposal.blockId !== null) {
+      } else if (anchorId !== null) {
         editor.insertBlocks(written as never, targetId, 'after');
       } else {
         // An empty final paragraph is the end gap, not content to retain above it.
@@ -452,11 +469,23 @@ function currentResult(
 }
 
 /**
+ * How a written proposal ended, read from the document.
+ * @param handle - The document.
+ * @param proposal - The proposal just written.
+ * @returns Applied where it landed, or changed when nothing of it is there.
+ */
+function landedResult(handle: Landable, proposal: DocumentProposal): LandingResult {
+  const landed = landedAt(handle, proposal);
+  return landed === null ? { outcome: 'changed' } : { outcome: 'applied', ...landed };
+}
+
+/**
  * Lands a proposal the user pressed, after checking it still fits.
  * @param handle - The document, mounted.
  * @param proposal - The proposal.
  * @param action - Whether to put it on as a comment or write it into the body.
  * @param readAdmission - Reads current lifecycle and write admission synchronously.
+ * @param cardStyle - The style a setting card is written with: the Project's default, empty name and text when it has none.
  * @returns How it ended, and the block to show the user when it landed.
  * @throws {Error} If preparation, comment creation or an atomic block write fails.
  */
@@ -465,6 +494,7 @@ export async function landProposal(
   proposal: DocumentProposal,
   action: LandingAction,
   readAdmission: () => ProposalAdmission,
+  cardStyle: CardStyle,
 ): Promise<LandingResult> {
   const initial = currentResult(handle, proposal, readAdmission);
   if (initial !== null) return initial;
@@ -485,6 +515,13 @@ export async function landProposal(
     if (posted !== null && 'ok' in posted) return { outcome: 'refused', refusal: posted };
     const result = currentResult(handle, proposal, readAdmission);
     return result ?? { outcome: 'changed' };
+  }
+  if (proposal.card !== undefined) {
+    // The same card the extract buttons make (inner#2322 design 4.2).
+    const { kind, item, sourceSpaceId } = proposal.card;
+    const [card] = newSettingCards([item], kind, cardStyle, { spaceId: sourceSpaceId });
+    setTableFullscreen(handle.editor, null);
+    return landBlocks(handle, proposal, [settingCardBlock(card!) as WrittenBlock]) ?? landedResult(handle, proposal);
   }
   const name = docNameOf(handle.undoManager.doc);
   let prepared: Awaited<ReturnType<typeof prepareWrittenBlocks>>;

@@ -18,6 +18,7 @@ import {
   gridShapeOf,
   isModelTool,
   localParamLabelKey,
+  outputsOf,
   pickedCellsOf,
   UPRIGHT,
   type LocalToolSpec,
@@ -50,7 +51,6 @@ import { AudioDynamicsControl } from '@web/spaces/canvas/mini-tool/AudioDynamics
 import { AudioBandWaveform } from '@web/spaces/canvas/mini-tool/AudioBandWaveform';
 import { AudioEqControl } from '@web/spaces/canvas/mini-tool/AudioEqControl';
 import { DrawingControls } from '@web/spaces/canvas/mini-tool/DrawingControls';
-import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
 import { signedReading } from '@web/spaces/canvas/mini-tool/signed-reading';
 import { EXPAND_RATIOS, type ExpandRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { PresentedFilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
@@ -539,7 +539,6 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       <div data-testid={joinSlot === undefined ? undefined : 'join-panel'} className='flex flex-col gap-2.5 px-3 pb-2.5'>
         {props.customBody ?? <>
           {spec.drawing !== undefined ? <DrawingControls kind={spec.drawing.kind} /> : null}
-          {spec.markup === true ? <MarkControls /> : null}
           {props.expand !== undefined ? (
             <ExpandRatioGroup expand={props.expand} />
           ) : null}
@@ -596,6 +595,15 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
               {t(spec.noteKey)}
             </p>
           )}
+          {/* A tool with ways to run says which nodes the picked one makes (inner#2082). */}
+          {isModelTool(spec) && spec.variant !== undefined ? (
+            <p data-testid='mini-tool-outputs-note' className='text-xs text-muted-foreground'>
+              {t('canvas.miniTool.panel.outputsNote', {
+                count: outputsOf(spec, params).length,
+                names: outputsOf(spec, params).map((output) => output.namePrefix).join(', '),
+              })}
+            </p>
+          ) : null}
           {promptFirst ? null : promptBox}
         </>}
       </div>

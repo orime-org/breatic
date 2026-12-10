@@ -41,8 +41,8 @@ describe("AGENT_AVATAR_COLORS", () => {
 });
 
 describe("AGENT_ROLE_TEMPLATE_KEYS", () => {
-  it("is the five templates, General first, in the order the dialog shows them", () => {
-    expect([...AGENT_ROLE_TEMPLATE_KEYS]).toEqual(["general", "screenwriter", "director", "art_director", "storyboard_artist"]);
+  it("is the six templates, General first and the actor last, in the order the dialog shows them (inner#2322)", () => {
+    expect([...AGENT_ROLE_TEMPLATE_KEYS]).toEqual(["general", "screenwriter", "director", "art_director", "storyboard_artist", "character"]);
   });
 });
 

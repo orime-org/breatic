@@ -145,6 +145,13 @@ describe('what an audio run still needs', () => {
     expect(audioMissing(music, 'a2m', { musicVocal: 'https://v.mp3' }, {})).toEqual([]);
   });
 
+  it('asks for a pool param the model cannot go without until a mention fills it (inner#2082)', () => {
+    const pooled = model({ images: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'image' } });
+
+    expect(audioMissing(pooled, 'a2m', {}, {})).toEqual([['images']]);
+    expect(audioMissing(pooled, 'a2m', {}, {}, { images: ['https://p.png'] })).toEqual([]);
+  });
+
   it('needs nothing when no model resolves', () => {
     expect(audioMissing(undefined, 'a2m', {}, {})).toEqual([]);
   });

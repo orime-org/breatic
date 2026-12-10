@@ -1,0 +1,38 @@
+{
+  "model": "minimax-voice-clone",
+  "upstream": "orime",
+  "model_id": "minimax-voice-clone",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "model": "speech-2.8-hd",
+        "need_noise_reduction": true
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "minimax-voice-clone",
+        "input": {
+          "audio": "https://example.com/audio.mp3",
+          "model": "speech-2.8-hd",
+          "need_noise_reduction": true,
+          "custom_voice_id": "BreaticSample"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "speak",
+      "endpoint": "minimax-speech-2.8-hd",
+      "body": {
+        "model": "minimax-speech-2.8-hd",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "voice_id": "orf_00000000000000000000000000000001"
+        }
+      },
+      "run": 0
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MediaPlayer } from '../MediaPlayer';
+import { MediaPlayer, type MediaPlayerHandle } from '../MediaPlayer';
 import { VideoNode } from '../../VideoNode';
 import { CanvasContext } from '../../../canvas-context';
 import { CanvasActionsContext } from '../../../canvas-actions';
@@ -59,6 +59,17 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); queryClient.clear(); });
 
 describe('canonical owned video in the existing player', () => {
+  // A note dialog follows its node to a new video: the old picture's binding must not outlive the switch.
+  it('tells its consumer the presented picture is gone when the player moves to a file with no presentation yet', () => {
+    const onBinding = vi.fn();
+    const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} onVideoBinding={onBinding} />);
+    const owned = driver.sessions[0]!;
+    act(() => owned.callbacks.ready(owned.element, owned.surface));
+    expect(onBinding.mock.calls.at(-1)![0].binding).not.toBeNull();
+    view.rerender(<MediaPlayer modality='video' src='https://assets.example.test/other.mp4' videoSource={null} onVideoBinding={onBinding} />);
+    expect(onBinding.mock.calls.at(-1)![0].binding).toBeNull();
+  });
+
   // Full screen left the player for the corner button (`MediaFullscreen`), which opens its own view of the source.
   it('keeps controls inside the canonical display box, never packed dimensions', () => {
     const onDimensions = vi.fn(); const onBinding = vi.fn();
@@ -82,6 +93,16 @@ describe('canonical owned video in the existing player', () => {
     expect(screen.getByTestId('video-tool-overlay-host')).toHaveAttribute('data-controls', 'shown');
     view.rerender(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} controlsHidden />);
     expect(screen.getByTestId('video-tool-overlay-host')).toHaveAttribute('data-controls', 'hidden');
+  });
+
+  // A host that does not clip (the annotation dialog) must not show the bar slid out below the picture.
+  it('hides the slid-out control bar itself', () => {
+    const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} />);
+    expect(screen.getByTestId('controls')).not.toHaveClass('invisible');
+    view.rerender(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} controlsHidden />);
+    expect(screen.getByTestId('controls')).toHaveClass('invisible', 'translate-y-full');
+    // `translate-y-full` sets the CSS `translate` property, so the slide animates only when `translate` is transitioned.
+    expect(screen.getByTestId('controls').className).toMatch(/transition-\[[^\]]*\btranslate\b[^\]]*\]/);
   });
 
   it('forwards the actual paused first-frame clock synchronously and invalidates it before seek or replacement', () => {
@@ -120,6 +141,65 @@ describe('canonical owned video in the existing player', () => {
     expect(next.element.muted).toBe(true);
     expect(next.element.paused).toBe(true);
     expect(bindings.mock.calls.at(-1)![0].binding.element).toBe(next.element);
+  });
+
+  it('carries the sound set on the original over to the presented version that takes over from it', () => {
+    const view = render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={null} />);
+    const original = view.container.querySelector<HTMLVideoElement>(`video[src="${source.canonicalURL}"]`)!;
+    act(() => { original.volume = 0.2; original.muted = true; original.dispatchEvent(new Event('volumechange')); });
+    view.rerender(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} />);
+    const presented = driver.sessions[0];
+    act(() => presented.callbacks.ready(presented.element, presented.surface));
+    expect(presented.element.volume).toBe(0.2);
+    expect(presented.element.muted).toBe(true);
+  });
+
+  // Full screen opens on a node whose presented version is ready: where the node stood reaches the presented element.
+  it('starts a presented version where the opening player stood', () => {
+    const start = { time: 6, playing: true, muted: true, volume: 0.3 };
+    render(<MediaPlayer modality='video' src={source.canonicalURL} videoSource={source} start={start} />);
+    const presented = driver.sessions[0];
+    const seek = vi.spyOn(presented.element, 'currentTime', 'set');
+    act(() => presented.callbacks.ready(presented.element, presented.surface));
+    expect(presented.element.volume).toBe(0.3);
+    expect(presented.element.muted).toBe(true);
+    expect(seek).toHaveBeenCalledWith(6);
+    expect(vi.mocked(presented.element.play).mock.contexts).toContain(presented.element);
+  });
+
+  // Full screen closed before its presented version is ready hands the node back the place it was given.
+  it('reads the place it was opened at while nothing is bound yet', () => {
+    const start = { time: 6, playing: false, muted: true, volume: 0.3 };
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={source.canonicalURL} videoSource={source} start={start} />);
+    expect(handle.current!.read()).toEqual(start);
+  });
+
+  it('reads nothing from a place handed over for another file', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    const view = render(<MediaPlayer ref={handle} modality='video' src={source.canonicalURL} videoSource={source} start={{ time: 6, playing: true, muted: true, volume: 0.3 }} />);
+    const other = alphaSource('https://assets.example.test/other.webm', 'b'.repeat(64), 'c'.repeat(64));
+    view.rerender(<MediaPlayer ref={handle} modality='video' src={other.canonicalURL} videoSource={other} />);
+    // The place belongs to the file; the sound is the player's and stays (inner#2222 design 4.1.1).
+    expect(handle.current!.read()).toEqual({ time: 0, playing: false, muted: true, volume: 0.3 });
+  });
+
+  // Full screen opened and closed before the node's presented version is bound: the node stays paused where it ends.
+  it('pauses and moves the place waiting to be handed over while nothing is bound', () => {
+    const handle = React.createRef<MediaPlayerHandle>();
+    render(<MediaPlayer ref={handle} modality='video' src={source.canonicalURL} videoSource={source} start={{ time: 6, playing: true, muted: false, volume: 1 }} />);
+    act(() => {
+      handle.current!.pause();
+      handle.current!.apply({ time: 9, playing: true, muted: true, volume: 0.5 });
+    });
+    const presented = driver.sessions[0];
+    const seek = vi.spyOn(presented.element, 'currentTime', 'set');
+    act(() => presented.callbacks.ready(presented.element, presented.surface));
+    expect(seek).toHaveBeenCalledWith(9);
+    expect(presented.element.volume).toBe(0.5);
+    expect(presented.element.muted).toBe(true);
+    // `play` is spied on the prototype, so only calls on this element count.
+    expect(vi.mocked(presented.element.play).mock.contexts).not.toContain(presented.element);
   });
 
   // With nothing selected the original plays for display only (frames-split §7.8 detached × Attach): no renderer is made.

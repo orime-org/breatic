@@ -21,13 +21,13 @@ beforeEach(() => {
 describe('usersApi.getByIds (#1375: profile fetch + snake_case mapping)', () => {
   it('maps raw rows to UserSummary (username → name, avatar_url → avatarUrl)', async () => {
     vi.mocked(apiGet).mockResolvedValue([
-      { id: 'u1', email: 'a@x.com', username: 'Alice', avatar_url: 'a.png' },
+      { id: 'u1', email: 'a@x.com', username: 'Alice', avatar_url: 'a.png', handle: 'alice' },
     ]);
 
     const result = await usersApi.getByIds(['u1']);
 
     expect(result).toEqual([
-      { id: 'u1', name: 'Alice', email: 'a@x.com', avatarUrl: 'a.png' },
+      { id: 'u1', name: 'Alice', email: 'a@x.com', avatarUrl: 'a.png', handle: 'alice' },
     ]);
     // The ids are joined into the comma-separated `ids` query param.
     expect(vi.mocked(apiGet)).toHaveBeenCalledWith('/users', {

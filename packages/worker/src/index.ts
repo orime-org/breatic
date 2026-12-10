@@ -36,6 +36,7 @@ import {
   startHealthServer,
   getAgentConfig,
   getWorkerConfig,
+  getNodeTaskConfig,
   getTimelineConfig,
   assertKnownQueues,
   installDeadlineBoundDispatcher,
@@ -182,6 +183,7 @@ import {
   COMMERCE_LOT_MIRROR_QUEUE,
   CREDIT_CHARGE_SWEEP_QUEUE,
   PLANNED_RUN_SWEEP_QUEUE,
+  RUN_STEP_SWEEP_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
   TIMELINE_SWEEP_QUEUE,
   WORKER_QUEUES,
@@ -199,6 +201,7 @@ import { routeCompletion, type WakeableJob } from "@worker/completions/route-com
 import { ackCompletionsAtIngest, pullCompletionsAtIngest } from "@breatic/shared";
 import { reconcileLotMirror } from "@worker/handlers/commerce-lot-mirror.js";
 import { sweepSlotWaiters } from "@worker/handlers/slot-wait-sweep.js";
+import { sweepRunSteps } from "@worker/handlers/run-step.js";
 import { sweepPlannedRuns } from "@worker/handlers/planned-run-sweep.js";
 
 /** Cap graceful shutdown so a stuck drain can't hold the process. */
@@ -318,6 +321,20 @@ export async function startWorker(): Promise<void> {
     { name: SLOT_WAIT_SWEEP_QUEUE, data: {}, opts: defaultJobOpts() },
   ).catch((err: unknown) => {
     logger.error({ err }, "slot_wait_sweep_schedule_failed");
+  });
+
+  // Proposal card run steps whose upstream ended outside the worker are released here (inner#2193).
+  const runStepSweepQueue = createQueue(RUN_STEP_SWEEP_QUEUE);
+  const runStepSweep = createWorker<Record<string, never>>(RUN_STEP_SWEEP_QUEUE, () => sweepRunSteps());
+  runStepSweep.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id }, "run_step_sweep_failed");
+  });
+  void runStepSweepQueue.upsertJobScheduler(
+    RUN_STEP_SWEEP_QUEUE,
+    { every: getNodeTaskConfig().run_step_sweep_ms },
+    { name: RUN_STEP_SWEEP_QUEUE, data: {}, opts: defaultJobOpts() },
+  ).catch((err: unknown) => {
+    logger.error({ err }, "run_step_sweep_schedule_failed");
   });
 
   // Planned video tool runs whose job was lost end by their own recovery.
@@ -662,6 +679,7 @@ export async function startWorker(): Promise<void> {
       () => creditChargeSweep.close(),
       () => lotMirror?.close() ?? Promise.resolve(),
       () => slotWaitSweep.close(),
+      () => runStepSweep.close(),
       () => plannedRunSweep.close(),
       () => timelineEvents.close(),
       () => urlIngest.close(),

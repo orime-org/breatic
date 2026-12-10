@@ -74,6 +74,14 @@ describe("the model this build talks to", () => {
   });
 });
 
+describe("the models the user can pick (inner#2335)", () => {
+  it("lists MiniMax M4 in the shipped config exactly as the schema default does", () => {
+    const shipped = shippedConfig().chat_models;
+    expect(shipped).toContainEqual({ id: "minimax/minimax-m4", name: "MiniMax M4" });
+    expect(shipped).toEqual(defaults().chat_models);
+  });
+});
+
 describe("how long a cached prompt prefix lives", () => {
   it("is an hour in the shipped config and by default", () => {
     expect(shippedConfig().prompt_cache_ttl).toBe("1h");

@@ -13,7 +13,9 @@ import {
   AUDIO_GENERATION_MODES,
   CANVAS_NODES_KEY,
   GENERATION_NODE_MODES,
+  MEDIA_ANNOTATION_THREADS_KEY,
   canGenerate,
+  isMediaAnnotationNodeType,
 } from '@breatic/shared';
 
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -691,6 +693,11 @@ function buildDataMap(
   // over the wire carrying `replies` — annotations are not creatable through
   // the clipboard, and every other birth path builds its data fresh.
   if (type === 'annotation') map.set('replies', new Y.Array<Y.Map<unknown>>());
+  // A media node's annotation threads (inner#2222), born with it for the same
+  // #1880 race: two people writing the first thread on a node with no map
+  // would each create one and the merge would keep one. Collab gives the map
+  // to nodes saved before it existed (`media-annotation-seed.ts`).
+  if (isMediaAnnotationNodeType(type)) map.set(MEDIA_ANNOTATION_THREADS_KEY, new Y.Map<unknown>());
   return map;
 }
 
@@ -1734,6 +1741,8 @@ export function setNodeExtractedText(
  *   cell (inner#2037), which come back as the node's strip with that cell marked. Anything else leaves no strip.
  * @param restored.run.results - The run's cells as the node carried them.
  * @param restored.run.resultIndex - The row's own cell among them.
+ * @param restored.sourceAnimation - For a replacement (inner#2329): the Motion link that belongs to the new content,
+ *   or null when it has none. Left out, the node's link is left as it is.
  */
 export function restoreNodeMedia(
   projectId: string,
@@ -1743,6 +1752,7 @@ export function restoreNodeMedia(
     content: string;
     media: NodeMediaFields;
     run?: { results?: unknown; resultIndex?: unknown };
+    sourceAnimation?: unknown;
   },
 ): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
@@ -1774,7 +1784,27 @@ export function restoreNodeMedia(
       data.delete('results');
       data.delete('selectedResult');
     }
+    if (restored.sourceAnimation === null) data.delete('sourceAnimation');
+    else if (restored.sourceAnimation !== undefined) data.set('sourceAnimation', restored.sourceAnimation);
   }, CONTENT_WRITE));
+}
+
+/**
+ * Put another text node's body into a text node, formatting and all (inner#2329):
+ * the user replacing the node's words, the same kind of write as
+ * {@link restoreNodeMedia}, so it is not undoable; the old words come back from
+ * the node's history.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The text node.
+ * @param body - The body as a data snapshot holds it (`snapshotNodeData`).
+ */
+export function replaceTextBody(projectId: string, spaceId: string, nodeId: string, body: unknown): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const data = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId)?.get('data');
+  if (!(data instanceof Y.Map)) return;
+  const { name, options } = canvasWrite(projectId, spaceId, 'add');
+  writeSpaceDoc(name, options, () => doc.transact(() => fillNestedData(data, splitSnapshot({ body }).nested), CONTENT_WRITE));
 }
 
 /**

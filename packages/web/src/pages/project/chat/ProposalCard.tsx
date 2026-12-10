@@ -1,15 +1,29 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Plus } from 'lucide-react';
 import * as React from 'react';
 
-import { promptPlainText, type CanvasProposal, type ProposalNode } from '@breatic/shared';
+import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
+import { sumEstimates } from '@breatic/shared/pricing';
+
+import { Button } from '@web/components/ui/button';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
+import { ScrollArea } from '@web/components/ui/scroll-area';
+import { canvasApi } from '@web/data/api';
+import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
+import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
+import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
+import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
+import { runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
+import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
 
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
+import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
+import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { cn } from '@web/lib/utils';
 import {
   guidesOf,
@@ -20,41 +34,78 @@ import {
   writtenOf,
 } from '@web/pages/project/chat/proposal-card';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
-import { useCanvasStore, type ProposalOutcome } from '@web/stores';
+import { useCanvasStore, type ProposalOutcome, type ProposalPlacement } from '@web/stores';
 
 interface ProposalCardProps {
-  /** The group the agent proposed, as the tool answered with it. */
-  proposal: CanvasProposal;
+  /** The group the agent proposed, as the tool answered with it, with each generation's estimate (inner#2193). */
+  proposal: CanvasProposal & { prices?: ProposalPrice[] };
+  /** The tool call that answered with this proposal: one card's presses are told apart by it. */
+  toolCallId: string;
+}
+
+/** Which button a press came from. */
+type PressKind = 'place' | 'run';
+
+/** Where a press's group landed. */
+interface Placed {
+  spaceId: string;
+  /** The placed nodes, in proposal order. */
+  nodeIds: readonly string[];
+}
+
+/** A canvas picked from the menu: one of the Project's, or a fresh one. */
+type PickedCanvas = { spaceId: string } | 'new';
+
+/**
+ * Whether the request is still in play: the one being asked for, made or opened, or the one queued behind a canvas
+ * being made.
+ * @param state - The requests' state.
+ * @param request - The request a press asked for.
+ * @returns Whether it is.
+ */
+function inPlay(state: SpaceOpenRequestState, request: SpaceOpenRequest): boolean {
+  if (state.status === 'none') return false;
+  return state.request === request || (state.status === 'creating' && state.next === request);
 }
 
 /**
- * One press that puts a whole wired group on the canvas (#229).
+ * A whole wired group put on a canvas the user picks (#229), with a Place and a Run button (inner#2193).
  *
  * The card exists for the user who has said what they want in the chat and
  * does not know the canvas: it says what would be built, which model it runs
- * on, and what is left for them afterwards -- all before they press. Pressing
- * posts the proposal to the canvas, which owns the viewport and decides where
- * the group lands.
+ * on, and what is left for them afterwards -- all before they press. Either
+ * button asks which canvas first, then posts the proposal to that canvas, which
+ * owns the viewport and decides where the group lands; Run then hands every
+ * generation on it to the server, which runs them in upstream-to-downstream order.
  *
- * It remembers nothing between presses, and could not: nothing about it is
- * stored, and this message may be several turns old. Pressing twice builds two
- * groups, the way picking twice from the library builds two nodes.
+ * It remembers nothing between presses: pressing again builds another group,
+ * and Run again runs another, the way picking twice from the library builds two
+ * nodes.
  * @param root0 - The component props.
  * @param root0.proposal - The group the agent proposed.
+ * @param root0.toolCallId - The tool call that answered with it.
  * @returns The card.
  */
 export const ProposalCard = React.memo(function ProposalCard({
   proposal,
+  toolCallId,
 }: ProposalCardProps): React.JSX.Element | null {
   const t = useTranslation();
-  const requestNodeCreate = useCanvasStore((s) => s.requestNodeCreate);
-  const canvasListening = useCanvasStore((s) => s.canvasListening);
-  const [building, setBuilding] = React.useState(false);
+  // Read here, not handed down: the Spaces change whenever anyone in the Project comes or goes, and only the cards
+  // need them.
+  const { projectId, spaces, activeSpaceId } = React.useContext(ProposalSurroundingsContext);
+  const requestProposalPlacement = useCanvasStore((s) => s.requestProposalPlacement);
+  const [busy, setBusy] = React.useState<PressKind | null>(null);
+  const [menu, setMenu] = React.useState<PressKind | null>(null);
+  // The row the menus are placed against, held in state so a remounted row moves them with it.
+  const [actions, setActions] = React.useState<HTMLDivElement | null>(null);
+  const actionsRef = React.useMemo(() => ({ current: actions }), [actions]);
+  const queryClient = useQueryClient();
   const { data: catalog } = useQuery(modelCatalogQuery());
 
   const shape = React.useMemo(() => shapeOf(proposal), [proposal]);
-  // Where each generation's setup is found, in the user's language. The
-  // name in it is the one the canvas's right-click menu shows.
+  // Where each generation's setup is found (the node's generation panel),
+  // in the user's language.
   const panelLines = React.useMemo(
     () => ({ prompt: t('chat.proposal.promptReady'), settings: t('chat.proposal.settingsReady') }),
     [t],
@@ -72,30 +123,144 @@ export const ProposalCard = React.memo(function ProposalCard({
     [catalog, model, proposal],
   );
 
+  const rows = React.useMemo(() => canvasMenuRows(spaces, activeSpaceId), [spaces, activeSpaceId]);
+  const full = spaces.length >= MAX_SPACES_PER_PROJECT;
+  const total = React.useMemo(() => {
+    const sum = sumEstimates((proposal.prices ?? []).map((price) => price.estimate));
+    if (sum === undefined) return null;
+    const credits = formatCredits(sum.credits, getLocale());
+    // A sum holding a run that may cost more and one that may cost less bounds nothing either way, as the Agent's
+    // total line says too; runs it leaves out are then named, since "about" alone would read as the whole cost.
+    if (sum.ceiling && sum.left > 0) return t('chat.proposal.totalLeftOut', { credits, count: sum.left });
+    if (sum.floor && !sum.ceiling) return t('chat.proposal.totalAtLeast', { credits });
+    if (sum.ceiling && !sum.floor) return t('chat.proposal.totalAtMost', { credits });
+    return t('chat.proposal.total', { credits });
+  }, [proposal.prices, t]);
+
+  // Run waits in runOnce under one intent per card, so a press still on its way keeps the button waiting after the
+  // card is drawn again (the Agent column folded and opened, the conversation switched back) and a second press joins
+  // it. Place sends nothing: a later press of it takes over the placement still waiting (the canvas store's mailbox).
+  const runIntent = `proposal-run:${toolCallId}`;
+  const running = useRunning(runIntent) !== undefined;
+  const waiting: PressKind | null = running ? 'run' : busy;
+
   // The canvas answers each press on the reply it carries, once the group is
   // placed or could not be. A failure is told in a toast as it is answered
   // (inner#1530), whether or not the card is still on screen; the button is
   // free to press again. A Space without room for it is told the same way, as
   // a warning (inner#1790), except while a refused document is rebuilt, which
   // said its own sentence once.
-  const settle = React.useCallback((outcome: ProposalOutcome): void => {
-    setBuilding(false);
-    if (outcome === 'failed') toast.error(t('chat.proposal.failed'));
-    else if (typeof outcome === 'object' && outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
-  }, [t]);
+  const place = React.useCallback((kind: PressKind, canvas: PickedCanvas): Promise<Placed | null> => new Promise((resolve) => {
+    const target = canvas === 'new' ? null : canvas.spaceId;
+    let placedOn: string | null = target;
+    // A canvas this press asked the page to make and the page could not: the page's own toast says why.
+    let toldByPage = false;
+    /**
+     * The canvas's answer to this press: the nodes it placed, or why it placed nothing.
+     * @param outcome - What became of the group.
+     */
+    const settle = (outcome: ProposalOutcome): void => {
+      if (typeof outcome === 'object' && 'placed' in outcome) {
+        resolve(placedOn === null ? null : { spaceId: placedOn, nodeIds: outcome.placed });
+        return;
+      }
+      resolve(null);
+      if (outcome === 'failed') {
+        if (!toldByPage) toast.error(t('chat.proposal.failed'));
+      } else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
+    };
+    const placement: ProposalPlacement = { spaceId: target, proposal, kind, settle };
+    requestProposalPlacement(placement);
+    // The canvas this press's request opens, or makes, is the one the group goes to. A request that ends, or is
+    // overtaken by another, before it opened a canvas leaves the group with nowhere to land.
+    const request: SpaceOpenRequest = canvas === 'new' ? { type: 'canvas', fresh: true } : { type: 'canvas', spaceId: canvas.spaceId };
+    let opened = false;
+    let making = false;
+    const stop = useSpaceOpenRequestStore.subscribe(({ state }) => {
+      if (state.status === 'creating' && state.request === request) making = true;
+      if (state.status === 'opened' && state.request === request && !opened) {
+        opened = true;
+        placedOn = state.spaceId;
+        useCanvasStore.getState().bindProposalPlacement(placement, state.spaceId);
+      }
+      if (inPlay(state, request)) return;
+      stop();
+      if (opened) return;
+      toldByPage = making;
+      useCanvasStore.getState().dropProposalPlacement(placement);
+    });
+    useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request });
+  }), [proposal, requestProposalPlacement, t]);
 
-  const onUse = React.useCallback((): void => {
-    // Nobody is holding the mailbox when no canvas is open. Said out loud
-    // rather than greyed out: a button that will not say why is worse than a
-    // sentence naming what to do, and it is the same answer the canvas gives
-    // for every other command it refuses.
-    if (!canvasListening) {
-      toast.warning(t('chat.proposal.needCanvas'));
+  const pick = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
+    // A picked menu stays clickable while it fades out; only a pick from the open menu is a press, so a double click
+    // on a row is one.
+    if (menu !== kind) return;
+    setMenu(null);
+    if (kind === 'place') {
+      setBusy('place');
+      void place('place', canvas).finally(() => setBusy(null));
       return;
     }
-    setBuilding(true);
-    requestNodeCreate({ proposal, settle });
-  }, [canvasListening, proposal, requestNodeCreate, settle, t]);
+    // The whole press is one run: the group is placed, then every generation on it is handed to the server, and its
+    // key is sent again, and nothing more, while the answer is unknown.
+    void runOnce(runIntent, {
+      scope: 'generate',
+      prepare: async () => {
+        const placed = await place('run', canvas);
+        if (placed === null) return null;
+        // The catalog the card drew with may still be loading; the panels read the same query.
+        const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
+        // No panel opens on Run to read a model's voices, so they are read here.
+        const steps = await withFirstVoices(queryClient, (firstVoiceOf) =>
+          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf }));
+        return { project_id: projectId, space_id: placed.spaceId, steps };
+      },
+      send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
+      onFailure: async (err) => {
+        toast.error(await executeFailureMessage(err, t));
+      },
+    });
+  }, [menu, place, runIntent, catalog, queryClient, projectId, proposal, t]);
+
+  /**
+   * The canvas menu one button opens.
+   * @param kind - The button.
+   * @param label - Its words.
+   * @returns The button with its menu.
+   */
+  const withMenu = (kind: PressKind, label: string): React.JSX.Element => (
+    <Popover open={menu === kind} onOpenChange={(open) => setMenu(open ? kind : null)}>
+      {/* Placed against the whole row, so the menu lines up with the card whichever button opened it. */}
+      <PopoverAnchor virtualRef={actionsRef} />
+      <PopoverTrigger asChild>
+        <ProposalAction data-testid={`proposal-${kind}`} loading={waiting === kind} disabled={waiting !== null && waiting !== kind}>{label}</ProposalAction>
+      </PopoverTrigger>
+      <PopoverContent side='top' align='end' className='w-max min-w-48 max-w-72 p-1'>
+        <p className='px-2 py-1.5 text-xs font-medium text-muted-foreground'>{t('chat.proposal.pickCanvas')}</p>
+        <ScrollArea viewportClassName='max-h-56'>
+          {rows.map((row) => (
+            <Button key={row.id} data-testid={`proposal-canvas-${row.id}`} variant='ghost' size='menu-item' className='w-full justify-start gap-2' onClick={() => pick(kind, { spaceId: row.id })}>
+              <span className='truncate'>{row.name}</span>
+              {row.current ? <span className='ml-auto shrink-0 rounded-chrome-sm bg-muted px-1.5 text-xs text-muted-foreground'>{t('chat.proposal.currentCanvas')}</span> : null}
+            </Button>
+          ))}
+        </ScrollArea>
+        {rows.length > 0 ? <div className='my-1 h-px bg-border' /> : null}
+        <Button
+          data-testid='proposal-canvas-new'
+          variant='ghost'
+          size='menu-item'
+          aria-disabled={full || undefined}
+          className={cn('w-full justify-start gap-2', full && 'opacity-50')}
+          onClick={() => (full ? toast.warning(t('project.space.error.limit', { max: MAX_SPACES_PER_PROJECT })) : pick(kind, 'new'))}
+        >
+          <Plus className='size-4' aria-hidden='true' />
+          {t('chat.proposal.newCanvas')}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
 
   // Words on their own are a flow too, so the card is drawn for anything
   // carrying nodes rather than only for something that generates.
@@ -193,10 +358,14 @@ export const ProposalCard = React.memo(function ProposalCard({
       {guides.map((node, i) => (
         <WrittenWords key={`guide-${String(i)}`} node={node} />
       ))}
-      <ProposalActions>
-        <ProposalAction data-testid='proposal-use' disabled={building} onClick={onUse}>
-          {building ? t('chat.proposal.building') : t('chat.proposal.use')}
-        </ProposalAction>
+      {/* A total that names the runs it leaves out is longer than the narrowest card, so it wraps behind its star. */}
+      <ProposalActions
+        ref={setActions}
+        lead={total === null ? null : <CreditLine text={total} testId='proposal-total' className='items-start whitespace-normal [&>svg]:mt-px [&>svg]:shrink-0' />}
+      >
+        {/* Run follows the total it spends, so the line reads as one sentence. */}
+        {withMenu('run', t('chat.proposal.run'))}
+        {withMenu('place', t('chat.proposal.place'))}
       </ProposalActions>
     </div>
   );

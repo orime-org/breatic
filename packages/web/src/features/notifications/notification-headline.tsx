@@ -84,7 +84,7 @@ function studioPath(slug: string): string {
  * @param projectId - The project id (the notification's `project_id` column).
  * @returns The `/project/{slug}-{id}` path, or `/project/{id}` when slug is empty.
  */
-function projectPath(slug: string, projectId: string): string {
+export function projectPath(slug: string, projectId: string): string {
   return slug ? `/project/${slug}-${projectId}` : `/project/${projectId}`;
 }
 
@@ -337,6 +337,22 @@ export function notificationHeadline(
   // administers — the studio in the payload is only where it happened.
   if (n.type === 'storage.quota_exceeded') {
     return t('notifications.headline.storageQuotaExceeded');
+  }
+
+  // An annotation notice (inner#2342) names who wrote and in which Space; its Open button opens the annotation.
+  // A reply names the thing replied to the way its Space does: a Document calls it a comment.
+  if (n.type === 'annotation.mention' || n.type === 'annotation.reply') {
+    const writer = resolved.users[str(n.payload, 'fromUserId')];
+    const space = n.payload.space as { name?: unknown } | undefined;
+    const target = n.payload.target as { surface?: unknown } | undefined;
+    const key = n.type === 'annotation.mention' ? 'annotationMention' : target?.surface === 'document' ? 'commentReply' : 'annotationReply';
+    const localized = t(`notifications.headline.${key}`, {
+      actor: slotMarker('actor'),
+      space: typeof space?.name === 'string' ? space.name : '',
+    });
+    return renderSlottedText(localized, {
+      actor: actorNode(writer?.name ?? '', writer && !writer.deleted ? writer.slug : '', t),
+    });
   }
 
   const parts = headlinePartsFor(n, resolved);

@@ -197,7 +197,10 @@ const uploadTicketFields = z.object({
   /** The browser tool whose export this is; present exactly when `source` is. */
   tool_name: z
     .string()
-    .refine((id) => miniToolById(id)?.run.kind === "browser")
+    .refine((id) => {
+      const tool = miniToolById(id);
+      return tool?.run.kind === "browser" && tool.retired !== true;
+    })
     .optional(),
   derived: z.boolean().optional(),
 });

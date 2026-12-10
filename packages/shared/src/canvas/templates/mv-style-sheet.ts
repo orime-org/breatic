@@ -7,7 +7,7 @@ import type { GenerationTemplate } from "@shared/canvas/generation-templates.js"
 export const MV_STYLE_SHEET: GenerationTemplate = {
   id: "mv-style-sheet",
   anchor: "result",
-  nodes: [{ key: "result", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.5-sunburst-text-to-image", params: { aspect_ratio: "16:9" } }],
+  nodes: [{ key: "result", role: "generate", type: "image", mode: "t2i", model: "gpt-image-2.6-sunburst-text-to-image", params: { aspect_ratio: "16:9" } }],
   edges: [],
   inputs: [],
   steps: [],

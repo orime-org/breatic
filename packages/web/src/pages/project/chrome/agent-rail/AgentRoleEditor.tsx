@@ -65,25 +65,19 @@ export function useRoleDraft(initial: AgentRole | undefined): RoleDraft {
 
 interface AgentRoleEditorProps {
   draft: RoleDraft;
-  /** Cards with a line about each template, or a row of names. */
-  layout: 'cards' | 'chips';
-  /** The box's height, a Tailwind class. */
-  boxHeight: string;
 }
 
 /**
- * The role part of the create and edit dialog and of the role dialog
- * (inner#2250 design 9): the five templates, and below them the box that
- * always shows the role. "Restore template" puts the picked template back in
- * the interface language and is off while the box already holds it; the box
- * may be emptied, and counts its characters against the limit.
+ * The role part of the create and edit dialog (inner#2250 design 9): the
+ * templates, a line about each, and below them the box that always shows the
+ * role. "Restore template" puts the picked template back in the interface
+ * language and is off while the box already holds it; the box may be emptied,
+ * and counts its characters against the limit.
  * @param root0 - The component props.
  * @param root0.draft - The role being edited.
- * @param root0.layout - How the templates are laid out.
- * @param root0.boxHeight - The box's height.
  * @returns The editor.
  */
-export function AgentRoleEditor({ draft, layout, boxHeight }: AgentRoleEditorProps): React.JSX.Element {
+export function AgentRoleEditor({ draft }: AgentRoleEditorProps): React.JSX.Element {
   const t = useTranslation();
   const { choice, setChoice, text, setText, templates, restore } = draft;
   const box = React.useRef<HTMLTextAreaElement>(null);
@@ -95,28 +89,23 @@ export function AgentRoleEditor({ draft, layout, boxHeight }: AgentRoleEditorPro
         value={choice}
         disabled={templates === undefined}
         onValueChange={(next) => setChoice(next as AgentRoleTemplateKey)}
-        className={layout === 'cards' ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap gap-1.5'}
+        className='grid grid-cols-2 gap-2'
       >
         {AGENT_ROLE_TEMPLATE_KEYS.map((key) => (
           <Label
             key={key}
             className={cn(
-              'flex cursor-pointer gap-2 rounded-chrome border transition-colors',
-              layout === 'cards' ? 'items-start px-3 py-2' : 'items-center px-2.5 py-1',
+              'flex cursor-pointer items-start gap-2 rounded-chrome border px-3 py-2 transition-colors',
               // Picked as a questionnaire option is: the border alone, since a
               // fill takes the grey description below 4.5:1.
               choice === key ? 'border-active-border' : 'border-border hover:bg-accent',
             )}
           >
-            <RadioGroupItem value={key} data-testid={`role-${key}`} className={layout === 'cards' ? 'mt-0.5' : undefined} />
-            {layout === 'cards' ? (
-              <span className='flex min-w-0 flex-col gap-0.5'>
-                <span className='text-sm font-medium'>{t(ROLE_NAME_KEY[key])}</span>
-                <span className='text-xs font-normal text-muted-foreground'>{t(ROLE_DESC_KEY[key])}</span>
-              </span>
-            ) : (
-              <span className='whitespace-nowrap text-xs'>{t(ROLE_NAME_KEY[key])}</span>
-            )}
+            <RadioGroupItem value={key} data-testid={`role-${key}`} className='mt-0.5' />
+            <span className='flex min-w-0 flex-col gap-0.5'>
+              <span className='text-sm font-medium'>{t(ROLE_NAME_KEY[key])}</span>
+              <span className='text-xs font-normal text-muted-foreground'>{t(ROLE_DESC_KEY[key])}</span>
+            </span>
           </Label>
         ))}
       </RadioGroup>
@@ -135,7 +124,7 @@ export function AgentRoleEditor({ draft, layout, boxHeight }: AgentRoleEditorPro
           {t('chat.agent.roleEditor.restore')}
         </Button>
       </div>
-      <div className={cn('flex rounded-chrome border border-border focus-within:border-active-border', boxHeight)}>
+      <div className='flex h-32 rounded-chrome border border-border focus-within:border-active-border'>
         <ScrollArea scrollbars='vertical' className='min-h-0 flex-1'>
           {text === undefined && templates === null ? (
             <p data-testid='role-load-failed' className='p-2 text-sm text-muted-foreground'>

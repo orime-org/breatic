@@ -56,6 +56,13 @@ export const LIST_GENERATION_MODELS = "list_generation_models";
 export const GET_PRODUCT_GUIDE = "get_product_guide";
 
 /**
+ * Read generation models' usage notes (inner#2040).
+ *
+ * Named here because list_generation_models points the model at it.
+ */
+export const GET_MODEL_USAGE = "get_model_usage";
+
+/**
  * Read one generation template in full (inner#1807).
  *
  * Named here because the proposal tool's description points the model at it.

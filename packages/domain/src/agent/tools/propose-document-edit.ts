@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Propose a comment, a rewrite or an insert for a document (inner#1509).
+ * Propose a comment, a rewrite, an insert or a setting card for a document
+ * (inner#1509; the card, inner#2322 design 4.2).
  *
  * The target is the document Space the proposal names, as this conversation
  * last read it (inner#2258): each top-level block behind a `<!-- b:N -->`
@@ -18,13 +19,46 @@ import { randomUUID } from "node:crypto";
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { hasWords, occurrences, type ChatDocumentBlock, type DocumentProposal, type ProposalRefused } from "@breatic/shared";
+import {
+  extractElementSchema,
+  hasWords,
+  occurrences,
+  SETTING_FIELDS,
+  SETTING_KINDS,
+  type ChatDocumentBlock,
+  type DocumentProposal,
+  type ProposalRefused,
+  type ProposedSettingCard,
+} from "@breatic/shared";
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
 import { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
 
 /** What the tool answers with: the proposal, or why it was refused. */
 export type DocumentProposalAnswer = (DocumentProposal & { placed: true }) | ProposalRefused;
+
+/**
+ * A setting card as the model sends it: its kind and an item in the extract
+ * tool's shape. The fields are checked against the kind in the answer, so a
+ * wrong one is refused with the fields that kind has.
+ */
+const cardInputSchema = z
+  .object({
+    kind: z.enum(SETTING_KINDS).describe("Which setting card: character, scene, prop or shot."),
+    name: z.string().describe("The card's name: the character, the place, the prop, or the shot's label."),
+    scenes: z.string().describe("The scenes it appears in, as the script numbers them; empty when unknown."),
+    fields: z
+      .record(z.string(), z.string())
+      .describe(
+        "Every field of its kind, each one present, empty when the work does not say it: " +
+          SETTING_KINDS.map((kind) => `${kind}: ${SETTING_FIELDS[kind].join(", ")}`).join("; ") +
+          ".",
+      ),
+    suggestions: z
+      .array(z.object({ field: z.string(), value: z.string(), basis: z.string() }))
+      .describe("For a field left empty: a suggested value and what in the work it rests on. The user adopts it or not."),
+  })
+  .describe("For a card only: the setting card to insert.");
 
 export const documentEditInputSchema = z
   .object({
@@ -33,15 +67,18 @@ export const documentEditInputSchema = z
       .min(1)
       .describe("The document's Space id, as the Space list gives it; the document is read in this conversation first."),
     kind: z
-      .enum(["comment", "rewrite", "insert"])
-      .describe("comment: a remark on words in a block. rewrite: replace a whole block. insert: add new content."),
+      .enum(["comment", "rewrite", "insert", "card"])
+      .describe(
+        "comment: a remark on words in a block. rewrite: replace a whole block. insert: add new content. " +
+          "card: add a setting card.",
+      ),
     block: z
       .number()
       .int()
       .positive()
       .optional()
       .describe(
-        "The N of the block's <!-- b:N --> marker. A comment or a rewrite targets it; an insert goes after it, or at the end of the document when left out.",
+        "The N of the block's <!-- b:N --> marker. A comment or a rewrite targets it; an insert or a card goes after it, or at the end of the document when left out.",
       ),
     quote: z
       .string()
@@ -54,7 +91,17 @@ export const documentEditInputSchema = z
       ),
     body: z
       .string()
-      .describe("A comment's words, or the Markdown a rewrite puts in the block's place or an insert adds."),
+      .optional()
+      .describe("A comment's words, or the Markdown a rewrite puts in the block's place or an insert adds. A card has none."),
+    card: cardInputSchema.optional(),
+    source_space_id: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "For a card only: the document Space its content came from, read in this conversation; " +
+          "the document it goes into when left out.",
+      ),
     title: z.string().describe("The card's title: one short line saying what the proposal does."),
   })
   .strict();
@@ -123,7 +170,7 @@ function quoteProblem(quote: string, n: number, text: string): string | null {
  */
 function blockProblem(input: ProposalInput, read: ReadDocument): string | null {
   if (input.block === undefined) {
-    return input.kind === "insert" ? null : `A ${input.kind} names the block it targets by its <!-- b:N --> number.`;
+    return input.kind === "insert" || input.kind === "card" ? null : `A ${input.kind} names the block it targets by its <!-- b:N --> number.`;
   }
   const first = read.first ?? 1;
   const target = read.blocks[input.block - first];
@@ -149,15 +196,61 @@ function blockProblem(input: ProposalInput, read: ReadDocument): string | null {
 }
 
 /**
+ * A card the model sent, checked against its kind's fields, or why it does
+ * not hold.
+ * @param card - The card as sent.
+ * @param sourceSpaceId - The Space its content came from.
+ * @returns The card, or the reason.
+ * @throws {never} Never.
+ */
+function checkedCard(card: z.infer<typeof cardInputSchema>, sourceSpaceId: string): ProposedSettingCard | string {
+  const { kind, ...item } = card;
+  if (!item.name.trim()) return "The card has no name: a setting card is known by its name.";
+  const parsed = extractElementSchema(kind).safeParse(item);
+  if (!parsed.success) {
+    return (
+      `A ${kind} card carries exactly these fields, each present and empty when the work does not say it, ` +
+      `and suggestions only for them: ${SETTING_FIELDS[kind].join(", ")}. ` +
+      `Sent fields: ${Object.keys(item.fields).join(", ") || "none"}; ` +
+      `suggested fields: ${item.suggestions.map((one) => one.field).join(", ") || "none"}.`
+    );
+  }
+  const { fields } = item;
+  const filled = [...new Set(item.suggestions.map((one) => one.field).filter((field) => fields[field]?.trim()))];
+  if (filled.length > 0) {
+    return `A suggestion goes only on a field left empty, and these fields already have a value: ${filled.join(", ")}.`;
+  }
+  return { kind, item: parsed.data, sourceSpaceId } as ProposedSettingCard;
+}
+
+/**
+ * A card's words as text, so a card read back without its drawing still says
+ * what it was.
+ * @param card - The card.
+ * @returns One line per filled field after its name.
+ * @throws {never} Never.
+ */
+function cardSummary(card: ProposedSettingCard): string {
+  const fields = Object.entries(card.item.fields as Record<string, string>).filter(([, value]) => value.trim() !== "");
+  return [`${card.kind} card: ${card.item.name}`, ...(card.item.scenes ? [`scenes: ${card.item.scenes}`] : []), ...fields.map(([field, value]) => `${field}: ${value}`)].join("\n");
+}
+
+/**
  * The answer for one proposal: checked against the document's blocks as last
  * read, and filled in with what the card and the landing read.
  * @param input - What the agent sent.
  * @param open - The document as this conversation last read it.
  * @param proposalId - The id this proposal is known by from here on.
+ * @param readSpaceIds - The document Spaces this conversation has read, which a card's content may come from.
  * @returns The proposal, or why it was refused.
  * @throws {Error} When the block it names is in the document but was not read.
  */
-export function answerDocumentEdit(input: ProposalInput, open: ReadDocument, proposalId: string): DocumentProposalAnswer {
+export function answerDocumentEdit(
+  input: ProposalInput,
+  open: ReadDocument,
+  proposalId: string,
+  readSpaceIds: readonly string[] = [open.spaceId],
+): DocumentProposalAnswer {
   const problem = blockProblem(input, open);
   if (problem !== null) return refused(problem);
   if (input.kind === "comment" && input.quote === undefined) {
@@ -166,7 +259,11 @@ export function answerDocumentEdit(input: ProposalInput, open: ReadDocument, pro
   if (input.kind !== "comment" && input.quote !== undefined) {
     return refused(`Only a comment carries a quote; a ${input.kind} does not.`);
   }
-  if (input.body.trim() === "") return refused("The body holds nothing.");
+  if (input.kind === "card") return answerCard(input, open, proposalId, readSpaceIds);
+  if (input.card !== undefined || input.source_space_id !== undefined) {
+    return refused(`Only a card proposal carries a card and its source; a ${input.kind} does not.`);
+  }
+  if (input.body === undefined || input.body.trim() === "") return refused("The body holds nothing.");
   const index = input.block === undefined ? open.blocks.length - 1 : input.block - (open.first ?? 1);
   const target = input.block === undefined ? undefined : open.blocks[index];
   if (input.quote !== undefined && target !== undefined) {
@@ -187,6 +284,45 @@ export function answerDocumentEdit(input: ProposalInput, open: ReadDocument, pro
     original: target?.text ?? "",
     blockType: target?.type ?? null,
     lossy: input.kind === "rewrite" && target !== undefined ? target.lossy : false,
+  };
+}
+
+/**
+ * The answer for a card proposal, whose block already holds.
+ * @param input - What the agent sent.
+ * @param open - The document it goes into.
+ * @param proposalId - The proposal's id.
+ * @param readSpaceIds - The document Spaces this conversation has read.
+ * @returns The proposal, or why it was refused.
+ * @throws {never} Never.
+ */
+function answerCard(input: ProposalInput, open: ReadDocument, proposalId: string, readSpaceIds: readonly string[]): DocumentProposalAnswer {
+  if (input.card === undefined) return refused("A card proposal carries a card: its kind and its fields.");
+  const source = input.source_space_id ?? open.spaceId;
+  if (!readSpaceIds.includes(source)) {
+    return refused(
+      `A card's content comes from a document Space read in this conversation, and ${source} is not one. ` +
+        `The documents read are: ${readSpaceIds.join(", ")}.`,
+    );
+  }
+  const card = checkedCard(input.card, source);
+  if (typeof card === "string") return refused(card);
+  const index = input.block === undefined ? open.blocks.length - 1 : input.block - (open.first ?? 1);
+  const target = input.block === undefined ? undefined : open.blocks[index];
+  return {
+    placed: true,
+    proposalId,
+    spaceId: open.spaceId,
+    spaceName: open.spaceName,
+    kind: "card",
+    blockId: target?.id ?? null,
+    body: cardSummary(card),
+    title: input.title,
+    heading: headingAbove(open.blocks, index),
+    original: target?.text ?? "",
+    blockType: target?.type ?? null,
+    lossy: false,
+    card,
   };
 }
 
@@ -247,7 +383,11 @@ export function makeProposeDocumentEdit(): Tool<DocumentEditInput, DocumentPropo
       "end. Nothing changes in the document until the user presses the card. One proposal per change: several " +
       "changes are several calls, and content that follows one place -- a run of paragraphs, several scenes -- " +
       "goes in one insert, in the order it reads. An image, video or audio in the Markdown lands only when its " +
-      "address is in our storage (a file uploaded or saved here); an outside link is left out.",
+      "address is in our storage (a file uploaded or saved here); an outside link is left out. " +
+      "A card adds a setting card -- character, scene, prop or shot -- the same card the document's extract " +
+      "makes: its name, the scenes it appears in, every field of its kind from what the work says, and for a " +
+      "field the work leaves empty a suggested value and its basis, which the user adopts or not. One card per " +
+      "call; name in `source_space_id` the document its content came from when that is another one you read.",
     inputSchema: documentEditInputSchema,
     contextSchema: proposeDocumentContextSchema,
     metadata: { runningLine: "chat.tool.proposingDocumentEdit" },
@@ -260,7 +400,13 @@ export function makeProposeDocumentEdit(): Tool<DocumentEditInput, DocumentPropo
     ): Promise<DocumentProposalAnswer> => {
       const { space_id: spaceId, ...proposal } = input;
       // A throw is the model's failed call, which tells it what to do (inner#2258).
-      return Promise.resolve().then(() => answerDocumentEdit(proposal, readDocumentOf(spaceId, context), randomUUID()));
+      return Promise.resolve().then(() =>
+        answerDocumentEdit(
+          proposal,
+          readDocumentOf(spaceId, context),
+          randomUUID(),
+          context.readDocuments.map((doc) => doc.spaceId),
+        ));
     },
   });
 }

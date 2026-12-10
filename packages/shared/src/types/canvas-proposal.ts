@@ -11,6 +11,7 @@
  * model catalog.
  */
 
+import { ESTIMATE_BOUNDS } from "@shared/pricing/prepare.js";
 import { z } from "zod";
 
 import { t, tInEveryLocale } from "@shared/i18n/index.js";
@@ -398,7 +399,7 @@ const proposalNodeSchema = z.object({
    * Whether the panel will draw a prompt box here, answered by the check.
    *
    * Carried on the node because the catalog is the authority, the check has
-   * just read it, and a user can press Use before the catalog has loaded on
+   * just read it, and a user can press Place or Run before the catalog has loaded on
    * the canvas. A model drawing no box mounts no editor, so the canvas writes
    * nothing there and the card lists the marks instead. Absent on a node that
    * generates nothing.
@@ -570,6 +571,19 @@ export function layersOf(proposal: CanvasProposal): number[] {
   return depth;
 }
 
+/**
+ * One generate node's estimate in a placed proposal: the node's index in the proposal and, when this deployment has a
+ * price for its model, the estimate. An entry with none is a run the catalog does not price or one on the payer's own
+ * key whose input description takes credits; either way the total says at least.
+ */
+export const proposalPriceSchema = z.object({
+  index: z.number().int(),
+  estimate: z.object({ credits: z.number(), bound: z.enum(ESTIMATE_BOUNDS) }).optional(),
+});
+
+/** One generate node's estimate in a placed proposal. */
+export type ProposalPrice = z.infer<typeof proposalPriceSchema>;
+
 /** What a refused proposal answers with, so the model can send a better one. */
 export interface ProposalRefused {
   placed: false;
@@ -585,5 +599,12 @@ export type ProposalAnswer =
       placed: true;
       /** Models the Studio's payer runs on their own key (inner#1953). */
       onPayerKey?: string[];
+      /**
+       * What running each generate node costs at the params it was sent with and for the results it asks for, by
+       * its index (inner#2193): the card shows their sum next to Run, and the model reads the same figures. A run on
+       * the payer's own key is left out; a run the catalog does not price carries no estimate, so the total says at
+       * least.
+       */
+      prices?: ProposalPrice[];
     })
   | ProposalRefused;

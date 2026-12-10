@@ -6,7 +6,7 @@ import { buildBody } from "../../media/body.js";
 import { estimateCost, rejectedInput, type EstimateInput, type RejectedInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { droppedValues, type MediaBinding } from "../schema.js";
-import { catalog, disjuncts, resolvedParams, shipped } from "./shipped.js";
+import { catalog, disjuncts, resolvedParams, shipped, directKeys } from "./shipped.js";
 
 /**
  * The reseller each catalog model is bound to besides WaveSpeed and its id there: on OpenRouter
@@ -23,18 +23,22 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "sonilo-sfx-v1": {},
   "hunyuan-video-foley": {},
   "vocal-remover": {},
-  "gpt-image-2.5-sunburst-text-to-image": {},
+  // Seed Audio 1.5 (inner#2082): stem separation only on OpenRouter, dubbing only on WaveSpeed.
+  "seed-audio-1.5-video-to-audio": { openrouter: "bytedance-seed/seed-audio-1-5" },
+  "seed-audio-1.5-stem-separation": { openrouter: "bytedance-seed/seed-audio-1-5" },
+  "gpt-image-2.6-sunburst-text-to-image": { openrouter: "openai/gpt-image-2.6-sunburst" },
+  "gpt-image-2.6-flare-text-to-image": { openrouter: "openai/gpt-image-2.6-flare" },
   "grok-imagine-image-v2.0-text-to-image": { openrouter: "x-ai/grok-imagine-image-2.0" },
   "nano-banana-2": { openrouter: "google/gemini-3.1-flash-image" },
   "nano-banana-2-relight": { openrouter: "google/gemini-3.1-flash-image" },
   "nano-banana-2-quick-edit": { openrouter: "google/gemini-3.1-flash-image" },
-  "recraft-v4.1-pro-text-to-vector": { openrouter: "recraft/recraft-v4.1-pro-vector" },
   "riverflow-2.0-pro-text-to-image": { openrouter: "sourceful/riverflow-v2-pro" },
   "krea-v2-large-text-to-image": { openrouter: "krea/krea-2-large" },
   "ideogram-v3-quality": {},
   "seedream-v5.5-text-to-image": { openrouter: "bytedance-seed/seedream-5-5" },
   "recraft-v4-style-text-to-image": { openrouter: "recraft/recraft-v4-styles" },
-  "gpt-image-2.5-sunburst-edit": {},
+  "gpt-image-2.6-sunburst-edit": { openrouter: "openai/gpt-image-2.6-sunburst" },
+  "gpt-image-2.6-flare-edit": { openrouter: "openai/gpt-image-2.6-flare" },
   "muse-image-edit": {},
   "nano-banana-pro-edit-ultra": { openrouter: "google/gemini-3-pro-image" },
   "seedream-v5.5-edit": { openrouter: "bytedance-seed/seedream-5-5" },
@@ -52,6 +56,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "minimax-speech-2.8-hd": {},
   "elevenlabs-v3": { openrouter: "elevenlabs/eleven-v3" },
   "qwen3-tts-voice-design": {},
+  "seed-audio-1.5": { openrouter: "bytedance-seed/seed-audio-1-5" },
+  "seed-tts-3.0": { openrouter: "bytedance-seed/seed-tts-3-0" },
   "minimax-voice-clone": {},
   "elevenlabs-voice-changer": {},
   "gemini-omni-1.1-flash-text-to-video": { openrouter: "google/gemini-omni-1.1-flash" },
@@ -61,6 +67,9 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "minimax-h3-text-to-video": {},
   // WaveSpeed only: Kling 4.0 is added on WaveSpeed alone (inner#2037).
   "kling-v4.0-text-to-video": {},
+  // WaveSpeed only: Kling 4.0 Flash and MAGI-2 are added on WaveSpeed alone (inner#2082).
+  "kling-v4.0-flash-text-to-video": {},
+  "magi-2-text-to-video": {},
   // Seedance 2.0 Fast and Seedance 2.5 Flash on OpenRouter as well (inner#2037).
   "seedance-2.0-fast-text-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
   "seedance-2.5-flash-text-to-video": { openrouter: "bytedance/seedance-2.5-flash" },
@@ -71,6 +80,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "seedance-2.0-fast-image-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
   "seedance-2.5-flash-image-to-video": { openrouter: "bytedance/seedance-2.5-flash" },
   "kling-v4.0-image-to-video": {},
+  "kling-v4.0-flash-image-to-video": {},
+  "magi-2-image-to-video": {},
   "wan-2.2-animate-2": {},
   "dreamactor-v2": {},
   "minimax-h3-reference-to-video": {},
@@ -78,12 +89,19 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "wan-3.0-reference-to-video": {},
   "happyhorse-1.1-reference-to-video": { openrouter: "alibaba/happyhorse-1.1" },
   "kling-v4.0-reference-to-video": {},
+  "kling-v4.0-flash-reference-to-video": {},
+  "magi-2-reference-to-video": {},
   "flux-3-start-end-to-video": { openrouter: "black-forest-labs/flux-3-video" },
   "seedance-2.5-video-extend": {},
   "wan-3.0-video-edit": {},
   "seedance-2.5-flash-motion-control": {},
   "omnihuman-1.5": {},
   "seedance-2.5-talking-avatar": {},
+  "happywan-text-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-image-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-reference-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-motion-control": {},
+  "happywan-talking-avatar": {},
   "sync-lipsync-3": {},
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
   "sam3-video-rle": {},
@@ -97,6 +115,7 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   // Both resellers default noise_scale to 0.1, and WaveSpeed states no noise level (inner#1859).
   "seedvr2-video": {},
   "rife-interpolation": {},
+  "seed-audio-1.5-video-dubbing": {},
 };
 
 const config = shipped();
@@ -156,8 +175,8 @@ describe("the reseller upstreams", () => {
 });
 
 describe("the reseller bindings that serve only part of a model, or always send a field", () => {
-  it("names Gemini Omni reference videos on WaveSpeed the way its schema says", () => {
-    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "<IMAGE_REF_{i}>", videos: "<VIDEO_REF_{i}>" });
+  it("names Gemini Omni references on WaveSpeed in plain words, as Google's guide asks", () => {
+    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "the reference image {n}", videos: "the reference video {n}" });
   });
 
   it.each(["wavespeed", "openrouter"])("names HappyHorse 1.1 reference images on %s as [Image n]", (upstream) => {
@@ -171,7 +190,7 @@ describe("the reseller bindings that serve only part of a model, or always send 
 });
 
 describe("the limits a reseller states beyond its schema", () => {
-  const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+  const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: JUDGED_AT });
@@ -262,6 +281,9 @@ describe("the limits a reseller states beyond its schema", () => {
   // (each sent with the catalog's defaults), and words of the reason; every binding reject has one.
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
+    ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
+    ["magi-2-image-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { image: URL_A } }, { prompt: "x".repeat(15000), params: { image: URL_A } }, "15000"],
+    ["magi-2-reference-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { images: [URL_A] } }, { prompt: "x".repeat(15000), params: { images: [URL_A] } }, "15000"],
     ["minimax-h3-reference-to-video", "wavespeed", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "alone"],
     ["infinitetalk-video-to-video", "wavespeed", { prompt: "talk", params: { audio: URL_A, video: URL_A }, durations: { audio: [601] } }, { prompt: "talk", params: { audio: URL_A, video: URL_A }, durations: { audio: [600] } }, "10 minutes"],
     ["seedvr2-video", "wavespeed", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
@@ -271,6 +293,7 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-video-edit", "wavespeed", { prompt: "edit", params: { video: URL_A, duration: 16 }, durations: { video: [5] } }, { prompt: "edit", params: { video: URL_A, duration: 15 }, durations: { video: [5] } }, "2-15"],
     ["wan-3.0-video-edit", "wavespeed", { prompt: "edit", params: { video: URL_A, duration: 1 }, durations: { video: [5] } }, { prompt: "edit", params: { video: URL_A, duration: 2 }, durations: { video: [5] } }, "2-15"],
     ["sfx-1.6-text-to-audio", "wavespeed", { prompt: "x".repeat(3) }, { prompt: "x".repeat(4) }, "minLength 4"],
+    ["seed-audio-1.5-video-to-audio", "openrouter", { prompt: "a fox", params: { video: URL_A, audios: [URL_A, URL_A, URL_A, URL_A] }, durations: { video: [10], audios: [5, 5, 5, 5] } }, { prompt: "a fox", params: { video: URL_A, audios: [URL_A, URL_A, URL_A] }, durations: { video: [10], audios: [5, 5, 5] } }, "at most 3"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: "x".repeat(8001) }, { prompt: "x".repeat(8000) }, "text maxLength 8000"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: `Ava: ${"x".repeat(8001)}`, params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, { prompt: `Ava: ${"x".repeat(8000)}`, params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, "turns[].text maxLength 8000"],
     ["gemini-3.8-flash-text-to-speech", "wavespeed", { prompt: Array.from({ length: 101 }, (_, i) => `${i % 2 === 0 ? "Ava" : "Leo"}: line ${i}.`).join("\n"), params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, { prompt: Array.from({ length: 100 }, (_, i) => `${i % 2 === 0 ? "Ava" : "Leo"}: line ${i}.`).join("\n"), params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] } }, "maxItems 100"],
@@ -307,15 +330,20 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 8] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "15 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [0.5] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1] } }, "[1, 15]"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [16] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [15] } }, "15 seconds"],
-    ["recraft-v4.1-pro-text-to-vector", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10,000"],
+    ["happywan-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 23] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 22] } }, "45 seconds"],
+    ["happywan-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 23] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 22] } }, "45 seconds"],
+    ["happywan-motion-control", { prompt: "x".repeat(5001), params: { video: URL_A } }, { prompt: "x".repeat(5000), params: { video: URL_A } }, "5,000"],
+    ["happywan-talking-avatar", { prompt: "x".repeat(5001), params: { image: URL_A, audio: URL_A } }, { prompt: "x".repeat(5000), params: { image: URL_A, audio: URL_A } }, "5,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
-    ["gpt-image-2.5-sunburst-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
+    ["gpt-image-2.6-sunburst-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
+    ["gpt-image-2.6-flare-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["sam3-video-rle", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
     ["bria-fibo-video-background-remover", { params: { video: URL_A }, durations: { video: [61] } }, { params: { video: URL_A }, durations: { video: [60] } }, "60 seconds"],
     ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5] } }, "5 seconds"],
     ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [0.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [1] } }, "1 second"],
-    ["gpt-image-2.5-sunburst-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
+    ["gpt-image-2.6-sunburst-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
+    ["gpt-image-2.6-flare-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [1.5] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [2] } }, "[2, 15]"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 8] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 7] } }, "15 s"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 8] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "15 s"],
@@ -448,6 +476,30 @@ describe("the limits a reseller states beyond its schema", () => {
       { prompt: "a fox", params: { images: Array(10).fill(URL_A), videos: Array(5).fill(URL_A) }, durations: { videos: [5, 5, 5, 5, 5] } },
       "15 files at most",
     ],
+    // Kling 4.0 Flash and MAGI-2, in the words of their WaveSpeed pages (inner#2082).
+    ["kling-v4.0-flash-text-to-video", { prompt: "a fox", params: { duration: 21 } }, { prompt: "a fox", params: { duration: 20 } }, "(3-20)"],
+    ["kling-v4.0-flash-text-to-video", { prompt: "a fox", params: { duration: 2 } }, { prompt: "a fox", params: { duration: 3 } }, "(3-20)"],
+    ["kling-v4.0-flash-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(3-20)"],
+    ["kling-v4.0-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 21 } }, { prompt: "a fox", params: { image: URL_A, duration: 20 } }, "(3-20)"],
+    ["kling-v4.0-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 2 } }, { prompt: "a fox", params: { image: URL_A, duration: 3 } }, "(3-20)"],
+    ["kling-v4.0-flash-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "(3-20)"],
+    ["kling-v4.0-flash-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 21 } }, { prompt: "a fox", params: { images: [URL_A], duration: 20 } }, "(3-20)"],
+    ["kling-v4.0-flash-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 2 } }, { prompt: "a fox", params: { images: [URL_A], duration: 3 } }, "(3-20)"],
+    ["kling-v4.0-flash-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 5.5 } }, { prompt: "a fox", params: { images: [URL_A], duration: 5 } }, "(3-20)"],
+    ["kling-v4.0-flash-reference-to-video", { prompt: "a fox", params: { images: [URL_A], keep_original_sound: true } }, { prompt: "a fox", params: { videos: [URL_A], keep_original_sound: true }, durations: { videos: [5] } }, "Requires videos"],
+    ["magi-2-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "from 4 to 30"],
+    ["magi-2-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "from 4 to 30"],
+    ["magi-2-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "from 4 to 30"],
+    ["magi-2-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "from 4 to 30"],
+    ["magi-2-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 3 } }, { prompt: "a fox", params: { image: URL_A, duration: 4 } }, "from 4 to 30"],
+    ["magi-2-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "from 4 to 30"],
+    ["magi-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 31 } }, { prompt: "a fox", params: { images: [URL_A], duration: 30 } }, "from 4 to 30"],
+    ["magi-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 3 } }, { prompt: "a fox", params: { images: [URL_A], duration: 4 } }, "from 4 to 30"],
+    ["magi-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 5.5 } }, { prompt: "a fox", params: { images: [URL_A], duration: 5 } }, "from 4 to 30"],
+    ["magi-2-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [1.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [2] } }, "2-30 seconds each"],
+    ["magi-2-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds together"],
+    ["magi-2-reference-to-video", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [1.9] } }, { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [2] } }, "2-30 seconds each"],
+    ["magi-2-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [15, 15.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [15, 15] } }, "30 seconds together"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 16 } }, { prompt: "a fox", params: { duration: 15 } }, "(4-15s)"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "(4-15s)"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(4-15s)"],
@@ -466,6 +518,15 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14] } }, "must not exceed 30 seconds"],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.7] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.8] } }, "1.8 to 30.2 seconds"],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.7] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.8] } }, "1.8 to 30.2 seconds"],
+    // Seed Audio 1.5 (inner#2082): OpenRouter's model page on what may go together, WaveSpeed's on the lengths.
+    ["seed-audio-1.5", { prompt: "rain", params: { images: [URL_A], audios: [URL_A] } }, { prompt: "rain", params: { audios: [URL_A] } }, "excluded"],
+    ["seed-audio-1.5", { prompt: "rain", params: { voice_id: "Tim", audios: [URL_A] } }, { prompt: "rain", params: { voice_id: "auto", audios: [URL_A] } }, "excluded"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A }, durations: { video: [3.9] } }, { prompt: "a fox", params: { video: URL_A }, durations: { video: [4] } }, "4-360 seconds"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A }, durations: { video: [361] } }, { prompt: "a fox", params: { video: URL_A }, durations: { video: [360] } }, "4-360 seconds"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [1.9] } }, { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [2] } }, "2-30 seconds"],
+    ["seed-audio-1.5-video-to-audio", { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [30.5] } }, { prompt: "a fox", params: { video: URL_A, audios: [URL_A] }, durations: { video: [10], audios: [30] } }, "2-30 seconds"],
+    ["seed-audio-1.5-video-dubbing", { params: { video: URL_A }, durations: { video: [3.9] } }, { params: { video: URL_A }, durations: { video: [4] } }, "4-360 seconds"],
+    ["seed-audio-1.5-video-dubbing", { params: { video: URL_A }, durations: { video: [361] } }, { params: { video: URL_A }, durations: { video: [360] } }, "4-360 seconds"],
   ];
 
   // Each entry: a model on an upstream that cannot take a row's param, or the row's value of it, so it refuses the row's
@@ -475,6 +536,8 @@ describe("the limits a reseller states beyond its schema", () => {
     "seedance-2.5-flash-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "seedance-2.0-fast-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
     "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
+    "seed-audio-1.5 on wavespeed: images": "WaveSpeed's text to audio takes no reference picture",
+    "seed-audio-1.5 on wavespeed: audios": "WaveSpeed's text to audio takes no voice sample",
   };
 
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the
@@ -677,7 +740,7 @@ describe("the limits a reseller states beyond its schema", () => {
         for (const when of movedByOne(reject.when)) {
           const key = `${model}: ${when}`;
           const moved = { ...definition, rejects: rejects.map((r, j) => (j === i ? { ...r, when } : r)) };
-          const mutant = createProvider({ config: { ...config, media: { models: { [model]: moved } } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+          const mutant = createProvider({ config: { ...config, media: { models: { [model]: moved } } }, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
           const told = (await verdicts(mutant.pricingRules(model))).some((v, k) => v !== before[k]);
           if (EQUIVALENT[key] === undefined) {
             if (!told) loose.push(key);

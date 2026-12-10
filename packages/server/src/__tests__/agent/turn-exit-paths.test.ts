@@ -229,6 +229,7 @@ describe("what a plain chat turn hands the model", () => {
       "delete_memory",
       "get_canvas_capabilities",
       "get_generation_template",
+      "get_model_usage",
       "get_product_guide",
       "get_skill",
       "list_generation_models",

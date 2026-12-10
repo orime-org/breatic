@@ -484,7 +484,7 @@ export function defineOneActionSuite(chosen: OneActionTransport): void {
       };
       let outcome: unknown = null;
       const count = await countOperation(board.socket, DOCUMENT, board.doc, async () => {
-        outcome = await landProposal(board.handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }));
+        outcome = await landProposal(board.handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
       });
       expect(outcome).toMatchObject({ outcome: 'applied', how: 'comment' });
       expectM1(count, 'S');

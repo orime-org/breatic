@@ -182,14 +182,13 @@ describe("what the guide says", () => {
     }
   });
 
-  // drawing-history.ts routes undo and redo to an open markup draft, and the
-  // canvas steps the markup size on [ and ] (CanvasSpace.tsx).
-  it("says the undo keys, the view bar's undo and [ ] act on markup while its panel is open", () => {
-    expect(webSource("spaces/canvas/mini-tool/drawing-history.ts")).toContain("if (draft?.mark != null) {");
-    const markup = renderProductGuide().split(`"${t("canvas.miniTool.image.mark.label")}" writes notes`)[1] ?? "";
-    expect(markup.split(`"${t("canvas.miniTool.image.expand.label")}"`)[0]).toMatch(
-      /Cmd\+Z or Ctrl\+Z and the view bar's undo and redo step through the markup.*\[ and \] keys.*next one drawn when none is selected.*while a text is being typed, these keys act on the text itself/s,
-    );
+  // A viewer's node menu holds Annotations alone (inner#2222): CanvasSpace lets a viewer's right-click through on a
+  // media node only, and NodeContextMenu's read-only form renders that one item.
+  it("says Annotations is on a media node's menu, for viewers too, and that notes follow what the node shows", () => {
+    expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
+    const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
+    expect(item).toMatch(/viewers too \(theirs is the only item on their menu\)/);
+    expect(item).toMatch(/Notes belong to what the node shows.*restored from History/s);
   });
 
   it("says the Space type row scrolls with the wheel and its arrow buttons, and names no arrow-key route", () => {
@@ -223,11 +222,20 @@ describe("what the guide says", () => {
     expect(text).toMatch(/round button with an upward arrow/i);
   });
 
-  it("says a proposal needs a canvas open, and that pressing without one shows a message", () => {
-    // The card itself carries no such text: pressing its button raises a toast.
-    const text = renderProductGuide();
-    expect(text).toMatch(/pressing it shows the message "[^"]+" and places nothing/);
-    expect(text).toContain(t("chat.proposal.needCanvas"));
+  // inner#2193: either button asks which canvas, and Run runs the group in order.
+  it("says each button asks which canvas, with the canvas in front first and a new one last", () => {
+    const proposals = section("Proposal cards");
+    expect(proposals).toContain(t("chat.proposal.pickCanvas"));
+    expect(proposals).toContain(t("chat.proposal.currentCanvas"));
+    expect(proposals).toContain(t("chat.proposal.newCanvas"));
+  });
+
+  it("says Run generates the group in order on the server, and what a node waiting or skipped shows", () => {
+    const proposals = section("Proposal cards");
+    expect(proposals).toMatch(/carries on when the user closes the page/);
+    expect(proposals).toContain(t("canvas.task.waitUpstream"));
+    expect(proposals).toContain(t("canvas.task.failure.upstream_failed"));
+    expect(proposals).toMatch(/pressing it again runs and charges the group again/);
   });
 
   it("says a placed proposal arrives with its mode, model and prompt written", () => {
@@ -240,7 +248,8 @@ describe("what the guide says", () => {
 
   it("says a proposal is grouped only when it places two or more nodes", () => {
     expect(section("Proposal cards")).toMatch(/grouped when there are two or more/i);
-    expect(section("Proposal cards")).toMatch(/shows no credits and no run time/);
+    // inner#2193: the card shows what Run costs, and still no run time.
+    expect(section("Proposal cards")).toMatch(/shows no run time/);
     expect(section("Proposal cards")).not.toMatch(/a clock|a star/);
   });
 
@@ -567,12 +576,15 @@ describe("what the guide says", () => {
     expect(doc).toMatch(/Shift\+Enter there starts a new block below/);
   });
 
-  it("says a sound panel can mention only connected text", () => {
+  // inner#2082: the prompt box takes the pool's kinds, the lyrics box text only.
+  it("says a sound panel mentions connected text, and pictures and sounds on a model that takes them", () => {
     const audio = webSource("spaces/canvas/generate/AudioGeneratePanelContainer.tsx");
     expect(audio).toContain("referenceKinds={NO_REFERENCE_KINDS}");
-    // Every editor the sound panel draws takes no reference kinds.
-    expect(audio).not.toMatch(/referenceKinds=\{(?!NO_REFERENCE_KINDS\})/);
-    expect(section("Inside the generation panel")).toMatch(/Here only a connected text node can be mentioned/);
+    expect(audio).toContain("useReferenceKinds(vm.pool)");
+    expect(section("Inside the generation panel")).toMatch(/on a model that takes reference pictures or sounds a\s+connected one of the kinds it takes as well/);
+    // Per mode (inner#2082): the Video to Audio pool takes sounds only.
+    expect(section("Inside the generation panel")).toMatch(/Seed Audio 1\.5 in Text to Speech takes connected pictures and sounds, and Seed Audio 1\.5 Video to Audio takes connected sounds only/);
+    expect(section("Inside the generation panel")).toMatch(/The lyrics box mentions text only/);
   });
 
   it("says the X on a connected node's chip deletes the connection", () => {
@@ -1164,7 +1176,7 @@ describe("mini-tools and the task rows", () => {
   it("names every tool by the label its menu row shows, under the Tools row", () => {
     const tools = section("Mini-tools");
     expect(tools).toContain(`"${t("canvas.nodeMenu.tools")}"`);
-    for (const tool of MINI_TOOLS) {
+    for (const tool of MINI_TOOLS.filter((one) => one.retired !== true)) {
       expect(tools).toContain(`"${t(tool.labelKey)}"`);
     }
   });
@@ -1181,7 +1193,7 @@ describe("mini-tools and the task rows", () => {
   // Each tool says what it is for, so the agent can match a need to a tool.
   it("says what every tool is for, next to its name", () => {
     const tools = section("Mini-tools");
-    for (const tool of MINI_TOOLS) {
+    for (const tool of MINI_TOOLS.filter((one) => one.retired !== true)) {
       expect(tools).toContain(`"${t(tool.labelKey)}": ${tool.guide}`);
     }
   });

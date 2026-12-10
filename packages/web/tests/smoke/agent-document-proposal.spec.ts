@@ -514,6 +514,50 @@ test('a rewrite replaces the passage as one undo step', async () => {
   await expect(card).toHaveAttribute('data-state', 'idle');
 });
 
+test('a setting card lands as the card the extract makes, with its suggestion, as one undo step (inner#2322)', async () => {
+  const docId = await openDocumentWithText();
+  await answerWith((_blocks, spaceId) => ({
+    proposalId: crypto.randomUUID(),
+    spaceId,
+    spaceName: 'Doc',
+    kind: 'card',
+    blockId: null,
+    body: 'character card: Forrest',
+    title: 'Forrest\'s card',
+    heading: '',
+    original: '',
+    blockType: null,
+    lossy: false,
+    card: {
+      kind: 'character',
+      item: {
+        name: 'Forrest',
+        scenes: '1, 3, 7',
+        fields: { age: 'about 30', gender: 'male', identity: 'veteran', look: 'crew cut', outfit: 'light suit', personality: '' },
+        suggestions: [{ field: 'personality', value: 'simple, steadfast', basis: 'scenes 3 and 7' }],
+      },
+      sourceSpaceId: spaceId,
+    },
+  }));
+
+  const card = await askForTheCard();
+  await expect(card.getByTestId('doc-proposal-setting-card')).toContainText('simple, steadfast');
+  const before = await undoStack(docId);
+  await card.getByRole('button', { name: 'Insert' }).click();
+
+  await expect(card).toHaveAttribute('data-state', 'applied');
+  const landed = page.locator(`${DOCUMENT_EDITOR} [data-node-type="docTable"]`);
+  await expect(landed).toHaveCount(1);
+  await expect(landed).toContainText('Forrest');
+  await expect(landed).toContainText('crew cut');
+  await expect(landed).toContainText('simple, steadfast');
+  expect(await undoStack(docId)).toBe(before + 1);
+
+  await undoStack(docId, true);
+  await expect(landed).toHaveCount(0);
+  await expect(card).toHaveAttribute('data-state', 'idle');
+});
+
 for (const theme of ['light', 'dark']) {
   test(`an insert puts a table after the passage, opening the document when another Space is in front (${theme})`, async () => {
     const errors: string[] = [];

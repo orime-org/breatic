@@ -186,8 +186,7 @@ function runsOf(proposal: CanvasProposal): number[] {
  * one group.
  *
  * Every generation ends with one more line saying where its setup is found:
- * what the agent wrote lives in the generation panel, and a user new to the
- * canvas does not know a right-click opens it (#289).
+ * what the agent wrote shows in the node's generation panel (#289).
  * @param proposal - The proposal the card draws.
  * @param lines - The words for that last line, in the user's language.
  * @returns One group per node that asks for anything, in the proposal's order.

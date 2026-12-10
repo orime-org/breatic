@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Writes the reviewed request bodies of every OpenRouter binding (inner#2160), which
+ * Writes the reviewed request bodies of every OpenRouter binding (inner#2160) and of our gateway's generated bindings
+ * (inner#2339), which
  * `packages/provider/src/media/__tests__/reseller-body-fixture.test.ts` compares the bindings
  * against. Run from the repository root with `pnpm provider:reseller-bodies`; it calls no upstream.
  *
@@ -35,8 +36,9 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import type { CatalogBound, CatalogGate } from "../packages/provider/src/config/__tests__/shipped.js";
-import type { MediaBinding } from "../packages/provider/src/config/schema.js";
+import { parseProviderConfig, type MediaBinding } from "../packages/provider/src/config/schema.js";
 import type { SampleRun } from "../packages/provider/src/media/__tests__/reseller-bodies.js";
+import { afterSwitches } from "../packages/provider/src/media/body.js";
 import { isPresent } from "../packages/provider/src/pricing/estimate.js";
 
 // The test helpers read `__dirname`, which only a CommonJS load of them has.
@@ -199,82 +201,87 @@ function shotsAddingUp(value: unknown, param: CatalogParam | undefined, params: 
 }
 
 const written = new Set<string>();
-for (const [model, { upstreams: bindings }] of Object.entries(config.media.models)) {
+// Our gateway's bindings are generated from the resellers' (`passthrough`): they send our params as they are, so their
+// samples vary only the switches that ask for a step after the model.
+const { exclusive } = parseProviderConfig(config);
+const sampled: [string, MediaBinding][] = [
+  ...Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => (RESELLERS as readonly string[]).includes(b.upstream)).map((b): [string, MediaBinding] => [model, b as MediaBinding])),
+  ...Object.entries(exclusive?.bindings ?? {}),
+];
+for (const [model, binding] of sampled) {
   // A retired model is outside the catalog: its bindings only finish runs opened on it, and it gets no sample.
   if (!entries.has(model)) continue;
-  for (const binding of bindings.filter((b) => (RESELLERS as readonly string[]).includes(b.upstream))) {
-    const params = offered.get(model) ?? {};
-    const bound = Object.keys(binding.params ?? {});
-    const defaults = Object.fromEntries(Object.entries(params).map(([name, p]) => [name, p.default]).filter(([, v]) => v !== undefined && v !== null));
-    // A source the catalog requires, a voice the panel fills from the upstream's list, and the text of a param the panel
-    // always sends from its editor are in every run the application sends.
-    const required: Record<string, unknown> = {};
-    for (const [name, p] of Object.entries(params)) {
-      if (defaults[name] !== undefined) continue;
-      if (p.fill === "editor") required[name] = SAMPLE_TEXT;
-      if (p.optional === true) continue;
-      if (p.accepts !== undefined) required[name] = sampleOf(name, p);
-      else if (p.remote_source !== undefined) {
-        const voice = coveredValues(name, p, binding)[0];
-        if (voice !== undefined) required[name] = voice;
-      }
+  const params = offered.get(model) ?? {};
+  const bound = binding.passthrough === true ? afterSwitches(binding) : Object.keys(binding.params ?? {});
+  const defaults = Object.fromEntries(Object.entries(params).map(([name, p]) => [name, p.default]).filter(([, v]) => v !== undefined && v !== null));
+  // A source the catalog requires, a voice the panel fills from the upstream's list, and the text of a param the panel
+  // always sends from its editor are in every run the application sends.
+  const required: Record<string, unknown> = {};
+  for (const [name, p] of Object.entries(params)) {
+    if (defaults[name] !== undefined) continue;
+    if (p.fill === "editor") required[name] = SAMPLE_TEXT;
+    if (p.optional === true) continue;
+    if (p.accepts !== undefined) required[name] = sampleOf(name, p);
+    else if (p.remote_source !== undefined) {
+      const voice = coveredValues(name, p, binding)[0];
+      if (voice !== undefined) required[name] = voice;
     }
-    // A run the application sends carries material for the model's first source group.
-    // A binding that takes no material runs the model only in a mode that needs none, so that run comes first.
-    const group = sourceGroups.get(model)?.[0];
-    const seeded = group?.any_of[0];
-    const plainParams = resolvedParams(entries.get(model)!, { ...defaults, ...required });
-    let firstParams = plainParams;
-    if (group !== undefined && seeded !== undefined && params[seeded] !== undefined && !group.any_of.some((p) => isPresent(defaults[p] ?? required[p]))) {
-      firstParams = resolvedParams(entries.get(model)!, { ...defaults, ...required, [seeded]: sampleOf(seeded, params[seeded]) });
-      const seededTaken = await takes(model, binding, firstParams, promptOf(model, binding, firstParams));
-      if (!seededTaken && hasPlainMode(entries.get(model)!)) firstParams = plainParams;
-    }
-    const first: Run = { params: firstParams, prompt: promptOf(model, binding, firstParams) };
-    const candidates: (Run | undefined)[] = [first];
-    for (const name of bound) {
-      const values = coveredValues(name, params[name], binding);
-      for (const value of values) if (String(value) !== String(firstParams[name])) candidates.push(withParam(model, binding, first, name, value, params[name]));
-      if (values.length === 0 && firstParams[name] === undefined && params[name] !== undefined) candidates.push(withParam(model, binding, first, name, sampleOf(name, params[name]), params[name]));
-    }
-    const runs: Run[] = [];
-    for (const run of candidates) if (run !== undefined && (await takes(model, binding, run.params, run.prompt))) runs.push(run);
-    if (runs.length === 0) throw new Error(`${model} on ${binding.upstream}: the binding takes none of the sample runs`);
-    // A value no run above carries is tried on each run taken, and listed as untaken when every one refuses it.
-    const untaken: { param: string; value: unknown }[] = [];
-    for (const name of bound) {
-      const values = coveredValues(name, params[name], binding);
-      const wanted = values.length === 0 && !runs.some((r) => r.params[name] !== undefined && r.params[name] !== null) && params[name] !== undefined ? [sampleOf(name, params[name])] : values;
-      for (const value of wanted) {
-        if (runs.some((r) => r.params[name] !== undefined && r.params[name] !== null && String(r.params[name]) === String(value))) continue;
-        let taken: Run | undefined;
-        for (const run of [...runs]) {
-          const trial = withParam(model, binding, run, name, value, params[name]);
-          if (trial !== undefined && (await takes(model, binding, trial.params, trial.prompt))) {
-            taken = trial;
-            break;
-          }
-        }
-        if (taken !== undefined) runs.push(taken);
-        else untaken.push({ param: name, value });
-      }
-    }
-    const { runs: samples, steps } = await sampledCalls(model, binding, runs);
-    const path = resolve(BODIES, binding.upstream, `${model}.json`);
-    writeJson(path, {
-      model,
-      upstream: binding.upstream,
-      model_id: binding.model_id,
-      runs: samples,
-      ...(untaken.length === 0 ? {} : { untaken }),
-      steps,
-    });
-    written.add(path);
   }
+  // A run the application sends carries material for the model's first source group.
+  // A binding that takes no material runs the model only in a mode that needs none, so that run comes first.
+  const group = sourceGroups.get(model)?.[0];
+  const seeded = group?.any_of[0];
+  const plainParams = resolvedParams(entries.get(model)!, { ...defaults, ...required });
+  let firstParams = plainParams;
+  if (group !== undefined && seeded !== undefined && params[seeded] !== undefined && !group.any_of.some((p) => isPresent(defaults[p] ?? required[p]))) {
+    firstParams = resolvedParams(entries.get(model)!, { ...defaults, ...required, [seeded]: sampleOf(seeded, params[seeded]) });
+    const seededTaken = await takes(model, binding, firstParams, promptOf(model, binding, firstParams));
+    if (!seededTaken && hasPlainMode(entries.get(model)!)) firstParams = plainParams;
+  }
+  const first: Run = { params: firstParams, prompt: promptOf(model, binding, firstParams) };
+  const candidates: (Run | undefined)[] = [first];
+  for (const name of bound) {
+    const values = coveredValues(name, params[name], binding);
+    for (const value of values) if (String(value) !== String(firstParams[name])) candidates.push(withParam(model, binding, first, name, value, params[name]));
+    if (values.length === 0 && firstParams[name] === undefined && params[name] !== undefined) candidates.push(withParam(model, binding, first, name, sampleOf(name, params[name]), params[name]));
+  }
+  const runs: Run[] = [];
+  for (const run of candidates) if (run !== undefined && (await takes(model, binding, run.params, run.prompt))) runs.push(run);
+  if (runs.length === 0) throw new Error(`${model} on ${binding.upstream}: the binding takes none of the sample runs`);
+  // A value no run above carries is tried on each run taken, and listed as untaken when every one refuses it.
+  const untaken: { param: string; value: unknown }[] = [];
+  for (const name of bound) {
+    const values = coveredValues(name, params[name], binding);
+    const wanted = values.length === 0 && !runs.some((r) => r.params[name] !== undefined && r.params[name] !== null) && params[name] !== undefined ? [sampleOf(name, params[name])] : values;
+    for (const value of wanted) {
+      if (runs.some((r) => r.params[name] !== undefined && r.params[name] !== null && String(r.params[name]) === String(value))) continue;
+      let taken: Run | undefined;
+      for (const run of [...runs]) {
+        const trial = withParam(model, binding, run, name, value, params[name]);
+        if (trial !== undefined && (await takes(model, binding, trial.params, trial.prompt))) {
+          taken = trial;
+          break;
+        }
+      }
+      if (taken !== undefined) runs.push(taken);
+      else untaken.push({ param: name, value });
+    }
+  }
+  const { runs: samples, steps } = await sampledCalls(model, binding, runs);
+  const path = resolve(BODIES, binding.upstream, `${model}.json`);
+  writeJson(path, {
+    model,
+    upstream: binding.upstream,
+    model_id: binding.model_id,
+    runs: samples,
+    ...(untaken.length === 0 ? {} : { untaken }),
+    steps,
+  });
+  written.add(path);
 }
 
 let removed = 0;
-for (const upstream of RESELLERS) {
+for (const upstream of [...RESELLERS, ...(exclusive === undefined ? [] : [exclusive.upstream])]) {
   const dir = resolve(BODIES, upstream);
   if (!existsSync(dir)) continue;
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {

@@ -36,7 +36,7 @@ import { checkParams } from "@domain/agent/tools/proposal-params-check.js";
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { gateWords, nodeLabel } from "@domain/agent/tools/proposal-refusals.js";
 import { entriesFor, entryPhrase, holdingsOf, holdingSubject, type Entry } from "@domain/agent/tools/proposal-routing.js";
-import { GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
+import { GET_MODEL_USAGE, GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
 import { limitWords } from "@domain/agent/tools/upstream-refusal.js";
 
 /**
@@ -129,37 +129,6 @@ export function renderPrice(price: CreditEstimate, at = "at its defaults"): stri
     case "per_thousand_chars":
       return `${credits} credits per 1000 characters of prompt`;
   }
-}
-
-/** Estimates summed together, and which way the sum may move. */
-export interface EstimateSum {
-  credits: number;
-  /** A run left out of the sum or priced at least: the charge may be more. */
-  floor: boolean;
-  /** A run priced up to: the charge may be less. */
-  ceiling: boolean;
-  /** How many runs are left out of the sum: unpriced, or priced per 1000 characters with no words to count. */
-  left: number;
-}
-
-/**
- * Several runs' estimates summed, the one sum a template's cost and a
- * proposal's total are both worded from: a run unpriced or priced per 1000
- * characters is left out and makes the sum a floor, as does one priced at
- * least; one priced up to makes it a ceiling.
- * @param prices - Each run's estimate, undefined when unpriced.
- * @returns The sum, or undefined when no estimate could be summed.
- */
-export function sumEstimates(prices: readonly (CreditEstimate | undefined)[]): EstimateSum | undefined {
-  const summed = prices.flatMap((price) => (price === undefined || price.bound === "per_thousand_chars" ? [] : [price]));
-  if (summed.length === 0) return undefined;
-  const left = prices.length - summed.length;
-  return {
-    credits: summed.reduce((sum, price) => sum + price.credits, 0),
-    floor: left > 0 || summed.some((price) => price.bound === "at_least"),
-    ceiling: summed.some((price) => price.bound === "at_most"),
-    left,
-  };
 }
 
 /**
@@ -496,7 +465,7 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
     "and mode to pass here. Propose only a model this returns, and only " +
     `parameters it names. How the user fills a source parameter on screen is in ${GET_PRODUCT_GUIDE}, section "Source slots". ` +
     "To price a step at the settings it will run at, pass them as params. " +
-    "What a model is good at is what its line here says; a strength its line does not name, such as lettering, is not one of its strengths. " +
+    `Each line tells the models apart in a sentence; ${GET_MODEL_USAGE} has each model's fuller usage notes. ` +
     "With target 3d it lists the 3D Space's models for t23d or i23d instead, with no nodeType, each with " +
     "the values it forces and why; propose those with propose_scene_generation.",
   inputSchema,

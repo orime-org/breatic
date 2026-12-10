@@ -235,7 +235,7 @@
       "unavailable": "这个工具暂时不可用。",
       "invalidParam": "“{name}”的值这个工具不支持。",
       "foreignSource": "这个文件无法处理。",
-      "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的音频。",
+      "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的{kind, select, video {视频} other {音频}}。",
       "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
@@ -356,6 +356,53 @@
         "buildWorkflow": "帮我在 Canvas 上搭一个生成角色三视图的流程",
         "annotateDocument": "帮我给 Document 提修改意见",
         "writePrompt": "帮我写一个生成插画的提示词"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "我来写故事：结构、人物、对白和剧本格式",
+          "quick": {
+            "q1": "帮我把这个点子写成三分钟短片剧本",
+            "q2": "帮我梳理这个故事的结构",
+            "q3": "帮我给主角写一份人物小传",
+            "q4": "帮我把剧本里的人物都建成角色卡"
+          }
+        },
+        "director": {
+          "intro": "我来把握整体：风格、节奏、表演和每个镜头的意图",
+          "quick": {
+            "q1": "帮我定这支片子的整体风格和节奏",
+            "q2": "帮我把剧本拆成场次并说明每场的意图",
+            "q3": "这场戏演员该怎么演",
+            "q4": "帮我把剧本拆成分镜卡"
+          }
+        },
+        "art_director": {
+          "intro": "我来定视觉：画风、色彩、场景和服化道",
+          "quick": {
+            "q1": "帮我给这个故事出几个视觉方向",
+            "q2": "帮我做一份风格表：色板、光线、材质",
+            "q3": "帮我把主要场景建成场景卡",
+            "q4": "帮我把剧本里的道具建成道具卡"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "我来拆镜头：分镜表、景别、机位、运镜和时长",
+          "quick": {
+            "q1": "帮我把这段剧本拆成分镜表",
+            "q2": "帮我把分镜建成分镜卡",
+            "q3": "帮我画出第 1 场的分镜",
+            "q4": "帮我检查这几个镜头接得顺不顺"
+          }
+        },
+        "character": {
+          "intro": "我演你故事里的一个人物：怎么理解角色、我的形象、出场镜头和角色卡",
+          "quick": {
+            "q1": "说说你对这个人物的理解",
+            "q2": "你的形象描述在哪个 Space 里",
+            "q3": "帮我建你的角色卡",
+            "q4": "第 1 场你打算怎么演"
+          }
+        }
       }
     },
     "history": {
@@ -421,6 +468,7 @@
       "savingImage": "正在保存图片",
       "checkingModels": "正在查可用的模型",
       "readingGuide": "正在查产品怎么用",
+      "readingModelUsage": "正在查模型的用法",
       "readingTemplate": "正在读模板",
       "readingSkill": "正在读做法",
       "understanding": "正在查看媒体",
@@ -445,6 +493,7 @@
         "listModels": "查可用的模型",
         "canvasCapabilities": "查 Canvas 能做什么",
         "productGuide": "查产品怎么用",
+        "modelUsage": "查模型的用法",
         "searchConversations": "查找你的对话",
         "readConversation": "读对话记录",
         "readNodeHistory": "查节点的历史",
@@ -495,13 +544,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使用",
-      "building": "正在建…",
       "failed": "没建成，可以再试一次。",
       "expired": "这张提议已过期，请让 Agent 重新提议。",
-      "needCanvas": "先打开一个 Canvas。",
-      "promptReady": "提示词已写好，右键节点选「生成」，在打开的生成面板里查看",
-      "settingsReady": "设置已配好，右键节点选「生成」，在打开的生成面板里查看"
+      "promptReady": "提示词已写好，可在节点的生成面板里查看",
+      "settingsReady": "设置已配好，可在节点的生成面板里查看",
+      "place": "放置",
+      "run": "执行",
+      "pickCanvas": "放到哪个 Canvas",
+      "currentCanvas": "当前",
+      "newCanvas": "新建 Canvas",
+      "total": "执行约 {credits} 积分",
+      "totalAtLeast": "执行至少 {credits} 积分",
+      "totalAtMost": "执行最多 {credits} 积分",
+      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -595,22 +650,21 @@
         "screenwriter": "编剧",
         "director": "导演",
         "art_director": "美术",
-        "storyboard_artist": "分镜师"
+        "storyboard_artist": "分镜师",
+        "character": "演员"
       },
       "roleDesc": {
         "general": "什么都能帮，照常规出片流程推进",
         "screenwriter": "故事、结构、人物、对白、剧本格式",
         "director": "整体风格、节奏、表演、镜头意图",
         "art_director": "视觉风格、色彩、场景、服化道",
-        "storyboard_artist": "分镜表、景别、机位、运镜、时长"
+        "storyboard_artist": "分镜表、景别、机位、运镜、时长",
+        "character": "故事里的一个人物：形象、出场镜头、表演"
       },
       "roleEditor": {
-        "title": "角色",
-        "description": "只改这个 Agent 自己的一份，从下一轮回答起生效。",
         "content": "角色内容",
         "restore": "恢复模板",
-        "loadFailed": "角色模板没有加载出来，请刷新页面后再试。",
-        "open": "编辑角色"
+        "loadFailed": "角色模板没有加载出来，请刷新页面后再试。"
       },
       "status": {
         "running": "执行任务中",
@@ -742,6 +796,8 @@
       "reference": "参考",
       "referenceTip": "从 Canvas 选图作为参考",
       "referenceTipAudio": "从 Canvas 选文字作为参考",
+      "referenceTipAudioMedia": "从 Canvas 选文字、图片或音频作为参考",
+      "referenceTipAudioSound": "从 Canvas 选文字或音频作为参考",
       "emptyImageReference": "尚未生成或上传",
       "emptyTextReference": "暂无内容",
       "refuseInsertModeOff": "这一档不使用参考素材",
@@ -934,6 +990,7 @@
         "generate_audio": "生成音频",
         "enable_prompt_expansion": "扩写提示词",
         "keep_original_sound": "保留原声",
+        "prime": "Prime",
         "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",
@@ -960,13 +1017,20 @@
         "texture_seed": "贴图种子",
         "texture_alignment": "贴图对齐",
         "orientation": "朝向",
-        "enable_image_autofix": "图片自动修正"
+        "enable_image_autofix": "图片自动修正",
+        "complexity": "构图规划",
+        "background_mode": "背景",
+        "instructions": "表达指示",
+        "glossaries": "术语表",
+        "split": "拆成"
       },
       "paramField": {
         "speaker": "名字",
         "voice": "音色",
         "text": "文字",
-        "pronunciation": "读作"
+        "pronunciation": "读作",
+        "source": "原词",
+        "target": "译为"
       },
       "storyboard": {
         "shots": "镜头",
@@ -1018,16 +1082,23 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "上传",
+      "replace": "替换",
       "tools": "工具",
       "lock": "锁定节点",
       "unlock": "解锁节点",
       "resetEmpty": "重置为空图片",
       "history": "历史记录",
+      "annotate": "批注",
       "snapshot": "保存快照",
       "download": "下载",
       "understand": "理解",
       "transcribe": "转写",
       "openSourceAnimation": "打开源动画"
+    },
+    "replaceContent": {
+      "pickBanner": "点选一个同类节点，用它的内容替换",
+      "failed": "替换没有完成，请重试",
+      "pending": "替换中…"
     },
     "edge": {
       "delete": "删除连线"
@@ -1158,6 +1229,15 @@
         "tool_failed": "工具没能处理这个文件。",
         "no_audio_track": "{kind, select, audio {这段音频读不出声音。} other {这个视频没有音轨。}}",
         "cut_short": "内容太长，没能转写完。",
+        "upstream_failed": "上一步没有生成出来，这一步没有运行。",
+        "missing_source": "这个模型需要源素材，这一步没有给，没有运行。",
+        "prompt_not_taken": "这个模型在当前设置下不接受提示词，没有运行。",
+        "too_many_inputs": "这一步给模型的同类输入超过了它能接受的个数，没有运行。",
+        "param_too_short": "这个模型需要的一项设置是空的，没有运行。",
+        "storage_full": "Studio 存储已满，没有运行。",
+        "spend_cap_reached": "已达到每月消耗上限，没有运行。",
+        "account_inactive": "轮到这一步时，执行它的账号无法开始运行，没有运行。",
+        "no_access": "轮到这一步时，执行它的人已不能编辑这个 Project，没有运行。",
         "cancelled": "已取消。",
         "input_refused": "{model} 接不了现在的设置，请改设置或换个模型。",
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
@@ -1166,6 +1246,8 @@
         "upstream_unavailable": "连不上 {upstream}，稍后再试。",
         "upstream_not_offered": "这次运行用的上游在这里已不再提供 {model}，请重新运行。",
         "tool_not_offered": "这个工具已不再提供。",
+        "model_retired": "这次运行用的模型已下架。",
+        "track_missing": "{track, select, speaker {这段音频里没有对白。} sfx {这段音频里没有音效。} bgm {这段音频里没有音乐。} other {这段音频里没有这类音轨。}}",
         "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
@@ -1185,6 +1267,8 @@
       "waitReasonOther": "发起人同时运行的任务已达上限，等发起人前面的任务结束后自动开始。",
       "waitReasonOtherLimit": "发起人同时运行的任务已达上限（{limit} 个），等发起人前面的任务结束后自动开始。",
       "waitReasonEach": "{count, plural, =1 {这条排队任务会在它的发起人同时运行的任务少于上限后自动开始。} other {每条排队任务会在它的发起人同时运行的任务少于上限后自动开始。}}",
+      "waitUpstream": "等上一步完成后开始。",
+      "waitUpstreamEach": "{count} 个任务在等上一步完成",
       "waitReasonEachLimit": "{count, plural, =1 {这条排队任务会在它的发起人同时运行的任务少于上限（{limit} 个）后自动开始。} other {每条排队任务会在它的发起人同时运行的任务少于上限（{limit} 个）后自动开始。}}"
     },
     "panel": {
@@ -1326,11 +1410,14 @@
         },
         "split": {
           "label": "分割"
+        },
+        "translate": {
+          "label": "视频翻译"
         }
       },
       "audio": {
         "separate": {
-          "label": "人声分离"
+          "label": "音轨分离"
         },
         "denoise": {
           "label": "降噪"
@@ -1464,13 +1551,14 @@
         "imageTooLarge": "这张图片太大，这台设备上无法调色。",
         "sourceTooLargeToExpand": "这张图片已经到外扩能做的最大尺寸。",
         "ratioTooLarge": "超出外扩能做的最大尺寸",
-        "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的音频。",
+        "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的{kind, select, video {视频} other {音频}}。",
         "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
         "joinClips": "片段 · 按顺序拼接，可拖动调整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再加一段才能执行。",
-        "joinTooMany": "最多 {n} 段"
+        "joinTooMany": "最多 {n} 段",
+        "outputsNote": "结果放进 {count} 个新节点：{names}"
       },
       "adjust": {
         "exposure": "曝光",
@@ -3433,8 +3521,7 @@
         "nudgeFar": "移得更远",
         "pan": "平移",
         "zoom": "缩放",
-        "brushSize": "画笔或备注大小",
-        "deleteMark": "删除选中的备注",
+        "brushSize": "画笔大小",
         "closePanel": "关闭面板",
         "exitPick": "退出选取",
         "cancelNote": "取消放批注"
@@ -3465,6 +3552,26 @@
     },
     "toolsBar": {
       "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "批注 · {name}",
+      "failed": "批注没有保存成功。",
+      "placeholder": "写下要改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解决",
+      "discardTitle": "放弃这条批注？",
+      "discard": "放弃",
+      "keepWriting": "继续写",
+      "none": "还没有批注",
+      "noneOpen": "没有未解决的批注",
+      "replies": "{count} 条回复",
+      "whole": "整体",
+      "pin": "钉",
+      "hasPin": "有位置",
+      "hasDrawing": "有图形",
+      "draw": "画图",
+      "audioHint": "点时间条跳转，在上面拖动标出时间段",
+      "openCount": "{count} 条未解决的批注"
     }
   },
   "auth": {
@@ -3914,7 +4021,8 @@
         "resolve": "解决",
         "reopen": "重新打开",
         "deleteThread": "删除",
-        "deleteReply": "删除这条回复"
+        "deleteReply": "删除这条回复",
+        "edit": "编辑这条评论"
       },
       "schemaOutdated": {
         "headline": "Document 编辑器已更新",
@@ -4121,8 +4229,8 @@
         "adopt": "采用",
         "noSuggestion": "剧本里没写到，生成时会按模型的理解来，建议补上",
         "style": "风格",
-        "styleNote": "提取时选的，已经写进这张卡",
-        "noStyle": "提取时没有选风格",
+        "styleNote": "建卡时选的，已经写进这张卡",
+        "noStyle": "建卡时没有选风格",
         "prompt": "生成提示词",
         "promptStyle": "含风格「{style}」",
         "copy": "复制",
@@ -4130,7 +4238,17 @@
         "placeholder": "[{field}待补]",
         "separator": "，"
       },
+      "open": {
+        "chooseTitle": "打开「{file}」",
+        "replace": "覆盖当前内容",
+        "insert": "插入到末尾",
+        "replaced": "已用「{file}」覆盖。按 Cmd/Ctrl+Z 可以撤销。",
+        "unsupported": "不支持这种文件，可以打开 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」里没有读到文字。",
+        "unreadable": "「{file}」打不开，可能已损坏或设了密码。"
+      },
       "rail": {
+        "open": "打开文件",
         "comments": "批注",
         "snapshots": "快照",
         "extract": {
@@ -4614,8 +4732,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "通过邮箱邀请",
-    "invitePlaceholder": "邮箱地址",
+    "inviteSection": "邀请",
+    "invitePlaceholder": "输入名字或邮箱",
     "inviteButton": "发送邀请",
     "inviteSending": "发送中…",
     "inviteSent": "邀请已发送。",
@@ -4631,7 +4749,14 @@
     "pendingBadge": "{role} · 待确认",
     "revoke": "撤销",
     "revokeSuccess": "邀请已撤销。",
-    "revokeFailed": "无法撤销邀请，请重试。"
+    "revokeFailed": "无法撤销邀请，请重试。",
+    "inviteButtonCount": "发送邀请（{count}）",
+    "inviteEmailRow": "邀请 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀请",
+    "noOtherMembers": "Studio 里没有其他成员",
+    "noMatch": "没有匹配的成员",
+    "invitesSent": "已发送 {count} 份邀请。"
   },
   "notifications": {
     "title": "通知",
@@ -4681,7 +4806,10 @@
       "storageQuotaExceeded": "存储已满",
       "creditRefundCompleted": "{credits} 积分的退款已完成",
       "creditRefundRejected": "{credits} 积分的退款申请未通过",
-      "creditRefundRestored": "{credits} 积分已恢复到你的账号"
+      "creditRefundRestored": "{credits} 积分已恢复到你的账号",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回复了「{space}」里的批注",
+      "annotationReply": "{actor} 回复了「{space}」里的批注"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4698,7 +4826,8 @@
       "hours": "{count} 小时后过期",
       "days": "{count} 天后过期"
     },
-    "openDecision": "去答复"
+    "openDecision": "去答复",
+    "openAnnotation": "打开"
   },
   "connection": {
     "banner": {
@@ -5883,5 +6012,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下载 {received}",
     "close": "关闭"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "这条批注所在的内容已被删除",
+      "earlierMedia": "这条批注在早先的版本上，从历史记录恢复后可以看到",
+      "earlierMediaReadOnly": "这条批注在早先的版本上",
+      "empty": "没有成员",
+      "noticeFailed": "通知没有发出去",
+      "spaceGone": "这个 Space 已删除",
+      "commentGone": "这条批注已删除",
+      "threadGone": "这条批注已删除"
+    }
   }
 }

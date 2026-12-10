@@ -469,7 +469,7 @@ describe('generation templates', () => {
     const QWEN = 'qwen-image-edit-multiple-angles';
     const T2V = 'seedance-2.5-text-to-video';
     const I2V = 'seedance-2.5-image-to-video';
-    const GPT_T2I = 'gpt-image-2.5-sunburst-text-to-image';
+    const GPT_T2I = 'gpt-image-2.6-sunburst-text-to-image';
     /** A 15-second widescreen H3 reference video, the music video's clip that plays the music it is given. */
     const H3_15: Pick<TemplateGenerateNode, 'type' | 'mode' | 'model' | 'params'> = { type: 'video', mode: 'ref', model: MINIMAX, params: { aspect_ratio: '16:9', duration: 15 } };
     /**
@@ -497,7 +497,7 @@ describe('generation templates', () => {
       'character-bible': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '4:3', resolution: '4k' } } },
       'expression-sheet': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9', resolution: '4k' } } },
       'character-design-from-text': {
-        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '3:4' } },
+        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '3:4' } },
         result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '4:3', resolution: '4k' } },
       },
       'single-view-refs-scene': {
@@ -515,7 +515,7 @@ describe('generation templates', () => {
       'character-showcase-orbit': { result: { type: 'video', mode: 'ref', model: MINIMAX, params: { aspect_ratio: '16:9', duration: 6 } } },
       'food-money-shot': ref(8),
       'recipe-process-montage': ref(15),
-      'dish-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '4:5' } } },
+      'dish-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '4:5' } } },
       'app-launch-promo': ref(15),
       'brand-origin-film': {
         result: { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '16:9', duration: 20, generate_audio: true }, shots: [{ seconds: 4 }, { seconds: 4 }, { seconds: 4 }, { seconds: 4 }, { seconds: 4 }] },
@@ -579,9 +579,9 @@ describe('generation templates', () => {
       'game-ui-livestream': ref(12, '9:16'),
       'travel-city-walk': ref(24),
       'twist-comedy-skit': ref(15),
-      'name-as-world-typography': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '3:4' } } },
+      'name-as-world-typography': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '3:4' } } },
       'destination-festival-poster': { result: { type: 'image', mode: 't2i', model: 'seedream-v5.5-text-to-image', params: { aspect_ratio: '3:4' } } },
-      'photo-paper-diorama': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '3:4' } } },
+      'photo-paper-diorama': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '3:4' } } },
       'product-ad-15s': {
         still: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '9:16' } },
         ...ref(15),
@@ -595,12 +595,12 @@ describe('generation templates', () => {
       'cartoon-gag': ref(5),
       '3d-cartoon-short': {
         result: { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '16:9', duration: 10, generate_audio: true } },
-        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '1:1' } },
+        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '1:1' } },
       },
       'stop-motion-short': ref(8, '1:1'),
       'anime-scene': {
         result: { type: 'video', mode: 'i2v', model: I2V, params: { duration: 6, generate_audio: true } },
-        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
+        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
       },
       'storyboard-sheet-9': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9', resolution: '4k' } } },
       'comic-page': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3', resolution: '4k' } } },
@@ -619,7 +619,7 @@ describe('generation templates', () => {
           shots: [{ seconds: 3 }, { seconds: 3 }, { seconds: 3 }, { seconds: 3 }],
         },
       },
-      'film-style-still': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
+      'film-style-still': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
       'era-walkthrough-montage': {
         result: { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '16:9', duration: 12, generate_audio: true } },
         silent: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
@@ -650,10 +650,10 @@ describe('generation templates', () => {
         'right-voice': { type: 'audio', mode: 'tts', model: 'minimax-speech-2.8-hd', params: { emotion: 'neutral' } },
       },
       'talking-own-voice': { result: { type: 'video', mode: 'talking_head', model: 'omnihuman-1.5', params: {} } },
-      'product-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '1:1', resolution: '4k' } } },
+      'product-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '1:1', resolution: '4k' } } },
       'product-hero-motion': {
         result: { type: 'video', mode: 'i2v', model: I2V, params: { duration: 5, generate_audio: false } },
-        still: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '1:1' } },
+        still: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '1:1' } },
       },
       'product-turntable-360': ref(10, '1:1'),
       'product-particle-reveal': {
@@ -743,10 +743,10 @@ describe('generation templates', () => {
           shots: [{ seconds: 3 }, { seconds: 3 }, { seconds: 3 }, { seconds: 3 }, { seconds: 3 }],
         },
       },
-      'scene-plate': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
+      'scene-plate': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
       'drama-single-scene': {
         ...ref(15, '16:9'),
-        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
+        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
       },
       'short-drama-reversal': ref(15),
       'emotional-dialogue-timeline': {
@@ -1153,7 +1153,7 @@ describe('e-commerce ad templates (inner#1811)', () => {
     const still = byId('product-ad-15s')?.nodes.find((node) => node.key === 'still');
     expect(still?.role === 'generate' ? still.model : undefined).toBe('nano-banana-pro-edit-ultra');
     expect(note).toMatch(/still runs on nano-banana-pro-edit-ultra, which kept the product's proportions/);
-    expect(note).toContain('gpt-image-2.5-sunburst-edit changed them');
+    expect(note).toContain('GPT Image 2.5 Sunburst, since retired, changed them');
   });
 });
 
@@ -1951,7 +1951,7 @@ describe('film styles are for text to image only (inner#2274)', () => {
     expect(still?.inputs).toEqual([]);
     expect(still?.edges).toEqual([]);
     expect(still?.nodes).toEqual([
-      { key: 'result', role: 'generate', type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' }, styleWords: 'still' },
+      { key: 'result', role: 'generate', type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' }, styleWords: 'still' },
     ]);
   });
 

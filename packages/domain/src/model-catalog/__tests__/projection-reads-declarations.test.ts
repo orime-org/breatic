@@ -12,6 +12,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { fixtureUsage, slotsOf } from "./fixture-catalog.js";
 
 /**
  * A filesystem serving one video model and the mode declarations.
@@ -32,6 +33,7 @@ function fsWith(params: string[]): Record<string, unknown> {
     '  - name: "fixture"',
     '    mode: ["t2v", "i2v"]',
     "    takes_prompt: true",
+    ...fixtureUsage(slotsOf(params)),
     "    params:",
     ...params,
   ].join("\n");
@@ -60,6 +62,7 @@ async function projected(params: string[], param: string): Promise<Record<string
     provider: () => ({
       availability: () => ({ upstreams: [{ upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" }] }),
       pricingRules: (model: string) => ({ model, upstreams: [] }),
+      config: { models: {} },
       inputLimits: () => [],
     }),
   }));

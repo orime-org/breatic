@@ -11,7 +11,7 @@ import { takeStray } from '@web/lib/stray-file-drop';
 import { cn } from '@web/lib/utils';
 import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
-import type { MediaPlayerState } from '@web/spaces/canvas/nodes/_shared/use-media-player';
+import type { MediaElementState } from '@web/spaces/canvas/video-presentation/types';
 
 /** What a full-screen view shows. */
 export interface MediaFullscreenSource {
@@ -30,13 +30,13 @@ export interface MediaFullscreenSource {
 /** Props for {@link MediaFullscreen}. */
 interface MediaFullscreenProps extends MediaFullscreenSource {
   /** Closes it, with where a video stood. */
-  onClose: (state?: MediaPlayerState) => void;
+  onClose: (state?: MediaElementState) => void;
   /** The file's name, for the dialog's title. */
   name: string;
   /** The content's id, for a host that points at it. */
   id?: string;
   /** Where a video starts. */
-  start?: MediaPlayerState;
+  start?: MediaElementState;
   /** Where the focus goes as it closes. */
   onCloseAutoFocus?: (event: Event) => void;
 }

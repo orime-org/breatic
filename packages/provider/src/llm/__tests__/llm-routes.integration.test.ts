@@ -194,10 +194,12 @@ describe("what each route sends for thinking", () => {
     expect(req.headers[spelling.authHeader]).toBe(`${spelling.authPrefix}REAL-${spelling.name}`);
   });
 
-  // inner#1650 measured DeepSeek Flash 1017 at `max` and Claude at `high`.
+  // inner#1650 measured DeepSeek Flash 1017 at `max` and Claude at `high`;
+  // MiniMax M4 thinks at `high` for its comparison with DeepSeek (inner#2335).
   it.each([
     ["deepseek/deepseek-v4.1-flash-1017", "max"],
     ["anthropic/claude-opus-5.5", "high"],
+    ["minimax/minimax-m4", "high"],
   ])("asks OpenRouter for %s to think at %s", async (model, effort) => {
     expect((await call({ OPENROUTER_API_KEY: "or" }, model, { thinking: true, cache: false })).body.reasoning).toEqual({ effort });
   });
