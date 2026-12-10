@@ -31,12 +31,13 @@ export interface QueuedAnnotation {
   /** Where it points, for a note the list shows with its time (a media note). */
   label?: string;
   status: 'sending' | 'failed';
+  /** The request it is, which says where it points (a media note's anchor). */
+  write: AnnotationWrite;
 }
 
 /** A note with what it takes to send it again. */
 interface Held extends QueuedAnnotation {
   docName: string;
-  write: AnnotationWrite;
   requestId: string;
   /** When its request id was first sent, which bounds how long collab remembers it. */
   pressedAt: number;
@@ -166,7 +167,7 @@ export function discardAnnotation(id: string): void {
  * @throws {never} Never.
  */
 function inGroup(group: string, held: readonly Held[]): QueuedAnnotation[] {
-  return held.filter((note) => note.group === group).map(({ id, text, label, status }) => ({ id, group, text, ...(label === undefined ? {} : { label }), status }));
+  return held.filter((note) => note.group === group).map(({ id, text, label, status, write }) => ({ id, group, text, ...(label === undefined ? {} : { label }), status, write }));
 }
 
 /**

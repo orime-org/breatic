@@ -25,6 +25,8 @@ import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
 import { textBoxAt } from '@web/lib/is-editable-target';
+import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
+import type { QueuedAnnotation } from '@web/stores/annotation-send-queue';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -35,6 +37,16 @@ import { textBoxAt } from '@web/lib/is-editable-target';
 export function timeLabel(time: MediaAnnotationAnchor['time']): string | null {
   if (time === null) return null;
   return time.start === time.end ? formatAnnotationTime(time.start) : `${formatAnnotationTime(time.start)} – ${formatAnnotationTime(time.end)}`;
+}
+
+/**
+ * What leads a sent note's row: where it points, as a written one's row says it.
+ * @param entry - The sent note.
+ * @returns Its time, or nothing.
+ * @throws {never} Never.
+ */
+function sendLead(entry: QueuedAnnotation): React.ReactNode {
+  return entry.label === undefined ? null : <span className='tabular-nums text-muted-foreground'>{entry.label}</span>;
 }
 
 /** One listed thread. */
@@ -110,7 +122,7 @@ interface MediaAnnotationListProps {
   /** Whether the medium has time. */
   timed: boolean;
   /** The annotation being written: where it points and its words; null while nothing is. */
-  draft: { anchor: DraftAnchor; text: string; sending: boolean } | null;
+  draft: { anchor: DraftAnchor; text: string } | null;
   /** The playhead, which a whole-media note goes back to when its time is put back. */
   playhead: number;
   onStart: () => void;
@@ -121,6 +133,8 @@ interface MediaAnnotationListProps {
   onToggleTime: () => void;
   /** Where a notice about a thread opens it (inner#2342). */
   noticeTarget: (threadId: string) => AnnotationTarget;
+  /** Where this picture's sent notes wait for collab (inner#2291 design 7.1). */
+  sendGroup: string;
 }
 
 /**
@@ -194,6 +208,8 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
             </div>
           ))
         )}
+        {/* Sent and not yet written: after the written ones, unnumbered (inner#2291 design 7.1). */}
+        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} className='px-3 py-2 pl-9' textClassName='line-clamp-2 text-xs' />
       </ScrollArea>
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).

@@ -117,6 +117,28 @@ export class CollabThreadStore extends YjsThreadStoreBase {
   };
 
   /**
+   * The request opening a thread is, for a box that hands its new notes to the send queue (inner#2291 design 7.1).
+   * @param options - The first comment and the thread's metadata.
+   * @returns The Space document and the write, or null while the document is not open.
+   */
+  public threadRequest(options: CreateThreadOptions): { docName: string; write: AnnotationWrite } | null {
+    const name = docNameOf(this.doc);
+    if (name === null) return null;
+    return {
+      docName: name,
+      write: {
+        type: 'annotation:thread:create',
+        payload: {
+          target: this.target,
+          body: options.initialComment.body,
+          ...(options.metadata === undefined ? {} : { threadMetadata: options.metadata }),
+          ...(options.initialComment.metadata === undefined ? {} : { commentMetadata: options.initialComment.metadata }),
+        },
+      } as AnnotationWrite,
+    };
+  }
+
+  /**
    * The request a reply in a thread is, for a box that hands its replies to the send queue (inner#2291 design 7.1).
    * @param threadId - The thread.
    * @param body - What the reply says.

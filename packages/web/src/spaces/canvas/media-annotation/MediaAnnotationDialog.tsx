@@ -7,10 +7,10 @@
  * in. Opened from the node's menu or its annotation mark; viewers, and everyone on a locked node, read only.
  */
 
-import type { ThreadData } from '@blocknote/core/comments';
+import type { CommentBody, ThreadData } from '@blocknote/core/comments';
 import { MapPin, Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
-import { canComment, type AnnotationTarget, type MediaAnnotationNodeType, type ProjectRole } from '@breatic/shared';
+import { canComment, type AnnotationTarget, type MediaAnnotationAnchor, type MediaAnnotationNodeType, type ProjectRole } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
@@ -62,7 +62,8 @@ import { useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-
 import { gridDuration, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { alreadyAnnounced } from '@web/spaces/document/document-comment-thread-store';
+import { checkCommentAdd } from '@web/spaces/document/document-comment-thread-store';
+import { annotationSendGroup, postAnnotation, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useThreads } from '@web/spaces/document/use-threads';
 import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } from '@web/stores/mark-draft';
 
@@ -191,6 +192,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const shown = React.useMemo(() => (hideResolved ? openOnly(listed) : listed), [hideResolved, listed]);
   const [pickedId, setPickedId] = React.useState<string | null>(initialThreadId);
   const selectedId = shownSelection(shown, pickedId);
+  const pickedIdRef = React.useRef(pickedId);
+  pickedIdRef.current = pickedId;
   const [tool, setTool] = React.useState<PictureTool>(null);
   const drawing = React.useMemo(() => createMarkStore(), []);
 
@@ -261,11 +264,48 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const [discardAsked, setDiscardAsked] = React.useState(false);
   // Whether the discard being asked about closes the dialog too.
   const closeAfterDiscard = React.useRef(false);
+  // Where this picture's notes wait while collab writes them (inner#2291 design 7.1).
+  const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), `media:${node.id}:${content ?? ''}`);
+  /**
+   * Hand a sent note to the send queue (inner#2291 design 7.1). Once written, it is selected only if nothing moved
+   * since it was sent: no selection, the playhead where it was, no new note begun (inner#2222 DD §7.2).
+   * @param anchor - Where it points, on the picture.
+   * @param words - What it says.
+   * @returns Whether it went; false for a full Space, which said so.
+   */
+  const post = React.useCallback((anchor: MediaAnnotationAnchor, words: string): boolean => {
+    if (store === null || !checkCommentAdd(store, true).ok) return false;
+    const text = words.trim();
+    const request = store.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { mediaAnchor: anchor } });
+    if (request === null) {
+      toast.error(t('canvas.mediaAnnotation.failed'));
+      return false;
+    }
+    const sentAt = transportRef.current.playhead;
+    postAnnotation({
+      docName: request.docName,
+      group: sendGroup,
+      write: request.write,
+      text,
+      ...(timeLabel(anchor.time) === null ? (timed ? { label: t('canvas.mediaAnnotation.whole') } : {}) : { label: timeLabel(anchor.time)! }),
+      failedMessage: t('canvas.mediaAnnotation.failed'),
+      onLanded: (result) => {
+        const threadId = (result as { threadId: string }).threadId;
+        notify({ action: 'post', body: text }, noticeTargetRef.current(threadId), words);
+        if (pickedIdRef.current === null && draftRef.current.status === 'idle' && transportRef.current.playhead === sentAt) setPickedId(threadId);
+      },
+    });
+    return true;
+  }, [store, sendGroup, timed, t, notify]);
   const write = React.useCallback((event: MediaAnnotationDraftEvent): void => {
     const { state, effects } = transitionMediaAnnotationDraft(draftRef.current, event);
+    // A note that cannot go stays in the box.
+    const sent = effects.find((effect) => effect.type === 'write');
+    if (sent !== undefined && !post(sent.anchor, sent.text)) return;
     draftRef.current = state;
     setDraft(state);
-    if (state.status === 'idle' && event.type !== 'written') drawing.getState().resetMark();
+    if (state.status === 'idle') drawing.getState().resetMark();
+    if (sent !== undefined) setTool(null);
     for (const effect of effects) {
       if (effect.type === 'pause') transportRef.current.pause();
       if (effect.type === 'deselect') setPickedId(null);
@@ -273,18 +313,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         closeAfterDiscard.current = false;
         setDiscardAsked(true);
       }
-      if (effect.type === 'toast_failed' && effect.reason !== 'space_full') toast.error(t('canvas.mediaAnnotation.failed'));
-      if (effect.type === 'write' && store !== null) {
-        store.createThread({ initialComment: { body: asCommentBody(effect.text.trim()) }, metadata: { mediaAnchor: effect.anchor } }).then((thread) => {
-          notify({ action: 'post', body: effect.text.trim() }, noticeTargetRef.current(thread.id), effect.text);
-          write({ type: 'written' });
-          drawing.getState().resetMark();
-          setTool(null);
-          setPickedId(thread.id);
-        }, (err: unknown) => write({ type: 'write_failed', reason: alreadyAnnounced(err) ? 'space_full' : 'failed' }));
-      }
     }
-  }, [store, drawing, t, notify]);
+  }, [drawing, post]);
 
   /**
    * Ends the discard question, and goes on with the close it held up, if it was a close that asked.
@@ -453,7 +483,13 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     setTool((held) => (held === next ? null : next));
   };
 
-  const listDraft = draft.status === 'idle' ? null : { anchor: draft.anchor, text: draft.text, sending: draft.status === 'sending' };
+  const listDraft = draft.status === 'idle' ? null : { anchor: draft.anchor, text: draft.text };
+  // A sent note keeps its pin and drawing on the picture until collab has written it (inner#2291 design 7.1).
+  const queued = useQueuedAnnotations(sendGroup);
+  const pending = React.useMemo(
+    () => queued.map((entry) => (entry.write.payload.threadMetadata as { mediaAnchor: MediaAnnotationAnchor }).mediaAnchor),
+    [queued],
+  );
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
@@ -499,6 +535,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 selectedId={selectedId}
                 onSelect={select}
                 draft={listDraft}
+                pending={pending}
                 tool={canWrite && pictureReady ? tool : null}
                 onPin={onPin}
                 drawing={canWrite && kind !== 'audio' ? drawing : null}
@@ -560,6 +597,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
             onCancel={onCancel}
             onToggleTime={onToggleTime}
             noticeTarget={noticeTarget}
+            sendGroup={sendGroup}
           />
         </div>
         <AlertDialog open={discardAsked} onOpenChange={(open) => { if (!open) setDiscardAsked(false); }}>
@@ -687,6 +725,9 @@ const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, sele
   </>;
 });
 
+/** The id prefix of a sent note's pin, which is not a thread yet. */
+const PENDING_PIN = 'pending:';
+
 interface StageProps {
   facts: MediaFacts;
   projectId: string;
@@ -695,6 +736,8 @@ interface StageProps {
   selectedId: string | null;
   onSelect: (threadId: string) => void;
   draft: { anchor: { pin: { x: number; y: number } | null }; text: string } | null;
+  /** Where the sent notes collab has not written yet point, drawn as they were drawn when written. */
+  pending: readonly MediaAnnotationAnchor[];
   tool: PictureTool;
   onPin: (point: { x: number; y: number }) => void;
   drawing: ReturnType<typeof createMarkStore> | null;
@@ -727,7 +770,7 @@ function fitted(aspect: number): React.CSSProperties {
  * @returns The stage.
  */
 function Stage(props: StageProps): React.JSX.Element {
-  const { facts, listed, labels, selectedId, onSelect, draft, tool, onPin, drawing, transport, fps } = props;
+  const { facts, listed, labels, selectedId, onSelect, draft, pending, tool, onPin, drawing, transport, fps } = props;
   const t = useTranslation();
   // A node may carry no pixel size (stored before the media container measured it): the size the picture loads at
   // stands in, as in `MediaFullscreen.tsx`. Held with the address it was measured on.
@@ -747,22 +790,34 @@ function Stage(props: StageProps): React.JSX.Element {
     .filter((item) => showsOnPicture(item.anchor, { kind: facts.kind, playhead: shownTime, fps, selected: item.id === selectedId }))
     .map((item) => item.id)
     .join(' ');
+  const pendingKey = pending
+    .map((anchor, index) => (showsOnPicture(anchor, { kind: facts.kind, playhead: shownTime, fps, selected: false }) ? String(index) : ''))
+    .join(' ');
   const layers = React.useMemo(() => {
     const ids = new Set(onPictureKey.split(' '));
     const onPicture = listed.filter((item) => ids.has(item.id));
+    const shownPending = new Set(pendingKey.split(' '));
+    const sent = pending.filter((_, index) => shownPending.has(String(index)));
     return {
-      pins: onPicture.flatMap((item): PicturePin[] => (item.anchor.pin === null ? [] : [{ id: item.id, label: labels.get(item.id) ?? '', ...item.anchor.pin }])),
-      marks: onPicture.filter((item) => item.id !== selectedId).flatMap((item) => item.anchor.marks),
+      pins: [
+        ...onPicture.flatMap((item): PicturePin[] => (item.anchor.pin === null ? [] : [{ id: item.id, label: labels.get(item.id) ?? '', ...item.anchor.pin }])),
+        ...sent.flatMap((anchor, index): PicturePin[] => (anchor.pin === null ? [] : [{ id: `${PENDING_PIN}${String(index)}`, label: '', ...anchor.pin }])),
+      ],
+      marks: [...onPicture.filter((item) => item.id !== selectedId).flatMap((item) => item.anchor.marks), ...sent.flatMap((anchor) => anchor.marks)],
       selectedMarks: onPicture.find((item) => item.id === selectedId)?.anchor.marks ?? [],
     };
-  }, [onPictureKey, listed, labels, selectedId]);
+  }, [onPictureKey, listed, labels, selectedId, pending, pendingKey]);
+  // A sent note's pin is not a thread yet, so pressing it selects nothing.
+  const selectWritten = React.useCallback((id: string): void => {
+    if (!id.startsWith(PENDING_PIN)) onSelect(id);
+  }, [onSelect]);
   const overlay = (
     <MediaAnnotationPicture
       pins={layers.pins}
       marks={layers.marks}
       selectedMarks={layers.selectedMarks}
       selectedId={selectedId}
-      onSelect={onSelect}
+      onSelect={selectWritten}
       draftPin={draft?.anchor.pin ?? null}
       tool={tool}
       onPin={onPin}
