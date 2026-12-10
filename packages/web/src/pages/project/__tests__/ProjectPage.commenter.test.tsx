@@ -136,6 +136,18 @@ beforeEach(() => {
   });
 });
 
+/**
+ * Open the Space drawer and the board's row menu, and read what it offers.
+ * @param user - The user-event instance.
+ * @returns The menu items' words.
+ */
+async function drawerRowMenu(user: ReturnType<typeof userEvent.setup>): Promise<Array<string | null>> {
+  await user.click(screen.getByTestId('space-drawer-trigger'));
+  await user.click(await screen.findByTestId(`space-drawer-menu-${SPACE}`));
+  await screen.findByRole('menu');
+  return screen.getAllByRole('menuitem').map((item) => item.textContent);
+}
+
 describe('ProjectPage for a Commenter (inner#2291 design 7)', () => {
   it('hands every Space body read-only content, with the Commenter role beside it', async () => {
     await setup('commenter');
@@ -155,6 +167,13 @@ describe('ProjectPage for a Commenter (inner#2291 design 7)', () => {
     expect(screen.getByTestId('tool-comment')).toBeEnabled();
   });
 
+  // Content stays read-only: a Commenter changes no Space, so the drawer row offers neither Lock nor Delete.
+  it('offers only View in the Space drawer row menu', async () => {
+    const user = userEvent.setup();
+    await setup('commenter');
+    expect(await drawerRowMenu(user)).toEqual(['View']);
+  });
+
   it('arms the annotation tool from the comment button', async () => {
     const user = userEvent.setup();
     await setup('commenter');
@@ -170,6 +189,22 @@ describe('ProjectPage for the other roles, unchanged', () => {
     expect(screen.getByTestId('tool-nodes')).toBeDisabled();
     expect(screen.getByTestId('tool-upload')).toBeDisabled();
     expect(screen.getByTestId('tool-comment')).toBeDisabled();
+  });
+
+  it('offers a Viewer only View in the Space drawer row menu', async () => {
+    const user = userEvent.setup();
+    await setup('viewer');
+    expect(await drawerRowMenu(user)).toEqual(['View']);
+  });
+
+  it('offers an Editor Rename, Lock and Delete in the Space drawer row menu', async () => {
+    const user = userEvent.setup();
+    await setup('editor');
+    const items = await drawerRowMenu(user);
+    expect(items[0]).toBe('View');
+    expect(items.some((item) => item?.startsWith('Rename'))).toBe(true);
+    expect(items).toContain('Lock');
+    expect(items.some((item) => item?.startsWith('Delete'))).toBe(true);
   });
 
   it('gives an Editor writable content, the Agent column and every tool', async () => {
