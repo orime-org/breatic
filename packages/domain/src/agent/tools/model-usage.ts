@@ -8,7 +8,7 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { fullModelEntry, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
+import { fullModelEntry, getFullModelConfig, MODALITIES, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
 import { LIST_GENERATION_MODELS } from "@domain/agent/tools/tool-names.js";
 
 /** The most models one call reads; the agent compares a few candidates at a time. */
@@ -19,7 +19,7 @@ const inputSchema = z.object({
     .array(z.string().min(1))
     .min(1)
     .max(MAX_MODELS)
-    .describe(`Model names as ${LIST_GENERATION_MODELS} gives them, at most ${MAX_MODELS}.`),
+    .describe(`Catalog names, the one in brackets after each label ${LIST_GENERATION_MODELS} gives, at most ${MAX_MODELS}.`),
 });
 
 /**
@@ -38,6 +38,21 @@ function render(entry: FullModelEntry): string {
     ...(inputs.length === 0 ? [] : ["Inputs:", ...inputs.map(([slot, meaning]) => `  ${slot}: ${meaning}`)]),
     `Prompt: ${usage.prompt}`,
   ].join("\n");
+}
+
+/**
+ * What an unknown name is to the catalog: a model's shown label, written with
+ * or without its variant, names every model carrying it; anything else, nothing.
+ * @param name - A name the catalog has not.
+ * @returns The name, and the catalog names of the models it labels.
+ */
+function unknownName(name: string): string {
+  const label = name.trim().toLowerCase();
+  const carriers = MODALITIES.flatMap((modality) => getFullModelConfig(modality).models)
+    .filter(({ display_name: shown, variant }) => shown !== undefined
+      && [shown, `${shown} ${variant ?? ""}`].some((text) => text.trim().toLowerCase() === label))
+    .map((model) => model.name);
+  return carriers.length === 0 ? name : `${name} (a label; the catalog names carrying it: ${carriers.join(", ")})`;
 }
 
 export const modelUsageTool: Tool<z.infer<typeof inputSchema>, string> = tool({
@@ -59,7 +74,7 @@ export const modelUsageTool: Tool<z.infer<typeof inputSchema>, string> = tool({
     const unknown = models.filter((_, index) => entries[index] === undefined);
     if (unknown.length > 0) {
       throw new Error(
-        `Not in the model catalog: ${unknown.join(", ")}. Model names are the ones ${LIST_GENERATION_MODELS} gives.`,
+        `Not in the model catalog: ${unknown.map(unknownName).join("; ")}. Model names are the catalog names ${LIST_GENERATION_MODELS} gives in brackets.`,
       );
     }
     return entries.flatMap((entry) => (entry === undefined ? [] : [render(entry)])).join("\n\n");

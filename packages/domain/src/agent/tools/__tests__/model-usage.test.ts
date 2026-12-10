@@ -99,6 +99,18 @@ describe("get_model_usage answer", () => {
     if (known === undefined) throw new Error("the image catalog is empty");
     await expect(read({ models: ["no-such-model", known.name] })).rejects.toThrow(/no-such-model/);
   });
+
+  it("on a shown label instead of a catalog name, names every catalog model carrying that label", async () => {
+    const models = getFullModelConfig("audio").models;
+    const shared = models.find((model) => model.variant !== undefined && models.some((peer) => peer !== model && peer.display_name === model.display_name));
+    if (shared?.variant === undefined || shared.display_name === undefined) throw new Error("no two audio models share a display name");
+    const carriers = models.filter((model) => model.display_name === shared.display_name).map((model) => model.name);
+
+    const byLabel = read({ models: [shared.display_name.toLowerCase()] });
+    await expect(byLabel).rejects.toThrow(new RegExp(carriers.join("[^]*")));
+    await expect(read({ models: [`${shared.display_name} ${shared.variant}`] })).rejects.toThrow(new RegExp(`\\b${shared.name}\\b`));
+    await expect(read({ models: ["no-such-model"] })).rejects.not.toThrow(/carr/);
+  });
 });
 
 describe("get_model_usage description", () => {
