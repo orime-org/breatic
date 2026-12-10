@@ -5274,7 +5274,7 @@
       "memberJoined": "{actor} が Project に参加しました",
       "memberRemoved": "{actor} がメンバーを削除しました",
       "memberLeft": "{actor} が Project から退出しました",
-      "memberRoleChanged": "{actor} がメンバーのロールを {role} に変更しました",
+      "memberRoleChanged": "{actor} がメンバーのロールを {role, select, owner {Owner} editor {Editor} commenter {Commenter} viewer {Viewer} other {{role}}} に変更しました",
       "ownershipTransferred": "{actor} が Project の所有権を移譲しました",
       "spaceCreated": "{actor} が Space {spaceName} を作成しました",
       "spaceDeleted": "{actor} が Space {spaceName} を削除しました",

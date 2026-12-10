@@ -5274,7 +5274,7 @@
       "memberJoined": "{actor} joined the project",
       "memberRemoved": "{actor} removed a member",
       "memberLeft": "{actor} left the project",
-      "memberRoleChanged": "{actor} changed a member's role to {role}",
+      "memberRoleChanged": "{actor} changed a member's role to {role, select, owner {Owner} editor {Editor} commenter {Commenter} viewer {Viewer} other {{role}}}",
       "ownershipTransferred": "{actor} transferred project ownership",
       "spaceCreated": "{actor} created space {spaceName}",
       "spaceDeleted": "{actor} deleted space {spaceName}",

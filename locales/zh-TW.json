@@ -5274,7 +5274,7 @@
       "memberJoined": "{actor} 加入了 Project",
       "memberRemoved": "{actor} 移除了一名成員",
       "memberLeft": "{actor} 退出了 Project",
-      "memberRoleChanged": "{actor} 將一名成員的角色改為 {role}",
+      "memberRoleChanged": "{actor} 將一名成員的角色改為 {role, select, owner {Owner} editor {Editor} commenter {Commenter} viewer {Viewer} other {{role}}}",
       "ownershipTransferred": "{actor} 轉移了 Project 擁有權",
       "spaceCreated": "{actor} 建立了 Space {spaceName}",
       "spaceDeleted": "{actor} 刪除了 Space {spaceName}",

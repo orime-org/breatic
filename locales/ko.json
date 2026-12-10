@@ -5274,7 +5274,7 @@
       "memberJoined": "{actor} 님이 Project에 참여했습니다",
       "memberRemoved": "{actor} 님이 멤버를 제거했습니다",
       "memberLeft": "{actor} 님이 Project에서 나갔습니다",
-      "memberRoleChanged": "{actor} 님이 멤버 역할을 {role}(으)로 변경했습니다",
+      "memberRoleChanged": "{actor} 님이 멤버 역할을 {role, select, owner {Owner} editor {Editor} commenter {Commenter} viewer {Viewer} other {{role}}}(으)로 변경했습니다",
       "ownershipTransferred": "{actor} 님이 Project 소유권을 이전했습니다",
       "spaceCreated": "{actor}님이 Space {spaceName}을(를) 만들었습니다",
       "spaceDeleted": "{actor}님이 Space {spaceName}을(를) 삭제했습니다",
