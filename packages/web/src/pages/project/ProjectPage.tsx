@@ -1153,6 +1153,7 @@ function ProjectWorkspace({
                             visited={visited.has(tab.id)}
                             readOnly={contentReadOnly}
                             myRole={role}
+                            archived={archived}
                           />
                         ))}
                       </ProjectRpcProvider>

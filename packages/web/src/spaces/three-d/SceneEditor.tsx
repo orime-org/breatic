@@ -84,6 +84,7 @@ export interface SceneEditorProps extends SpaceBodyProps {
  * @param root0.projectId - Project whose scene is being edited.
  * @param root0.spaceId - Space that owns the current scene.
  * @param root0.myRole - The member's project role, which gates the rail's create entries.
+ * @param root0.archived - Whether the project is archived, which the rail's read-only warning names.
  * @param root0.userId - Signed-in account owning this personal view.
  * @param root0.session - Document-scoped editing owner.
  * @param root0.snapshot - Current shared content and local selection projection.
@@ -94,7 +95,7 @@ export interface SceneEditorProps extends SpaceBodyProps {
  * @param root0.UnlockIcon - The host's existing unlocked-state icon.
  * @returns The object list, shared scene, inspector and error feedback.
  */
-const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole, userId, session, snapshot, connection,
+const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole, archived, userId, session, snapshot, connection,
   namedPeers, readObjects, ownsKeyboard, UnlockIcon }: SceneEditorProps): React.JSX.Element {
   const t = useTranslation();
   const figureName = t('spaces.threeD.figure');
@@ -896,7 +897,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
         {((failedModels && modelRetryable) || lookRetry) && <Button size='sm' variant='ghost' onClick={() => setModelRetryRevision((value) => value + 1)}>{t('spaces.threeD.retry')}</Button>}
       </div> : null}
     </div>
-    {framing ? null : <SceneCreationMenu projectId={projectId} spaceId={spaceId} myRole={myRole} canEdit={snapshot.canEdit && importController !== null} onAdd={addBuiltin} onImport={showImport}
+    {framing ? null : <SceneCreationMenu projectId={projectId} spaceId={spaceId} myRole={myRole} archived={archived} canEdit={snapshot.canEdit && importController !== null} onAdd={addBuiltin} onImport={showImport}
       onGenerated={importStarted} />}
     {importController && importLimits && <React.Suspense fallback={null}><SceneModelImportHost controller={importController}
       open={importOpen} onOpenChange={setImportOpen} canEdit={snapshot.canEdit} maxInputBytes={importLimits.maxInputBytes} onStarted={importStarted} /></React.Suspense>}

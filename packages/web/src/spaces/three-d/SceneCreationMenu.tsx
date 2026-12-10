@@ -27,6 +27,8 @@ interface SceneCreationMenuProps {
   spaceId: string;
   /** The member's project role; a role below Editor sees Add, Import model and AI generation as present but unmet. */
   myRole?: ProjectRole;
+  /** Whether the project is archived, which the read-only warning names as its reason. */
+  archived?: boolean;
   /** Whether this document currently permits shared edits (synced, current, budgets loaded). */
   canEdit: boolean;
   onAdd: (kind: 'box' | 'figure') => void;
@@ -46,6 +48,7 @@ interface SceneCreationMenuProps {
  * @param root0.projectId - The project.
  * @param root0.spaceId - The 3D Space.
  * @param root0.myRole - The member's project role.
+ * @param root0.archived - Whether the project is archived.
  * @param root0.canEdit - Whether this document currently permits shared edits.
  * @param root0.onAdd - Places the requested built-in source.
  * @param root0.onImport - Opens the document's model import.
@@ -53,7 +56,7 @@ interface SceneCreationMenuProps {
  * @returns The left rail and its controlled dialogs.
  * @throws {never} Commands use the existing session feedback path.
  */
-export const SceneCreationMenu = React.memo(function SceneCreationMenu({ projectId, spaceId, myRole, canEdit, onAdd, onImport, onGenerated }: SceneCreationMenuProps): React.JSX.Element {
+export const SceneCreationMenu = React.memo(function SceneCreationMenu({ projectId, spaceId, myRole, archived = false, canEdit, onAdd, onImport, onGenerated }: SceneCreationMenuProps): React.JSX.Element {
   const t = useTranslation();
   const id = React.useId();
   const [addOpen, setAddOpen] = useExclusiveOverlay(`${id}:add`);
@@ -63,7 +66,7 @@ export const SceneCreationMenu = React.memo(function SceneCreationMenu({ project
   const [fill, setFill] = React.useState<SceneGenerateFill | null>(null);
   const submitting = useRunning(sceneGenerateIntent(spaceId)) !== undefined;
   const readOnlyRole = myRole !== undefined && !canEditContent(myRole);
-  const readOnlyText = t('spaces.threeD.readOnlyCreate');
+  const readOnlyText = t(archived ? 'project.archived.banner' : 'spaces.threeD.readOnlyCreate');
   /**
    * Say why a press by a role below Editor does nothing.
    * @throws {never} Never.

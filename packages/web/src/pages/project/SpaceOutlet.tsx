@@ -25,6 +25,8 @@ interface SpaceOutletProps {
    * `readOnly` and the Space type decides whether the size notice shows (`mayAdd`).
    */
   myRole?: ProjectRole;
+  /** Whether the project is archived; goes to the body. */
+  archived?: boolean;
 }
 
 /** Space types whose annotations a commenter writes, each counting against the Space's size cap. */
@@ -54,6 +56,7 @@ function mayAdd(readOnly: boolean | undefined, role: ProjectRole | undefined, ty
  * @param root0.type - The Space type used to resolve the body component.
  * @param root0.readOnly - Read-only mode for the current user; goes to the body and the notice.
  * @param root0.myRole - The current user's role on the project; goes to the body and decides the size notice.
+ * @param root0.archived - Whether the project is archived; goes to the body.
  * @returns The Space body and its notice, or an error message for an unknown type.
  */
 export function SpaceOutlet({
@@ -62,6 +65,7 @@ export function SpaceOutlet({
   type,
   readOnly,
   myRole,
+  archived,
 }: SpaceOutletProps): React.JSX.Element {
   // Hidden by a switch of Space and shown again, the caret goes back into the
   // last element focused in this Space if it was still there on hide
@@ -120,6 +124,7 @@ export function SpaceOutlet({
         spaceId={spaceId}
         readOnly={readOnly}
         myRole={myRole}
+        archived={archived}
       />
     </div>
   );

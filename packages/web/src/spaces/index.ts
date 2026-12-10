@@ -33,6 +33,11 @@ export interface SpaceBodyProps {
    * when the project query has not answered yet.
    */
   myRole?: ProjectRole;
+  /**
+   * The project is archived: every member reads it as a viewer (`myRole`), so a
+   * read-only notice names the archive, not the role, as its reason.
+   */
+  archived?: boolean;
 }
 
 export interface SpaceDefinition {
