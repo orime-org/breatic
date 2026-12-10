@@ -1287,9 +1287,12 @@ test.describe('the box a reply is written in', () => {
     await page.keyboard.type('answered from the keyboard');
     await page.keyboard.press('Enter');
 
-    await expect(
-      page.getByTestId('doc-comment-card').getByText('answered from the keyboard'),
-    ).toBeVisible();
+    // The send queue shows the reply as sending, with the same words, until
+    // collab answers; read the words once that copy is gone, so they are the
+    // written reply's and the locator matches one element.
+    const card = page.getByTestId('doc-comment-card');
+    await expect(card.getByTestId('annotation-send-entry')).toHaveCount(0);
+    await expect(card.getByText('answered from the keyboard')).toBeVisible();
     await expect(page.getByTestId('doc-comment-reply-input')).toHaveText('');
   });
 
