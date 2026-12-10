@@ -37,6 +37,10 @@
 #   param.label          — marks a control only this model has; on screen it
 #                          is named by canvas.generatePanel.param.<name> in
 #                          locales/*.json, like the shared controls.
+#   param.switches_model — on a switch that runs another model while on
+#                          (HappyWan's Prime): the panel shows the param's
+#                          description under it and, while it is on, names it
+#                          after the model's name on the model pill.
 #   param.value_labels   — how a value reads on screen, in English and never
 #                          localized: a value of `values`, or a step of a
 #                          `min`/`max`/`step` range; unlabelled values read as

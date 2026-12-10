@@ -257,6 +257,11 @@ const upstreamPricingSchema = z.looseObject({
   /** Our param name to the upstream's field, for the params whose names differ. */
   fields: z.record(z.string(), z.string()),
   pricing: pricingRuleSchema,
+  /**
+   * The rule for each value of a param that chooses the model a run is sent to, in place of `pricing`; null for a value
+   * whose model has no price, which leaves its runs unpriced here.
+   */
+  pricing_by: z.strictObject({ param: z.string(), rules: z.record(z.string(), pricingRuleSchema.nullable()) }).optional(),
   /** Calls the run makes besides the model's own. */
   steps: z.array(z.looseObject({
     /** What the step does; a clone's kind keys the clone it makes. */
@@ -559,6 +564,24 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
 }
 
 /**
+ * An upstream's pricing for one run: its own call priced at the rule `pricing_by` lists for the run's value of the
+ * param that chooses the model, in place of `pricing`.
+ * @param rule - The upstream's pricing.
+ * @param params - The run's params.
+ * @returns The pricing, or undefined when `pricing_by` lists the value with no rule: the model it chooses has no price.
+ */
+function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>): UpstreamPricing | undefined {
+  const by = rule.pricing_by;
+  const value = by === undefined ? undefined : params[by.param];
+  if (by === undefined || value === undefined || value === null) return rule;
+  // The value comes from a request: read only the rules' own keys.
+  const key = String(value);
+  if (!Object.hasOwn(by.rules, key)) return rule;
+  const chosen = by.rules[key];
+  return chosen === null ? undefined : { ...rule, pricing: chosen! };
+}
+
+/**
  * One upstream's whole answer on a run, worked out once: why it cannot take the run, or what it would charge (as each
  * estimate reads it). It cannot take the run for a value outside its limits, a voice it does not have, the first of
  * the model vendor's conditions (read in our param names) or of its own (`rejects`) that holds, or a check that cannot be made on this run (one of those conditions fails
@@ -572,7 +595,8 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
  *   the estimate; undefined when the rules list no such upstream.
  */
 export async function assess(rules: PricingRules, upstream: string, input: EstimateInput): Promise<{ rejected: RejectedInput } | { estimate: Estimate } | undefined> {
-  const rule = ruleOf(rules, upstream);
+  const listed = ruleOf(rules, upstream);
+  const rule = listed === undefined ? undefined : forRun(listed, input.params);
   return rule === undefined ? undefined : assessed(rule, input, rules.rejects ?? []);
 }
 

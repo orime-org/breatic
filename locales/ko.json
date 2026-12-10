@@ -988,6 +988,7 @@
         "generate_audio": "오디오 생성",
         "enable_prompt_expansion": "프롬프트 확장",
         "keep_original_sound": "원본 소리 유지",
+        "prime": "Prime",
         "dynamic_range": "다이내믹 레인지",
         "motion_prompt": "동작 설명",
         "ambience": "주변음",

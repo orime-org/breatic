@@ -448,7 +448,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
           onChange={onToggleMode}
           triggerTestId='generate-audio-mode-trigger'
         />
-        <ModelPicker models={models} value={model} onChange={onSelectModel} />
+        <ModelPicker models={models} value={model} params={params} onChange={onSelectModel} />
         {currentModel ? (
           // Renders nothing when this model has no voice and no param to show.
           <AudioSettingsPicker

@@ -1,0 +1,261 @@
+{
+  "model": "happywan-text-to-video",
+  "upstream": "openrouter",
+  "model_id": "alibaba/happywan",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "9:16",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "9:16",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "1:1",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "4:3",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "4:3",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "3:4",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "3:4",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "21:9",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "21:9",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 2,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 2,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 45,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 45,
+        "generate_audio": true,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": false,
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": false,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "480p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "480p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "1080p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "resolution": "1080p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "alibaba"
+          ]
+        },
+        "model": "alibaba/happywan"
+      }
+    }
+  ],
+  "steps": []
+}

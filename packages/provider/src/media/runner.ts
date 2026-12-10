@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { bindingOn, candidateOf, candidatesOf, exclusiveOn, type MediaBinding } from "@provider/config/schema.js";
+import { bindingOn, candidateOf, candidatesOf, exclusiveOn, modelIdOf, type MediaBinding } from "@provider/config/schema.js";
 import { feeOf, termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost } from "@provider/cost.js";
 import { costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
@@ -463,7 +463,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     };
     for (const at of ["before", "own", "after"] as const) {
       if (at === "own") {
-        add({ kind: binding.reused_by === undefined ? "generate" : "voice", endpoint: binding.model_id, status: "pending" });
+        add({ kind: binding.reused_by === undefined ? "generate" : "voice", endpoint: modelIdOf(binding, ticket.input.params), status: "pending" });
         continue;
       }
       for (const extra of (binding.extra_steps ?? []).filter((s) => s.at === at)) {
@@ -1107,7 +1107,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       }
       const base = ticketBase(model, input, chosen, planOptions, { upstream: binding.upstream, next: [], reasons: [], accepted: true });
       if (isPresent(legacy.providerTaskId)) {
-        const steps: Step[] = [{ kind: "generate", endpoint: binding.model_id, status: "submitted", predictionId: legacy.providerTaskId! }];
+        const steps: Step[] = [{ kind: "generate", endpoint: modelIdOf(binding, input.params), status: "submitted", predictionId: legacy.providerTaskId! }];
         return waiting({ ...base, steps }, { warnings: [{ code: "async_resume_stored_provider_task", detail: { model, providerTaskId: legacy.providerTaskId } }] });
       }
       const steps: Step[] = [];

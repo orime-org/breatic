@@ -80,6 +80,12 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "seed-audio-1.5": ["duration", "speed"],
   "seed-audio-1.5-video-to-audio": ["video", "audios"],
   "seed-audio-1.5-video-dubbing": ["video", "language", "glossaries"],
+  // HappyWan, added after the freeze (inner#2350); its bodies are checked in `happywan.test.ts`.
+  "happywan-text-to-video": ["aspect_ratio", "duration", "generate_audio", "resolution"],
+  "happywan-image-to-video": ["image", "end_image", "aspect_ratio", "duration", "generate_audio", "resolution"],
+  "happywan-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "generate_audio", "resolution"],
+  "happywan-motion-control": ["video", "images", "generate_audio", "resolution"],
+  "happywan-talking-avatar": ["image", "audio", "resolution"],
   // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
   "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],

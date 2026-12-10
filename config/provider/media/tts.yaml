@@ -23,7 +23,11 @@
 # where a WaveSpeed result of objects puts its files, `api` is which of OpenRouter's
 # generation APIs serves an OpenRouter binding, `extra_steps` and `reused_by` are the
 # upstream's further calls, and the binding's `rejects` hold only what this
-# upstream enforces beyond the vendor. `dialogue` sends a run that names its
+# upstream enforces beyond the vendor. A model whose switch runs another model
+# (HappyWan's Prime) names it in `model_by`: the switch param and, for each value
+# that changes the model, the gateway's model id; each binding's `model_id_by`
+# names its upstream's model for exactly those values, in place of `model_id`.
+# The switch param itself is sent to no upstream. `dialogue` sends a run that names its
 # speakers as the upstream's turns (`field`, each turn's `speaker_field` and
 # `text_field`) instead of the prompt field. `mentions` is
 # how the prompt names a param's sources there ({n} counts from 1, {i} from 0).
