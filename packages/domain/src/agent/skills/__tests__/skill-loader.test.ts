@@ -26,12 +26,12 @@ const METHODS = ["writing-prompts", "script-to-storyboard"];
 const ALLOWED_LICENSES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT-0", "CC-BY-4.0"];
 
 /**
- * Every text of a skill the model can be handed: its body and each reference.
+ * Every text of a skill the model can be handed: its header lines, its body and each reference.
  * @param skill - The skill.
  * @returns Those texts.
  */
 function textsOf(skill: Skill): string[] {
-  return [skill.body, ...skill.references.values()];
+  return [skill.body, skill.description, ...skill.asks, ...skill.offerWhen, ...skill.references.values()];
 }
 
 describe("the skill set", () => {
