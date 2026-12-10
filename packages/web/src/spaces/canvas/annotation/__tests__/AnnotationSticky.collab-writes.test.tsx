@@ -5,8 +5,8 @@
  * A sticky's content writes go to collab (inner#2291 design 4.2, 4.6 and 7): a Commenter, whose canvas body is
  * read-only, may still reply and rewrite or delete their own words, a lock still freezes the note; and every role's
  * reply, rewrite and delete on the sticky is an `annotation:sticky:*` request over the canvas Space's connection, never
- * a write to the local canvas document and never a step in the canvas undo history (A6). A refused request says why
- * and a request that gets no answer says it was not sent; both keep what the user wrote (demo 2.1).
+ * a write to the local canvas document and never a step in the canvas undo history (A6). What a reply shows while
+ * collab answers, and when it is refused or unanswered, is `AnnotationSticky.sending.test.tsx`'s (A13).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -269,30 +269,7 @@ describe.each(['editor', 'commenter'] as const)('a %s\'s sticky writes go to col
   });
 });
 
-describe('when collab does not take a sticky write (demo 2.1)', () => {
-  it('says why in a warning and keeps the reply in its box when collab refuses it', async () => {
-    mount(sticky({ createdBy: THEM }), 'commenter');
-    reply('agreed, slower');
-    const request = await provider.waitForOnlyRequest();
-    act(() => {
-      provider.answer(request, { ok: false, error: { code: 'FORBIDDEN', message: 'locked' } });
-    });
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
-    expect(mentionBoxText(screen.getByTestId('annotation-sticky-reply-input'))).toBe('agreed, slower');
-  });
-
-  it('says the reply was not sent and keeps it in its box when no answer comes back', async () => {
-    vi.useFakeTimers();
-    mount(sticky({ createdBy: THEM }), 'commenter');
-    reply('agreed, slower');
-    expect((await provider.waitForOnlyRequest()).type).toBe('annotation:sticky:reply');
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000);
-    });
-    expect(toast.error.mock.calls.length + toast.warning.mock.calls.length).toBe(1);
-    expect(mentionBoxText(screen.getByTestId('annotation-sticky-reply-input'))).toBe('agreed, slower');
-  });
-
+describe('when collab takes a sticky reply', () => {
   it('clears the reply box once collab has taken the reply', async () => {
     mount(sticky({ createdBy: THEM }), 'commenter');
     reply('agreed, slower');
