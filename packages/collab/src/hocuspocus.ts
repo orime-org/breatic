@@ -31,6 +31,7 @@ import {
   getRedis,
   getRunningLeaseMs,
   createRunRecords,
+  checkRateLimit,
   getSession,
   getCollabRedis,
   getProjectConcurrentEditorLimit,
@@ -286,6 +287,14 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
   // connections below stay separate (protocol requires dedicated
   // sockets for blocking / subscribe modes).
   const authRedis = getRedis();
+  /**
+   * Count one annotation request against its sender's limit, over a minute across instances (inner#2291).
+   * @param userId - The sender.
+   * @returns Whether the sender is still within the limit.
+   * @throws {Error} When Redis cannot count it.
+   */
+  const limitAnnotations = async (userId: string): Promise<boolean> =>
+    (await checkRateLimit(getRedis(), [{ key: `collab-annotation:${userId}`, max: getCollabConfig().annotation_requests_per_minute, windowSeconds: 60 }])).allowed;
   // Each caller's annotation request id runs once (inner#2291 design 4.7), on the records the server's run-once keeps.
   const runRecords = createRunRecords({
     redis: getRedis,
@@ -854,7 +863,15 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
         }
       }
       if (parsed.kind !== "meta" && isAnnotationRequest(json)) {
-        connection.sendStateless(JSON.stringify(await answerAnnotationRequest({ hocuspocus: wsServer.hocuspocus, runRecords }, connection, documentName, json)));
+        let answer: AnnotationRpcResponse;
+        try {
+          answer = await answerAnnotationRequest({ hocuspocus: wsServer.hocuspocus, runRecords, limit: limitAnnotations }, connection, documentName, json);
+        } catch (err) {
+          logger.error({ err, ctx: { documentName } }, "annotation_request_failed");
+          const rawId = (json as { id?: unknown }).id;
+          answer = { id: typeof rawId === "string" && rawId.length > 0 && rawId.length <= 64 ? rawId : "invalid", ok: false, error: { code: "INTERNAL", message: "Annotation write failed" } };
+        }
+        connection.sendStateless(JSON.stringify(answer));
         return;
       }
       if (confirmsSync(parsed.kind)) {

@@ -244,7 +244,7 @@ async function pair(surface: Surface, userId: string): Promise<Pair> {
  */
 async function rpc(userId: string, surface: Surface, type: string, payload: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
   const answer = (await handleAnnotationRpc(
-    { hocuspocus: server, runRecords: memoryRunRecords() },
+    { hocuspocus: server, runRecords: memoryRunRecords(), limit: async () => true },
     { userId, role: "commenter" },
     surface.docName,
     { id: "rpc-1", type, payload: { spaceId: SID, ...payload } } as never,

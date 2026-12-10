@@ -53,6 +53,8 @@ export interface AnnotationRpcContext {
   hocuspocus: Hocuspocus;
   /** Core's run-once records, which run one caller's request id once (inner#2291 design 4.7). */
   runRecords: RunRecords;
+  /** Counts one request against its caller's rate limit; false when the caller is over it. */
+  limit: (userId: string) => Promise<boolean>;
 }
 
 /** The caller, as the connection's credential resolved it. */
@@ -128,21 +130,48 @@ export async function handleAnnotationRpc(
   docName: string,
   request: AnnotationRpcRequest,
 ): Promise<AnnotationRpcResponse> {
-  const run = { userId: caller.userId, scope: "annotation" as const, key: request.id };
-  const fingerprint = createHash("sha256").update(JSON.stringify({ docName, type: request.type, payload: request.payload })).digest("hex");
-  const claim = await ctx.runRecords.claim(run, fingerprint);
-  if (claim.state === "mismatch") return { id: request.id, ok: false, error: { code: "INVALID_INPUT", message: "This request id was sent with other content" } };
-  if (claim.state === "running") return { id: request.id, ok: false, error: { code: "IN_PROGRESS", message: "This request is still running" } };
-  if (claim.state === "done") return claim.answer as AnnotationRpcResponse;
-  const lease = ctx.runRecords.keepLease(run, claim.owner);
-  let answer: AnnotationRpcResponse;
   try {
-    answer = await execute(ctx, caller, docName, request);
-  } finally {
-    await lease.stop();
+    // What can be refused from the request alone is refused before anything is counted or kept.
+    const refusal = refusalOf(caller, docName, request);
+    if (refusal !== null) return { id: request.id, ok: false, error: { code: refusal.code, message: refusal.message } };
+    if (!(await ctx.limit(caller.userId))) return { id: request.id, ok: false, error: { code: "BUSY", message: "Too many annotation requests" } };
+    const run = { userId: caller.userId, scope: "annotation" as const, key: request.id };
+    const fingerprint = createHash("sha256").update(JSON.stringify({ docName, type: request.type, payload: request.payload })).digest("hex");
+    const claim = await ctx.runRecords.claim(run, fingerprint);
+    if (claim.state === "mismatch") return { id: request.id, ok: false, error: { code: "INVALID_INPUT", message: "This request id was sent with other content" } };
+    if (claim.state === "running") return { id: request.id, ok: false, error: { code: "IN_PROGRESS", message: "This request is still running" } };
+    if (claim.state === "done") return claim.answer as AnnotationRpcResponse;
+    const lease = ctx.runRecords.keepLease(run, claim.owner);
+    let answer: AnnotationRpcResponse;
+    try {
+      answer = await execute(ctx, caller, docName, request);
+    } finally {
+      await lease.stop();
+    }
+    await ctx.runRecords.finish(run, claim.owner, fingerprint, answer);
+    return answer;
+  } catch (err) {
+    logger.error({ err, ctx: { docName, type: request.type, userId: caller.userId } }, "annotation_rpc_failed");
+    return { id: request.id, ok: false, error: { code: "INTERNAL", message: "Annotation write failed" } };
   }
-  await ctx.runRecords.finish(run, claim.owner, fingerprint, answer);
-  return answer;
+}
+
+/**
+ * Why a request is refused whatever its document holds: the caller's role, another Space, a surface its Space
+ * kind does not hold.
+ * @param caller - Who sent it.
+ * @param docName - The document it arrived on.
+ * @param request - The request.
+ * @returns The refusal, or null.
+ */
+function refusalOf(caller: AnnotationRpcCaller, docName: string, request: AnnotationRpcRequest): Refusal | null {
+  if (!canComment(caller.role)) return new Refusal("FORBIDDEN", "This role cannot write annotations");
+  const parsed = parseDocName(docName);
+  if (parsed === null || parsed.kind === "meta" || parsed.spaceId !== request.payload.spaceId) {
+    return new Refusal("FORBIDDEN", "The request names another Space than its document");
+  }
+  if (parsed.kind !== SURFACE_KIND[surfaceOf(request)]) return new Refusal("INVALID_INPUT", "This Space holds no such annotation");
+  return null;
 }
 
 /**
@@ -160,12 +189,6 @@ async function execute(
   request: AnnotationRpcRequest,
 ): Promise<AnnotationRpcResponse> {
   try {
-    if (!canComment(caller.role)) refuse("FORBIDDEN", "This role cannot write annotations");
-    const parsed = parseDocName(docName);
-    if (parsed === null || parsed.kind === "meta" || parsed.spaceId !== request.payload.spaceId) {
-      refuse("FORBIDDEN", "The request names another Space than its document");
-    }
-    if (parsed.kind !== SURFACE_KIND[surfaceOf(request)]) refuse("INVALID_INPUT", "This Space holds no such annotation");
     if (!REMOVALS.has(request.type) && refusesAdditions(docName)) refuse("CONFLICT", COLLAB_DOCUMENT_TOO_LARGE_REASON);
 
     const conn = await ctx.hocuspocus.openDirectConnection(docName, {
@@ -266,6 +289,13 @@ function write(doc: Y.Doc, caller: AnnotationRpcCaller, request: AnnotationRpcRe
     case "annotation:thread:unresolve":
     case "annotation:thread:delete": {
       const { target, threadId } = request.payload;
+      // Refused before anything is written, the comment marks included: the store refuses only after its call returns.
+      const thread = threadMapOf(doc, target).get(threadId);
+      if (!(thread instanceof Y.Map)) refuse("NOT_FOUND", "No such thread");
+      if (request.type === "annotation:thread:delete") {
+        const first = (thread.get("comments") as Y.Array<Y.Map<unknown>> | undefined)?.get(0);
+        if (!rightsOver(caller, first?.get("userId")).canDelete) refuse("FORBIDDEN", "Only the author or the owner removes it");
+      }
       const store = storeFor(doc, caller, target);
       const pending =
         request.type === "annotation:thread:resolve"

@@ -148,7 +148,7 @@ function bodyText(): Y.XmlText {
  * @returns The answer's result.
  */
 async function rpc(type: string, payload: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
-  const answer = (await handleAnnotationRpc({ hocuspocus: server, runRecords: memoryRunRecords() }, { userId: USER, role: "commenter" }, DOC, {
+  const answer = (await handleAnnotationRpc({ hocuspocus: server, runRecords: memoryRunRecords(), limit: async () => true }, { userId: USER, role: "commenter" }, DOC, {
     id: "rpc-1",
     type,
     payload: { spaceId: SID, ...payload },
