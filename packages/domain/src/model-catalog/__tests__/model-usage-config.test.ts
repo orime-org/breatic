@@ -88,8 +88,7 @@ describe("the catalog's notes", () => {
   });
 
   it("spell no way of naming material, which each upstream's mentions own (inner#2040)", () => {
-    // A quoted name for a reference, "@image1"-style tags, <IMAGE_REF_0>-style tags and [Image 1]-style labels.
-    const spelling = /"[^"]{0,40}\b(reference|image|picture|video|audio|clip)\b[^"]{0,20}"|@[A-Za-z]+ ?\d|<[A-Z_]+\d*>|\[(Image|Picture|Video|Audio|Shot) ?\d/;
+    const spelling = spellingPattern();
     const spelled = MODALITIES.flatMap((modality) =>
       getFullModelConfig(modality).models.flatMap((model) => {
         const { strengths, limits, inputs, prompt } = model.usage;
@@ -99,6 +98,25 @@ describe("the catalog's notes", () => {
     expect(spelled).toEqual([]);
   });
 
+  it("are scanned for every spelling the catalog declares, and only for those", () => {
+    const spelling = spellingPattern();
+    for (const text of [
+      "Name the subject <Picture 1>.",
+      "Refer to the inputs as Image 1 and Image 2.",
+      "Call it the reference image 2.",
+      "Write each shot as Shot 1: a cat.",
+      "Open with [Shot 2] At 00:03.000, a door.",
+      "Tag it @image1.",
+      "Meta names a reference by position, such as 'the first reference'.",
+    ]) expect(spelling.test(text), text).toBe(true);
+    for (const text of [
+      "Sound tags such as <laugh> are read as sounds.",
+      "GPT Image 2.6 keeps baked-in text legible.",
+      "Each video 3-30 s.",
+      "Edits follow the user's 'make the lighting a bit warmer'.",
+    ]) expect(spelling.test(text), text).toBe(false);
+  });
+
   it("are found by model name, and a name the catalog has not finds none", () => {
     const [first] = getFullModelConfig("image").models;
     if (first === undefined) throw new Error("the image catalog is empty");
@@ -106,3 +124,31 @@ describe("the catalog's notes", () => {
     expect(fullModelEntry("no-such-model")).toBeUndefined();
   });
 });
+
+/**
+ * One pattern for every way the catalog names material or writes a shot line:
+ * each declared mention, into_prompt and first_into_prompt up to its {prompt},
+ * with any number where the template has {n}, {start}, {end} or {at}, plus a
+ * quoted name for a reference.
+ */
+function spellingPattern(): RegExp {
+  const templates = new Set(
+    MODALITIES.flatMap((modality) =>
+      getFullModelConfig(modality).models.flatMap((model) =>
+        Object.values(model.params ?? {}).flatMap(({ mention, into_prompt, first_into_prompt }) =>
+          [mention, into_prompt, first_into_prompt].filter((text): text is string => typeof text === "string"),
+        ),
+      ),
+    ),
+  );
+  const declared = [...templates].map((template) =>
+    template
+      .replace(/\{prompt\}[\s\S]*/, "")
+      .trimEnd()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\\\{n\\\}/g, String.raw`\d+(?!\.?\d)`)
+      .replace(/\\\{(start|end|at)\\\}/g, String.raw`[\d.:]+`),
+  );
+  const quoted = String.raw`(?<![A-Za-z])['"][^'"]{0,40}\b(reference|image|picture|video|audio|clip)\b[^'"]{0,20}['"](?![A-Za-z])`;
+  return new RegExp([quoted, ...declared].join("|"));
+}
