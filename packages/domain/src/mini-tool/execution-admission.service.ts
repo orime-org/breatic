@@ -607,7 +607,7 @@ function framesPlan(request: Extract<MiniToolPlannedRequest, { tool: "video.extr
  * @param userId - The authenticated actor.
  * @returns The credits we hold (only what our keys pay, inner#2048 §12.4) and whether the payer's key pays the model calls.
  * @throws {NotFoundError} When the actor is not a member of the project.
- * @throws {ForbiddenError} When a viewer asks.
+ * @throws {ForbiddenError} When a viewer or commenter asks.
  * @throws {AppError} When admission would refuse the body.
  * @throws {Error} When a read fails.
  */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Role-upgrade request routes — a viewer asks the owner for editor rights.
+ * Role-upgrade request routes — a viewer or commenter asks the owner for editor rights.
  *
  * Two mount points:
  *   - `/api/v1/projects/:pid/role-upgrade-requests`
@@ -52,10 +52,10 @@ const requestBodySchema = z.object({
 });
 
 /**
- * `POST /api/v1/projects/:pid/role-upgrade-requests` — a viewer asks the owner
+ * `POST /api/v1/projects/:pid/role-upgrade-requests` — a viewer or commenter asks the owner
  * for editor access.
  *
- * Gate: the caller must currently be `viewer` on the project. `editor` and
+ * Gate: the caller must currently be `viewer` or `commenter` on the project. `editor` and
  * `owner` callers get 403 — they have nothing to upgrade to.
  */
 projectRoleUpgradeRequests.post(

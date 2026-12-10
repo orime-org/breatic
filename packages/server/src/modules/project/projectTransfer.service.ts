@@ -76,7 +76,7 @@ import type { RequestFailedReason } from "@breatic/shared";
  * Refuses personal-studio projects, verifies the caller is the current owner
  * (ADR D4: only the owner initiates — not the studio admin), and requires the
  * recipient to satisfy BOTH layers (ADR D3): already a member of THIS project
- * (editor or viewer) AND a non-guest member of the project's studio. The studio
+ * (editor, commenter or viewer) AND a non-guest member of the project's studio. The studio
  * layer is what stops ownership leaving the studio to an outside collaborator.
  *
  * The offer row and its bell entry are written in one transaction and carry the
@@ -91,7 +91,7 @@ import type { RequestFailedReason } from "@breatic/shared";
  * @throws {ForbiddenError} the studio is personal, or the caller is not the owner
  * @throws {ConflictError} this project already has a live offer outstanding
  * @throws {ValidationError} the recipient is the acting owner, is not a project
- *   member (editor/viewer), is not a studio member (would transfer out of the
+ *   member (editor, commenter or viewer), is not a studio member (would transfer out of the
  *   studio), or is a studio guest
  */
 export async function requestProjectTransfer(

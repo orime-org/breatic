@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Role-upgrade request service — a viewer asks the owner for editor rights.
+ * Role-upgrade request service — a viewer or commenter asks the owner for editor rights.
  *
  * Five operations: `request` files one, `approve` / `reject` answer it,
  * `cancel` withdraws it, and `readdressOnOwnerChange` moves it to a project's

@@ -38,7 +38,7 @@ interface MembersStackProps {
   currentUserRole?: MemberRole;
   /**
    * Leave the project. Given only when the user may leave (a live
-   * project's editor or viewer); the list then ends with "Leave project"
+   * project's editor, commenter or viewer); the list then ends with "Leave project"
    * where the owner's ends with "Manage collaborators".
    */
   onLeave?: () => void;

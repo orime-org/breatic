@@ -361,7 +361,7 @@ async function freeze(body: MiniToolAnalysisRequest): Promise<{
  * @param userId - The authenticated editor.
  * @returns The credits admission would hold (only what our keys pay) and whether the payer's key pays its model calls.
  * @throws {NotFoundError} When the Project is not visible to the caller.
- * @throws {ForbiddenError} When a viewer asks.
+ * @throws {ForbiddenError} When a viewer or commenter asks.
  * @throws {ValidationError} When admission would refuse the request.
  * @throws {AppError} When neither the deployment nor the payer has a key its model runs on.
  */
