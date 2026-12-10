@@ -1120,8 +1120,8 @@ function ProjectWorkspace({
                     onActivate={onActivate}
                     onCreate={onCreateSpace}
                     onClose={onCloseTab}
-                    onDeleteSpace={onDeleteSpace}
-                    onSetSpaceLocked={onSetSpaceLocked}
+                    onDeleteSpace={contentReadOnly ? undefined : onDeleteSpace}
+                    onSetSpaceLocked={contentReadOnly ? undefined : onSetSpaceLocked}
                     onRenameSpace={contentReadOnly ? undefined : onRenameSpace}
                     onReorder={onReorderTab}
                     metaProvider={provider}
