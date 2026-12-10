@@ -405,7 +405,15 @@ export {
   type RateLimitingDeps,
 } from "@core/http/rate-limit.js";
 export { getRateLimit, rateLimitsConfigSchema } from "@core/config/rate-limits.js";
-export { createRunOnce, type RunContext, type RunOnceDeps, type RunOnceEvent } from "@core/http/run-once.js";
+export {
+  createRunOnce,
+  createRunRecords,
+  type RunClaim,
+  type RunContext,
+  type RunOnceDeps,
+  type RunOnceEvent,
+  type RunRecords,
+} from "@core/http/run-once.js";
 export { getRunningLeaseMs, idempotencyConfigSchema } from "@core/config/idempotency.js";
 export { createAfterReply, type AfterReply, type AfterReplyDeps } from "@core/http/after-reply.js";
 export {
