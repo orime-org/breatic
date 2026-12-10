@@ -191,7 +191,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
       const thread = [{ authorId: note.createdBy, body: note.content }, ...note.replies.map((reply) => ({ authorId: reply.createdBy, body: reply.content }))];
       postAnnotation({
         docName: name,
-        group: annotationSendGroup(name, `sticky:${nodeId}`),
+        group: sendGroup,
         write: { type: 'annotation:sticky:reply', payload: { nodeId, body: text } },
         text,
         failedMessage: t('spaces.document.comment.writeFailed'),
@@ -200,8 +200,9 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
       });
       return true;
     },
-    [nodeId, projectId, spaceId, notify, t],
+    [nodeId, projectId, spaceId, sendGroup, notify, t],
   );
+  const leadAsMe = React.useCallback(() => <span className='font-medium'>{myName}</span>, [myName]);
 
   /**
    * Remove this note, or one of its replies, through collab.
@@ -427,7 +428,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
 
       <AnnotationSendEntries
         group={sendGroup}
-        lead={() => <span className='font-medium'>{myName}</span>}
+        lead={leadAsMe}
         className='nodrag border-t border-note-border px-2 py-1.5'
         textClassName='text-xs'
       />
