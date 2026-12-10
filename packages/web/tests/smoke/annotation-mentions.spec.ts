@@ -114,6 +114,8 @@ test('a mention reaches the bell and opens its annotation, and a reply reaches e
     await bCard.getByTestId('doc-comment-reply-input').click();
     await bPage.keyboard.type(replied);
     await bPage.keyboard.press('Enter');
+    // The words stand in the send queue's sending copy too: wait for it to go, so they are the written reply's.
+    await expect(bCard.getByTestId('annotation-send-entry')).toHaveCount(0);
     await expect(bCard).toContainText(replied);
     const reply = await noticeFor(page, replied);
     await expect(reply).toContainText('Mention doc');
@@ -144,6 +146,7 @@ test('a mention reaches the bell and opens its annotation, and a reply reaches e
     await page.keyboard.type(`${cropped} `);
     await mention(page, memberId);
     await page.getByTestId('doc-comment-media-annotation-save').click();
+    await expect(page.getByTestId('media-annotation-list').getByTestId('annotation-send-entry')).toHaveCount(0);
     await expect(page.getByTestId('media-annotation-list')).toContainText(cropped);
     await page.keyboard.press('Escape');
     await openNotice(bPage, cropped);

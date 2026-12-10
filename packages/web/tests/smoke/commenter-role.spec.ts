@@ -129,6 +129,8 @@ test('a Commenter reads everything, writes annotations that others see live, and
     await bSticky.getByTestId('annotation-sticky-reply-input').click();
     await bPage.keyboard.type(stickyReply);
     await bPage.keyboard.press('Enter');
+    // The words stand in the send queue's sending copy too: wait for it to go, so they are the written reply's.
+    await expect(bSticky.getByTestId('annotation-send-entry')).toHaveCount(0, { timeout: LIVE_MS });
     await expect(bSticky).toContainText(stickyReply, { timeout: LIVE_MS });
     await openSpaceById(page, canvasId);
     await visibleSpace(page).locator('.react-flow__node-annotation').getByTestId('annotation-pin').click();
@@ -149,6 +151,7 @@ test('a Commenter reads everything, writes annotations that others see live, and
     await bPage.getByTestId('doc-comment-media-annotation-input').click();
     await bPage.keyboard.type(cropped);
     await bPage.getByTestId('doc-comment-media-annotation-save').click();
+    await expect(bPage.getByTestId('media-annotation-list').getByTestId('annotation-send-entry')).toHaveCount(0, { timeout: LIVE_MS });
     await expect(bPage.getByTestId('media-annotation-list')).toContainText(cropped, { timeout: LIVE_MS });
     await bPage.keyboard.press('Escape');
     await visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`).click({ button: 'right' });
