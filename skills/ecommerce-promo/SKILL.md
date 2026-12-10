@@ -27,8 +27,8 @@ The product's facts (what it does, its specs, its colours), the platform it sell
 | A video | `ugc-creator-review` | a creator talking about the product, from a photo of the creator and one of the product |
 | A video | `unboxing-ad` | an unboxing |
 | A video | `livestream-pitch` | a live selling clip, from a photo of the host and one of the product |
-| A video | `product-turntable-360` | a turn around the product, from the user's photos of its sides |
-| A video | `variant-carousel-ad` | its colours or styles, from the user's photo of each |
+| A video | `product-turntable-360` | a turn around the product, from the user's front, side and back photos |
+| A video | `variant-carousel-ad` | three of its colours or styles, from the user's photo of each |
 
 The detail pictures for the product page each show one selling point (a feature up close, the product in use, its size, what comes in the box) and are made as pictures from the hero picture and the user's photos. What each template needs and draws is in its own definition, read with get_generation_template.
 
