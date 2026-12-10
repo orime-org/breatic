@@ -327,6 +327,29 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
     expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'model' }]);
   });
 
+  it('lets a node through when a panel opening only refreshed its chip to the name its source has now', () => {
+    const photo = seed('image', { name: 'Cover', content: PHOTO_URL });
+    const hero = seedHero();
+    const fragment = canvasSpace.getPromptFragment(PID, SID, hero, 't2i');
+    if (!fragment) throw new Error('no prompt fragment');
+    const chip = new Y.XmlElement('referenceMention');
+    chip.setAttribute('sourceNodeId', photo);
+    chip.setAttribute('label', 'Cover');
+    chip.setAttribute('kind', 'image');
+    const block = new Y.XmlElement('paragraph');
+    block.insert(0, [new Y.XmlText('like '), chip]);
+    fragment.doc!.transact(() => {
+      fragment.delete(0, fragment.length);
+      fragment.insert(0, [block]);
+    });
+    canvasSpace.setNodeName(PID, SID, photo, 'Front cover');
+    const proposal = proposalOf([promptChange(hero)]);
+    // What the panel does to the chip when it opens.
+    fragment.doc!.transact(() => chip.setAttribute('label', 'Front cover'));
+
+    expect(editConflicts(proposal, canvasNow())).toEqual([]);
+  });
+
   it('lets a node through when only another node changed since the read', () => {
     const hero = seedHero();
     const other = seed('image', { name: 'Other', content: PHOTO_URL });

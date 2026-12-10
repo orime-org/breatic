@@ -31,6 +31,7 @@ import {
   chipDisplayText,
   MENTION_KIND_ATTR,
 } from '@web/spaces/canvas/generate/reference-mention';
+import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { MENTION_OPTIONAL_ATTR } from '@web/spaces/canvas/generate/optional-paragraph';
 import type { TrayItem } from '@web/stores/chat-attachments';
@@ -48,17 +49,25 @@ export interface NodeReaders {
   firstVoiceOf: (model: string) => { id: string } | null | undefined;
 }
 
+/** The name each node of the canvas has now, by id; undefined for a node not on it. */
+type NameOf = (id: string) => string | undefined;
+
 /**
  * A reference mention read as the name the user sees on its chip, marked
  * when it is of an optional template input, and a note as its words in the
- * form a template writes it.
+ * form a template writes it. A chip shows the name its source has now, as a
+ * panel shows it once it syncs its chips; its stored name is a copy taken
+ * when it was written, read only for a source no longer on the canvas.
  * @param element - An element inside a prompt.
+ * @param nameOf - The name each node of the canvas has now.
  * @returns The text, or undefined for anything else.
  */
-function mentionText(element: Y.XmlElement): string | undefined {
+function mentionText(element: Y.XmlElement, nameOf: NameOf): string | undefined {
   // A note is handed over too: the agent is given everything the node holds.
   if (element.nodeName === PROMPT_NOTE_NODE) return writtenMark({ kind: 'note', label: String(element.getAttribute(PROMPT_NOTE_LABEL_ATTR) ?? '') });
-  const text = chipDisplayText(element, String(element.getAttribute(MENTION_KIND_ATTR) ?? ''));
+  const kind = String(element.getAttribute(MENTION_KIND_ATTR) ?? '');
+  const source = element.nodeName === REFERENCE_MENTION_NODE ? nameOf(String(element.getAttribute(MENTION_SOURCE_ID_ATTR) ?? '')) : undefined;
+  const text = source !== undefined && source !== '' ? `@${source}` : chipDisplayText(element, kind);
   // A mention of an optional template input says so: its paragraph is not sent while that node is empty (inner#1811).
   // Yjs types attributes as strings; the mark is stored as the boolean true.
   const optional: unknown = element.getAttribute(MENTION_OPTIONAL_ATTR);
@@ -70,11 +79,12 @@ function mentionText(element: Y.XmlElement): string | undefined {
  * 8.5): its notes as they are, then each line after its speaker's name.
  * @param fragment - The prompt.
  * @param speakers - The speakers, from speaker 1.
+ * @param nameOf - The name each node of the canvas has now.
  * @returns The words.
  */
-function dialogueWords(fragment: Y.XmlFragment, speakers: readonly { speaker: string }[]): string {
+function dialogueWords(fragment: Y.XmlFragment, speakers: readonly { speaker: string }[], nameOf: NameOf): string {
   // One line per block: neither a line nor a note holds a line break.
-  const texts = bodyToPlainText(fragment, mentionText).split('\n');
+  const texts = bodyToPlainText(fragment, (element) => mentionText(element, nameOf)).split('\n');
   const notes: string[] = [];
   const lines: Array<{ speaker: number | null; text: string }> = [];
   fragment.toArray().forEach((block, at) => {
@@ -122,11 +132,12 @@ function templateStylesEntry(stored: Y.Map<unknown> | null | undefined): { templ
  * @param node - The node.
  * @param stored - Its stored data map.
  * @param catalog - The model catalog.
+ * @param nameOf - The name each node of the canvas has now.
  * @returns The prompts, or undefined when the node keeps none.
  */
-function promptsOf(node: CanvasNodeView, stored: Y.Map<unknown>, catalog: ModelCatalog): unknown {
+function promptsOf(node: CanvasNodeView, stored: Y.Map<unknown>, catalog: ModelCatalog, nameOf: NameOf): unknown {
   const prompts = stored.get('prompts');
-  const words = plain(prompts);
+  const words = plain(prompts, nameOf);
   const view = node.data as ContentNodeView;
   const model = view.model;
   const fragment = prompts instanceof Y.Map && view.mode !== undefined ? prompts.get(view.mode) : undefined;
@@ -134,21 +145,22 @@ function promptsOf(node: CanvasNodeView, stored: Y.Map<unknown>, catalog: ModelC
   const entry = catalogEntryOf(catalog, model);
   const record = view.paramsByModel?.[model] ?? {};
   if (!dialogueSideOf(entry, record)) return words;
-  return { ...words, [view.mode as string]: dialogueWords(fragment, dialogueSpeakers(entry, record)) };
+  return { ...words, [view.mode as string]: dialogueWords(fragment, dialogueSpeakers(entry, record), nameOf) };
 }
 
 /**
  * A stored value as plain data: fragments become their words, maps objects
  * and arrays arrays, all the way down.
  * @param value - A value from a node's data map.
+ * @param nameOf - The name each node of the canvas has now.
  * @returns Its plain form.
  */
-function plain(value: unknown): unknown {
-  if (value instanceof Y.XmlFragment) return bodyToPlainText(value, mentionText);
+function plain(value: unknown, nameOf: NameOf): unknown {
+  if (value instanceof Y.XmlFragment) return bodyToPlainText(value, (element) => mentionText(element, nameOf));
   if (value instanceof Y.Map) {
-    return Object.fromEntries([...value.entries()].map(([key, inner]) => [key, plain(inner)]));
+    return Object.fromEntries([...value.entries()].map(([key, inner]) => [key, plain(inner, nameOf)]));
   }
-  if (value instanceof Y.Array) return value.toArray().map(plain);
+  if (value instanceof Y.Array) return value.toArray().map((inner) => plain(inner, nameOf));
   return value;
 }
 
@@ -234,6 +246,15 @@ export function snapshotOfPick(
 ): PickSnapshot | null {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   /**
+   * The name a node of the canvas has now.
+   * @param id - The node.
+   * @returns Its name, or undefined for a node not on the canvas.
+   */
+  const nameOf: NameOf = (id) => {
+    const name = (byId.get(id)?.data as { name?: unknown } | undefined)?.name;
+    return typeof name === 'string' ? name : undefined;
+  };
+  /**
    * Where a node sits on the canvas: a member's stored position is relative
    * to its group, which need not be in the pick.
    * @param node - The node.
@@ -260,8 +281,8 @@ export function snapshotOfPick(
     // read under its replacement here too, as the view reads it (#1521).
     const data: Record<string, unknown> = withCurrentModelNames({
       ...(node.data as unknown as Record<string, unknown>),
-      ...(stored ? (plain(stored) as Record<string, unknown>) : {}),
-      ...(stored?.has('prompts') === true ? { prompts: promptsOf(node, stored, readers.catalog) } : {}),
+      ...(stored ? (plain(stored, nameOf) as Record<string, unknown>) : {}),
+      ...(stored?.has('prompts') === true ? { prompts: promptsOf(node, stored, readers.catalog, nameOf) } : {}),
       ...templateStylesEntry(stored),
     });
     // A retired feature's fields stay in old documents but are never sent to a model.
