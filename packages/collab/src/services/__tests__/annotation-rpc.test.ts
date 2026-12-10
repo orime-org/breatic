@@ -1031,6 +1031,29 @@ describe("handleAnnotationRpc — one request id runs once (design 4.7)", () => 
     expect(state(CANVAS)).toEqual(before);
   });
 
+  // The page's send queue relies on which answers are kept under the id (inner#2291 design 4.7, review round 3): an
+  // INTERNAL from the run is final and replayed, so a Retry must send a new id; a BUSY is never kept, so a Retry under
+  // the same id runs.
+  it("keeps an INTERNAL from the run under the id and replays it to a resend without running again", async () => {
+    const opened = vi.spyOn(world.server, "openDirectConnection").mockRejectedValueOnce(new Error("store unavailable"));
+    const first = await send("req-h", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "failed" });
+    expect(first).toMatchObject({ id: "req-h", ok: false, error: { code: "INTERNAL" } });
+    const again = await send("req-h", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "failed" });
+    expect(again).toEqual(first);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(replies(NOTE)).toBe(1);
+  });
+
+  it("keeps no BUSY under the id: once the limit lets the caller through, the same id runs", async () => {
+    const limit = vi.fn<(userId: string) => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValue(true);
+    const request = { id: "req-i", type: "annotation:sticky:reply", payload: { spaceId: SID_CANVAS, nodeId: NOTE, body: "later" } };
+    const busy = await handleAnnotationRpc({ hocuspocus: world.server, runRecords: records, limit }, { userId: OTHER, role: "commenter" }, CANVAS, request as never);
+    expect(busy).toMatchObject({ id: "req-i", ok: false, error: { code: "BUSY" } });
+    const again = await handleAnnotationRpc({ hocuspocus: world.server, runRecords: records, limit }, { userId: OTHER, role: "commenter" }, CANVAS, request as never);
+    expect(again).toEqual({ id: "req-i", ok: true });
+    expect(replies(NOTE)).toBe(2);
+  });
+
   it("keys the id per caller: another caller's same id is their own request", async () => {
     await send("req-g", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" });
     await send("req-g", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" });
