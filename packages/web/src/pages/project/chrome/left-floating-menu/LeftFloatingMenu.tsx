@@ -207,7 +207,7 @@ export function LeftFloatingMenu({
         data-testid='left-menu-divider'
         className='my-1 h-px w-7 bg-border'
       />
-      <ShortcutsMenuButton readOnly={disabled} />
+      <ShortcutsMenuButton readOnly={disabled} mayComment={commentEnabled} />
     </nav>
   );
 }
@@ -342,9 +342,10 @@ function NodesMenuButton({
  * by `useReturnFocus`, and the button's tooltip does not pop on that refocus.
  * @param root0 - Component props.
  * @param root0.readOnly - Whether the user cannot edit the canvas.
+ * @param root0.mayComment - Whether the user can place notes.
  * @returns The shortcuts button and its dialog.
  */
-function ShortcutsMenuButton({ readOnly }: { readOnly: boolean }): React.JSX.Element {
+function ShortcutsMenuButton({ readOnly, mayComment }: { readOnly: boolean; mayComment: boolean }): React.JSX.Element {
   const t = useTranslation();
   const [open, setOpen] = useExclusiveOverlay('canvas-shortcuts');
   const returnFocus = useReturnFocus(open);
@@ -375,6 +376,7 @@ function ShortcutsMenuButton({ readOnly }: { readOnly: boolean }): React.JSX.Ele
         open={open}
         onOpenChange={setOpen}
         readOnly={readOnly}
+        mayComment={mayComment}
         onCloseAutoFocus={returnFocus}
       />
     </>
