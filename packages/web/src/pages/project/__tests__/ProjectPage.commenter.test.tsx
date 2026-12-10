@@ -49,12 +49,13 @@ vi.mock('@web/pages/project/LeaveProjectGuard', () => ({ LeaveProjectGuard: () =
 // page's own signals and not the tag's.
 vi.mock('@web/pages/project/chrome/top-bar/RoleTag', () => ({ RoleTag: (): null => null }));
 
-/** What each open Space body was last handed. */
-const bodies = vi.hoisted(() => ({ props: new Map<string, { readOnly?: boolean; myRole?: string }>() }));
+/** What each open Space body was last handed: the role signals, and apart from them the archive. */
+const bodies = vi.hoisted(() => ({ props: new Map<string, { readOnly?: boolean; myRole?: string }>(), archived: new Map<string, unknown>() }));
 // The body itself is not under test: what the page hands it is.
 vi.mock('@web/pages/project/OpenSpace', () => ({
-  OpenSpace: (props: { spaceId: string; readOnly?: boolean; myRole?: string }): null => {
+  OpenSpace: (props: { spaceId: string; readOnly?: boolean; myRole?: string; archived?: boolean }): null => {
     bodies.props.set(props.spaceId, { readOnly: props.readOnly, myRole: props.myRole });
+    bodies.archived.set(props.spaceId, props.archived);
     return null;
   },
 }));
@@ -127,6 +128,7 @@ async function setup(role: ProjectRole, archivedAt: string | null = null): Promi
 beforeEach(() => {
   vi.clearAllMocks();
   bodies.props.clear();
+  bodies.archived.clear();
   useCanvasStore.getState().reset();
   canvasSessions.clear();
   useUIStore.setState({ chatPanelCollapsed: false });
@@ -209,6 +211,11 @@ describe('ProjectPage for the other roles, unchanged', () => {
     expect(items.some((item) => item?.startsWith('Delete'))).toBe(true);
   });
 
+  it('tells the Space body a live project is not archived', async () => {
+    await setup('editor');
+    expect(bodies.archived.get(SPACE)).toBe(false);
+  });
+
   it('gives an Editor writable content, the Agent column and every tool', async () => {
     await setup('editor');
     expect(bodies.props.get(SPACE)).toEqual({ readOnly: false, myRole: 'editor' });
@@ -227,6 +234,12 @@ describe('ProjectPage for a Commenter in an archived Project', () => {
   it('hands the Space body read-only content as a viewer', async () => {
     await setup('commenter', ARCHIVED);
     expect(bodies.props.get(SPACE)).toEqual({ readOnly: true, myRole: 'viewer' });
+  });
+
+  // The role reads as viewer, so only this flag lets a body say the archive, not a role, is why it is read-only.
+  it('tells the Space body the project is archived', async () => {
+    await setup('commenter', ARCHIVED);
+    expect(bodies.archived.get(SPACE)).toBe(true);
   });
 
   it.each(['tool-comment', 'tool-upload', 'tool-nodes'])('says the project is archived on the disabled %s', async (testId) => {
