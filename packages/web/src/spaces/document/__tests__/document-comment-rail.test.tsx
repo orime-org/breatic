@@ -2901,8 +2901,9 @@ describe('the comment panel', () => {
     });
 
     it('keeps the words when the thread cannot be opened', async () => {
-      // The reply box answers the same refusal by keeping what was typed, and
-      // this is the one write that carries the user's only copy of it.
+      // A new comment's box closes once it is written, so until then it holds
+      // the user's only copy of the words; a reply box hands its words to the
+      // send queue instead (inner#2291 A13).
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
