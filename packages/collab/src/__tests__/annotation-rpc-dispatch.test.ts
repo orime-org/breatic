@@ -174,6 +174,16 @@ describe("onStateless — annotation requests", () => {
     expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toEqual({ id: "rpc-7", ok: true, result: { nodeId: "n-1" } });
   });
 
+  // inner#2291 design 4.7: collab runs one caller's request id once, on core's run-once records.
+  it("hands the handler run-once records to run each request id once", async () => {
+    await deliver(canvasSpaceDocName(PID, SID), connection(), request("annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" }));
+    const [ctx] = annotationRpc.mock.calls[0]!;
+    const records = (ctx as { runRecords?: Record<string, unknown> }).runRecords;
+    expect(typeof records?.claim).toBe("function");
+    expect(typeof records?.keepLease).toBe("function");
+    expect(typeof records?.finish).toBe("function");
+  });
+
   it("takes the caller from the connection even when the payload names someone else", async () => {
     const conn = connection();
     await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note", userId: SOMEONE_ELSE, role: "owner" }));

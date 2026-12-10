@@ -60,6 +60,7 @@ import {
   webAnimationSpaceDocName,
 } from "@breatic/shared";
 import { createLiveServer } from "../../__tests__/helpers/live-hocuspocus.js";
+import { memoryRunRecords } from "../../__tests__/helpers/memory-run-records.js";
 import { D } from "../../__tests__/helpers/document-size-fixtures.js";
 import { forget, openDocSizeRecord, recordExact } from "@collab/services/document-size.js";
 import { handleAnnotationRpc } from "@collab/services/annotation-rpc.js";
@@ -308,7 +309,8 @@ async function call(
 ): Promise<Answer> {
   const spaceId = docName.split("-").slice(-5).join("-");
   const request = { id: "rpc-1", type, payload: { spaceId, ...payload } };
-  const answer = (await handleAnnotationRpc({ hocuspocus: w.server }, { userId, role: role as Role }, docName, request as never)) as unknown as Answer;
+  // Fresh records per call: these cases reuse one request id for unrelated requests; run-once has its own cases.
+  const answer = (await handleAnnotationRpc({ hocuspocus: w.server, runRecords: memoryRunRecords() }, { userId, role: role as Role }, docName, request as never)) as unknown as Answer;
   expect(answer.id).toBe("rpc-1");
   return answer;
 }
@@ -924,5 +926,106 @@ describe("handleAnnotationRpc — property: whatever is refused leaves the docum
       ),
       { numRuns: 120 },
     );
+  });
+});
+
+describe("handleAnnotationRpc — one request id runs once (design 4.7)", () => {
+  let records: ReturnType<typeof memoryRunRecords>;
+
+  beforeEach(() => {
+    records = memoryRunRecords();
+  });
+
+  /**
+   * Send one request under a given id, with the case's shared records.
+   * @param id - The request id.
+   * @param userId - The caller.
+   * @param type - The request type.
+   * @param payload - The payload, without `spaceId`.
+   * @returns The answer.
+   */
+  async function send(id: string, userId: string, type: string, payload: Record<string, unknown>): Promise<Answer> {
+    const request = { id, type, payload: { spaceId: SID_CANVAS, ...payload } };
+    return (await handleAnnotationRpc({ hocuspocus: world.server, runRecords: records }, { userId, role: "commenter" }, CANVAS, request as never)) as unknown as Answer;
+  }
+
+  /**
+   * The replies on a sticky.
+   * @param id - The sticky.
+   * @returns How many it holds.
+   */
+  function replies(id: string): number {
+    return (dataOf(id).get("replies") as Y.Array<unknown>).length;
+  }
+
+  it("claims the request as the caller, in the annotation scope", async () => {
+    await send("req-a", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "once" });
+    expect(records.claims).toEqual([{ userId: OTHER, scope: "annotation", key: "req-a" }]);
+  });
+
+  it("writes a reply sent twice under one id once, and answers the repeat as the first", async () => {
+    const first = await send("req-a", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "once" });
+    const again = await send("req-a", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "once" });
+    expect(first).toEqual({ id: "req-a", ok: true });
+    expect(again).toEqual(first);
+    expect(replies(NOTE)).toBe(2);
+  });
+
+  it("makes one sticky for a create sent twice, and hands the repeat the same node", async () => {
+    const before = world.docs[CANVAS]!.getMap(CANVAS_NODES_KEY).size;
+    const first = await send("req-b", OTHER, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" });
+    const again = await send("req-b", OTHER, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" });
+    expect(first.ok).toBe(true);
+    expect(again).toEqual(first);
+    expect(world.docs[CANVAS]!.getMap(CANVAS_NODES_KEY).size).toBe(before + 1);
+  });
+
+  it("answers a repeat that arrives while the first still runs as still running, apart from a refusal", async () => {
+    // The first request is held where collab opens the document, so it is running when the repeat arrives.
+    const real = world.server.openDirectConnection.bind(world.server);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    vi.spyOn(world.server, "openDirectConnection").mockImplementation(async (...args: Parameters<typeof real>) => {
+      calls += 1;
+      if (calls === 1) await held;
+      return real(...args);
+    });
+    const first = send("req-c", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "slow" });
+    await vi.waitFor(() => expect(calls).toBe(1));
+    const again = await send("req-c", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "slow" });
+    expect(again).toMatchObject({ id: "req-c", ok: false, error: { code: "IN_PROGRESS" } });
+    release();
+    expect(await first).toEqual({ id: "req-c", ok: true });
+    expect(replies(NOTE)).toBe(2);
+  });
+
+  it("replays a stored refusal without writing, though the same request would land now", async () => {
+    const refusedFirst = await send("req-d", OTHER, "annotation:sticky:reply", { nodeId: NOTE_LOCKED, body: "too late" });
+    expect(refusedFirst.ok).toBe(false);
+    world.docs[CANVAS]!.transact(() => dataOf(NOTE_LOCKED).set("locked", false));
+    const again = await send("req-d", OTHER, "annotation:sticky:reply", { nodeId: NOTE_LOCKED, body: "too late" });
+    expect(again).toEqual(refusedFirst);
+    expect(replies(NOTE_LOCKED)).toBe(1);
+    // A new id is a new request, and lands.
+    expect((await send("req-e", OTHER, "annotation:sticky:reply", { nodeId: NOTE_LOCKED, body: "too late" })).ok).toBe(true);
+    expect(replies(NOTE_LOCKED)).toBe(2);
+  });
+
+  it("refuses the same id with other content as INVALID_INPUT, and writes nothing", async () => {
+    await send("req-f", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "first words" });
+    const before = state(CANVAS);
+    const other = await send("req-f", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "other words" });
+    expect(other).toMatchObject({ id: "req-f", ok: false, error: { code: "INVALID_INPUT" } });
+    expect(state(CANVAS)).toEqual(before);
+  });
+
+  it("keys the id per caller: another caller's same id is their own request", async () => {
+    await send("req-g", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" });
+    await send("req-g", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" });
+    expect((await send("req-g", AUTHOR, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" })).ok).toBe(true);
+    expect(replies(NOTE)).toBe(3);
   });
 });
