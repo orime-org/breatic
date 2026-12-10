@@ -225,3 +225,24 @@ describe("AnnotationRpcRequestSchema — body format and length (NOTE_MAX_CHARS)
     expect(accepts(req("annotation:comment:add", { target: DOCUMENT, threadId: THREAD, body: "looks good" }))).toBe(false);
   });
 });
+
+describe("AnnotationRpcResponseSchema — a repeat of a request still running (design 4.7)", () => {
+  /**
+   * Whether the main entry's response schema accepts a value.
+   * @param value - The answer.
+   * @returns Whether it parses.
+   */
+  function answers(value: unknown): boolean {
+    return shared.AnnotationRpcResponseSchema.safeParse(value).success;
+  }
+
+  // A repeat of an id collab is still running is answered apart from a refusal, the way the server's run-once marks
+  // its 409 `Idempotency-Status: in_progress`: the page shows it failed and may resend under the same id.
+  it("takes an answer marked IN_PROGRESS", () => {
+    expect(answers({ id: "r1", ok: false, error: { code: "IN_PROGRESS", message: "Still running" } })).toBe(true);
+  });
+
+  it("still refuses a code nobody answers with", () => {
+    expect(answers({ id: "r1", ok: false, error: { code: "RUNNING", message: "x" } })).toBe(false);
+  });
+});
