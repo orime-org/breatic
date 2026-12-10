@@ -43,6 +43,7 @@ import {
 } from "@breatic/shared";
 import { createLiveServer } from "../../__tests__/helpers/live-hocuspocus.js";
 import { handleAnnotationRpc } from "@collab/services/annotation-rpc.js";
+import { memoryRunRecords } from "../../__tests__/helpers/memory-run-records.js";
 
 const PID = "11111111-1111-4111-8111-111111111111";
 const SID = "22222222-2222-4222-8222-222222222201";
@@ -243,7 +244,7 @@ async function pair(surface: Surface, userId: string): Promise<Pair> {
  */
 async function rpc(userId: string, surface: Surface, type: string, payload: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
   const answer = (await handleAnnotationRpc(
-    { hocuspocus: server },
+    { hocuspocus: server, runRecords: memoryRunRecords() },
     { userId, role: "commenter" },
     surface.docName,
     { id: "rpc-1", type, payload: { spaceId: SID, ...payload } } as never,

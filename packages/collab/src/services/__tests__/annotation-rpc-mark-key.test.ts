@@ -38,6 +38,7 @@ vi.mock("@collab/config.js", async (importOriginal) => {
 import { bodyFromMentionText, documentBodyFragment, documentSpaceDocName } from "@breatic/shared";
 import { createLiveServer } from "../../__tests__/helpers/live-hocuspocus.js";
 import { handleAnnotationRpc } from "@collab/services/annotation-rpc.js";
+import { memoryRunRecords } from "../../__tests__/helpers/memory-run-records.js";
 
 const PID = "11111111-1111-4111-8111-111111111111";
 const SID = "22222222-2222-4222-8222-222222222202";
@@ -147,7 +148,7 @@ function bodyText(): Y.XmlText {
  * @returns The answer's result.
  */
 async function rpc(type: string, payload: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
-  const answer = (await handleAnnotationRpc({ hocuspocus: server }, { userId: USER, role: "commenter" }, DOC, {
+  const answer = (await handleAnnotationRpc({ hocuspocus: server, runRecords: memoryRunRecords() }, { userId: USER, role: "commenter" }, DOC, {
     id: "rpc-1",
     type,
     payload: { spaceId: SID, ...payload },
