@@ -75,7 +75,7 @@ const DocumentVersionArea = React.lazy(() =>
 interface DocumentEditorProps {
   /** The live editor and its surface, created and owned by the cache. */
   handle: ShowableEditor & Pick<DocumentEditorHandle, 'onEvict'> & Partial<Pick<DocumentEditorHandle, 'undoManager'>>;
-  /** True for a viewer. */
+  /** True for a role below Editor (Viewer, Commenter). */
   readOnly?: boolean;
   /**
    * The user's role on the project.
@@ -169,7 +169,7 @@ function cutTo(box: DOMRect, frame: DOMRect): DOMRect {
  * whole document, and the block handle's strip for the row under the pointer.
  * @param root0 - Editor chrome props.
  * @param root0.handle - The editor to render, with its surface.
- * @param root0.readOnly - True for a viewer.
+ * @param root0.readOnly - True for a role below Editor (Viewer, Commenter).
  * @param root0.myRole - The user's role on the project.
  * @param root0.files - What admits files into this body.
  * @param root0.pending - What the body's pending media blocks read.

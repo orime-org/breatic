@@ -342,7 +342,7 @@ export async function insertOwner(
  * through transfer-owner, which is V1-deferred).
  * @param projectId - Project UUID
  * @param userId - User UUID being invited
- * @param role - 'editor' | 'viewer'
+ * @param role - 'editor' | 'commenter' | 'viewer'
  * @param addedBy - Inviter's user UUID
  * @param tx - Optional drizzle transaction handle (caller passes when
  *   the upsert must be atomic with other mutations in the same tx)
@@ -419,7 +419,7 @@ export async function addUnlessActive(
  * if no active row matched.
  * @param projectId - Project UUID
  * @param userId - Target user UUID
- * @param role - New role ('editor' | 'viewer')
+ * @param role - New role ('editor' | 'commenter' | 'viewer')
  * @param tx - Optional drizzle transaction handle so the role bump can join
  *   the caller's atomic decision (e.g. role-upgrade approve)
  * @returns `true` if a row was updated

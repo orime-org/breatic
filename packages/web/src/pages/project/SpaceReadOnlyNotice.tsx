@@ -74,12 +74,12 @@ export function SpaceReadOnlyNotice({
   const { writeAccess, status } = useSpaceConnection();
 
   // The server sends ONE flag for three different causes (collab
-  // `hooks/auth.ts`: `readOnly = kind === "meta" || role === "viewer" ||
+  // `hooks/auth.ts`: `readOnly = kind === "meta" || !canEditContent(role) ||
   // atCapacity`) and the wire carries no reason. So "did the server say no" is
   // not the question — "was this person's editing taken away" is. Two of those
   // three causes are ruled out from what this side already knows:
   //
-  //   the role  — a viewer is read-only in every Space, always. Nothing was
+  //   the role  — a Viewer or Commenter is read-only in every Space, always. Nothing was
   //               taken away, so there is nothing to announce. It comes from
   //               the caller, because a connection does not carry a role.
   //   meta      — no client may ever write it. Ruled out by construction:

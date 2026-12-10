@@ -2642,7 +2642,7 @@ export const projectInvitations = pgTable(
     invitedEmail: varchar("invited_email", { length: 320 }),
     /** Starts the recipient decision window after email verification. */
     claimedAt: timestamp("claimed_at", { withTimezone: true }),
-    /** Granted project role — 'editor' | 'viewer' (owner is never invited). */
+    /** Granted project role — 'editor' | 'commenter' | 'viewer' (owner is never invited). */
     role: varchar("role", { length: 16 }).notNull(),
     invitedBy: uuid("invited_by")
       .notNull()

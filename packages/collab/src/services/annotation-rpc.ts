@@ -291,7 +291,7 @@ function rightsOver(caller: AnnotationRpcCaller, authorId: unknown): { canEdit: 
 }
 
 /**
- * Write a new sticky, as the canvas writes one (`createAnnotationNode`, `addNode`): the page gives only where and what.
+ * Write a new sticky in the canvas node shape (`buildDataMap`, `addNode`): the page gives only where and what.
  * @param doc - The canvas document.
  * @param caller - Its author.
  * @param position - Where on the canvas.

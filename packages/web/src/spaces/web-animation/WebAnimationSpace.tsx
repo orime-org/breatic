@@ -283,7 +283,7 @@ function Details({ row, open, onOpenChange, unresolvedOnBase, onOpenBase, baseRe
  * @param props - The Space, the Project and the user's role.
  * @param props.projectId - The Project.
  * @param props.spaceId - The Motion Space.
- * @param props.readOnly - Whether the user is a Viewer.
+ * @param props.readOnly - Whether the user's role is below Editor (Viewer, Commenter).
  * @param props.myRole - The user's role.
  * @returns The Space.
  * @throws {never} Never.

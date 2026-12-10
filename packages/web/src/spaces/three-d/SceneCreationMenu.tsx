@@ -25,7 +25,7 @@ const icons = { add: <Plus className='size-5' />, import: <Upload className='siz
 interface SceneCreationMenuProps {
   projectId: string;
   spaceId: string;
-  /** The member's project role; a viewer sees Add, Import model and AI generation as present but unmet. */
+  /** The member's project role; a role below Editor sees Add, Import model and AI generation as present but unmet. */
   myRole?: ProjectRole;
   /** Whether this document currently permits shared edits (synced, current, budgets loaded). */
   canEdit: boolean;
@@ -62,10 +62,10 @@ export const SceneCreationMenu = React.memo(function SceneCreationMenu({ project
   const returnFocus = useReturnFocus(aiOpen || controlsOpen);
   const [fill, setFill] = React.useState<SceneGenerateFill | null>(null);
   const submitting = useRunning(sceneGenerateIntent(spaceId)) !== undefined;
-  const viewer = myRole !== undefined && !canEditContent(myRole);
+  const readOnlyRole = myRole !== undefined && !canEditContent(myRole);
   const readOnlyText = t('spaces.threeD.readOnlyCreate');
   /**
-   * Say why a viewer's press does nothing.
+   * Say why a press by a role below Editor does nothing.
    * @throws {never} Never.
    */
   const sayReadOnly = React.useCallback((): void => { toast.warning(readOnlyText); }, [readOnlyText]);
@@ -118,12 +118,12 @@ export const SceneCreationMenu = React.memo(function SceneCreationMenu({ project
   React.useEffect(() => () => { setAddOpen(false); setAiOpen(false); setControlsOpen(false); }, [setAddOpen, setAiOpen, setControlsOpen]);
   return <>
     <nav className='absolute left-[var(--space-5)] top-1/2 z-10 flex w-[52px] -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover py-1.5 shadow-sm' data-testid='scene-left-menu'>
-      {viewer ? <SceneIconButton label={t('spaces.threeD.add')} rail active aria-disabled className='opacity-50' onClick={sayReadOnly}>{icons.add}</SceneIconButton>
+      {readOnlyRole ? <SceneIconButton label={t('spaces.threeD.add')} rail active aria-disabled className='opacity-50' onClick={sayReadOnly}>{icons.add}</SceneIconButton>
         : <DropdownMenu modal={false} open={addOpen} onOpenChange={setAddOpen}><DropdownMenuTrigger asChild><SceneIconButton label={t('spaces.threeD.add')} rail active disabled={!canEdit}>{icons.add}</SceneIconButton></DropdownMenuTrigger>
           <DropdownMenuContent side='right' align='start'><DropdownMenuItem onSelect={() => onAdd('box')}><Box />{t('spaces.threeD.addBox')}</DropdownMenuItem><DropdownMenuItem onSelect={() => onAdd('figure')}><Accessibility />{t('spaces.threeD.addFigure')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
-      {viewer ? <SceneIconButton rail label={t('spaces.threeD.importModel.title')} aria-disabled className='opacity-50' onClick={sayReadOnly} data-testid='scene-import-button'>{icons.import}</SceneIconButton>
+      {readOnlyRole ? <SceneIconButton rail label={t('spaces.threeD.importModel.title')} aria-disabled className='opacity-50' onClick={sayReadOnly} data-testid='scene-import-button'>{icons.import}</SceneIconButton>
         : <SceneIconButton rail label={t('spaces.threeD.importModel.title')} disabled={!canEdit} onClick={onImport} data-testid='scene-import-button'>{icons.import}</SceneIconButton>}
-      <SceneIconButton rail label={t('spaces.threeD.generate')} aria-disabled={viewer ? true : undefined} className={viewer ? 'opacity-50' : undefined} onClick={viewer ? sayReadOnly : showAi}>{icons.generate}</SceneIconButton>
+      <SceneIconButton rail label={t('spaces.threeD.generate')} aria-disabled={readOnlyRole ? true : undefined} className={readOnlyRole ? 'opacity-50' : undefined} onClick={readOnlyRole ? sayReadOnly : showAi}>{icons.generate}</SceneIconButton>
       <Tooltip><TooltipTrigger asChild><span className='inline-flex'><Button variant={null} size={null} disabled className='inline-flex h-10 w-10 items-center justify-center rounded-lg text-foreground-disabled'><MessageCircle className='size-5' /></Button></span></TooltipTrigger><TooltipContent side='right'>{t('spaces.threeD.annotationsLater')}</TooltipContent></Tooltip>
       <div className='my-1 h-px w-7 bg-border' /><SceneIconButton rail label={t('spaces.threeD.controls')} onClick={showControls}>{icons.controls}</SceneIconButton>
     </nav>
