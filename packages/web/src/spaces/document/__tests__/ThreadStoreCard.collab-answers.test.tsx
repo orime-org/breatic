@@ -2,16 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A thread card's reply when collab does not take it (inner#2291 design 4.3 and demo 2.1): a refusal is a warning
- * that says why, a request that gets no answer says it was not sent, and in both the reply stays in its box. The card
- * is the one Motion and canvas media annotations share, over the Motion store, whose writes go to collab; the reply
- * box is open to a Commenter.
+ * A thread card's reply goes to collab (inner#2291 design 4.2): the card Motion and canvas media annotations share,
+ * over the Motion store, sends a Commenter's reply as an `annotation:comment:add` request. What the reply shows while
+ * collab answers, and when it is refused or unanswered, is `ThreadStoreCard.sending.test.tsx`'s (A13).
  */
 
 import { DefaultThreadStoreAuth, type ThreadData } from '@blocknote/core/comments';
 import { YjsThreadStore } from '@blocknote/core/yjs';
 import * as React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,7 +32,7 @@ import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
 import { webAnimationAnnotationStore } from '@web/spaces/web-animation/annotation-thread-store';
-import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { fillMentionBox } from '@web/test-utils/mention-box';
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
 const SPACE = '44444444-4444-4444-8444-444444444444';
@@ -87,36 +86,12 @@ function sendReply(): void {
   fireEvent.click(screen.getByTestId('doc-comment-reply-save'));
 }
 
-describe('a reply collab does not take', () => {
+describe('a thread card reply', () => {
   it('sends the reply as annotation:comment:add', async () => {
     await openCard();
     sendReply();
     const request = await provider.waitForOnlyRequest();
     expect(request.type).toBe('annotation:comment:add');
     expect(request.payload).toMatchObject({ spaceId: SPACE, target: { surface: 'motion' } });
-  });
-
-  it('says why in a warning when collab refuses it, and keeps the reply', async () => {
-    await openCard();
-    sendReply();
-    const request = await provider.waitForOnlyRequest();
-    act(() => {
-      provider.answer(request, { ok: false, error: { code: 'FORBIDDEN', message: 'no' } });
-    });
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
-    expect(toast.error).not.toHaveBeenCalled();
-    expect(mentionBoxText(screen.getByTestId('doc-comment-reply-input'))).toBe('Agreed, bigger');
-  });
-
-  it('says it was not sent when no answer comes back, and keeps the reply', async () => {
-    await openCard();
-    vi.useFakeTimers();
-    sendReply();
-    await provider.waitForOnlyRequest();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000);
-    });
-    expect(toast.error.mock.calls.length + toast.warning.mock.calls.length).toBe(1);
-    expect(mentionBoxText(screen.getByTestId('doc-comment-reply-input'))).toBe('Agreed, bigger');
   });
 });
