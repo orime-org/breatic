@@ -11,7 +11,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
-import { deriveId, type DocumentProposal } from '@breatic/shared';
+import { AnnotationRpcRequestSchema, deriveId, type DocumentProposal } from '@breatic/shared';
 
 import { assetsApi } from '@web/data/api/assets';
 import { _resetForTests, getDoc } from '@web/data/yjs/manager';
@@ -196,6 +196,24 @@ describe('a rewrite put on as a comment (review round 4)', () => {
 
     const body = threads(handle)[0]?.comments[0]?.body as Array<{ content: Array<{ text: string }> }>;
     expect(body.map((p) => p.content.map((c) => c.text).join(''))).toEqual(['Light on the table.']);
+  });
+});
+
+// inner#2291 design 4.3 (user 2026-12-10): an Agent-landed comment carries the whole rewrite, as on main; no
+// NOTE_MAX_CHARS cut on the way, and the request it sends is one collab's schema takes.
+describe('a long rewrite put on as a comment', () => {
+  it('reaches collab whole, in a request the annotation schema accepts', async () => {
+    const handle = await open('Morning light falls on the table.');
+    const parts = ['a'.repeat(150), 'b'.repeat(150), 'c'.repeat(150)];
+
+    const result = await landProposal(handle, proposalOn(handle, 0, { kind: 'rewrite', body: parts.join('\n\n') }), 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
+
+    const sent = fakeCollab.requests.filter((r) => r.type === 'annotation:thread:create');
+    expect(sent).toHaveLength(1);
+    const body = sent[0]!.payload.body as Array<{ content: Array<{ text: string }> }>;
+    expect(body.map((p) => p.content.map((c) => c.text).join(''))).toEqual(parts);
+    expect(AnnotationRpcRequestSchema.safeParse({ id: sent[0]!.id, type: sent[0]!.type, payload: sent[0]!.payload }).success).toBe(true);
+    expect(result).toMatchObject({ outcome: 'applied', how: 'comment' });
   });
 });
 
