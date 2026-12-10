@@ -154,7 +154,7 @@ function toolButtonClassName(solid: boolean): string {
  * @param root0 - Component props.
  * @param root0.onPick - Fired once with the picked tool id when a menu button is clicked.
  * @param root0.onCreateNode - Fired with the picked node type from the node-library dropdown.
- * @param root0.disabled - When `true` (a viewer or commenter), every editing tool is disabled with an editor-permission-required tooltip; the shortcuts button stays usable.
+ * @param root0.disabled - When `true` (a viewer or commenter), every editing tool but the comment tool (see `commentEnabled`) is disabled with an editor-permission-required tooltip; the shortcuts button stays usable.
  * @param root0.commentEnabled - Whether the comment tool stays usable; defaults to the opposite of `disabled`.
  * @param root0.concealed - When `true` (reference pick running), the menu slides off through the left edge and goes inert.
  * @param root0.armedTool - The tool currently armed, whose button wears the pressed visual.
