@@ -371,6 +371,16 @@ models:
     tier: "optional"
     description: "45s takes with audio, Prime for speed"
     guide: "Prompt-to-video of up to 45 seconds with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Generates up to 45 s of video in a single pass from text, at 480P, 720P or 1080P, with an audio track that can be turned off. One prompt can direct subject movement, camera work, lighting and visual style, and the audio can carry dialogue, ambience or sound. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "Duration is an integer from 2 to 45 s, set only by the duration setting; a length written in the prompt does not change it."
+      inputs: {}
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Describe one main action with its setting, camera movement, lighting and atmosphere. For speech, name the spoken language and write the lines clearly, kept apart from the visual instructions."
+      sources:
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://wavespeed.ai/models/alibaba/happywan/text-to-video"
     generation_time: 900
     icon: "alibaba"
     params:
@@ -721,6 +731,21 @@ models:
     tier: "optional"
     description: "45s scenes from images, clips, audio"
     guide: "Builds one scene of up to 45 seconds from reference pictures, video clips and audio; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Freely combines reference images, video clips and audio clips in one request and generates up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. Images can guide characters, objects, environments and visual style; video clips can convey movement, gestures, pacing and camera behaviour; audio clips give sound references. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "At least one reference is required. Up to 50 images, 10 videos and 10 audio clips; video and audio clips are 2 to 45 s each, at most 45 s in total per type. References guide the result and may not be reproduced exactly, and extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
+      inputs:
+        audios: "Reference audio clips (wav or mp3, 2 to 45 s each, 45 s in total, up to 15 MB each) that guide sound, paired with written instructions."
+        images: "Reference images (JPEG, JPG, PNG, BMP, WEBP, HEIC, HEIF, TIFF or GIF; 240 to 8000 px per side, aspect ratio at most 8:1, up to 30 MB) of characters, objects, environments or visual style."
+        videos: "Reference clips (mp4 or mov, 2 to 45 s each, 45 s in total, 24 to 60 fps, 240 to 4096 px per side, up to 200 MB) for movement, gestures, pacing or camera behaviour; keep them focused on the wanted action."
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. State which reference controls appearance, motion or sound. For speech, name the spoken language and write the lines clearly."
+      sources:
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://www.alibabacloud.com/help/en/model-studio/video-generate-edit-model/"
+        - "https://wavespeed.ai/models/alibaba/happywan/reference-to-video"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/reference-to-video"
     generation_time: 900
     icon: "alibaba"
     source_groups:
@@ -1857,6 +1882,19 @@ models:
     tier: "optional"
     description: "2-45s from a still, Prime for speed"
     guide: "Animates a still into a clip of up to 45 seconds with audio you can switch off, and in first-last-frame mode lands on a last frame you give; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Animates a first frame, or first and last frames, into a clip of up to 45 s at 480P, 720P or 1080P, with an audio track that can be turned off. The prompt directs gestures, subject motion, camera movement and how the scene develops; with the ratio left automatic, the framing adapts to the input image. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "First and last frames cannot be combined with reference images, videos or audio. Frames guide the output, but exact reproduction of every detail is not guaranteed, and images with extreme aspect ratios may be cropped or resized. Duration is an integer from 2 to 45 s, and a length written in the prompt does not change it."
+      inputs:
+        image: "First frame of the video (JPEG, JPG, PNG, BMP, WEBP, HEIC, HEIF, TIFF or GIF, of which only the first frame is used; 240 to 8000 px per side, aspect ratio at most 8:1, up to 30 MB); a clear image showing the intended subject and composition works best."
+        end_image: "Last frame of the video, with the same format limits; its subject and composition should be compatible with the first frame."
+      prompt: "Chinese and English are supported, up to 25,000 characters; longer prompts are truncated. Focus on what should move and how the scene should develop, including gestures and camera direction. For dialogue, name the spoken language and write the lines plainly."
+      sources:
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference"
+        - "https://wavespeed.ai/models/alibaba/happywan/image-to-video"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/image-to-video"
     generation_time: 900
     icon: "alibaba"
     params:
@@ -2333,6 +2371,17 @@ models:
     tier: "optional"
     description: "Characters copy a driving video"
     guide: "Makes the characters in reference pictures copy the movement of a driving video, with a soundtrack you can switch off; Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Transfers the motion of a driving video, such as dance, gestures, walking, turns or full-body action, onto a character; the video guides movement, timing and camera framing, and the pictures guide appearance and scene details. Outputs 480p, 720p or 1080p for up to 45 s; with audio generation on it generates synchronized audio, and with it off it keeps the driving video's soundtrack. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "Output duration and aspect ratio follow the driving video; only its first 45 s are used and clips under 2 s are extended to 2 s. Movement, appearance and scene details may vary; heavily occluded limbs are harder to follow, and fast, complex motion is followed best when the performer stays in frame. The result may keep the source audio even when audio generation is on. Animals and objects need a reference picture; a text description works only for human-like characters."
+      inputs:
+        images: "Character and scene pictures, up to 50. The first is the performing character and guides face and hairstyle: keep the face and clothing clearly visible and the pose and framing close to the driving video's first frame, full body for full-body motion. Later pictures can add outfits, props or locations."
+        video: "The driving video, 2 to 45 s recommended, with one clearly visible performer and a stable camera; it sets movement, timing, camera framing, duration and aspect ratio."
+      prompt: "Up to 5,000 characters. Required when no character picture is given, in which case it describes a human-like character; otherwise it adds optional direction."
+      sources:
+        - "https://wavespeed.ai/models/alibaba/happywan/motion-control"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/motion-control"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
     generation_time: 900
     icon: "alibaba"
     params:
@@ -2675,6 +2724,17 @@ models:
     tier: "optional"
     description: "A portrait talks the audio"
     guide: "Turns a portrait and a voice recording into a talking clip; the prompt steers expression and movement, and Prime runs HappyWan Prime, which finishes faster with the same capabilities."
+    usage:
+      strengths: "Turns one portrait and one speech recording into a talking-avatar video at 480p or 720p, for virtual presenters, product demos, explainers and short social videos. The audio sets the words and pacing, and up to its first 45 s are processed. Alibaba describes HappyWan Prime as the fast version, completing tasks faster with the same capabilities as the standard version."
+      limits: "Audio past 45 s is ignored, and recordings under 2 s are extended with silence. The generated voice can differ from the original recording. The output takes a supported aspect ratio close to the portrait's proportions. Works best with one clearly visible speaker, good lighting, a face toward the camera, the mouth visible, and products and hands below the face."
+      inputs:
+        audio: "A nonempty speech recording, 2 to 45 s recommended, that drives the words and pacing; clean speech with little background noise or music works best."
+        image: "The portrait to animate: a clear, unobstructed face, in a picture that already matches the intended scene, clothing and product."
+      prompt: "Optional, up to 5,000 characters, guiding expression and movement; left empty, the presenter speaks naturally. Subtle movement directions keep the presentation consistent."
+      sources:
+        - "https://wavespeed.ai/models/alibaba/happywan/talking-avatar"
+        - "https://wavespeed.ai/models/alibaba/happywan-prime/talking-avatar"
+        - "https://www.alibabacloud.com/help/en/model-studio/happywan-prime"
     generation_time: 600
     icon: "alibaba"
     params:
