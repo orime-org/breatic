@@ -135,7 +135,7 @@ function postedShows(what: string): string {
  * @throws {never} Never.
  */
 function mentionsReach(where: string, thing: string, rewritable: boolean): string {
-  return `Typing @ in ${where} lists the Project's members, viewers included, and typing on narrows the list by name; ` +
+  return `Typing @ in ${where} lists the Project's members, Viewers included, and typing on narrows the list by name; ` +
     `picking one puts @ and their name in the words. Once the ${thing} or reply is posted, each Project member it ` +
     "mentions gets a notice in their bell, the writer excepted" +
     (rewritable ? "; rewriting it tells only those newly mentioned. " : ". ") +
@@ -351,7 +351,7 @@ export function renderProductGuide(): string {
   return [
     "## The top bar",
     "Left to right: the brand mark, which opens our website in a new tab; an arrow with the word Studio, which " +
-      "goes back to the studio; the project's name, which the project's owner or the studio's admin renames by " +
+      "goes back to the studio; the project's name, which the project's Owner or the studio's admin renames by " +
       "double-clicking it (Enter or clicking away saves, Esc or an empty name keeps the old one); and the user's role, " +
       `${quoted(t("role.owner"))} or ${quoted(t("role.editor"))}.`,
     "On the right: the members' pictures with a small arrow, which open " +
@@ -372,26 +372,26 @@ export function renderProductGuide(): string {
       "deep: a member who is following someone cannot be followed. Their " +
       `${quoted(t("members.popover.follow"))} is dimmed, and pressing it only says whom they follow ` +
       `(${quoted(t("members.follow.busy"))}, or ${quoted(t("members.follow.busyYou"))}). ` +
-      "For an editor, a commenter or a viewer that list ends with " +
+      "For an Editor, a Commenter or a Viewer that list ends with " +
       `${quoted(t("project.leave.action"))}, which asks to confirm first, with ` +
       `${quoted(t("project.leave.confirm"))}; once they leave they are taken back to their recent projects and can ` +
       "no longer open the project. A member of the project's studio also finds it on the project's card in " +
-      "the studio. The owner has to " +
+      "the studio. The Owner has to " +
       "transfer the project to someone else before leaving, and nobody can leave an archived project. " +
-      `For the owner the list ends with ${quoted(t("members.popover.manage"))}, which opens ` +
+      `For the Owner the list ends with ${quoted(t("members.popover.manage"))}, which opens ` +
       `${quoted(t("members.modal.title"))}. There each ` +
       "member's row has a list to change their role to " +
       `${quoted(t("role.editor"))}, ${quoted(t("role.commenter"))} or ${quoted(t("role.viewer"))} (a ` +
       `${quoted(t("role.commenter"))} sees everything and writes annotations and comments, and changes nothing else), and ` +
       `${quoted(t("members.modal.remove"))}, which asks ${quoted(t("members.modal.removeConfirmTitle"))} first; ` +
-      `the owner's own row cannot be changed, and ${quoted(t("members.modal.ownerNote"))} sits beside the ` +
+      `the Owner's own row cannot be changed, and ${quoted(t("members.modal.ownerNote"))} sits beside the ` +
       `list's heading. Below the list, ${quoted(t("members.modal.transferTitle"))} has ` +
       `${quoted(t("members.modal.transferButton"))}: pick a member from ` +
       `${quoted(t("members.modal.transferSelectPlaceholder"))} and press ` +
       `${quoted(t("members.modal.transferSend"))}. Only a member who is also a member of the project's studio, ` +
       `not a guest there, can be picked; with none, it says ${quoted(t("members.modal.transferNoCandidates"))} A ` +
       "project in a personal studio cannot be transferred, since a personal studio takes no other members. " +
-      "Nothing changes until that member accepts: then they become the owner and the user becomes an editor. " +
+      "Nothing changes until that member accepts: then they become the Owner and the user becomes an Editor. " +
       "Until then the section says it is waiting for them, shows how long the request has left, such as " +
       `${quoted(t("notifications.expiresLabel.days", { count: 6 }))}, and offers ` +
       `${quoted(t("members.modal.transferWithdraw"))}; once it reads ` +
@@ -401,7 +401,7 @@ export function renderProductGuide(): string {
       `${quoted(t("preferences.themeMode.system"))}; and a star with the credits left in the studio this ` +
       "project belongs to, which everyone generating here draws on, less what generations, readings and tools still running hold " +
       "until they are charged (a grey bar while it loads, a dash when it " +
-      "cannot be loaded); it only shows the balance, and topping up is not done here. The owner also has a " +
+      "cannot be loaded); it only shows the balance, and topping up is not done here. The Owner also has a " +
       "person icon with a plus, which opens " +
       `${quoted(t("share.inviteSection"))}: a box ${quoted(t("share.invitePlaceholder"))} with ` +
       `${quoted(t("share.role.edit"))}, ${quoted(t("share.role.comment"))} or ${quoted(t("share.role.view"))} beside it, and under it every member of the ` +
@@ -513,7 +513,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.drawer.action.rename"))}, ` +
       `${quoted(t("spaces.drawer.action.lock"))} (${quoted(t("spaces.drawer.action.unlock"))} on a locked space) and ` +
       `${quoted(t("spaces.drawer.action.delete"))}, which asks whether to delete the space by name, says the ` +
-      `owner can restore it (from ${quoted(t("activity.header"))}), with ` +
+      `Owner can restore it (from ${quoted(t("activity.header"))}), with ` +
       `${quoted(t("common.cancel"))} and ${quoted(t("spaces.drawer.action.delete"))}. ` +
       `${quoted(t("spaces.drawer.action.delete"))} is greyed on a locked space, with ` +
       `${quoted(t("spaces.drawer.action.deleteLocked"))} written under it, and on the project's only space, with ` +
@@ -528,7 +528,7 @@ export function renderProductGuide(): string {
       "with a number; one whose cost is still being billed shows the part known so far as a lower bound, " +
       `≥ and a number, with ${quoted(t("credits.billingPending"))} beside it, until the final amount replaces it; ` +
       "a failed one shows a red exclamation mark; picture, video and sound entries have a " +
-      "thumbnail that shows a larger preview when hovered. The project's owner sees " +
+      "thumbnail that shows a larger preview when hovered. The project's Owner sees " +
       `${quoted(t("activity.action.restore"))} on a deleted space's entry, which brings the space back into ` +
       `${quoted(t("spaces.drawer.title"))}, not as a tab: open it from there. Afterwards that entry shows ` +
       `${quoted(t("activity.action.restored"))}. When the project already holds ${MAX_SPACES_PER_PROJECT} spaces, ` +
@@ -954,7 +954,7 @@ export function renderProductGuide(): string {
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.annotate"))}, which everyone on the project ` +
-      "sees, commenters and viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
+      "sees, Commenters and Viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
       `screen, headed with the word for annotations and the node's name, and a list down ` +
       `the right with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
       "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
@@ -966,7 +966,7 @@ export function renderProductGuide(): string {
       "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
       mentionsReach("a box there", "note", true) +
       postedShows("A note or reply") +
-      "Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
+      "Anyone but a Viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
       "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +
@@ -1038,7 +1038,7 @@ export function renderProductGuide(): string {
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))}, and ` +
-      `${quoted(t("canvas.annotation.delete"))}; the project's owner gets ` +
+      `${quoted(t("canvas.annotation.delete"))}; the project's Owner gets ` +
       `${quoted(t("canvas.annotation.delete"))} on anyone's. ${quoted(t("canvas.annotation.delete"))} on the ` +
       "note itself removes the whole note with every reply. An edited entry is marked " +
       `${quoted(t("canvas.annotation.edited"))}. A locked note shows no three dots. ` +
@@ -1047,11 +1047,11 @@ export function renderProductGuide(): string {
     `Below a thin line the left menu has a keyboard icon, ${quoted(t("menu.item.shortcuts"))}, which opens a ` +
       "list of the canvas's keyboard shortcuts and pointer gestures in groups: editing, grouping, selecting and " +
       "moving, the view, drawing tools, and leaving a mode. Each entry names an action and its keys, two entries " +
-      "to a line, with the ⌘ and ⇧ symbols on a Mac and Ctrl+ and Shift+ elsewhere. A commenter or viewer can open it too and " +
+      "to a line, with the ⌘ and ⇧ symbols on a Mac and Ctrl+ and Shift+ elsewhere. A Commenter or Viewer can open it too and " +
       "sees only the entries that work for them. Below a line at its bottom, " +
       `${quoted(t("canvas.shortcuts.onSelect"))} has two switches, ${quoted(t("canvas.shortcuts.generateBelow"))} and ` +
       `${quoted(t("canvas.shortcuts.toolsAbove"))}, both on until turned off; each account keeps them in its own ` +
-      "browser, and a commenter or viewer does not see them.",
+      "browser, and a Commenter or Viewer does not see them.",
     "",
     "## Moving around the canvas",
     "At the bottom right of a canvas is a bar, left to right: " +
@@ -2634,8 +2634,8 @@ export function renderProductGuide(): string {
     "- The heading outline: an icon at the top left of the body, level with the first button of the column at the top right, opens and shuts " +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
-      "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for an " +
-      "editor the caret lands at the start of that heading. The arrow in front of a heading folds the headings " +
+      "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for anyone who " +
+      "can edit it the caret lands at the start of that heading. The arrow in front of a heading folds the headings " +
       "under it. The heading being read is highlighted. When the document area is too narrow, the outline floats " +
       "over the left of the body instead of taking its own column, and after a click on a heading it tucks away " +
       "until the outline icon is clicked again. Whether the outline is shown is remembered for each account in " +
@@ -2675,7 +2675,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.comment.fromAgent"))} on a comment that came from a document proposal), when, ` +
       "and what they wrote. " +
       "Clicking highlighted words opens the panel at their comment. A comment on media covers " +
-      "it whole: a bubble at its top right counts open ones (viewers too; not in a " +
+      "it whole: a bubble at its top right counts open ones (Viewers too; not in a " +
       "full-screen table) and opens them; the item read is outlined; its card has a " +
       "thumbnail or the kind's icon and name. Deleted mid-comment, " +
       `the box says ${quoted(t("spaces.document.comment.mediaGone"))} and undo restores both. Copies drop ` +
@@ -2685,8 +2685,8 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.comment.reply"))} for an answer, ` +
       `${quoted(t("spaces.document.comment.resolve"))}, and ` +
       `${quoted(t("spaces.document.comment.deleteThread"))}, which removes the whole thread at once without ` +
-      "asking, for whoever wrote the first comment or a project owner; each later reply has a small X for its " +
-      `writer or an owner. ${quoted(t("spaces.document.comment.resolve"))} takes the highlight away and moves ` +
+      "asking, for whoever wrote the first comment or the project's Owner; each later reply has a small X for its " +
+      `writer or the Owner. ${quoted(t("spaces.document.comment.resolve"))} takes the highlight away and moves ` +
       `the card under ${quoted(t("spaces.document.comment.filterAll"))}, where ` +
       `${quoted(t("spaces.document.comment.reopen"))} brings it back; a resolved card takes no replies until it is reopened. Viewers can open the panel and read, but ` +
       "not comment, answer, resolve or delete. A card whose words or media block are all deleted leaves the panel " +
@@ -2825,7 +2825,7 @@ export function renderProductGuide(): string {
       `${quoted(t("studio.topBar.notices"))}, which opens ${quoted(t("studio.topBar.noticesLicense"))}, ` +
       `${quoted(t("studio.topBar.noticesTrademarks"))} and ${quoted(t("studio.topBar.noticesThirdParty"))} in a new tab -- ` +
       "and also when the user was removed from the project or account access was restricted. " +
-      "If signing in again does not let them back in, ask the project's owner about Project access " +
+      "If signing in again does not let them back in, ask the project's Owner about Project access " +
       "or the operator about an account restriction. With a document open, " +
       `${quoted(t("spaces.document.refusedNotice"))} also shows for a moment; nothing typed after it is saved, ` +
       "but the keyboard still reaches the document: press Cmd/Ctrl+A twice, then Cmd/Ctrl+C, to copy it out " +
@@ -2852,7 +2852,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.schemaOutdated.body"))} and ` +
       `${quoted(t("spaces.document.schemaOutdated.action"))}, and warns above the button that ` +
       `${quoted(t("spaces.document.schemaOutdated.riskUploads"))} When someone deletes a space you have open, its tab ` +
-      `closes; the project's owner can bring the space back from ${quoted(t("activity.header"))}.`,
+      `closes; the project's Owner can bring the space back from ${quoted(t("activity.header"))}.`,
     `- When this chat cannot load, it is covered with ${quoted(t("chat.load.failedTitle"))} or ` +
       `${quoted(t("chat.load.refusedTitle"))} and ${quoted(t("chat.load.retry"))}.`,
     `- ${quoted(t("canvas.upload.storageFull"))} when uploading or when pasting pictures, videos or sounds ` +
