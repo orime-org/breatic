@@ -12,7 +12,9 @@
  */
 
 /** Matches a user id: the canonical UUID text form. */
-const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** What a mentioned user's id looks like. */
+export const MENTION_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USER_ID = MENTION_USER_ID;
 
 /**
  * Whether a value is a user id.

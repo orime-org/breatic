@@ -12,7 +12,7 @@
  */
 
 import { z } from "zod";
-import { mentionPlainText, mentionTextFromBody } from "@shared/annotation-mention.js";
+import { MENTION_USER_ID, mentionPlainText, mentionTextFromBody } from "@shared/annotation-mention.js";
 import { MediaAnnotationAnchorSchema } from "@shared/canvas/media-annotation.js";
 import { WebAnimationAnchorSchema } from "@shared/timeline/web-animation-anchor.js";
 import { SpaceRpcErrorCodeSchema } from "@shared/types/space-rpc.js";
@@ -43,8 +43,24 @@ function fitsNote(text: string): boolean {
 /** A sticky's body: the write box's text, mentions as markdown. */
 const StickyBodySchema = z.string().max(NOTE_MAX_CHARS * 20).refine(fitsNote);
 
-/** A thread comment's body: the BlockNote blocks the write box produces. */
-const CommentBodySchema = z.array(z.unknown()).min(1).max(50).refine((body) => fitsNote(mentionTextFromBody(body)));
+/** One run of a comment's words: plain text, or a mention, as `bodyFromMentionText` writes them. */
+const CommentRunSchema = z.union([
+  z.object({ type: z.literal("text"), text: z.string(), styles: z.object({}).strict() }).strict(),
+  z.object({
+    type: z.literal("mention"),
+    props: z.object({ userId: z.string().regex(MENTION_USER_ID), name: z.string().max(200) }).strict(),
+  }).strict(),
+]);
+
+/**
+ * A thread comment's body: exactly the paragraphs of text and mentions the write box produces
+ * (`bodyFromMentionText`), so nothing a note does not show can be stored in it (inner#2291 design 4.3).
+ */
+const CommentBodySchema = z
+  .array(z.object({ type: z.literal("paragraph"), content: z.array(CommentRunSchema) }).strict())
+  .min(1)
+  .max(50)
+  .refine((body) => fitsNote(mentionTextFromBody(body)));
 
 /** One run of words to mark: two `Y.encodeRelativePosition` results, base64. */
 const SegmentSchema = z
