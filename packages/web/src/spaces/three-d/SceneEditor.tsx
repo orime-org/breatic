@@ -831,7 +831,10 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
   }, [session, lookCamera]);
   const onPilotPreview = React.useCallback<NonNullable<SceneViewportProps['onPilotPreview']>>((id, position, rotation) => session.previewPilot(id, position, rotation), [session]);
   const onPilotEnd = React.useCallback((commit: boolean): void => session.endPilot(commit), [session]);
-  const onPilotLocked = React.useCallback((): void => { toast.warning(t('spaces.threeD.director.cameraLocked')); }, [t]);
+  // Unlocking would not let a read-only user move it, so the lock is not why.
+  const onPilotLocked = React.useCallback((): void => {
+    if (session.getSnapshot().canEdit) toast.warning(t('spaces.threeD.director.cameraLocked'));
+  }, [session, t]);
   const onPilotControl = React.useCallback((control: ScenePilotControl | null): void => { pilotControl.current = control; }, []);
   const unlockedIcon = React.useMemo(() => <UnlockIcon className='size-4' />, [UnlockIcon]);
   const panelActions = React.useMemo(() => panel === 'properties' && selected.length > 0
@@ -900,7 +903,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
     {framing ? null : <SceneCreationMenu projectId={projectId} spaceId={spaceId} myRole={myRole} archived={archived} canEdit={snapshot.canEdit && importController !== null} onAdd={addBuiltin} onImport={showImport}
       onGenerated={importStarted} />}
     {importController && importLimits && <React.Suspense fallback={null}><SceneModelImportHost controller={importController}
-      open={importOpen} onOpenChange={setImportOpen} canEdit={snapshot.canEdit} maxInputBytes={importLimits.maxInputBytes} onStarted={importStarted} /></React.Suspense>}
+      open={importOpen} onOpenChange={setImportOpen} canEdit={snapshot.canEdit} archived={archived} maxInputBytes={importLimits.maxInputBytes} onStarted={importStarted} /></React.Suspense>}
     <SceneRightPanel top={chrome.noticeBottom > 0 ? chrome.noticeBottom + STACK_GAP : null} bottom={`calc(${MAP_BOTTOM + MAP_HEIGHT + chrome.lift}px + var(--space-5))`} open={rightOpen} onOpenChange={setRightOpen} automatic={automaticPanel} stage={stage} returnTarget={returnTarget} cancelGesture={cancelGesture} contentRef={rightPanel}
       title={panel === 'properties' ? t('spaces.threeD.properties') : panel === 'objects' ? t('spaces.threeD.objects') : panel === 'director' ? t('spaces.threeD.director.open') : t('spaces.threeD.tasks')}
       actions={panelActions}>
