@@ -1708,6 +1708,7 @@
         "dialogueAudio": "セリフ音声",
         "dialogueStartTime": "開始時間",
         "dialogueStartInvalid": "0 秒以上の時間を入力してください。",
+        "dialogueStartPastEnd": "動画の終わりの {end} 秒より前の時間を入力してください。",
         "dialogueTimingHint": "動画の先頭からの時間です。各音声内の無音は保持されます。",
         "identifyingPeople": "人物を検出中…",
         "peopleEmpty": "対象人物が見つかりません。再検出するか、別の動画を選択してください。",

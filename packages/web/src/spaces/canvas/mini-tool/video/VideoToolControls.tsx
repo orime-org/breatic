@@ -113,6 +113,8 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   onActiveDialogue?: (dialogueId: string) => void;
   /** The lip-sync models to choose from, the tracking range and the caps. */
   lipSync?: LipSyncChoices;
+  /** Where the source's real picture ends, in seconds, which a cut-off lip-sync dialogue starts before; absent while unknown. */
+  videoEnd?: number;
   /** Each transitions input's selected version grid, by input id, which the clip lengths are read on. */
   inputGrids?: ReadonlyMap<string, VideoPlanGrid>;
   /** Opens the transitions timeline Dialog. */
@@ -173,17 +175,26 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
     const referenced = new Set(next.map((row) => row.audioInputId));
     props.onChange({ ...draft, inputs: draft.inputs.filter((input) => referenced.has(input.inputId)), params: { ...draft.params, dialogues: next } });
   }
-  // The start fields whose text is not a time of 0 s or later, each said under its own row (demo DialogueStartTime).
-  const [invalidStarts, setInvalidStarts] = React.useState<ReadonlySet<string>>(new Set());
+  // Cut off drops what lies past the video's end, so a dialogue starting there would never be heard.
+  const startEnd = draft.params.syncMode === 'cut_off' ? props.videoEnd : undefined;
+  // The start fields whose text is no time a dialogue can start at, each said under its own row (demo DialogueStartTime), by
+  // whether it lies past the video's end.
+  const [invalidStarts, setInvalidStarts] = React.useState<ReadonlyMap<string, boolean>>(new Map());
   const { onInvalidChange } = props;
   /**
    * Records a start field's validity for its row and reports it to the panel.
    * @param key - The field's test id.
    * @param invalid - Whether its text is invalid.
+   * @param overMax - Whether it lies past the video's end.
    * @throws {never} Never.
    */
-  const startInvalidChange = React.useCallback((key: string, invalid: boolean): void => {
-    setInvalidStarts((before) => before.has(key) === invalid ? before : new Set(invalid ? [...before, key] : [...before].filter((item) => item !== key)));
+  const startInvalidChange = React.useCallback((key: string, invalid: boolean, overMax = false): void => {
+    setInvalidStarts((before) => {
+      if (!invalid && !before.has(key)) return before;
+      const next = new Map(before);
+      if (invalid) next.set(key, overMax); else next.delete(key);
+      return next;
+    });
     onInvalidChange?.(key, invalid);
   }, [onInvalidChange]);
   /**
@@ -220,9 +231,9 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
           <div className={'min-w-0 [&>div]:min-w-0 [&>div>button:first-child]:h-[var(--control-height)] [&>div>button:first-child]:w-full [&>div>button:first-child]:min-w-0 [&>div>button:first-child]:flex-row [&>div>button:first-child]:justify-start [&>div>button:first-child]:gap-1.5 [&>div>button:first-child]:pr-6 [&>div>button:first-child>span]:truncate [&>div>button[aria-pressed=false]]:border-border [&>div>button[aria-pressed=true]]:border-active-border [&>div>button[aria-pressed=true]]:bg-accent [&>div>button[aria-pressed=true]]:text-foreground' + (input === undefined ? '' : ' [&>div>button:first-child>svg]:hidden [&>div>button:first-child]:pl-2')}>
             <SlotTool testId={`video-audio-${row.dialogueId}`} thumbnailTestId={`video-audio-thumbnail-${row.dialogueId}`} clearTestId={`video-audio-clear-${row.dialogueId}`} Icon={AudioLines} onPick={() => props.onPick?.(slotKey)} active={props.pickingSlot === slotKey} pick={input === undefined ? undefined : { kind: 'audio', url: input.url }} disabled={props.disabled} onClear={() => { if (props.pickingSlot === slotKey) props.onEndPick?.(); changeRows(editDialogue(rows, row.dialogueId, { audioInputId: null })); }} clearLabel={t('canvas.miniTool.panel.clearSlot')} label={input === undefined ? t('canvas.miniTool.videoUI.chooseDialogueAudio') : names.get(input.inputId) ?? input.url.split('/').at(-1) ?? ''} tip={t('canvas.miniTool.videoUI.pickAudio')} />
           </div>
-          <div className='flex min-w-0 items-center gap-1'><VideoNumericInput value={row.startTime} label={`${t('canvas.miniTool.videoUI.dialogueStartTime')} ${index + 1}`} testId={startKey} min={0} disabled={props.disabled} onInvalidChange={startInvalidChange} onChange={(startTime) => changeRows(editDialogue(rows, row.dialogueId, { startTime }))} /><span className='text-xs text-muted-foreground'>s</span></div>
+          <div className='flex min-w-0 items-center gap-1'><VideoNumericInput value={row.startTime} label={`${t('canvas.miniTool.videoUI.dialogueStartTime')} ${index + 1}`} testId={startKey} min={0} max={startEnd} exclusiveMax disabled={props.disabled} onInvalidChange={startInvalidChange} onChange={(startTime) => changeRows(editDialogue(rows, row.dialogueId, { startTime }))} /><span className='text-xs text-muted-foreground'>s</span></div>
           <Button variant='ghost' size='compact' className='size-6 px-0' disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.removeDialogue')} onClick={() => { if (props.pickingSlot === slotKey) props.onEndPick?.(); changeRows(rows.length > 1 ? rows.filter((item) => item.dialogueId !== row.dialogueId) : [{ dialogueId: newId(), personId: null, analysisRunId: null, audioInputId: null, startTime: 0 }]); }}><Trash2 className='size-3.5' /></Button>
-          {invalidStarts.has(startKey) ? <p className='col-span-4 text-right text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.dialogueStartInvalid')}</p> : null}
+          {invalidStarts.has(startKey) ? <p className='col-span-4 text-right text-xs text-status-error-foreground'>{invalidStarts.get(startKey) === true && startEnd !== undefined ? t('canvas.miniTool.videoUI.dialogueStartPastEnd', { end: startEnd.toFixed(2) }) : t('canvas.miniTool.videoUI.dialogueStartInvalid')}</p> : null}
         </div>;
       })}
     </div>
@@ -286,7 +297,8 @@ interface NumericProps {
   exclusiveMax?: boolean;
   disabled: boolean;
   onChange: (value: number) => void;
-  onInvalidChange?: (key: string, invalid: boolean) => void;
+  /** Reports whether the shown text is invalid, and whether that is a number past `max`. */
+  onInvalidChange?: (key: string, invalid: boolean, overMax?: boolean) => void;
   /** Shows the stored value unmarked even outside the limits; typed text is still checked. */
   storedUnmarked?: boolean;
   /** Marks the field invalid whatever it holds, as a value found outside the selected version is. */
@@ -308,7 +320,8 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   const onChange = React.useRef(props.onChange);
   onChange.current = props.onChange;
   const shown = text.trim() === '' ? NaN : Number(text);
-  const invalid = !Number.isFinite(shown) || shown < props.min || (props.exclusiveMin === true && shown === props.min) || (props.max !== undefined && (shown > props.max || props.exclusiveMax === true && shown === props.max));
+  const overMax = Number.isFinite(shown) && props.max !== undefined && (shown > props.max || props.exclusiveMax === true && shown === props.max);
+  const invalid = !Number.isFinite(shown) || shown < props.min || (props.exclusiveMin === true && shown === props.min) || overMax;
   // The one writer: the shown number once it is accepted and not yet written, after a keystroke or after a limit moved
   // under refused text. Declared before the sync below, so in the commit where the stored value changes elsewhere the
   // shown text is not written back over it.
@@ -327,9 +340,9 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   // Reported under the field's current key whenever the shown text, a limit or the key changes, so a row that moves to
   // another position or a limit that moves under the text still blocks the run.
   React.useEffect(() => {
-    onInvalidChange?.(testId, invalid);
+    onInvalidChange?.(testId, invalid, overMax);
     return () => onInvalidChange?.(testId, false);
-  }, [onInvalidChange, testId, invalid]);
+  }, [onInvalidChange, testId, invalid, overMax]);
   const { onSettle } = props;
   return <Input type='text' inputMode='decimal' autoComplete='off' value={text} aria-label={props.label} data-testid={props.testId} aria-invalid={props.marked === true || invalid && !(props.storedUnmarked === true && shown === persisted)} disabled={props.disabled} className='h-[var(--control-height)] min-w-0 px-2 text-xs tabular-nums md:text-xs' onBlur={onSettle} onKeyDown={(event) => {
     if (event.key === 'Enter' && onSettle !== undefined) event.currentTarget.blur();

@@ -1708,6 +1708,7 @@
         "dialogueAudio": "對白音訊",
         "dialogueStartTime": "開始時間",
         "dialogueStartInvalid": "請輸入大於或等於 0 秒的時間。",
+        "dialogueStartPastEnd": "請輸入小於 {end} 秒的時間，影片到 {end} 秒結束。",
         "dialogueTimingHint": "時間以影片起點為準，保留每段音訊內部的靜音。",
         "identifyingPeople": "正在辨識人物…",
         "peopleEmpty": "找不到合適人物，可重新辨識或更換來源影片。",

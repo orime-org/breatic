@@ -143,6 +143,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.personNumber": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.removeDialogue": { excluded: REASONS.SCREEN_READER, look: /The bin at the end of a dialogue row removes it/ },
   "canvas.miniTool.videoUI.dialogueStartInvalid": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.miniTool.videoUI.dialogueStartPastEnd": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.personCapReached": { described: /other people are dimmed in the person dropdown with the limit beside them/ },
   "canvas.miniTool.videoUI.dialogueTimingHint": { described: /Times use the source video's clock and retain silence/ },
   "canvas.miniTool.videoUI.lipSyncDurationRange": { described: /with a toast giving the range, while the result is outside the model's duration range/ },

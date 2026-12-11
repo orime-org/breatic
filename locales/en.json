@@ -1708,6 +1708,7 @@
         "dialogueAudio": "Dialogue audio",
         "dialogueStartTime": "Start time",
         "dialogueStartInvalid": "Enter a time of 0 seconds or later.",
+        "dialogueStartPastEnd": "Enter a time before {end} s, the end of the video.",
         "dialogueTimingHint": "Times refer to the video. Silence within each audio is kept.",
         "identifyingPeople": "Detecting people…",
         "peopleEmpty": "No suitable person found. Re-detect or choose another source video.",
