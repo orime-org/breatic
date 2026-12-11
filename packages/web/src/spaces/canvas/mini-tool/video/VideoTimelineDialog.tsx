@@ -167,17 +167,19 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     const item = at < 0 ? undefined : clips[at];
     return item === undefined ? null : `${at + 1}. ${inputNames.get(item.inputId) ?? ''}`;
   } }), [clips, inputNames]);
-  // The tracks reach the second clip's source end, so a trimmed end has the room to be dragged back into.
+  // The tracks reach the second clip's source end, and begin at the first clip's source start, so a trimmed outer end has the
+  // room to be dragged back into.
   const extent = React.useMemo((): number => {
     if (value === null || rates === null) return 2;
     return planVideoTimeline(clips.map((item, at) => at === 1 ? { ...item, out: Math.max(item.out, grids.get(item.inputId)!.frameCount) } : item), rates).frameCount + 1;
   }, [value, rates, clips, grids]);
+  const lead = first?.in ?? 0;
   const lastFrame = value === null ? Infinity : value.timeline.frameCount - 1;
-  // The whole extent fills the lane; four pixels a frame until the lane is laid out.
+  // The lead and the whole extent fill the lane; four pixels a frame until the lane is laid out.
   // ponytail: fit-to-width only, a zoom control when long clips need finer trims.
   const [tracks, setTracks] = React.useState<HTMLDivElement | null>(null);
   const tracksBox = useBoxSize(tracks);
-  const pixelsPerFrame = tracksBox === null ? 4 : Math.max(1, tracksBox.width - TIMELINE_TRACK_HEADER_PX) / extent;
+  const pixelsPerFrame = tracksBox === null ? 4 : Math.max(1, tracksBox.width - TIMELINE_TRACK_HEADER_PX) / (lead + extent);
   const [transport, setTransport] = React.useState<HTMLDivElement | null>(null);
   /**
    * Commits one complete edit.
@@ -279,14 +281,12 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
       <div className='flex items-center justify-between gap-2'><div ref={setTransport} className='flex items-center gap-2' /><Button variant='outline' size='compact' disabled={junction === null || disabled} icon={<ArrowLeftRight className='size-3.5' />} onClick={swap}>{t('canvas.miniTool.videoUI.swapClips')}</Button></div>
       <div ref={setTracks} className='min-w-0'>{value === null ? null : <TimelineTrackArea document={value.document} labels={labels} failedIds={NO_IDS} selectedId={clip?.clipId ?? null} frame={frame} extent={extent}
         pixelsPerFrame={pixelsPerFrame} readOnly={disabled} snap={false} placement={PLACEMENT} web={EMPTY_TIMELINE_WEB_RESOLUTION} webClips={NO_VIEWS} uploads={NO_VIEWS}
-        onSelect={select} onSeek={seek} onCommit={ignore} onVanished={ignore} onDraggingChange={ignore} viewportRef={viewport} onTrim={trim} />}</div>
+        onSelect={select} onSeek={seek} onCommit={ignore} onVanished={ignore} onDraggingChange={ignore} viewportRef={viewport} onTrim={trim} lead={lead} />}</div>
     </section>
     <footer className='flex items-center justify-between gap-4 border-t border-border px-4 py-3'><p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.timelineExportHint')}</p><div className='flex shrink-0 items-center gap-3'>{props.creditText ? <CreditLine text={props.creditText} detail={props.creditDetail} also={props.creditAlso} testId='video-timeline-credit' /> : null}<Button size='sm' aria-disabled={props.runBlockedReason === undefined && invalidFields.size === 0 ? undefined : true} disabled={disabled || clips.length === 0} loading={exporting} className='aria-disabled:opacity-50' icon={<Film className='size-3.5' />} onClick={() => { void exportTimeline(); }}>{t('canvas.miniTool.videoUI.export')}</Button></div></footer>
   </div>;
 }
 
-/**
- * The transitions timeline in the existing modal primitive (canvas design line 101): the current video first, the two clips
 /**
  * Hands an undo or redo pressed in the Dialog outside a field to the canvas, whose own handler answers only its region.
  * @param event - The key press.
@@ -300,6 +300,8 @@ function forwardHistoryKey(event: React.KeyboardEvent): void {
   useCanvasStore.getState().requestHistoryCommand(action);
 }
 
+/**
+ * The transitions timeline in the existing modal primitive (canvas design line 101): the current video first, the two clips
  * trimmed on Timeline tracks, swapped, and joined by one transition; Export runs the panel's Run.
  * @param props - The current values and the callbacks that own edits.
  * @returns The Dialog.

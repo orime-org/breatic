@@ -94,6 +94,8 @@ interface TimelineTrackAreaProps {
    * and a released trim hands its edge and travel in Timeline frames here instead of committing a command.
    */
   onTrim?: (clipId: string, mode: 'trim-start' | 'trim-end', deltaFrames: number) => void;
+  /** Empty frames the lanes keep before frame 0, beside the extent (the transitions Dialog). */
+  lead?: number;
 }
 
 /** The active pointer gesture and its latest preview. */
@@ -231,7 +233,7 @@ function DropRow({ id, className, testId, children }: { id: string; className: s
 }
 
 /** The editor facts a drag preview reads at the moment it is computed. */
-interface DragView { document: TimelineDocumentV1; web: TimelineWebResolution; frame: number; pixelsPerFrame: number; snap: boolean; placement: TimelineEditPlacement }
+interface DragView { document: TimelineDocumentV1; web: TimelineWebResolution; frame: number; pixelsPerFrame: number; snap: boolean; placement: TimelineEditPlacement; lead: number }
 
 /**
  * The preview of a drag at its current pointer travel and hovered row.
@@ -246,7 +248,7 @@ interface DragView { document: TimelineDocumentV1; web: TimelineWebResolution; f
 function previewOf(view: DragView, data: { mode: TimelineGestureMode; clipId: string }, event: DragMoveEvent | DragEndEvent): TimelineGesturePreview | null {
   const hover = (event.over?.data.current as { hover?: string } | undefined)?.hover ?? null;
   return previewTimelineGesture(view.document, data.clipId, data.mode, Math.round(event.delta.x / view.pixelsPerFrame), hover,
-    { snap: view.snap, pixelsPerFrame: view.pixelsPerFrame, playhead: view.frame, magnet: view.placement.magnet, web: view.web });
+    { snap: view.snap, pixelsPerFrame: view.pixelsPerFrame, playhead: view.frame, magnet: view.placement.magnet, web: view.web, lead: view.lead });
 }
 
 /**
@@ -256,16 +258,17 @@ function previewOf(view: DragView, data: { mode: TimelineGestureMode; clipId: st
  * @throws {never} Never.
  */
 export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Element {
-  const { document, labels, failedIds, selectedId, frame, extent, pixelsPerFrame, readOnly, snap, placement, web, webClips, uploads, onSelect, onSeek, onCommit, onVanished, onDraggingChange, viewportRef, onTrim } = props;
+  const { document, labels, failedIds, selectedId, frame, extent, pixelsPerFrame, readOnly, snap, placement, web, webClips, uploads, onSelect, onSeek, onCommit, onVanished, onDraggingChange, viewportRef, onTrim, lead = 0 } = props;
   const fixed = onTrim !== undefined;
   const t = useTranslation();
   const [gesture, setGesture] = React.useState<Gesture | null>(null);
   const cancelled = React.useRef(false);
-  const latest = React.useRef({ document, web, frame, pixelsPerFrame, snap, placement, readOnly });
-  latest.current = { document, web, frame, pixelsPerFrame, snap, placement, readOnly };
+  const latest = React.useRef({ document, web, frame, pixelsPerFrame, snap, placement, readOnly, lead });
+  latest.current = { document, web, frame, pixelsPerFrame, snap, placement, readOnly, lead };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_ACTIVATION_PX } }));
   const rows = React.useMemo(() => orderedTimelineTracks(document.tracks).reverse(), [document.tracks]);
-  const width = extent * pixelsPerFrame;
+  const width = (lead + extent) * pixelsPerFrame;
+  const leadPx = lead * pixelsPerFrame;
 
   const startDrag = React.useCallback((event: DragStartEvent): void => {
     const data = event.active.data.current as { mode: TimelineGestureMode; clipId: string } | undefined;
@@ -318,16 +321,20 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
   }, [onSelect]);
   const seekFromRuler = React.useCallback((event: React.PointerEvent<HTMLDivElement>): void => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    onSeek(Math.max(0, Math.round((event.clientX - bounds.left) / pixelsPerFrame)));
-  }, [onSeek, pixelsPerFrame]);
+    onSeek(Math.max(0, Math.round((event.clientX - bounds.left - leadPx) / pixelsPerFrame)));
+  }, [onSeek, pixelsPerFrame, leadPx]);
 
   const fps = document.settings.fps.num / document.settings.fps.den;
   const seconds = Math.ceil(extent / fps);
   const labelStep = timelineRulerStep(fps, pixelsPerFrame, extent);
   const preview = gesture?.preview ?? null;
   const ghostStyle = React.useMemo(() => preview === null ? undefined : { left: preview.startFrame * pixelsPerFrame, width: Math.max(2, preview.durationFrames * pixelsPerFrame) }, [preview, pixelsPerFrame]);
-  const ghostSpacer = React.useMemo(() => ({ width: (preview?.startFrame ?? 0) * pixelsPerFrame }), [preview, pixelsPerFrame]);
+  // A margin, as a ghost in the lead starts before frame 0.
+  const ghostSpacer = React.useMemo(() => ({ marginLeft: (preview?.startFrame ?? 0) * pixelsPerFrame }), [preview, pixelsPerFrame]);
+  // A lane begins at frame 0, after the lead; the ruler spans the lead too, so a press there goes to frame 0.
+  const laneStyle = React.useMemo(() => ({ marginLeft: leadPx }), [leadPx]);
   const playheadStyle = React.useMemo(() => ({ left: frame * pixelsPerFrame }), [frame, pixelsPerFrame]);
+  const playheadHeadStyle = React.useMemo(() => ({ left: leadPx + frame * pixelsPerFrame }), [leadPx, frame, pixelsPerFrame]);
   /**
    * The drop readout: it starts at the ghost and sticks inside the visible lanes, so a drop near either edge stays readable.
    * @param className - Where the readout row sits in its lane.
@@ -350,8 +357,8 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
         <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
           <div className={header} style={HEADER_STYLE} />
           <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
-            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} className='absolute inset-y-0 border-l border-border pl-1 text-2xs tabular-nums text-muted-foreground' style={{ left: second * fps * pixelsPerFrame }}>{second}s</span>)}
-            <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadStyle} />
+            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} className='absolute inset-y-0 border-l border-border pl-1 text-2xs tabular-nums text-muted-foreground' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
+            <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadHeadStyle} />
           </div>
         </div>
         {!readOnly && !fixed && <DropRow id='new' testId='timeline-new-track-zone' className='h-7 border-dashed'>
@@ -376,7 +383,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
               </span>
               {!isMain && !readOnly && !fixed && clips.length === 0 && <DeleteTrackButton trackId={track.id} placement={placement} onCommit={onCommit} />}
             </div>
-            <div data-testid={`timeline-lane-${track.id}`} className='relative flex-1' onPointerDown={clearOnBlank}>
+            <div data-testid={`timeline-lane-${track.id}`} className='relative flex-1' style={laneStyle} onPointerDown={clearOnBlank}>
               {clips.map((clip) => <TimelineClip key={clip.id} clip={clip} sourceName={timelineClipSource(document.sources, clip)?.name ?? null}
                 webView={webClips.get(clip.id)} uploadView={uploads.get(clip.id)} selected={selectedId === clip.id} elementFailed={failedIds.has(clip.id)} dragging={gesture?.clipId === clip.id && preview !== null}
                 readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} fixed={fixed} onSelect={onSelect} />)}
