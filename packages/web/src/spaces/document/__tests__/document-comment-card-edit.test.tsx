@@ -6,7 +6,7 @@
  * thread being read, only their own comments, and never for someone who may only read.
  */
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,10 +30,10 @@ const CARD: CommentCardView = {
  * The card as a person sees it.
  * @param props - Who reads, and whether editing is offered.
  * @param props.role - Their role.
- * @param props.onEdit - Rewrites a comment, when the card offers it.
+ * @param props.onEdit - Hands a rewrite over, when the card offers it; false for a full Space.
  * @returns The render result.
  */
-function show({ role = 'editor', onEdit }: { role?: 'editor' | 'viewer'; onEdit?: (threadId: string, commentId: string, body: string) => Promise<boolean> }): ReturnType<typeof render> {
+function show({ role = 'editor', onEdit }: { role?: 'editor' | 'viewer'; onEdit?: (threadId: string, commentId: string, body: string) => boolean }): ReturnType<typeof render> {
   const noop = (): void => undefined;
   return render(
     <DocumentCommentCard card={CARD} marked={false} reading myRole={role} viewerId='u1' draft='' onDraft={noop}
@@ -44,8 +44,8 @@ function show({ role = 'editor', onEdit }: { role?: 'editor' | 'viewer'; onEdit?
 afterEach(cleanup);
 
 describe('editing a comment on its card', () => {
-  it('offers the author their own comment and sends the words they rewrite', async () => {
-    const onEdit = vi.fn(async () => true);
+  it('offers the author their own comment and sends the words they rewrite, closing the box at once', () => {
+    const onEdit = vi.fn(() => true);
     show({ onEdit });
     const edits = screen.getAllByTestId('doc-comment-edit');
     expect(edits).toHaveLength(1);
@@ -55,82 +55,28 @@ describe('editing a comment on its card', () => {
     fillMentionBox(box, 'a warmer sky');
     fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
     expect(onEdit).toHaveBeenCalledWith('t1', 'c1', 'a warmer sky');
-    await vi.waitFor(() => expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull());
+    // Collab writes it (inner#2291); the box waits for no answer, and the send queue shows the words meanwhile.
+    expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull();
   });
 
-  it('offers nothing to someone who may only read, or on a card that does not edit', () => {
-    show({ role: 'viewer', onEdit: async () => true });
-    expect(screen.queryByTestId('doc-comment-edit')).toBeNull();
-    cleanup();
-    show({});
-    expect(screen.queryByTestId('doc-comment-edit')).toBeNull();
-  });
-});
-
-describe('the rewrite box while collab is writing it (inner#2291)', () => {
-  /**
-   * Rewrite the user's own comment and press Save, collab not having answered yet.
-   * @returns The spy on the rewrite, and what answers it.
-   */
-  function save(): { onEdit: ReturnType<typeof vi.fn>; answer: (landed: boolean) => Promise<void> } {
-    let settle: (landed: boolean) => void = () => undefined;
-    const onEdit = vi.fn((_threadId: string, _commentId: string, _body: string) => new Promise<boolean>((resolve) => {
-      settle = resolve;
-    }));
+  it('keeps the box open with its words when the rewrite could not go, and sends them on the next press', () => {
+    const onEdit = vi.fn(() => true).mockReturnValueOnce(false);
     show({ onEdit });
     fireEvent.click(screen.getByTestId('doc-comment-edit'));
     fillMentionBox(screen.getByTestId('doc-comment-edit-input'), 'a warmer sky');
     fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
-    return {
-      onEdit,
-      answer: async (landed) => {
-        await act(async () => {
-          settle(landed);
-          await new Promise((done) => setTimeout(done, 0));
-        });
-      },
-    };
-  }
-
-  it('sends one rewrite however often it is pressed', async () => {
-    const { onEdit, answer } = save();
+    expect(mentionBoxText(screen.getByTestId('doc-comment-edit-input'))).toBe('a warmer sky');
     fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
-    fireEvent.keyDown(screen.getByTestId('doc-comment-edit-input'), { key: 'Enter' });
-    expect(onEdit).toHaveBeenCalledTimes(1);
-    await answer(true);
+    expect(onEdit).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull();
   });
 
-  it('shows Save loading and Cancel disabled', () => {
-    save();
-    expect(screen.getByTestId('doc-comment-edit-save')).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByTestId('doc-comment-edit-cancel')).toBeDisabled();
-  });
-
-  it.each([
-    ['Cancel', () => { fireEvent.click(screen.getByTestId('doc-comment-edit-cancel')); }],
-    ['Escape', () => { fireEvent.keyDown(screen.getByTestId('doc-comment-edit-input'), { key: 'Escape' }); }],
-    ['typing', () => {
-      act(() => {
-        const { view } = mentionBoxEditor(screen.getByTestId('doc-comment-edit-input'));
-        view.dispatch(view.state.tr.insertText('much '));
-      });
-    }],
-  ])('is not moved by %s', (_what, doIt) => {
-    save();
-    doIt();
-    expect(mentionBoxText(screen.getByTestId('doc-comment-edit-input'))).toBe('a warmer sky');
-  });
-
-  it('can be sent again, words and all, when it did not land', async () => {
-    const { onEdit, answer } = save();
-    expect(screen.getByTestId('doc-comment-edit-save')).toHaveAttribute('aria-busy', 'true');
-    await answer(false);
-    expect(mentionBoxText(screen.getByTestId('doc-comment-edit-input'))).toBe('a warmer sky');
-    expect(screen.getByTestId('doc-comment-edit-save')).not.toHaveAttribute('aria-busy');
-    expect(screen.getByTestId('doc-comment-edit-cancel')).toBeEnabled();
-    fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
-    expect(onEdit).toHaveBeenCalledTimes(2);
+  it('offers nothing to someone who may only read, or on a card that does not edit', () => {
+    show({ role: 'viewer', onEdit: () => true });
+    expect(screen.queryByTestId('doc-comment-edit')).toBeNull();
+    cleanup();
+    show({});
+    expect(screen.queryByTestId('doc-comment-edit')).toBeNull();
   });
 });
 
