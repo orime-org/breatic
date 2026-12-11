@@ -95,8 +95,8 @@ type PackedCanvas = ReturnType<typeof fitCanvasContent> & { state: 'read' };
  * @returns What goes.
  */
 function packCanvas(max: number): PackedCanvas {
-  const read = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, warmClient(), CATALOG);
-  return { state: 'read', ...fitCanvasContent(read, max) };
+  const read = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, warmClient(), CATALOG, () => null);
+  return { state: 'read', ...fitCanvasContent(read, max, { id: canvas.id, name: canvas.name }) };
 }
 
 beforeEach(() => {
@@ -117,7 +117,7 @@ describe('reading a canvas for the Agent with each first voice (implementation a
     addNode(PID, canvas.id, { id: 'a1', type: 'audio', position: { x: 0, y: 0 }, data: { name: 'Voice', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] } });
     setNodeMode(PID, canvas.id, 'a1', 'tts', 'speech', {});
 
-    const read = readCanvas(getDoc(name), canvas.id, warmClient(), catalog, undefined, () => ({ id: 'first' }));
+    const read = readCanvas(getDoc(name), canvas.id, warmClient(), catalog, () => ({ id: 'first' }));
 
     const fitted = fitCanvasContent(read, 100_000, { id: canvas.id, name: canvas.name });
     expect(fitted.canvas?.nodes[0]?.generation?.params).toMatchObject({ voice_id: 'first' });

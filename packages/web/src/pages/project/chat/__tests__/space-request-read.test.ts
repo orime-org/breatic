@@ -805,10 +805,10 @@ describe('the read record a read canvas carries (inner#2039 design 5.1)', () => 
     // keeps a cut text, found with the packing the read itself uses.
     const { readCanvas, fitCanvasContent } = await import('@web/pages/project/chat/space-context');
     const client = warmClient();
-    const fitted = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, client, CATALOG);
+    const fitted = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, client, CATALOG, () => null);
     let max = 0;
     for (let at = 1_500; at > 40; at -= 1) {
-      const { detail } = fitCanvasContent(fitted, at);
+      const { detail } = fitCanvasContent(fitted, at, { id: canvas.id, name: canvas.name });
       if (detail.names_only === 1 && detail.texts_cut === 1) {
         max = at;
         break;

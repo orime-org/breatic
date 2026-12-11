@@ -103,8 +103,8 @@ export interface CanvasRead extends FitInput {
  * @param spaceId - The canvas, whose render buffer says what is selected.
  * @param queryClient - Holds each model's first voice.
  * @param catalog - The model catalog.
+ * @param firstVoiceOf - Reads each model's first voice.
  * @param picked - Only these nodes, and a group's members with it; every node when absent.
- * @param firstVoiceOf - Reads each model's first voice; the cached one when absent.
  * @returns The canvas and every link on it, empty when none of the nodes can be handed over.
  */
 export function readCanvas(
@@ -112,17 +112,15 @@ export function readCanvas(
   spaceId: string,
   queryClient: QueryClient,
   catalog: ModelCatalog,
+  firstVoiceOf: FirstVoiceOf,
   picked?: readonly string[],
-  firstVoiceOf?: FirstVoiceOf,
 ): CanvasRead {
   const nodes = readNodes(doc);
   const links = readEdges(doc);
-  // The caller fetches the first voices it reads (`withFirstVoices`); without that reader, only cached ones are named.
-  const readers = pickReaders(queryClient, catalog, doc);
   const snapshot = snapshotOfPick(
     { nodes, edges: links },
     picked ?? nodes.map((n) => n.id),
-    firstVoiceOf === undefined ? readers : { ...readers, firstVoiceOf },
+    { ...pickReaders(queryClient, catalog, doc), firstVoiceOf },
   );
   if (snapshot === null) return { nodes: [], edges: [], links: [] };
   const selected = selectedOn(spaceId, nodes);
@@ -148,28 +146,26 @@ export interface FittedCanvas {
 }
 
 /**
- * A canvas fitted to the limit by level of detail, and, for a canvas read for
- * the Agent, the read record the server keeps beside it (inner#2039): each
- * node's fields whole, and how the fit handed it to the model.
+ * A canvas fitted to the limit by level of detail, and the read record the
+ * server keeps beside it (inner#2039): each node's fields whole, and how the
+ * fit handed it to the model.
  * @param canvas - The canvas.
  * @param max - The limit.
- * @param space - The canvas's Space, when the read is recorded.
+ * @param space - The canvas's Space.
  * @param space.id - Its id.
  * @param space.name - Its name.
- * @returns What goes, and the record when a Space is given.
+ * @returns What goes, and the record.
  */
-export function fitCanvasContent(canvas: CanvasRead, max: number, space?: { id: string; name: string }): FittedCanvas & { canvas?: ReadCanvas } {
+export function fitCanvasContent(canvas: CanvasRead, max: number, space: { id: string; name: string }): FittedCanvas & { canvas: ReadCanvas } {
   const fitted = fitCanvas(canvas, max);
-  const record = space === undefined
-    ? {}
-    : {
-      canvas: readCanvasOf(
-        canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]),
-        canvas.links,
-        space,
-        (id) => fitted.fits.get(id) ?? { partial: true, cut: [] },
-      ),
-    };
+  const record = {
+    canvas: readCanvasOf(
+      canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]),
+      canvas.links,
+      space,
+      (id) => fitted.fits.get(id) ?? { partial: true, cut: [] },
+    ),
+  };
   // A canvas with nothing on it goes as empty, as an empty document does.
   if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail, ...record };
   // Past the limit only once every node went unlisted, which the detail says:

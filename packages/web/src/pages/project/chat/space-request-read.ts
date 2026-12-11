@@ -120,7 +120,7 @@ async function readWhole(
     const catalog = await source.queryClient.ensureQueryData(modelCatalogQuery());
     const picked = asked.node_ids;
     // Each audio node's first voice is fetched as handing nodes to the Agent and the press do, so the three agree.
-    const canvas = await withFirstVoices(source.queryClient, (firstVoiceOf) => readCanvas(doc, space.id, source.queryClient, catalog, picked, firstVoiceOf));
+    const canvas = await withFirstVoices(source.queryClient, (firstVoiceOf) => readCanvas(doc, space.id, source.queryClient, catalog, firstVoiceOf, picked));
     // The read record rides beside the content for a proposal on these nodes to be checked against (inner#2039).
     const where = { id: space.id, name: space.name };
     if (picked === undefined) return (max) => ({ ...head, ...fitCanvasContent(canvas, max, where) });
