@@ -10,7 +10,7 @@
  * `getNodeToolbarTransform` (`@xyflow/system@0.0.79:1492`) turns the node's
  * rect into screen coordinates and then only translates, never scales.
  *
- * Every write goes through `canvas-space`, and every draft through
+ * Every write goes to collab (inner#2291), and every draft through
  * `reduceDraft`. One box at a time across the whole sticky, and that is an
  * invariant the reducer is built on rather than a preference: §6.2's table
  * reads "an entry point does not render while a box is open", and the reducer
@@ -233,9 +233,15 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     return held ?? { draft: CLOSED_DRAFT, target: null };
   }, [sessionStore, nodeId]);
 
+  // The rewrite collab is writing: its box is held still until the answer, by the draft it was sent from, so one
+  // opened meanwhile is free. What takes the box away (its entry deleted, the right to write lost) still does.
+  const sent = React.useRef<DraftState | null>(null);
+  const [saving, setSaving] = React.useState<DraftState | null>(null);
+
   const apply = React.useCallback(
     (action: DraftAction): void => {
       const held = readDraft();
+      if (held.draft === sent.current && action.type !== 'drop') return;
       const next = reduceDraft(held.draft, action);
       if (next === held.draft) return;
       /** Tell the store the next state. */
@@ -262,8 +268,14 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
       }
       // A rewrite goes first, because whether it landed decides what the store
       // is told: refused, or never answered, the box stays as it was.
+      sent.current = held.draft;
+      setSaving(held.draft);
       void write(held.target, next.use, next.commit).then((wrote) => {
-        if (wrote) settle();
+        if (sent.current === held.draft) {
+          sent.current = null;
+          setSaving(null);
+        }
+        if (wrote && readDraft().draft === held.draft) settle();
       });
     },
     [nodeId, readDraft, setAnnotationDraft, write, post],
@@ -371,6 +383,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         authorName={nameOf(data.createdBy)}
         rights={offeredWhileBoxOpen(rightsFor(data.createdBy), { kind: 'body' })}
         editing={editingBody}
+        saving={draft === saving}
         ownScroller
         testId='annotation-sticky-body'
         onEdit={() => openDraft({ kind: 'body' }, 'edit', data.content)}
@@ -410,6 +423,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
                   id: reply.id,
                 })}
                 editing={editing}
+                saving={draft === saving}
                 testId={`annotation-sticky-reply-${reply.id}`}
                 onEdit={() =>
                   openDraft(

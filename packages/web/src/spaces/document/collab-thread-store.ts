@@ -17,7 +17,7 @@ import type { CommentBody, CommentData, ThreadData, ThreadStoreAuth } from '@blo
 import { YjsThreadStoreBase } from '@blocknote/core/yjs';
 import type * as Y from 'yjs';
 import type { AnnotationThreadTarget } from '@breatic/shared';
-import { AnnotationRpcUnanswered, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
+import { AnnotationRpcUnanswered, sendAnnotationWrite, type AnnotationResend, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { docNameOf } from '@web/data/yjs/manager';
 
 /** One run of words a new document thread marks: its two ends, as `Y.encodeRelativePosition` in base64. */
@@ -62,14 +62,15 @@ export class CollabThreadStore extends YjsThreadStoreBase {
   /**
    * Send one write about this store's threads.
    * @param write - The request.
+   * @param resend - Picks the request id, for a box that may send again.
    * @returns What collab answered with.
    * @throws {AnnotationRpcUnanswered} When the document is not open or nothing answered.
    * @throws {Error} When collab refused it, as `AnnotationWriteRefused`.
    */
-  private async send(write: AnnotationWrite): Promise<unknown> {
+  private async send(write: AnnotationWrite, resend?: AnnotationResend): Promise<unknown> {
     const name = docNameOf(this.doc);
     if (name === null) throw new AnnotationRpcUnanswered('The Space document is not open');
-    return sendAnnotationWrite(name, write);
+    return sendAnnotationWrite(name, write, resend);
   }
 
   /**
@@ -116,11 +117,12 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * Open a thread, on a document marking the given runs of words.
    * @param options - The first comment and the thread's metadata.
    * @param segments - The runs to mark, on a document.
+   * @param resend - Picks the request id, for a box that may send again.
    * @returns The thread: as the document holds it once collab's write has arrived, else as sent.
    * @throws {Error} When collab refused it or did not answer.
    */
-  public createThreadOn = async (options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>): Promise<ThreadData> => {
-    const result = (await this.send(this.createWrite(options, segments))) as { threadId: string };
+  public createThreadOn = async (options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>, resend?: AnnotationResend): Promise<ThreadData> => {
+    const result = (await this.send(this.createWrite(options, segments), resend)) as { threadId: string };
     if (this.threadsYMap.has(result.threadId)) return this.getThread(result.threadId);
     const now = new Date();
     const comment = this.sentComment(options.initialComment.body, options.initialComment.metadata);

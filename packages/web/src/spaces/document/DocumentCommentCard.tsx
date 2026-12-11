@@ -46,6 +46,7 @@ import { MentionText } from '@web/features/annotation-mentions/mention-names';
 
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
+import { useWriteInFlight } from '@web/features/annotation-send/use-write-in-flight';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatRelativeTime } from '@web/lib/format-relative-time';
 import { cn } from '@web/lib/utils';
@@ -250,12 +251,13 @@ function Entry({
   const author = entry.author ?? t('spaces.document.comment.unknownAuthor');
   // The words being rewritten, while the box is open.
   const [editing, setEditing] = React.useState<string | null>(null);
+  const { busy, run } = useWriteInFlight();
   /** Send the rewritten words, closing the box once they land. */
   const save = (): void => {
     const body = editing?.trim() ?? '';
     if (body === '') return;
-    void onEdit(body).then((landed) => {
-      if (landed) setEditing(null);
+    run(async () => {
+      if (await onEdit(body)) setEditing(null);
     });
   };
   return (
@@ -320,6 +322,7 @@ function Entry({
             allowMentions={allowMentions}
             className='mt-1'
             value={editing}
+            busy={busy}
             placeholder={t('spaces.document.comment.placeholder')}
             onChange={setEditing}
             onSave={save}

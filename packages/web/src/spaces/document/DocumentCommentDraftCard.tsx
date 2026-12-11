@@ -34,6 +34,8 @@ import * as React from 'react';
 import type { ProjectRole } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { AnnotationResend } from '@web/data/yjs/annotation-rpc-client';
+import { useWriteInFlight } from '@web/features/annotation-send/use-write-in-flight';
 import { useTranslation } from '@web/i18n/use-translation';
 import { canPostAnnotations } from '@web/spaces/canvas/annotation/rights';
 import {
@@ -198,11 +200,14 @@ export function DocumentCommentDraftCard({
   }, [empty, close]);
 
   const notify = useAnnotationNotices();
+  const { busy, run } = useWriteInFlight();
+  const resend = React.useRef(new AnnotationResend());
   /** Posts what the user wrote, and closes the card once it has landed. */
   const post = React.useCallback((): void => {
     // Words that are only spaces are not worth writing; the card stays open.
     if (words.trim().length === 0) return;
-    void said(postComment(editor, words)).then((thread) => {
+    run(async () => {
+      const thread = await said(postComment(editor, words, resend.current));
       // No thread means nothing was written, whichever way: `undefined` is a
       // refusal `said` has already reported, `null` is `postComment` finding
       // no range left to aim at — and the draft range plugin has already
@@ -213,7 +218,7 @@ export function DocumentCommentDraftCard({
       notify({ action: 'post', body: words }, { surface: 'document', threadId: thread.id }, words);
       close();
     });
-  }, [words, editor, close, said, notify]);
+  }, [words, editor, close, said, notify, run]);
 
   if (draft.kind === 'dropped') {
     return (
@@ -269,6 +274,7 @@ export function DocumentCommentDraftCard({
         // eslint-disable-next-line jsx-a11y/no-autofocus -- a card the user just asked for by pressing the comment entry; they expect to type immediately
         autoFocus={reading}
         value={words}
+        busy={busy}
         placeholder={t('spaces.document.comment.placeholder')}
         onChange={(next) => {
           writeDraftWords(opening, next);

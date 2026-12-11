@@ -41,6 +41,7 @@ import {
   commentsOn,
 } from '@web/spaces/document/document-comment-extension';
 import { MEDIA_BLOCK_ID, canCommentOnMedia } from '@web/spaces/document/document-comment-media';
+import type { AnnotationResend } from '@web/data/yjs/annotation-rpc-client';
 import { CollabThreadStore, type ThreadSegment } from '@web/spaces/document/collab-thread-store';
 import { checkCommentAdd, SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
 
@@ -102,6 +103,7 @@ function somewhere(ranges: ReturnType<CommentAim>): ranges is NonNullable<Return
  * @param metadata - What the thread and its first comment carry, if anything.
  * @param options - Options.
  * @param options.notify - Show the size refusal toast (default true).
+ * @param options.resend - Picks the request id, for a box that may send again.
  * @returns The thread created; null when there was nowhere to comment, or
  *   why the Space's size refused it -- in both cases nothing was created.
  * @throws {Error} Whatever the thread store throws while creating the thread.
@@ -111,7 +113,7 @@ export async function commentOn(
   body: unknown,
   aim: CommentAim | MediaAim,
   metadata: CommentMetadata = {},
-  { notify = true }: { notify?: boolean } = {},
+  { notify = true, resend }: { notify?: boolean; resend?: AnnotationResend } = {},
 ): Promise<ThreadData | SpaceRefusal | null> {
   const view = editor.prosemirrorView;
   if (view === null) return null;
@@ -136,7 +138,7 @@ export async function commentOn(
   };
   const room = checkCommentAdd(store, notify);
   if (!room.ok) return room;
-  return store.createThreadOn(options, segments);
+  return store.createThreadOn(options, segments, resend);
 }
 
 /**
@@ -191,18 +193,21 @@ function segmentsOf(state: EditorState, ranges: ReadonlyArray<{ from: number; to
  * @param editor - The document editor, with the draft and comments
  *   extensions registered.
  * @param body - What the user wrote.
+ * @param resend - Picks the request id, since the box may send again.
  * @returns The thread created, or null when there is no open draft or the
  *   text it was aimed at is gone — in which case nothing was created.
  * @throws {SpaceFullError} When the Space's size refused it; any toast said so.
  * @throws {Error} Whatever the thread store throws while creating the thread.
  */
-export async function postComment(editor: CommentableEditor, body: string): Promise<ThreadData | null> {
+export async function postComment(editor: CommentableEditor, body: string, resend?: AnnotationResend): Promise<ThreadData | null> {
   const state = editor.prosemirrorView?.state;
   const media = state === undefined ? null : mediaDraftIn(state);
   const posted = await commentOn(
     editor,
     asCommentBody(body),
     media === null ? (now) => draftRangeIn(now)?.segments ?? null : { mediaBlockId: media },
+    {},
+    { resend },
   );
   if (posted !== null && 'ok' in posted) throw new SpaceFullError();
   return posted;

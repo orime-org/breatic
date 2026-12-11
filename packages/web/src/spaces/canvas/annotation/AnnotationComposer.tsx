@@ -18,6 +18,7 @@ import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
+import { useWriteInFlight } from '@web/features/annotation-send/use-write-in-flight';
 import { useTranslation } from '@web/i18n/use-translation';
 import { whenBlurLeaves } from '@web/lib/blur-left';
 import {
@@ -75,9 +76,11 @@ export function AnnotationComposer({
   // stay pure, and under StrictMode it runs twice, so the commit is written
   // from the handler instead. `apply` is the only writer of both.
   const draftRef = React.useRef(draft);
+  const { busy, inFlight, run } = useWriteInFlight();
 
   const apply = React.useCallback(
     (action: DraftAction): void => {
+      if (inFlight()) return;
       const next = reduceDraft(draftRef.current, action);
       if (next === draftRef.current) return;
       /** Take the next state, once whatever it commits has landed. */
@@ -86,16 +89,17 @@ export function AnnotationComposer({
         setDraft(next);
         if (next.mode === 'closed') onClose();
       };
-      if (next.commit === undefined) {
+      const words = next.commit;
+      if (words === undefined) {
         take();
         return;
       }
       // Refused, or never answered: the box stays as it was, words and all.
-      void Promise.resolve(onCommit(next.commit)).then((written) => {
-        if (written) take();
+      run(async () => {
+        if (await onCommit(words)) take();
       });
     },
-    [onCommit, onClose],
+    [onCommit, onClose, inFlight, run],
   );
   // §6.2's one criterion for the IME, asked by every way out of this box —
   // here that is the blur as well as the keyboard.
@@ -132,6 +136,7 @@ export function AnnotationComposer({
               return true;
             }}
             placeholder={t('canvas.annotation.placeholder')}
+            busy={busy}
             maxLength={NOTE_MAX_CHARS}
             focusOnArrival
             testId='annotation-composer-input'

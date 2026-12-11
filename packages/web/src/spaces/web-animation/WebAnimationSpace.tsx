@@ -20,6 +20,7 @@ import { spaceTasksQueryKey } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
 import { refusalSentence, serverMessage } from '@web/data/api/server-message';
 import { timelineApi, type WebAnimationAcceptBody, type WebAnimationAcceptRequest } from '@web/data/api/timeline';
+import { AnnotationResend } from '@web/data/yjs/annotation-rpc-client';
 import { useProjectSpaceList, type ProjectSpace } from '@web/data/yjs/project-meta';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { useSpaceConnection } from '@web/data/yjs/space-connection';
@@ -410,16 +411,19 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   // Which close of a draft with words the user is asked to confirm.
   const [discardAsked, setDiscardAsked] = React.useState<'cancel' | 'switch_result' | null>(null);
   const annotationRef = React.useRef(annotation);
+  // One draft's request id; the next draft takes its own.
+  const resend = React.useRef(new AnnotationResend());
   const annotate = React.useCallback((event: AnnotationDraftEvent): void => {
     const { state, effects } = transitionAnnotationDraft(annotationRef.current, event);
     annotationRef.current = state;
     setAnnotation(state);
+    if (state.status === 'idle') resend.current = new AnnotationResend();
     for (const effect of effects) {
       if (effect.type === 'pause') pauseClock();
       if (effect.type === 'toast_failed' && effect.reason !== 'space_full') toast.error(t('spaces.webAnimation.annotationFailed'));
       if (effect.type === 'confirm_discard') setDiscardAsked(event.type === 'switch_result' ? 'switch_result' : 'cancel');
       if (effect.type === 'write') {
-        store.createThread({ initialComment: { body: asCommentBody(effect.text.trim()) }, metadata: { webAnimationAnchor: effect.anchor } }).then((thread) => {
+        store.createThreadOn({ initialComment: { body: asCommentBody(effect.text.trim()) }, metadata: { webAnimationAnchor: effect.anchor } }, undefined, resend.current).then((thread) => {
           annotate({ type: 'written' });
           showWritten.current(thread.id);
         }, (err: unknown) => annotate({ type: 'write_failed', reason: alreadyAnnounced(err) ? 'space_full' : 'failed' }));
@@ -680,7 +684,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
               <span className='mb-2 block text-2xs text-muted-foreground'>{t('spaces.webAnimation.annotateAt', { time: formatMotionTime(annotation.timeSeconds) })}</span>
               {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the box the user just asked for by pressing Add annotation; they expect to type immediately */}
               <DocumentCommentWriteBox name='motion-annotation' autoFocus allowMentions={false} value={annotation.status === 'picking' ? '' : annotation.text} placeholder={t('spaces.webAnimation.annotationPlaceholder')}
-                onChange={typeAnnotation} onSave={sendAnnotation} onCancel={cancelAnnotation} />
+                busy={annotation.status === 'sending'} onChange={typeAnnotation} onSave={sendAnnotation} onCancel={cancelAnnotation} />
             </div>
           </MotionFrameCard>}
           {activeThread !== null && annotation.status === 'idle'

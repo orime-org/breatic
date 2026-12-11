@@ -164,7 +164,7 @@ import {
   TEXT_REFUSAL_MARK,
 } from '@web/spaces/canvas/canvas-upload';
 import { checkAdd, checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
-import { trySendAnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
+import { AnnotationResend, trySendAnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import {
   runMediaUpload,
   type UploadFailure,
@@ -1869,12 +1869,14 @@ function CanvasSpaceInner({
   // Enter on the new-note box: this is the moment the node exists. Everything
   // before it lived in one browser.
   const notifyAnnotation = useAnnotationNotices();
+  // The open new-note box's request id; the next box takes its own.
+  const noteResend = React.useRef(new AnnotationResend());
   const createAnnotationAt = React.useCallback(
     async (at: { x: number; y: number }, content: string): Promise<boolean> => {
       // Collab writes the note, its id and its author (inner#2291); the page gives where and what.
       const name = docName.canvasSpace(projectId, spaceId);
       if (!checkAdd(name).ok) return false;
-      const sent = await trySendAnnotationWrite(name, { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } });
+      const sent = await trySendAnnotationWrite(name, { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } }, noteResend.current);
       if (sent === null) return false;
       const nodeId = (sent.result as { nodeId: string }).nodeId;
       // The people it mentions hear of it (inner#2342).
@@ -1883,6 +1885,11 @@ function CanvasSpaceInner({
     },
     [projectId, spaceId, notifyAnnotation],
   );
+
+  const closeComposer = React.useCallback((): void => {
+    noteResend.current = new AnnotationResend();
+    setComposerAt(null);
+  }, []);
 
   // `<ReactFlow>`'s own element, so the board can be found under it. Its
   // `children` render as siblings of `.react-flow__renderer` (:3736), which is
@@ -5107,7 +5114,7 @@ function CanvasSpaceInner({
                 >
                   <AnnotationComposer
                     onCommit={(content) => createAnnotationAt(composerAt, content)}
-                    onClose={() => setComposerAt(null)}
+                    onClose={closeComposer}
                   />
                 </div>
               </ViewportPortal>

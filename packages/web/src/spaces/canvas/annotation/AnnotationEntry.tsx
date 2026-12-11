@@ -52,6 +52,8 @@ export interface AnnotationEntryProps {
   rights: AnnotationRights;
   /** The draft text while this entry is being rewritten, else undefined. */
   editing?: string;
+  /** Whether the rewrite is being written, which holds its box still. */
+  saving?: boolean;
   /** Start rewriting this entry. */
   onEdit: () => void;
   /** Remove this entry. */
@@ -98,6 +100,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
     authorName,
     rights,
     editing,
+    saving = false,
     testId,
   } = props;
   // The name answers late, and the id is not a name — showing it would put a
@@ -161,6 +164,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
           value={editing}
           maxLength={NOTE_MAX_CHARS}
           placeholder=''
+          busy={saving}
           boxRef={boxRef}
           className={NOTE_EDITOR_CLASS}
           testId={`${testId}-input`}
@@ -185,6 +189,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             if (rewriteBoxKeys.composing()) return;
             props.onDraft({ type: 'cancel' });
           }}
+          disabled={saving}
           data-testid={`${testId}-cancel`}
         >
           {t('canvas.annotation.cancel')}
@@ -205,6 +210,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             if (rewriteBoxKeys.composing()) return;
             props.onDraft({ type: 'save' });
           }}
+          loading={saving}
           data-testid={`${testId}-save`}
         >
           {t('canvas.annotation.save')}
