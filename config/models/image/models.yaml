@@ -280,7 +280,7 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Grounds images in live web search"
-    guide: "The text-to-image model that can ground a picture in Google web and image search, with sizes down to 0.5K and ratios as extreme as 8:1."
+    guide: "Grounds a picture in Google web and image search, with sizes down to 0.5K and ratios as extreme as 8:1."
     usage:
       strengths: "Gemini 3.1 Flash Image: high-quality generation at low latency. Web search grounds images in real-time data (weather maps, stock charts, recent events); image search uses web images as visual context, alone or with web search. Renders legible stylized text for infographics, menus and diagrams; outputs 0.5K to 4K, with ratios down to 1:8 and 8:1."
       limits: "Search grounding cannot use real-world images of people found on the web. Text works best when the text is generated first and then requested in the image. All outputs carry a SynthID watermark."
@@ -956,7 +956,7 @@ models:
     mode: "i2i"
     takes_prompt: true
     tier: "optional"
-    description: "Only path above 4K — reaches 8K"
+    description: "Reasoning-led edits, 4K and 8K"
     guide: "Google's Gemini 3 Pro Image editor at 4K (8K via WaveSpeed), suited to on-image text translation and keeping up to five people's resemblance."
     usage:
       strengths: "Gemini 3 Pro Image: reasoning-driven editing for professional assets, with accurate, legible text in multiple languages and localizing or translating on-image text. Adjusts camera angles, focus, colour grading and scene lighting; blends up to 14 images and keeps the resemblance of up to 5 people."
