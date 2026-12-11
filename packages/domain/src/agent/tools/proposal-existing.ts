@@ -300,21 +300,27 @@ function mentions(words: string, name: string): boolean {
 }
 
 /**
- * The first node of a proposal whose words write a node of the canvas as an @ and its name.
+ * The first node of a proposal whose words write a node of the canvas as an @
+ * and its name: the name of a node read, or one the words of a node read @,
+ * which need not be read itself.
  * @param sent - What the model sent.
  * @param canvas - The canvas as read.
- * @returns The node's index and the name typed, or undefined.
+ * @returns The node's index, the name typed and the id it stands for, or undefined.
  * @throws {never} Never.
  */
-function typedMention(sent: Sent, canvas: ReadCanvas): { at: number; name: string } | undefined {
-  const names = [...new Set(canvas.nodes.map((node) => node.name).filter((name) => name !== ""))].sort((a, b) => b.length - a.length);
+function typedMention(sent: Sent, canvas: ReadCanvas): { at: number; name: string; id: string } | undefined {
+  const idOf = new Map<string, string>([
+    ...canvas.nodes.flatMap((node) => Object.entries(node.mentions ?? {}).map(([id, name]): [string, string] => [name, id])),
+    ...canvas.nodes.map((node): [string, string] => [node.name, node.id]),
+  ]);
+  const names = [...idOf].filter(([name]) => name !== "").sort(([a], [b]) => b.length - a.length);
   for (const [at, node] of sent.nodes.entries()) {
     // A text node's words land as plain text, where a ref writes nothing.
     if (node.type === "text") continue;
     const segments = [...(node.prompt ?? []), ...(node.shots ?? []).flatMap((shot) => shot.prompt), ...(node.lines ?? []).flatMap((line) => line.prompt)];
     const words = segments.map((segment) => ("text" in segment && typeof segment.text === "string" ? segment.text : "")).join(" ");
-    const name = names.find((one) => mentions(words, one));
-    if (name !== undefined) return { at, name };
+    const found = names.find(([name]) => mentions(words, name));
+    if (found !== undefined) return { at, name: found[0], id: found[1] };
   }
   return undefined;
 }
@@ -400,7 +406,8 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
   // A node of the canvas is @'d by a ref; written as words, the @ lands as words and draws on nothing.
   const typed = typedMention(sent, canvas);
   if (typed !== undefined) {
-    return { reason: `Node ${String(typed.at)} writes "@${typed.name}" as words, and "${typed.name}" is a node on the canvas; words @ a node only by a ref: name it in the proposal (existing for one already there) and write { ref: its index } where the @ goes.` };
+    const unread = reads.has(typed.id) ? "" : ` (node ${typed.id}, not read: request_space_content with its id in node_ids reads it)`;
+    return { reason: `Node ${String(typed.at)} writes "@${typed.name}" as words, and "${typed.name}" is a node on the canvas${unread}; words @ a node only by a ref: name it in the proposal (existing for one already there) and write { ref: its index } where the @ goes.` };
   }
 
   // A generation on the canvas with no result has nothing for what draws on it until it runs.

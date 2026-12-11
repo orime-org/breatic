@@ -753,6 +753,32 @@ describe("a node of the canvas written as @ and its name in words (implementatio
     expect(reason).toContain("@Hero");
   });
 
+  /**
+   * The canvas with only these nodes read, the hero's prompt @ing a cover.
+   * @param nodes - The nodes read besides the hero.
+   * @returns The canvas.
+   */
+  function heroMentioning(nodes: ReadCanvas["nodes"] = []): ReadCanvas {
+    const words = "A cliff like @Cover at dusk.";
+    const hero = { ...readNode("n-hero"), generation: { ...HERO_GEN, prompt: words, promptsByMode: { t2i: words } }, mentions: { cover: "Cover" } };
+    return { ...CANVAS, nodes: [hero, ...nodes], edges: [] };
+  }
+
+  /** The hero's prompt reworded, its @ typed back as words. */
+  const TYPED_BACK = onCanvas([at("n-hero", { prompt: [{ text: "A cliff like @Cover at night." }] })]);
+
+  it("is refused when it names a node the node's words @ that was not read, saying which node that is", async () => {
+    const reason = await refusal(propose(TYPED_BACK, [heroMentioning()]));
+    expect(reason).toContain("@Cover");
+    expect(reason).toContain("cover, not read");
+  });
+
+  it("is refused when the node it names was read under another name since", async () => {
+    const reason = await refusal(propose(TYPED_BACK, [heroMentioning([{ ...readNode("n-photo"), id: "cover", name: "Front cover" }])]));
+    expect(reason).toContain("@Cover");
+    expect(reason).not.toContain("not read");
+  });
+
   it("takes an @ that names no node of the canvas as words", async () => {
     await placed(propose(onCanvas([at("n-poster", { prompt: [{ text: "Email us @studio" }] })])));
   });
