@@ -123,7 +123,8 @@ function wordsByMode<K extends 'promptsByMode' | 'lyricsByMode'>(key: K, value: 
 
 /**
  * One node's fields: its name and lock, what it holds (a text node's words, any
- * other node's material or result), and what it runs when it generates.
+ * other node's material or result), what it runs when it generates, and the
+ * nodes its words @.
  * @param entry - The node's snapshot entry.
  * @returns The fields.
  */
@@ -141,6 +142,7 @@ export function nodeFieldsOf(entry: PickSnapshot['nodes'][number]): NodeFields {
     ...(content === undefined ? {} : { content }),
     ...(text === undefined ? {} : { text }),
     ...(generation === undefined ? {} : { generation }),
+    ...(entry.mentions === undefined ? {} : { mentions: entry.mentions as NonNullable<NodeFields['mentions']> }),
   };
 }
 

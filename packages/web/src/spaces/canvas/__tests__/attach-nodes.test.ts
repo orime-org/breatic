@@ -107,6 +107,7 @@ function dataMaps(): (id: string) => Y.Map<unknown> | null {
   const styled = paragraph('Use ');
   styled.insert(1, [mention('Image 1'), new Y.XmlText(' as the style')]);
   const person = mention('Person');
+  person.setAttribute('sourceNodeId', 'p1');
   person.setAttribute('optional', true as unknown as string);
   const optionalLine = paragraph('The person looks like ');
   optionalLine.insert(1, [person, new Y.XmlText('.')]);
@@ -445,7 +446,7 @@ describe('the read record a canvas attachment carries (inner#2039 design 5.1)', 
     const read = readOf(['i1', 't1', 'v1']) as { nodes: Array<Record<string, unknown>> };
 
     expect(read.nodes.map((n) => n.id)).toEqual(['i1', 't1', 'v1']);
-    expect(read.nodes[0]).toEqual({ id: 'i1', type: 'image', name: 'Cover', locked: false, content: 'https://cdn.example/c.png', partial: false, cut: [] });
+    expect(read.nodes[0]).toEqual({ id: 'i1', type: 'image', name: 'Cover', locked: false, content: 'https://cdn.example/c.png', mentions: { p1: 'Person' }, partial: false, cut: [] });
     expect(read.nodes[1]).toEqual({ id: 't1', type: 'text', name: 'Script', locked: false, text: 'Line one\nLine two', partial: false, cut: [] });
     expect(read.nodes[2]).toMatchObject({
       id: 'v1',

@@ -175,6 +175,7 @@ describe("a node's before, as the read record it is (implementation adversary ro
       lyricsByMode: { t2v: "La." },
       slots: { i2v: { image: "https://ours.example/image/frame.png" } },
     },
+    mentions: { "n-photo": "Cover" },
     partial: true,
     cut: ["prompt"],
   };

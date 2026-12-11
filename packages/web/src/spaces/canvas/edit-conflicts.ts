@@ -107,7 +107,8 @@ export function editConflicts(proposal: CanvasProposal, canvas: CanvasNow): Edit
     if (locked) return stops('locked');
     if (node.remove === true && running.has(id)) return stops('running');
     if (node.before === undefined) return [];
-    const entry = snapshotOfPick(canvas.graph, [id], canvas.readers)?.nodes.find((one) => one.id === id);
+    // Its words are read by the names the Agent read them by: another node's rename is not its change.
+    const entry = snapshotOfPick(canvas.graph, [id], canvas.readers, node.before.mentions)?.nodes.find((one) => one.id === id);
     if (entry === undefined) return stops('gone');
     const drift = driftOf(node.before, nodeFieldsOf(entry));
     return drift === null ? [] : stops(drift);

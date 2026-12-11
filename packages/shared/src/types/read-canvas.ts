@@ -58,6 +58,11 @@ export const readCanvasNodeSchema = z.object({
   /** A text node's words. */
   text: z.string().optional(),
   generation: readGenerationSchema.optional(),
+  /**
+   * The nodes its words @, by id, each with the name the read wrote it as: a
+   * name is the other node's, so the press reads these words by the same names.
+   */
+  mentions: z.record(z.string(), z.string()).optional(),
   partial: z.boolean(),
   cut: z.array(z.string()),
 });

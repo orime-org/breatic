@@ -15,6 +15,7 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
+import { renderHook } from '@testing-library/react';
 import fc from 'fast-check';
 import * as Y from 'yjs';
 import type { CanvasProposal, ModelCatalog, ModelEntry } from '@breatic/shared';
@@ -26,6 +27,8 @@ import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
 import { editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { createEmptyNode, type CreatableNodeType } from '@web/spaces/canvas/node-factory';
+import { useNodeCreation } from '@web/spaces/canvas/use-node-creation';
+import { useCurrentUserStore } from '@web/stores/current-user';
 
 /**
  * A picture model in text to image.
@@ -139,6 +142,29 @@ function writePrompt(id: string, words: string): void {
     fragment.delete(0, fragment.length);
     fragment.insert(0, [block]);
   });
+}
+
+/**
+ * Write a prompt that ends on a chip of a node, replacing what it held.
+ * @param id - The node.
+ * @param source - The node its chip refers to.
+ * @param label - The name stored on the chip.
+ * @returns The chip.
+ */
+function writeChip(id: string, source: string, label: string): Y.XmlElement {
+  const fragment = canvasSpace.getPromptFragment(PID, SID, id, 't2i');
+  if (!fragment) throw new Error('no prompt fragment');
+  const chip = new Y.XmlElement('referenceMention');
+  chip.setAttribute('sourceNodeId', source);
+  chip.setAttribute('label', label);
+  chip.setAttribute('kind', 'image');
+  const block = new Y.XmlElement('paragraph');
+  block.insert(0, [new Y.XmlText('like '), chip]);
+  fragment.doc!.transact(() => {
+    fragment.delete(0, fragment.length);
+    fragment.insert(0, [block]);
+  });
+  return chip;
 }
 
 /**
@@ -330,24 +356,54 @@ describe('editConflicts (inner#2039 design 5.5)', () => {
   it('lets a node through when a panel opening only refreshed its chip to the name its source has now', () => {
     const photo = seed('image', { name: 'Cover', content: PHOTO_URL });
     const hero = seedHero();
-    const fragment = canvasSpace.getPromptFragment(PID, SID, hero, 't2i');
-    if (!fragment) throw new Error('no prompt fragment');
-    const chip = new Y.XmlElement('referenceMention');
-    chip.setAttribute('sourceNodeId', photo);
-    chip.setAttribute('label', 'Cover');
-    chip.setAttribute('kind', 'image');
-    const block = new Y.XmlElement('paragraph');
-    block.insert(0, [new Y.XmlText('like '), chip]);
-    fragment.doc!.transact(() => {
-      fragment.delete(0, fragment.length);
-      fragment.insert(0, [block]);
-    });
+    const chip = writeChip(hero, photo, 'Cover');
     canvasSpace.setNodeName(PID, SID, photo, 'Front cover');
     const proposal = proposalOf([promptChange(hero)]);
     // What the panel does to the chip when it opens.
-    fragment.doc!.transact(() => chip.setAttribute('label', 'Front cover'));
+    chip.doc!.transact(() => chip.setAttribute('label', 'Front cover'));
 
     expect(editConflicts(proposal, canvasNow())).toEqual([]);
+  });
+
+  it('lets a node through when only the source of its chip was renamed since the read, and stops the source itself', () => {
+    const photo = seed('image', { name: 'Cover', content: PHOTO_URL });
+    const hero = seedHero();
+    const chip = writeChip(hero, photo, 'Cover');
+    const onHero = proposalOf([promptChange(hero)]);
+    const onPhoto = proposalOf([{ existing: photo, role: 'source', type: 'image', name: 'Cover', remove: true, before: readOf(photo) } as Node]);
+    canvasSpace.setNodeName(PID, SID, photo, 'Front cover');
+
+    expect(editConflicts(onHero, canvasNow())).toEqual([]);
+    // Its panel opening writes the new name onto the chip.
+    chip.doc!.transact(() => chip.setAttribute('label', 'Front cover'));
+    expect(editConflicts(onHero, canvasNow())).toEqual([]);
+    expect(editConflicts(onPhoto, canvasNow())).toEqual([{ nodeId: photo, name: 'Cover', reason: 'changed' }]);
+  });
+
+  it('lands two cards of one read, the first renaming the node the second\'s prompt names', () => {
+    useCurrentUserStore.getState().setUser({ id: 'u-9', name: 'Ada', email: 'ada@example.com', personalStudio: null, membershipTier: 'base' });
+    const photo = seed('image', { name: 'Cover', content: PHOTO_URL });
+    const hero = seedHero();
+    writeChip(hero, photo, 'Cover');
+    const rename = proposalOf([{ existing: photo, role: 'source', type: 'image', name: 'Front cover', before: readOf(photo) } as Node]);
+    const rewrite = proposalOf([promptChange(hero)]);
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    expect(editConflicts(rename, canvasNow())).toEqual([]);
+    expect(result.current.placeProposalAt(rename, { x: 0, y: 0 }, [], undefined, undefined, false)).toMatchObject({ nodeIds: [photo] });
+    expect(readOf(photo).name).toBe('Front cover');
+    expect(editConflicts(rewrite, canvasNow())).toEqual([]);
+  });
+
+  it('names a node whose chip was moved to another node of the same name', () => {
+    const photo = seed('image', { name: 'Cover', content: PHOTO_URL });
+    const twin = seed('image', { name: 'Cover', content: PHOTO_URL });
+    const hero = seedHero();
+    writeChip(hero, photo, 'Cover');
+    const proposal = proposalOf([promptChange(hero)]);
+    writeChip(hero, twin, 'Cover');
+
+    expect(editConflicts(proposal, canvasNow())).toEqual([{ nodeId: hero, name: 'Hero', reason: 'changed' }]);
   });
 
   it('lets a node through when only another node changed since the read', () => {

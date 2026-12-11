@@ -186,13 +186,14 @@ beforeEach(() => {
 
 describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
   it('gives a generation node the current mode\'s mode, model, params, prompt and result count, @ written as the node name', () => {
-    const { picture } = seedPicture();
+    const { picture, photo } = seedPicture();
 
     expect(nodeFieldsOf(entryOf(picture))).toEqual({
       id: picture,
       type: 'image',
       name: 'Hero',
       locked: false,
+      mentions: { [photo]: 'Cover' },
       generation: {
         mode: 't2i',
         model: 'paint',
@@ -207,10 +208,10 @@ describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
   it('reads a chip as the name its source has now, as the panel shows it, and as stored when the source is gone', () => {
     const { picture, photo } = seedPicture();
     canvasSpace.setNodeName(PID, SID, photo, 'Front cover');
-    expect(nodeFieldsOf(entryOf(picture)).generation?.prompt).toBe('a seaside town at night, like @Front cover');
+    expect(nodeFieldsOf(entryOf(picture))).toMatchObject({ generation: { prompt: 'a seaside town at night, like @Front cover' }, mentions: { [photo]: 'Front cover' } });
 
     canvasSpace.removeElements(PID, SID, [photo], []);
-    expect(nodeFieldsOf(entryOf(picture)).generation?.prompt).toBe('a seaside town at night, like @Cover');
+    expect(nodeFieldsOf(entryOf(picture))).toMatchObject({ generation: { prompt: 'a seaside town at night, like @Cover' }, mentions: { [photo]: 'Cover' } });
   });
 
   it('gives each mode its words and its lyrics, so a switch to another mode is checked against that mode', () => {

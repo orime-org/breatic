@@ -31,7 +31,7 @@ import {
   chipDisplayText,
   MENTION_KIND_ATTR,
 } from '@web/spaces/canvas/generate/reference-mention';
-import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
+import { MENTION_SOURCE_ID_ATTR } from '@web/features/reference-mention/mention-node';
 import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { MENTION_OPTIONAL_ATTR } from '@web/spaces/canvas/generate/optional-paragraph';
 import type { TrayItem } from '@web/stores/chat-attachments';
@@ -49,29 +49,27 @@ export interface NodeReaders {
   firstVoiceOf: (model: string) => { id: string } | null | undefined;
 }
 
-/** The name each node of the canvas has now, by id; undefined for a node not on it. */
-type NameOf = (id: string) => string | undefined;
+/** The name a chip is read as, from its source's id and the name stored on the chip. */
+type NameOf = (id: string, stored: string) => string;
 
 /**
- * A reference mention read as the name the user sees on its chip, marked
- * when it is of an optional template input, and a note as its words in the
- * form a template writes it. A chip shows the name its source has now, as a
- * panel shows it once it syncs its chips; its stored name is a copy taken
- * when it was written, read only for a source no longer on the canvas.
+ * A reference mention read as the name its chip goes by, marked when it is of
+ * an optional template input, and a note as its words in the form a template
+ * writes it.
  * @param element - An element inside a prompt.
- * @param nameOf - The name each node of the canvas has now.
+ * @param nameOf - The name a chip is read as.
  * @returns The text, or undefined for anything else.
  */
 function mentionText(element: Y.XmlElement, nameOf: NameOf): string | undefined {
   // A note is handed over too: the agent is given everything the node holds.
   if (element.nodeName === PROMPT_NOTE_NODE) return writtenMark({ kind: 'note', label: String(element.getAttribute(PROMPT_NOTE_LABEL_ATTR) ?? '') });
-  const kind = String(element.getAttribute(MENTION_KIND_ATTR) ?? '');
-  const source = element.nodeName === REFERENCE_MENTION_NODE ? nameOf(String(element.getAttribute(MENTION_SOURCE_ID_ATTR) ?? '')) : undefined;
-  const text = source !== undefined && source !== '' ? `@${source}` : chipDisplayText(element, kind);
+  const shown = chipDisplayText(element, String(element.getAttribute(MENTION_KIND_ATTR) ?? ''));
+  if (shown === undefined) return undefined;
+  const text = `@${nameOf(String(element.getAttribute(MENTION_SOURCE_ID_ATTR) ?? ''), shown.slice(1))}`;
   // A mention of an optional template input says so: its paragraph is not sent while that node is empty (inner#1811).
   // Yjs types attributes as strings; the mark is stored as the boolean true.
   const optional: unknown = element.getAttribute(MENTION_OPTIONAL_ATTR);
-  return text !== undefined && optional === true ? `${text} (optional)` : text;
+  return optional === true ? `${text} (optional)` : text;
 }
 
 /**
@@ -79,7 +77,7 @@ function mentionText(element: Y.XmlElement, nameOf: NameOf): string | undefined 
  * 8.5): its notes as they are, then each line after its speaker's name.
  * @param fragment - The prompt.
  * @param speakers - The speakers, from speaker 1.
- * @param nameOf - The name each node of the canvas has now.
+ * @param nameOf - The name a chip is read as.
  * @returns The words.
  */
 function dialogueWords(fragment: Y.XmlFragment, speakers: readonly { speaker: string }[], nameOf: NameOf): string {
@@ -132,7 +130,7 @@ function templateStylesEntry(stored: Y.Map<unknown> | null | undefined): { templ
  * @param node - The node.
  * @param stored - Its stored data map.
  * @param catalog - The model catalog.
- * @param nameOf - The name each node of the canvas has now.
+ * @param nameOf - The name a chip is read as.
  * @returns The prompts, or undefined when the node keeps none.
  */
 function promptsOf(node: CanvasNodeView, stored: Y.Map<unknown>, catalog: ModelCatalog, nameOf: NameOf): unknown {
@@ -152,7 +150,7 @@ function promptsOf(node: CanvasNodeView, stored: Y.Map<unknown>, catalog: ModelC
  * A stored value as plain data: fragments become their words, maps objects
  * and arrays arrays, all the way down.
  * @param value - A value from a node's data map.
- * @param nameOf - The name each node of the canvas has now.
+ * @param nameOf - The name a chip is read as.
  * @returns Its plain form.
  */
 function plain(value: unknown, nameOf: NameOf): unknown {
@@ -231,29 +229,26 @@ export type PickSnapshot = {
  * mode's prompt and lyrics and the video node's shots, whatever the model in
  * use takes -- with fragments as plain text, and a generating node also says
  * what it would run right now (#2218), so the agent can tell what is written
- * from what is in effect.
+ * from what is in effect. A chip in its words reads as the name its source has
+ * now, as a panel shows it once it syncs its chips; the name stored on the
+ * chip is a copy, read only for a source no longer on the canvas. The names
+ * each node's chips were read as go with it, as `mentions`.
  * @param graph - The canvas, read fresh.
  * @param graph.nodes - Every node on it.
  * @param graph.edges - Every link on it.
  * @param picked - The ids that were picked; a group brings its members.
  * @param readers - Reads what the view does not carry.
+ * @param asRead - Names to read chips as in place of the ones now, by source
+ *   id: an earlier read's `mentions`, to compare against that read.
  * @returns The snapshot, or null when nothing picked can be handed over.
  */
 export function snapshotOfPick(
   graph: { nodes: readonly CanvasNodeView[]; edges: readonly CanvasEdge[] },
   picked: readonly string[],
   readers: NodeReaders,
+  asRead: Readonly<Record<string, string>> = {},
 ): PickSnapshot | null {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
-  /**
-   * The name a node of the canvas has now.
-   * @param id - The node.
-   * @returns Its name, or undefined for a node not on the canvas.
-   */
-  const nameOf: NameOf = (id) => {
-    const name = (byId.get(id)?.data as { name?: unknown } | undefined)?.name;
-    return typeof name === 'string' ? name : undefined;
-  };
   /**
    * Where a node sits on the canvas: a member's stored position is relative
    * to its group, which need not be in the pick.
@@ -277,6 +272,17 @@ export function snapshotOfPick(
    */
   const entry = (node: CanvasNodeView): Record<string, unknown> & { id: string } => {
     const stored = readers.dataOf(node.id);
+    const mentions: Record<string, string> = {};
+    /**
+     * The name a chip of this node is read as, noted down.
+     * @param id - Its source.
+     * @param label - The name stored on it.
+     * @returns The name.
+     */
+    const nameOf: NameOf = (id, label) => {
+      const now = (byId.get(id)?.data as { name?: unknown } | undefined)?.name;
+      return (mentions[id] ??= asRead[id] ?? (typeof now === 'string' && now !== '' ? now : label));
+    };
     // The stored data wins over the view, so a node saved on a retired model is
     // read under its replacement here too, as the view reads it (#1521).
     const data: Record<string, unknown> = withCurrentModelNames({
@@ -302,6 +308,7 @@ export function snapshotOfPick(
       ...(node.parentId ? { parentId: node.parentId } : {}),
       data,
       ...(current ? { current } : {}),
+      ...(Object.keys(mentions).length > 0 ? { mentions } : {}),
     };
   };
   return {
