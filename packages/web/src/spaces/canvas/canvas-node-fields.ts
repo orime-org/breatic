@@ -156,8 +156,7 @@ export interface NodeFit {
 /**
  * A read canvas as the server keeps it: each node's fields, how the read handed
  * it to the model, and every link into the nodes read, so a node's newest read
- * says all that feeds it. A node that reached the model as its name alone is
- * kept to what it is: a proposal on it has it read again first.
+ * says all that feeds it.
  * @param nodes - The nodes read, as the snapshot hands them over.
  * @param links - The links on the canvas.
  * @param space - The canvas they are on.
@@ -176,13 +175,7 @@ export function readCanvasOf(
   return {
     spaceId: space.id,
     spaceName: space.name,
-    nodes: nodes.map((entry) => {
-      const fit = fitOf(entry.id);
-      const fields = nodeFieldsOf(entry);
-      if (!fit.partial) return { ...fields, ...fit };
-      const { id, type, name, locked, content } = fields;
-      return { id, type, name, locked, ...(content === undefined ? {} : { content }), ...fit };
-    }),
+    nodes: nodes.map((entry) => ({ ...nodeFieldsOf(entry), ...fitOf(entry.id) })),
     edges: links.flatMap(({ source, target }) => (read.has(target) ? [{ source, target }] : [])),
   };
 }

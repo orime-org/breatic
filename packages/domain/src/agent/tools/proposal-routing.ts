@@ -429,8 +429,7 @@ export function goingWay(arriving: readonly Arriving[], kind: string, into: stri
 
 /**
  * The fix for an index a fill names that cannot stand: every copy of it out,
- * or the fill itself off where nothing else is left in it, since a fill names
- * one node at least.
+ * or the fill itself off where nothing else is left in it.
  * @param off - The fix taking the fill off.
  * @param on - The generation the fill is on.
  * @param param - The fill.

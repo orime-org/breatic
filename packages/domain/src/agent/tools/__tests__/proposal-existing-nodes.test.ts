@@ -75,11 +75,11 @@ const CANVAS: ReadCanvas = {
     { id: "n-poster", type: "image", name: "Poster", locked: false, content: POSTER, generation: POSTER_GEN, partial: false, cut: [] },
     { id: "n-note", type: "text", name: "Note", locked: false, text: "Opening line.", partial: false, cut: [] },
     { id: "n-locked", type: "image", name: "Locked", locked: true, content: LOCKED, generation: HERO_GEN, partial: false, cut: [] },
-    // Sent to the model as its id, type and name only.
-    { id: "n-slim", type: "image", name: "Slim", locked: false, content: SLIM, partial: true, cut: [] },
+    // Sent to the model as its id, type and name only; its fields are still recorded whole.
+    { id: "n-slim", type: "image", name: "Slim", locked: false, content: SLIM, generation: HERO_GEN, partial: true, cut: [] },
     // Its prompt reached the model cut short.
     { id: "n-long", type: "image", name: "Long", locked: false, content: LONG, generation: { ...HERO_GEN, prompt: "A very long prompt about a hero." }, partial: false, cut: ["prompt"] },
-    // Configured with a value its model no longer offers.
+    // Holding a value its model no longer offers.
     { id: "n-stale", type: "image", name: "Stale", locked: false, content: STALE, generation: { ...HERO_GEN, params: { resolution: "9k" } }, partial: false, cut: [] },
   ],
   edges: [{ source: "n-hero", target: "n-poster" }],
@@ -381,8 +381,9 @@ describe("a node read as locked (design 5.3 row 7)", () => {
 });
 
 describe("the generation settings an existing node ends with (design 5.3 row 8)", () => {
-  it("are judged whole: a value read that the model no longer offers is refused with the new prompt", async () => {
-    const reason = await refusal(propose(onCanvas([at("n-stale", { prompt: NEW_PROMPT })])));
+  it("are judged by what the proposal sends: a value read that the model no longer offers does not refuse a new prompt", async () => {
+    await placed(propose(onCanvas([at("n-stale", { prompt: NEW_PROMPT })])));
+    const reason = await refusal(propose(onCanvas([at("n-stale", { params: { resolution: "9k" } })])));
     expect(reason).toContain("\"9k\"");
   });
 
@@ -566,13 +567,12 @@ describe("a clip switched between one prompt and shots (implementation adversary
     const model = shotModel();
     const CLIPS: ReadCanvas = {
       ...CANVAS,
-      nodes: [...CANVAS.nodes, { id: "n-clip", type: "video", name: "Clip", locked: false, generation: { mode: "t2v", model, params: {}, prompt: "A hero walks." }, partial: false, cut: [] }],
+      nodes: [...CANVAS.nodes, { id: "n-clip", type: "video", name: "Clip", locked: false, generation: { mode: "t2v", model, params: { duration: 5 }, prompt: "A hero walks." }, partial: false, cut: [] }],
     };
-    const answer = await propose(onCanvas([{
+    await placed(propose(onCanvas([{
       role: "generate", type: "video", existing: "n-clip",
       shots: [{ prompt: [{ text: "A hero walks in." }], duration: 3 }, { prompt: [{ text: "A hero walks out." }], duration: 2 }],
-    }]), [CLIPS]);
-    expect(answer.placed ? "" : answer.reason).not.toContain("main prompt");
+    }]), [CLIPS]));
   });
 
   it("turns a clip of shots into one prompt: the shots read are not judged beside the prompt sent", async () => {
@@ -581,12 +581,11 @@ describe("a clip switched between one prompt and shots (implementation adversary
       ...CANVAS,
       nodes: [...CANVAS.nodes, {
         id: "n-clip", type: "video", name: "Clip", locked: false,
-        generation: { mode: "t2v", model, params: {}, shots: [{ prompt: "In.", duration: 3 }, { prompt: "Out.", duration: 2 }] },
+        generation: { mode: "t2v", model, params: { duration: 5 }, shots: [{ prompt: "In.", duration: 3 }, { prompt: "Out.", duration: 2 }] },
         partial: false, cut: [],
       }],
     };
-    const answer = await propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", prompt: [{ text: "A hero walks." }] }]), [CLIPS]);
-    expect(answer.placed ? "" : answer.reason).not.toContain("main prompt");
+    await placed(propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", prompt: [{ text: "A hero walks." }] }]), [CLIPS]));
   });
 });
 
@@ -965,9 +964,47 @@ describe("an existing node judged by what it ends with (implementation adversary
     expect(answer.nodes[0]).toMatchObject({ role: "generate", mode: "t2i", model: "nano-banana-2" });
   });
 
+  it("switches a clip of shots to a mode that takes none, on that mode's own prompt", async () => {
+    const clip = shotsCanvas();
+    const canvas = { ...clip, nodes: clip.nodes.map((node) => (node.id === "n-clip" ? { ...node, generation: { ...(node.generation as NonNullable<typeof node.generation>), promptsByMode: { first_last: "From dawn to dusk." } } } : node)) };
+    await placed(propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", mode: "first_last", model: "flux-3-start-end-to-video" }]), [canvas]));
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", mode: "first_last", model: "flux-3-start-end-to-video" }]), [clip]));
+    expect(reason).toContain("writes nothing in it");
+  });
+
+  it("moves a dialogue to a model that reads in one voice", async () => {
+    const canvas = withNode({
+      id: "n-talk", type: "audio", name: "Talk", content: "https://resource.example/audio/3.mp3",
+      generation: {
+        mode: "tts", model: "gemini-3.8-flash-text-to-speech", params: { speakers: [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }] },
+        lines: [{ speaker: 1, prompt: "Hi." }, { speaker: 2, prompt: "Hello." }], promptsByMode: { tts: "Ava: Hi.\nLeo: Hello." },
+      },
+    });
+    await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-talk", mode: "tts", model: "qwen3-tts-voice-design", params: { voice_description: "A calm narrator." } }]), [canvas]));
+  });
+
+  it("renames and unwires an empty text node", async () => {
+    const canvas = { ...withNode({ id: "n-blank", type: "text", name: "Blank" }), edges: [{ source: "n-blank", target: "n-hero" }] };
+    const blank = { role: "written", type: "text", existing: "n-blank" };
+    await placed(propose(onCanvas([{ ...blank, name: "Script" }]), [canvas]));
+    await placed(propose(onCanvas([blank, at("n-hero")], { removeEdges: [{ fromIndex: 0, toIndex: 1 }] }), [canvas]));
+  });
+
+  it("feeds a template's optional input from a node on the canvas", async () => {
+    const pictures = { ...CANVAS, nodes: CANVAS.nodes.map((node) => (node.id === "n-hero" ? { ...node, name: "Me" } : node)) };
+    const selfie = (tag: Record<string, unknown>): Record<string, unknown> => onCanvas([
+      { role: "source", type: "image", existing: "n-photo" },
+      { role: "source", type: "image", existing: "n-hero", ...tag },
+      { role: "generate", type: "video", name: "Vlog", template: { id: "pet-selfie-vlog" }, prompt: [{ text: "Selfie of " }, { ref: 0 }, { text: ".\n" }, { text: "With " }, { ref: 1 }, { text: "." }] },
+    ], { edges: [{ fromIndex: 0, toIndex: 2, into: "pool" }, { fromIndex: 1, toIndex: 2, into: "pool" }] });
+    expect(await refusal(propose(selfie({}), [pictures]))).toContain('add { id: "pet-selfie-vlog", input: "person" } as its template.');
+    const answer = await placed(propose(selfie({ template: { id: "pet-selfie-vlog", input: "person" } }), [pictures]));
+    expect(answer.nodes[1]).toMatchObject({ existing: "n-hero" });
+  });
+
   it.each([
     ["material", { material: HERO }],
-    ["a template", { template: { id: "character-sheet", key: "sheet" } }],
+    ["a template's own node", { template: { id: "character-sheet", key: "sheet" } }],
   ])("refuses %s for a node already on the canvas", async (_what, fields) => {
     const reason = await refusal(propose(onCanvas([at("n-photo", fields)])));
     expect(reason).toContain("goes into a new node");

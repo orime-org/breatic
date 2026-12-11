@@ -93,11 +93,9 @@ const NO_MATERIAL: MaterialTable = new Map();
 
 /** A proposal that names no node already on the canvas. */
 const NO_EXISTING: ExistingView = {
-  kept: new Set(),
+  kept: new Map(),
   removed: new Set(),
   wordsRead: new Set(),
-  runs: new Set(),
-  lyrics: new Map(),
   answerNode: () => undefined,
   canvas: { spaceId: "", spaceName: "" },
 };
@@ -192,16 +190,19 @@ export function checkProposal(sent: CanvasProposal, materials: MaterialTable = N
  * @throws {never} Never.
  */
 function checkResolved(proposal: CanvasProposal, materials: MaterialTable, instances: readonly AnchoredInstance[], existing: ExistingView = NO_EXISTING): ProposalVerdict {
+  // Nodes already on the canvas are not placed: they join no group, take no room and need no note.
+  const onCanvas = new Set([...existing.kept.keys(), ...existing.removed]);
   for (const [index, node] of proposal.nodes.entries()) {
     if (existing.removed.has(index)) continue;
     const at = nodeLabel(proposal.nodes, index);
     // Material already on the canvas is not looked up: it is there, whatever the ledger says of its address.
     const held = existing.kept.has(index) ? ({ ok: true } as const) : checkMaterial(node, at, materials);
     if (!held.ok) return held;
+    // Words read off the canvas are the user's, marks, blanks and all; only the agent's own are held to how it sends them.
+    if (existing.wordsRead.has(index)) continue;
     const verdict = checkNodeRole(node, at);
     if (!verdict.ok) return verdict;
-    // Words read off the canvas are the user's, marks and all; only the agent's own words are held to how marks are sent.
-    const typed = existing.wordsRead.has(index) ? ({ ok: true } as const) : markTypedAsWords(node);
+    const typed = markTypedAsWords(node);
     if (!typed.ok) return typed;
   }
 
@@ -211,7 +212,7 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
   // the user reads them, takes them, and asks for another version in the
   // same breath, where placing, pressing and undoing buys them nothing.
   // A proposal acting on nodes already there leaves them changed, wired or gone, whatever it generates.
-  if (existing.kept.size === 0 && existing.removed.size === 0 && !proposal.nodes.some((node) => node.role === "generate")) {
+  if (onCanvas.size === 0 && !proposal.nodes.some((node) => node.role === "generate")) {
     // The second sentence is about words, so it is said only where there are
     // words to say it about. On a group of empty nodes it would send the
     // model off to write copy nobody asked for.
@@ -265,8 +266,7 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
   // Two or more nodes land inside a group, which the user sees as one thing
   // on a ground of its own. Only the model knows what that thing is for -- it
   // just decided -- so the name comes with the proposal.
-  // Only the new nodes land in the group; the canvas's own stay where they are.
-  const fresh = proposal.nodes.filter((_, index) => !existing.kept.has(index) && !existing.removed.has(index));
+  const fresh = proposal.nodes.filter((_, index) => !onCanvas.has(index));
   if (fresh.length > 1 && (proposal.groupName ?? "").trim() === "") {
     return refuse("group-unnamed", "Two or more nodes land together in a group, and it has no name.", fixGroup("Give the group a name saying what it is for."));
   }
@@ -284,13 +284,11 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
   const optionalIn = optionalInputRefs(instances);
   for (const [index, node] of proposal.nodes.entries()) {
     if (node.role !== "generate" || existing.removed.has(index)) continue;
-    // A node already on the canvas takes what its own edges there bring, which the proposal does not list: its
-    // wiring is judged only when the proposal wires something more into it.
+    const kept = existing.kept.get(index);
+    // A node already on the canvas that the proposal neither runs nor wires into keeps every setting it has.
     const wired = proposal.edges.some((edge) => edge.toIndex === index) || node.fills !== undefined || refsIn(node).length > 0;
-    const onCanvas = existing.kept.has(index) ? { wired, runs: existing.runs.has(index), lyrics: existing.lyrics.get(index) } : undefined;
-    // One neither run nor wired into keeps every setting it has.
-    if (onCanvas !== undefined && !onCanvas.wired && !onCanvas.runs) continue;
-    const verdict = checkGenerateNode(proposal, node, index, new Set(optionalIn.get(index)?.keys()), onCanvas);
+    if (kept !== undefined && !kept.runs && !wired) continue;
+    const verdict = checkGenerateNode(proposal, node, index, new Set(optionalIn.get(index)?.keys()), kept);
     if (!verdict.ok) return verdict;
   }
 
@@ -298,10 +296,8 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
   // catalog cannot resolve contributes none: asked before the loop above, a
   // proposal naming a model that does not exist would be answered about its
   // empty nodes rather than about the name it got wrong.
-  // Nodes already on the canvas are not placed: they take no room and need no note.
-  const placed = new Set([...existing.kept, ...existing.removed]);
-  const fit = checkSourceNodesFit(proposal, placed);
-  return fit.ok ? checkUnsentNotes(proposal, placed) : fit;
+  const fit = checkSourceNodesFit(proposal, onCanvas);
+  return fit.ok ? checkUnsentNotes(proposal, onCanvas) : fit;
 }
 
 /** The proposal as the check judges it, and where each node stands in a template it names. */
@@ -401,25 +397,26 @@ export async function checkedAnswerFor(
   existing: ExistingView = NO_EXISTING,
 ): Promise<ProposalAnswer> {
   const judged = judgeSent(sent, materials, templates, existing);
+  if (!("proposal" in judged)) return { placed: false, reason: judged.reason };
+  const { proposal } = judged;
   const onPayerKey = new Set<string>();
-  if ("proposal" in judged) {
-    for (const [index, node] of judged.proposal.nodes.entries()) {
-      // Only what Run generates is sent anywhere.
-      if (node.role !== "generate" || existing.removed.has(index) || (existing.kept.has(index) && !existing.runs.has(index))) continue;
-      const run = generateRunOf(judged.proposal, node, index, existing.lyrics.get(index));
-      if (run === undefined) continue;
-      const resolved = await keysFor({ kind: "media", model: run.model });
-      if (resolved.keyId !== null) onPayerKey.add(run.model);
-      // What reaches the pool through an edge is sent as a param too, so both checks read it.
-      const sent = sentParams(judged.proposal, node, index, run.params);
-      const refusal = await inputRefusalFor(run.model, { params: sent, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
-      if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
-    }
+  for (const [index, node] of proposal.nodes.entries()) {
+    const kept = existing.kept.get(index);
+    // Only what Run generates is sent anywhere.
+    if (node.role !== "generate" || existing.removed.has(index) || kept?.runs === false) continue;
+    const run = generateRunOf(proposal, node, index, kept?.lyrics);
+    if (run === undefined) continue;
+    const resolved = await keysFor({ kind: "media", model: run.model });
+    if (resolved.keyId !== null) onPayerKey.add(run.model);
+    // What reaches the pool through an edge is sent as a param too, so both checks read it.
+    const params = sentParams(proposal, node, index, run.params);
+    const refusal = await inputRefusalFor(run.model, { params, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
+    if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
   }
   const answer = answerFor(sent, materials, templates, existing);
   if (!answer.placed) return answer;
   const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey] };
-  return { ...keyed, prices: await pricesOf(keyed, "proposal" in judged ? judged.proposal : keyed) };
+  return { ...keyed, prices: await pricesOf(keyed, proposal) };
 }
 
 /**

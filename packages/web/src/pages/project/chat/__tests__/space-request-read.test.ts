@@ -797,7 +797,7 @@ describe('the read record a read canvas carries (inner#2039 design 5.1)', () => 
     expect(got[0]).not.toHaveProperty('canvas');
   });
 
-  it('marks a node fitted to its name as partial and a node whose words were cut with the field cut, keeping its value whole', async () => {
+  it('marks a node fitted to its name as partial and a node whose words were cut with the field cut, keeping both values whole', async () => {
     const alpha = `Alpha ${'a'.repeat(400)}`;
     const beta = `Beta ${'b'.repeat(400)}`;
     holdSynced(docName.canvasSpace(PID, canvas.id), wordsUpdate([['a', alpha], ['b', beta]]));
@@ -821,7 +821,7 @@ describe('the read record a read canvas carries (inner#2039 design 5.1)', () => 
     const sent = JSON.parse((got[0] as { content: string }).content) as { nodes: Array<Record<string, unknown>> };
     expect(Object.keys(sent.nodes.find((n) => n.id === 'a') ?? {}).sort()).toEqual(['id', 'name', 'type']);
     const [a, b] = recordOf(got).nodes;
-    expect(a).toEqual({ id: 'a', type: 'text', name: 'Node a', locked: false, partial: true, cut: [] });
+    expect(a).toMatchObject({ id: 'a', partial: true, cut: [], text: alpha });
     expect(b).toMatchObject({ id: 'b', partial: false, cut: ['text'], text: beta });
   });
 

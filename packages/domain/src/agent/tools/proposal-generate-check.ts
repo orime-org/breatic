@@ -111,11 +111,12 @@ export function takesPromptHere(node: ProposalNode, chosen: ModelInfo): boolean 
  * @param node - The node.
  * @param chosen - Its model.
  * @param at - The node, as a fix names it.
+ * @param sentParams - The params the proposal sends; every one the node carries when not given.
  * @returns Whether it stands, and what is wrong when it does not.
  * @throws {never} Never.
  */
-function checkSettings(node: ProposalNode, chosen: ModelInfo, at: NodeLabel): ProposalVerdict {
-  const values = checkParams(chosen, node, at);
+function checkSettings(node: ProposalNode, chosen: ModelInfo, at: NodeLabel, sentParams?: ReadonlySet<string>): ProposalVerdict {
+  const values = checkParams(chosen, node, at, sentParams);
   if (!values.ok) return values;
   // The count control is on the picture, video, music and sound-effect panels only, with these counts (inner#2037); a
   // sound node's speech models make one result, so the model's modality decides.
@@ -558,12 +559,12 @@ export function checkBlanks(proposal: CanvasProposal): ProposalVerdict {
   return { ok: true };
 }
 
-/** What is known of a generation already on the canvas that the proposal does not say (inner#2039). */
-export interface OnCanvas {
-  /** Whether the proposal wires something into it; what its own edges bring, the proposal does not list. */
-  wired: boolean;
+/** What a proposal does with a node already on the canvas that the node as judged does not say (inner#2039). */
+export interface KeptNode {
   /** Whether Run generates it. */
   runs: boolean;
+  /** The params the proposal sends; the rest of those it is judged with are the ones it holds. */
+  sentParams: ReadonlySet<string>;
   /** The lyrics it holds in the mode it ends on. */
   lyrics?: string;
 }
@@ -574,19 +575,18 @@ export interface OnCanvas {
  * @param node - The node being judged.
  * @param index - Where it sits, for naming it in a refusal.
  * @param optionalNodes - The indices of the nodes standing for an optional input of a template this generation belongs to, whose refs here are marked optional (inner#1811).
- * @param onCanvas - What is known of it when it is already on the canvas; a new node when left out.
+ * @param kept - What the proposal does with it when it is already on the canvas; a new node when left out.
  * @returns Whether it stands, and what is missing when it does not.
  * @throws {never} Never.
  */
-export function checkGenerateNode(proposal: CanvasProposal, node: ProposalNode, index: number, optionalNodes: ReadonlySet<number>, onCanvas?: OnCanvas): ProposalVerdict {
+export function checkGenerateNode(proposal: CanvasProposal, node: ProposalNode, index: number, optionalNodes: ReadonlySet<number>, kept?: KeptNode): ProposalVerdict {
   const resolved = resolveModel(node, index);
   if ("refusal" in resolved) return resolved;
   const { chosen } = resolved;
   const at = nodeLabel(proposal.nodes, index);
-  const settings = checkSettings(node, chosen, at);
+  const settings = checkSettings(node, chosen, at, kept?.sentParams);
   if (!settings.ok) return settings;
-  // With nothing more wired into it, a node on the canvas keeps the wiring it has there.
-  const wiring = onCanvas?.wired === false ? { arriving: [], pooled: [] } : checkWiring(proposal, node, index, chosen, at, optionalNodes);
+  const wiring = checkWiring(proposal, node, index, chosen, at, optionalNodes);
   if ("refusal" in wiring) return wiring;
-  return onCanvas?.runs === false ? { ok: true } : checkPanelGate(proposal, node, chosen, wiring, at, onCanvas?.lyrics);
+  return kept?.runs === false ? { ok: true } : checkPanelGate(proposal, node, chosen, wiring, at, kept?.lyrics);
 }

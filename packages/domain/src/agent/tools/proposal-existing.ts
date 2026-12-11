@@ -19,6 +19,7 @@
  */
 import {
   GENERATION_SETTINGS,
+  OUTPUT_COUNT_TASK_TYPES,
   PANEL_EDITOR_PARAM,
   markedSegments,
   readRecordOf,
@@ -33,7 +34,8 @@ import {
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
 import type { inputSchema } from "@domain/agent/tools/proposal-input.js";
-import { takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
+import { onDialogueSide, proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
+import { takesPromptHere, type KeptNode } from "@domain/agent/tools/proposal-generate-check.js";
 import { chosenModelOf, refsIn } from "@domain/agent/tools/proposal-routing.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import type { z } from "zod";
@@ -47,15 +49,11 @@ type SentNode = Sent["nodes"][number];
 /** What the checks need to know about the existing nodes of a proposal, by index. */
 export interface ExistingView {
   /** Existing nodes the proposal keeps, changed or not. */
-  kept: ReadonlySet<number>;
+  kept: ReadonlyMap<number, KeptNode>;
   /** Existing nodes the proposal removes. */
   removed: ReadonlySet<number>;
   /** Existing nodes whose words are the ones read, not the agent's. */
   wordsRead: ReadonlySet<number>;
-  /** Existing nodes Run generates. */
-  runs: ReadonlySet<number>;
-  /** The lyrics each existing node holds in the mode it ends on, where it holds any. */
-  lyrics: ReadonlyMap<number, string>;
   /**
    * An existing node as the answer carries it, from the node as resolved and the
    * answer's routed edges: its changes, the node as read (`before`) and what it
@@ -186,7 +184,7 @@ function ownParamsRead(read: ReadCanvasNode): Record<string, unknown> {
 function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNode {
   const name = node.name ?? read.name;
   const generation = read.generation;
-  const base = { type: node.type, name, existing: read.id };
+  const base = { type: node.type, name, existing: read.id, ...(node.template === undefined ? {} : { template: node.template }) };
   if (read.type === "text") {
     return { ...base, role: "written", prompt: node.prompt ?? (read.text === undefined ? [] : [{ text: read.text }]) };
   }
@@ -197,28 +195,32 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
   }
   const model = node.model ?? generation.model;
   const params = node.model !== undefined && node.model !== generation.model ? (node.params ?? {}) : { ...ownParamsRead(read), ...node.params };
-  // The words go out one way: words sent replace the words read, whichever of prompt, shots or lines they are.
-  // With none sent the run sends what the node holds: its words read, or on another mode that mode's box; a clip
-  // keeps its shots whichever mode it is on.
-  const sendsWords = node.prompt !== undefined || node.shots !== undefined || node.lines !== undefined;
   const mode = node.mode ?? generation.mode;
-  const keepsRead = !sendsWords && mode === generation.mode;
-  const otherBox = !sendsWords && mode !== generation.mode && generation.shots === undefined ? generation.promptsByMode?.[mode] : undefined;
-  const prompt = node.prompt ?? (keepsRead && generation.prompt !== undefined ? markedSegments(generation.prompt) : otherBox === undefined ? undefined : markedSegments(otherBox));
-  const shots = node.shots ?? (sendsWords ? undefined : generation.shots?.map((shot) => ({ prompt: markedSegments(shot.prompt), duration: shot.duration })));
-  const lines = node.lines ?? (keepsRead ? generation.lines?.map((line) => ({ speaker: line.speaker, prompt: markedSegments(line.prompt) })) : undefined);
-  const outputCount = node.outputCount ?? generation.outputCount;
-  // A model that draws no prompt box leaves the words the node holds unsent, as its panel does.
   const run = { ...base, role: "generate", mode, model, params } as ProposalNode;
   const chosen = chosenModelOf(run);
-  const unsent = node.prompt === undefined && chosen !== undefined && !takesPromptHere(run, chosen);
+  // The words go out one way: words sent replace the words held, whichever of prompt, shots or lines they are. With
+  // none sent the run sends what the node holds, as its panel does: its shots where the model takes shots, its lines on
+  // the dialogue side, else the box of the mode it ends on, where the model draws one.
+  const sendsWords = node.prompt !== undefined || node.shots !== undefined || node.lines !== undefined;
+  const keepsMode = mode === generation.mode;
+  const heldShots = sendsWords || (chosen !== undefined && chosen.storyboard === undefined) ? undefined : generation.shots;
+  const heldLines = sendsWords || heldShots !== undefined || !keepsMode || !onDialogueSide(run) ? undefined : generation.lines;
+  const box = sendsWords || heldShots !== undefined || heldLines !== undefined || (chosen !== undefined && !takesPromptHere(run, chosen))
+    ? undefined
+    : ((keepsMode ? generation.prompt : undefined) ?? generation.promptsByMode?.[mode]);
+  const prompt = node.prompt ?? (box === undefined ? undefined : markedSegments(box));
+  const shots = node.shots ?? heldShots?.map((shot) => ({ prompt: markedSegments(shot.prompt), duration: shot.duration }));
+  const lines = node.lines ?? heldLines?.map((line) => ({ speaker: line.speaker, prompt: markedSegments(line.prompt) }));
+  // A model that makes one result leaves the count the node holds unsent.
+  const counts = OUTPUT_COUNT_TASK_TYPES.includes(proposalModelEntry(run)?.modality ?? node.type);
+  const outputCount = node.outputCount ?? (counts ? generation.outputCount : undefined);
   return {
     ...base,
     role: "generate",
     mode,
     model,
     params,
-    ...(prompt === undefined || unsent ? {} : { prompt }),
+    ...(prompt === undefined ? {} : { prompt }),
     ...(shots === undefined ? {} : { shots }),
     ...(lines === undefined ? {} : { lines }),
     ...(outputCount === undefined ? {} : { outputCount }),
@@ -404,7 +406,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     if (node.remove === true && (changesAnything(node) || node.rerun === true)) {
       return { reason: `${named(read)} is removed and changed in one node; a node removed carries nothing but remove.` };
     }
-    if (node.material !== undefined || node.template !== undefined) {
+    if (node.material !== undefined || (node.template !== undefined && !("input" in node.template))) {
       return { reason: `${named(read)} is already on the canvas, where its material stays as it is; ${node.material !== undefined ? "other material" : "a template's node"} goes into a new node.` };
     }
     if (node.type !== read.type) return { reason: `${named(read)} is ${read.type === "text" ? "a text" : `an ${read.type}`} node on the canvas, and the proposal sends it as ${node.type}.` };
@@ -492,14 +494,14 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
   return {
     judged: { ...sent, nodes: judgedNodes },
     view: {
-      kept: new Set([...readAt.keys()].filter((index) => !removed.has(index))),
+      kept: new Map([...readAt].flatMap(([index, { generation }]): Array<[number, KeptNode]> => {
+        const node = sent.nodes[index];
+        const lyrics = generation?.lyricsByMode?.[node?.mode ?? generation.mode];
+        const sentParams = new Set(Object.keys(node?.params ?? {}));
+        return removed.has(index) ? [] : [[index, { runs: runs.has(index), sentParams, ...(lyrics === undefined ? {} : { lyrics }) }]];
+      })),
       removed,
       wordsRead,
-      runs,
-      lyrics: new Map([...readAt].flatMap(([index, { generation }]) => {
-        const held = generation?.lyricsByMode?.[sent.nodes[index]?.mode ?? generation.mode];
-        return held === undefined ? [] : [[index, held] as const];
-      })),
       answerNode: (index, resolved, edges) => {
         const read = readAt.get(index);
         const node = sent.nodes[index];
