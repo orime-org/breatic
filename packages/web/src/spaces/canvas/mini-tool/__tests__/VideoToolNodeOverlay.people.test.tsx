@@ -59,7 +59,10 @@ describe('person boxes follow the active dialogue row (canvas design line 98)', 
     expect(second!.className).toContain('border-status-selected');
     expect(first).toHaveAttribute('aria-pressed', 'false');
     expect(first!.className).not.toContain('status-selected');
-    expect(first!.className).toContain('border-border');
+    // A neutral box reads on any footage: the crop frame's light line inside a dark one, square, with no tint.
+    for (const name of ['rounded-none', 'border-background', 'outline', 'outline-foreground']) expect(first!.classList.contains(name), name).toBe(true);
+    expect(first!.className).not.toContain('bg-background');
+    expect(second!.classList.contains('rounded-none')).toBe(true);
   });
 
   it('reports the pressed person', () => {
@@ -79,5 +82,16 @@ describe('person boxes follow the active dialogue row (canvas design line 98)', 
     expect(first).not.toHaveAttribute('aria-disabled');
     fireEvent.click(second!);
     expect(onPerson).toHaveBeenCalledExactlyOnceWith('person-b');
+  });
+});
+
+describe('person labels stay inside the frame and are large enough to press', () => {
+  const at = (x: number, width: number): People => ({ ...people, people: [{ personId: 'person-a', faceBox: { x, y: 0.25, width, height: 0.3 }, artifactRefs: [] }] }) as unknown as People;
+  it.each([[0, 0.2, 'left-0'], [0.39, 0.2, 'left-0'], [0.5, 0.2, 'right-0'], [0.96, 0.03, 'right-0']])('a face at %s as wide as %s hangs its label from %s', (x, width, side) => {
+    render(overlay({ people: at(x, width), activePersonId: null }));
+    const label = personBoxes()[0]!.querySelector('span')!;
+    expect(label.classList.contains(side)).toBe(true);
+    expect(label.classList.contains(side === 'left-0' ? 'right-0' : 'left-0')).toBe(false);
+    expect(label.classList.contains('py-1')).toBe(true);
   });
 });

@@ -33,6 +33,7 @@ import { join, resolve } from 'node:path';
 import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
+import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { deleteSpace, visibleSpace } from '../helpers/space';
 import {
   contentOf, duration, ffmpeg, FRAME, nodeOf, openCanvas as openVideoCanvas, openTool, presentationOf, presented, probe, run, runBuilding, seek,
@@ -68,6 +69,7 @@ function prepareMedia(): string {
     ...mp4, join(dir, 'clip6at2997.mp4'));
   clip('clip3a.mp4', '640x360', 3, 440);
   clip('clip3b.mp4', '640x360', 3, 550);
+  clip('tall3.mp4', '360x640', 3, 590);
   // Part two: a square pattern to widen, and a person to cut out and erase.
   clip('square3.mp4', '480x480', 3, 660);
   ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', ...mp4, join(dir, 'driving3.mp4'));
@@ -389,6 +391,36 @@ async function dragTo(page: Page, handle: Locator, toX: number): Promise<void> {
   await page.waitForTimeout(100);
 }
 
+/**
+ * The source files whose nodes are linked to a node, in the canvas document.
+ * @param c - The canvas.
+ * @param id - The node.
+ * @returns The files' names, sorted.
+ */
+async function linkedFrom(c: Canvas, id: string): Promise<string[]> {
+  const at = await liveModuleUrl(c.page, CANVAS_SPACE);
+  const sources = await c.page.evaluate(async ([pid, sid, target, url]: [string, string, string, string]) => {
+    const canvas = (await import(/* @vite-ignore */ url)) as { readCanvasGraph: (p: string, s: string) => { edges: { source: string; target: string }[] } };
+    return canvas.readCanvasGraph(pid, sid).edges.filter((edge) => edge.target === target).map((edge) => edge.source);
+  }, [c.projectId, c.spaceId, id, at] as [string, string, string, string]);
+  const names = new Map([...c.sources].map(([file, node]) => [node, file]));
+  return sources.map((source) => names.get(source) ?? source).sort();
+}
+
+/**
+ * Rename a source's node.
+ * @param c - The canvas.
+ * @param file - The source.
+ * @param name - Its new name.
+ */
+async function rename(c: Canvas, file: string, name: string): Promise<void> {
+  const at = await liveModuleUrl(c.page, CANVAS_SPACE);
+  await c.page.evaluate(async ([pid, sid, id, to, url]: [string, string, string, string, string]) => {
+    const canvas = (await import(/* @vite-ignore */ url)) as { setNodeName: (p: string, s: string, n: string, name: string) => unknown };
+    canvas.setNodeName(pid, sid, id, to);
+  }, [c.projectId, c.spaceId, c.sources.get(file)!, name, at] as [string, string, string, string, string]);
+}
+
 test('transitions: two videos and a crossfade give one video as long as both less the overlap @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
   const c = await openCanvas(page, 'transitions');
   try {
@@ -462,6 +494,7 @@ test('transitions: two videos and a crossfade give one video as long as both les
     const finalOverlap = Number(await overlap.inputValue());
     const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
     await expect(dialog).toBeHidden({ timeout: 60_000 });
+    expect(await linkedFrom(c, made[0]!)).toEqual(['clip3a.mp4', 'clip3b.mp4']);
     const [joined] = await stored(c, made);
     const b = duration(await contentOf(c, 'clip3b.mp4'));
     expect(Math.abs(duration(joined.content) - (firstLength + b - finalOverlap))).toBeLessThanOrEqual(2 * FRAME);
@@ -597,6 +630,60 @@ test('transitions: the preview draws the crossfade while the two clips overlap @
     });
     await expect.poll(centreAlpha, { timeout: 5_000 }).toBeGreaterThan(0);
     await dialog.getByRole('button', { name: 'Pause' }).click();
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('transitions: a long name stays inside the panel and the Dialog, whose preview keeps the output\'s shape @needs-ingest @needs-storage', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-layout');
+  try {
+    await upload(c, 'tall3.mp4', 'clip3b.mp4');
+    const name = `A very long node name ${'that keeps going '.repeat(6)}`.trim();
+    await rename(c, 'clip3b.mp4', name);
+    await presented(c, 'tall3.mp4');
+    await presented(c, 'clip3b.mp4');
+    await openTool(c, 'tall3.mp4', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'clip3b.mp4');
+    const overlap = await crossfade(c, dialog);
+    await overlap.fill('1');
+    await dialog.locator('[data-track-id="transition-clip-2"]').click();
+    // The picked clip goes by its node's name, cut short inside its box, which is as wide as the type below it.
+    const [chosen, type] = [dialog.getByRole('combobox').nth(0), dialog.getByRole('combobox').nth(1)];
+    await expect(chosen).toContainText('2. A very long node name');
+    const [chosenBox, typeBox] = [(await chosen.boundingBox())!, (await type.boundingBox())!];
+    expect(Math.abs(chosenBox.width - typeBox.width)).toBeLessThanOrEqual(1);
+    // The clips fill the lane, and one row above the tracks holds the transport and Swap order.
+    const lane = (await dialog.getByTestId('timeline-lane-transition-clip-2').boundingBox())!;
+    const last = (await dialog.locator('[data-track-id="transition-clip-2"]').boundingBox())!;
+    expect(last.x + last.width).toBeGreaterThan(lane.x + lane.width * 0.95);
+    expect(last.x + last.width).toBeLessThanOrEqual(lane.x + lane.width + 1);
+    const [preview, swap, firstTrack] = [(await dialog.getByRole('button', { name: 'Preview', exact: true }).boundingBox())!,
+      (await dialog.getByRole('button', { name: 'Swap order' }).boundingBox())!, (await dialog.getByTestId('timeline-lane-transition-clip-1').boundingBox())!];
+    expect(Math.abs(preview.y + preview.height / 2 - swap.y - swap.height / 2)).toBeLessThanOrEqual(3);
+    expect(swap.y + swap.height).toBeLessThanOrEqual(firstTrack.y);
+    // A portrait first clip makes a portrait output, whose shape the composite keeps before, during and after the overlap.
+    const picture = dialog.getByTestId('video-timeline-gl');
+    const readout = dialog.getByText(/^\d+\.\d{2} \/ \d+\.\d{2} s$/);
+    for (const at of [0, 2.3, 3.4]) {
+      if (at > 0) {
+        await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+        await expect.poll(async () => Number((await readout.textContent())!.split(' / ')[0]), { timeout: 15_000, intervals: [30] }).toBeGreaterThan(at);
+        await dialog.getByRole('button', { name: 'Pause' }).click();
+      }
+      const box = (await picture.boundingBox())!;
+      expect(Math.abs(box.width / box.height - 360 / 640), `at ${String(at)} s`).toBeLessThan(0.01);
+      expect(box.height).toBeGreaterThan(200);
+    }
+    await c.page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    const panel = (await c.page.getByTestId('mini-tool-panel').boundingBox())!;
+    const inside = [c.page.getByTestId('video-timeline-input'), c.page.getByTestId('video-timeline-clear'), ...await c.page.getByTestId('video-timeline-clip-summary').all()];
+    for (const part of inside) {
+      const box = (await part.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    await expect(c.page.getByTestId('video-timeline-clip-summary').nth(1)).toContainText('A very long node name');
   } finally {
     await deleteSpace(page, c.spaceId);
   }
@@ -741,17 +828,19 @@ async function lipSync(c: Canvas, video: string): Promise<DocNode> {
   await expect(person).toBeEnabled({ timeout: 10 * 60_000 });
   await person.click();
   await c.page.getByRole('option', { name: 'Person 1' }).click();
-  // The audio slot starts a pick on the canvas; the picked node fills the row, and a second press ends the pick.
+  // The audio slot starts a pick on the canvas; the picked node fills the row by its name, which ends the pick.
+  await rename(c, 'speech2.mp3', 'Hello line');
   const audio = c.page.getByTestId(`video-audio-${dialogue}`);
   await audio.click();
   await nodeOf(c, 'speech2.mp3').click();
   await expect(c.page.getByTestId(`video-audio-clear-${dialogue}`)).toBeAttached();
-  await audio.click();
+  await expect(audio).toContainText('Hello line');
   // Execution design §13.4 admission and quote row: the panel shows the run's credits before Run is pressed.
   await expect(c.page.getByTestId('mini-tool-credit')).toHaveText(/\d/, { timeout: 30_000 });
   // The default lip-sync model, at Cut off, the panel's default duration mode.
   const made = await run(c, 1);
   await c.page.keyboard.press('Escape');
+  expect(await linkedFrom(c, made[0]!)).toEqual([video, 'speech2.mp3'].sort());
   const [synced] = await stored(c, made);
   // Cut off: the result lasts until the shorter of the video and the dialogue ends.
   const expected = Math.min(duration(await contentOf(c, video)), duration(await contentOf(c, 'speech2.mp3')));

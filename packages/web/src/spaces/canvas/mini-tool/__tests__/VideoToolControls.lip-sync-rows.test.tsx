@@ -14,7 +14,8 @@
  */
 
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MiniToolAnalysisRecord, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
@@ -101,5 +102,39 @@ describe('a later identification that failed (canvas design line 98)', () => {
     mount(draftWith([{ ...fresh, personId: 'person-a', analysisRunId: RUN_OLD }]), [failed, success]);
     expect(screen.getByTestId(`video-person-${ROW}`)).not.toHaveTextContent('Person 1');
     expect(screen.getByTestId(`video-person-${ROW}`)).toBeDisabled();
+  });
+});
+
+describe('the person choice shows faces and lines up its names', () => {
+  const face = (personId: string): string => `https://media.example.test/${personId}.jpg`;
+  const faces = (): MiniToolAnalysisRecord => {
+    const record = people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z') as unknown as { result: { people: object[] } };
+    record.result.people = ['person-a', 'person-b'].map((personId) => ({ personId, faceBox: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, artifactRefs: [{ role: 'thumbnail', canonicalURL: face(personId) }] }));
+    return record as unknown as MiniToolAnalysisRecord;
+  };
+
+  it('lists every person with their face', async () => {
+    mount(draftWith([fresh]), [faces()]);
+    await userEvent.click(screen.getByTestId(`video-person-${ROW}`));
+    const options = screen.getAllByRole('option');
+    expect(options.map((option) => option.querySelector('img')?.getAttribute('src'))).toEqual([face('person-a'), face('person-b')]);
+    expect(options.map((option) => option.textContent)).toEqual(['Person 1', 'Person 2']);
+  });
+
+  it('shows the chosen person\'s face once on the closed control, the name right beside it', () => {
+    mount(draftWith([{ ...fresh, personId: 'person-b', analysisRunId: RUN_OLD }]), [faces()]);
+    const trigger = screen.getByTestId(`video-person-${ROW}`);
+    expect([...trigger.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([face('person-b')]);
+    const name = within(trigger).getByText('Person 2').closest('.truncate')!;
+    expect(name.classList.contains('flex-1')).toBe(true);
+    expect(name.classList.contains('text-left')).toBe(true);
+  });
+
+  it('draws an unchosen person muted, as the unchosen audio beside it', () => {
+    mount(draftWith([fresh]), [faces()]);
+    const trigger = screen.getByTestId(`video-person-${ROW}`);
+    expect(trigger).toHaveAttribute('data-placeholder');
+    expect(trigger.className).toContain('data-[placeholder]:text-muted-foreground');
+    expect(trigger.querySelector('svg')!.classList.contains('size-3.5')).toBe(true);
   });
 });

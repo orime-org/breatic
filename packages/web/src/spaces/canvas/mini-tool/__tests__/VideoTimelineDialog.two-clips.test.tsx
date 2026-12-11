@@ -83,11 +83,12 @@ function twoClips(fps: FrameRate = { numerator: 30, denominator: 1 }): { draft: 
  * Mounts the open Dialog on a two-clip draft.
  * @param draft - The draft.
  * @param pickedFps - The picked input's grid rate.
+ * @param extra - Props over the defaults.
  * @returns The edit spy.
  */
-function open(draft: Draft, pickedFps: FrameRate = { numerator: 30, denominator: 1 }): ReturnType<typeof vi.fn> {
+function open(draft: Draft, pickedFps: FrameRate = { numerator: 30, denominator: 1 }, extra: object = {}): ReturnType<typeof vi.fn> {
   const onChange = vi.fn();
-  const proposed: object = { inputGrids: new Map([[CURRENT_INPUT, OUTPUT], [PICKED_INPUT, pickedGrid(pickedFps)]]) };
+  const proposed: object = { ...extra, inputGrids: new Map([[CURRENT_INPUT, OUTPUT], [PICKED_INPUT, pickedGrid(pickedFps)]]) };
   render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><VideoTimelineDialog open onOpenChange={vi.fn()} draft={draft} onChange={onChange}
     inputNames={new Map([[CURRENT_INPUT, 'Current'], [PICKED_INPUT, 'Picked']])} disabled={false} onRun={vi.fn()} {...proposed} /></TooltipProvider></QueryClientProvider>);
   return onChange;
@@ -274,5 +275,39 @@ describe('there is exactly one transition between the two clips (§13.5 type and
     expect(types).toHaveLength(1);
     expect(types[0]).toHaveTextContent(ui('transitionFade'));
     expect(screen.getAllByTestId('video-clip-overlap')).toHaveLength(1);
+  });
+});
+
+describe('a transition length out of its bounds is said under its field', () => {
+  // 30 fps and clips of four seconds: one frame (0.0334 s, said as 0.04) up to half the shorter clip.
+  it.each(['9', '0', '0.01', 'abc'])('%s is refused with the bounds under the field, the export hint staying', (text) => {
+    const onChange = open(twoClips().draft);
+    const field = screen.getByTestId('video-clip-overlap');
+    fireEvent.change(field, { target: { value: text } });
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    const message = screen.getByTestId('video-clip-overlap-message');
+    expect(message).toHaveTextContent(t('canvas.miniTool.videoUI.transitionDurationInvalid', { min: '0.04', max: '2.00' }));
+    expect(message).toHaveTextContent('0.04');
+    expect(message).toHaveClass('text-status-error-foreground');
+    expect(screen.getByText(ui('timelineExportHint'))).toBeInTheDocument();
+    expect(screen.queryByText(ui('invalidNumber'))).toBeNull();
+    expect(screen.getByRole('button', { name: ui('export') })).toHaveAttribute('aria-disabled', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a valid length keeps the limit as a quiet hint', () => {
+    open(twoClips().draft);
+    const message = screen.getByTestId('video-clip-overlap-message');
+    expect(message).toHaveTextContent(t('canvas.miniTool.videoUI.overlapLimit', { limit: '2.00 s' }));
+    expect(message).not.toHaveClass('text-status-error-foreground');
+  });
+});
+
+describe('Export says what it costs', () => {
+  it('shows the panel\'s quote beside Export', () => {
+    open(twoClips().draft, undefined, { creditText: '10' });
+    const credit = screen.getByTestId('video-timeline-credit');
+    expect(credit).toHaveTextContent('10');
+    expect(credit.closest('footer')).toBe(screen.getByRole('button', { name: ui('export') }).closest('footer'));
   });
 });
