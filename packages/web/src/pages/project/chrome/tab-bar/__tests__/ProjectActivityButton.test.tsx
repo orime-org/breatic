@@ -462,7 +462,7 @@ describe('entryMessage for a member who left', () => {
   });
 });
 
-// inner#2291: role names are frozen product terms (packages/web/AGENTS.md), so a role change reads the role's name in
+// inner#2291: role names are frozen product terms (packages/web/AGENTS.md#product-terms-are-never-translated), so a role change reads the role's name in
 // every locale, never the stored lowercase value.
 describe('a member role change in the feed', () => {
   const ROLES = [['owner', 'Owner'], ['editor', 'Editor'], ['commenter', 'Commenter'], ['viewer', 'Viewer']] as const;
