@@ -30,6 +30,10 @@ interface SentLook {
   className?: string;
   /** The words' look. */
   textClassName?: string;
+  /** Whether the status stands at the row's far edge, where a sticky shows its time. */
+  statusAtEnd?: boolean;
+  /** What the words scroll in, the status and the buttons staying in sight. */
+  scroller?: (words: React.ReactNode) => React.ReactNode;
 }
 
 interface AnnotationSendEntryProps extends SentLook {
@@ -42,21 +46,24 @@ interface AnnotationSendEntryProps extends SentLook {
  * @returns The entry.
  */
 export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.Element {
-  const { entry, lead, aside, className, textClassName } = props;
+  const { entry, lead, aside, className, textClassName, statusAtEnd = false, scroller } = props;
   const t = useTranslation();
+  const words = (
+    <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-60', textClassName)}>
+      <MentionText text={entry.text} />
+    </div>
+  );
   return (
     <div data-testid='annotation-send-entry' data-status={entry.status} className={cn(aside !== undefined && 'flex gap-2', className)}>
       {aside}
       <div className='min-w-0 flex-1'>
-        <div className='flex items-center gap-1.5 text-2xs'>
+        <div className={cn('flex items-center gap-1.5 text-2xs', statusAtEnd && 'min-h-6')}>
           {lead?.(entry)}
-          <span className={entry.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground'}>
+          <span className={cn(entry.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground', statusAtEnd && 'ml-auto shrink-0')}>
             {t(entry.status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}
           </span>
         </div>
-        <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-60', textClassName)}>
-          <MentionText text={entry.text} />
-        </div>
+        {scroller === undefined ? words : scroller(words)}
         {entry.status === 'failed' ? (
           <div className='mt-1 flex gap-1'>
             <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-retry' onClick={() => retryAnnotation(entry.id)}>

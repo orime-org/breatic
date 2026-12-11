@@ -123,15 +123,12 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   // and the reply was discarded on blur.
   //
   // Closing hands the caret back to the ⋯ menu the box was opened from, so the
-  // keyboard carries on from where the user left it; to the entry itself while
-  // the rewrite it sent leaves it no menu, since on the page the canvas answers
-  // Backspace by deleting the note.
+  // keyboard carries on from where the user left it.
   //
   // §6.2's one criterion for the IME, asked by every way out of this box.
   const rewriteBoxKeys = useNoteBox(props.onDraft);
   const wasOpen = React.useRef(open);
   const menuRef = React.useRef<HTMLButtonElement>(null);
-  const entryRef = React.useRef<HTMLDivElement>(null);
   const boxViewport = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (open && !wasOpen.current) {
@@ -146,20 +143,15 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
       const viewport = boxViewport.current;
       if (viewport !== null) viewport.scrollTop = viewport.scrollHeight;
     }
-    if (!open && wasOpen.current) (menuRef.current ?? entryRef.current)?.focus();
+    if (!open && wasOpen.current) menuRef.current?.focus();
     wasOpen.current = open;
   }, [open]);
-  const waiting = rewrite !== undefined;
-  React.useLayoutEffect(() => {
-    // The rewrite was answered: the entry gives the caret it held to the menu that is back.
-    if (!waiting && document.activeElement === entryRef.current) menuRef.current?.focus();
-  }, [waiting]);
 
   // Which cap this entry's words live under, or none.
   const cap =
     props.ownScroller === true
       ? NOTE_REGION_MAX_HEIGHT
-      : open
+      : open || rewrite !== undefined
         ? NOTE_BOX_MAX_HEIGHT
         : null;
 
@@ -169,7 +161,13 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   // typing in to find the one that keeps it.
   const words =
     rewrite !== undefined ? (
-      <AnnotationSendEntry entry={rewrite} lead={lead} textClassName='text-xs' />
+      <AnnotationSendEntry
+        entry={rewrite}
+        lead={lead}
+        statusAtEnd
+        textClassName='text-xs'
+        scroller={cap === null ? undefined : (scrolled) => <NoteScroller cap={cap}>{scrolled}</NoteScroller>}
+      />
     ) : editing === undefined ? (
       <AnnotationBody source={content} />
     ) : (
@@ -234,7 +232,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
     // note: without it a drag across a line moved the note 112px on a real
     // board and selected nothing. Same reason as the text node's body and the
     // group's name field.
-    <div ref={entryRef} tabIndex={waiting ? -1 : undefined} className='nodrag px-2 py-1.5 outline-none' data-testid={testId}>
+    <div className='nodrag px-2 py-1.5' data-testid={testId}>
       {rewrite !== undefined ? null : <div className='flex items-center gap-1.5'>
         <span className='truncate text-2xs font-medium' data-testid={`${testId}-author`}>
           {name}
@@ -299,7 +297,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             the box grows with what is typed and nothing else bounds it, so
             inside the thread's own 180px scroller a long rewrite pushed its
             buttons below the fold — the body's shape, one level down. */}
-        {cap === null ? (
+        {cap === null || rewrite !== undefined ? (
           words
         ) : (
           <NoteScroller

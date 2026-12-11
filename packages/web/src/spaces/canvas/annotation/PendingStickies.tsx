@@ -60,7 +60,7 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
           <div
             key={entry.id}
             className='nopan pointer-events-auto absolute left-0 top-0'
-            style={{ transform: `translate(${x}px, ${y}px) scale(${1 / zoom})`, transformOrigin: 'top left', zIndex: VIEWPORT_TOP_Z }}
+            style={{ transform: `translate(${x}px, ${y}px) scale(${1 / zoom})`, transformOrigin: 'top left', zIndex: VIEWPORT_TOP_Z + (open ? 1 : 0) }}
           >
             <div className='absolute bottom-0 left-0'>
               <AnnotationPin
@@ -78,7 +78,7 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
                   className={cn('absolute w-[200px] rounded-chrome border border-note-border bg-note px-2 py-1.5 text-note-foreground shadow-md', NOTE_MENTION_CLASS)}
                   style={STICKY_STYLE}
                 >
-                  <AnnotationSendEntry entry={entry} lead={lead} textClassName='text-xs' />
+                  <AnnotationSendEntry entry={entry} lead={lead} statusAtEnd textClassName='text-xs' />
                 </div>
               ) : null}
             </div>

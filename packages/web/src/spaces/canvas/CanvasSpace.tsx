@@ -1898,13 +1898,24 @@ function CanvasSpaceInner({
           const { nodeId } = result as { nodeId: string };
           // The people it mentions hear of it (inner#2342).
           notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId }, content);
-          if (pendingStickyRef.current === id) openAnnotationPanel(nodeId);
+          if (pendingStickyRef.current !== id) return;
+          setPendingSticky(null);
+          openAnnotationPanel(nodeId);
         },
       });
       return true;
     },
     [projectId, spaceId, newStickies, notifyAnnotation, openAnnotationPanel, t],
   );
+
+  // One sticky or node panel is open at a time, a sticky on its way included (inner#2291 design 7.1).
+  const openPendingSticky = React.useCallback((id: string | null): void => {
+    if (id !== null) closeActivePanel();
+    setPendingSticky(id);
+  }, [closeActivePanel]);
+  React.useEffect(() => {
+    if (panelHostId !== null) setPendingSticky(null);
+  }, [panelHostId]);
 
   const closeComposer = React.useCallback((): void => setComposerAt(null), []);
 
@@ -1984,6 +1995,7 @@ function CanvasSpaceInner({
             setComposerAt(
               screenToFlowPosition({ x: event.clientX, y: event.clientY }),
             );
+            setPendingSticky(null);
             endAnnotationPlacement();
           }}
           // The sheet is a portal, so React dispatches its events along the
@@ -3074,6 +3086,9 @@ function CanvasSpaceInner({
       [flowNodes],
     ),
   );
+  React.useEffect(() => {
+    if (selectedIds.length > 0) setPendingSticky(null);
+  }, [selectedIds]);
   const groupInfos = useStableList(
     React.useMemo<NodeGroupInfo[]>(
       () =>
@@ -5101,7 +5116,7 @@ function CanvasSpaceInner({
                   : <ExpandFrameOverlay onNodeContextMenu={onNodeContextMenu} />}
               </div>
             </ViewportPortal>
-            <PendingStickies group={newStickies} zoom={rfZoom} openId={pendingSticky} onOpen={setPendingSticky} />
+            <PendingStickies group={newStickies} zoom={rfZoom} openId={pendingSticky} onOpen={openPendingSticky} />
             {composerAt === null ? null : (
             // Portalled into the viewport, so the box stays over the spot that
             // was clicked through any pan or zoom. The node itself does not

@@ -431,6 +431,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
       <AnnotationSendEntries
         group={sendGroup}
         lead={leadAsMe}
+        statusAtEnd
         className='nodrag border-t border-note-border px-2 py-1.5'
         textClassName='text-xs'
       />

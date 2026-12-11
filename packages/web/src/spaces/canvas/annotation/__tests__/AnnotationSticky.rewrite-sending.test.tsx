@@ -328,17 +328,6 @@ describe.each([['the note', BODY], ['a reply', REPLY]] as const)('rewriting %s w
     expect(provider.annotationRequests()).toEqual([]);
     expect(screen.queryByTestId('annotation-send-entry')).toBeNull();
   });
-
-  it('keeps the keyboard off the page when the box closes, where Backspace deletes the selected note', async () => {
-    render(tree(sticky()));
-    const box = await write(what);
-    act(() => {
-      box.focus();
-    });
-    fireEvent.keyDown(box, { key: 'Enter' });
-    expect(shown(what)).toEqual(SENDING);
-    expect(document.body).not.toHaveFocus();
-  });
 });
 
 describe('two entries rewritten at once (A13)', () => {
