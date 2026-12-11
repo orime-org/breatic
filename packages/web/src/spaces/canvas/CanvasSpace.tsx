@@ -991,6 +991,12 @@ function CanvasSpaceInner({
     endPick();
   }, [pickForNodeId, pickTargetGone, readOnly, deletedByPeer, endPick, t]);
 
+  // A panel edits its node, so it closes on a user who no longer may: an Editor made Commenter or Viewer, or the
+  // Project archived (inner#2291 A5). A note and the task list are there to read.
+  React.useEffect(() => {
+    if (readOnly && panelKind !== null && panelKind !== 'annotation' && panelKind !== 'tasks') closeActivePanel();
+  }, [readOnly, panelKind, closeActivePanel]);
+
   const pendingViewportCommand = useCanvasStore(
     (s) => s.pendingViewportCommand,
   );
