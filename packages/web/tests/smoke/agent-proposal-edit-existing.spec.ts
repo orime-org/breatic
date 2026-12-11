@@ -46,25 +46,26 @@ interface CanvasModule {
 }
 
 /**
- * Add a text node through the live canvas module.
+ * Add a node through the live canvas module.
+ * @param type - Its type.
  * @param id - Its id.
  * @param name - Its name.
  * @param x - Where it sits across.
  * @param onScreen - Whether it sits where the user is looking.
  */
-async function addText(id: string, name: string, x: number, onScreen = true): Promise<void> {
+async function addNode(type: 'text' | 'image', id: string, name: string, x: number, onScreen = true): Promise<void> {
   const url = await liveModuleUrl(page, CANVAS_SPACE);
   await page.evaluate(
-    async ([pid, sid, at, nodeId, nodeName, left]: [string, string, string, string, string, number]) => {
+    async ([pid, sid, at, kind, nodeId, nodeName, left]: [string, string, string, string, string, string, number]) => {
       const canvas = (await import(/* @vite-ignore */ at)) as CanvasModule;
       canvas.addNode(pid, sid, {
         id: nodeId,
-        type: 'text',
+        type: kind,
         position: { x: left, y: 0 },
         data: { name: nodeName, content: 'Notes for the shoot', createdAt: Date.now(), createdBy: 'edit-existing', locked: false, attachments: [] },
       });
     },
-    [projectIdOf(page.url()), spaceId, url, id, name, x] as [string, string, string, string, string, number],
+    [projectIdOf(page.url()), spaceId, url, type, id, name, x] as [string, string, string, string, string, string, number],
   );
   if (onScreen) await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`)).toBeVisible({ timeout: 20_000 });
 }
@@ -127,7 +128,7 @@ async function cardFor(nodes: object[]): Promise<ReturnType<Page['getByTestId']>
 }
 
 test('Apply renames the node in place, with no canvas menu and nothing new placed', async () => {
-  await addText('n-notes', 'Notes', 0);
+  await addNode('text', 'n-notes', 'Notes', 0);
   const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }]);
 
   await expect(card.getByTestId('proposal-where')).toContainText(SPACE_NAME);
@@ -142,7 +143,7 @@ test('Apply renames the node in place, with no canvas menu and nothing new place
 });
 
 test('a node locked since the Agent read it stops Apply with a warning naming it, and nothing is written', async () => {
-  await addText('n-notes', 'Notes', 0);
+  await addNode('text', 'n-notes', 'Notes', 0);
   const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }]);
   await lock('n-notes');
 
@@ -154,8 +155,8 @@ test('a node locked since the Agent read it stops Apply with a warning naming it
 });
 
 test('Apply deletes the node it lists under Delete', async () => {
-  await addText('n-keep', 'Keep', 0);
-  await addText('n-drop', 'Old draft', 400);
+  await addNode('text', 'n-keep', 'Keep', 0);
+  await addNode('text', 'n-drop', 'Old draft', 400);
   const card = await cardFor([{ existing: 'n-drop', role: 'written', type: 'text', name: 'Old draft', remove: true, before: { name: 'Old draft', text: 'Notes for the shoot' } }]);
 
   await expect(card.getByTestId('proposal-delete-node')).toHaveText('Old draft');
@@ -165,10 +166,11 @@ test('Apply deletes the node it lists under Delete', async () => {
 });
 
 test('a new node placed beside one out of sight is brought into view with its panel open', async () => {
-  await addText('n-here', 'Here', 0);
-  await addText('n-far', 'Script', 9000, false);
+  await addNode('text', 'n-here', 'Here', 0);
+  await addNode('image', 'n-far', 'Photo', 9000, false);
   const card = await cardFor([
-    { existing: 'n-far', role: 'written', type: 'text', name: 'Script' },
+    // A picture only drawn on is answered as a generation, as every picture node on a canvas is one.
+    { existing: 'n-far', role: 'generate', type: 'image', name: 'Photo' },
     { role: 'generate', type: 'image', name: 'Poster', mode: 't2i', model: 'nano-banana-2', takesPrompt: true, prompt: [{ text: 'A poster.' }] },
   ]);
 
@@ -181,7 +183,7 @@ test('a new node placed beside one out of sight is brought into view with its pa
 });
 
 test('Locate selects the node on its canvas and writes nothing', async () => {
-  await addText('n-notes', 'Notes', 0);
+  await addNode('text', 'n-notes', 'Notes', 0);
   const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }]);
 
   await card.getByTestId('proposal-locate').click();
