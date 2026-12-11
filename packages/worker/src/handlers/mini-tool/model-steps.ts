@@ -6,9 +6,9 @@
  * inner#2048 §12.3 and §12.4): each `generate` step is one provider ticket kept on its own step row, run by `runMedia`; a
  * returned link is handed to an ft_ instance that pulls it into the derived key `generate:<itemIndex>:<stepId>`, or into the
  * grant the step was staged into, and the pull loop writes the instance's message on the step (ingest completion design
- * 4.15); a failed step stores the task row code its failure maps to, which every later pickup reads back. A run is one
- * whole (frames-split §7.19): no step of another run is ever reused, and a pickup that may not open new work only recovers
- * what is stored.
+ * 4.15); a failed step stores the task row code its failure maps to, which every later pickup reads back, mapping one only
+ * when the pull loop wrote it. A run is one whole (frames-split §7.19): no step of another run is ever reused, and a pickup
+ * that may not open new work only recovers what is stored.
  */
 import { z } from "zod";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
@@ -133,7 +133,7 @@ const storedFailure = z.looseObject({ category: z.enum(["model_rejected", "timeo
 
 /**
  * Record a model step whose returned link could not be handed over or pulled as failed, nothing sent again; `retire` names
- * the object it may have half written.
+ * the object it may have half written, and the step stores the task row code its failure maps to.
  * @param run - The run.
  * @param planned - The step.
  * @param stepId - Its row.
@@ -144,7 +144,7 @@ const storedFailure = z.looseObject({ category: z.enum(["model_rejected", "timeo
  * @throws {Error} When recording fails.
  */
 async function recordUnlanded(run: ModelStepRun, planned: GenerateStep, stepId: string, object: string, link: string, retire: boolean): Promise<ModelStepEnded> {
-  const error = { code: "failed", message: "tool_failed" };
+  const error = { code: "failed", message: await failureMessage(run, planned, new Error("The run's link did not land"), "failed") };
   await recordMiniToolStepResult({ taskId: run.taskId, stepId, identity: { kind: "provider", stepId }, outcome: "failed",
     result: { stepKey: planned.stepKey, object, providerURL: link }, error, ...(retire ? { presentation: { retire: [object] } } : {}) }, stepResult);
   return { failed: "failed", message: error.message };
@@ -226,17 +226,23 @@ async function createThenSleep(run: ModelStepRun, planned: GenerateStep, step: S
 }
 
 /**
- * A step's stored end: its object, or the task row code it stored; null while it has no result.
+ * A step's stored end: its object, or the task row code of its failure; null while it has no result.
+ * @param run - The run.
+ * @param planned - The step.
  * @param step - Its row.
  * @returns The end, or null.
  * @throws {Error} When a stored result is not a model step's.
  */
-function storedEnd(step: Step): ModelStepEnded | null {
+async function storedEnd(run: ModelStepRun, planned: GenerateStep, step: Step): Promise<ModelStepEnded | null> {
   const state = stateOf(step);
   if (state?.result?.outcome === "done") return { key: objectResult.parse(state.result.result).object };
   if (step.status === "failed" || state?.result?.outcome === "failed") {
-    // The task row code was mapped once, when the step ended or its link failed to land; it is read back, never mapped again.
+    // A task row code this worker stored is read back as it is. The pull loop does not know the
+    // person a step is about and stores a landing failure as `tool_failed`; that one is mapped here.
     const ended = storedFailure.parse(step.output.modelStepError ?? state?.result?.error ?? {});
+    if (step.output.modelStepError === undefined && ended.message === "tool_failed") {
+      return { failed: "failed", message: await failureMessage(run, planned, new Error("The run's link did not land"), "failed") };
+    }
     return { failed: ended.category ?? "failed", message: ended.message ?? "tool_failed" };
   }
   return null;
@@ -284,7 +290,7 @@ async function handOver(run: ModelStepRun, planned: GenerateStep, step: Step, li
     if (parsed.success && parsed.data.kind === "fetch_finished" && parsed.data.stepOutput !== undefined) {
       await recordModelStepOutput({ ...parsed.data, stepOutput: parsed.data.stepOutput });
       const written = (await upstreamStepRepo.listSteps(run.taskId)).find((candidate) => candidate.id === step.id);
-      const ended = written === undefined ? null : storedEnd(written);
+      const ended = written === undefined ? null : await storedEnd(run, planned, written);
       if (ended !== null) return ended;
     }
     logger.error({ ctx: { taskId: run.taskId, stepId: step.id, instanceId } }, `mini_tool_${run.log}_output_instance_unreadable`);
@@ -432,8 +438,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
 
 /**
  * Advance a model step (execution design §11.2, §12.4): a done step gives its object again; a failed step gives the task row
- * code it stored; a returned step is only landed through its ft_; otherwise its ticket is run and the returned link landed.
- * With `open` false only a ticket already stored is recovered and a returned step landed: no step is appended and no new
+ * code of its failure; a returned step is only landed through its ft_; otherwise its ticket is run and the returned link
+ * landed. With `open` false only a ticket already stored is recovered and a returned step landed: no step is appended and no new
  * ticket sent.
  * @param run - The run.
  * @param planned - The step.
@@ -455,7 +461,7 @@ export async function advanceGenerate(run: ModelStepRun, planned: GenerateStep, 
     if (Date.now() >= deadlineAt) return EXPIRED;
     step = await appendStep(run.taskId, { kind: "generate", endpoint: planned.model, itemIndex: planned.itemIndex });
   }
-  const stored = storedEnd(step);
+  const stored = await storedEnd(run, planned, step);
   if (stored !== null) return stored;
   const returned = step.output.providerReturn as { link: string } | undefined;
   if (returned === undefined && step.output.providerTicket === undefined && step.output.providerSendingAt === undefined && !open) return UNOPENED;
