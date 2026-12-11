@@ -392,10 +392,11 @@ describe('TimelineSpace content and permissions', () => {
     expect(screen.queryByRole('dialog')).toBe(null);
     expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
   });
-  it.each([
+  const LOST_WRITES: Array<[reason: string, archived: boolean, shown: string, absent: string]> = [
     ['the archive once the Project is archived', true, 'project.archived.banner', 'timeline.errors.readonly'],
     ['the role once the user is demoted', false, 'timeline.errors.readonly', 'project.archived.banner'],
-  ])('names in the open material form %s, before and after a submission', async (_reason, archived, shown, absent) => {
+  ];
+  it.each(LOST_WRITES)('names in the open material form %s', async (_reason, archived, shown, absent) => {
     seedContent();
     const { view, client } = showTimeline();
     const dialog = await openMaterial();
@@ -403,9 +404,28 @@ describe('TimelineSpace content and permissions', () => {
     expect(within(dialog).getByTestId('timeline-confirm-material')).toBeDisabled();
     expect.soft(dialog).toHaveTextContent(t(shown));
     expect.soft(dialog).not.toHaveTextContent(t(absent));
-    // The confirm button is disabled, so the form itself is submitted.
-    fireEvent.submit(dialog.querySelector('form')!);
-    expect.soft(await within(dialog).findByTestId('timeline-material-error')).toHaveTextContent(t(shown));
+  });
+  it.each(LOST_WRITES)('names in the material form only %s when that happens during a confirm', async (_reason, archived, shown, absent) => {
+    const asset = { ...ASSET, durationSeconds: null };
+    vi.mocked(timelineApi.listVideos).mockResolvedValue({ items: [asset], nextCursor: null });
+    const videos = captureVideoElements();
+    seedContent();
+    const { view, client } = showTimeline();
+    const dialog = await openMaterial();
+    fireEvent.click(await within(dialog).findByTestId('timeline-project-video-' + asset.assetId));
+    fireEvent.click(within(dialog).getByTestId('timeline-confirm-material'));
+    // The confirm waits for the video's duration.
+    await waitFor(() => expect(videos.some((video) => video.preload === 'metadata')).toBe(true));
+    const decoder = videos.find((video) => video.preload === 'metadata')!;
+    expect(within(dialog).getByTestId('timeline-material-local')).toBeDisabled();
+
+    view.rerender(surface(client, CONNECTED, true, archived));
+    Object.defineProperty(decoder, 'duration', { configurable: true, value: 1.25 });
+    fireEvent(decoder, new Event('loadedmetadata'));
+    await waitFor(() => expect(within(dialog).getByTestId('timeline-material-local')).toBeEnabled());
+
+    expect.soft(within(dialog).queryByTestId('timeline-material-error')).toBe(null);
+    expect.soft(dialog).toHaveTextContent(t(shown));
     expect.soft(dialog).not.toHaveTextContent(t(absent));
   });
   it('renders an addition received from another user through Yjs', async () => {
