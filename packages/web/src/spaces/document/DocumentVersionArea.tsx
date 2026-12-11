@@ -329,6 +329,13 @@ export default function DocumentVersionArea({
   }, [controller, deleting, run, t]);
 
   const [confirmingRestore, setConfirmingRestore] = React.useState(false);
+  // What they confirm is no longer this user's to do.
+  React.useEffect(() => {
+    if (!readOnly) return;
+    setRenaming(null);
+    setDeleting(null);
+    setConfirmingRestore(false);
+  }, [readOnly]);
   const { setRestoring, closePanel } = versions;
   const restore = React.useCallback(async (event: React.MouseEvent): Promise<void> => {
     event.preventDefault();
