@@ -1024,4 +1024,57 @@ describe("an existing node judged by what it ends with (implementation adversary
     const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", fills: { song: [] } }]), [songCanvas()]));
     expect(answer.nodes[0]).toMatchObject({ existing: "n-song", mode: "a2m", fills: { song: [] } });
   });
+
+  it("takes an edge into a slot or pool of a node run again on its own words, with no note or ref sent", async () => {
+    const clip = withNode({
+      id: "n-clip", type: "video", name: "Clip", content: "https://resource.example/video/2.mp4",
+      generation: { mode: "i2v", model: "kling-v4.0-image-to-video", params: {}, prompt: "It walks.", promptsByMode: { i2v: "It walks." } },
+    });
+    const hero = at("n-hero", { prompt: NEW_PROMPT });
+    await placed(propose(onCanvas([hero, { role: "generate", type: "video", existing: "n-clip", rerun: true }], { edges: [{ fromIndex: 0, toIndex: 1, into: "image" }] }), [clip]));
+    const edit = (mentions?: Record<string, string>): ReadCanvas => withNode({
+      id: "n-edit", type: "image", name: "Edit", content: POSTER, ...(mentions === undefined ? {} : { mentions }),
+      generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: {}, prompt: "Restyle @Hero.", promptsByMode: { i2i: "Restyle @Hero." } },
+    });
+    const rerun = onCanvas([hero, { role: "generate", type: "image", existing: "n-edit", rerun: true }], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] });
+    await placed(propose(rerun, [edit({ "n-hero": "Hero" })]));
+    expect(await refusal(propose(rerun, [edit()]))).toContain("no ref @s it");
+  });
+
+  it("asks the upstream with the material the node holds, and leaves it to the run where that is not known", async () => {
+    const sound = (more: Partial<ReadCanvas["nodes"][number]>): ReadCanvas => {
+      const base = withNode({
+        id: "n-ref", type: "video", name: "Ref", content: "https://resource.example/video/3.mp4", ...more,
+        generation: { mode: "ref", model: "kling-v4.0-reference-to-video", params: { keep_original_sound: true }, prompt: "Like @Take.", promptsByMode: { ref: "Like @Take." } },
+      });
+      return { ...base, nodes: [...base.nodes, { id: "n-take", type: "video", name: "Take", locked: false, content: "https://resource.example/video/4.mp4", partial: false, cut: [] }] };
+    };
+    const rerun = onCanvas([{ role: "generate", type: "video", existing: "n-ref", rerun: true }]);
+    await placed(propose(rerun, [sound({ mentions: { "n-take": "Take" } })]));
+    await placed(propose(rerun, [sound({ mentions: { "n-unread": "Take" } })]));
+    expect(await refusal(propose(rerun, [sound({})]))).toContain("keep_original_sound");
+  });
+
+  it("refuses to run together two nodes whose own words @ each other", async () => {
+    const pair = (id: string, name: string, other: string): ReadCanvas["nodes"][number] => ({
+      id, type: "image", name, locked: false, content: POSTER, mentions: { [other]: other }, partial: false, cut: [],
+      generation: { mode: "i2i", model: "nano-banana-pro-edit-ultra", params: {}, prompt: `Like @${other}.`, promptsByMode: { i2i: `Like @${other}.` } },
+    });
+    const canvas: ReadCanvas = { ...CANVAS, nodes: [pair("n-x", "Ann", "n-y"), pair("n-y", "Ben", "n-x")], edges: [{ source: "n-x", target: "n-y" }, { source: "n-y", target: "n-x" }] };
+    const ann = { role: "generate", type: "image", existing: "n-x", rerun: true };
+    const ben = { role: "generate", type: "image", existing: "n-y", rerun: true };
+    const reason = await refusal(propose(onCanvas([ann, ben]), [canvas]));
+    expect(reason).toContain('"Ann" (n-x)');
+    expect(reason).toContain('"Ben" (n-y)');
+    await placed(propose(onCanvas([ann]), [canvas]));
+    await placed(propose(onCanvas([ann, { ...ben, rerun: undefined, prompt: [{ text: "A man alone." }] }]), [canvas]));
+  });
+
+  it("holds lyrics written into a node to its lock and to its having been read", async () => {
+    const canvas = songCanvas();
+    const song = (fields: Partial<ReadCanvas["nodes"][number]>): ReadCanvas => ({ ...canvas, nodes: canvas.nodes.map((node) => (node.id === "n-song" ? { ...node, ...fields } : node)) });
+    const sing = onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
+    expect(await refusal(propose(sing, [song({ locked: true })]))).toContain("is locked");
+    expect(await failureOf(propose(sing, [song({ partial: true })]))).toMatchObject({ kind: "turned_away" });
+  });
 });

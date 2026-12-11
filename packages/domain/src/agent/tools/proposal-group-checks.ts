@@ -143,7 +143,8 @@ export function checkUnsentNotes(proposal: CanvasProposal, onCanvas: ReadonlySet
       const from = proposal.nodes[at];
       if (from) sent.add(from);
     }
-    spare += notesIn(node) - notesAsked(routing.routed).length;
+    // A node run on its own words carries no note for what is wired into it.
+    spare += Math.max(0, notesIn(node) - notesAsked(routing.routed).length);
   }
   // Material reaches a generation only through fills or an edge into the
   // pool; held anywhere else it lands beside the work with nothing using it.

@@ -63,12 +63,12 @@ import { PAYER_KEY_WORDS, renderPrice, type StudioToolContext } from "@domain/ag
 import { planExisting, type ExistingView } from "@domain/agent/tools/proposal-existing.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
-import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
+import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere, type HeldSource } from "@domain/agent/tools/proposal-generate-check.js";
 import { checkSourceNodesFit, checkUnsentNotes, hasRing } from "@domain/agent/tools/proposal-group-checks.js";
 import { inputSchema, type ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
 import { checkMaterial, checkNodeRole, markTypedAsWords } from "@domain/agent/tools/proposal-node-checks.js";
 import { fixEdges, fixGroup, nodeLabel, refuse, type NodeLabel, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
-import { aNode, chosenModelOf, refsIn, routeEdges, spaced, waysOrNone } from "@domain/agent/tools/proposal-routing.js";
+import { aNode, chosenModelOf, routeEdges, spaced, waysOrNone } from "@domain/agent/tools/proposal-routing.js";
 import {
   anchoredInstances,
   checkOptionalInputs,
@@ -286,7 +286,7 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
     if (node.role !== "generate" || existing.removed.has(index)) continue;
     const kept = existing.kept.get(index);
     // A node already on the canvas that the proposal neither runs nor wires into keeps every setting it has.
-    const wired = proposal.edges.some((edge) => edge.toIndex === index) || node.fills !== undefined || refsIn(node).length > 0;
+    const wired = proposal.edges.some((edge) => edge.toIndex === index);
     if (kept !== undefined && !kept.runs && !wired) continue;
     const verdict = checkGenerateNode(proposal, node, index, new Set(optionalIn.get(index)?.keys()), kept);
     if (!verdict.ok) return verdict;
@@ -404,19 +404,21 @@ export async function checkedAnswerFor(
     const kept = existing.kept.get(index);
     // Only what Run generates is sent anywhere.
     if (node.role !== "generate" || existing.removed.has(index) || kept?.runs === false) continue;
-    const run = generateRunOf(proposal, node, index, kept?.lyrics);
+    const run = generateRunOf(proposal, node, index, kept);
     if (run === undefined) continue;
     const resolved = await keysFor({ kind: "media", model: run.model });
     if (resolved.keyId !== null) onPayerKey.add(run.model);
+    // With material the node holds not all known, the run asks when it starts, as a run from its panel does.
+    if (kept !== undefined && kept.sources === undefined) continue;
     // What reaches the pool through an edge is sent as a param too, so both checks read it.
-    const params = sentParams(proposal, node, index, run.params);
+    const params = sentParams(proposal, node, index, run.params, kept?.sources);
     const refusal = await inputRefusalFor(run.model, { params, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
     if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
   }
   const answer = answerFor(sent, materials, templates, existing);
   if (!answer.placed) return answer;
   const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey] };
-  return { ...keyed, prices: await pricesOf(keyed, proposal) };
+  return { ...keyed, prices: await pricesOf(keyed, proposal, existing) };
 }
 
 /**
@@ -426,9 +428,10 @@ export async function checkedAnswerFor(
  * with no estimate, so a total says at least.
  * @param answer - The placed proposal.
  * @param judged - The proposal as judged, each node on the canvas with its settings read; the answer itself when none is.
+ * @param existing - The nodes already on the canvas it names; none when not given.
  * @returns The estimates.
  */
-async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>, judged: CanvasProposal = answer): Promise<ProposalPrice[]> {
+async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>, judged: CanvasProposal = answer, existing: ExistingView = NO_EXISTING): Promise<ProposalPrice[]> {
   const onPayerKey = new Set(answer.onPayerKey ?? []);
   return Promise.all(
     answer.nodes.flatMap((node, index) => {
@@ -437,7 +440,7 @@ async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>, judge
     })
       .filter(({ model }) => !onPayerKey.has(model))
       .map(async ({ node, index, model }): Promise<ProposalPrice> => {
-        const estimate = await estimateModelCredits(model, { params: wiredParams(judged, node, index), prompt: wordsOf(node), outputCount: node.outputCount });
+        const estimate = await estimateModelCredits(model, { params: wiredParams(judged, node, index, existing.kept.get(index)?.sources), prompt: wordsOf(node), outputCount: node.outputCount });
         return estimate === undefined ? { index } : { index, estimate };
       }),
   );
@@ -649,13 +652,15 @@ export async function renderProposalForModel(answer: ProposalAnswer): Promise<st
  * @param proposal - The placed proposal.
  * @param node - The generation.
  * @param index - Where it sits in the proposal.
+ * @param held - The material it holds on the canvas beside them.
  * @returns Its params, each wired slot it left unset holding its stand-ins.
  */
-function wiredParams(proposal: CanvasProposal, node: ProposalNode, index: number): Record<string, unknown> {
+function wiredParams(proposal: CanvasProposal, node: ProposalNode, index: number, held: readonly HeldSource[] = []): Record<string, unknown> {
   const params: Record<string, unknown> = { ...(node.params ?? {}) };
   const declared = chosenModelOf(node)?.params ?? {};
   const counts = new Map<string, number>();
-  const intos = [
+  const intos: HeldSource[] = [
+    ...held,
     ...proposal.edges.flatMap((edge) => (edge.toIndex === index && edge.into !== undefined ? [{ into: edge.into, kind: proposal.nodes[edge.fromIndex]?.type }] : [])),
     ...Object.entries(node.fills ?? {}).flatMap(([slot, from]) => from.map(() => ({ into: slot, kind: undefined }))),
   ];
@@ -678,12 +683,13 @@ function wiredParams(proposal: CanvasProposal, node: ProposalNode, index: number
  * @param node - The generate node.
  * @param index - Where it sits in the proposal.
  * @param runParams - The run's own params.
+ * @param held - The material it holds on the canvas beside what the proposal wires.
  * @returns The params.
  */
-export function sentParams(proposal: CanvasProposal, node: ProposalNode, index: number, runParams: Readonly<Record<string, unknown>>): Record<string, unknown> {
+export function sentParams(proposal: CanvasProposal, node: ProposalNode, index: number, runParams: Readonly<Record<string, unknown>>, held?: readonly HeldSource[]): Record<string, unknown> {
   // Only what the wiring adds: the run already shaped the node's own params (a single voice drops its speakers).
   const own = node.params ?? {};
-  const wired = Object.entries(wiredParams(proposal, node, index)).filter(([name]) => !(name in own));
+  const wired = Object.entries(wiredParams(proposal, node, index, held)).filter(([name]) => !(name in own));
   return { ...runParams, ...Object.fromEntries(wired) };
 }
 

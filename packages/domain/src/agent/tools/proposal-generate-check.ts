@@ -268,6 +268,7 @@ interface Wiring {
  * @param chosen - Its model.
  * @param at - The generation, as a fix names it.
  * @param optionalNodes - The indices of the nodes standing for an optional input of a template this generation belongs to.
+ * @param kept - What the proposal does with it when it is already on the canvas.
  * @returns What the wiring settles, or the refusal.
  * @throws {never} Never.
  */
@@ -278,6 +279,7 @@ function checkWiring(
   chosen: ModelInfo,
   at: NodeLabel,
   optionalNodes: ReadonlySet<number>,
+  kept?: KeptNode,
 ): Wiring | Refusal {
   const routing = routeEdges(proposal, index, chosen);
   if ("refusal" in routing) return routing;
@@ -310,12 +312,14 @@ function checkWiring(
   // Marks go where the words are sent: with shots, in the shot.
   const where = node.shots === undefined ? "in the prompt" : "in the shot";
   // Every one at once, so a single retry puts them all in.
-  const unmentioned = pooled.filter((i) => !refs.includes(i));
+  const unmentioned = pooled.filter((i) => !refs.includes(i) && kept?.mentioned?.has(i) !== true);
   if (unmentioned.length > 0) {
     const names = namesOrNone(unmentioned.flatMap((i) => proposal.nodes[i] ?? []));
     const each = unmentioned.map(refAsSent).join(", ");
     return refuse("ref-missing", `${names} ${unmentioned.length === 1 ? "is" : "are"} wired into the pool of "${node.name}" and no ref @s ${unmentioned.length === 1 ? "it" : "them"}. A node in the pool is used only where a ref @s it ${where}: ${each}.`);
   }
+  // A node run on its own words takes what an edge brings with no note: those words are the user's.
+  if (kept?.mentioned !== undefined) return { arriving, pooled };
   const asked = notesAsked(arriving, (n) => optionalNodes.has(proposal.nodes.indexOf(n)));
   const notes = notesIn(node);
   if (notes < asked.length) {
@@ -431,18 +435,18 @@ function lyricsSent(node: ProposalNode, chosen: ModelInfo, arriving: Wiring["arr
  * @param proposal - The whole proposal.
  * @param node - The generation.
  * @param index - Where it sits.
- * @param heldLyrics - The lyrics it holds on the canvas; none for a new node.
+ * @param kept - What the proposal does with it when it is already on the canvas; a new node when left out.
  * @returns Its model, its params with the lyrics it sings, and its prompt as sent; undefined when its model or
  *   wiring does not resolve.
  * @throws {never} Never.
  */
-export function generateRunOf(proposal: CanvasProposal, node: ProposalNode, index: number, heldLyrics?: string): { model: string; params: Record<string, unknown>; prompt: string } | undefined {
+export function generateRunOf(proposal: CanvasProposal, node: ProposalNode, index: number, kept?: KeptNode): { model: string; params: Record<string, unknown>; prompt: string } | undefined {
   const resolved = resolveModel(node, index);
   if ("refusal" in resolved) return undefined;
   // Which inputs are optional changes only a refusal's wording, and a refusal here means no run.
-  const wiring = checkWiring(proposal, node, index, resolved.chosen, nodeLabel(proposal.nodes, index), new Set());
+  const wiring = checkWiring(proposal, node, index, resolved.chosen, nodeLabel(proposal.nodes, index), new Set(), kept);
   if ("refusal" in wiring) return undefined;
-  const lyrics = lyricsSent(node, resolved.chosen, wiring.arriving, heldLyrics);
+  const lyrics = lyricsSent(node, resolved.chosen, wiring.arriving, kept?.lyrics);
   const entry = proposalModelEntry(node);
   return {
     model: resolved.chosen.name,
@@ -567,6 +571,16 @@ export interface KeptNode {
   sentParams: ReadonlySet<string>;
   /** The lyrics it holds in the mode it ends on. */
   lyrics?: string;
+  /** The proposal's nodes its own words @, when the proposal sends it none; absent when it does. */
+  mentioned?: ReadonlySet<number>;
+  /** The material it holds beside what the proposal brings it, by the param it goes into; absent when not all of it is known. */
+  sources?: readonly HeldSource[];
+}
+
+/** One piece of material a node holds: the param or pool it goes into, and its kind. */
+export interface HeldSource {
+  into: string;
+  kind: string | undefined;
 }
 
 /**
@@ -586,7 +600,7 @@ export function checkGenerateNode(proposal: CanvasProposal, node: ProposalNode, 
   const at = nodeLabel(proposal.nodes, index);
   const settings = checkSettings(node, chosen, at, kept?.sentParams);
   if (!settings.ok) return settings;
-  const wiring = checkWiring(proposal, node, index, chosen, at, optionalNodes);
+  const wiring = checkWiring(proposal, node, index, chosen, at, optionalNodes, kept);
   if ("refusal" in wiring) return wiring;
   return kept?.runs === false ? { ok: true } : checkPanelGate(proposal, node, chosen, wiring, at, kept?.lyrics);
 }

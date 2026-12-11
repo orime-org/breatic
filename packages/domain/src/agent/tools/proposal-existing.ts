@@ -34,8 +34,9 @@ import {
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
 import type { inputSchema } from "@domain/agent/tools/proposal-input.js";
+import { hasRing } from "@domain/agent/tools/proposal-group-checks.js";
 import { onDialogueSide, proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
-import { takesPromptHere, type KeptNode } from "@domain/agent/tools/proposal-generate-check.js";
+import { takesPromptHere, type HeldSource, type KeptNode } from "@domain/agent/tools/proposal-generate-check.js";
 import { chosenModelOf, refsIn } from "@domain/agent/tools/proposal-routing.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import type { z } from "zod";
@@ -201,11 +202,11 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
   // The words go out one way: words sent replace the words held, whichever of prompt, shots or lines they are. With
   // none sent the run sends what the node holds, as its panel does: its shots where the model takes shots, its lines on
   // the dialogue side, else the box of the mode it ends on, where the model draws one.
-  const sendsWords = node.prompt !== undefined || node.shots !== undefined || node.lines !== undefined;
+  const rewritten = sendsWords(node);
   const keepsMode = mode === generation.mode;
-  const heldShots = sendsWords || (chosen !== undefined && chosen.storyboard === undefined) ? undefined : generation.shots;
-  const heldLines = sendsWords || heldShots !== undefined || !keepsMode || !onDialogueSide(run) ? undefined : generation.lines;
-  const box = sendsWords || heldShots !== undefined || heldLines !== undefined || (chosen !== undefined && !takesPromptHere(run, chosen))
+  const heldShots = rewritten || (chosen !== undefined && chosen.storyboard === undefined) ? undefined : generation.shots;
+  const heldLines = rewritten || heldShots !== undefined || !keepsMode || !onDialogueSide(run) ? undefined : generation.lines;
+  const box = rewritten || heldShots !== undefined || heldLines !== undefined || (chosen !== undefined && !takesPromptHere(run, chosen))
     ? undefined
     : ((keepsMode ? generation.prompt : undefined) ?? generation.promptsByMode?.[mode]);
   const prompt = node.prompt ?? (box === undefined ? undefined : markedSegments(box));
@@ -226,6 +227,44 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
     ...(outputCount === undefined ? {} : { outputCount }),
     ...(node.fills === undefined ? {} : { fills: node.fills }),
   } as SentNode;
+}
+
+/**
+ * Whether a sent node carries words for the node it stands for.
+ * @param node - The node as sent.
+ * @returns True when it does.
+ * @throws {never} Never.
+ */
+function sendsWords(node: SentNode): boolean {
+  return node.prompt !== undefined || node.shots !== undefined || node.lines !== undefined;
+}
+
+/**
+ * The material a generation on the canvas holds beside what the proposal
+ * brings it: what its slots hold, and, run on its own words, the nodes they @.
+ * @param sent - What the model sent.
+ * @param index - Where the node sits.
+ * @param read - The node as read.
+ * @param reads - The nodes read, by id.
+ * @returns The material, or undefined when what the words @ was not read or may belong to another mode's words.
+ * @throws {never} Never.
+ */
+function heldSources(sent: Sent, index: number, read: ReadCanvasNode, reads: ReadonlyMap<string, ReadCanvasNode>): HeldSource[] | undefined {
+  const node = sent.nodes[index] as SentNode;
+  const generation = read.generation;
+  if (generation === undefined) return [];
+  const brought = sent.edges.filter((edge) => edge.toIndex === index);
+  const slots = Object.entries(generation.slots?.[node.mode ?? generation.mode] ?? {}).flatMap(([into, value]): HeldSource[] =>
+    node.fills?.[into] !== undefined || brought.some((edge) => edge.into === into)
+      ? []
+      : (Array.isArray(value) ? value : [value]).map(() => ({ into, kind: undefined })));
+  if (sendsWords(node)) return slots;
+  const wired = new Set(brought.map((edge) => sent.nodes[edge.fromIndex]?.existing));
+  const ids = Object.keys(read.mentions ?? {}).filter((id) => !wired.has(id));
+  if (ids.length > 0 && (node.mode ?? generation.mode) !== generation.mode) return undefined;
+  if (ids.length > 0 && Object.keys(generation.promptsByMode ?? {}).length > 1) return undefined;
+  const kinds = ids.map((id) => reads.get(id)?.type);
+  return kinds.includes(undefined) ? undefined : [...slots, ...kinds.map((kind) => ({ into: "pool", kind }))];
 }
 
 /**
@@ -410,14 +449,16 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       return { reason: `${named(read)} is already on the canvas, where its material stays as it is; ${node.material !== undefined ? "other material" : "a template's node"} goes into a new node.` };
     }
     if (node.type !== read.type) return { reason: `${named(read)} is ${read.type === "text" ? "a text" : `an ${read.type}`} node on the canvas, and the proposal sends it as ${node.type}.` };
-    const acts = changesAnything(node) || node.rerun === true || node.remove === true;
+    // Lyrics an edge of the proposal writes replace the node's own.
+    const sung = sent.edges.some((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM);
+    const acts = changesAnything(node) || node.rerun === true || node.remove === true || sung;
     if (read.partial && acts) {
       throw turnedAway(`${named(read)} reached you as its name alone, so what it holds was not read. Read it whole first (request_space_content with its id in node_ids), then propose on it.`);
     }
     if (node.rerun === true && (read.type === "text" || read.generation === undefined)) {
       return { reason: `${named(read)} holds ${read.type === "text" ? "words" : "material"} and generates nothing on the canvas; rerun runs a generation again.` };
     }
-    const cut = cutFieldsReplaced(node, read, sent.edges.some((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM));
+    const cut = cutFieldsReplaced(node, read, sung);
     if (cut.length > 0) {
       throw turnedAway(`The ${cut.join(" and ")} of ${named(read)} reached you cut short, so a replacement would drop words you did not read. Read the node whole first (request_space_content with its id in node_ids).`);
     }
@@ -468,6 +509,21 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     return { reason: `An edge puts node ${String(edge.fromIndex)} into the "${edge.into}" slot of ${named(read)}, which does not run here; a slot takes what feeds it when its node runs, so mark ${named(read)} rerun.` };
   }
 
+  // Run waits for each generation before the ones that @ it, the nodes' own words included.
+  const unwired = new Set((sent.removeEdges ?? []).map(({ fromIndex, toIndex }) => `${String(fromIndex)}>${String(toIndex)}`));
+  const ownWaits = [...runs].flatMap((toIndex) => {
+    const node = sent.nodes[toIndex];
+    const own = node === undefined || sendsWords(node) ? {} : (readAt.get(toIndex)?.mentions ?? {});
+    return named0.flatMap(({ id, index: fromIndex }) => (runs.has(fromIndex) && own[id] !== undefined && !unwired.has(`${String(fromIndex)}>${String(toIndex)}`) ? [{ fromIndex, toIndex }] : []));
+  });
+  if (ownWaits.length > 0 && hasRing({ ...sent, edges: [...sent.edges, ...ownWaits] } as CanvasProposal)) {
+    const waiting = [...new Set(ownWaits.flatMap(({ fromIndex, toIndex }) => [fromIndex, toIndex]))].flatMap((index) => {
+      const read = readAt.get(index);
+      return read === undefined ? [] : [named(read)];
+    });
+    return { reason: `${waiting.join(" and ")} @ each other, and each one run here waits for the other's new result; run them in separate proposals.` };
+  }
+
   for (const edge of sent.removeEdges ?? []) {
     const from = readAt.get(edge.fromIndex);
     const to = readAt.get(edge.toIndex);
@@ -488,17 +544,28 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
   const wordsRead = new Set(
     [...readAt.keys()].filter((index) => {
       const node = sent.nodes[index];
-      return node !== undefined && node.prompt === undefined && node.shots === undefined && node.lines === undefined;
+      return node !== undefined && !sendsWords(node);
     }),
   );
   return {
     judged: { ...sent, nodes: judgedNodes },
     view: {
-      kept: new Map([...readAt].flatMap(([index, { generation }]): Array<[number, KeptNode]> => {
+      kept: new Map([...readAt].flatMap(([index, read]): Array<[number, KeptNode]> => {
         const node = sent.nodes[index];
+        const { generation } = read;
         const lyrics = generation?.lyricsByMode?.[node?.mode ?? generation.mode];
         const sentParams = new Set(Object.keys(node?.params ?? {}));
-        return removed.has(index) ? [] : [[index, { runs: runs.has(index), sentParams, ...(lyrics === undefined ? {} : { lyrics }) }]];
+        const sources = heldSources(sent, index, read, reads);
+        const mentioned = wordsRead.has(index) ? new Set(named0.flatMap((one) => (read.mentions?.[one.id] === undefined ? [] : [one.index]))) : undefined;
+        return removed.has(index)
+          ? []
+          : [[index, {
+            runs: runs.has(index),
+            sentParams,
+            ...(lyrics === undefined ? {} : { lyrics }),
+            ...(mentioned === undefined ? {} : { mentioned }),
+            ...(sources === undefined ? {} : { sources }),
+          }]];
       })),
       removed,
       wordsRead,
