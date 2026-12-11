@@ -274,6 +274,15 @@ describe('what is checked before anything is written', () => {
     expect(blocks(handle).map((b) => b.text)).toEqual(['One.']);
   });
 
+  // A connection without an editing seat: collab writes the comment, so the page's connection needs no writes (inner#2291).
+  it.each([['denied', 'applied'], ['unknown', 'failed']] as const)('puts on a comment while the connection\'s write access is %s: %s', async (writeAccess, outcome) => {
+    const handle = await open('The hero arrives.');
+    const proposal = proposalOn(handle, 0, { kind: 'comment', quote: 'hero', body: 'Who?' });
+
+    expect(await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess }), { name: '', text: '' })).toMatchObject({ outcome });
+    expect(marked(handle).map((m) => m.text)).toEqual(outcome === 'applied' ? ['hero'] : []);
+  });
+
   it('says the block is gone when it was deleted', async () => {
     const handle = await open('One.\n\nTwo.');
     const proposal = proposalOn(handle, 1, { kind: 'rewrite', body: 'Three.' });
