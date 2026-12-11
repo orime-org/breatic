@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY, mentionTextFromBody } from '@breatic/shared';
+import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY, mentionTextFromBody, t, type ProjectRole } from '@breatic/shared';
 
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -89,12 +89,15 @@ const REPLY: Rewritten = { index: 1, written: 'by two beats', words: 'by three f
 
 /**
  * The dialog for me.
+ * @param myRole - My role.
+ * @param locked - Whether the node is locked.
  * @returns The element.
  */
-const dialog = (): React.JSX.Element => (
+const dialog = (myRole: ProjectRole = 'editor', locked = false): React.JSX.Element => (
   <QueryClientProvider client={client}>
     <TooltipProvider>
-      <MediaAnnotationDialog projectId={PROJECT} spaceId={SPACE} node={node} myRole='editor' viewerId={ME} readOnly={false} onClose={() => undefined} />
+      <MediaAnnotationDialog projectId={PROJECT} spaceId={SPACE} node={{ ...node, data: { ...node.data, locked } } as CanvasNodeView} myRole={myRole} viewerId={ME}
+        readOnly={myRole !== 'editor'} onClose={() => undefined} />
     </TooltipProvider>
   </QueryClientProvider>
 );
@@ -147,9 +150,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** Open the dialog on my annotation. */
-function open(): ReturnType<typeof render> {
-  const view = render(dialog());
+/**
+ * Open the dialog on my annotation.
+ * @param myRole - My role.
+ * @returns The render result.
+ */
+function open(myRole: ProjectRole = 'editor'): ReturnType<typeof render> {
+  const view = render(dialog(myRole));
   select(mine);
   return view;
 }
@@ -402,6 +409,45 @@ describe('two comments of one media annotation rewritten at once (A13)', () => {
     await answer(reply, { ok: true });
     expect(shown(OPENING)).toEqual(FAILED);
     expect(shown(REPLY)).toEqual({ ...asWritten(REPLY), words: true, written: false });
+  });
+});
+
+// inner#2291 design 7.2: the box closes on whoever may no longer write in it, told why. An archived Project reaches the
+// dialog as a Viewer whatever the member's real role (ProjectPage).
+describe.each([['the opening comment', OPENING], ['a reply', REPLY]] as const)('a rewrite of %s being typed once the user may no longer write', (_which, what) => {
+  it.each([
+    ['an Editor is made Viewer', 'editor', dialog('viewer')],
+    ['a Commenter is made Viewer', 'commenter', dialog('viewer')],
+    ['the node is locked', 'editor', dialog('editor', true)],
+    ['the node is locked under a Commenter', 'commenter', dialog('commenter', true)],
+  ] as const)('closes when %s, showing the written words and saying why once, sending nothing', (_when, first, after) => {
+    const view = open(first);
+    write(what);
+    view.rerender(after);
+    expect(shown(what)).toEqual({ ...asWritten(what), pencil: false, remove: false });
+    expect(toast.warning.mock.calls).toEqual([[t('canvas.annotation.cannotWrite')]]);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(provider.annotationRequests()).toEqual([]);
+
+    view.rerender(dialog(first));
+    expect(shown(what)).toEqual(asWritten(what));
+  });
+
+  it('control: stays open with its words when an Editor is made Commenter', () => {
+    const view = open();
+    write(what);
+    view.rerender(dialog('commenter'));
+    expect(mentionBoxText(within(entryOf(what)).getByTestId('doc-comment-edit-input'))).toBe(what.words);
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+});
+
+describe('a media annotation with no rewrite open once the user may no longer write', () => {
+  it('control: says nothing', () => {
+    const view = open();
+    view.rerender(dialog('viewer'));
+    expect(shown(OPENING)).toEqual({ ...asWritten(OPENING), pencil: false });
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });
 
