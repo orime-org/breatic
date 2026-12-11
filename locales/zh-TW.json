@@ -3921,6 +3921,7 @@
         "failed": "重新命名失敗,請再試一次。"
       }
     },
+    "annotatedReadOnlyNotice": "這個 Space 現在無法儲存變更，批註照常儲存。",
     "readOnlyNotice": "這個 Space 現在只能檢視 —— 你做的變更不會被儲存。",
     "lockedAria": "已鎖定",
     "document": {
@@ -4681,7 +4682,6 @@
       "placed": "已放到「{name}」",
       "viewPlaced": "查看",
       "placing": "影片仍在放到 Canvas 上。",
-      "readOnlyNotice": "協作人數已滿，註解暫時只能檢視。新增、修改、匯出照常可用。",
       "reexport": "重新匯出",
       "replies": "{count} 則回覆",
       "sourceLabel": "來源動畫",

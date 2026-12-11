@@ -3921,6 +3921,7 @@
         "failed": "Could not rename the space. Please try again."
       }
     },
+    "annotatedReadOnlyNotice": "Edits to this Space aren't being saved right now. Annotations and comments still are.",
     "readOnlyNotice": "You can only view this Space right now — anything you change will not be saved.",
     "lockedAria": "Locked",
     "document": {
@@ -4681,7 +4682,6 @@
       "placed": "Put on {name}",
       "viewPlaced": "View",
       "placing": "The video is still being put on the Canvas.",
-      "readOnlyNotice": "The collaborator limit is reached, so annotations are view-only for now. New, Modify and Export still work.",
       "reexport": "Export again",
       "replies": "{count, plural, one {# reply} other {# replies}}",
       "sourceLabel": "Source animation",

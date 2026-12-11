@@ -3921,6 +3921,7 @@
         "failed": "重命名失败,请重试。"
       }
     },
+    "annotatedReadOnlyNotice": "这个 Space 现在无法保存改动，批注照常保存。",
     "readOnlyNotice": "这个 Space 现在只能查看 —— 你做的改动不会被保存。",
     "lockedAria": "已锁定",
     "document": {
@@ -4681,7 +4682,6 @@
       "placed": "已放到「{name}」",
       "viewPlaced": "查看",
       "placing": "视频还在放到 Canvas 上。",
-      "readOnlyNotice": "协作人数已满，批注暂时只能查看。新建、修改、导出照常可用。",
       "reexport": "重新导出",
       "replies": "{count} 条回复",
       "sourceLabel": "源动画",

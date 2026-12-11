@@ -2078,8 +2078,7 @@ export function renderProductGuide(): string {
       "beside its spot, and opens this panel with the annotation in view (switched to all when it is resolved). In the card you can reply, resolve or reopen it; " +
       "the card stays open while you work elsewhere, and its X or Esc closes it. A reply you have not sent stays in its card until you send it. " +
       postedShows("A reply") +
-      "Closing an annotation you have started writing asks before throwing it away. Everyone in the Space sees annotations as they are written. " +
-      `When too many people are connected, the top of the Space says ${quoted(t("spaces.webAnimation.readOnlyNotice"))}`,
+      "Closing an annotation you have started writing asks before throwing it away. Everyone in the Space sees annotations as they are written.",
     `Commenters and Viewers can open both panels, play, read annotations and download videos, without ${quoted(t("spaces.webAnimation.new"))} or any action that changes something; a Commenter also writes annotations.`,
     "## 3D spaces",
     `${quoted(t("spaces.kind.threeD"))} is a collaborative scene alongside Canvas and Document, opened as a Space tab. ` +
@@ -2830,7 +2829,8 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.refusedNotice"))} also shows for a moment; nothing typed after it is saved, ` +
       "but the keyboard still reaches the document: press Cmd/Ctrl+A twice, then Cmd/Ctrl+C, to copy it out " +
       "before signing in again or reloading.",
-    `- ${quoted(t("spaces.readOnlyNotice"))} at the top of a space, with ` +
+    `- ${quoted(t("spaces.readOnlyNotice"))} at the top of a 3D or Timeline space, or ` +
+      `${quoted(t("spaces.annotatedReadOnlyNotice"))} at the top of a canvas or document, with ` +
       `${quoted(t("spaces.readOnlyReconnect"))}: the space already has as many open editing connections as the ` +
       "plan of the studio's admin allows (only their upgrade raises it), and every browser tab that has the " +
       "space open counts, the user's own included. Closing other tabs on it and reconnecting, which reloads " +

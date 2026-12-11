@@ -3921,6 +3921,7 @@
         "failed": "名前の変更に失敗しました。もう一度お試しください。"
       }
     },
+    "annotatedReadOnlyNotice": "この Space の変更は現在保存されません。注釈とコメントは保存されます。",
     "readOnlyNotice": "この Space は現在閲覧のみです —— 変更を加えても保存されません。",
     "lockedAria": "ロック中",
     "document": {
@@ -4681,7 +4682,6 @@
       "placed": "「{name}」に置きました",
       "viewPlaced": "表示",
       "placing": "動画を Canvas に置いているところです。",
-      "readOnlyNotice": "共同作業の人数が上限に達したため、注釈は今は表示のみです。新規作成・修正・書き出しは引き続き使えます。",
       "reexport": "もう一度書き出す",
       "replies": "返信 {count} 件",
       "sourceLabel": "元のアニメーション",
