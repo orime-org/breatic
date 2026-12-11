@@ -14,6 +14,8 @@ export const WAVESPEED_LACKS: Readonly<Record<string, string>> = {};
  */
 export const RESELLER_LACKS: Readonly<Record<string, string>> = {
   "google/nano-banana-2/text-to-image output_format on openrouter google/gemini-3.1-flash-image": "OpenRouter states no output format for the model and hands back the image Gemini returns, a PNG (its answer's media_type), WaveSpeed's default png.",
+  "google/nano-banana-3/text-to-image output_format on openrouter google/gemini-nano-banana-3": "OpenRouter states no output format for the model and hands back the image Gemini returns, a PNG when its background is transparent, as WaveSpeed's default png is.",
+  "google/nano-banana-3/edit output_format on openrouter google/gemini-nano-banana-3": "OpenRouter states no output format for the model and hands back the image Gemini returns, a PNG when its background is transparent, as WaveSpeed's default png is.",
   "google/nano-banana-pro/edit-ultra output_format on openrouter google/gemini-3-pro-image": "OpenRouter states no output format for the model and hands back the image Gemini returns, a PNG (its answer's media_type), WaveSpeed's default png.",
   "google/nano-banana-2/edit enable_image_search on openrouter google/gemini-3.1-flash-image": "OpenRouter's image API has no search grounding, so Gemini draws without searching, as WaveSpeed's default false does.",
   "google/nano-banana-2/edit enable_web_search on openrouter google/gemini-3.1-flash-image": "OpenRouter's image API has no search grounding, so Gemini draws without searching, as WaveSpeed's default false does.",

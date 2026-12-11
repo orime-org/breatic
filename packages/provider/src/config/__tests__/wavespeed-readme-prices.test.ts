@@ -303,6 +303,19 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "2k" }, usd: 0.105 },
     { input: { resolution: "4k" }, usd: 0.14 },
   ],
+  "google/nano-banana-3/text-to-image": [
+    { input: { resolution: "1k", enable_web_search: false, enable_image_search: false }, usd: 0.05 },
+    { input: { resolution: "2k", enable_web_search: true, enable_image_search: false }, usd: 0.084 },
+    { input: { resolution: "4k", enable_web_search: false, enable_image_search: true }, usd: 0.154 },
+    { input: { resolution: "8k", enable_web_search: true, enable_image_search: true }, usd: 0.428 },
+  ],
+  "google/nano-banana-3/edit": [
+    { input: { resolution: "1k", images: urls(1) }, usd: 0.055 },
+    { input: { resolution: "1k", images: urls(4) }, usd: 0.07 },
+    { input: { resolution: "2k", images: urls(1) }, usd: 0.075 },
+    { input: { resolution: "4k", images: urls(1), enable_web_search: true }, usd: 0.159 },
+    { input: { resolution: "8k", images: urls(1) }, usd: 0.405 },
+  ],
   "google/nano-banana-pro/edit-ultra": [
     { input: { resolution: "4k" }, usd: 0.15 },
     { input: { resolution: "8k" }, usd: 0.18 },

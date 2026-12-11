@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Nano Banana 2's prompt, rewritten by an LLM into the structured JSON shape its camera controls travel in
- * (inner#1743). The rewrite is an enhancement: when it fails or answers something that is not JSON, the shape the
- * catalog writes itself (`paramsToSend`) is sent. It runs once, when the run is opened, and is not charged to the
- * user. On the paying account's own OpenRouter key (inner#1953) a failure of that key ends the task instead, so the
- * user learns the key needs their attention.
+ * The Nano Banana text-to-image models' prompt, rewritten by an LLM into the structured JSON shape their camera
+ * controls travel in (inner#1743). The rewrite is an enhancement: when it fails or answers something that is not JSON,
+ * the shape the catalog writes itself (`paramsToSend`) is sent. It runs once, when the run is opened, and is not
+ * charged to the user. On the paying account's own OpenRouter key (inner#1953) a failure of that key ends the task
+ * instead, so the user learns the key needs their attention.
  */
 
 import { stepCountIs } from "ai";

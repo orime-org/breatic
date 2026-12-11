@@ -45,8 +45,8 @@ describe("rewrittenPrompt", () => {
     expect(llm.openrouter_backends?.[REWRITE_MODEL]).toMatchObject({ allow_fallbacks: false });
   });
 
-  it("rewrites Nano Banana 2 alone", () => {
-    expect([...REWRITTEN_MODELS]).toEqual(["nano-banana-2"]);
+  it("rewrites for the Nano Banana models with a camera alone", () => {
+    expect([...REWRITTEN_MODELS]).toEqual(["nano-banana-2", "nano-banana-3-text-to-image"]);
   });
 
   it("uses the model's rewrite when it answers JSON", async () => {

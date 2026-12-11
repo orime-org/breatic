@@ -210,6 +210,75 @@ models:
           base_price: 60000
           formula: '{"total_price": resolution = "2k" ? 80000 : 60000}'
           discount_rate: 100
+  nano-banana-3-text-to-image:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: google/nano-banana-3/text-to-image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          resolution:
+            field: resolution
+          transparency:
+            field: background
+            values:
+              "true": transparent
+              "false": opaque
+          enable_web_search:
+            field: enable_web_search
+          enable_image_search:
+            field: enable_image_search
+        drops:
+          enable_camera: "*"
+          camera: "*"
+          lens: "*"
+          focal_length: "*"
+          aperture: "*"
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": (resolution = "2k" ? 70000 : resolution = "4k" ? 140000 : resolution = "8k" ? 400000 : base_price) + (enable_web_search ? 14000 : 0) + (enable_image_search ? 14000 : 0)}'
+          discount_rate: 90
+      - upstream: openrouter
+        weight: 2
+        model_id: google/gemini-nano-banana-3
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          resolution:
+            field: resolution
+            values:
+              1k: 1K
+              2k: 2K
+              4k: 4K
+              8k: 8K
+          transparency:
+            field: background
+            values:
+              "true": transparent
+              "false": opaque
+        drops:
+          enable_web_search:
+            - false
+          enable_image_search:
+            - false
+          enable_camera: "*"
+          camera: "*"
+          lens: "*"
+          focal_length: "*"
+          aperture: "*"
+        # OpenRouter's output_image price per token (images/models/google/gemini-nano-banana-3/endpoints) times the
+        # tokens Google states an output image consumes: 1120 at 1K, 1680 at 2K, 3780 at 4K, 11340 at 8K
+        # (https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3).
+        pricing:
+          kind: formula
+          base_price: 30
+          formula: '{"total_price": base_price * (resolution = "2k" ? 1680 : resolution = "4k" ? 3780 : resolution = "8k" ? 11340 : 1120)}'
+          discount_rate: 100
   nano-banana-2:
     upstreams:
       - upstream: wavespeed
@@ -735,6 +804,80 @@ models:
           kind: formula
           base_price: 11000
           formula: ""
+          discount_rate: 100
+  nano-banana-3-edit:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: google/nano-banana-3/edit
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          images:
+            field: images
+          resolution:
+            field: resolution
+          transparency:
+            field: background
+            values:
+              "true": transparent
+              "false": opaque
+          enable_web_search:
+            field: enable_web_search
+          enable_image_search:
+            field: enable_image_search
+        drops:
+          style_images: "*"
+        mentions:
+          images: image {n}
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": (resolution = "2k" ? 70000 : resolution = "4k" ? 140000 : resolution = "8k" ? 400000 : base_price) + 5000 * $count(images) + (enable_web_search ? 14000 : 0) + (enable_image_search ? 14000 : 0)}'
+          discount_rate: 90
+      - upstream: openrouter
+        weight: 2
+        model_id: google/gemini-nano-banana-3
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          resolution:
+            field: resolution
+            values:
+              1k: 1K
+              2k: 2K
+              4k: 4K
+              8k: 8K
+          transparency:
+            field: background
+            values:
+              "true": transparent
+              "false": opaque
+        drops:
+          enable_web_search:
+            - false
+          enable_image_search:
+            - false
+          style_images: "*"
+        mentions:
+          images: image {n}
+        # OpenRouter's output_image price per token (images/models/google/gemini-nano-banana-3/endpoints) times the
+        # tokens Google states an output image consumes: 1120 at 1K, 1680 at 2K, 3780 at 4K, 11340 at 8K
+        # (https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3).
+        pricing:
+          kind: formula
+          base_price: 30
+          formula: '{"total_price": base_price * (resolution = "2k" ? 1680 : resolution = "4k" ? 3780 : resolution = "8k" ? 11340 : 1120)}'
           discount_rate: 100
   nano-banana-pro-edit-ultra:
     upstreams:

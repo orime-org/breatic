@@ -125,8 +125,8 @@ const RELIGHT: PromptBuilder = {
 };
 
 /**
- * Nano Banana 2's camera, lens, focal length and aperture, when the user turned the camera on; the endpoint has no
- * camera fields.
+ * The Nano Banana text-to-image models' camera, lens, focal length and aperture, when the user turned the camera on;
+ * the endpoints have no camera fields.
  * @param params - The run's params.
  * @returns Each control set, in that order.
  */
@@ -141,7 +141,7 @@ function cameraOf(params: Readonly<Record<string, unknown>>): { camera?: string;
 }
 
 /**
- * Nano Banana 2's camera as the words a rewrite of its prompt is told: the controls set, joined.
+ * The camera as the words a rewrite of the prompt is told: the controls set, joined.
  * @param params - The run's params.
  * @returns The camera, or empty when it is off.
  */
@@ -150,9 +150,9 @@ export function cameraPrompt(params: Readonly<Record<string, unknown>>): string 
 }
 
 /**
- * Nano Banana 2's camera controls: the prompt becomes a structured JSON description whose `technical` block carries
- * them. The whole cluster is opt-in behind `enable_camera`. The worker may replace the prompt with an LLM's rewrite in
- * the same shape before it sends (`prompt-rewrite.ts`).
+ * The Nano Banana text-to-image models' camera controls: the prompt becomes a structured JSON description whose
+ * `technical` block carries them. The whole cluster is opt-in behind `enable_camera`. The worker may replace the
+ * prompt with an LLM's rewrite in the same shape before it sends (`prompt-rewrite.ts`).
  */
 const CAMERA: PromptBuilder = {
   consumes: new Set(["enable_camera", "camera", "lens", "focal_length", "aperture"]),
@@ -165,6 +165,7 @@ const CAMERA: PromptBuilder = {
 /** The models whose settings travel in their prompt, by name. */
 const PROMPT_BUILDERS: ReadonlyMap<string, PromptBuilder> = new Map([
   ["nano-banana-2", CAMERA],
+  ["nano-banana-3-text-to-image", CAMERA],
   ["nano-banana-2-relight", RELIGHT],
 ]);
 
