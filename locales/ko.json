@@ -3921,7 +3921,7 @@
         "failed": "Space 이름을 변경할 수 없습니다. 다시 시도해 주세요."
       }
     },
-    "annotatedReadOnlyNotice": "이 Space의 변경 내용은 지금 저장되지 않습니다. 주석과 댓글은 저장됩니다.",
+    "annotatedReadOnlyNotice": "이 Space의 변경 내용은 지금 저장되지 않습니다. 작성한 주석과 댓글은 저장됩니다.",
     "readOnlyNotice": "이 Space는 지금 보기만 가능합니다 —— 변경한 내용은 저장되지 않습니다.",
     "lockedAria": "잠김",
     "document": {

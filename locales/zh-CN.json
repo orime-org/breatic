@@ -3921,7 +3921,7 @@
         "failed": "重命名失败,请重试。"
       }
     },
-    "annotatedReadOnlyNotice": "这个 Space 现在无法保存改动，批注照常保存。",
+    "annotatedReadOnlyNotice": "这个 Space 现在无法保存改动，你写的批注照常保存。",
     "readOnlyNotice": "这个 Space 现在只能查看 —— 你做的改动不会被保存。",
     "lockedAria": "已锁定",
     "document": {

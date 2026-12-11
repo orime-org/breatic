@@ -3921,7 +3921,7 @@
         "failed": "重新命名失敗,請再試一次。"
       }
     },
-    "annotatedReadOnlyNotice": "這個 Space 現在無法儲存變更，批註照常儲存。",
+    "annotatedReadOnlyNotice": "這個 Space 現在無法儲存變更，你寫的註解和批註照常儲存。",
     "readOnlyNotice": "這個 Space 現在只能檢視 —— 你做的變更不會被儲存。",
     "lockedAria": "已鎖定",
     "document": {

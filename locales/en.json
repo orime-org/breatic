@@ -3921,7 +3921,7 @@
         "failed": "Could not rename the space. Please try again."
       }
     },
-    "annotatedReadOnlyNotice": "Edits to this Space aren't being saved right now. Annotations and comments still are.",
+    "annotatedReadOnlyNotice": "Edits to this Space aren't being saved right now. Annotations and comments you write still are.",
     "readOnlyNotice": "You can only view this Space right now — anything you change will not be saved.",
     "lockedAria": "Locked",
     "document": {
