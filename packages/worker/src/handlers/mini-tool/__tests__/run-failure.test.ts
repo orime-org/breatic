@@ -285,11 +285,16 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
       .toEqual({ code: "mini_tool_failed", message: "tool_failed", step: "track" });
   });
 
-  it("RF25 both new codes are task failure reasons readTaskFailure reads back", () => {
-    for (const code of ["lipsync_no_face", "lipsync_rejected"]) {
-      expect((TASK_FAILURE_REASONS as readonly string[]).includes(code), code).toBe(true);
-      expect(readTaskFailure(code).reason).toBe(code);
-    }
+  it.each<[string, AccountKeyFailure, Record<string, unknown>]>([
+    ["turned down", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "invalid" }), { reason: "account_key_failed", keyReason: "invalid" }],
+    ["out of balance", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "no_balance" }), { reason: "account_key_failed", keyReason: "no_balance" }],
+    ["without the model", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "model_not_found" }), { reason: "account_key_failed", keyReason: "model_not_found" }],
+    ["rate limited", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited" }), { reason: "account_key_failed", keyReason: "rate_limited" }],
+    ["on an upstream that stays down", new AccountKeyFailure("m", "upstream_unavailable", { upstream: "wavespeed", lasting: false }), { reason: "upstream_unavailable" }],
+    ["deleted", new AccountKeyFailure("", "account_key_missing", { upstream: "wavespeed" }), { reason: "account_key_missing" }],
+  ])("RF33 a lip-sync model step on the payer's key, %s, tells the key's failure", (_name, thrown, told) => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(thrown) }, OWNER, 2);
+    expect(readTaskFailure(stored.message)).toMatchObject({ ...told, upstream: "wavespeed", keyOwner: OWNER });
   });
 });
 

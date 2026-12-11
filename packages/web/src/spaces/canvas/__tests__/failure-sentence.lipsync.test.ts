@@ -3,10 +3,11 @@
 
 /**
  * inner#2047 execution design §13.6 (tools design §2 acceptance item 3; restore DD lip-sync web row "gap: the output
- * node task row names Person N"): a failed lip-sync run's task row says one sentence, and for its two own causes the
+ * node task row names Person N"): a failed lip-sync run's task row says one sentence, and for its three own causes the
  * sentence names the person, so the user knows which dialogue rows to change in the panel:
  * - `lipsync_no_face` (a person has no face anywhere in the range the run uses) names "Person N";
  * - `lipsync_rejected` (the lip-sync model would not take a person's input) names "Person N";
+ * - `lipsync_model_failed` (the model could not finish a person's run) names "Person N";
  * - the person is the stored failure's `person` (the frozen plan's `detectionNumber`), handed to
  *   `canvas.task.failure.<code>` as its `person` parameter; a stored failure without one takes the arm that names no
  *   person, and ICU never throws or leaves a placeholder (as `reading ?? 'other'` does);

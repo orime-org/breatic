@@ -233,6 +233,20 @@ describe("refused sends and cut calls", () => {
     expect(await advanceGenerate({ ...RUN, tool: "tracked_mask" }, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "timeout", message: "tool_failed" });
   });
 
+  // inner#1953: provider tells a key's rate limit or an upstream that stays down only on the caller's last try.
+  it.each([[undefined, false], [1, false], [2, true], [3, true]])("G11e with %s sends refused before of three, the send is the last try: %s", async (before, last) => {
+    h.list.mockResolvedValue([row("submitted", { providerTicket: { version: 1 }, ...(before === undefined ? {} : { sendNotAccepted: before }) })]);
+    h.run.mockRejectedValue(new StillRunning(Date.now() + 1000));
+    await expect(advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).rejects.toBeInstanceOf(StillRunning);
+    expect((h.run.mock.calls[0]![0] as { lastAttempt: boolean }).lastAttempt).toBe(last);
+  });
+
+  it.each(["video.lip-sync", "video.erase", "video.expand", "video.remove-bg"] as const)("G11f a %s step whose key is still rate limited on the last try names the key and its owner", async (tool) => {
+    h.run.mockRejectedValue(new MediaRunFailed(new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited" }), [], "Model"));
+    const ended = await advanceGenerate({ ...RUN, tool }, { ...PLANNED, failure: { step: "generate", person: 2 } }, "u", DEADLINE, true) as { message: string };
+    expect(readTaskFailure(ended.message)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "rate_limited", keyOwner: OWNER });
+  });
+
   it("G12 keeps the costs a cut call handed over, then rethrows with the ticket kept", async () => {
     const cut = new DeadlinePassed(Object.assign(new Error("cut"), { costs: [KNOWN] }));
     h.run.mockRejectedValue(cut);
