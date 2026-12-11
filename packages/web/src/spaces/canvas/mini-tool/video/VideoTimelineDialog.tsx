@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { ArrowLeftRight, Film } from 'lucide-react';
 import type { FrameRate } from '@breatic/shared';
-import { clampTransitions, clipFrameOnOutput, transitionDurationBounds, transitionOutputSize, type VideoClipRates, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
+import { clampTransitions, clipFrameOnOutput, planVideoTimeline, transitionDurationBounds, transitionOutputSize, type VideoClipRates, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -164,8 +164,13 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     const item = at < 0 ? undefined : clips[at];
     return item === undefined ? null : `${at + 1}. ${inputNames.get(item.inputId) ?? ''}`;
   } }), [clips, inputNames]);
-  const extent = (value?.timeline.frameCount ?? 1) + 1;
-  // The whole timeline fills the lane; four pixels a frame until the lane is laid out.
+  // The tracks reach the second clip's source end, so a trimmed end has the room to be dragged back into.
+  const extent = React.useMemo((): number => {
+    if (value === null || rates === null) return 2;
+    return planVideoTimeline(clips.map((item, at) => at === 1 ? { ...item, out: Math.max(item.out, grids.get(item.inputId)!.frameCount) } : item), rates).frameCount + 1;
+  }, [value, rates, clips, grids]);
+  const lastFrame = value === null ? Infinity : value.timeline.frameCount - 1;
+  // The whole extent fills the lane; four pixels a frame until the lane is laid out.
   // ponytail: fit-to-width only, a zoom control when long clips need finer trims.
   const [tracks, setTracks] = React.useState<HTMLDivElement | null>(null);
   const tracksBox = useBoxSize(tracks);
@@ -195,7 +200,9 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     commit(clips.map((candidate) => candidate.clipId === clipId ? { ...candidate, ...edge } : candidate), clipId);
   }, [clips, grids, first, commit]);
   const select = React.useCallback((clipId: string | null): void => { if (clipId !== null) setSelected(clipId); }, []);
-  const seek = React.useCallback((target: number): void => { setFrame(target); seekRef.current?.(target); }, []);
+  const seek = React.useCallback((target: number): void => { const to = Math.min(target, lastFrame); setFrame(to); seekRef.current?.(to); }, [lastFrame]);
+  // An edit that ends the timeline before the playhead brings it to the new last frame; playback itself never passes that frame.
+  React.useEffect(() => { if (frame > lastFrame) seek(lastFrame); }, [frame, lastFrame, seek]);
   const ignore = React.useCallback((): void => undefined, []);
   const viewport = React.useRef<HTMLDivElement>(null);
   /**
@@ -260,7 +267,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
             }}><SelectTrigger className={SELECT_CLASS}><SelectValue /></SelectTrigger><SelectContent>{(['cut', 'fade', 'wipeLeft', 'wipeRight'] as const).map((kind) => <SelectItem key={kind} value={kind} aria-disabled={kind !== 'cut' && bounds === null ? true : undefined} className='aria-disabled:opacity-50'>{t(`canvas.miniTool.videoUI.${TRANSITION_KEYS[kind]}`)}</SelectItem>)}</SelectContent></Select></label>
             {junction.transition.kind === 'cut' || bounds === null ? null : <label className='grid min-w-0 gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.transitionDuration')}<VideoNumericInput key={`${junction.clipId}:overlap`} onInvalidChange={invalidChange} value={junction.transition.duration} label={t('canvas.miniTool.videoUI.transitionDuration')} testId={OVERLAP_FIELD} min={bounds.min} max={bounds.max} disabled={disabled} onChange={(duration) => editJunction({ ...junction.transition, duration })} /><span data-testid='video-clip-overlap-message' className={invalidFields.has(OVERLAP_FIELD) ? 'text-status-error-foreground' : 'text-muted-foreground'}>{invalidFields.has(OVERLAP_FIELD)
               ? t('canvas.miniTool.videoUI.transitionDurationInvalid', { min: hundredths(bounds.min, Math.ceil), max: hundredths(bounds.max, Math.floor) })
-              : t('canvas.miniTool.videoUI.overlapLimit', { limit: `${bounds.max.toFixed(2)} s` })}</span></label>}
+              : t('canvas.miniTool.videoUI.overlapLimit', { limit: `${hundredths(bounds.max, Math.floor)} s` })}</span></label>}
           </div>}
         </fieldset></ScrollArea>
       </aside>
