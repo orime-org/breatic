@@ -33,7 +33,10 @@ import type { SocketState } from '@web/data/yjs/use-socket';
 import { toast } from '@web/lib/toast';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { WebAnimationSpace } from '@web/spaces/web-animation/WebAnimationSpace';
+import { statusWordPlace } from '@web/features/annotation-send/__tests__/status-word';
+import { useCurrentUserStore } from '@web/stores';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
+import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 vi.mock('@web/data/api/timeline', async (importOriginal) => {
@@ -97,6 +100,8 @@ async function show(): Promise<void> {
   clients.push(client);
   render(<QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={CONNECTED}>
     <WebAnimationSpace projectId={PROJECT} spaceId={SPACE} readOnly={false} myRole='editor' />
+    {/* Somewhere else on the page the user types, as the chat panel beside the Space. */}
+    <textarea aria-label='elsewhere' />
   </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>);
   await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
 }
@@ -206,6 +211,8 @@ afterEach(() => {
   vi.clearAllMocks();
   resetAnnotationSendQueueForTests();
   clearAllDocSizes();
+  useCurrentUserStore.setState({ user: null });
+  useSpaceOpenRequestStore.setState({ state: { status: 'none' } });
   for (const client of clients.splice(0)) client.clear();
   _resetForTests();
   fakeCollab.reset();
@@ -324,6 +331,106 @@ describe('a new Motion annotation while collab answers (A13)', () => {
     expect(screen.queryByTestId('motion-thread-card')).toBeNull();
     expect(screen.queryByTestId('motion-sending-card')).toBeNull();
     expect(screen.queryByTestId(SENDING_PIN)).toBeNull();
+  });
+});
+
+// One card that changes what it holds: nothing opens, so nothing takes the keyboard (design 7.1).
+describe('where the keyboard is when a sent Motion annotation is written (A13)', () => {
+  /** Let collab write the annotation, and wait for its card to hold the thread. */
+  async function land(): Promise<void> {
+    await collabAnswers();
+    expect(await screen.findByTestId('motion-thread-card')).toHaveTextContent('Logo too small');
+  }
+
+  it('stays in a box elsewhere on the page, the words going on there', async () => {
+    await show();
+    await saveUnanswered();
+    const elsewhere = screen.getByRole('textbox', { name: 'elsewhere' });
+    await user.click(elsewhere);
+    await user.keyboard('make it ');
+    await land();
+    expect(elsewhere).toHaveFocus();
+    await user.keyboard('slower');
+    expect(elsewhere).toHaveValue('make it slower');
+  });
+
+  it('stays on the play bar', async () => {
+    await show();
+    await saveUnanswered();
+    const playhead = within(screen.getByTestId('motion-bottom-bar')).getByRole('slider');
+    playhead.focus();
+    await land();
+    expect(playhead).toHaveFocus();
+  });
+
+  it('stays on the card\'s own button', async () => {
+    await show();
+    await saveUnanswered();
+    const close = within(screen.getByTestId('motion-sending-card')).getByRole('button', { name: t('spaces.webAnimation.closePanel') });
+    close.focus();
+    await land();
+    expect(close).toBeInTheDocument();
+    expect(close).toHaveFocus();
+  });
+
+  it('control: stays in the box of the next annotation', async () => {
+    await show();
+    await saveUnanswered();
+    await writeAnnotation('And slower');
+    const box = screen.getByTestId('doc-comment-motion-annotation-input');
+    expect(box).toHaveFocus();
+    await collabAnswers();
+    expect(threadCount()).toBe(1);
+    expect(box).toHaveFocus();
+  });
+
+  it('control: goes to the card of a written annotation opened by its pin, also from the one just written', async () => {
+    const thread = new YjsThreadStore('u2', webAnimationAnnotationThreads(getDoc(NAME)), new DefaultThreadStoreAuth('u2', 'editor'));
+    const { id } = await thread.createThread({ initialComment: { body: asCommentBody('A note with a pin') as never }, metadata: { webAnimationAnchor: { executionId: NEWER, timeSeconds: 0, point: { x: 0.5, y: 0.5 } } } });
+    await show();
+    await user.click(await screen.findByTestId(`motion-pin-${id}`));
+    expect(await screen.findByTestId('motion-thread-card')).toHaveTextContent('A note with a pin');
+    await waitFor(() => expect(screen.getByTestId('motion-thread-card-popover')).toHaveFocus());
+
+    await closeCard();
+    await saveUnanswered();
+    await land();
+    await user.click(screen.getByTestId(`motion-pin-${id}`));
+    await waitFor(() => expect(screen.getByTestId('motion-thread-card')).toHaveTextContent('A note with a pin'));
+    await waitFor(() => expect(screen.getByTestId('motion-thread-card-popover')).toHaveFocus());
+  });
+});
+
+describe('a sent Motion annotation whose result is on no loaded page (A13)', () => {
+  const FAR = '90000000-0000-4000-8000-0000000000d7';
+
+  it.each(['sending', 'failed'] as const)('is listed under that result\'s title while %s', async (status) => {
+    vi.mocked(timelineApi.getExecution).mockReset().mockImplementation(async (_project: string, _space: string, id: string) => {
+      if (id !== FAR) throw new Error('not found');
+      return done(FAR, 'Far logo', '2026-11-14T09:00:00.000000Z') as never;
+    });
+    await show();
+    act(() => useSpaceOpenRequestStore.setState({ state: { status: 'opened', request: { type: 'web_animation', select: FAR }, spaceId: SPACE } }));
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', FAR));
+    await saveUnanswered();
+    if (status === 'failed') await collabRefuses();
+    await user.click(screen.getByTestId('motion-open-executions'));
+    await user.click(await screen.findByTestId(`motion-row-${NEWER}`));
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+
+    const panel = await annotationPanel();
+    const group = within(panel).getByTestId(SENDING_ITEM).closest('section')!;
+    expect(await within(group).findByRole('heading', { name: 'Far logo' })).toBeInTheDocument();
+    expect(within(panel).queryByText(t('spaces.webAnimation.unlistedResult'))).toBeNull();
+  });
+});
+
+describe('the header of a sent Motion annotation\'s card (A13)', () => {
+  it('control: has the sending word beside the name, where its written card has the time', async () => {
+    useCurrentUserStore.setState({ user: { id: 'u1', name: 'Ada', email: 'ada@example.com', personalStudio: null, membershipTier: 'base' } });
+    await show();
+    await saveUnanswered();
+    expect(statusWordPlace(sendingCard().card, 'sending', 'Ada').classes).not.toContain('ml-auto');
   });
 });
 
