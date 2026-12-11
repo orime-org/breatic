@@ -12,6 +12,7 @@ import type { OutputCount } from '@breatic/shared';
 import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import type { MissingSource, ModelEntry } from '@breatic/shared';
 
+import type { KeyPlan } from '@web/data/api/byok';
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import {
   deriveReferences,
@@ -42,6 +43,7 @@ import { asContentView, type NodeRef } from '@web/data/yjs/node-view';
 import type { ImageSlot } from '@web/spaces/canvas/generate/image-slots';
 import { styleSlotsFor } from '@web/spaces/canvas/generate/style-slot';
 import { withStyleImages } from '@web/spaces/canvas/generate/style-picks';
+import { withRelaxedModeration } from '@web/spaces/canvas/generate/relaxed-moderation';
 
 /** Shared empty set for nodes with no `@`-picked references (avoids per-call allocation). */
 const EMPTY_SOURCE_IDS: ReadonlySet<string> = new Set();
@@ -154,6 +156,7 @@ export function selectModeModels(
  * @param input.models - Catalog image models.
  * @param input.atMentionedSourceIds - Source node ids `@`-picked in the prompt; only these feed the i2i execute payload (design B — no `@` = no source image). Absent = none picked.
  * @param input.textById - Body text per referenced text node (#1774).
+ * @param input.keyPlan - The Project's key plan, once read: whether its runs may have relaxed moderation.
  * @returns The derived view-model.
  */
 export function buildGeneratePanelViewModel(input: {
@@ -168,6 +171,7 @@ export function buildGeneratePanelViewModel(input: {
   textById: ReadonlyMap<string, string>;
   models: ModelEntry[];
   atMentionedSourceIds?: ReadonlySet<string>;
+  keyPlan?: KeyPlan;
 }): GeneratePanelViewModel {
   const { nodeId, nodes, edges } = input;
   const content = asContentView(nodes.find((n) => n.id === nodeId)?.data);
@@ -190,7 +194,8 @@ export function buildGeneratePanelViewModel(input: {
   // not persist.
   const modelParams = current ? resolveModelSwitch(content, current).params : {};
   // The style slot is the model's to declare, per mode (inner#826).
-  const { styleCap, styleImages, params } = withStyleImages(current, mode, content?.styleImageUrls, modelParams);
+  const { styleCap, styleImages, params: styledParams } = withStyleImages(current, mode, content?.styleImageUrls, modelParams);
+  const params = withRelaxedModeration(current, styledParams, input.keyPlan);
   const slots: readonly ImageSlot[] = styleSlotsFor(styleCap);
 
   const references = deriveReferences(nodeId, nodes, edges, input.textById);

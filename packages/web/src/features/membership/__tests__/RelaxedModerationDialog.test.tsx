@@ -1,0 +1,81 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/** The application for relaxed moderation (inner#2376): the email written for the user, copied or opened in their mail app. */
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { KeyPlan } from '@web/data/api/byok';
+import { keyPlanKey } from '@web/features/byok/byok-query';
+import { RelaxedModerationDialog } from '@web/features/membership/RelaxedModerationDialog';
+import { toast } from '@web/lib/toast';
+import { useCurrentUserStore } from '@web/stores/current-user';
+import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
+
+/**
+ * Draw the dialog, open.
+ * @param payer - Whose account pays.
+ */
+function draw(payer: KeyPlan['payer']): void {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(keyPlanKey('p1'), { payer, payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {} });
+  render(
+    <QueryClientProvider client={client}>
+      <RelaxedModerationDialog projectId='p1' studio='lin-studio' />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  useRelaxedModerationDialog.setState({ open: true });
+  useCurrentUserStore.setState({ user: { id: 'u1', name: 'Lin', email: 'lin@example.com', personalStudio: null } as never });
+});
+
+describe('the relaxed moderation application', () => {
+  it('shows the email it wrote, naming the account and the Studio', () => {
+    draw('self');
+    const dialog = screen.getByRole('dialog', { name: 'Apply for Relaxed Moderation' });
+    expect(dialog).toHaveTextContent('contact@breatic.ai');
+    expect(dialog).toHaveTextContent('Applying for Breatic Enterprise (Relaxed Moderation)');
+    expect(dialog).toHaveTextContent('Breatic account: lin@example.com');
+    expect(dialog).toHaveTextContent('Studio: lin-studio');
+    expect(dialog).not.toHaveTextContent('Studio Admin');
+  });
+
+  it('says the Studio Admin\'s account needs the plan when theirs pays', () => {
+    draw('admin');
+    expect(screen.getByRole('dialog')).toHaveTextContent('The Studio Admin pays for this Project');
+  });
+
+  it('copies the whole email and says so', async () => {
+    const user = userEvent.setup();
+    const written = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    draw('self');
+    await user.click(screen.getByRole('button', { name: 'Copy email' }));
+    const text = written.mock.calls[0]?.[0] ?? '';
+    for (const part of ['contact@breatic.ai', 'Applying for Breatic Enterprise (Relaxed Moderation)', 'lin@example.com', 'without a refund.']) expect(text).toContain(part);
+    await waitFor(() => expect(said).toHaveBeenCalledWith('Email copied'));
+  });
+
+  it('opens the email in the user\'s mail app, filled in', () => {
+    draw('self');
+    const href = screen.getByRole('link', { name: 'Write email' }).getAttribute('href') ?? '';
+    const mail = new URL(href);
+    expect(mail.protocol + mail.pathname).toBe('mailto:contact@breatic.ai');
+    expect(mail.searchParams.get('subject')).toBe('Applying for Breatic Enterprise (Relaxed Moderation)');
+    expect(mail.searchParams.get('body')).toContain('Breatic account: lin@example.com');
+    // A mail app reads + as a plus sign, so spaces travel as %20.
+    expect(href).not.toContain('+');
+  });
+
+  it('closes', async () => {
+    draw('self');
+    act(() => useRelaxedModerationDialog.setState({ open: false }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});

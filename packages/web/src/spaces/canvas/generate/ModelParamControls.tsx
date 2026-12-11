@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, type ModelEntry } from '@breatic/shared';
+import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';
 import { ChevronDown, Plus } from 'lucide-react';
 
 import { Button } from '@web/components/ui/button';
@@ -11,6 +11,9 @@ import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Textarea } from '@web/components/ui/textarea';
+import { useKeyPlan } from '@web/features/byok/byok-query';
+import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
+import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
 import { LIGHT_SPHERE } from '@web/spaces/canvas/generate/angle-spheres';
 import { CameraAngleControl } from '@web/spaces/canvas/generate/CameraAngleControl';
 import { SWATCH, SWATCH_DOT, Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
@@ -216,6 +219,30 @@ function ModelControlRow({ control, label, shown, customShown, onChange, autoNot
 }
 
 /**
+ * The relaxed moderation switch (inner#2376): for a Project whose payer may not turn it on, a press says how to apply.
+ * @param root0 - Props.
+ * @param root0.label - Its name on screen.
+ * @param root0.hint - What turning it on does.
+ * @param root0.shown - What it is set to.
+ * @param root0.onChange - Called with the changed param.
+ * @returns The switch row.
+ */
+function RelaxedModerationRow({ label, hint, shown, onChange }: Pick<ModelControlRowProps, 'label' | 'shown' | 'onChange'> & { hint: string | undefined }): React.JSX.Element {
+  const { projectId } = useCanvasContext();
+  const allowed = useKeyPlan(projectId).data?.relaxedModeration === true;
+  return (
+    <ParamToggleRow
+      id={`generate-param-${RELAXED_MODERATION}-toggle`}
+      label={label}
+      checked={shown === true}
+      onCheckedChange={(next) => onChange({ [RELAXED_MODERATION]: next })}
+      onLocked={allowed ? undefined : () => useRelaxedModerationDialog.setState({ open: true })}
+      hint={hint}
+    />
+  );
+}
+
+/**
  * The control itself, in the shape its declaration calls for.
  * @param root0 - Props, as {@link ModelControlRow} takes them.
  * @param root0.control - The control this param calls for.
@@ -235,6 +262,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
   const prefix = `generate-param-${control.name}`;
   switch (control.kind) {
     case 'toggle':
+      if (control.name === RELAXED_MODERATION) return <RelaxedModerationRow label={label} hint={control.hint} shown={shown} onChange={onChange} />;
       return (
         <ParamToggleRow
           id={`${prefix}-toggle`}

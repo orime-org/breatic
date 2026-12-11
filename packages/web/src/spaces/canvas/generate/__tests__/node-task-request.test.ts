@@ -118,6 +118,24 @@ describe('runStepsFor', () => {
     expect(rest).toEqual(panel);
   });
 
+  it('runs relaxed moderation as the panel would, by whether the Project may have it (inner#2376)', () => {
+    const relaxed: ModelEntry = {
+      ...BASE,
+      name: 'loose',
+      params: { relaxed_moderation: { description: '', values: [true, false], default: true, fill: 'panel' } },
+      availability: { upstreams: [], exclusive: 'orime' },
+    };
+    const catalog = { ...CATALOG, image: [relaxed] };
+    const proposal: CanvasProposal = { nodes: [{ role: 'generate', type: 'image', name: 'Fox', mode: 't2i', model: 'loose', takesPrompt: true, prompt: [{ text: 'a fox' }] }], edges: [], rationale: '' };
+    const { nodeIds } = placeAndRun(proposal);
+    const sent = (relaxedModeration: boolean): unknown =>
+      runStepsFor({
+        projectId: 'p', spaceId: 's', proposal, nodeIds, catalog,
+        keyPlan: { payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration, models: {}, upstreamNames: {} },
+      })[0]?.request.params.relaxed_moderation;
+    expect([sent(true), sent(false)]).toEqual([true, false]);
+  });
+
   it('sends a source node\'s material as its real address', () => {
     const { nodeIds, steps } = placeAndRun({
       nodes: [

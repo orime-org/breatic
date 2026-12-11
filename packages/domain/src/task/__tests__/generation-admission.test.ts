@@ -8,10 +8,13 @@
  * (inner#1968 design 3.10 L5). The collaborators that write are doubles; their own behaviour is pinned where they live.
  */
 
+import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   loadProjectRole: vi.fn(),
+  findOwnerStudioId: vi.fn(),
+  hasActiveAgreement: vi.fn(),
   queueAdd: vi.fn(),
   withActorAdmission: vi.fn(),
   catalog: { image: [] as Array<{ name: string; display_name: string }>, video: [], audio: [], tts: [], three_d: [], total: 0 },
@@ -40,6 +43,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   withActorAdmission: h.withActorAdmission,
   projectAuthService: { loadProjectRole: h.loadProjectRole },
+  projectsRepo: { findOwnerStudioId: h.findOwnerStudioId },
+  hasActiveAgreement: h.hasActiveAgreement,
   createQueue: () => ({ add: h.queueAdd }),
   defaultJobOpts: () => ({ attempts: 3 }),
   getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000 }),
@@ -126,6 +131,8 @@ beforeEach(() => {
   h.order.length = 0;
   h.catalog.image = [{ name: "test-model", display_name: "Test Model" }];
   h.loadProjectRole.mockResolvedValue("editor");
+  h.findOwnerStudioId.mockResolvedValue("s1");
+  h.hasActiveAgreement.mockResolvedValue(false);
   h.withActorAdmission.mockImplementation(async (userId: string, callback: (tx: unknown, identity: unknown) => Promise<unknown>, version = 0) =>
     callback({}, { userId, accessVersion: version }));
   h.estimateTaskCredits.mockResolvedValue(12);
@@ -241,6 +248,47 @@ describe("admitting a generation request", () => {
       const admitted = await admit();
       expect(admitted.outcome === "refused" && admitted.refusal.detail).toEqual({ model: "Test Model", limit: { field: "prompt", measure: "characters", max: 8000 } });
       expect(admitted.outcome === "refused" && admitted.refusal.log).toEqual(expect.objectContaining({ reason: "input_refused" }));
+    });
+  });
+
+  describe("relaxed moderation (inner#2376)", () => {
+    const relaxed = (value: unknown): Partial<TaskCreateInput> => ({ params: { prompt: "a slow pan", relaxed_moderation: value } });
+
+    it("refuses it when the account that pays for the Studio has no enterprise agreement in force", async () => {
+      const admitted = await admit(relaxed(true));
+      expect(admitted.outcome).toBe("refused");
+      if (admitted.outcome !== "refused") return;
+      expect(admitted.refusal.reason).toBe("relaxed_moderation_not_allowed");
+      expect((admitted.refusal.error as { statusCode?: number }).statusCode).toBe(403);
+      expect(admitted.refusal.log).toEqual({ reason: "relaxed_moderation_not_allowed" });
+      expect(h.hasActiveAgreement).toHaveBeenCalledWith("s1");
+      expect(h.reserveCredits).not.toHaveBeenCalled();
+      expect(h.queueAdd).not.toHaveBeenCalled();
+    });
+
+    it("refuses it on a Project whose Studio is gone", async () => {
+      h.findOwnerStudioId.mockResolvedValue(undefined);
+      const admitted = await admit(relaxed(true));
+      expect(admitted.outcome === "refused" && admitted.refusal.reason).toBe("relaxed_moderation_not_allowed");
+    });
+
+    it("runs it, with the setting on its job, when that account has one", async () => {
+      h.hasActiveAgreement.mockResolvedValue(true);
+      expect((await admit(relaxed(true))).outcome).toBe("admitted");
+      expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ params: expect.objectContaining({ relaxed_moderation: true }) }), expect.anything());
+    });
+
+    it("is never let through without an agreement, whatever else the run sets (property)", async () => {
+      await fc.assert(fc.asyncProperty(fc.boolean(), fc.option(fc.boolean(), { nil: undefined }), fc.dictionary(fc.string(), fc.jsonValue()), async (active, value, rest) => {
+        h.hasActiveAgreement.mockResolvedValue(active);
+        const admitted = await admit({ params: { ...rest, prompt: "a slow pan", relaxed_moderation: value } });
+        expect(admitted.outcome).toBe(value === true && !active ? "refused" : "admitted");
+      }), { numRuns: 50 });
+    });
+
+    it.each([false, undefined])("asks nothing about the account when it is %s", async (value) => {
+      expect((await admit(relaxed(value))).outcome).toBe("admitted");
+      expect(h.hasActiveAgreement).not.toHaveBeenCalled();
     });
   });
 

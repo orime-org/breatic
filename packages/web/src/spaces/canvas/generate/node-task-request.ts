@@ -37,6 +37,7 @@ import {
   readCanvasGraph,
   type CanvasEdge,
 } from '@web/data/yjs/canvas-space';
+import type { KeyPlan } from '@web/data/api/byok';
 import { readShots } from '@web/data/yjs/node-storyboard';
 import { asContentView, type NodeRef } from '@web/data/yjs/node-view';
 import { readTextBodies } from '@web/data/yjs/use-text-body';
@@ -87,6 +88,8 @@ export interface NodeTaskRequestInput extends NodeTarget {
    * off the query cache (`firstVoiceKey`); without it such a node sends no voice.
    */
   firstVoiceOf?: FirstVoiceOf;
+  /** The Project's key plan, once read: whether its runs may have relaxed moderation. */
+  keyPlan?: KeyPlan;
 }
 
 /** One step of a proposal card's run, as `POST /canvas/runs` takes it. */
@@ -229,6 +232,7 @@ function imageRequest(input: NodeTaskRequestInput, graph: Graph): TaskCreateInpu
     edges: graph.edges,
     models: modelsForModality(input.catalog, 'image'),
     textById: referencedText(input, graph),
+    keyPlan: input.keyPlan,
   };
   const rows = buildGeneratePanelViewModel(base);
   const fragment = getPromptFragment(projectId, spaceId, nodeId, rows.mode);
@@ -250,7 +254,7 @@ function videoRequest(input: NodeTaskRequestInput, graph: Graph): TaskCreateInpu
   const { projectId, spaceId, nodeId } = input;
   const models = modelsForModality(input.catalog, 'video');
   const mode = nodeVideoMode(graph.nodes, nodeId, filterAvailableModes(VIDEO_MODE_OPTIONS, models));
-  const base = { nodeId, nodes: graph.nodes, edges: graph.edges, models, mode, textById: referencedText(input, graph) };
+  const base = { nodeId, nodes: graph.nodes, edges: graph.edges, models, mode, textById: referencedText(input, graph), keyPlan: input.keyPlan };
   const probe = buildVideoPanelViewModel(base);
   const spec = shotsOn(probe);
   const shots = spec ? (readShots(projectId, spaceId, nodeId) ?? []) : [];
@@ -435,6 +439,7 @@ function swapMarkers(params: Record<string, unknown>, markers: ReadonlyMap<strin
  * @param input.nodeIds - The node at each proposal index, as placement returned them.
  * @param input.catalog - The model catalog.
  * @param input.firstVoiceOf - The voice an audio node with none picked runs.
+ * @param input.keyPlan - The Project's key plan, once read.
  * @returns One step per generate node, in proposal order.
  * @throws {Error} When a step's node is not a generation node, or a result would land where no address goes.
  */
@@ -445,13 +450,14 @@ export function runStepsFor(input: {
   nodeIds: readonly string[];
   catalog: ModelCatalog;
   firstVoiceOf?: FirstVoiceOf;
+  keyPlan?: KeyPlan;
 }): RunStep[] {
-  const { projectId, spaceId, proposal, nodeIds, catalog, firstVoiceOf } = input;
+  const { projectId, spaceId, proposal, nodeIds, catalog, firstVoiceOf, keyPlan } = input;
   const { graph, markers } = withMarkers(readCanvasGraph(projectId, spaceId), proposal, nodeIds);
   return proposal.nodes.flatMap((node, step) => {
     const nodeId = nodeIds[step];
     if (node.role !== 'generate' || !nodeId) return [];
-    const request = requestOn({ projectId, spaceId, nodeId, catalog, firstVoiceOf }, graph);
+    const request = requestOn({ projectId, spaceId, nodeId, catalog, firstVoiceOf, keyPlan }, graph);
     return [{ step, node_id: nodeId, request: { ...request, params: swapMarkers(request.params, markers) } }];
   });
 }

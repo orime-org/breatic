@@ -1332,7 +1332,14 @@ export function renderProductGuide(): string {
       `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
       "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
-      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting.",
+      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. Some " +
+      `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
+      "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
+      "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +
+      `and clicking it opens ${quoted(t("canvas.generatePanel.relaxedModeration.title"))}, a dialog with the email ` +
+      `applying for one already written: ${quoted(t("canvas.generatePanel.relaxedModeration.copy"))} copies it, ` +
+      `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
+      "there for a model that runs on the payer's own key, and only the user can turn it on.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
       "axis, named in English as the model reads them (for example Truck left, Pan right, Push in, Static shot); " +

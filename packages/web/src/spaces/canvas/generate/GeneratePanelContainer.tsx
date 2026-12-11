@@ -86,6 +86,8 @@ import {
   useGenerating,
 } from '@web/spaces/canvas/generate/submit-generation';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
+import { useKeyPlan } from '@web/features/byok/byok-query';
+import { panelModels } from '@web/spaces/canvas/generate/relaxed-moderation';
 import { PromptNotUsedNotice } from '@web/spaces/canvas/generate/PromptNotUsedNotice';
 import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 
@@ -186,6 +188,7 @@ function GeneratePanelBody({
   // sanitizeModelCatalog, so catalog.image is a guaranteed ModelEntry[] — no
   // per-field guarding needed here.
   const models = React.useMemo(() => modelsForModality(catalog, 'image'), [catalog]);
+  const { data: keyPlan } = useKeyPlan(projectId);
 
   const {
     promptText,
@@ -252,8 +255,8 @@ function GeneratePanelBody({
   const textById = useTextBodies(projectId, spaceId, textNodeIds);
   const vm: GeneratePanelViewModel = React.useMemo(
     () =>
-      buildGeneratePanelViewModel({ nodeId, nodes, edges, models, textById }),
-    [nodeId, nodes, edges, models, textById],
+      buildGeneratePanelViewModel({ nodeId, nodes, edges, models, textById, keyPlan }),
+    [nodeId, nodes, edges, models, textById, keyPlan],
   );
   // Read during render: `getPromptFragment` is a synchronous document read with
   // no side effect. Each mode keeps its own prompt (#2218), so a mode switch
@@ -278,10 +281,10 @@ function GeneratePanelBody({
   // EVERY canvas graph mutation (nodes/edges deps), and its freshly-filtered
   // models array would defeat ModelPicker's React.memo each frame of any node
   // drag (memo discipline: a memo'd component's props must all be stable).
-  // Same selection as vm.models, memoized on [models, mode] alone.
+  // Same selection as vm.models, with the switches this Project's runs can have.
   const stableModels = React.useMemo(
-    () => selectModeModels(models, vm.mode),
-    [models, vm.mode],
+    () => panelModels(selectModeModels(models, vm.mode), keyPlan),
+    [models, vm.mode, keyPlan],
   );
   // The modes this deployment can serve (#1951). Memoized on [models] alone
   // for the same reason as the line above: it flows down three React.memo
@@ -343,9 +346,10 @@ function GeneratePanelBody({
         // downstream looks at. Stated rather than omitted — the parameter is
         // required so that leaving it out can never be an oversight.
         textById: EMPTY_TEXT,
+        keyPlan,
       });
     },
-    [projectId, spaceId, nodeId, models],
+    [projectId, spaceId, nodeId, models, keyPlan],
   );
 
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
