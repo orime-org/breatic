@@ -42,6 +42,9 @@ import { docName, getDoc } from '@web/data/yjs/manager';
 /** The origin collab's writes arrive under: a remote one, which no page's undo records. */
 export const FAKE_COLLAB_ORIGIN = { fakeCollab: true };
 
+/** The origin of a page's changes in a copy of collab's own ({@link FakeCollab.keepCopy}). */
+const FROM_PAGE = { fromPage: true };
+
 /** Who collab writes as. */
 export interface FakeCollabCaller {
   userId: string;
@@ -212,6 +215,7 @@ export class FakeCollab {
   /** When set, requests are recorded but neither written nor answered until {@link release}, as a slow collab. */
   holding = false;
   private readonly providers = new Map<string, object>();
+  private readonly copies = new Map<string, Y.Doc>();
   private heldBack: Array<() => void> = [];
   private inFlight: Array<Promise<void>> = [];
 
@@ -275,7 +279,46 @@ export class FakeCollab {
     for (const handle of held) handle();
   }
 
-  /** Back to a fresh collab: default caller, no requests, no refusal, no holding, no connections. */
+  /** Loses every request held back: they are never written, and the page hears nothing of them. */
+  lose(): void {
+    this.heldBack = [];
+  }
+
+  /**
+   * Writes one document in a copy of collab's own, joined to the page's by updates both ways, as real collab does.
+   * Without it requests are written straight into the page's document, where a position whose letters an undo wrote
+   * back still resolves, though in collab's copy, which knows nothing of the page's undo, it does not. Called again
+   * for a document opened anew, it loads the copy into it.
+   * @param name - The document's name.
+   */
+  keepCopy(name: string): void {
+    const copy = this.copies.get(name) ?? new Y.Doc();
+    this.copies.set(name, copy);
+    const page = getDoc(name);
+    Y.applyUpdate(page, Y.encodeStateAsUpdate(copy), FAKE_COLLAB_ORIGIN);
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(page), FROM_PAGE);
+    /**
+     * The page's change reaches collab.
+     * @param update - The change.
+     * @param origin - Who made it.
+     */
+    const up = (update: Uint8Array, origin: unknown): void => {
+      if (origin !== FAKE_COLLAB_ORIGIN) Y.applyUpdate(copy, update, FROM_PAGE);
+    };
+    /**
+     * Collab's change reaches the page.
+     * @param update - The change.
+     * @param origin - Who made it.
+     */
+    const down = (update: Uint8Array, origin: unknown): void => {
+      if (origin !== FROM_PAGE) Y.applyUpdate(page, update, FAKE_COLLAB_ORIGIN);
+    };
+    page.on('update', up);
+    copy.on('update', down);
+    page.on('destroy', () => copy.off('update', down));
+  }
+
+  /** Back to a fresh collab: default caller, no requests, no refusal, no holding, no connections, no copies. */
   reset(): void {
     this.caller = { userId: 'u1', role: 'editor' };
     this.requests.length = 0;
@@ -283,6 +326,7 @@ export class FakeCollab {
     this.holding = false;
     this.heldBack = [];
     this.providers.clear();
+    this.copies.clear();
     this.inFlight = [];
   }
 
@@ -309,7 +353,7 @@ export class FakeCollab {
     try {
       if (this.refusal !== null) throw new Refusal(this.refusal.code, this.refusal.message);
       if (!canComment(this.caller.role)) throw new Refusal('FORBIDDEN', 'This role cannot write annotations');
-      const doc = getDoc(name);
+      const doc = this.copies.get(name) ?? getDoc(name);
       let result: Record<string, unknown> | undefined;
       let pending: Promise<unknown> = Promise.resolve();
       doc.transact(() => {

@@ -22,7 +22,7 @@ import { documentCommentThreads } from '@breatic/shared';
 
 import { annotationNoticesApi } from '@web/data/api/annotation-notices';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
-import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { _resetForTests, destroyDoc, docName, getDoc } from '@web/data/yjs/manager';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { SIZE_COPY_EN, enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import { AnnotationPlaceProvider } from '@web/features/annotation-mentions/use-annotation-notices';
@@ -30,7 +30,7 @@ import { toast } from '@web/lib/toast';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { openCommentDraft, openMediaCommentDraft } from '@web/spaces/document/document-comment-entries';
 import { MEDIA_BLOCK_ID } from '@web/spaces/document/document-comment-media';
-import { _resetDocumentEditorCacheForTests, type DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
+import { _resetDocumentEditorCacheForTests, evictDocumentEditor, type DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
@@ -57,20 +57,32 @@ let awareness: Awareness;
 let handle: DocumentEditorHandle;
 /** Takes the page off and puts it back over the same editor, as a Space tab switch does. */
 let remount: () => void;
+/** Takes the page off. */
+let takeOff: () => void;
+/** Lets go of the editor, the way a page taken off does. */
+let letGo: () => void;
+
+/** Opens the document and builds its editor. */
+async function openEditor(): Promise<void> {
+  doc = getDoc(NAME);
+  awareness = new Awareness(doc);
+  const { result, unmount } = renderHook(() =>
+    useDocumentEditor({ doc, name: NAME, caretProvider: { awareness }, readWho: () => ({ role: 'editor', viewerId: 'u1' }) }),
+  );
+  letGo = unmount;
+  await waitFor(() => expect(result.current).not.toBeNull());
+  handle = result.current!;
+}
 
 beforeEach(async () => {
   vi.mocked(annotationNoticesApi.send).mockResolvedValue({ told: 1 });
-  doc = getDoc(NAME);
-  awareness = new Awareness(doc);
-  const { result } = renderHook(() =>
-    useDocumentEditor({ doc, name: NAME, caretProvider: { awareness }, readWho: () => ({ role: 'editor', viewerId: 'u1' }) }),
-  );
-  await waitFor(() => expect(result.current).not.toBeNull());
-  handle = result.current!;
+  await openEditor();
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  // A request left unanswered gives up thirty seconds later, in the middle of another case.
+  await collabRefuses();
   vi.clearAllMocks();
   resetAnnotationSendQueueForTests();
   clearAllDocSizes();
@@ -80,21 +92,27 @@ afterEach(() => {
   fakeCollab.reset();
 });
 
-/**
- * Mounts the page over this body.
- * @param blocks - The body.
- */
-function show(blocks: unknown[] = [WORDS]): void {
+/** Mounts the page over the editor. */
+function mountPage(): void {
   const page = (
     <AnnotationPlaceProvider place={PLACE}>
       <DocumentEditor handle={handle} myRole='editor' readOnly={false} />
     </AnnotationPlaceProvider>
   );
   let shown = render(page);
+  takeOff = () => shown.unmount();
   remount = () => {
     shown.unmount();
     shown = render(page);
   };
+}
+
+/**
+ * Mounts the page over this body.
+ * @param blocks - The body.
+ */
+function show(blocks: unknown[] = [WORDS]): void {
+  mountPage();
   act(() => {
     handle.editor.replaceBlocks(handle.editor.document, blocks as never);
   });
@@ -494,5 +512,395 @@ describe('a new Document comment in a full Space (A13)', () => {
     expect(screen.queryByTestId('doc-comment-sending-card')).toBeNull();
     expect(vi.mocked(toast.warning).mock.calls.map(([words]) => words)).toEqual([SIZE_COPY_EN.T_ADD]);
     expect(fakeCollab.requests).toEqual([]);
+  });
+});
+
+// ── Where a comment not written yet stands in the body (design 7.1, "where a new document comment stands") ──
+
+/** A second line, with a word the first one has too: a comment put on the wrong line shows. */
+const NEXT = { id: 'next', type: 'paragraph', content: 'delta bravo echo' };
+const WORDS_GONE = 'The text was changed or deleted.';
+const PICTURE_GONE = 'This media was deleted.';
+
+/**
+ * The words one class paints, each with the line it stands in.
+ * @param selector - The painted elements.
+ * @returns Them as `line:words`, in body order.
+ */
+function wordsUnder(selector: string): string[] {
+  return [...handle.editor.prosemirrorView!.dom.querySelectorAll(selector)].map(
+    (el) => `${el.closest('[data-id]')?.getAttribute('data-id') ?? '?'}:${el.textContent ?? ''}`,
+  );
+}
+
+/**
+ * The words highlighted as a comment not written yet.
+ * @returns Them.
+ */
+const highlighted = (): string[] => wordsUnder('.doc-comment-draft-mark');
+
+/**
+ * The words highlighted as a written comment's.
+ * @returns Them.
+ */
+const marked = (): string[] => wordsUnder('.bn-thread-mark:not([data-orphan="true"])');
+
+/**
+ * Where some words stand in the body, the first time they occur.
+ * @param words - The words.
+ * @returns Where they start and end.
+ */
+function placeOf(words: string): { from: number; to: number } {
+  let from = -1;
+  handle.editor.prosemirrorState.doc.descendants((node, pos) => {
+    const at = node.isText && from === -1 ? node.text!.indexOf(words) : -1;
+    if (at >= 0) from = pos + at;
+    return true;
+  });
+  expect(from, `"${words}" in the body`).toBeGreaterThan(-1);
+  return { from, to: from + words.length };
+}
+
+/**
+ * Writes a comment, leaving Save to be pressed.
+ * @param range - What it is about.
+ * @param range.from - Where that starts.
+ * @param range.to - Where it ends.
+ * @param text - What it says.
+ */
+async function writeComment(range: { from: number; to: number }, text: string): Promise<void> {
+  act(() => openCommentDraft(handle.editor, [range]));
+  await writeIn(await screen.findByTestId('doc-comment-draft-input'), text);
+}
+
+/**
+ * Sends a comment, collab holding its answer.
+ * @param words - What it is about.
+ * @param text - What it says.
+ */
+async function send(words: string, text = `about ${words}`): Promise<void> {
+  fakeCollab.holding = true;
+  await writeComment(placeOf(words), text);
+  await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
+}
+
+/** Presses Save and lets collab refuse the comment. */
+async function saveRefused(): Promise<void> {
+  fakeCollab.holding = true;
+  await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
+  await collabRefuses();
+}
+
+/** Presses Save and loses the comment on its way, until the page has waited as long as it waits. */
+async function saveUnheard(): Promise<void> {
+  fakeCollab.holding = true;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  vi.useRealTimers();
+  fakeCollab.lose();
+  fakeCollab.holding = false;
+}
+
+/** Presses Retry and lets collab write it. */
+async function retryLands(): Promise<void> {
+  await userEvent.click(screen.getByTestId('annotation-send-retry'));
+  await act(() => fakeCollab.settled());
+}
+
+/**
+ * Deletes words as one step of the undo history.
+ * @param words - The words.
+ */
+function deleteWords(words: string): void {
+  const { from, to } = placeOf(words);
+  handle.undoManager.stopCapturing();
+  act(() => {
+    const view = handle.editor.prosemirrorView!;
+    view.dispatch(view.state.tr.delete(from, to));
+  });
+  handle.undoManager.stopCapturing();
+}
+
+/** Presses undo. */
+function undo(): void {
+  act(() => {
+    handle.editor.undo();
+  });
+}
+
+/** Both states of a comment not written yet, and what brings it there once it was sent. */
+const STATUSES: ReadonlyArray<readonly ['sending' | 'failed', () => Promise<void>]> = [
+  ['sending', async () => undefined],
+  ['failed', collabRefuses],
+];
+
+/** Edits that leave the user's words as they were, though not the letters the first send named. */
+const EDITS: ReadonlyArray<readonly [string, () => void]> = [
+  ['made a list item', () => act(() => {
+    handle.editor.updateBlock('words', { type: 'bulletListItem' } as never);
+  })],
+  ['moved past another line', () => act(() => {
+    handle.editor.setTextCursorPosition('words', 'start');
+    handle.editor.moveBlocksDown();
+  })],
+  ['deleted and brought back by undo', () => {
+    deleteWords('bravo');
+    undo();
+  }],
+];
+
+/** Closes the document's Space tab and opens it again: the page and the editor go, the document is loaded from collab. */
+async function reopenTab(): Promise<void> {
+  takeOff();
+  letGo();
+  evictDocumentEditor(NAME);
+  awareness.destroy();
+  destroyDoc(NAME);
+  fakeCollab.keepCopy(NAME);
+  await openEditor();
+  mountPage();
+  if (screen.queryByTestId('doc-comment-rail') === null) await userEvent.click(screen.getByTestId('doc-rail-comments'));
+}
+
+/**
+ * Reads the comment panel: each comment not written yet with its status, its quote and whether it has Retry, then each
+ * notice of a comment with nowhere left to stand, then each written comment's quote.
+ * @returns One line for each.
+ */
+function panel(): string[] {
+  /**
+   * What a card quotes.
+   * @param card - The card.
+   * @returns Its quote.
+   */
+  const quoteOf = (card: HTMLElement): string => within(card).getByTestId('doc-comment-card-quote').textContent ?? '';
+  return [
+    ...screen.queryAllByTestId('doc-comment-sending-card').map((card) =>
+      `${card.getAttribute('data-status') ?? '?'}: ${quoteOf(card)}${within(card).queryByTestId('annotation-send-retry') === null ? '' : ' [Retry]'}`),
+    ...screen.queryAllByTestId('doc-comment-draft-dropped').map((notice) => `notice: ${notice.textContent ?? ''}`),
+    ...screen.queryAllByTestId('doc-comment-card').map((card) => `written: ${quoteOf(card)}`),
+  ];
+}
+
+/**
+ * Waits for the panel to hold these and nothing else.
+ * @param lines - What it is to hold, as {@link panel} reads it.
+ */
+async function expectPanel(...lines: string[]): Promise<void> {
+  await waitFor(() => expect(panel()).toEqual(lines));
+}
+
+describe.each([
+  ['refused', saveRefused],
+  ['not answered', saveUnheard],
+])('Retry of a Document comment that was %s (design 7.1)', (_how, save) => {
+  beforeEach(() => fakeCollab.keepCopy(NAME));
+
+  it('control: marks its words when the body was not edited', async () => {
+    show([WORDS, NEXT]);
+    await writeComment(placeOf('bravo'), 'about bravo');
+    await save();
+    await retryLands();
+
+    expect(marked()).toEqual(['words:bravo']);
+    await expectPanel('written: bravo');
+  });
+
+  it.each(EDITS)('marks the words highlighted just before it when their line was %s', async (_edited, edit) => {
+    show([WORDS, NEXT]);
+    await writeComment(placeOf('bravo'), 'about bravo');
+    await save();
+    edit();
+    expect(highlighted()).toEqual(['words:bravo']);
+    await retryLands();
+
+    expect(marked()).toEqual(['words:bravo']);
+    await expectPanel('written: bravo');
+  });
+
+  it('marks every line of a comment over two when one was made a list item', async () => {
+    show([WORDS, NEXT]);
+    await writeComment({ from: placeOf('charlie').from, to: placeOf('delta').to }, 'about both');
+    await save();
+    act(() => {
+      handle.editor.updateBlock('words', { type: 'bulletListItem' } as never);
+    });
+    expect(highlighted()).toEqual(['words:charlie', 'next:delta']);
+    await retryLands();
+
+    expect(marked()).toEqual(['words:charlie', 'next:delta']);
+    await expectPanel('written: charlie delta');
+  });
+});
+
+describe('a Document comment not written yet when its Space tab is closed and opened again (design 7.1)', () => {
+  beforeEach(() => fakeCollab.keepCopy(NAME));
+
+  it('control: a written comment is back with its card and its highlight', async () => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    await collabAnswers();
+    await reopenTab();
+
+    await waitFor(() => expect(marked()).toEqual(['words:bravo']));
+    await expectPanel('written: bravo');
+  });
+
+  it.each(STATUSES)('is back with its card and its highlight while %s', async (status, settle) => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    await settle();
+    await expectPanel(`${status}: bravo${status === 'failed' ? ' [Retry]' : ''}`);
+    await reopenTab();
+
+    await expectPanel(`${status}: bravo${status === 'failed' ? ' [Retry]' : ''}`);
+    expect(highlighted()).toEqual(['words:bravo']);
+  });
+
+  it.each(EDITS)('is back on its words, and Retry marks them, when their line was %s before', async (_edited, edit) => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    await collabRefuses();
+    edit();
+    await expectPanel('failed: bravo [Retry]');
+    await reopenTab();
+
+    await expectPanel('failed: bravo [Retry]');
+    expect(highlighted()).toEqual(['words:bravo']);
+    await retryLands();
+    expect(marked()).toEqual(['words:bravo']);
+    await expectPanel('written: bravo');
+  });
+
+  it('is back with its card when it is on a picture', async () => {
+    show([WORDS, PICTURE]);
+    await saveUnansweredOnPicture();
+    await collabRefuses();
+    await reopenTab();
+
+    await expectPanel('failed: a.png [Retry]');
+  });
+
+  it('still says its words are gone when they were deleted before', async () => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    await collabRefuses();
+    deleteWords('bravo');
+    await expectPanel(`notice: ${WORDS_GONE}`);
+    await reopenTab();
+
+    await expectPanel(`notice: ${WORDS_GONE}`);
+  });
+});
+
+describe('a Document comment not written yet whose deleted words undo brings back (design 7.1)', () => {
+  beforeEach(() => fakeCollab.keepCopy(NAME));
+
+  it('control: is back when nothing else was sent or answered meanwhile', async () => {
+    show([WORDS, NEXT]);
+    await send('alpha');
+    await collabRefuses();
+    deleteWords('alpha');
+    await expectPanel(`notice: ${WORDS_GONE}`);
+    undo();
+
+    await expectPanel('failed: alpha [Retry]');
+    expect(highlighted()).toEqual(['words:alpha']);
+  });
+
+  it('is back with its highlight, card, quote and Retry when it failed meanwhile', async () => {
+    show([WORDS, NEXT]);
+    await send('alpha');
+    deleteWords('alpha');
+    await collabRefuses();
+    await expectPanel(`notice: ${WORDS_GONE}`);
+    undo();
+
+    await expectPanel('failed: alpha [Retry]');
+    expect(highlighted()).toEqual(['words:alpha']);
+  });
+
+  it('is back with its highlight, card, quote and Retry when another comment was sent meanwhile', async () => {
+    show([WORDS, NEXT]);
+    await send('alpha');
+    await collabRefuses();
+    deleteWords('alpha');
+    await send('charlie');
+    undo();
+
+    await waitFor(() => expect(highlighted()).toEqual(['words:alpha', 'words:charlie']));
+    await expectPanel('failed: alpha [Retry]', 'sending: charlie');
+  });
+
+  it('is back with its highlight, card, quote and Retry when another comment landed meanwhile', async () => {
+    show([WORDS, NEXT]);
+    await send('alpha');
+    await collabRefuses();
+    await send('charlie');
+    deleteWords('alpha');
+    await collabAnswers();
+    expect(marked()).toEqual(['words:charlie']);
+    undo();
+
+    await expectPanel('failed: alpha [Retry]', 'written: charlie');
+    expect(highlighted()).toEqual(['words:alpha']);
+  });
+});
+
+describe('the card of a Document comment not written yet follows the body (design 7.1)', () => {
+  it('control: quotes the new words when they grew', async () => {
+    show();
+    await send('alpha');
+    const { from } = placeOf('pha');
+    act(() => {
+      const view = handle.editor.prosemirrorView!;
+      view.dispatch(view.state.tr.insertText('XX', from));
+    });
+
+    await expectPanel('sending: alXXpha');
+    expect(washed()).toEqual(['alXXpha']);
+  });
+
+  it.each(STATUSES)('quotes the new words when one letter was replaced while %s', async (status, settle) => {
+    show();
+    await send('alpha');
+    await settle();
+    await expectPanel(`${status}: alpha${status === 'failed' ? ' [Retry]' : ''}`);
+    const { from } = placeOf('pha');
+    act(() => {
+      const view = handle.editor.prosemirrorView!;
+      view.dispatch(view.state.tr.insertText('X', from, from + 1));
+    });
+
+    expect(washed()).toEqual(['alXha']);
+    await expectPanel(`${status}: alXha${status === 'failed' ? ' [Retry]' : ''}`);
+  });
+
+  it('says the picture is gone once it is deleted, the comment having failed before', async () => {
+    show([WORDS, PICTURE]);
+    await saveUnansweredOnPicture();
+    await collabRefuses();
+    await expectPanel('failed: a.png [Retry]');
+    act(() => {
+      handle.editor.removeBlocks(['pic']);
+    });
+
+    await expectPanel(`notice: ${PICTURE_GONE}`);
+  });
+
+  it('is back with Retry when undo brings its picture back', async () => {
+    show([WORDS, PICTURE]);
+    await saveUnansweredOnPicture();
+    handle.undoManager.stopCapturing();
+    act(() => {
+      handle.editor.removeBlocks(['pic']);
+    });
+    handle.undoManager.stopCapturing();
+    await collabRefuses();
+    await expectPanel(`notice: ${PICTURE_GONE}`);
+    undo();
+
+    await expectPanel('failed: a.png [Retry]');
   });
 });
