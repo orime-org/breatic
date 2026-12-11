@@ -133,13 +133,11 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
  * refusal is announced as it arrives, a write that got no answer here.
  * @param docName - The Space document the write belongs to.
  * @param write - The request's type and payload.
- * @returns What collab answered with, or null when it did not land.
  */
-export async function trySendAnnotationWrite(docName: string, write: AnnotationWrite): Promise<{ landed: true; result: AnnotationWriteResult } | null> {
+export async function trySendAnnotationWrite(docName: string, write: AnnotationWrite): Promise<void> {
   try {
-    return { landed: true, result: await sendAnnotationWrite(docName, write) };
+    await sendAnnotationWrite(docName, write);
   } catch (err) {
     if (!(err instanceof AnnotationWriteRefused)) toast.error(t('spaces.document.comment.writeFailed'));
-    return null;
   }
 }

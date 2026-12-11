@@ -164,9 +164,11 @@ export interface ThreadPost {
   request: (store: CollabThreadStore) => { docName: string; write: AnnotationWrite } | null;
   /** What the note says. */
   text: string;
+  /** Where it points, for a list that shows it with its time. */
+  label?: string;
   /** What an unanswered send says. */
   failedMessage: string;
-  /** What follows its landing: its notices. */
+  /** What follows its landing: its notices, its selection. */
   onLanded?: (result: AnnotationWriteResult) => void;
 }
 
@@ -190,6 +192,7 @@ export function postThreadWrite(store: object, post: ThreadPost): string | null 
     group,
     write: request.write,
     text: post.text,
+    ...(post.label === undefined ? {} : { label: post.label }),
     failedMessage: post.failedMessage,
     ...(post.onLanded === undefined ? {} : { onLanded: post.onLanded }),
   });

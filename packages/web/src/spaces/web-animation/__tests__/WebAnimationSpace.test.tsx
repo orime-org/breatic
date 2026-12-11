@@ -2089,8 +2089,6 @@ async function showAs(first: 'editor' | 'commenter'): Promise<(myRole: 'editor' 
   return (myRole, archived) => rerender(as(myRole, archived));
 }
 
-// inner#2291 design 7: a Commenter reads the Motion Space like a Viewer (read-only content, a connection that may
-// not write), and annotates like an Editor: Add annotation is there, the actions that change content are not.
 describe('the New and Modify dialog once the user may no longer edit (inner#2291)', () => {
   // An archived Project reaches the Space as a Viewer whatever the member's real role (ProjectPage).
   it.each([
@@ -2217,6 +2215,8 @@ describe('a Motion annotation being written once the user may no longer comment 
   });
 });
 
+// inner#2291 design 7: a Commenter reads the Motion Space like a Viewer (read-only content, a connection that may
+// not write), and annotates like an Editor: Add annotation is there, the actions that change content are not.
 describe('a Commenter in the Motion Space', () => {
   /**
    * Render the Motion Space for a Commenter: content read-only, their connection refused writes.

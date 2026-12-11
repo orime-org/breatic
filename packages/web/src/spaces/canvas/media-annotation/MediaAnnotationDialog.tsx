@@ -62,8 +62,8 @@ import { useSeekSelectionOnBind } from '@web/spaces/canvas/media-annotation/use-
 import { gridDuration, type BrowserFrameGrid } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { checkCommentAdd } from '@web/spaces/document/document-comment-thread-store';
-import { annotationSendGroup, postAnnotation, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
+import { postThreadWrite } from '@web/spaces/document/document-comment-thread-store';
+import { annotationSendGroup, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useThreads } from '@web/spaces/document/use-threads';
 import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } from '@web/stores/mark-draft';
 
@@ -265,7 +265,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   // Whether the discard being asked about closes the dialog too.
   const closeAfterDiscard = React.useRef(false);
   // Where this picture's notes wait while collab writes them (inner#2291 design 7.1).
-  const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), `media:${node.id}:${content ?? ''}`);
+  const sendTarget = `media:${node.id}:${content ?? ''}`;
+  const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), sendTarget);
   // Counts what the user did since a note was sent: a selection, a playhead move, a new note begun (inner#2222 DD §7.2).
   const moved = React.useRef(0);
   React.useEffect(() => {
@@ -279,18 +280,12 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
    * @returns Whether it went; false for a full Space, which said so.
    */
   const post = React.useCallback((anchor: MediaAnnotationAnchor, words: string): boolean => {
-    if (store === null || !checkCommentAdd(store, true).ok) return false;
+    if (store === null) return false;
     const text = words.trim();
-    const request = store.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { mediaAnchor: anchor } });
-    if (request === null) {
-      toast.error(t('canvas.mediaAnnotation.failed'));
-      return false;
-    }
     const sentAt = moved.current;
-    postAnnotation({
-      docName: request.docName,
-      group: sendGroup,
-      write: request.write,
+    return postThreadWrite(store, {
+      target: sendTarget,
+      request: (at) => at.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { mediaAnchor: anchor } }),
       text,
       // What its row will say once written (MediaAnnotationList Item): where it points, and that it has a pin or a drawing.
       label: [
@@ -304,9 +299,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         notify({ action: 'post', body: text }, noticeTargetRef.current(threadId), words);
         if (moved.current === sentAt && pickedIdRef.current === null) setPickedId(threadId);
       },
-    });
-    return true;
-  }, [store, sendGroup, timed, t, notify]);
+    }) !== null;
+  }, [store, sendTarget, timed, t, notify]);
   const write = React.useCallback((event: MediaAnnotationDraftEvent): void => {
     const { state, effects } = transitionMediaAnnotationDraft(draftRef.current, event);
     if (draftRef.current.status === 'idle' && state.status === 'writing') moved.current += 1;
