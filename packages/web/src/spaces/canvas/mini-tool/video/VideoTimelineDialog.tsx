@@ -11,9 +11,11 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { EMPTY_TIMELINE_WEB_RESOLUTION } from '@web/data/yjs/timeline-arrangement';
 import { useTranslation } from '@web/i18n/use-translation';
+import { isEditableTarget } from '@web/lib/is-editable-target';
 import { toast } from '@web/lib/toast';
 import { useBoxSize } from '@web/lib/use-box-size';
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
+import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
 import { plannedRunRefusalText } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
 import { VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
 import {
@@ -22,6 +24,7 @@ import {
 import { gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { TIMELINE_TRACK_HEADER_PX } from '@web/spaces/timeline/timeline-zoom';
 import { TimelineTrackArea } from '@web/spaces/timeline/TimelineTrackArea';
+import { useCanvasStore } from '@web/stores/canvas';
 
 export interface VideoTimelineDialogProps {
   open: boolean;
@@ -284,6 +287,19 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
 
 /**
  * The transitions timeline in the existing modal primitive (canvas design line 101): the current video first, the two clips
+/**
+ * Hands an undo or redo pressed in the Dialog outside a field to the canvas, whose own handler answers only its region.
+ * @param event - The key press.
+ * @throws {never} Never.
+ */
+function forwardHistoryKey(event: React.KeyboardEvent): void {
+  if (isEditableTarget(event.target as Element | null)) return;
+  const action = matchHistoryShortcut(event);
+  if (action === null) return;
+  event.preventDefault();
+  useCanvasStore.getState().requestHistoryCommand(action);
+}
+
  * trimmed on Timeline tracks, swapped, and joined by one transition; Export runs the panel's Run.
  * @param props - The current values and the callbacks that own edits.
  * @returns The Dialog.
@@ -291,5 +307,5 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
  */
 export function VideoTimelineDialog(props: VideoTimelineDialogProps): React.JSX.Element {
   const t = useTranslation();
-  return <Dialog open={props.open} onOpenChange={props.onOpenChange}><DialogContent className='h-[min(820px,calc(100vh-32px))] min-w-[960px] max-w-[1440px]' data-testid='video-timeline-dialog'><DialogHeader className='shrink-0'><DialogTitle>{t('canvas.miniTool.videoUI.editTimeline')}</DialogTitle><DialogDescription>{t('canvas.miniTool.videoUI.timelineInstructions')}</DialogDescription></DialogHeader>{props.open ? <TimelineWorkspace {...props} /> : null}</DialogContent></Dialog>;
+  return <Dialog open={props.open} onOpenChange={props.onOpenChange}><DialogContent className='h-[min(820px,calc(100vh-32px))] min-w-[960px] max-w-[1440px]' data-testid='video-timeline-dialog' onKeyDown={forwardHistoryKey}><DialogHeader className='shrink-0'><DialogTitle>{t('canvas.miniTool.videoUI.editTimeline')}</DialogTitle><DialogDescription>{t('canvas.miniTool.videoUI.timelineInstructions')}</DialogDescription></DialogHeader>{props.open ? <TimelineWorkspace {...props} /> : null}</DialogContent></Dialog>;
 }
