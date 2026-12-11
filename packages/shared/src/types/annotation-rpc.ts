@@ -70,7 +70,7 @@ const SegmentSchema = z
 
 const DocumentTargetSchema = z.object({ surface: z.literal("document") }).strict();
 const DocumentCreateTargetSchema = z
-  .object({ surface: z.literal("document"), segments: z.array(SegmentSchema).min(1).max(1000).optional() })
+  .object({ surface: z.literal("document"), segments: z.array(SegmentSchema).min(1).optional() })
   .strict();
 const MediaTargetSchema = z.object({ surface: z.literal("canvas-media"), nodeId: IdSchema }).strict();
 const MotionTargetSchema = z.object({ surface: z.literal("motion") }).strict();
