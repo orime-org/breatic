@@ -9,7 +9,7 @@ import { useUserProfiles } from '@web/data/use-user-profiles';
 import { toast } from '@web/lib/toast';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { alreadyAnnounced, postThreadReply, threadReplyGroup } from '@web/spaces/document/document-comment-thread-store';
+import { alreadyAnnounced, postThreadReply, repliesTo, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { mentionTextFromBody, type AnnotationTarget } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
@@ -95,7 +95,7 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
       ...(noticeTarget === undefined ? {} : { onLanded: () => notify({ action: 'reply', body: body.trim(), thread: before }, noticeTarget(threadId), body) }),
     });
   }, [store, thread.comments, noticeTarget, notify, failedMessage]);
-  const replyGroup = React.useCallback((threadId: string): string | null => threadReplyGroup(store, threadId), [store]);
+  const replyGroup = React.useCallback((threadId: string): string | null => threadSendGroup(store, repliesTo(threadId)), [store]);
   const onResolve = React.useCallback((threadId: string): void => { void run(() => store.resolveThread({ threadId })); }, [run, store]);
   const onReopen = React.useCallback((threadId: string): void => { void run(() => store.unresolveThread({ threadId })); }, [run, store]);
   const onDelete = React.useCallback((threadId: string): void => { void run(() => store.deleteThread({ threadId })); }, [run, store]);

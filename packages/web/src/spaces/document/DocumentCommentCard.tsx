@@ -59,7 +59,7 @@ import { openedBy } from '@web/spaces/document/document-comment-auth';
 import { mediaNameOf, type MediaQuote } from '@web/spaces/document/document-comment-media';
 import { getNodeIcon } from '@web/spaces/canvas/lib/node-icon';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
-import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
+import { AnnotationSendEntries, type AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import type {
   CommentCardView,
@@ -337,6 +337,21 @@ function Entry({
 }
 
 /**
+ * How the cards show a note this user has sent: their name and face.
+ * @returns The lead and the aside of its entry.
+ */
+export function useSentAsMe(): Required<Pick<React.ComponentProps<typeof AnnotationSendEntry>, 'lead' | 'aside'>> {
+  const t = useTranslation();
+  const me = useCurrentUserStore((s) => s.user);
+  const name = me?.name ?? t('spaces.document.comment.unknownAuthor');
+  const avatarUrl = me?.avatarUrl ?? null;
+  return React.useMemo(() => ({
+    lead: () => <span className='min-w-0 truncate font-medium'>{name}</span>,
+    aside: <StudioAvatar name={name} type='personal' avatarUrl={avatarUrl} size='sm' />,
+  }), [name, avatarUrl]);
+}
+
+/**
  * One thread's card.
  * @param root0 - See {@link DocumentCommentCardProps}.
  * @param root0.card - The thread to draw.
@@ -403,10 +418,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
     if (onReply(card.id, reply)) setReply('');
   }, [card.id, onReply, reply, setReply]);
   const sendGroup = replyGroup?.(card.id) ?? null;
-  const me = useCurrentUserStore((s) => s.user);
-  const myName = me?.name ?? t('spaces.document.comment.unknownAuthor');
-  const leadAsMe = React.useCallback(() => <span className='min-w-0 truncate font-medium'>{myName}</span>, [myName]);
-  const myFace = React.useMemo(() => <StudioAvatar name={myName} type='personal' avatarUrl={me?.avatarUrl ?? null} size='sm' />, [myName, me?.avatarUrl]);
+  const me = useSentAsMe();
 
   /** Throws away what was written, which is what Cancel and Escape do. */
   const callOff = React.useCallback(() => {
@@ -464,7 +476,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
       ))}
 
       {sendGroup === null ? null : (
-        <AnnotationSendEntries group={sendGroup} lead={leadAsMe} aside={myFace} className='mb-2' textClassName='text-sm' />
+        <AnnotationSendEntries group={sendGroup} {...me} className='mb-2' textClassName='text-sm' />
       )}
 
       {/* A settled thread takes no replies: the discussion is over until

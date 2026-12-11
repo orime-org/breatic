@@ -30,7 +30,7 @@ import { FilterButton } from '@web/components/FilterButton';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
-import { postThreadReply, threadReplyGroup } from '@web/spaces/document/document-comment-thread-store';
+import { postThreadReply, repliesTo, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -237,7 +237,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
   const replyGroup = React.useCallback(
     (threadId: string): string | null => {
       const store = commentsOn(editor)?.threadStore;
-      return store === undefined ? null : threadReplyGroup(store, threadId);
+      return store === undefined ? null : threadSendGroup(store, repliesTo(threadId));
     },
     [editor],
   );

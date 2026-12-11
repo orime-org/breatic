@@ -3,7 +3,7 @@
 
 /**
  * Adding an annotation at the playhead (#1490 design §13.7). The one writer is `transitionAnnotationDraft`; its
- * effects pause playback, ask before throwing text away, write the thread and toast.
+ * effects pause playback, ask before throwing text away and hand the annotation to the send queue.
  */
 
 import type { WebAnimationAnchor } from '@breatic/shared/space-content';
@@ -15,8 +15,7 @@ export type FramePoint = { x: number; y: number };
 export type AnnotationDraftState =
   | { status: 'idle' }
   | { status: 'picking'; executionId: string; timeSeconds: number }
-  | { status: 'writing'; executionId: string; timeSeconds: number; point: FramePoint | null; text: string }
-  | { status: 'sending'; executionId: string; timeSeconds: number; point: FramePoint | null; text: string };
+  | { status: 'writing'; executionId: string; timeSeconds: number; point: FramePoint | null; text: string };
 
 /** What can happen to the draft. */
 export type AnnotationDraftEvent =
@@ -24,8 +23,6 @@ export type AnnotationDraftEvent =
   | { type: 'click_frame'; point: FramePoint }
   | { type: 'type'; text: string }
   | { type: 'send' }
-  | { type: 'written' }
-  | { type: 'write_failed'; reason: string }
   | { type: 'cancel'; confirmed: boolean }
   | { type: 'switch_result'; confirmed: boolean };
 
@@ -33,8 +30,7 @@ export type AnnotationDraftEvent =
 export type AnnotationDraftEffect =
   | { type: 'pause' }
   | { type: 'confirm_discard' }
-  | { type: 'write'; anchor: WebAnimationAnchor; text: string }
-  | { type: 'toast_failed'; reason: string };
+  | { type: 'write'; anchor: WebAnimationAnchor; text: string };
 
 /** A transition's outcome. */
 export interface AnnotationDraftTransition {
@@ -87,20 +83,10 @@ export function transitionAnnotationDraft(state: AnnotationDraftState, event: An
         case 'send': {
           if (state.text.trim() === '') return stay;
           const { executionId, timeSeconds, point, text } = state;
-          return {
-            state: { status: 'sending', executionId, timeSeconds, point, text },
-            effects: [{ type: 'write', anchor: { executionId, timeSeconds, point }, text }],
-          };
+          return { state: ANNOTATION_DRAFT_IDLE, effects: [{ type: 'write', anchor: { executionId, timeSeconds, point }, text }] };
         }
         case 'cancel': case 'switch_result': return closeWriting(state, event.confirmed);
         default: return stay;
       }
-    case 'sending':
-      if (event.type === 'written') return IDLE;
-      if (event.type !== 'write_failed') return stay;
-      return {
-        state: { status: 'writing', executionId: state.executionId, timeSeconds: state.timeSeconds, point: state.point, text: state.text },
-        effects: [{ type: 'toast_failed', reason: event.reason }],
-      };
   }
 }

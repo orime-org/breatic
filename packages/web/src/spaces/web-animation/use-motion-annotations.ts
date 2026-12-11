@@ -14,7 +14,7 @@ import * as React from 'react';
 import type { ThreadData } from '@blocknote/core/comments';
 import type { WebAnimationAnchor } from '@breatic/shared/space-content';
 
-import { anchorOf } from '@web/spaces/web-animation/annotation-groups';
+import { anchorOf, type SendingAnnotation } from '@web/spaces/web-animation/annotation-groups';
 import { revealWithin } from '@web/lib/reveal-within';
 
 /** Which threads the annotation panel lists. */
@@ -30,6 +30,8 @@ export interface AnchoredThread {
 export interface MotionAnnotationsInput {
   /** The Space's threads, from `useThreads`. */
   threads: ThreadData[];
+  /** The Space's annotations sent and not yet written. */
+  sending: readonly SendingAnnotation[];
   /** The shown result. */
   selectedId: string | null;
   /** The thread the selection was asked to focus, until the playhead reaches its time. */
@@ -51,8 +53,12 @@ export interface MotionAnnotationsInput {
 export interface MotionAnnotations {
   /** The live threads on the shown result. */
   resultThreads: AnchoredThread[];
+  /** Those being sent on the shown result. */
+  resultSending: readonly SendingAnnotation[];
   /** The thread whose card is open. */
   activeThread: AnchoredThread | null;
+  /** The annotation being sent whose card is open; one card is open at a time. */
+  activeSending: SendingAnnotation | null;
   unresolvedCount: number;
   /** How many open threads the result a modification started from has. */
   openOnBaseCount: number;
@@ -65,12 +71,15 @@ export interface MotionAnnotations {
   setDraft: (threadId: string, body: string) => void;
   detailsOpen: boolean;
   setDetailsOpen: (open: boolean) => void;
-  openThread: (threadId: string) => void;
+  /** Opens the card of a thread, or of an annotation being sent, on its result. */
+  openThread: (id: string) => void;
   /** "Modified from": the base result's earliest open thread, or the base result itself. */
   openBase: () => void;
   closeThread: () => void;
-  /** Opens the card of a thread the user just wrote on the shown result. */
-  showWritten: (threadId: string) => void;
+  /** Opens the card of an annotation the user just sent on the shown result. */
+  showSent: (id: string) => void;
+  /** Puts the written thread's card where the sent annotation's is open. */
+  showWritten: (id: string, threadId: string) => void;
 }
 
 /**
@@ -80,7 +89,8 @@ export interface MotionAnnotations {
  * @throws {never} Never.
  */
 export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnotations {
-  const { threads, selectedId, focusThreadId, baseExecutionId, showResult, locate, openPanel, seek, onFocused } = input;
+  const { threads, sending, selectedId, focusThreadId, baseExecutionId, showResult, locate, openPanel, seek, onFocused } = input;
+  // The thread or the annotation being sent whose card is open.
   const [activeThreadId, setActiveThreadId] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<AnnotationFilter>('open');
   const [detailsOpen, setDetailsOpen] = React.useState(false);
@@ -100,12 +110,15 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
     const anchor = thread === undefined ? null : anchorOf(thread);
     return thread === undefined || anchor === null ? null : { thread, anchor };
   }, [threads, activeThreadId]);
+  const resultSending = React.useMemo(() => sending.filter((item) => item.anchor.executionId === selectedId), [sending, selectedId]);
+  const activeSending = resultSending.find((item) => item.id === activeThreadId) ?? null;
+  const activeAnchor = activeThread?.anchor ?? sending.find((item) => item.id === activeThreadId)?.anchor ?? null;
   // A thread's card belongs to its result: once another result shows, whichever entry showed it, the card closes and
   // does not come back on returning (design §7.1, §10.1). A result still being read shows none yet and closes nothing.
   const [shownId, setShownId] = React.useState(selectedId);
   if (selectedId !== shownId) {
     setShownId(selectedId);
-    if (selectedId !== null && activeThread !== null && activeThread.anchor.executionId !== selectedId) setActiveThreadId(null);
+    if (selectedId !== null && activeAnchor !== null && activeAnchor.executionId !== selectedId) setActiveThreadId(null);
   }
   const unresolvedCount = threads.filter((thread) => !thread.resolved && thread.deletedAt === undefined).length;
   // The open threads on the result a modification started from, earliest first (design §10.1).
@@ -116,17 +129,17 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
 
   const openThread = React.useCallback((threadId: string): void => {
     const thread = threads.find((item) => item.id === threadId);
-    const anchor = thread === undefined ? null : anchorOf(thread);
-    if (thread === undefined || anchor === null) return;
+    const anchor = thread === undefined ? sending.find((item) => item.id === threadId)?.anchor ?? null : anchorOf(thread);
+    if (anchor === null) return;
     showResult(() => {
       setDetailsOpen(false);
       setActiveThreadId(threadId);
-      if (thread.resolved) setFilter('all');
+      if (thread?.resolved === true) setFilter('all');
       setReveal({ threadId });
       openPanel();
       locate(anchor.executionId, threadId);
     });
-  }, [threads, showResult, openPanel, locate]);
+  }, [threads, sending, showResult, openPanel, locate]);
   const openBase = React.useCallback((): void => {
     const earliest = openOnBase[0];
     if (earliest !== undefined) {
@@ -140,7 +153,8 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
     });
   }, [openOnBase, openThread, baseExecutionId, showResult, locate]);
   const closeThread = React.useCallback((): void => setActiveThreadId(null), []);
-  const showWritten = React.useCallback((threadId: string): void => setActiveThreadId(threadId), []);
+  const showSent = React.useCallback((id: string): void => setActiveThreadId(id), []);
+  const showWritten = React.useCallback((id: string, threadId: string): void => setActiveThreadId((open) => (open === id ? threadId : open)), []);
   const setDraft = React.useCallback((threadId: string, body: string): void => setDrafts((current) => {
     const next = new Map(current);
     if (body === '') next.delete(threadId);
@@ -158,13 +172,13 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
   }, [reveal]);
   // The playhead jumps once the focused thread's result shows, and the focus is spent (design §10.1, §13.2).
   React.useEffect(() => {
-    if (focusThreadId === null || activeThread === null || activeThread.thread.id !== focusThreadId || activeThread.anchor.executionId !== selectedId) return;
-    seek(activeThread.anchor.timeSeconds);
+    if (focusThreadId === null || activeAnchor === null || activeThreadId !== focusThreadId || activeAnchor.executionId !== selectedId) return;
+    seek(activeAnchor.timeSeconds);
     onFocused(focusThreadId);
-  }, [focusThreadId, activeThread, selectedId, seek, onFocused]);
+  }, [focusThreadId, activeAnchor, activeThreadId, selectedId, seek, onFocused]);
 
   return {
-    resultThreads, activeThread, unresolvedCount, openOnBaseCount: openOnBase.length, filter, setFilter, viewportRef,
-    drafts, setDraft, detailsOpen, setDetailsOpen, openThread, openBase, closeThread, showWritten,
+    resultThreads, resultSending, activeThread, activeSending, unresolvedCount, openOnBaseCount: openOnBase.length, filter, setFilter, viewportRef,
+    drafts, setDraft, detailsOpen, setDetailsOpen, openThread, openBase, closeThread, showSent, showWritten,
   };
 }

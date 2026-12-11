@@ -30,7 +30,7 @@ import { documentCommentThreads } from '@breatic/shared';
 
 import type { UserSummary } from '@web/data/api/users';
 import { usersApi } from '@web/data/api/users';
-import { AnnotationWriteRefused } from '@web/data/yjs/annotation-rpc-client';
+import { AnnotationWriteRefused, type AnnotationWrite, type AnnotationWriteResult } from '@web/data/yjs/annotation-rpc-client';
 import { docNameOf } from '@web/data/yjs/manager';
 import { checkAdd, checkWrite, type SpaceWriteKind, type SpaceWriteResult } from '@web/data/yjs/space-write';
 import { CollabThreadStore } from '@web/spaces/document/collab-thread-store';
@@ -124,16 +124,75 @@ export function sizeGated(store: CollabThreadStore, doc: Y.Doc): CollabThreadSto
 }
 
 /**
- * The send-queue group a thread's replies wait in.
+ * The send-queue group of one target in a thread store's document.
  * @param store - The thread store.
- * @param threadId - The thread.
+ * @param target - The target: {@link NEW_THREADS}, {@link repliesTo} or {@link rewriteOf}.
  * @returns The group, or null for a store that does not write through collab or a document not open.
  */
-export function threadReplyGroup(store: object, threadId: string): string | null {
+export function threadSendGroup(store: object, target: string): string | null {
   if (!(store instanceof CollabThreadStore)) return null;
   const doc = storeDocs.get(store);
   const name = doc === undefined ? null : docNameOf(doc);
-  return name === null ? null : annotationSendGroup(name, `thread:${threadId}`);
+  return name === null ? null : annotationSendGroup(name, target);
+}
+
+/** The target new threads wait under. */
+export const NEW_THREADS = 'new-threads';
+
+/**
+ * The target a thread's replies wait under.
+ * @param threadId - The thread.
+ * @returns The target.
+ */
+export function repliesTo(threadId: string): string {
+  return `thread:${threadId}`;
+}
+
+/**
+ * The target a comment's rewrite waits under.
+ * @param commentId - The comment.
+ * @returns The target.
+ */
+export function rewriteOf(commentId: string): string {
+  return `rewrite:${commentId}`;
+}
+
+/** A write a box hands the send queue. */
+export interface ThreadPost {
+  target: string;
+  /** The request it is; null while the document is not open. */
+  request: (store: CollabThreadStore) => { docName: string; write: AnnotationWrite } | null;
+  /** What the note says. */
+  text: string;
+  /** What an unanswered send says. */
+  failedMessage: string;
+  /** What follows its landing: its notices. */
+  onLanded?: (result: AnnotationWriteResult) => void;
+}
+
+/**
+ * Hand a write to the send queue (inner#2291 design 7.1), behind the Space's size, so its box can close or take the next one.
+ * @param store - The thread store.
+ * @param post - The write.
+ * @returns Its id in the queue; null for blank words, a full Space (which said so) or a document not open.
+ */
+export function postThreadWrite(store: object, post: ThreadPost): string | null {
+  if (post.text === '' || !(store instanceof CollabThreadStore)) return null;
+  if (!checkCommentAdd(store, true).ok) return null;
+  const request = post.request(store);
+  const group = threadSendGroup(store, post.target);
+  if (request === null || group === null) {
+    toast.error(post.failedMessage);
+    return null;
+  }
+  return postAnnotation({
+    docName: request.docName,
+    group,
+    write: request.write,
+    text: post.text,
+    failedMessage: post.failedMessage,
+    ...(post.onLanded === undefined ? {} : { onLanded: post.onLanded }),
+  });
 }
 
 /** A reply a card hands the send queue. */
@@ -147,30 +206,20 @@ export interface ThreadReply {
 }
 
 /**
- * Hand a reply to the send queue (inner#2291 design 7.1), behind the Space's size, so the box can take the next one.
+ * Hand a reply to the send queue, as {@link postThreadWrite} does.
  * @param store - The thread store.
  * @param reply - The reply.
  * @returns Whether it was handed over; false for blank words, a full Space (which said so) or a document not open.
  */
 export function postThreadReply(store: object, reply: ThreadReply): boolean {
-  const body = reply.body.trim();
-  if (body === '' || !(store instanceof CollabThreadStore)) return false;
-  if (!checkCommentAdd(store, true).ok) return false;
-  const request = store.replyRequest(reply.threadId, asCommentBody(body) as CommentBody);
-  const group = threadReplyGroup(store, reply.threadId);
-  if (request === null || group === null) {
-    toast.error(reply.failedMessage);
-    return false;
-  }
-  postAnnotation({
-    docName: request.docName,
-    group,
-    write: request.write,
-    text: body,
+  const text = reply.body.trim();
+  return postThreadWrite(store, {
+    target: repliesTo(reply.threadId),
+    request: (at) => at.replyRequest(reply.threadId, asCommentBody(text) as CommentBody),
+    text,
     failedMessage: reply.failedMessage,
     ...(reply.onLanded === undefined ? {} : { onLanded: reply.onLanded }),
-  });
-  return true;
+  }) !== null;
 }
 
 /**

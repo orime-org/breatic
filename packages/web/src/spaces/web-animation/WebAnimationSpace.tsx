@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import type { CommentBody } from '@blocknote/core/comments';
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   Check, Download, Ellipsis, LayoutGrid, List, LoaderCircle, MessageSquare,
@@ -20,7 +21,6 @@ import { spaceTasksQueryKey } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
 import { refusalSentence, serverMessage } from '@web/data/api/server-message';
 import { timelineApi, type WebAnimationAcceptBody, type WebAnimationAcceptRequest } from '@web/data/api/timeline';
-import { AnnotationResend } from '@web/data/yjs/annotation-rpc-client';
 import { useProjectSpaceList, type ProjectSpace } from '@web/data/yjs/project-meta';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { useSpaceConnection } from '@web/data/yjs/space-connection';
@@ -33,10 +33,11 @@ import { canvasOrigin, canvasesOldestFirst } from '@web/spaces/canvas/place-on-c
 import { placeVideoOnCanvas } from '@web/spaces/canvas/place-video-on-canvas';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { alreadyAnnounced } from '@web/spaces/document/document-comment-thread-store';
+import { checkCommentAdd, NEW_THREADS, postThreadWrite, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
+import { DocumentCommentSendingCard } from '@web/spaces/document/DocumentCommentSendingCard';
 import { useTimelineLimitsQuery } from '@web/spaces/timeline/use-timeline-limits';
 import { ANNOTATION_DRAFT_IDLE, transitionAnnotationDraft, type AnnotationDraftEvent, type FramePoint } from '@web/spaces/web-animation/annotation-draft';
-import { anchorOf } from '@web/spaces/web-animation/annotation-groups';
+import { anchorOf, sendingAnnotations } from '@web/spaces/web-animation/annotation-groups';
 import { threadSummary } from '@web/lib/comment-body-text';
 import { StripNoteTab } from '@web/components/StripNoteTab';
 import { webAnimationAnnotationStore } from '@web/spaces/web-animation/annotation-thread-store';
@@ -53,12 +54,13 @@ import { MotionResultPlayer } from '@web/spaces/web-animation/MotionResultPlayer
 import { MotionFrameCard } from '@web/spaces/web-animation/MotionFrameCard';
 import { MotionThreadCard } from '@web/spaces/web-animation/MotionThreadCard';
 import { useThreads } from '@web/spaces/document/use-threads';
-import { useMotionAnnotations } from '@web/spaces/web-animation/use-motion-annotations';
+import { useMotionAnnotations, type MotionAnnotations } from '@web/spaces/web-animation/use-motion-annotations';
 import { useMotionClock } from '@web/spaces/web-animation/use-motion-clock';
 import { useMotionLists } from '@web/spaces/web-animation/use-motion-lists';
 import { WebAnimationDialog } from '@web/spaces/web-animation/WebAnimationDialog';
 import { SELECTION_NONE, shown, transitionWebAnimationSelection, type SelectionEvent, type SelectionState } from '@web/spaces/web-animation/web-animation-selection';
 import { useCurrentUserStore } from '@web/stores';
+import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { getRunning, runOnce, useRunning } from '@web/stores/task-actions-in-flight';
@@ -405,28 +407,30 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
 
   // Every change of the shown result passes the annotation draft first (design §13.7 switch_result): a draft without
   // words closes; one with words asks, and the switch waits for the user to agree to discard it.
-  // The card of a thread the user just wrote opens; set once the annotations below exist.
-  const showWritten = React.useRef<(threadId: string) => void>(() => undefined);
+  // The card of an annotation the user just sent opens, and gives its place to the written one's; set once the
+  // annotations below exist.
+  const sentCards = React.useRef<Pick<MotionAnnotations, 'showSent' | 'showWritten'>>({ showSent: () => undefined, showWritten: () => undefined });
   const [annotation, setAnnotation] = React.useState(ANNOTATION_DRAFT_IDLE);
   // Which close of a draft with words the user is asked to confirm.
   const [discardAsked, setDiscardAsked] = React.useState<'cancel' | 'switch_result' | null>(null);
   const annotationRef = React.useRef(annotation);
-  // One draft's request id; the next draft takes its own.
-  const resend = React.useRef(new AnnotationResend());
   const annotate = React.useCallback((event: AnnotationDraftEvent): void => {
     const { state, effects } = transitionAnnotationDraft(annotationRef.current, event);
     annotationRef.current = state;
     setAnnotation(state);
-    if (state.status === 'idle') resend.current = new AnnotationResend();
     for (const effect of effects) {
       if (effect.type === 'pause') pauseClock();
-      if (effect.type === 'toast_failed' && effect.reason !== 'space_full') toast.error(t('spaces.webAnimation.annotationFailed'));
       if (effect.type === 'confirm_discard') setDiscardAsked(event.type === 'switch_result' ? 'switch_result' : 'cancel');
       if (effect.type === 'write') {
-        store.createThreadOn({ initialComment: { body: asCommentBody(effect.text.trim()) }, metadata: { webAnimationAnchor: effect.anchor } }, undefined, resend.current).then((thread) => {
-          annotate({ type: 'written' });
-          showWritten.current(thread.id);
-        }, (err: unknown) => annotate({ type: 'write_failed', reason: alreadyAnnounced(err) ? 'space_full' : 'failed' }));
+        const text = effect.text.trim();
+        const id = postThreadWrite(store, {
+          target: NEW_THREADS,
+          request: (at) => at.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { webAnimationAnchor: effect.anchor } }),
+          text,
+          failedMessage: t('spaces.webAnimation.annotationFailed'),
+          onLanded: (result) => { if (id !== null) sentCards.current.showWritten(id, (result as { threadId: string }).threadId); },
+        });
+        if (id !== null) sentCards.current.showSent(id);
       }
     }
   }, [pauseClock, store, t]);
@@ -584,13 +588,15 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   // Annotations (design §10): one owner opens a thread from every entry and keeps the unsent replies.
   const openAnnotationPanel = React.useCallback((): void => dispatchPanels({ type: 'open_thread' }), []);
   const focused = React.useCallback((threadId: string): void => select({ type: 'focused', threadId }), [select]);
+  const queued = useQueuedAnnotations(threadSendGroup(store, NEW_THREADS) ?? '');
+  const sending = React.useMemo(() => sendingAnnotations(queued), [queued]);
   const annotations = useMotionAnnotations({
-    threads, selectedId, focusThreadId: selection.status === 'selected' ? selection.focusThreadId : null,
+    threads, sending, selectedId, focusThreadId: selection.status === 'selected' ? selection.focusThreadId : null,
     baseExecutionId: row?.kind === 'web_animation_modify' ? row.base.executionId : null,
     showResult, locate, openPanel: openAnnotationPanel, seek: seekClock, onFocused: focused,
   });
-  const { resultThreads, activeThread, openThread, closeThread } = annotations;
-  showWritten.current = annotations.showWritten;
+  const { resultThreads, resultSending, activeThread, activeSending, openThread, closeThread } = annotations;
+  sentCards.current = annotations;
   const addAnnotation = React.useCallback((): void => {
     // The open card hides while the annotation is written and shows again after (design §13.7).
     // The anchor's time lies within the result (design §13.6).
@@ -628,7 +634,12 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
     if (asked === 'switch_result') go?.();
   }, [discardAsked, annotate]);
   const typeAnnotation = React.useCallback((text: string): void => annotate({ type: 'type', text }), [annotate]);
-  const sendAnnotation = React.useCallback((): void => annotate({ type: 'send' }), [annotate]);
+  const sendAnnotation = React.useCallback((): void => {
+    const now = annotationRef.current;
+    // A full Space says so, and the box keeps its words.
+    if (now.status !== 'writing' || now.text.trim() === '' || !checkCommentAdd(store, true).ok) return;
+    annotate({ type: 'send' });
+  }, [annotate, store]);
   const cancelAnnotation = React.useCallback((): void => annotate({ type: 'cancel', confirmed: false }), [annotate]);
   const pickRow = React.useCallback((picked: WebAnimationRowView): void => showResult(() => pick(picked)), [showResult, pick]);
   const order = React.useMemo(() => lists.succeeded.rows.map((item) => item.id), [lists.succeeded.rows]);
@@ -653,7 +664,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   return <div ref={setSpaceElement} data-testid='motion-space' className='relative isolate h-full overflow-hidden bg-muted'>
     {panels.panel === 'executions' && <MotionExecutionsPanel lists={lists} tab={panels.tab} selectedId={selectedId} markedId={panels.marked} spaceId={spaceId} readOnly={readOnly}
       waitingLimits={limitsWaiting} onTab={pickTab} onPick={pickRow} onCancel={cancel} onRetry={retryRow} onClose={closePanel} />}
-    {panels.panel === 'annotations' && <MotionAnnotationsPanel threads={threads} openCount={annotations.unresolvedCount} order={order} rowOf={rowById} activeThreadId={activeThread?.thread.id ?? null}
+    {panels.panel === 'annotations' && <MotionAnnotationsPanel threads={threads} sending={sending} openCount={annotations.unresolvedCount} order={order} rowOf={rowById} activeThreadId={activeThread?.thread.id ?? activeSending?.id ?? null}
       filter={annotations.filter} onFilter={annotations.setFilter} viewportRef={annotations.viewportRef} onOpen={openThread} onClose={closePanel} />}
     <div ref={setPreviewArea} data-testid='motion-preview-area' className={cn('absolute bottom-[4.5rem] left-6 top-6 flex items-center justify-center', panelOpen ? 'right-[22rem]' : 'right-6')}
       style={{ containerType: 'size' }}>
@@ -676,6 +687,11 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
               onClick={(event) => { event.stopPropagation(); openThread(thread.id); }}
               className={cn(PIN_CLASS, thread.resolved ? 'bg-muted-foreground' : 'bg-comment-outline')}
               style={{ left: `${(anchor.point?.x ?? 0) * 100}%`, top: `${(anchor.point?.y ?? 0) * 100}%` }} />)}
+          {resultSending.filter(({ anchor }) => anchor.point !== null && Math.abs(anchor.timeSeconds - clock.time) < PIN_WINDOW_SECONDS).map(({ id, anchor, entry }) =>
+            <Button key={id} type='button' variant={null} size={null} data-testid={`motion-sending-pin-${id}`} aria-label={t('spaces.webAnimation.annotations')}
+              onClick={(event) => { event.stopPropagation(); openThread(id); }}
+              className={cn(PIN_CLASS, 'bg-comment-outline', entry.status === 'sending' && 'opacity-60')}
+              style={{ left: `${(anchor.point?.x ?? 0) * 100}%`, top: `${(anchor.point?.y ?? 0) * 100}%` }} />)}
           {annotation.status === 'picking' && <div className='pointer-events-none absolute inset-x-0 top-2 flex justify-center'>
             <span className='rounded-full bg-popover px-3 py-1 text-xs text-popover-foreground shadow-md'>{t('spaces.webAnimation.pickPoint')}</span></div>}
           {draftPoint !== null && <span data-testid='motion-draft-pin' className={cn(PIN_CLASS, 'pointer-events-none bg-comment-outline')}
@@ -685,9 +701,14 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
               <span className='mb-2 block text-2xs text-muted-foreground'>{t('spaces.webAnimation.annotateAt', { time: formatMotionTime(annotation.timeSeconds) })}</span>
               {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the box the user just asked for by pressing Add annotation; they expect to type immediately */}
               <DocumentCommentWriteBox name='motion-annotation' autoFocus allowMentions={false} value={annotation.status === 'picking' ? '' : annotation.text} placeholder={t('spaces.webAnimation.annotationPlaceholder')}
-                busy={annotation.status === 'sending'} onChange={typeAnnotation} onSave={sendAnnotation} onCancel={cancelAnnotation} />
+                onChange={typeAnnotation} onSave={sendAnnotation} onCancel={cancelAnnotation} />
             </div>
           </MotionFrameCard>}
+          {activeSending !== null && annotation.status === 'idle'
+            && <MotionFrameCard key={activeSending.id} testId='motion-sending-card' point={activeSending.anchor.point} boundary={previewArea} container={spaceElement}
+              onClose={closeThread} className='w-72 border-0 bg-transparent shadow-none'>
+              <DocumentCommentSendingCard entry={activeSending.entry} quote={formatMotionTime(activeSending.anchor.timeSeconds)} />
+            </MotionFrameCard>}
           {activeThread !== null && annotation.status === 'idle'
             && <MotionFrameCard key={activeThread.thread.id} testId='motion-thread-card-popover' point={activeThread.anchor.point} boundary={previewArea} container={spaceElement}
               onClose={closeThread} className='w-auto border-0 bg-transparent shadow-none'>
