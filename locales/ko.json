@@ -1260,8 +1260,8 @@
         "expand_rejected": "모델이 이 확장을 받지 않았습니다. 확장 영역이나 설명을 바꾼 뒤 다시 실행하세요.",
         "tracking_empty": "선택한 대상을 동영상에서 찾지 못했습니다. 선택 영역이나 설명을 바꾼 뒤 다시 추적하세요.",
         "lipsync_no_face": "{person, select, none {사용하는 구간에서 얼굴이 보이지 않는 인물이 있습니다. 그 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.} other {사용하는 구간에서 인물 {person}의 얼굴이 보이지 않습니다. 이 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.}}",
-        "lipsync_rejected": "{person, select, none {모델이 한 인물의 대사 오디오를 받지 않았습니다.{quoted, select, yes { 모델 메시지: “{said}”.} other {}} 그 오디오를 바꾼 뒤 다시 실행하세요.} other {모델이 인물 {person}의 대사 오디오를 받지 않았습니다.{quoted, select, yes { 모델 메시지: “{said}”.} other {}} 이 오디오를 바꾼 뒤 다시 실행하세요.}}",
-        "lipsync_model_failed": "{person, select, none {모델이 한 인물의 립싱크를 끝내지 못했습니다.{quoted, select, yes { 모델 메시지: “{said}”.} other {}} 다시 실행하거나 다른 모델을 선택하세요.} other {모델이 인물 {person}의 립싱크를 끝내지 못했습니다.{quoted, select, yes { 모델 메시지: “{said}”.} other {}} 다시 실행하거나 다른 모델을 선택하세요.}}",
+        "lipsync_rejected": "{person, select, none {모델이 한 인물의 동영상 또는 대사 오디오를 받지 않았습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 대사 오디오나 구간을 바꾸거나 다른 모델을 선택한 뒤 다시 실행하세요.} other {모델이 인물 {person}의 동영상 또는 대사 오디오를 받지 않았습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 대사 오디오나 구간을 바꾸거나 다른 모델을 선택한 뒤 다시 실행하세요.}}",
+        "lipsync_model_failed": "{person, select, none {모델이 한 인물의 립싱크를 끝내지 못했습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 다시 실행하거나 다른 모델을 선택하세요.} other {모델이 인물 {person}의 립싱크를 끝내지 못했습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 다시 실행하거나 다른 모델을 선택하세요.}}",
         "tracking_rejected": "모델이 이 선택 영역을 받지 않았습니다. 선택 영역이나 설명을 바꾼 뒤 다시 추적하세요."
       },
       "kind": {

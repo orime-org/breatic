@@ -106,9 +106,9 @@ export function failureSentence(
     // The lip-sync person a cause is about, by detection number (inner#2047); a failure that named none selects the arm
     // that names nobody. Always a value: ICU throws on a select with none.
     person: held.person === undefined ? 'none' : String(held.person),
-    // The lip-sync model's own words about its failure (inner#2047); `quoted` selects the clause that says them.
-    said: held.said ?? '',
-    quoted: held.said === undefined ? 'none' : 'yes',
+    // The lip-sync model's own words about its failure (inner#2047); `none` selects the arm that quotes nothing. Always
+    // a value: ICU throws on a select with none.
+    said: held.said ?? 'none',
     // The kind of track a separation answered without (inner#2082). Always a value: ICU throws on a select with none.
     track: held.track ?? 'other',
   });
