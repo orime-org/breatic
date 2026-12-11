@@ -389,10 +389,12 @@ describe("a lip-sync person's result that does not land", () => {
     expect(readTaskFailure(ended.message)).toEqual(named);
   });
 
-  it("HO42 a pickup that reads back a step this worker ended for a pull that did not land gives the same failure", async () => {
+  it("HO42 this worker stores a pull that did not land as the pull loop does, and a pickup that reads it back gives the same failure", async () => {
     h.derivedFetch.mockRejectedValue(new UploadHttpError(503, null));
     await lipSync();
     const written = h.record.mock.calls[0]![0] as { error: { message: string } };
+    // The pull loop may write the same step first: a different value would be a conflict.
+    expect(written.error).toEqual({ code: "failed", message: "tool_failed" });
     h.list.mockResolvedValue([row({ ...RETURNED, miniToolStep: failedState(written.error.message) }, "failed")]);
     expect(readTaskFailure((await lipSync() as { message: string }).message)).toEqual(named);
   });
