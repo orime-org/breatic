@@ -646,7 +646,7 @@ export function planTransitionChunks(timeline: TransitionChunkTimeline, budget: 
     for (const cost of costs) before.push(before.at(-1)! + cost);
     const total = before.at(-1)!;
     // A single frame costing more than the whole share still makes a chunk of one.
-    for (let count = Math.max(1, Math.ceil(total / budget.targetSeconds - 1e-9), Math.ceil(costs.length / maxFrames)); ; count += 1) {
+    for (let count = Math.max(1, Math.ceil(total / budget.targetSeconds - 1e-9), Math.ceil(costs.length / maxFrames)); count < costs.length; count += 1) {
       const ends = Array.from({ length: count }, (_, at) => {
         if (at === count - 1) return costs.length;
         const part = (total * (at + 1)) / count;
@@ -654,11 +654,11 @@ export function planTransitionChunks(timeline: TransitionChunkTimeline, budget: 
         while (end < costs.length && before[end + 1]! <= part + 1e-9) end += 1;
         return end;
       });
-      // As many chunks as frames is one chunk per frame, which every bound holds.
-      if (count >= costs.length) return costs.map((_, at) => ({ start: from + at, end: from + at + 1 }));
       const chunks = ends.map((end, at) => ({ start: from + (at === 0 ? 0 : ends[at - 1]!), end: from + end })).filter((part) => part.end > part.start);
       if (chunks.every((part) => part.end - part.start <= maxFrames && (before[part.end - from]! - before[part.start - from]! <= budget.targetSeconds + 1e-9 || part.end - part.start === 1))) return chunks;
     }
+    // As many chunks as frames is one chunk per frame, which every bound holds.
+    return costs.map((_, at) => ({ start: from + at, end: from + at + 1 }));
   };
   const window = timeline.window;
   if (window === null) {
