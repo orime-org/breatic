@@ -1358,6 +1358,14 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(motion).toContain(q("spaces.webAnimation.addAnnotation"));
   });
 
+  it("says an annotation being sent shows in its card and in the panel, and a reply in its card alone (inner#2291)", () => {
+    const sending = section("Motion spaces").split(/(?<=\.)\s/).filter((sentence) => sentence.includes(q("annotationSend.sending"))).join(" ");
+    expect(sending).toMatch(/\bannotation\b[^.;]*\bcard\b[^.;]*\bpanel\b/);
+    expect(sending).toMatch(/\brepl(?:y|ies)\b[^.;]*\bcard\b/);
+    // No words about a reply reach the panel before they turn to the annotation.
+    expect(sending).not.toMatch(/\brepl(?:y|ies)\b(?:(?!\bannotation\b)[^.;])*\bpanel\b/);
+  });
+
   it("has the Timeline add web animations from the Project's results, with no way to make one while the web offers no Motion (inner#2246)", () => {
     expect(webSource("spaces/motion-offered.ts")).toContain("return false;");
     const timeline = section("Timeline spaces");
