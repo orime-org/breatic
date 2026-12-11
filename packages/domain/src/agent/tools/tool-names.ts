@@ -69,7 +69,7 @@ export const GET_MODEL_USAGE = "get_model_usage";
  */
 export const GET_GENERATION_TEMPLATE = "get_generation_template";
 
-/** Reads a skill: a creation flow's stages or a method's craft (inner#2139). */
+/** Reads a skill: reference craft for a kind of piece or a method (inner#2139). */
 export const GET_SKILL = "get_skill";
 
 /** Proposes a wired group of nodes for the user to place (#229). */
