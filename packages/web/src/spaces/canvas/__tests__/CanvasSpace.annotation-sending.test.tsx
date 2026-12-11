@@ -70,6 +70,7 @@ import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-qu
 import { canvasSessions } from '@web/stores/canvas-session';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { statusWordPlace } from '@web/features/annotation-send/__tests__/status-word';
 
 type Nodes = ReturnType<typeof canvasSpace.useCanvasSpace>['nodes'];
 
@@ -395,6 +396,269 @@ describe('a new sticky while collab answers (A13)', () => {
     expect(pins()).toHaveLength(1);
     expect(screen.getByTestId('annotation-pending-sticky')).toHaveTextContent('two');
     expect(screen.queryByTestId('annotation-sticky')).toBeNull();
+  });
+});
+
+// At most one sticky or node panel is open on a canvas, and a sticky not written yet is one of them (design 7.1).
+describe('a pending sticky and the canvas\'s other panels (A13)', () => {
+  const OTHER: Nodes[number] = { ...note('a wider shot here', { x: 600, y: 300 }), id: 'n-other' };
+  const IMAGE = { id: 'n-image', type: 'image', position: { x: 300, y: 500 }, data: { name: 'Shot', handling: false } } as unknown as Nodes[number];
+
+  afterEach(() => {
+    useCanvasStore.setState({ generatePanelOnSelect: true });
+  });
+
+  /**
+   * Mount a board holding another note of mine and an image, with a note of mine on its way.
+   * @returns The render result and the note's request.
+   */
+  async function withOneOut(): Promise<{ view: ReturnType<typeof render>; request: SentRequest }> {
+    boardHolds([OTHER, IMAGE]);
+    const view = mount();
+    send('a cooler shot here');
+    return { view, request: await provider.waitForOnlyRequest() };
+  }
+
+  /** Press the pin of the note on its way. */
+  const pressPending = (): void => {
+    fireEvent.click(pins()[0]!);
+  };
+
+  /** Press the other note's pin. */
+  const pressOther = (): void => {
+    fireEvent.click(within(nodeOf('n-other')).getByTestId('annotation-pin'));
+  };
+
+  /**
+   * A node on the board.
+   * @param id - The node.
+   * @returns Its element.
+   */
+  function nodeOf(id: string): HTMLElement {
+    return document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)!;
+  }
+
+  /** Open the image's generation panel, as its menu does. */
+  async function openGeneration(): Promise<void> {
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('n-image', 'image');
+    });
+    expect(await screen.findByTestId('generate-exit')).toBeInTheDocument();
+  }
+
+  /** Press the empty canvas: xyflow tells it from a marquee by a press and a release in one place. */
+  function pressEmptyCanvas(): void {
+    const pane = document.querySelector('.react-flow__pane')!;
+    act(() => {
+      for (const type of ['pointerdown', 'pointerup']) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 5, clientY: 5 });
+        Object.defineProperties(event, { isPrimary: { value: true }, pointerId: { value: 1 } });
+        pane.dispatchEvent(event);
+      }
+      pane.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 5, clientY: 5 }));
+    });
+  }
+
+  /**
+   * Collab writes the note on its way, broadcasting it before it answers.
+   * @param view - The render result.
+   * @param request - The note's request.
+   */
+  async function land(view: ReturnType<typeof render>, request: SentRequest): Promise<void> {
+    boardHolds([OTHER, IMAGE, note('a cooler shot here')]);
+    view.rerender(tree('s'));
+    await answer(request, { ok: true, result: { nodeId: 'n-note' } });
+    expect(pins()).toEqual([]);
+  }
+
+  /** Open the other note's sticky and start rewriting it, leaving the words unsent. */
+  async function startRewritingOther(): Promise<void> {
+    const user = userEvent.setup();
+    pressOther();
+    await user.click(await screen.findByTestId('annotation-sticky-body-menu'));
+    await user.click(screen.getByTestId('annotation-sticky-body-edit'));
+    fillMentionBox(screen.getByTestId('annotation-sticky-body-input'), 'half a rewrite');
+  }
+
+  it('closes another note\'s sticky when the pending one is opened', async () => {
+    await withOneOut();
+    pressOther();
+    expect(await screen.findByTestId('annotation-sticky')).toBeInTheDocument();
+    pressPending();
+    await waitFor(() => expect(screen.queryByTestId('annotation-sticky')).toBeNull());
+    expect(screen.getByTestId('annotation-pending-sticky')).toBeInTheDocument();
+  });
+
+  it('closes an open generation panel when the pending one is opened', async () => {
+    await withOneOut();
+    await openGeneration();
+    pressPending();
+    await waitFor(() => expect(screen.queryByTestId('generate-exit')).toBeNull());
+    expect(screen.getByTestId('annotation-pending-sticky')).toBeInTheDocument();
+  });
+
+  it('closes the pending one when another note\'s sticky is opened', async () => {
+    await withOneOut();
+    pressPending();
+    pressOther();
+    expect(await screen.findByTestId('annotation-sticky')).toHaveTextContent('a wider shot here');
+    await waitFor(() => expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull());
+  });
+
+  it('closes the pending one when a generation panel is opened', async () => {
+    await withOneOut();
+    pressPending();
+    await openGeneration();
+    await waitFor(() => expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull());
+    expect(screen.getByTestId('generate-exit')).toBeInTheDocument();
+  });
+
+  it('closes the pending one when another node is selected', async () => {
+    useCanvasStore.setState({ generatePanelOnSelect: false });
+    await withOneOut();
+    pressPending();
+    fireEvent.click(nodeOf('n-image'));
+    await waitFor(() => expect(nodeOf('n-image').className).toContain('selected'));
+    await waitFor(() => expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull());
+    expect(screen.queryByTestId('generate-exit')).toBeNull();
+  });
+
+  it('closes the pending one when a new note is placed', async () => {
+    await withOneOut();
+    pressPending();
+    place(THERE);
+    expect(screen.getByTestId('annotation-composer')).toBeInTheDocument();
+    expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull();
+  });
+
+  it('control: closes the pending one when the empty canvas is pressed', async () => {
+    await withOneOut();
+    pressPending();
+    pressEmptyCanvas();
+    await waitFor(() => expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull());
+  });
+
+  it('control: opens the pending one, and leaves it open, while a node is selected', async () => {
+    useCanvasStore.setState({ generatePanelOnSelect: false });
+    await withOneOut();
+    fireEvent.click(nodeOf('n-image'));
+    await waitFor(() => expect(nodeOf('n-image').className).toContain('selected'));
+    pressPending();
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    expect(screen.getByTestId('annotation-pending-sticky')).toBeInTheDocument();
+  });
+
+  it('leaves the rewrite being typed in another note\'s sticky alone when it lands', async () => {
+    const { view, request } = await withOneOut();
+    pressPending();
+    await startRewritingOther();
+    await land(view, request);
+    expect(screen.getByTestId('annotation-sticky')).toHaveTextContent('half a rewrite');
+    expect(mentionBoxText(screen.getByTestId('annotation-sticky-body-input'))).toBe('half a rewrite');
+  });
+
+  it('leaves a generation panel opened since open when it lands', async () => {
+    const { view, request } = await withOneOut();
+    pressPending();
+    await openGeneration();
+    await land(view, request);
+    expect(screen.getByTestId('generate-exit')).toBeInTheDocument();
+    expect(screen.queryByTestId('annotation-sticky')).toBeNull();
+  });
+
+  it('opens nothing when it lands once another node was selected', async () => {
+    useCanvasStore.setState({ generatePanelOnSelect: false });
+    const { view, request } = await withOneOut();
+    pressPending();
+    fireEvent.click(nodeOf('n-image'));
+    await waitFor(() => expect(nodeOf('n-image').className).toContain('selected'));
+    await land(view, request);
+    expect(screen.queryByTestId('annotation-sticky')).toBeNull();
+    expect(nodeOf('n-image').className).toContain('selected');
+  });
+
+  it('leaves the next note being written alone when it lands', async () => {
+    const { view, request } = await withOneOut();
+    pressPending();
+    place(THERE);
+    fillMentionBox(screen.getByTestId('annotation-composer-input'), 'half a note');
+    await land(view, request);
+    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('half a note');
+    expect(screen.queryByTestId('annotation-sticky')).toBeNull();
+  });
+});
+
+// Each pin stands in a layer of its own, so the sticky of one pin is drawn over another pin by which layer is on top.
+describe('the pending sticky that is open among other pending pins (A13)', () => {
+  /**
+   * Where a layer stands among its neighbours.
+   * @param layer - The layer.
+   * @returns Its z-index, 0 where it names none.
+   */
+  const height = (layer: Element): number => Number((layer as HTMLElement).style.zIndex || /(?:^|\s)z-\[?(\d+)/.exec(layer.className)?.[1] || 0);
+
+  /**
+   * Whether one element is drawn over another: by their layers' height, and the later one at the same height.
+   * @param top - The one that should be on top.
+   * @param under - The other.
+   * @returns Whether it is.
+   */
+  function drawnOver(top: Element, under: Element): boolean {
+    let shared: Element = top;
+    while (!shared.contains(under)) shared = shared.parentElement!;
+    const layers = [...shared.children];
+    const a = layers.find((layer) => layer.contains(top))!;
+    const b = layers.find((layer) => layer.contains(under))!;
+    return height(a) === height(b) ? layers.indexOf(a) > layers.indexOf(b) : height(a) > height(b);
+  }
+
+  /** Put two notes on their way. */
+  async function twoOut(): Promise<void> {
+    mount();
+    send('one', HERE);
+    send('two', { x: HERE.x + 60, y: HERE.y + 10 });
+    await waitFor(() => expect(pins()).toHaveLength(2));
+  }
+
+  /**
+   * The pin that stands by itself, its sticky closed.
+   * @param words - What the open sticky says.
+   * @returns The open sticky and the other pin.
+   */
+  function opened(words: string): { sticky: HTMLElement; other: HTMLElement } {
+    const sticky = screen.getByTestId('annotation-pending-sticky');
+    expect(sticky).toHaveTextContent(words);
+    const [first, second] = [...pins()].sort((a, b) => onBoard(a).x - onBoard(b).x);
+    return { sticky, other: words === 'one' ? second! : first! };
+  }
+
+  it('draws the first sent note\'s sticky over the pin of the one sent after it', async () => {
+    await twoOut();
+    fireEvent.click(pins()[0]!);
+    const { sticky, other } = opened('one');
+    expect(drawnOver(sticky, other)).toBe(true);
+  });
+
+  it('control: draws the last sent note\'s sticky over the pin of the one sent before it', async () => {
+    await twoOut();
+    fireEvent.click(pins()[1]!);
+    const { sticky, other } = opened('two');
+    expect(drawnOver(sticky, other)).toBe(true);
+  });
+});
+
+describe('the header of a pending sticky (A13)', () => {
+  it.each(['sending', 'failed'] as const)('has the %s word where a written sticky has its time, in a row as tall', async (status) => {
+    mount();
+    send('a cooler shot here');
+    const request = await provider.waitForOnlyRequest();
+    if (status === 'failed') await answer(request, REFUSED);
+    fireEvent.click(pins()[0]!);
+    const place = statusWordPlace(screen.getByTestId('annotation-pending-sticky'), status, 'Ada');
+    expect(place.classes).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']));
+    expect(place.keepsHeight).toBe(true);
   });
 });
 

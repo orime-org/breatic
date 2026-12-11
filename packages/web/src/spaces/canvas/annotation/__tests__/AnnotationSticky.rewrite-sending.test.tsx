@@ -21,6 +21,7 @@ import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { FakeRpcProvider, type RpcAnswer, type SentRequest } from '@web/data/yjs/__tests__/helpers/fake-rpc-provider';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky';
+import { NOTE_REGION_MAX_HEIGHT } from '@web/spaces/canvas/annotation/caps';
 import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
 import { CanvasActionsContext } from '@web/spaces/canvas/canvas-actions';
 import { CanvasContext } from '@web/spaces/canvas/canvas-context';
@@ -29,6 +30,7 @@ import { canvasSessions } from '@web/stores/canvas-session';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { statusWordPlace } from '@web/features/annotation-send/__tests__/status-word';
 
 const connection = vi.hoisted(() => ({ provider: null as unknown }));
 vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => ({
@@ -377,6 +379,33 @@ describe('two entries rewritten at once (A13)', () => {
     expect(shown(REPLY)).toEqual(SENDING);
     expect(waiting[1]).toHaveTextContent('one more thing');
     expect(screen.getByTestId('annotation-sticky-replies')).not.toContainElement(waiting[1]!);
+  });
+});
+
+describe.each([['the note', BODY], ['a reply', REPLY]] as const)('the header of %s while its rewrite waits (A13)', (_which, what) => {
+  it.each(['sending', 'failed'] as const)('has the %s word where the time was, in a row as tall', async (status) => {
+    render(tree(sticky()));
+    // Where a written entry has its time.
+    expect([...screen.getByTestId(`${what.entry}-time`).classList]).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']));
+    const request = await rewrite(what);
+    if (status === 'failed') await answer(request, REFUSED);
+    const place = statusWordPlace(screen.getByTestId(what.entry), status, 'Mika');
+    expect(place.classes).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']));
+    expect(place.keepsHeight).toBe(true);
+  });
+});
+
+describe('a rewrite of the note longer than the sticky shows at once (A13)', () => {
+  const LONG: Rewritten = { ...BODY, words: 'the whole sequence runs a beat too slow. '.repeat(7).trim() };
+
+  it.each(['sending', 'failed'] as const)('scrolls its words alone while %s, what is said of it and its buttons staying in sight', async (status) => {
+    render(tree(sticky()));
+    const request = await rewrite(LONG);
+    if (status === 'failed') await answer(request, REFUSED);
+    const entry = screen.getByTestId(BODY.entry);
+    const scroller = within(entry).getByText(LONG.words).closest('[data-radix-scroll-area-viewport]');
+    expect(scroller).toHaveClass(NOTE_REGION_MAX_HEIGHT);
+    expect(scroller?.textContent).toBe(LONG.words);
   });
 });
 
