@@ -349,7 +349,7 @@ describe("send", () => {
     ["the answer as it stands when it holds no message", { raw: "upstream refused", contentType: "text/plain" }, "upstream refused"],
     ["none for an empty answer", { raw: "", contentType: "text/plain" }, undefined],
   ])("hands over the upstream's own words about a refused submit: %s", async (_name, reply, words) => {
-    a.answer(() => ({ status: 400, ...reply }) as never);
+    a.answer(() => ({ status: 400, ...reply }));
     const r = runner({ WS_A_KEY: "key-a" });
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
     const reason = expectState(await r.send(stored(planned.ticket), live()), "failed").reason as UpstreamRequestRejected;
