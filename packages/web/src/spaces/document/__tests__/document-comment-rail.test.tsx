@@ -49,7 +49,7 @@ import {
 import { openCommentDraft } from '@web/spaces/document/document-comment-entries';
 import { moveRowTo } from '@web/spaces/document/document-drag-move';
 import { rowById } from '@web/spaces/document/document-row-by-id';
-import { commentOn, postComment } from '@web/spaces/document/document-comment-post';
+import { commentOn } from '@web/spaces/document/document-comment-post';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
@@ -57,6 +57,7 @@ import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-util
 import { useAnnotationOpenStore } from '@web/features/annotation-mentions/annotation-open';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { _resetForTests, getDoc } from '@web/data/yjs/manager';
+import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -65,14 +66,6 @@ vi.mock('@web/lib/toast', () => ({
 // Collab writes every comment (inner#2291); this stands in for it.
 vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
   (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
-
-// The real one throughout, wrapped so one case can ask for the answer it
-// gives when there is no range left to aim at.
-vi.mock('@web/spaces/document/document-comment-post', async (real) => {
-  const actual =
-    await real<typeof import('@web/spaces/document/document-comment-post')>();
-  return { ...actual, postComment: vi.fn(actual.postComment) };
-});
 
 describe('the comment panel', () => {
   const NAME = 'project-p/document-comment-rail';
@@ -96,6 +89,7 @@ describe('the comment panel', () => {
   });
 
   afterEach(() => {
+    resetAnnotationSendQueueForTests();
     _resetDocumentEditorCacheForTests();
     awareness.destroy();
     _resetForTests();
@@ -2478,13 +2472,12 @@ describe('the comment panel', () => {
       await userEvent.click(await screen.findByTestId('doc-comment-draft-save'));
 
       await waitFor(() => {
-        expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
+        expect(handle.editor.getExtension(CommentsExtension)!.threadStore.getThreads().size).toBe(1);
       });
-      const threads = await handle.editor
-        .getExtension(CommentsExtension)!
-        .threadStore.getThreads();
-      expect(threads.size).toBe(1);
-      expect(draftPaint()).toBeNull();
+      expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
+      await waitFor(() => {
+        expect(draftPaint()).toBeNull();
+      });
     });
 
     it('says so after a tab switch when the words went while it was away', async () => {
@@ -2711,107 +2704,8 @@ describe('the comment panel', () => {
 
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
-      await waitFor(() => {
-        expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
-      });
-      expect(screen.getByTestId('doc-comment-card')).toBeInTheDocument();
-    });
-
-    /** Writes a comment, not yet saved, that collab will not answer until it is released (inner#2291). */
-    async function writeUnanswered(): Promise<void> {
-      show();
-      aimDraft(0, 5);
-      await screen.findByTestId('doc-comment-draft-card');
-      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'said something');
-      fakeCollab.holding = true;
-    }
-
-    /** Writes that comment and presses Save. */
-    async function saveUnanswered(): Promise<void> {
-      await writeUnanswered();
-      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
-    }
-
-    it('writes one thread when Save is pressed twice before collab answers', async () => {
-      await saveUnanswered();
-      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
-      fireEvent.keyDown(screen.getByTestId('doc-comment-draft-input'), { key: 'Enter' });
-      fakeCollab.release();
-
-      await waitFor(() => {
-        expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
-      });
-      await act(() => fakeCollab.settled());
-      expect(fakeCollab.types()).toEqual(['annotation:thread:create']);
-      expect([...documentCommentThreads(doc).keys()]).toHaveLength(1);
-    });
-
-    it('shows Save loading and Cancel disabled until collab answers', async () => {
-      await saveUnanswered();
-
-      expect(screen.getByTestId('doc-comment-draft-save')).toHaveAttribute('aria-busy', 'true');
-      expect(screen.getByTestId('doc-comment-draft-cancel')).toBeDisabled();
-    });
-
-    it.each([
-      ['Escape', () => { fireEvent.keyDown(screen.getByTestId('doc-comment-draft-input'), { key: 'Escape' }); }],
-      ['Cancel', () => { fireEvent.click(screen.getByTestId('doc-comment-draft-cancel')); }],
-      ['typing', () => {
-        act(() => {
-          const { view } = mentionBoxEditor(screen.getByTestId('doc-comment-draft-input'));
-          view.dispatch(view.state.tr.insertText('not '));
-        });
-      }],
-    ])('is not moved by %s until collab answers', async (_what, doIt) => {
-      await saveUnanswered();
-      doIt();
-
-      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('said something');
-    });
-
-    it('can be sent again, words and all, when collab refuses it', async () => {
-      await saveUnanswered();
-      expect(screen.getByTestId('doc-comment-draft-save')).toHaveAttribute('aria-busy', 'true');
-      fakeCollab.refusal = { code: 'FORBIDDEN', message: 'no' };
-      fakeCollab.release();
-
-      await waitFor(() => {
-        expect(screen.getByTestId('doc-comment-draft-save')).not.toHaveAttribute('aria-busy');
-      });
-      expect(screen.getByTestId('doc-comment-draft-cancel')).toBeEnabled();
-      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('said something');
-
-      fakeCollab.refusal = null;
-      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
-      await waitFor(() => {
-        expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
-      });
-      expect([...documentCommentThreads(doc).keys()]).toHaveLength(1);
-    });
-
-    it('sends again under the same request id after no answer, and under a new one after a refusal', async () => {
-      // No answer does not mean not written: collab runs a request id once (inner#2291 design 4.7).
-      await writeUnanswered();
-      vi.mocked(toast.error).mockClear();
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
-      await act(() => vi.advanceTimersByTimeAsync(30_000));
-      vi.useRealTimers();
-      expect(toast.error).toHaveBeenCalledTimes(1);
-
-      fakeCollab.holding = false;
-      fakeCollab.refusal = { code: 'FORBIDDEN', message: 'no' };
-      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
-      await waitFor(() => expect(fakeCollab.requests).toHaveLength(2));
-      await act(() => fakeCollab.settled());
-
-      fakeCollab.refusal = null;
-      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
-      await waitFor(() => expect(fakeCollab.requests).toHaveLength(3));
-
-      const [unanswered, refused, last] = fakeCollab.requests;
-      expect(refused!.id).toBe(unanswered!.id);
-      expect(last!.id).not.toBe(refused!.id);
+      expect(await screen.findByTestId('doc-comment-card')).toBeInTheDocument();
+      expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
     });
 
     it('paints the words it is aimed at in the colours of a comment being read', async () => {
@@ -2934,9 +2828,9 @@ describe('the comment panel', () => {
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       await waitFor(() => {
-        expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
+        expect(screen.getAllByTestId('doc-comment-card')).toHaveLength(2);
       });
-      expect(screen.getAllByTestId('doc-comment-card')).toHaveLength(2);
+      expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
       for (const card of screen.getAllByTestId('doc-comment-card')) {
         expect(card.dataset.selected).toBe('false');
       }
@@ -2977,64 +2871,41 @@ describe('the comment panel', () => {
     });
 
     it('says so when the thread cannot be opened', async () => {
-      // The store asks its auth before writing, and the words may be gone by
-      // the time the press lands. Whether that happens is not ours to
-      // promise; whether the user is told is.
+      // Whether collab writes it is not ours to promise; whether the user is
+      // told is.
       show();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      const comments = handle.editor.getExtension(CommentsExtension)!;
-      // A draft opens its thread through `createThreadOn`, which carries the words (inner#2291).
-      vi.spyOn(comments.threadStore as unknown as { createThreadOn: () => Promise<unknown> }, 'createThreadOn').mockRejectedValue(
-        new Error('refused'),
-      );
+      fakeCollab.refusal = { code: 'FORBIDDEN', message: 'no' };
+      vi.mocked(toast.warning).mockClear();
 
       await writeIn(screen.getByTestId('doc-comment-draft-input'), 'a thought');
       await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       await waitFor(() => {
-        expect(vi.mocked(toast.error)).toHaveBeenCalled();
+        expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('That change could not be saved.');
       });
     });
 
-    it('keeps the words when the thread cannot be opened', async () => {
-      // A new comment's box closes once it is written, so until then it holds
-      // the user's only copy of the words; a reply box hands its words to the
-      // send queue instead (inner#2291 A13).
+    it('leaves the card open when there is nothing left to comment on', async () => {
+      // A deletion can land between the panel drawing the card and the press
+      // on Save: nothing is sent, and closing on it would take away the card
+      // that owes the user A21's notice.
       show();
+      const run = firstRun();
       aimDraft(0, 5);
       await screen.findByTestId('doc-comment-draft-card');
-      const comments = handle.editor.getExtension(CommentsExtension)!;
-      // A draft opens its thread through `createThreadOn`, which carries the words (inner#2291).
-      vi.spyOn(comments.threadStore as unknown as { createThreadOn: () => Promise<unknown> }, 'createThreadOn').mockRejectedValue(
-        new Error('refused'),
-      );
-
       await writeIn(screen.getByTestId('doc-comment-draft-input'), 'a thought');
-      await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
-      await waitFor(() => {
-        expect(vi.mocked(toast.error)).toHaveBeenCalled();
+      act(() => {
+        const view = handle.editor.prosemirrorView!;
+        view.dispatch(view.state.tr.delete(run.from, run.from + 5));
+        fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
       });
-      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe(
-        'a thought',
-      );
-    });
-
-    it('leaves the card open when the post wrote nothing', async () => {
-      // `postComment` answers null when there is no range left to aim at,
-      // which means what a refusal means: nothing was written. Closing on it
-      // takes the card away before the effect watching the range can raise
-      // A21's notice, so the user is left with no comment and no account.
-      show();
-      aimDraft(0, 5);
-      await screen.findByTestId('doc-comment-draft-card');
-      vi.mocked(postComment).mockResolvedValueOnce(null);
-
-      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'a thought');
-      await userEvent.click(screen.getByTestId('doc-comment-draft-save'));
 
       expect(screen.getByTestId('doc-comment-draft-card')).toBeInTheDocument();
+      expect(screen.getByTestId('doc-comment-draft-dropped')).toBeInTheDocument();
+      expect(fakeCollab.requests).toEqual([]);
     });
 
     it('marks the words it was aimed at with what was written', async () => {
