@@ -34,6 +34,7 @@ import {
   openTheNote,
   test,
 } from '../helpers/annotation-board';
+import { holdableWrites } from '../helpers/held-writes';
 import { visibleSpace } from '../helpers/space';
 
 test('a note dropped on one canvas turns up on the other', async ({ page }) => {
@@ -90,6 +91,40 @@ test('a note dropped on one canvas turns up on the other', async ({ page }) => {
   });
   await openTheNote(peer);
   await expect(peer.getByTestId('annotation-sticky').first()).toContainText('the shot needs to be slower');
+});
+
+test('the next note is placed while the first one is still on its way, and both are written', async ({ page }) => {
+  // inner#2291 A13: a note leaves its box at once and waits on the board as a faded pin.
+  const writes = await holdableWrites(page);
+  await page.reload();
+  await expect(visibleSpace(page).locator('.react-flow')).toBeVisible({ timeout: SETTLE_MS });
+  const pane = await visibleSpace(page).locator('.react-flow__pane').boundingBox();
+  if (pane === null) throw new Error('the canvas pane has no box');
+  const composer = page.getByTestId('annotation-composer-input');
+  const place = async (x: number, says: string): Promise<void> => {
+    await page.getByTestId('tool-comment').click();
+    await page.mouse.click(pane.x + pane.width * x, pane.y + pane.height * 0.45);
+    await expect(composer).toBeFocused({ timeout: SETTLE_MS });
+    await page.keyboard.type(says);
+    await page.keyboard.press('Enter');
+    await expect(composer).toHaveCount(0);
+  };
+  await place(0.3, 'first note');
+  await expect(page.getByTestId('annotation-pin')).toHaveCount(1, { timeout: SETTLE_MS });
+
+  writes.hold();
+  await place(0.45, 'second note');
+  await place(0.6, 'third note');
+  const pending = page.getByTestId('annotation-pending-pin');
+  await expect(pending).toHaveCount(2);
+  await pending.nth(1).click();
+  await expect(page.getByTestId('annotation-pending-sticky')).toContainText('third note');
+
+  writes.release();
+  await expect(page.getByTestId('annotation-pin')).toHaveCount(3, { timeout: SETTLE_MS });
+  await expect(pending).toHaveCount(0);
+  // The one the user had opened stays open, as the note it became.
+  await expect(page.getByTestId('annotation-sticky')).toContainText('third note');
 });
 
 test('the pin drags, and the other canvas follows it', async ({ page }) => {

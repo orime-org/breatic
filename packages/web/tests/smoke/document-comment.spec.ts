@@ -22,6 +22,7 @@ import {
   test,
 } from '../helpers/bubble-bar';
 import { selectInBody } from '../helpers/editor-keys';
+import { holdableWrites } from '../helpers/held-writes';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR as EDITOR, VISIBLE_SPACE } from '../helpers/space';
 
 // `bubble-bar` registers the afterEach that removes what `openFreshDocument`
@@ -61,6 +62,8 @@ async function commentOnParagraph(
   await p.getByTestId('doc-comment-draft-input').fill(body);
   await p.getByTestId('doc-comment-draft-save').click();
   await expect(p.getByTestId('doc-comment-draft-card')).toHaveCount(0);
+  // Collab has written it (inner#2291 A13).
+  await expect(p.getByTestId('doc-comment-sending-card')).toHaveCount(0);
   // Writing one opens the panel, because that is where the card is (A1).
   // The cases below start from a comment that exists and a panel the user
   // has not opened, so it is closed again here.
@@ -2184,5 +2187,40 @@ test.describe('a column crowded with comments', () => {
     const line = (await page.locator(`${EDITOR} p`).nth(LINE).boundingBox())!;
     const tops = await cardTops(page);
     expect(Math.abs(tops['note 5']! - line.y)).toBeLessThan(12);
+  });
+});
+
+test.describe('a comment on its way to collab', () => {
+  test('leaves its box at once, and the next one is written beside it', async ({ page }) => {
+    // inner#2291 A13: the sent comment waits in the panel, its words still highlighted.
+    const writes = await holdableWrites(page);
+    await openFreshDocument(page);
+    // Below the panel's header, which pushes a card down.
+    await page.keyboard.type('one\ntwo\nthree\nalpha words\nbravo words');
+    await selectParagraph(page, 3);
+    writes.hold();
+    await page.getByTestId('doc-bubble-tool-comment').click();
+    await expect(page.getByTestId('doc-comment-draft-input')).toBeFocused();
+    await page.keyboard.type('about alpha');
+    await page.keyboard.press('Enter');
+
+    const sending = page.getByTestId('doc-comment-sending-card');
+    await expect(sending).toHaveCount(1);
+    await expect(sending.getByTestId('doc-comment-card-quote')).toHaveText('alpha words');
+    await expect(page.locator('.doc-comment-draft-mark')).toHaveText('alpha words');
+    const line = await page.locator(`${EDITOR} p`).nth(3).boundingBox();
+    const card = await sending.boundingBox();
+    expect(Math.abs(card!.y - line!.y)).toBeLessThanOrEqual(8);
+
+    await selectParagraph(page, 4);
+    await page.getByTestId('doc-bubble-tool-comment').click();
+    await expect(page.getByTestId('doc-comment-draft-input')).toBeFocused();
+    await page.keyboard.type('about bravo');
+    writes.release();
+    await expect(page.getByTestId('doc-comment-card')).toHaveCount(1);
+    await expect(sending).toHaveCount(0);
+    await expect(page.getByTestId('doc-comment-draft-input')).toHaveText('about bravo');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('doc-comment-card')).toHaveCount(2);
   });
 });
