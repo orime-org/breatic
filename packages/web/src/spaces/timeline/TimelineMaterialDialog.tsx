@@ -96,7 +96,6 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
   const fileInput = React.useRef<HTMLInputElement>(null);
   const returnFocus = useReturnFocus(true);
   const { kind } = state;
-  const readOnlyText = t(archived ? 'project.archived.banner' : 'timeline.errors.readonly');
   const listKey = React.useMemo(() => timelineMediaQueryKey(projectId, kind), [projectId, kind]);
   const queryFn = React.useCallback(({ pageParam, signal }: { pageParam: string | undefined; signal: AbortSignal }) => timelineApi.listVideos(projectId, pageParam, signal, kind), [projectId, kind]);
   const list = useInfiniteQuery({ queryKey: listKey, queryFn, initialPageParam: undefined as string | undefined, getNextPageParam: (page) => page.nextCursor ?? undefined, enabled: state.mode === 'project' });
@@ -159,8 +158,8 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
             <Label htmlFor={`timeline-start-${spaceId}`}>{t('timeline.startFrame')}</Label><Input id={`timeline-start-${spaceId}`} data-testid='timeline-start-frame' type='text' inputMode='numeric' autoComplete='off' value={state.startFrame} onChange={changeFrame} disabled={state.busy} />
           </div>
           {showsHint && <p data-testid='timeline-material-insert-hint' className='text-xs text-muted-foreground'>{before === undefined ? t('timeline.material.insertFirst') : t('timeline.material.insertAfter', { name: beforeName })}</p>}
-          {state.errorKey !== null && <p data-testid='timeline-material-error' className='text-sm text-status-error-foreground'>{state.errorKey === 'readonly' ? readOnlyText : t(`timeline.errors.${state.errorKey}`, { kind })}</p>}
-          {!canWrite && <p className='text-sm text-muted-foreground'>{readOnlyText}</p>}
+          {canWrite && state.errorKey !== null && <p data-testid='timeline-material-error' className='text-sm text-status-error-foreground'>{t(`timeline.errors.${state.errorKey}`, { kind })}</p>}
+          {!canWrite && <p className='text-sm text-muted-foreground'>{t(archived ? 'project.archived.banner' : 'timeline.errors.readonly')}</p>}
         </div>
         <DialogFooter className='shrink-0 border-t border-border p-4'><Button type='button' variant='outline' onClick={onClose}>{t('timeline.cancel')}</Button><Button type='submit' data-testid='timeline-confirm-material' loading={state.busy} disabled={!canWrite}>{t('timeline.material.confirm')}</Button></DialogFooter>
       </form>
