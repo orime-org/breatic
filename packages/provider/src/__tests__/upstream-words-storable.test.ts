@@ -30,7 +30,7 @@ function storable(text: string): boolean {
 describe("an upstream's words on an error", () => {
   it("are cleaned on a failed task, in its words and its message", () => {
     const error = new UpstreamTaskFailed("ws_a", UNSTORABLE);
-    expect(storable(error.upstreamError)).toBe(true);
+    expect(storable(error.upstreamError!)).toBe(true);
     expect(storable(error.message)).toBe(true);
     expect(error.upstreamError).toBe("badinput�");
     expect(error.message).toBe("ws_a failed the task: badinput�");

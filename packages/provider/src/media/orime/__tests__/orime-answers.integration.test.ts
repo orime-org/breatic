@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ProviderConfigInput } from "../../../config/schema.js";
-import { UpstreamTaskFailed } from "../../../errors.js";
+import { UpstreamTaskFailed, type UpstreamRequestRejected } from "../../../errors.js";
 import { NoAnswer } from "../../../http/errors.js";
 import { createProvider } from "../../../provider.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner } from "../../runner.js";
@@ -106,6 +106,14 @@ describe("the gateway's answers a run cannot use (inner#2339)", () => {
     const failed = expectState(answer, "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
     expect((failed.reason as UpstreamTaskFailed).upstreamError).toBeUndefined();
+  });
+
+  it("hands over a refused task's answer as it stands when it holds no message", async () => {
+    gw.answer(() => ({ status: 400, body: { error: { code: "bad_input" } } }));
+    const r = runner();
+    const first = expectState(await plan(r, "image"), "send");
+    const failed = expectState(await r.send(first.ticket, live()), "failed");
+    expect((failed.reason as UpstreamRequestRejected).upstreamError).toBe('{"error":{"code":"bad_input"}}');
   });
 
   it("fails a task that succeeded with no output", async () => {

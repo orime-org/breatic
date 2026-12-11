@@ -323,6 +323,7 @@ export const openRouterAdapter: MediaAdapter = {
   ask,
   billed,
   refusal,
+  refusalWords: (error) => messageOf(parsed(error.body)) || undefined,
   gone: () => false,
   steps: {},
 };

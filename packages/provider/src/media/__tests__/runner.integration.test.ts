@@ -1590,6 +1590,16 @@ describe("a ticket stored before tickets carried the upstreams they left", () =>
       { upstream: "ws_b", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
     ]);
   });
+
+  it("names only its own upstream when that one fails the task for our account's balance", async () => {
+    a.answer(({ method }) => (method === "POST" ? accepted("p1") : { status: 200, body: { code: 200, data: { id: "p1", status: "failed", code: 1407, error: "insufficient credits" } } }));
+    const r = runner();
+    const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+    const running = expectState(await r.send(stored(planned.ticket), live()), "running");
+    const { reasons: _none, ...older } = stored(running.ticket) as MediaTicket & { reasons?: unknown };
+    const failed = expectState(await r.poll(older, live()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "ws_a", kind: "failed", failure: "insufficient_balance" }]);
+  });
 });
 
 describe("ticketFromLegacy at the edges of what the worker stored", () => {

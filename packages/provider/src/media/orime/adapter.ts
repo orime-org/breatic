@@ -30,6 +30,7 @@ import {
   type Submitted,
   vendorCloneGone,
 } from "@provider/media/adapter.js";
+import { messageOf } from "@provider/llm/upstreams/common.js";
 import { orimeRefusal } from "@provider/llm/upstreams/orime.messages.js";
 import { buildBody } from "@provider/media/body.js";
 import { gatewayPrices } from "@provider/media/orime/prices.js";
@@ -114,7 +115,7 @@ async function ask(reach: Reach, taskId: string, bounds: RequestBounds): Promise
       ...(tracks.every((t): t is string => t !== undefined) && tracks.length > 0 ? { labels: tracks } : {}),
     };
   }
-  if (task?.status === "failed") return { state: "failed", error: task.error === undefined || task.error === null ? "unknown" : String(task.error) };
+  if (task?.status === "failed") return { state: "failed", error: task.error === undefined || task.error === null ? undefined : String(task.error) };
   return { state: "running" };
 }
 
@@ -216,6 +217,7 @@ export const orimeAdapter: MediaAdapter = {
   ask,
   billed,
   refusal,
+  refusalWords: (error) => messageOf(parsed(error.body)) || undefined,
   gone,
   steps: STEPS,
   stepModels: STEP_MODELS,

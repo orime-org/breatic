@@ -480,7 +480,7 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
 
 describe("a run's billed answers on WaveSpeed and OpenRouter's video API reach the caller once, however it ends (critical path)", () => {
   const WS_SUBMITS = ["accept", "unreadable", "cut", "busy", "credits", "noModel", "cut503", "cut429", "cut400"] as const;
-  const WS_RESULTS = ["completed", "processing", "failed", "dataUri", "busyForAPoll"] as const;
+  const WS_RESULTS = ["completed", "processing", "failed", "outOfCredits", "dataUri", "busyForAPoll"] as const;
   const WS_BILLINGS = ["billed", "none", "busy", "malformed"] as const;
   /** A refusal whose body breaks off: billed by nobody. */
   const CUT_REFUSALS = ["cut503", "cut429", "cut402", "cut400"] as const;
@@ -619,6 +619,8 @@ describe("a run's billed answers on WaveSpeed and OpenRouter's video API reach t
           }
           if (next === "processing") return result(id, "processing");
           if (next === "failed") return result(id, "failed", [], "boom");
+          // wavespeed.ai/docs/error-codes: 1407 insufficient_credits, a failed task's code.
+          if (next === "outOfCredits") return { status: 200, body: { code: 200, data: { id, status: "failed", code: 1407, error: "insufficient credits" } } };
           if (wsKinds.get(id) === "upload") return result(id, "completed", [{ reference_id: `upload-${id}` }]);
           return result(id, "completed", [next === "dataUri" ? smallDataUri : `https://out.example/${id}.mp3`]);
         });
