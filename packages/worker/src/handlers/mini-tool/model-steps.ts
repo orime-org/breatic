@@ -6,8 +6,8 @@
  * inner#2048 §12.3 and §12.4): each `generate` step is one provider ticket kept on its own step row, run by `runMedia`; a
  * returned link is handed to an ft_ instance that pulls it into the derived key `generate:<itemIndex>:<stepId>`, or into the
  * grant the step was staged into, and the pull loop writes the instance's message on the step (ingest completion design
- * 4.15); a failed step stores the task row code its failure maps to, which every later pickup reads back, mapping one only
- * when the pull loop wrote it. A run is one whole (frames-split §7.19): no step of another run is ever reused, and a pickup
+ * 4.15); a failed step stores the task row code its failure maps to, which every later pickup reads back, and a result that
+ * did not land stores `tool_failed`, mapped whenever it is read. A run is one whole (frames-split §7.19): no step of another run is ever reused, and a pickup
  * that may not open new work only recovers what is stored.
  */
 import { z } from "zod";
@@ -132,8 +132,18 @@ const stepResult = { kind: "generate" as const, parse: (value: unknown): z.infer
 const storedFailure = z.looseObject({ category: z.enum(["model_rejected", "timeout", "failed"]).optional(), message: z.string().min(1).optional() });
 
 /**
+ * The end of a model step whose returned link did not land.
+ * @param run - The run.
+ * @param planned - The step.
+ * @returns The failure, with the task row code it maps to.
+ */
+async function unlandedEnd(run: ModelStepRun, planned: GenerateStep): Promise<ModelStepEnded> {
+  return { failed: "failed", message: await failureMessage(run, planned, new Error("The run's link did not land"), "failed") };
+}
+
+/**
  * Record a model step whose returned link could not be handed over or pulled as failed, nothing sent again; `retire` names
- * the object it may have half written, and the step stores the task row code its failure maps to.
+ * the object it may have half written. The pull loop may write the same step first, so both store the same error.
  * @param run - The run.
  * @param planned - The step.
  * @param stepId - Its row.
@@ -144,10 +154,10 @@ const storedFailure = z.looseObject({ category: z.enum(["model_rejected", "timeo
  * @throws {Error} When recording fails.
  */
 async function recordUnlanded(run: ModelStepRun, planned: GenerateStep, stepId: string, object: string, link: string, retire: boolean): Promise<ModelStepEnded> {
-  const error = { code: "failed", message: await failureMessage(run, planned, new Error("The run's link did not land"), "failed") };
+  const error = { code: "failed", message: "tool_failed" };
   await recordMiniToolStepResult({ taskId: run.taskId, stepId, identity: { kind: "provider", stepId }, outcome: "failed",
     result: { stepKey: planned.stepKey, object, providerURL: link }, error, ...(retire ? { presentation: { retire: [object] } } : {}) }, stepResult);
-  return { failed: "failed", message: error.message };
+  return unlandedEnd(run, planned);
 }
 
 /** Where a returned link is pulled to: the step's derived key, or the grant its run's product is staged into. */
@@ -237,12 +247,10 @@ async function storedEnd(run: ModelStepRun, planned: GenerateStep, step: Step): 
   const state = stateOf(step);
   if (state?.result?.outcome === "done") return { key: objectResult.parse(state.result.result).object };
   if (step.status === "failed" || state?.result?.outcome === "failed") {
-    // A task row code this worker stored is read back as it is. The pull loop does not know the
-    // person a step is about and stores a landing failure as `tool_failed`; that one is mapped here.
+    // A task row code the step ended with is read back as it is; a result that did not land is stored as `tool_failed`,
+    // the pull loop not knowing the person the step is about, and is mapped here.
     const ended = storedFailure.parse(step.output.modelStepError ?? state?.result?.error ?? {});
-    if (step.output.modelStepError === undefined && ended.message === "tool_failed") {
-      return { failed: "failed", message: await failureMessage(run, planned, new Error("The run's link did not land"), "failed") };
-    }
+    if (step.output.modelStepError === undefined && ended.message === "tool_failed") return unlandedEnd(run, planned);
     return { failed: ended.category ?? "failed", message: ended.message ?? "tool_failed" };
   }
   return null;
