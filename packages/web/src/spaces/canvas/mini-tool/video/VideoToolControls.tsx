@@ -7,7 +7,7 @@ import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentat
 import { Skeleton } from '@web/components/ui/skeleton';
 import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
 import { newId, type ModelEntry } from '@breatic/shared';
-import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
@@ -103,6 +103,8 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   pickingSlot?: string | null;
   /** Each draft input's name on screen, by input id. */
   inputNames?: ReadonlyMap<string, string>;
+  /** The cover of the node each draft input came from, by input id, for an input that holds none. */
+  inputCovers?: ReadonlyMap<string, string>;
   /** Starts or ends the canvas pick that fills a draft slot. */
   onPick?: (key: string) => void;
   /** Ends a running canvas pick. */
@@ -118,6 +120,20 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
 }
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
+
+type IdentifiedPerson = Extract<MiniToolAnalysisResult, { kind: 'people' }>['people'][number];
+
+/**
+ * A person's face thumbnail, or the people icon for a person without one.
+ * @param props - Component props.
+ * @param props.person - The person; absent while none is chosen.
+ * @returns The 20px picture.
+ * @throws {never} Never.
+ */
+function PersonFace({ person }: { person: IdentifiedPerson | undefined }): React.JSX.Element {
+  const thumbnail = person?.artifactRefs.find((artifact) => artifact.role === 'thumbnail')?.canonicalURL;
+  return <span className='relative size-5 shrink-0 overflow-hidden rounded-content-xs bg-muted'>{thumbnail === undefined ? <Users className='absolute inset-0 m-auto size-3.5 text-muted-foreground' /> : <img src={thumbnail} alt='' className='size-full object-cover' />}</span>;
+}
 
 /**
  * The lip-sync people and dialogue section (canvas design line 98; demo lip-sync-controls.tsx): identification, one row per
@@ -192,15 +208,14 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
         const input = draft.inputs.find((item) => item.inputId === row.audioInputId);
         const selected = row.analysisRunId === result?.analysisRunId ? people.find((person) => person.personId === row.personId) : undefined;
         const startKey = `video-start-${row.dialogueId}`;
-        const thumbnail = selected?.artifactRefs.find((artifact) => artifact.role === 'thumbnail')?.canonicalURL;
         const slotKey = `dialogue:${row.dialogueId}`;
         return <div key={row.dialogueId} className='col-span-4 grid grid-cols-subgrid items-center gap-x-2 gap-y-1.5' data-testid={`video-dialogue-${row.dialogueId}`} onFocusCapture={() => props.onActiveDialogue?.(row.dialogueId)}>
           <Select onOpenChange={setOpen} value={selected?.personId ?? ''} disabled={props.disabled || props.analysing || !ready || people.length === 0} onValueChange={(personId) => {
             if (overPeopleLimit(rows, row.dialogueId, personId, maxPeople)) { toast.warning(t('server.mini_tool.lipSyncTooManyPeople', { max: maxPeople ?? 0 })); return; }
             changeRows(editDialogue(rows, row.dialogueId, { personId, analysisRunId: result?.analysisRunId ?? null }));
           }}>
-            <SelectTrigger data-testid={`video-person-${row.dialogueId}`} className='w-auto gap-1.5 px-2 text-xs'><span className='relative size-5 shrink-0 overflow-hidden rounded-content-xs bg-muted'>{thumbnail === undefined ? <Users className='size-5 text-muted-foreground' /> : <img src={thumbnail} alt='' className='size-full object-cover' />}</span><span className='min-w-0 truncate'><SelectValue placeholder={t('canvas.miniTool.videoUI.choosePerson')} /></span></SelectTrigger>
-            <SelectContent avoidCollisions={false}>{people.map((person, personIndex) => { const capped = overPeopleLimit(rows, row.dialogueId, person.personId, maxPeople); return <SelectItem key={person.personId} value={person.personId} aria-disabled={capped ? true : undefined} className='aria-disabled:opacity-50'>{t('canvas.miniTool.videoUI.personNumber', { number: personIndex + 1 })}{capped ? <span className='ml-2 text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.personCapReached', { count: maxPeople ?? 0 })}</span> : null}</SelectItem>; })}</SelectContent>
+            <SelectTrigger data-testid={`video-person-${row.dialogueId}`} className='w-auto gap-1.5 px-2 text-xs data-[placeholder]:text-muted-foreground'><PersonFace person={selected} /><span className='min-w-0 flex-1 truncate text-left'><SelectValue placeholder={t('canvas.miniTool.videoUI.choosePerson')}>{selected === undefined ? undefined : t('canvas.miniTool.videoUI.personNumber', { number: people.indexOf(selected) + 1 })}</SelectValue></span></SelectTrigger>
+            <SelectContent avoidCollisions={false}>{people.map((person, personIndex) => { const capped = overPeopleLimit(rows, row.dialogueId, person.personId, maxPeople); return <SelectItem key={person.personId} value={person.personId} aria-disabled={capped ? true : undefined} className='aria-disabled:opacity-50'><span className='flex items-center gap-2'><PersonFace person={person} />{t('canvas.miniTool.videoUI.personNumber', { number: personIndex + 1 })}{capped ? <span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.personCapReached', { count: maxPeople ?? 0 })}</span> : null}</span></SelectItem>; })}</SelectContent>
           </Select>
           <div className={'min-w-0 [&>div]:min-w-0 [&>div>button:first-child]:h-[var(--control-height)] [&>div>button:first-child]:w-full [&>div>button:first-child]:min-w-0 [&>div>button:first-child]:flex-row [&>div>button:first-child]:justify-start [&>div>button:first-child]:gap-1.5 [&>div>button:first-child]:pr-6 [&>div>button:first-child>span]:truncate [&>div>button[aria-pressed=false]]:border-border [&>div>button[aria-pressed=true]]:border-active-border [&>div>button[aria-pressed=true]]:bg-accent [&>div>button[aria-pressed=true]]:text-foreground' + (input === undefined ? '' : ' [&>div>button:first-child>svg]:hidden [&>div>button:first-child]:pl-2')}>
             <SlotTool testId={`video-audio-${row.dialogueId}`} thumbnailTestId={`video-audio-thumbnail-${row.dialogueId}`} clearTestId={`video-audio-clear-${row.dialogueId}`} Icon={AudioLines} onPick={() => props.onPick?.(slotKey)} active={props.pickingSlot === slotKey} pick={input === undefined ? undefined : { kind: 'audio', url: input.url }} disabled={props.disabled} onClear={() => { if (props.pickingSlot === slotKey) props.onEndPick?.(); changeRows(editDialogue(rows, row.dialogueId, { audioInputId: null })); }} clearLabel={t('canvas.miniTool.panel.clearSlot')} label={input === undefined ? t('canvas.miniTool.videoUI.chooseDialogueAudio') : names.get(input.inputId) ?? input.url.split('/').at(-1) ?? ''} tip={t('canvas.miniTool.videoUI.pickAudio')} />
@@ -249,13 +264,14 @@ function TransitionsInput(props: VideoToolControlsProps): React.JSX.Element {
         const { [input.inputId]: _cleared, ...refs } = draft.presentationRef ?? {};
         props.onChange({ ...draft, inputs: draft.inputs.filter((item) => item.inputId !== input.inputId), ...(draft.presentationRef === undefined ? {} : { presentationRef: refs }),
           params: { clips: draft.params.clips.filter((clip) => clip.inputId !== input.inputId).map((clip) => ({ ...clip, transition: { kind: 'cut' as const, duration: 0 } })) } });
-      }} clearLabel={t('canvas.miniTool.panel.clearSlot')} label={input === undefined ? t('canvas.miniTool.videoUI.addVideoSlot') : names.get(input.inputId) ?? t('canvas.miniTool.videoUI.video')} tip={t('canvas.miniTool.videoUI.pickVideo')} /></div>
+      }} clearLabel={t('canvas.miniTool.panel.clearSlot')} label={t(input === undefined ? 'canvas.miniTool.videoUI.addVideoSlot' : 'canvas.miniTool.videoUI.video')} tip={t('canvas.miniTool.videoUI.pickVideo')} /></div>
     <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.timelineSlotHint')}</p>
     {/* What Run will join, in timeline order (tools design §4 transitions row: the two clips' summary). */}
-    <div className='grid gap-2'>{draft.params.clips.map((clip, index) => {
+    <div className='grid grid-cols-[minmax(0,1fr)] gap-2'>{draft.params.clips.map((clip, index) => {
       const clipInput = draft.inputs.find((item) => item.inputId === clip.inputId);
+      const cover = clipInput?.cover ?? props.inputCovers?.get(clip.inputId);
       const grid = props.inputGrids?.get(clip.inputId);
-      return <div key={clip.clipId} data-testid='video-timeline-clip-summary' className='flex items-center gap-2 rounded-chrome border border-border p-2 text-xs'>{clipInput?.cover === undefined ? <Film className='size-4 shrink-0 text-muted-foreground' aria-hidden='true' /> : <PreviewImg src={clipInput.cover} alt='' className='h-8 w-14 shrink-0 rounded-content-xs object-cover' />}<span className='min-w-0 flex-1 truncate'>{index + 1} · {names.get(clip.inputId) ?? t('canvas.miniTool.videoUI.video')}</span>{grid === undefined ? null : <span className='shrink-0 tabular-nums text-muted-foreground'>{((clip.out - clip.in) * grid.fps.denominator / grid.fps.numerator).toFixed(2)} s</span>}</div>;
+      return <div key={clip.clipId} data-testid='video-timeline-clip-summary' className='flex items-center gap-2 rounded-chrome border border-border p-2 text-xs'>{cover === undefined ? <span className='flex h-8 w-14 shrink-0 items-center justify-center'><Film className='size-4 text-muted-foreground' aria-hidden='true' /></span> : <PreviewImg src={cover} alt='' className='h-8 w-14 shrink-0 rounded-content-xs object-cover' />}<span className='min-w-0 flex-1 truncate'>{index + 1} · {names.get(clip.inputId) ?? t('canvas.miniTool.videoUI.video')}</span>{grid === undefined ? null : <span className='shrink-0 tabular-nums text-muted-foreground'>{((clip.out - clip.in) * grid.fps.denominator / grid.fps.numerator).toFixed(2)} s</span>}</div>;
     })}</div>
     {input === undefined || props.onEditTimeline === undefined ? null : <Button variant='outline' size='sm' onClick={props.onEditTimeline}>{t('canvas.miniTool.videoUI.editTimeline')}</Button>}</>;
 }
