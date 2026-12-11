@@ -34,6 +34,10 @@
 models:
   realtime-tts-2:
     rejects:
+      - when: $length(prompt) > 2000
+        limit: { field: prompt, measure: characters, max: 2000 }
+        reason: "Inworld synthesize-speech text: the non-streaming endpoint accepts up to 2,000 characters"
+        source: https://docs.inworld.ai/api-reference/ttsAPI/texttospeech/synthesize-speech.md
       - when: speed < 0.5 or speed > 1.5
         reason: "Inworld audioConfig.speakingRate: in the range [0.5, 1.5]"
         source: https://docs.inworld.ai/api-reference/ttsAPI/texttospeech/synthesize-speech.md
