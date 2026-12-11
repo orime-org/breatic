@@ -3724,6 +3724,7 @@
     }
   },
   "project": {
+    "editRightLost": "You can no longer edit this Project.",
     "leaveGuard": {
       "title": "Leave with work in progress?",
       "description": "An upload, edit or run you started hasn't finished. Leaving now may lose it.",

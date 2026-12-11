@@ -12,6 +12,7 @@ import { toast } from '@web/lib/toast';
 import { SceneCreationMenu } from '@web/spaces/three-d/SceneCreationMenu';
 import { fillFromProposal } from '@web/spaces/three-d/scene-generation';
 import { MODE_LABEL, PROJECT, RAW_CATALOG, SPACE, valueLabel } from '@web/spaces/three-d/__tests__/scene-generate-fixtures';
+import { EditRightProvider } from '@web/lib/edit-right';
 
 const api = vi.hoisted(() => ({ get: vi.fn(async (url: string) => {
   if (url === '/models') return RAW_CATALOG;
@@ -204,7 +205,9 @@ describe('SceneCreationMenu once the user may no longer edit (inner#2291)', () =
     const as = (myRole: ProjectRole, isArchived = false): React.JSX.Element => (
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} archived={isArchived} canEdit={myRole === 'editor'} onAdd={vi.fn()} onImport={vi.fn()} />
+          <EditRightProvider value={myRole === 'editor'}>
+            <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} archived={isArchived} canEdit={myRole === 'editor'} onAdd={vi.fn()} onImport={vi.fn()} />
+          </EditRightProvider>
         </TooltipProvider>
       </QueryClientProvider>
     );

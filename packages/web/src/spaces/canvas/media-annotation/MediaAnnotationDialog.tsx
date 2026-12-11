@@ -502,7 +502,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     [queued],
   );
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange} keepWithoutEditRight>
       <DialogContent
         fullScreen
         data-testid='media-annotation-dialog'

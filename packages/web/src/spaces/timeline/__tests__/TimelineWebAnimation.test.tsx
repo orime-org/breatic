@@ -44,6 +44,7 @@ import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import { gesture, moveableMock, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 import { TimelineSpace } from '@web/spaces/timeline/TimelineSpace';
 import { MAIN, clip as videoClip, seededDoc, timeline, track } from '@web/data/yjs/__tests__/timeline-document-fixtures';
+import { EditRightProvider } from '@web/lib/edit-right';
 import {
   EXEC_A, EXEC_FAILED, EXEC_RUNNING, MOTION_SPACE, RESOLUTION, SRC_A, SRC_B, boundTo, waitingFor, webClip,
 } from '@web/data/yjs/__tests__/timeline-web-fixtures';
@@ -823,7 +824,9 @@ describe('Add web animation', () => {
     clients.push(client);
     const as = (myRole: 'editor' | 'commenter' | 'viewer', isArchived = false): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider>
       <SpaceConnectionContext.Provider value={CONNECTED}>
-        <div data-region='space'><TimelineSpace projectId={PROJECT} spaceId={SPACE} readOnly={myRole !== 'editor'} myRole={myRole} archived={isArchived} /></div>
+        <EditRightProvider value={myRole === 'editor'}>
+          <div data-region='space'><TimelineSpace projectId={PROJECT} spaceId={SPACE} readOnly={myRole !== 'editor'} myRole={myRole} archived={isArchived} /></div>
+        </EditRightProvider>
       </SpaceConnectionContext.Provider>
     </TooltipProvider></QueryClientProvider>;
     const { rerender } = render(as('editor'));

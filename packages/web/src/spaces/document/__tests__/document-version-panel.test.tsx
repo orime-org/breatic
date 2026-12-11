@@ -28,6 +28,7 @@ import type { ProposalLocation } from '@web/spaces/document/document-proposal-lo
 import { _resetDocumentEditorCacheForTests, evictDocumentEditor, type DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { snapshotOf } from '@web/spaces/document/document-version-restore';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
+import { EditRightProvider } from '@web/lib/edit-right';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
@@ -702,7 +703,9 @@ describe('the snapshot panel', () => {
     async ({ dialog, open, lowered }) => {
       const user = userEvent.setup();
       const as = (myRole: 'editor' | 'commenter' | 'viewer'): React.JSX.Element => (
-        <DocumentEditor handle={handle} scope={SCOPE} myRole={myRole} readOnly={myRole !== 'editor'} />
+        <EditRightProvider value={myRole === 'editor'}>
+          <DocumentEditor handle={handle} scope={SCOPE} myRole={myRole} readOnly={myRole !== 'editor'} />
+        </EditRightProvider>
       );
       const { rerender } = render(as('editor'));
       write('snapshot words');

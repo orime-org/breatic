@@ -3724,6 +3724,7 @@
     }
   },
   "project": {
+    "editRightLost": "你已不能编辑这个 Project。",
     "leaveGuard": {
       "title": "有未完成的操作,确定离开?",
       "description": "上传、编辑或运行还没完成，现在离开可能丢失。",

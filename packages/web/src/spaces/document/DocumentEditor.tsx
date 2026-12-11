@@ -206,8 +206,6 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   // The snapshot panel takes the body's place while open; the comment panel
   // and it are never up together (inner#1129 design §7.2).
   const versions = useDocumentVersions(handle.editor, scope);
-  const { cancelSave } = versions;
-  React.useEffect(() => { if (readOnly) cancelSave(); }, [readOnly, cancelSave]);
   const { panelOpen, restoring, closePanel } = versions;
   // The one bit that says whether the panel is on screen, and the user is
   // the only one who writes it: a comment arriving from a peer marks the

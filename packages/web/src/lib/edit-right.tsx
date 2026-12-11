@@ -1,10 +1,86 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+/**
+ * What happens to an open overlay once the user may no longer edit the region it is in (inner#2291 design 7.2): an
+ * Editor made Commenter or Viewer, or the Project archived. The overlay primitives' roots in `components/ui` and the
+ * inline rename boxes listen here, so a new dialog or menu is put away without doing anything of its own.
+ */
+
 import * as React from 'react';
+import { t } from '@breatic/shared';
+
+import { toast } from '@web/lib/toast';
 
 /** Whether the user may edit what the region shows; undefined outside any such region. */
 const EditRightContext = React.createContext<boolean | undefined>(undefined);
 
-/** Marks a region whose content the user may or may not edit (inner#2291 design 7.2). */
+/** Marks a region whose content the user may or may not edit. */
 export const EditRightProvider = EditRightContext.Provider;
+
+/**
+ * Answers the loss of the right to edit.
+ * @param onLost - Puts away what is open, and says whether anything was; the user is then told why.
+ * @returns Whether the user may edit; undefined outside any region.
+ */
+export function useEditRightLost(onLost: () => boolean): boolean | undefined {
+  const right = React.useContext(EditRightContext);
+  // Kept in effects alone, so a loss while a hidden Space's effects rest is answered once it shows again.
+  const had = React.useRef(right);
+  const latest = React.useRef(onLost);
+  React.useLayoutEffect(() => {
+    latest.current = onLost;
+  });
+  React.useLayoutEffect(() => {
+    const lost = had.current === true && right === false;
+    had.current = right;
+    if (lost && latest.current()) toast.warning(t('project.editRightLost'));
+  }, [right]);
+  return right;
+}
+
+/** The open state every overlay root takes. */
+interface OpenState {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** What a root put away with the right to edit also takes. */
+interface KeepsOpen {
+  /** Stays open without the right to edit: it is there to annotate. */
+  keepWithoutEditRight?: boolean;
+}
+
+/**
+ * An overlay primitive's root that is put away with the right to edit.
+ * @param Root - The primitive's root.
+ * @returns The root.
+ */
+export function closesWithEditRight<P extends object>(Root: React.ComponentType<P>): (props: P & KeepsOpen) => React.JSX.Element {
+  /**
+   * The root.
+   * @param props - The primitive's own, and whether it stays open.
+   * @returns The primitive's root.
+   */
+  return function ClosesWithEditRight(props: P & KeepsOpen): React.JSX.Element {
+    const { keepWithoutEditRight = false, ...root } = props;
+    const { open: held, defaultOpen = false, onOpenChange } = root as OpenState;
+    const [own, setOwn] = React.useState(defaultOpen);
+    const open = held ?? own;
+    const change = React.useCallback((next: boolean): void => {
+      setOwn(next);
+      onOpenChange?.(next);
+    }, [onOpenChange]);
+    // Off the screen while an owner that is waiting for the server keeps it open.
+    const [putAway, setPutAway] = React.useState(false);
+    const right = useEditRightLost(() => {
+      if (!open || keepWithoutEditRight) return false;
+      setPutAway(true);
+      change(false);
+      return true;
+    });
+    if (putAway && (!open || right !== false)) setPutAway(false);
+    return <Root {...(root as P)} open={open && !putAway} onOpenChange={change} />;
+  };
+}

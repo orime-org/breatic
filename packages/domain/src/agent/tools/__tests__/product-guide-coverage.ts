@@ -1586,6 +1586,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   // inner#1706: a copy still being copied opens to this notice alone, with no chat.
   "project.copying.backToStudio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "project.copying.title": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "project.editRightLost": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "project.header.renameFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "project.leave.body": { described: /can no longer open the project/ },
   "project.leave.done": { excluded: REASONS.ECHO },

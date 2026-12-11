@@ -3724,6 +3724,7 @@
     }
   },
   "project": {
+    "editRightLost": "この Project は編集できなくなりました。",
     "leaveGuard": {
       "title": "作業中ですが移動しますか?",
       "description": "アップロード、編集、または実行がまだ完了していません。今移動すると失われる可能性があります。",

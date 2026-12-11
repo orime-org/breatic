@@ -3724,6 +3724,7 @@
     }
   },
   "project": {
+    "editRightLost": "이 Project는 더 이상 편집할 수 없습니다.",
     "leaveGuard": {
       "title": "작업 중인데 나가시겠어요?",
       "description": "업로드, 편집 또는 실행이 아직 완료되지 않았습니다. 지금 나가면 손실될 수 있습니다.",
