@@ -10,7 +10,7 @@ import { beforeEach, describe, it, expect } from 'vitest';
 import * as Y from 'yjs';
 import { CANVAS_NODES_KEY, type ModelCatalog } from '@breatic/shared';
 
-import { addEdge, addNode, nodeDataMap, readEdges } from '@web/data/yjs/canvas-space';
+import { addEdge, addNode, getPromptFragment, nodeDataMap, readEdges } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { snapshotNodeData } from '@web/data/yjs/node-data-snapshot';
 import { pastedCanvas } from '@web/pages/project/chat/paste-canvas';
@@ -52,8 +52,9 @@ function canvas(): Y.Doc {
 }
 
 /**
- * A group with a text member, an image upstream of it, and a sticky with a
- * reply, all on the open canvas.
+ * A group with a text member, an image upstream of it, a sticky with a reply,
+ * and an image whose prompt @s that upstream image, wired into it, and an
+ * image no longer wired into it, all on the open canvas.
  */
 function seedCanvas(): void {
   const base = { createdAt: 1, createdBy: 'u', locked: false, attachments: [] };
@@ -68,6 +69,28 @@ function seedCanvas(): void {
     (nodeDataMap(canvas(), 's1')?.get('replies') as Y.Array<Y.Map<unknown>>).push([reply]);
   });
   addEdge(PID, SID, { id: 'i1->n1', source: 'i1', target: 'n1', createdAt: 7 });
+  addNode(PID, SID, { id: 'i2', type: 'image', position: { x: 500, y: 400 }, data: { ...base, name: 'Unwired', content: 'https://cdn/y.png' } as never });
+  addNode(PID, SID, { id: 'h1', type: 'image', position: { x: 900, y: 400 }, data: { ...base, name: 'Hero' } as never });
+  addEdge(PID, SID, { id: 'i1->h1', source: 'i1', target: 'h1', createdAt: 8 });
+  const prompt = getPromptFragment(PID, SID, 'h1', 't2i');
+  if (!prompt) throw new Error('no prompt fragment');
+  const line = new Y.XmlElement('paragraph');
+  line.insert(0, [new Y.XmlText('like '), chipOf('i1', 'Pic'), new Y.XmlText(' and '), chipOf('i2', 'Unwired'), new Y.XmlText(' at dusk')]);
+  prompt.insert(0, [line]);
+}
+
+/**
+ * A prompt chip of a node.
+ * @param source - The node it @s.
+ * @param label - The name stored on it.
+ * @returns The chip.
+ */
+function chipOf(source: string, label: string): Y.XmlElement {
+  const chip = new Y.XmlElement('referenceMention');
+  chip.setAttribute('sourceNodeId', source);
+  chip.setAttribute('label', label);
+  chip.setAttribute('kind', 'image');
+  return chip;
 }
 
 /**
@@ -145,5 +168,14 @@ describe('canvas text pasted into the chat box', () => {
       if (pasted?.kind !== 'nodes') return;
       expect(await card(pasted.doc, pasted.ids)).toEqual(await card(canvas(), pick));
     }
+  });
+
+  it('keeps the @ of a wired source left out of the copy, as "Add to Agent" reads it', async () => {
+    seedCanvas();
+    const pasted = pastedCanvas(copy(['h1']), undefined);
+    if (pasted?.kind !== 'nodes') throw new Error('not nodes');
+    const made = await card(pasted.doc, pasted.ids);
+    expect(made).toEqual(await card(canvas(), ['h1']));
+    expect(made).toMatchObject({ name: 'Hero', snapshot: { nodes: [{ id: 'h1', data: { prompts: { t2i: 'like @Pic and  at dusk' } }, mentions: { i1: 'Pic' } }] } });
   });
 });
