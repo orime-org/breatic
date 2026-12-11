@@ -169,7 +169,7 @@ test('a Commenter reads everything, writes annotations that others see live, and
     await bPage.getByTestId('role-tag').click();
     await expect(bPage.getByTestId('role-tag-popover')).toBeVisible();
     await bPage.getByTestId('role-tag-submit').click();
-    await expect(bPage.getByTestId('role-tag-pending')).toBeVisible({ timeout: LIVE_MS });
+    await expect(bPage.getByTestId('role-tag-pending-icon')).toBeVisible({ timeout: LIVE_MS });
     const token = await tokenFrom(page.context(), 'access.role_upgrade_request', project.id);
     await dataOf(await page.request.post('/api/v1/decisions/respond', { data: { token, action: 'confirm' } }), 'A approves');
     await expect(bPage.getByTestId('role-tag')).toHaveText('Editor', { timeout: LIVE_MS });
