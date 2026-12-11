@@ -63,7 +63,7 @@ import { PAYER_KEY_WORDS, renderPrice, type StudioToolContext } from "@domain/ag
 import { planExisting, type ExistingView } from "@domain/agent/tools/proposal-existing.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
-import { checkBlanks, checkGenerateNode, checkGenerateSettings, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
+import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
 import { checkSourceNodesFit, checkUnsentNotes, hasRing } from "@domain/agent/tools/proposal-group-checks.js";
 import { inputSchema, type ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
 import { checkMaterial, checkNodeRole, markTypedAsWords } from "@domain/agent/tools/proposal-node-checks.js";
@@ -97,6 +97,7 @@ const NO_EXISTING: ExistingView = {
   removed: new Set(),
   wordsRead: new Set(),
   runs: new Set(),
+  lyrics: new Map(),
   answerNode: () => undefined,
   canvas: { spaceId: "", spaceName: "" },
 };
@@ -285,10 +286,11 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
     if (node.role !== "generate" || existing.removed.has(index)) continue;
     // A node already on the canvas takes what its own edges there bring, which the proposal does not list: its
     // wiring is judged only when the proposal wires something more into it.
-    const wiredHere = proposal.edges.some((edge) => edge.toIndex === index) || node.fills !== undefined || refsIn(node).length > 0;
-    const verdict = existing.kept.has(index) && !wiredHere
-      ? checkGenerateSettings(proposal, node, index)
-      : checkGenerateNode(proposal, node, index, new Set(optionalIn.get(index)?.keys()));
+    const wired = proposal.edges.some((edge) => edge.toIndex === index) || node.fills !== undefined || refsIn(node).length > 0;
+    const onCanvas = existing.kept.has(index) ? { wired, runs: existing.runs.has(index), lyrics: existing.lyrics.get(index) } : undefined;
+    // One neither run nor wired into keeps every setting it has.
+    if (onCanvas !== undefined && !onCanvas.wired && !onCanvas.runs) continue;
+    const verdict = checkGenerateNode(proposal, node, index, new Set(optionalIn.get(index)?.keys()), onCanvas);
     if (!verdict.ok) return verdict;
   }
 
@@ -404,7 +406,7 @@ export async function checkedAnswerFor(
     for (const [index, node] of judged.proposal.nodes.entries()) {
       // Only what Run generates is sent anywhere.
       if (node.role !== "generate" || existing.removed.has(index) || (existing.kept.has(index) && !existing.runs.has(index))) continue;
-      const run = generateRunOf(judged.proposal, node, index);
+      const run = generateRunOf(judged.proposal, node, index, existing.lyrics.get(index));
       if (run === undefined) continue;
       const resolved = await keysFor({ kind: "media", model: run.model });
       if (resolved.keyId !== null) onPayerKey.add(run.model);

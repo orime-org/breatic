@@ -211,11 +211,12 @@ const proposalNode = z
     // proposals over two real runs that reasoned about filling a slot carried
     // none. Listed last, the same copy came back whole (inner#1315).
     fills: z
-      .record(z.string(), z.array(z.number().int()).min(1))
+      .record(z.string(), z.array(z.number().int()))
       .optional()
       .describe(
         "role generate only: slots of this model filled straight from nodes holding material, as slot " +
-          "name to their indices. No edge and no note for these; the reference pool is never filled here",
+          "name to their indices. No edge and no note for these; the reference pool is never filled here. " +
+          "On a node with existing, an empty list empties the slot",
       ),
   })
   .strict()

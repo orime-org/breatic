@@ -69,7 +69,8 @@ const CANVAS: ReadCanvas = {
   spaceId: "c1",
   spaceName: "Cast",
   nodes: [
-    { id: "n-photo", type: "image", name: "Photo", locked: false, content: PHOTO, partial: false, cut: [] },
+    // Every picture node reads with the mode and model its panel would open on, an uploaded one included.
+    { id: "n-photo", type: "image", name: "Photo", locked: false, content: PHOTO, generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" } }, partial: false, cut: [] },
     { id: "n-hero", type: "image", name: "Hero", locked: false, content: HERO, generation: HERO_GEN, partial: false, cut: [] },
     { id: "n-poster", type: "image", name: "Poster", locked: false, content: POSTER, generation: POSTER_GEN, partial: false, cut: [] },
     { id: "n-note", type: "text", name: "Note", locked: false, text: "Opening line.", partial: false, cut: [] },
@@ -105,7 +106,7 @@ function readNode(id: string): ReadCanvas["nodes"][number] {
  */
 function at(id: string, fields: Record<string, unknown> = {}): Record<string, unknown> {
   const read = readNode(id);
-  const role = read.type === "text" ? "written" : read.generation === undefined ? "source" : "generate";
+  const role = read.type === "text" ? "written" : read.generation?.prompt === undefined ? "source" : "generate";
   return { role, type: read.type, existing: id, ...fields };
 }
 
@@ -328,7 +329,7 @@ describe("a proposal that does not hold against what was read (design 5.3 row 5)
   it("is refused when it marks to run again a node that generates nothing, naming it", async () => {
     const reason = await refusal(propose(onCanvas([at("n-photo", { rerun: true }), CAT])));
     expect(reason).toContain('"Photo"');
-    expect(reason).toContain("rerun");
+    expect(reason).toContain("writes nothing in it");
     const text = await refusal(propose(onCanvas([at("n-note", { rerun: true }), CAT])));
     expect(text).toContain('"Note"');
   });
@@ -618,7 +619,7 @@ describe("words recorded from the box they replace (implementation adversary rou
 
   it("records the shots a single-shot clip keeps hidden, and that it was on Single shot, when shots are sent", async () => {
     const model = shotModel();
-    const canvas = withClip({ mode: "t2v", model, params: {}, prompt: "A cat walks.", multiShot: false, heldShots: SHOTS, promptsByMode: { t2v: "A cat walks." } });
+    const canvas = withClip({ mode: "t2v", model, params: { duration: 5 }, prompt: "A cat walks.", multiShot: false, heldShots: SHOTS, promptsByMode: { t2v: "A cat walks." } });
     const answer = await placed(propose(onCanvas([{
       role: "generate", type: "video", existing: "n-clip",
       shots: [{ prompt: [{ text: "A dog runs in." }], duration: 3 }, { prompt: [{ text: "A dog runs out." }], duration: 2 }],
@@ -852,5 +853,128 @@ describe("space_id and existing nodes go together (design 5.2)", () => {
   it("refuses a space_id when no node of the proposal is on that canvas, naming space_id", async () => {
     const reason = await refusal(propose(onCanvas([CAT])));
     expect(reason).toContain("space_id");
+  });
+});
+
+describe("an existing node judged by what it ends with (implementation adversary round 8)", () => {
+  const CLIP_MODEL = "gemini-omni-1.1-flash-text-to-video";
+  const SONG_MODEL = "mureka-v9.5-generate-song";
+
+  /**
+   * The canvas with one more node on it.
+   * @param node - The node.
+   * @returns The canvas.
+   */
+  const withNode = (node: Partial<ReadCanvas["nodes"][number]> & { id: string; type: string; name: string }): ReadCanvas => ({
+    ...CANVAS,
+    nodes: [...CANVAS.nodes, { locked: false, partial: false, cut: [], ...node }],
+  });
+
+  /**
+   * A clip on Multi-shot holding two shots of 2 and 3 seconds.
+   * @returns The canvas.
+   */
+  const shotsCanvas = (): ReadCanvas => withNode({
+    id: "n-clip", type: "video", name: "Clip", content: "https://resource.example/video/1.mp4",
+    generation: { mode: "t2v", model: CLIP_MODEL, params: { duration: 5 }, multiShot: true, shots: [{ prompt: "In.", duration: 2 }, { prompt: "Out.", duration: 3 }] },
+  });
+
+  /**
+   * A song with words in both its boxes.
+   * @param params - Its params.
+   * @returns The canvas.
+   */
+  const songCanvas = (params: Record<string, string> = {}): ReadCanvas => ({
+    ...CANVAS,
+    nodes: [
+      ...CANVAS.nodes,
+      {
+        id: "n-song", type: "audio", name: "Song", locked: false, content: "https://resource.example/audio/1.mp3",
+        generation: { mode: "a2m", model: SONG_MODEL, params, prompt: "A pop song.", promptsByMode: { a2m: "A pop song." }, lyricsByMode: { a2m: "Old words." } },
+        partial: false, cut: [],
+      },
+      { id: "n-track", type: "audio", name: "Track", locked: false, content: "https://resource.example/audio/2.mp3", generation: { mode: "tts", model: "m", params: {} }, partial: false, cut: [] },
+    ],
+  });
+
+  /** An empty picture node waiting for the user's file, as a read shows it: the default mode and model, and nothing in it. */
+  const EMPTY = withNode({ id: "n-empty", type: "image", name: "Your photo", generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" } } });
+
+  it("refuses a duration its shots do not add up to", async () => {
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", params: { duration: 10 } }]), [shotsCanvas()]));
+    expect(reason).toContain("The shots add up to 5 seconds and duration is 10.");
+  });
+
+  it("takes the duration sent with shots that add up to it", async () => {
+    await placed(propose(onCanvas([{
+      role: "generate", type: "video", existing: "n-clip", params: { duration: 10 },
+      shots: [{ prompt: [{ text: "In." }], duration: 4 }, { prompt: [{ text: "Out." }], duration: 6 }],
+    }]), [shotsCanvas()]));
+  });
+
+  it("refuses a shot that writes nothing", async () => {
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "video", existing: "n-clip", shots: [{ prompt: [{ text: "  " }], duration: 5 }] }]), [shotsCanvas()]));
+    expect(reason).toContain("Shot 1 writes nothing.");
+  });
+
+  it("refuses to run a node again that has no prompt", async () => {
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "image", existing: "n-empty", rerun: true }]), [EMPTY]));
+    expect(reason).toContain("writes nothing in it");
+  });
+
+  it("only renames a node that has no prompt", async () => {
+    await placed(propose(onCanvas([{ role: "generate", type: "image", existing: "n-empty", name: "Reference" }]), [EMPTY]));
+  });
+
+  it("sings the lyrics the node holds when the proposal feeds its other box or slots", async () => {
+    const song = { role: "generate", type: "audio", existing: "n-song" };
+    await placed(propose(onCanvas([{ ...song, prompt: [{ text: "Like " }, { ref: 1 }] }, at("n-note")], { edges: [{ fromIndex: 1, toIndex: 0, into: "pool" }] }), [songCanvas()]));
+    await placed(propose(onCanvas([{ ...song, fills: { song: [1] } }, { role: "source", type: "audio", existing: "n-track" }]), [songCanvas()]));
+  });
+
+  it("refuses to feed a song that holds no lyrics in the mode it ends on", async () => {
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", mode: "t2m", model: SONG_MODEL, prompt: [{ text: "Like " }, { ref: 1 }] }, at("n-note")], { edges: [{ fromIndex: 1, toIndex: 0, into: "pool" }] }), [songCanvas()]));
+    expect(reason).toContain("sings the words in its lyrics box");
+  });
+
+  it("switches a song to composing from a melody, its own prompt left unsent", async () => {
+    await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", params: { compose_from: "melody" } }]), [songCanvas()]));
+  });
+
+  it("refuses the agent's own words where the model draws no prompt box", async () => {
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", params: { compose_from: "melody" }, prompt: [{ text: "A rock song." }] }]), [songCanvas()]));
+    expect(reason).toContain("draws its prompt box only while");
+  });
+
+  it("draws on an empty node waiting for the user's file as on a new one", async () => {
+    const answer = await placed(propose(onCanvas([
+      { role: "source", type: "image", existing: "n-empty" },
+      edit({ prompt: [{ text: "Restyle " }, { ref: 0 }, { slot: { kind: "note", label: "Put your photo in first" } }] }),
+    ], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] }), [EMPTY]));
+    expect(answer.nodes[0]).toMatchObject({ role: "source", existing: "n-empty" });
+  });
+
+  it("writes lyrics into an empty song node", async () => {
+    const canvas = withNode({ id: "n-song", type: "audio", name: "Song", generation: { mode: "t2m", model: SONG_MODEL, params: {} } });
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] }), [canvas]));
+    expect(answer.nodes[0]).toMatchObject({ role: "generate", existing: "n-song" });
+  });
+
+  it("generates into an empty node the proposal gives a prompt", async () => {
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "image", existing: "n-empty", prompt: [{ text: "A cat." }] }]), [EMPTY]));
+    expect(answer.nodes[0]).toMatchObject({ role: "generate", mode: "t2i", model: "nano-banana-2" });
+  });
+
+  it.each([
+    ["material", { material: HERO }],
+    ["a template", { template: { id: "character-sheet", key: "sheet" } }],
+  ])("refuses %s for a node already on the canvas", async (_what, fields) => {
+    const reason = await refusal(propose(onCanvas([at("n-photo", fields)])));
+    expect(reason).toContain("goes into a new node");
+  });
+
+  it("empties a slot", async () => {
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", fills: { song: [] } }]), [songCanvas()]));
+    expect(answer.nodes[0]).toMatchObject({ existing: "n-song", mode: "a2m", fills: { song: [] } });
   });
 });

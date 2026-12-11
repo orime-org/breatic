@@ -32,7 +32,8 @@ import {
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
 import type { inputSchema } from "@domain/agent/tools/proposal-input.js";
-import { refsIn } from "@domain/agent/tools/proposal-routing.js";
+import { takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
+import { chosenModelOf, refsIn } from "@domain/agent/tools/proposal-routing.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import type { z } from "zod";
 
@@ -52,6 +53,8 @@ export interface ExistingView {
   wordsRead: ReadonlySet<number>;
   /** Existing nodes Run generates. */
   runs: ReadonlySet<number>;
+  /** The lyrics each existing node holds in the mode it ends on, where it holds any. */
+  lyrics: ReadonlyMap<number, string>;
   /**
    * An existing node as the answer carries it, from the node as resolved and the
    * answer's routed edges: its changes, the node as read (`before`) and what it
@@ -84,15 +87,35 @@ function named(read: ReadCanvasNode): string {
   return `"${read.name}" (${read.id})`;
 }
 
+/** What a node holds to generate from; the mode, model and settings every picture, video and audio node has do not count. */
+const GENERATES_FROM = ["prompt", "shots", "heldShots", "lines", "promptsByMode", "lyricsByMode", "slots"] as const;
+
 /**
- * The role a canvas node plays in a proposal: words, a generation, or material.
+ * Whether a picture, video or audio node holds nothing yet: no material or
+ * result, and nothing to generate one from. It waits for the user's file.
  * @param read - The node as read.
+ * @returns True when it does.
+ * @throws {never} Never.
+ */
+function holdsNothing(read: ReadCanvasNode): boolean {
+  const generation = read.generation;
+  return read.content === undefined && GENERATES_FROM.every((key) => Object.keys(generation?.[key] ?? {}).length === 0);
+}
+
+/**
+ * The role a canvas node plays in a proposal: words, a generation, or
+ * material. An empty node the proposal neither generates into nor feeds
+ * stands for the material the user puts in it.
+ * @param node - The node as sent.
+ * @param read - The node as read.
+ * @param fed - Whether the proposal wires an edge into it.
  * @returns Its role.
  * @throws {never} Never.
  */
-function roleOf(read: ReadCanvasNode): ProposalNode["role"] {
+function roleOf(node: SentNode, read: ReadCanvasNode, fed: boolean): ProposalNode["role"] {
   if (read.type === "text") return "written";
-  return read.generation === undefined ? "source" : "generate";
+  const waits = holdsNothing(read) && !changesSettings(node) && node.rerun !== true && !fed;
+  return read.generation === undefined || waits ? "source" : "generate";
 }
 
 /**
@@ -164,7 +187,8 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
     return { ...base, role: "written", prompt: node.prompt ?? (read.text === undefined ? [] : [{ text: read.text }]) };
   }
   // A node only referenced, holding a result or material, is material to what it feeds.
-  if (generation === undefined || (!changesSettings(node) && node.rerun !== true && !fed && read.content !== undefined)) {
+  const referenced = !changesSettings(node) && node.rerun !== true && !fed && read.content !== undefined;
+  if (generation === undefined || referenced || roleOf(node, read, fed) === "source") {
     return { ...base, role: "source", ...(read.content === undefined ? {} : { material: read.content }) };
   }
   const model = node.model ?? generation.model;
@@ -180,13 +204,17 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
   const shots = node.shots ?? (sendsWords ? undefined : generation.shots?.map((shot) => ({ prompt: markedSegments(shot.prompt), duration: shot.duration })));
   const lines = node.lines ?? (keepsRead ? generation.lines?.map((line) => ({ speaker: line.speaker, prompt: markedSegments(line.prompt) })) : undefined);
   const outputCount = node.outputCount ?? generation.outputCount;
+  // A model that draws no prompt box leaves the words the node holds unsent, as its panel does.
+  const run = { ...base, role: "generate", mode, model, params } as ProposalNode;
+  const chosen = chosenModelOf(run);
+  const unsent = node.prompt === undefined && chosen !== undefined && !takesPromptHere(run, chosen);
   return {
     ...base,
     role: "generate",
     mode,
     model,
     params,
-    ...(prompt === undefined ? {} : { prompt }),
+    ...(prompt === undefined || unsent ? {} : { prompt }),
     ...(shots === undefined ? {} : { shots }),
     ...(lines === undefined ? {} : { lines }),
     ...(outputCount === undefined ? {} : { outputCount }),
@@ -216,14 +244,15 @@ function beforeOf(node: SentNode, read: ReadCanvasNode, writtenInto: boolean): R
  * off the canvas, and the marks it carries, before its words are resolved.
  * @param node - The node as sent.
  * @param read - The node as read.
+ * @param fed - Whether the proposal wires an edge into it.
  * @returns The node, enough to tell whether Run generates it.
  * @throws {never} Never.
  */
-function namedNode(node: SentNode, read: ReadCanvasNode): ProposalNode {
+function namedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): ProposalNode {
   const settings = Object.fromEntries(GENERATION_SETTINGS.flatMap((key) => (node[key] === undefined ? [] : [[key, node[key]]])));
   return {
     ...settings,
-    role: roleOf(read),
+    role: roleOf(node, read, fed),
     type: read.type as ProposalNode["type"],
     name: node.name ?? read.name,
     existing: read.id,
@@ -241,12 +270,13 @@ function namedNode(node: SentNode, read: ReadCanvasNode): ProposalNode {
  * @param node - The node as sent.
  * @param read - The node as read.
  * @param resolved - The node as resolved and judged.
+ * @param fed - Whether the proposal wires an edge into it.
  * @param writtenInto - Whether an edge of the proposal goes into its lyrics box or a slot.
  * @returns The node.
  * @throws {never} Never.
  */
-function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode, writtenInto: boolean): ProposalNode {
-  const named = namedNode(node, read);
+function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode, fed: boolean, writtenInto: boolean): ProposalNode {
+  const named = namedNode(node, read, fed);
   const runs = runsOnRun(named);
   const words = {
     ...(node.prompt === undefined ? {} : { prompt: resolved.prompt }),
@@ -370,6 +400,9 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     if (node.remove === true && (changesAnything(node) || node.rerun === true)) {
       return { reason: `${named(read)} is removed and changed in one node; a node removed carries nothing but remove.` };
     }
+    if (node.material !== undefined || node.template !== undefined) {
+      return { reason: `${named(read)} is already on the canvas, where its material stays as it is; ${node.material !== undefined ? "other material" : "a template's node"} goes into a new node.` };
+    }
     if (node.type !== read.type) return { reason: `${named(read)} is ${read.type === "text" ? "a text" : `an ${read.type}`} node on the canvas, and the proposal sends it as ${node.type}.` };
     if (node.rerun === true && (read.type === "text" || read.generation === undefined)) {
       return { reason: `${named(read)} holds ${read.type === "text" ? "words" : "material"} and generates nothing on the canvas; rerun runs a generation again.` };
@@ -393,7 +426,8 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     return { reason: `${read === undefined ? `node ${String(used.index)}` : named(read)} is removed, and ${used.by} of the proposal still draws on it.` };
   }
 
-  const runs = new Set([...readAt].filter(([index, read]) => runsOnRun(namedNode(sent.nodes[index] as SentNode, read))).map(([index]) => index));
+  const fed = new Set(sent.edges.map((edge) => edge.toIndex));
+  const runs = new Set([...readAt].filter(([index, read]) => runsOnRun(namedNode(sent.nodes[index] as SentNode, read, fed.has(index)))).map(([index]) => index));
   for (const node of sent.nodes) {
     for (const index of Object.values(node.fills ?? {}).flat()) {
       const read = readAt.get(index);
@@ -417,7 +451,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
   ]);
   for (const index of takenFrom) {
     const read = readAt.get(index);
-    if (read?.generation !== undefined && read.content === undefined && !runs.has(index) && !removed.has(index)) {
+    if (read?.generation !== undefined && read.content === undefined && !holdsNothing(read) && !runs.has(index) && !removed.has(index)) {
       return { reason: `${named(read)} is a generation that holds no result yet and does not run here, so what draws on it has nothing to take; mark it rerun to generate it first.` };
     }
   }
@@ -441,7 +475,6 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     }
   }
 
-  const fed = new Set(sent.edges.map((edge) => edge.toIndex));
   const judgedNodes = sent.nodes.map((node, index) => {
     const read = readAt.get(index);
     return read === undefined ? node : judgedNode(node, read, fed.has(index));
@@ -459,11 +492,15 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       removed,
       wordsRead,
       runs,
+      lyrics: new Map([...readAt].flatMap(([index, { generation }]) => {
+        const held = generation?.lyricsByMode?.[sent.nodes[index]?.mode ?? generation.mode];
+        return held === undefined ? [] : [[index, held] as const];
+      })),
       answerNode: (index, resolved, edges) => {
         const read = readAt.get(index);
         const node = sent.nodes[index];
         const writtenInto = edges.some((edge) => edge.toIndex === index && edge.into !== undefined && edge.into !== "pool");
-        return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved, writtenInto);
+        return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved, fed.has(index), writtenInto);
       },
       canvas: { spaceId: canvas.spaceId, spaceName: canvas.spaceName },
     },
