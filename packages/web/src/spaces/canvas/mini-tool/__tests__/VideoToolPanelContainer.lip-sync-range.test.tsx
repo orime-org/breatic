@@ -76,16 +76,19 @@ const WIDE = lipSyncConfig({ minSeconds: 1, maxSeconds: 10 }, { minSeconds: 0.5,
 /**
  * Commits a lip-sync draft whose one dialogue is bound to an identified person and a 3 s audio, with its people analysis.
  * @param modelId - The draft's chosen model, absent for the first served one.
+ * @param over - The dialogue's start and the duration mode, when not 0 s cut off.
+ * @param over.startTime - The start.
+ * @param over.syncMode - The mode.
  * @returns Nothing.
  */
-async function seed(modelId?: string): Promise<void> {
+async function seed(modelId?: string, over: { startTime?: number; syncMode?: 'cut_off' | 'loop' } = {}): Promise<void> {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
   const initial = createVideoToolDraft('video.lip-sync', source, presentationRef);
   const draft: VideoToolDraftById['video.lip-sync'] = {
     ...initial,
     inputs: [{ inputId: audioId, url: 'https://assets.example.test/voice.m4a', mediaInfo: { duration: 3, mimeType: 'audio/mp4' } }],
-    params: { ...initial.params, ...(modelId === undefined ? {} : { modelId }), dialogues: [{ ...initial.params.dialogues[0]!, personId: 'person-a', analysisRunId: runId, audioInputId: audioId, startTime: 0 }] },
+    params: { ...initial.params, ...(modelId === undefined ? {} : { modelId }), dialogues: [{ ...initial.params.dialogues[0]!, personId: 'person-a', analysisRunId: runId, audioInputId: audioId, startTime: over.startTime ?? 0 }], ...(over.syncMode === undefined ? {} : { syncMode: over.syncMode }) },
   };
   commitVideoToolDraft(doc, nodeId, 'video.lip-sync', draft);
   const analysisInput = projectMiniToolAnalysisInput({ kind: 'people', source, params: draft.params, profile });
@@ -109,10 +112,11 @@ async function seed(modelId?: string): Promise<void> {
  * @param lipSync - The limits prop.
  * @param onRunVideo - The execution entry.
  * @param modelId - The draft's chosen model, absent for the first served one.
+ * @param over - The dialogue's start and the duration mode.
  * @returns The Run button.
  */
-async function mount(lipSync: LipSyncLimits, onRunVideo: () => Promise<unknown>, modelId?: string): Promise<HTMLElement> {
-  await seed(modelId);
+async function mount(lipSync: LipSyncLimits, onRunVideo: () => Promise<unknown>, modelId?: string, over?: Parameters<typeof seed>[1]): Promise<HTMLElement> {
+  await seed(modelId, over);
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   const proposed: object = { lipSync, nodes: [node] };
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.lip-sync' node={node} presentation={presentation} onRunVideo={onRunVideo} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
@@ -192,6 +196,25 @@ describe('lip-sync Run follows the model and tracking seconds (§13.3, §13.4)',
     const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
     const run = await mount(WIDE, onRunVideo, 'dropped-model');
     expectRefused(run, onRunVideo, t('canvas.generatePanel.modelUnavailable'));
+  });
+});
+
+// The video lasts 5 s. Cut off drops what lies past its end, so a dialogue starting there would be paid for and never heard.
+describe('a dialogue starting past the video\'s end', () => {
+  it.each([5, 99])('at %s s is said under its row and does not run while the result is cut off there', async (startTime) => {
+    const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
+    const run = await mount(WIDE, onRunVideo, undefined, { startTime });
+    expect(screen.getByText('Enter a time before 5.00 s, the end of the video.')).toBeInTheDocument();
+    act(() => run.click());
+    expect(onRunVideo).not.toHaveBeenCalled();
+  });
+
+  it.each([{ startTime: 4.9 }, { startTime: 5, syncMode: 'loop' as const }])('runs where it is heard: %o', async (over) => {
+    const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
+    const run = await mount(WIDE, onRunVideo, undefined, over);
+    expect(screen.queryByText(/the end of the video/)).toBeNull();
+    act(() => run.click());
+    expect(onRunVideo).toHaveBeenCalledOnce();
   });
 });
 

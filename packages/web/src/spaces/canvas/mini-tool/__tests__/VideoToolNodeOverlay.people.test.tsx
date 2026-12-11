@@ -94,4 +94,10 @@ describe('person labels stay inside the frame and are large enough to press', ()
     expect(label.classList.contains(side === 'left-0' ? 'right-0' : 'left-0')).toBe(false);
     expect(label.classList.contains('py-1')).toBe(true);
   });
+
+  // The player's controls lie over the bottom of the frame, and a close-up's face reaches down to them.
+  it('a label hangs above its face, clear of the controls under it', () => {
+    render(overlay({ people: at(0.1, 0.2), activePersonId: null }));
+    expect(personBoxes()[0]!.querySelector('span')!.classList.contains('top-full')).toBe(false);
+  });
 });

@@ -122,6 +122,19 @@ describe("a Dialog edit clamps a junction to its bounds (canvas design §4 转�
     expect(result[1]!.transition).toEqual(CUT);
   });
 
+  it.each([[30, 58, 0.96], [24, 46, 0.95], [30, 3, 0.05]])("a length held at the longest one is whole hundredths inside it: %d fps, %d frames give %d s", (rate, frames, held) => {
+    const [first, second] = clips(100, frames);
+    expect(api.clampTransitions([{ ...first!, transition: { kind: "fade", duration: 9 } }, second!], rates(fps(rate)))[0]!.transition).toEqual({ kind: "fade", duration: held });
+  });
+
+  it("a longest length under the shortest hundredth inside the bounds is held as it is", () => {
+    const [first, second] = clips(100, 2);
+    const bounds = api.transitionDurationBounds([first!, second!], rates(fps(30)))!;
+    const { duration } = api.clampTransitions([{ ...first!, transition: { kind: "fade", duration: 9 } }, second!], rates(fps(30)))[0]!.transition;
+    expect(duration).toBeGreaterThanOrEqual(bounds.min);
+    expect(duration).toBeLessThanOrEqual(bounds.max);
+  });
+
   it("TR08 makes a junction no transition fits a Cut", () => {
     const [first, second] = clips(100, 1);
     expect(api.clampTransitions([first!, second!], rates(fps(25)))[0]!.transition).toEqual(CUT);

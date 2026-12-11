@@ -30,7 +30,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { MiniToolExecutionCompletion, MiniToolExecutionJob, OpenMiniToolPlanJobInput } from "@breatic/domain";
-import type { MiniToolPlanJobRequest, StudioAssetEntity, VideoPresentationVersion } from "@breatic/shared";
+import { miniToolPlanJobRequestSchema, type MiniToolPlanJobRequest, type StudioAssetEntity, type VideoPresentationVersion } from "@breatic/shared";
 import { videoContainerJobId } from "@breatic/shared/mini-tools";
 import { frozenVersion } from "./frozen-presentation.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
@@ -89,6 +89,8 @@ interface Served { version: VideoPresentationVersion; key: string }
 // 96 grid frames at 25 fps, 320×180, plan matrix BT.709.
 const A: Served = { version: frozenVersion(), key: "video/current.mp4" };
 const B: Served = { version: frozenVersion(), key: "video/picked.mp4" };
+// A transparent 96-frame clip.
+const CLEAR: Served = { version: frozenVersion({ transparent: true }), key: "video/clear.webm" };
 // 38 grid frames at 25 fps, 160×96, whose plan decodes BT.601: its chunks must decode it by that matrix, not the output's.
 const SMALL: Served = { version: frozenVersion({ width: 160, height: 96, frameCount: 38, color: { matrix: "bt601", toneMap: "none" } }), key: "video/small.mp4" };
 // 120 grid frames at 30 fps: another rate than the output's 25.
@@ -212,7 +214,8 @@ function asset(key: string): StudioAssetEntity {
 async function advance(input: OpenMiniToolPlanJobInput, options?: { open?: boolean }): Promise<Record<string, unknown>> {
   const step = steps.find((item) => item.id === input.stepId);
   if (step === undefined) throw new Error("Fixture advance lost its step");
-  const request = (step.output.miniToolPlanJob as MiniToolPlanJobRequest | undefined) ?? input.request;
+  // Ingest and the domain both refuse a request that is not one.
+  const request = (step.output.miniToolPlanJob as MiniToolPlanJobRequest | undefined) ?? (miniToolPlanJobRequestSchema.parse(input.request));
   if (step.output.miniToolPlanJob === undefined && options?.open === false) return { unopened: true };
   step.output = { ...step.output, miniToolPlanJob: structuredClone(request) };
   const outputs = request.outputs.map((output) => ({ outputIndex: output.outputIndex, storageKey: output.storageKey, sha256: asset(output.storageKey).contentHash, sizeBytes: 100,
@@ -246,7 +249,7 @@ async function registerStep(input: { stepId: string }): Promise<{ outputIndex: n
 async function openPlan(input: OpenMiniToolPlanJobInput): Promise<{ request: MiniToolPlanJobRequest; consumption: { identity: Record<string, unknown> } }> {
   const step = steps.find((item) => item.id === input.stepId);
   if (step === undefined) throw new Error("Fixture open lost its step");
-  if (step.output.miniToolPlanJob === undefined) step.output = { ...step.output, miniToolPlanJob: structuredClone(input.request) };
+  if (step.output.miniToolPlanJob === undefined) step.output = { ...step.output, miniToolPlanJob: miniToolPlanJobRequestSchema.parse(structuredClone(input.request)) };
   const request = step.output.miniToolPlanJob as MiniToolPlanJobRequest;
   return { request, consumption: { identity: { kind: "container", containerClass: request.containerClass, jobId: request.jobId, chunkIndex: input.chunkIndex } } };
 }
@@ -410,6 +413,17 @@ describe("a transitions pickup runs its frozen chunks on their classes, then one
     }
     expect(statuses(completion)).toEqual(["registered"]);
     expect(completion!.error).toBeNull();
+  });
+
+  // §7.17 transition output profile row: either clip transparent makes the output VP9 with alpha.
+  it.each([["first", CLEAR, B], ["second", A, CLEAR]] as const)("a transparent %s clip runs its chunks and stitch to a WebM", async (_which, first, second) => {
+    const profile = { ...PROFILE, pixFmt: "yuva420p", codec: "vp9", alpha: true };
+    serve({ ...plan(first, second, FADE_CLIPS, FADE), profile });
+    const completion = await drive();
+    expect(statuses(completion)).toEqual(["registered"]);
+    expect(chunkRequests()).toHaveLength(FADE.encode.length + FADE.window.length);
+    for (const request of [...chunkRequests(), ...stitchRequests()]) expect(request.outputs[0]!.contentType).toBe("video/webm");
+    for (const [k] of FADE.encode.entries()) expect(recipeOf(requestOf(encId(k))).profile).toEqual(profile);
   });
 
   it("TW02 sends one MiniToolContainerGl transition_window per frozen window chunk, on the GL class's limits, binding both clips in order", async () => {

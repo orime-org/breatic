@@ -669,6 +669,17 @@ test('transitions: a long name stays inside the panel and the Dialog, whose prev
     await expect.poll(async () => (await clipRange(dialog)).out).toBeLessThan(whole.out - 1);
     await dragTo(c.page, secondEnd, lane.x + lane.width + 10);
     await expect.poll(async () => (await clipRange(dialog)).out).toBe(whole.out);
+    // The first clip's start trimmed in stays under the pointer once released, and comes back in one drag.
+    const first = dialog.locator('[data-track-id="transition-clip-1"]');
+    await first.click();
+    const firstStart = dialog.getByTestId(`timeline-trim-start-${(await first.getAttribute('data-clip-id'))!}`);
+    const firstWhole = await clipRange(dialog);
+    const inTo = lane.x + lane.width * 0.3;
+    await dragTo(c.page, firstStart, inTo);
+    await expect.poll(async () => (await clipRange(dialog)).in).toBeGreaterThan(firstWhole.in + 1);
+    expect(Math.abs((await first.boundingBox())!.x - inTo)).toBeLessThan(20);
+    await dragTo(c.page, firstStart, lane.x);
+    await expect.poll(async () => (await clipRange(dialog)).in).toBe(firstWhole.in);
     // A portrait first clip makes a portrait output, whose shape the composite keeps before, during and after the overlap.
     const picture = dialog.getByTestId('video-timeline-gl');
     const readout = dialog.getByText(/^\d+\.\d{2} \/ \d+\.\d{2} s$/);
@@ -695,6 +706,30 @@ test('transitions: a long name stays inside the panel and the Dialog, whose prev
     await deleteSpace(page, c.spaceId);
   }
 });
+
+// Frames-split §7.17 transition output profile row: a transparent clip on either side makes a VP9 WebM that keeps its alpha.
+for (const [which, host, picked] of [['first', 'driving3alpha.webm', 'clip3b.mp4'], ['second', 'clip3b.mp4', 'driving3alpha.webm']] as const) {
+  test(`transitions: a transparent ${which} video gives a result that keeps its alpha @needs-ingest @needs-storage @needs-ffmpeg`, async ({ page }) => {
+    const c = await openCanvas(page, `transitions-alpha-${which}`);
+    try {
+      await upload(c, host, picked);
+      await presented(c, host);
+      await presented(c, picked);
+      await openTool(c, host, 'video.transitions');
+      const dialog = await pickTransitionVideo(c, picked);
+      await crossfade(c, dialog);
+      const made = await runBuilding(c, () => dialog.getByRole('button', { name: 'Export' }).click(), 1);
+      const [joined] = await stored(c, made);
+      const stream = videoStream(joined.content);
+      const tags = Object.fromEntries(Object.entries(stream.tags ?? {}).map(([key, value]) => [key.toLowerCase(), value]));
+      expect([stream.codec_name, tags.alpha_mode], JSON.stringify(stream)).toEqual(['vp9', '1']);
+      // Both clips last three seconds and the crossfade four tenths.
+      expect(Math.abs(duration(joined.content) - 5.6)).toBeLessThanOrEqual(2 * FRAME);
+    } finally {
+      await deleteSpace(page, c.spaceId);
+    }
+  });
+}
 
 test('transitions: the preview plays two videos of different sizes, before and after Swap order @needs-ingest @needs-storage', async ({ page }) => {
   const c = await openCanvas(page, 'transitions-preview');
@@ -833,6 +868,12 @@ async function lipSync(c: Canvas, video: string): Promise<DocNode> {
   const dialogue = (await row.getAttribute('data-testid'))!.slice('video-dialogue-'.length);
   const person = c.page.getByTestId(`video-person-${dialogue}`);
   await expect(person).toBeEnabled({ timeout: 10 * 60_000 });
+  // Every person's label lies on the frame, clear of the player's controls under it.
+  const frame = (await nodeOf(c, video).getByTestId('media-element').boundingBox())!;
+  const controls = (await nodeOf(c, video).getByTestId('seek').boundingBox())!;
+  const label = (await c.page.getByTestId('video-tool-node-overlay').getByText('Person 1').boundingBox())!;
+  expect(label.y).toBeGreaterThanOrEqual(frame.y - 1);
+  expect(label.y + label.height).toBeLessThanOrEqual(controls.y);
   await person.click();
   await c.page.getByRole('option', { name: 'Person 1' }).click();
   // The audio slot starts a pick on the canvas; the picked node fills the row by its name, which ends the pick.

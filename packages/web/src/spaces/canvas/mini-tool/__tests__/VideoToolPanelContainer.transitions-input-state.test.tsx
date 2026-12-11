@@ -135,6 +135,13 @@ describe('the transitions panel shows its worst input (§13.5 panel row; frames-
 
 // The panel's and the Dialog's own tests hand these in; here they come from the node and the server's quote.
 describe('what the panel reads for its rows and the Dialog', () => {
+  it('a picked video whose node is gone goes by its kind, not its stored file', () => {
+    mount('usable');
+    const row = screen.getAllByTestId('video-timeline-clip-summary')[1]!;
+    expect(row).toHaveTextContent(t('canvas.connection.kindVideo'));
+    expect(row).not.toHaveTextContent('second.webm');
+  });
+
   it('shows the current video by its node\'s cover, and the quote beside Export', async () => {
     vi.spyOn(miniToolsApi, 'quotePlannedVideoRun').mockResolvedValue({ credits: 7, ownKey: false });
     mount('usable');

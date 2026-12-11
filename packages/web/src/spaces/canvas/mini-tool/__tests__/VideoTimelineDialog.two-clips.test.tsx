@@ -36,6 +36,7 @@ vi.mock('@web/spaces/canvas/mini-tool/video/VideoTimelinePreview', async (import
 }));
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { useCanvasStore } from '@web/stores/canvas';
 import { VideoTimelineDialog } from '../video/VideoTimelineDialog';
 
 type Draft = VideoToolDraftById['video.transitions'];
@@ -323,16 +324,17 @@ describe('a trimmed end has room to be dragged back into', () => {
   const tracksWidth = (): number => Number.parseFloat((screen.getByTestId('timeline-lane-transition-clip-1').closest('[style*="width"]:has([data-testid^="timeline-track-"])') as HTMLElement).style.width);
 
   it('lays the second clip out to its source\'s end, at its own rate too', () => {
-    // The first clip runs 120 frames and the fade 15, so the second starts at 105; its whole source is 150 frames.
+    // The first clip runs 120 frames and the fade 15, so the second starts at 105; its whole source is 150 frames. The 30
+    // frames trimmed off the first clip's head stand before it.
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [hostClip, { ...picked, in: 30, out: 60 }] } });
-    expect(tracksWidth()).toBe((105 + 120 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((30 + 105 + 120 + 1) * 4 + 112);
   });
 
   it('lays an untrimmed second clip out to its end alone', () => {
     const { draft, picked } = twoClips();
-    open({ ...draft, params: { clips: [hostClip, { ...picked, in: 0, out: 150 }] } });
-    expect(tracksWidth()).toBe((105 + 150 + 1) * 4 + 112);
+    open({ ...draft, params: { clips: [{ ...hostClip, in: 0 }, { ...picked, in: 0, out: 150 }] } });
+    expect(tracksWidth()).toBe((135 + 150 + 1) * 4 + 112);
   });
 
   it('counts a second clip at another rate in output frames', () => {
@@ -340,6 +342,39 @@ describe('a trimmed end has room to be dragged back into', () => {
     const { draft, picked } = twoClips(film);
     open({ ...draft, params: { clips: [hostClip, { ...picked, in: 0, out: 24 }] } }, film);
     // Five seconds of 24 fps are 120 of its own frames and 150 output frames.
-    expect(tracksWidth()).toBe((105 + 150 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + 112);
+  });
+
+  it('keeps one scale however far the two outer ends are trimmed', () => {
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [{ ...hostClip, in: 90 }, { ...picked, in: 0, out: 30 }] } });
+    expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + 112);
+  });
+});
+
+describe('undo and redo work while the Dialog is open', () => {
+  beforeEach(() => { useCanvasStore.setState({ pendingHistoryCommand: null }); });
+
+  it.each([
+    ['undo on macOS', { key: 'z', metaKey: true }, 'undo'],
+    ['redo on macOS', { key: 'z', metaKey: true, shiftKey: true }, 'redo'],
+    ['undo on Windows', { key: 'z', ctrlKey: true }, 'undo'],
+    ['redo on Windows', { key: 'y', ctrlKey: true }, 'redo'],
+  ] as const)('%s asks the canvas for it', (_name, init, command) => {
+    open(twoClips().draft);
+    fireEvent.keyDown(screen.getByRole('button', { name: ui('swapClips') }), init);
+    expect(useCanvasStore.getState().pendingHistoryCommand).toBe(command);
+  });
+
+  it('leaves the keys to a field being typed in', () => {
+    open(twoClips().draft);
+    fireEvent.keyDown(screen.getByTestId('video-clip-overlap'), { key: 'z', metaKey: true });
+    expect(useCanvasStore.getState().pendingHistoryCommand).toBeNull();
+  });
+
+  it('leaves other keys alone', () => {
+    open(twoClips().draft);
+    fireEvent.keyDown(screen.getByRole('button', { name: ui('swapClips') }), { key: 'z' });
+    expect(useCanvasStore.getState().pendingHistoryCommand).toBeNull();
   });
 });
