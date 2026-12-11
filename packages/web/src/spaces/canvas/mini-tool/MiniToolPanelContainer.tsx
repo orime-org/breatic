@@ -36,7 +36,7 @@ import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 import { isJoinTool, joinClipsOf } from '@web/spaces/canvas/mini-tool/join';
 import { useMiniToolRunning } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
-import { VideoToolPanelContainer, type VideoToolPanelContainerProps, type VideoToolPresentation, type VideoToolCostText } from '@web/spaces/canvas/mini-tool/video/VideoToolPanelContainer';
+import { VideoToolPanelContainer, type VideoToolPanelContainerProps, type VideoToolPresentation } from '@web/spaces/canvas/mini-tool/video/VideoToolPanelContainer';
 import { MiniToolPanel } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import {
   creditMode,
@@ -66,7 +66,6 @@ export interface MiniToolPanelContainerProps {
   onRunVideo?: VideoToolPanelContainerProps['onRunVideo'];
   videoPresentation?: ReadonlyMap<string, VideoToolPresentation>;
   videoBindings?: ReadonlyMap<string, MediaPlayerVideoSnapshot>;
-  videoCosts?: ReadonlyMap<string, VideoToolCostText>;
   /** Whether the last write to the document was this user's. */
   getLastWriteWasLocal: () => boolean;
   /**
@@ -134,7 +133,6 @@ function useShownSize(
  * @param root0.onRunVideo - Runs the complete persisted video draft.
  * @param root0.videoBindings - Actual node attachment and independent overlay host.
  * @param root0.videoPresentation - The node owner's authoritative source presentation facts.
- * @param root0.videoCosts - Execution and analysis cost text from the typed plan quote.
  * @returns The panel, or null when no mini-tool panel is open.
  */
 export function MiniToolPanelContainer({
@@ -144,7 +142,6 @@ export function MiniToolPanelContainer({
   onRunVideo,
   videoPresentation,
   videoBindings,
-  videoCosts,
 }: MiniToolPanelContainerProps): React.JSX.Element | null {
   const kind = useCanvasSession((s) => s.panelKind);
   const host = useCanvasSession((s) => s.panelHostId);
@@ -153,7 +150,7 @@ export function MiniToolPanelContainer({
   const spec = miniToolById(draft.toolId);
   const node = nodes.find((n) => n.id === host);
   if (spec === undefined || node === undefined) return null;
-  if ((VIDEO_TOOL_IDS as readonly string[]).includes(spec.id)) return <VideoToolPanelContainer key={`${host}:${spec.id}`} nodeId={host} toolId={spec.id as VideoToolId} node={node} nodes={nodes} presentation={videoPresentation?.get(host)} binding={videoBindings?.get(host)?.binding} overlayTarget={videoBindings?.get(host)?.overlayTarget} sourceBinding={videoBindings?.get(host)?.sourceBinding} costs={videoCosts?.get(host)} onRunVideo={onRunVideo} />;
+  if ((VIDEO_TOOL_IDS as readonly string[]).includes(spec.id)) return <VideoToolPanelContainer key={`${host}:${spec.id}`} nodeId={host} toolId={spec.id as VideoToolId} node={node} nodes={nodes} presentation={videoPresentation?.get(host)} binding={videoBindings?.get(host)?.binding} overlayTarget={videoBindings?.get(host)?.overlayTarget} sourceBinding={videoBindings?.get(host)?.sourceBinding} onRunVideo={onRunVideo} />;
   return (
     <OpenMiniToolPanel
       key={`${host}:${spec.id}`}
