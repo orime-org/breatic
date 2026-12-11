@@ -145,7 +145,7 @@ function writePrompt(id: string, words: string): void {
 }
 
 /**
- * Write a prompt that ends on a chip of a node, replacing what it held.
+ * Write a prompt that ends on a chip of a node wired into it, replacing what it held.
  * @param id - The node.
  * @param source - The node its chip refers to.
  * @param label - The name stored on the chip.
@@ -154,6 +154,7 @@ function writePrompt(id: string, words: string): void {
 function writeChip(id: string, source: string, label: string): Y.XmlElement {
   const fragment = canvasSpace.getPromptFragment(PID, SID, id, 't2i');
   if (!fragment) throw new Error('no prompt fragment');
+  canvasSpace.addEdge(PID, SID, { id: `${source}->${id}`, source, target: id });
   const chip = new Y.XmlElement('referenceMention');
   chip.setAttribute('sourceNodeId', source);
   chip.setAttribute('label', label);

@@ -39,7 +39,8 @@ const IN_GROUP = node('v1', 'video', { name: 'Opening', mode: 't2v', model: 'kli
 const MODEL = node('m1', '3d', { name: 'Model' });
 const NOTE = node('a1', 'annotation', { content: 'Check the colours here', replies: [] });
 const SPEECH = node('s1', 'audio', { name: 'Voice', mode: 'tts' });
-const ALL = [IMAGE, TEXT, GROUP, IN_GROUP, MODEL, NOTE, SPEECH];
+const PERSON = node('p1', 'image', { name: 'Person' });
+const ALL = [IMAGE, TEXT, GROUP, IN_GROUP, MODEL, NOTE, SPEECH, PERSON];
 
 /**
  * A paragraph of text, as the editors write one.
@@ -54,11 +55,13 @@ function paragraph(text?: string): Y.XmlElement {
 
 /**
  * A reference mention, as the prompt editor writes one.
- * @param label - The name of the node it points at.
+ * @param source - The node it points at.
+ * @param label - The name of that node stored on it.
  * @returns The element.
  */
-function mention(label: string): Y.XmlElement {
+function mention(source: string, label: string): Y.XmlElement {
   const element = new Y.XmlElement('referenceMention');
+  element.setAttribute('sourceNodeId', source);
   element.setAttribute('label', label);
   element.setAttribute('kind', 'image');
   return element;
@@ -105,9 +108,8 @@ function dataMaps(): (id: string) => Y.Map<unknown> | null {
   const doc = new Y.Doc();
   const root = doc.getMap<Y.Map<unknown>>('data');
   const styled = paragraph('Use ');
-  styled.insert(1, [mention('Image 1'), new Y.XmlText(' as the style')]);
-  const person = mention('Person');
-  person.setAttribute('sourceNodeId', 'p1');
+  styled.insert(1, [mention('i1', 'Image 1'), new Y.XmlText(' as the style')]);
+  const person = mention('p1', 'Person');
   person.setAttribute('optional', true as unknown as string);
   const optionalLine = paragraph('The person looks like ');
   optionalLine.insert(1, [person, new Y.XmlText('.')]);
@@ -184,6 +186,7 @@ const readers = { dataOf: dataMaps(), catalog: CATALOG, firstVoiceOf: () => unde
 const EDGES: CanvasEdge[] = [
   { id: 'e1', source: 'i1', target: 'v1' },
   { id: 'e2', source: 't1', target: 'x9' },
+  { id: 'e3', source: 'p1', target: 'i1' },
 ];
 const GRAPH = { nodes: ALL, edges: EDGES };
 
@@ -222,11 +225,11 @@ describe('a piece of the canvas handed to the agent', () => {
     expect(text?.data).toEqual({ name: 'Script', body: 'Line one\nLine two' });
   });
 
-  it('turns every fragment into plain text, mentions read as their label', () => {
+  it('turns every fragment into plain text, mentions read as the name their source has', () => {
     const item = itemForPick(GRAPH, ['v1'], readers);
 
     expect(JSON.stringify(item?.chip?.data_snapshot)).not.toContain('<paragraph>');
-    expect(JSON.stringify(item?.chip?.data_snapshot)).toContain('Use @Image 1 as the style');
+    expect(JSON.stringify(item?.chip?.data_snapshot)).toContain('Use @Cover as the style');
   });
 
   it('gives the prompt of every mode, not only the one in use', () => {
@@ -453,7 +456,7 @@ describe('the read record a canvas attachment carries (inner#2039 design 5.1)', 
       type: 'video',
       name: 'Opening',
       locked: false,
-      generation: { mode: 't2v', model: 'kling', params: { duration: 5 }, prompt: 'Use @Image 1 as the style' },
+      generation: { mode: 't2v', model: 'kling', params: { duration: 5 }, prompt: 'Use @Cover as the style' },
       partial: false,
       cut: [],
     });

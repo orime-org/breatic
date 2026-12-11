@@ -26,6 +26,7 @@ import { clipAttachmentName, hashOf } from '@web/lib/attachment-naming';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
 import { toAbsolutePosition } from '@web/spaces/canvas/group-geometry';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
+import { deriveReferences } from '@web/spaces/canvas/generate/derive-references';
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import {
   chipDisplayText,
@@ -49,8 +50,8 @@ export interface NodeReaders {
   firstVoiceOf: (model: string) => { id: string } | null | undefined;
 }
 
-/** The name a chip is read as, from its source's id and the name stored on the chip. */
-type NameOf = (id: string, stored: string) => string;
+/** The name a chip is read as, from its source's id and the name stored on the chip; undefined for a chip that reads as nothing. */
+type NameOf = (id: string, stored: string) => string | undefined;
 
 /**
  * A reference mention read as the name its chip goes by, marked when it is of
@@ -58,14 +59,16 @@ type NameOf = (id: string, stored: string) => string;
  * writes it.
  * @param element - An element inside a prompt.
  * @param nameOf - The name a chip is read as.
- * @returns The text, or undefined for anything else.
+ * @returns The text, or undefined for anything else and a chip that reads as nothing.
  */
 function mentionText(element: Y.XmlElement, nameOf: NameOf): string | undefined {
   // A note is handed over too: the agent is given everything the node holds.
   if (element.nodeName === PROMPT_NOTE_NODE) return writtenMark({ kind: 'note', label: String(element.getAttribute(PROMPT_NOTE_LABEL_ATTR) ?? '') });
   const shown = chipDisplayText(element, String(element.getAttribute(MENTION_KIND_ATTR) ?? ''));
   if (shown === undefined) return undefined;
-  const text = `@${nameOf(String(element.getAttribute(MENTION_SOURCE_ID_ATTR) ?? ''), shown.slice(1))}`;
+  const name = nameOf(String(element.getAttribute(MENTION_SOURCE_ID_ATTR) ?? ''), shown.slice(1));
+  if (name === undefined) return undefined;
+  const text = `@${name}`;
   // A mention of an optional template input says so: its paragraph is not sent while that node is empty (inner#1811).
   // Yjs types attributes as strings; the mark is stored as the boolean true.
   const optional: unknown = element.getAttribute(MENTION_OPTIONAL_ATTR);
@@ -231,8 +234,10 @@ export type PickSnapshot = {
  * what it would run right now (#2218), so the agent can tell what is written
  * from what is in effect. A chip in its words reads as the name its source has
  * now, as a panel shows it once it syncs its chips; the name stored on the
- * chip is a copy, read only for a source no longer on the canvas. The names
- * each node's chips were read as go with it, as `mentions`.
+ * chip is a copy, read only for a source with no name. A chip whose source is
+ * not wired into the node reads as nothing: a panel takes it out, and a run
+ * sends nothing for it. The names each node's chips were read as go with it,
+ * as `mentions`.
  * @param graph - The canvas, read fresh.
  * @param graph.nodes - Every node on it.
  * @param graph.edges - Every link on it.
@@ -273,13 +278,16 @@ export function snapshotOfPick(
   const entry = (node: CanvasNodeView): Record<string, unknown> & { id: string } => {
     const stored = readers.dataOf(node.id);
     const mentions: Record<string, string> = {};
+    let wired: Set<string> | undefined;
     /**
      * The name a chip of this node is read as, noted down.
      * @param id - Its source.
      * @param label - The name stored on it.
-     * @returns The name.
+     * @returns The name, or undefined when its source is not wired into this node.
      */
     const nameOf: NameOf = (id, label) => {
+      wired ??= new Set(deriveReferences(node.id, graph.nodes, graph.edges, new Map()).map((row) => row.sourceNodeId));
+      if (!wired.has(id)) return undefined;
       const now = (byId.get(id)?.data as { name?: unknown } | undefined)?.name;
       return (mentions[id] ??= asRead[id] ?? (typeof now === 'string' && now !== '' ? now : label));
     };

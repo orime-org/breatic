@@ -431,14 +431,16 @@ export function canvasReadsOfChips(chips: readonly ChatAttachedChip[]): ReadCanv
 /** What of a canvas proposal's answer says which nodes of the canvas it changes. */
 const proposalAnswer = z.object({
   spaceId: z.string(),
-  nodes: z.array(z.object({ existing: z.string().optional(), before: z.unknown().optional() })),
+  nodes: z.array(z.object({ existing: z.string().optional(), before: z.unknown().optional(), remove: z.literal(true).optional() })),
+  removeEdges: z.array(z.object({ fromIndex: z.number(), toIndex: z.number() })).optional(),
 });
 
 /**
  * Canvases as read, without the nodes a canvas proposal changes (inner#2039):
  * the conversation cannot see whether the user pressed the card, so what it
  * read of them no longer holds, and the next proposal on one of them has it
- * read again. Their edges stay: a change to a node leaves its edges, and an
+ * read again. A node whose words @ a node it removes, or unwires from it,
+ * changes too: those words lose that @. Their edges stay: a change to a node leaves its edges, and an
  * edge a card removed is taken as done when the next card removes it.
  * @param canvases - The canvases as read so far.
  * @param answer - What the proposal tool answered.
@@ -448,10 +450,18 @@ const proposalAnswer = z.object({
 export function withoutProposed(canvases: readonly ReadCanvas[], answer: unknown): ReadCanvas[] {
   const parsed = proposalAnswer.safeParse(answer);
   if (!parsed.success) return [...canvases];
-  const changed = new Set(parsed.data.nodes.flatMap((node) => (node.existing !== undefined && node.before !== undefined ? [node.existing] : [])));
-  if (changed.size === 0) return [...canvases];
+  const { spaceId, nodes, removeEdges = [] } = parsed.data;
+  const changed = new Set(nodes.flatMap((node) => (node.before === undefined ? [] : [node.existing])));
+  const removed = new Set(nodes.flatMap((node) => (node.remove === true ? [node.existing] : [])));
+  const unwired = new Set(removeEdges.map(({ fromIndex, toIndex }) => `${nodes[fromIndex]?.existing ?? ""}>${nodes[toIndex]?.existing ?? ""}`));
   return canvases.map((canvas) =>
-    canvas.spaceId !== parsed.data.spaceId ? canvas : { ...canvas, nodes: canvas.nodes.filter((node) => !changed.has(node.id)) });
+    canvas.spaceId !== spaceId
+      ? canvas
+      : {
+        ...canvas,
+        nodes: canvas.nodes.filter((node) =>
+          !changed.has(node.id) && !Object.keys(node.mentions ?? {}).some((source) => removed.has(source) || unwired.has(`${source}>${node.id}`))),
+      });
 }
 
 /** One thing a stored message did to the canvases as read: read some, or proposed changing some nodes. */

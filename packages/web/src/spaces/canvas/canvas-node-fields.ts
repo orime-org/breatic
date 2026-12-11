@@ -27,12 +27,12 @@ function recordOf(value: unknown): Record<string, unknown> {
 }
 
 /**
- * A value as a non-empty string, or undefined.
+ * A value as a string holding more than blanks, or undefined.
  * @param value - Anything.
  * @returns The string.
  */
 function wordsOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined;
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
 /**

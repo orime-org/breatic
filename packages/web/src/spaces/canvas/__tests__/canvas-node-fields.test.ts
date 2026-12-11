@@ -165,7 +165,7 @@ function entryOf(id: string, catalog: ModelCatalog = CATALOG): PickSnapshot['nod
 
 /**
  * A picture generation on `paint`, prompting in text to image with a chip of
- * the photo, another words in a mode it is not on, and four results asked for.
+ * the photo wired into it, another words in a mode it is not on, and four results asked for.
  * @returns The generation node and the photo it mentions.
  */
 function seedPicture(): { picture: string; photo: string } {
@@ -174,6 +174,7 @@ function seedPicture(): { picture: string; photo: string } {
   canvasSpace.setNodeMode(PID, SID, picture, 't2i', 'paint', { paint: { aspect_ratio: '16:9' }, other: { aspect_ratio: '4:3' } });
   canvasSpace.setNodeModel(PID, SID, picture, 't2i', 'paint', { paint: { aspect_ratio: '16:9' }, other: { aspect_ratio: '4:3' } });
   canvasSpace.setNodeOutputCount(PID, SID, picture, 4);
+  canvasSpace.addEdge(PID, SID, { id: 'e-cover', source: photo, target: picture });
   fill(canvasSpace.getPromptFragment(PID, SID, picture, 't2i'), paragraph('a seaside town at night, like ', { mention: 'Cover', id: photo }));
   fill(canvasSpace.getPromptFragment(PID, SID, picture, 'i2i'), paragraph('words of another mode'));
   return { picture, photo };
@@ -205,13 +206,25 @@ describe('nodeFieldsOf (inner#2039 design 5.1)', () => {
     });
   });
 
-  it('reads a chip as the name its source has now, as the panel shows it, and as stored when the source is gone', () => {
+  it('reads a chip as the name its source has now, as the panel shows it, and as stored when the source has none', () => {
     const { picture, photo } = seedPicture();
     canvasSpace.setNodeName(PID, SID, photo, 'Front cover');
     expect(nodeFieldsOf(entryOf(picture))).toMatchObject({ generation: { prompt: 'a seaside town at night, like @Front cover' }, mentions: { [photo]: 'Front cover' } });
 
-    canvasSpace.removeElements(PID, SID, [photo], []);
+    canvasSpace.setNodeName(PID, SID, photo, '');
     expect(nodeFieldsOf(entryOf(picture))).toMatchObject({ generation: { prompt: 'a seaside town at night, like @Cover' }, mentions: { [photo]: 'Cover' } });
+  });
+
+  it.each([
+    ['deleted', (photo: string): unknown => canvasSpace.removeElements(PID, SID, [photo], [])],
+    ['unwired', (): unknown => canvasSpace.removeElements(PID, SID, [], ['e-cover'])],
+  ])('reads a chip whose source was %s as nothing, as a run sends nothing for it', (_how, cut) => {
+    const { picture, photo } = seedPicture();
+    cut(photo);
+
+    const fields = nodeFieldsOf(entryOf(picture));
+    expect(fields.generation?.prompt).toBe('a seaside town at night, like ');
+    expect(fields).not.toHaveProperty('mentions');
   });
 
   it('gives each mode its words and its lyrics, so a switch to another mode is checked against that mode', () => {

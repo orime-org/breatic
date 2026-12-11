@@ -49,13 +49,15 @@ function canonical(value: unknown): string {
 }
 
 /**
- * Two read values as one, compared as the plain data they are.
+ * Two read values as one, compared as the plain data they are. A space alone
+ * tells none apart: a prompt box opening adds and takes out spaces around its
+ * chips on its own.
  * @param a - One.
  * @param b - The other.
  * @returns True when they hold the same.
  */
 function same(a: unknown, b: unknown): boolean {
-  return canonical(a) === canonical(b);
+  return canonical(a).replaceAll(' ', '') === canonical(b).replaceAll(' ', '');
 }
 
 /**

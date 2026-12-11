@@ -267,6 +267,16 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
     ]);
   });
 
+  it("forgets a node whose words @ a node the proposal removes or unwires from it, since its words lose that @", () => {
+    const hero = (id: string): Record<string, unknown> => ({ ...node(id, "1"), mentions: { cover: "Cover" } });
+    const cast = { spaceId: "c1", spaceName: "Cast", nodes: [node("cover", "1"), hero("a"), hero("b"), node("c", "1")], edges: ["a", "b", "c"].map((target) => ({ source: "cover", target })) };
+    const left = (answer: Record<string, unknown>): string[] =>
+      withoutProposed([cast] as never, { placed: true, spaceId: "c1", edges: [], ...answer }).flatMap((canvas) => canvas.nodes.map((one) => one.id));
+
+    expect(left({ nodes: [{ existing: "cover" }, { existing: "a" }, { existing: "c" }], removeEdges: [{ fromIndex: 0, toIndex: 1 }, { fromIndex: 0, toIndex: 2 }] })).toEqual(["cover", "b", "c"]);
+    expect(left({ nodes: [{ existing: "cover", remove: true, before: { name: "Cover" } }] })).toEqual(["c"]);
+  });
+
   it("forgets, within a turn, the nodes an answer of the proposal tool changes", () => {
     const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [] };
     expect(withoutProposed([cast] as never, { placed: true, spaceId: "c1", nodes: [{ existing: "b", before: { name: "b" } }, { name: "new" }], edges: [] })).toEqual([
