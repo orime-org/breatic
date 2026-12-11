@@ -1054,6 +1054,59 @@ describe("handleAnnotationRpc — one request id runs once (design 4.7)", () => 
     expect(replies(NOTE)).toBe(2);
   });
 
+  describe("a document comment sent again with its words elsewhere, the body having been edited", () => {
+    /** A document thread request, as it is sent first. */
+    const thread = (): Record<string, unknown> => ({
+      target: { surface: "document", segments: [{ start: rel(paragraphText(0), 0), end: rel(paragraphText(0), 5) }] },
+      body: BODY,
+    });
+
+    /**
+     * Send a document thread request, with the case's shared records.
+     * @param payload - The payload, without `spaceId`.
+     * @param docName - The document it arrives on.
+     * @param type - Its type.
+     * @returns The answer.
+     */
+    async function sendThread(payload: Record<string, unknown>, docName = DOCUMENT, type = "annotation:thread:create"): Promise<Answer> {
+      const spaceId = docName.split("-").slice(-5).join("-");
+      const request = { id: "req-t", type, payload: { spaceId, ...payload } };
+      return handleAnnotationRpc({ hocuspocus: world.server, runRecords: records, limit: UNLIMITED }, { userId: OTHER, role: "commenter" }, docName, request as never);
+    }
+
+    it.each([
+      ["other positions", (): unknown => [{ start: rel(paragraphText(1), 0), end: rel(paragraphText(1), 6) }]],
+      ["another number of runs", (): unknown => [
+        { start: rel(paragraphText(0), 0), end: rel(paragraphText(0), 2) },
+        { start: rel(paragraphText(1), 0), end: rel(paragraphText(1), 6) },
+      ]],
+    ])("runs once and answers the repeat as the first when only the segments differ: %s", async (_how, segments) => {
+      const first = await sendThread(thread());
+      expect(first).toMatchObject({ id: "req-t", ok: true });
+      const before = state(DOCUMENT);
+      const again = await sendThread({ ...thread(), target: { surface: "document", segments: segments() } });
+
+      expect(again).toEqual(first);
+      expect(state(DOCUMENT)).toEqual(before);
+      expect(allMarks().map(({ insert }) => insert)).toEqual(["Hello"]);
+    });
+
+    const elsewhere = (): Record<string, unknown> => ({ surface: "document", segments: [{ start: rel(paragraphText(1), 0), end: rel(paragraphText(1), 6) }] });
+    it.each<[string, () => Parameters<typeof sendThread>]>([
+      ["other words", () => [{ ...thread(), body: bodyFromMentionText("something else") }]],
+      ["other words and other segments", () => [{ ...thread(), target: elsewhere(), body: bodyFromMentionText("something else") }]],
+      ["other metadata and other segments", () => [{ ...thread(), target: elsewhere(), threadMetadata: { proposalId: "p-1" } }]],
+      ["a media block in place of words", () => [{ ...thread(), target: { surface: "document" }, threadMetadata: { mediaBlockId: "m1" } }]],
+      ["another document and other segments", () => [{ ...thread(), target: elsewhere() }, documentSpaceDocName(PID, SID_3D)]],
+      ["another request type", () => [{ target: { surface: "document" }, threadId: THREAD_DOC }, DOCUMENT, "annotation:thread:resolve"]],
+    ])("control: answers INVALID_INPUT and writes nothing when it differs in anything else: %s", async (_how, other) => {
+      await sendThread(thread());
+      const before = state(DOCUMENT);
+      expect(await sendThread(...other())).toMatchObject({ id: "req-t", ok: false, error: { code: "INVALID_INPUT" } });
+      expect(state(DOCUMENT)).toEqual(before);
+    });
+  });
+
   it("keys the id per caller: another caller's same id is their own request", async () => {
     await send("req-g", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" });
     await send("req-g", OTHER, "annotation:sticky:reply", { nodeId: NOTE, body: "mine" });
