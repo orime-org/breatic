@@ -345,6 +345,16 @@ describe('a trimmed end has room to be dragged back into', () => {
     expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + 112);
   });
 
+  it('says no frame before the timeline while the first start is dragged back', () => {
+    open(twoClips().draft);
+    fireEvent.focus(screen.getByTestId(`timeline-clip-${HOST_CLIP}`));
+    pointer(screen.getByTestId(`timeline-trim-start-${HOST_CLIP}`), 'pointerDown', 0);
+    pointer(document, 'pointerMove', -10);
+    pointer(document, 'pointerMove', -40);
+    // Forty pixels are ten frames, taken back from the thirty trimmed off.
+    expect(screen.getByTestId('timeline-ghost-label')).toHaveTextContent(t('timeline.clipFrames', { start: 0, duration: 130 }));
+  });
+
   it('keeps one scale however far the two outer ends are trimmed', () => {
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [{ ...hostClip, in: 90 }, { ...picked, in: 0, out: 30 }] } });

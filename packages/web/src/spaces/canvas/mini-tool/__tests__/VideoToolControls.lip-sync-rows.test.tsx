@@ -17,6 +17,7 @@ import * as React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@breatic/shared';
 import type { MiniToolAnalysisRecord, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
 vi.mock('@web/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() } }));
@@ -61,13 +62,14 @@ function people(analysisRunId: string, status: 'completed' | 'failed', acceptedA
  * Mounts the lip-sync controls.
  * @param draft - The draft.
  * @param analyses - The draft's people records.
+ * @param extra - Props over the defaults.
  * @returns The edit spy.
  */
-function mount(draft: Draft, analyses: MiniToolAnalysisRecord[] = [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z')]): ReturnType<typeof vi.fn> {
+function mount(draft: Draft, analyses: MiniToolAnalysisRecord[] = [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z')], extra: object = {}): ReturnType<typeof vi.fn> {
   const onChange = vi.fn();
   const props: object = {
     toolId: 'video.lip-sync', draft, analyses, grid, presentedTime: 0, disabled: false, pickingSlot: null, inputNames: new Map(), onPick: vi.fn(), onAnalyse: vi.fn(),
-    analysing: false, onChange, lipSync: { models: [], tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 },
+    analysing: false, onChange, lipSync: { models: [], tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 }, ...extra,
   };
   render(<VideoToolControls {...(props as React.ComponentProps<typeof VideoToolControls>)} />);
   return onChange;
@@ -92,6 +94,17 @@ describe('one dialogue row (tools design §2 item 3)', () => {
     expect(input).toHaveValue(text);
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('a start past the video\'s end', () => {
+  // A 74-frame picture at 24.7 fps ends between two hundredths of a second.
+  it('names a time the field takes', () => {
+    mount(draftWith([{ ...fresh, startTime: 9 }]), undefined, { videoEnd: 2.9959 });
+    expect(screen.getByText(t('canvas.miniTool.videoUI.dialogueStartPastEnd', { end: '2.99' }))).toBeInTheDocument();
+    const input = screen.getByTestId(`video-start-${ROW}`);
+    fireEvent.change(input, { target: { value: '2.99' } });
+    expect(input).toHaveAttribute('aria-invalid', 'false');
   });
 });
 
