@@ -385,6 +385,8 @@ async function dragTo(page: Page, handle: Locator, toX: number): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(toX, y, { steps: 20 });
   await page.mouse.up();
+  // dnd-kit swallows every click for 50 ms after a drag ends, sooner than a hand can press again.
+  await page.waitForTimeout(100);
 }
 
 test('transitions: two videos and a crossfade give one video as long as both less the overlap @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
