@@ -128,8 +128,8 @@ describe('actual Canvas planned split callback wire', () => {
 
   it('F02 keeps a viewer unable to start the real planned callback', () => {
     mount(true);
-    expect(screen.getByTestId('mini-tool-run')).toBeDisabled();
-    fireEvent.click(screen.getByTestId('mini-tool-run'));
+    // The panel closes on a user who may not edit (inner#2291).
+    expect(screen.queryByTestId('mini-tool-run')).toBeNull();
     expect(startPlannedVideoRun).not.toHaveBeenCalled();
   });
 
