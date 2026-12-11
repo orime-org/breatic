@@ -61,6 +61,7 @@ import { StudioAvatar } from '@web/ui/StudioAvatar';
 import { AnnotationSendEntries, AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { toast } from '@web/lib/toast';
 import type {
   CommentCardView,
   CommentEntryView,
@@ -257,6 +258,12 @@ function Entry({
   const author = entry.author ?? t('spaces.document.comment.unknownAuthor');
   // The words being rewritten, while the box is open.
   const [editing, setEditing] = React.useState<string | null>(null);
+  // Somebody took away the right to rewrite it, or locked what it is on.
+  React.useEffect(() => {
+    if (canEdit || editing === null) return;
+    setEditing(null);
+    toast.warning(t('canvas.annotation.cannotWrite'));
+  }, [canEdit, editing, t]);
   const me = useSentAsMe();
   // Its new words, sent and not yet written.
   const rewrite = useQueuedAnnotations(rewriteGroup ?? '')[0];
@@ -321,7 +328,7 @@ function Entry({
             </Button>
           )}
         </div>
-        {editing === null ? (
+        {editing === null || !canEdit ? (
           <div
             className={`mt-0.5 whitespace-pre-wrap break-words text-sm ${
             shortened ? FOLDED_LINE_CLAMP : ''
