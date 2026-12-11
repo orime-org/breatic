@@ -4,7 +4,7 @@
 /**
  * Adding an annotation at the playhead (#1490 design §13.7, the table whose one writer is
  * `transitionAnnotationDraft`). Every cell of the table is one case; the effects pause playback, ask before throwing
- * text away, write the thread, and toast.
+ * text away and write the thread.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -19,7 +19,6 @@ const PICKING: AnnotationDraftState = { status: 'picking', executionId: EXEC, ti
 const writing = (text: string, overrides: Partial<Extract<AnnotationDraftState, { status: 'writing' }>> = {}): AnnotationDraftState => ({
   status: 'writing', executionId: EXEC, timeSeconds: 2.5, point: { x: 0.25, y: 0.5 }, text, ...overrides,
 });
-const SENDING: AnnotationDraftState = { status: 'sending', executionId: EXEC, timeSeconds: 2.5, point: { x: 0.25, y: 0.5 }, text: 'Too fast' };
 
 const add: AnnotationDraftEvent = { type: 'add', executionId: EXEC, timeSeconds: 2.5 };
 const click: AnnotationDraftEvent = { type: 'click_frame', point: { x: 0.25, y: 0.5 } };
@@ -37,7 +36,7 @@ describe('transitionAnnotationDraft — idle', () => {
     expect(step(IDLE, add)).toEqual({ state: PICKING, effects: [{ type: 'pause' }] });
   });
 
-  it.each([click, { type: 'type', text: 'x' }, { type: 'send' }, { type: 'written' }, { type: 'write_failed', reason: 'full' }, { type: 'cancel', confirmed: false }, { type: 'switch_result', confirmed: false }] as AnnotationDraftEvent[])(
+  it.each([click, { type: 'type', text: 'x' }, { type: 'send' }, { type: 'cancel', confirmed: false }, { type: 'switch_result', confirmed: false }] as AnnotationDraftEvent[])(
     'stays idle on %o',
     (event) => {
       expect(step(IDLE, event)).toEqual({ state: IDLE, effects: [] });
@@ -77,9 +76,9 @@ describe('transitionAnnotationDraft — writing', () => {
     expect(step(writing('A'), { type: 'type', text: 'AB' }).state).toEqual(writing('AB'));
   });
 
-  it('sends non-empty text once, writing the thread with its anchor', () => {
+  it('hands non-empty text over with its anchor and goes back to idle, ready for the next one', () => {
     expect(step(writing('Too fast'), { type: 'send' })).toEqual({
-      state: SENDING,
+      state: IDLE,
       effects: [{ type: 'write', anchor: { executionId: EXEC, timeSeconds: 2.5, point: { x: 0.25, y: 0.5 } }, text: 'Too fast' }],
     });
   });
@@ -99,23 +98,3 @@ describe('transitionAnnotationDraft — writing', () => {
     expect(step(writing('A'), { type: 'switch_result', confirmed: true }).state).toEqual(IDLE);
   });
 });
-
-describe('transitionAnnotationDraft — sending', () => {
-  it.each([add, click, { type: 'type', text: 'x' }, { type: 'send' }, { type: 'cancel', confirmed: true }, { type: 'switch_result', confirmed: true }] as AnnotationDraftEvent[])(
-    'ignores %o',
-    (event) => {
-      expect(step(SENDING, event)).toEqual({ state: SENDING, effects: [] });
-    },
-  );
-
-  it('goes back to idle once written', () => {
-    expect(step(SENDING, { type: 'written' })).toEqual({ state: IDLE, effects: [] });
-  });
-
-  it('goes back to writing with the text and toasts the reason when the write fails', () => {
-    expect(step(SENDING, { type: 'write_failed', reason: 'space_full' })).toEqual({
-      state: writing('Too fast'), effects: [{ type: 'toast_failed', reason: 'space_full' }],
-    });
-  });
-});
-
