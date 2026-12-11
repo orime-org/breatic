@@ -178,12 +178,13 @@ function nearFrame(clip: TimelineClip, frame: number, lead: number): boolean {
  * @param props.projectId - The owning Project.
  * @param props.spaceId - The open Space tab's identity.
  * @param props.readOnly - The existing Project role's editing restriction.
+ * @param props.archived - The Project is archived.
  * @param props.doc - The content document held by the existing Space connection.
  * @param props.stored - Its validated native Timeline projection, as stored.
  * @returns The preview, toolbar, tracks and properties.
  * @throws {never} Never.
  */
-function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: TimelineEditorProps): React.JSX.Element {
+function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false, doc, stored }: TimelineEditorProps): React.JSX.Element {
   const t = useTranslation();
   // The stored document reaches only the web resolution; every reader below sees the view document, whose clips are
   // the ones that can be shown, each at the length it plays (inner#1709).
@@ -977,7 +978,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: T
         </div>
       </ScrollArea>
     </aside>
-    {materialState.open && materialOpen && <TimelineMaterialDialog key={`${projectId}:${spaceId}`} projectId={projectId} spaceId={spaceId} draft={material} canWrite={!readOnly} document={document} placement={placement} onClose={closeMaterial} />}
+    {materialState.open && materialOpen && <TimelineMaterialDialog key={`${projectId}:${spaceId}`} projectId={projectId} spaceId={spaceId} draft={material} canWrite={!readOnly} archived={archived} document={document} placement={placement} onClose={closeMaterial} />}
     {pickerOpen && <TimelineWebAnimationPicker projectId={projectId} making={goMakeAsked && requestStatus === 'creating'} onPick={placeResult} onGoMake={isMotionOffered() ? goMake : null} onClose={closePicker} />}
   </div>;
 }
