@@ -51,7 +51,10 @@ export interface MediaRun {
   deadlineAt: number;
   /** How many outputs the task writes: 1 for a canvas generation; absent for a mini-tool, which gets every output back. */
   outputCount?: number;
-  /** Whether this pickup is the queue's last try, so provider gives an optional step up on any failure. */
+  /**
+   * Whether this is the last try of a send, so provider gives an optional step up on any failure and ends the run on a
+   * passing failure of an account's key.
+   */
   lastAttempt: boolean;
   /** The account's keys the media steps run on (inner#1953); absent on our keys. */
   keys?: KeySet;

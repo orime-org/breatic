@@ -374,9 +374,10 @@ function displayNameOf(model: string): string {
 /**
  * Run a model step's provider ticket against its row until the upstream answered (execution design §11.2): a done run ends
  * the step returned with its link and costs; a failed run ends it failed with its category, costs and task row code; a
- * send the upstream did not take comes back after `job_backoff_delay_ms × 2^n` and ends the step `timeout` after
- * `job_attempts`; any other throw keeps the costs it handed over on the step and is thrown again, the ticket and send mark
- * kept for the next pickup. The payer's key is read here, only now that `runMedia` is called (§12.4 worker pickup).
+ * send the upstream did not take comes back after `job_backoff_delay_ms × 2^n`, and the `job_attempts`th, sent as the last
+ * attempt, ends the step: with the key's own failure on an account's keys, `timeout` otherwise; any other throw keeps the
+ * costs it handed over on the step and is thrown again, the ticket and send mark kept for the next pickup. The payer's key
+ * is read here, only now that `runMedia` is called (§12.4 worker pickup).
  * @param run - The run.
  * @param step - The step's row.
  * @param planned - The step.
@@ -394,7 +395,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
   try {
     done = await runMedia({
       taskId: step.id, studioId: null, model: planned.model, displayName: displayNameOf(planned.model),
-      input: () => planned.input(), route: planned.route, deadlineAt, outputCount: 1, lastAttempt: false,
+      input: () => planned.input(), route: planned.route, deadlineAt, outputCount: 1,
+      lastAttempt: ((step.output.sendNotAccepted as number | undefined) ?? 0) + 1 >= getWorkerConfig().job_attempts,
       ...(keys !== null && { keys: keys.keys }),
       // A clone lives on the upstream account the key belongs to, so the key row names it.
       cloneOwner: run.keyId ?? "deployment",
