@@ -6,7 +6,8 @@
  * read-only, may still reply and rewrite or delete their own words, a lock still freezes the note; and every role's
  * reply, rewrite and delete on the sticky is an `annotation:sticky:*` request over the canvas Space's connection, never
  * a write to the local canvas document and never a step in the canvas undo history (A6). What a reply shows while
- * collab answers, and when it is refused or unanswered, is `AnnotationSticky.sending.test.tsx`'s (A13).
+ * collab answers, and when it is refused or unanswered, is `AnnotationSticky.sending.test.tsx`'s (A13), and what a
+ * rewrite shows `AnnotationSticky.rewrite-sending.test.tsx`'s.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ import type { ProjectRole } from '@breatic/shared';
 import type { AnnotationNodeView } from '@web/data/yjs/node-view';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
-import { FakeRpcProvider, type SentRequest } from '@web/data/yjs/__tests__/helpers/fake-rpc-provider';
+import { FakeRpcProvider } from '@web/data/yjs/__tests__/helpers/fake-rpc-provider';
 import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky';
 import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
 import { CanvasActionsContext } from '@web/spaces/canvas/canvas-actions';
@@ -27,7 +28,7 @@ import { CanvasContext } from '@web/spaces/canvas/canvas-context';
 import { useCanvasStore } from '@web/stores/canvas';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { useCurrentUserStore } from '@web/stores/current-user';
-import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 
 const local = vi.hoisted(() => ({
@@ -282,95 +283,5 @@ describe('when collab takes a sticky reply', () => {
     await waitFor(() => expect(mentionBoxText(screen.getByTestId('annotation-sticky-reply-input'))).toBe(''));
     expect(toast.warning).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
-  });
-});
-
-describe('a rewrite box while collab is writing it (inner#2291)', () => {
-  /**
-   * Rewrite the user's own note and press Enter, collab not having answered yet.
-   * @returns The request sent.
-   */
-  async function rewrite(): Promise<SentRequest> {
-    const user = userEvent.setup();
-    mount(sticky({ createdBy: ME }));
-    await user.click(screen.getByTestId('annotation-sticky-body-menu'));
-    await user.click(screen.getByTestId('annotation-sticky-body-edit'));
-    fillMentionBox(box(), 'a cooler, slower shot');
-    fireEvent.keyDown(box(), { key: 'Enter' });
-    return provider.waitForOnlyRequest();
-  }
-
-  /**
-   * The rewrite box.
-   * @returns Its editable element.
-   */
-  function box(): HTMLElement {
-    return screen.getByTestId('annotation-sticky-body-input');
-  }
-
-  /**
-   * Let collab answer.
-   * @param request - The request.
-   * @param ok - Whether it wrote it.
-   */
-  async function answer(request: SentRequest, ok: boolean): Promise<void> {
-    await act(async () => {
-      provider.answer(request, ok ? { ok: true } : { ok: false, error: { code: 'FORBIDDEN', message: 'no' } });
-      await new Promise((done) => setTimeout(done, 0));
-    });
-  }
-
-  it('sends one rewrite for two Enters, and closes once it is written', async () => {
-    const request = await rewrite();
-    fireEvent.keyDown(box(), { key: 'Enter' });
-    fireEvent.click(screen.getByTestId('annotation-sticky-body-save'));
-    expect(provider.annotationRequests()).toEqual([request]);
-    await answer(request, true);
-    await waitFor(() => expect(screen.queryByTestId('annotation-sticky-body-input')).toBeNull());
-  });
-
-  it('shows Save loading and Cancel disabled', async () => {
-    await rewrite();
-    expect(screen.getByTestId('annotation-sticky-body-save')).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByTestId('annotation-sticky-body-cancel')).toBeDisabled();
-  });
-
-  it.each([
-    ['Escape', () => { fireEvent.keyDown(box(), { key: 'Escape' }); }],
-    ['Cancel', () => { fireEvent.click(screen.getByTestId('annotation-sticky-body-cancel')); }],
-    ['typing', () => {
-      act(() => {
-        const { view } = mentionBoxEditor(box());
-        view.dispatch(view.state.tr.insertText('much '));
-      });
-    }],
-  ])('is not moved by %s', async (_what, doIt) => {
-    await rewrite();
-    doIt();
-    expect(mentionBoxText(box())).toBe('a cooler, slower shot');
-  });
-
-  it('can be sent again, words and all, when it was refused', async () => {
-    const request = await rewrite();
-    expect(screen.getByTestId('annotation-sticky-body-save')).toHaveAttribute('aria-busy', 'true');
-    await answer(request, false);
-    await waitFor(() => expect(screen.getByTestId('annotation-sticky-body-save')).not.toHaveAttribute('aria-busy'));
-    expect(mentionBoxText(box())).toBe('a cooler, slower shot');
-    expect(screen.getByTestId('annotation-sticky-body-cancel')).toBeEnabled();
-    fireEvent.keyDown(box(), { key: 'Enter' });
-    expect(provider.annotationRequests()).toHaveLength(2);
-  });
-
-  it('leaves alone a draft started since, when its answer arrives', async () => {
-    const request = await rewrite();
-    const session = canvasSessions.of('s1');
-    // The note was closed, which ends its draft, and a reply started.
-    const newer = { draft: { mode: 'typing', use: 'reply', text: 'half a reply', opened: '' }, target: null } as const;
-    act(() => {
-      session.getState().setAnnotationDraft('n1', null);
-      session.getState().setAnnotationDraft('n1', newer);
-    });
-    await answer(request, true);
-    expect(session.getState().annotationDrafts.n1).toEqual(newer);
   });
 });
