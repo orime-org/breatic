@@ -100,6 +100,20 @@ export function miniToolSlotValue(node: ClickedNode & { id?: string; data?: { na
   };
 }
 
+/**
+ * What a slot holds of a picked value: a join's list, ordered and wired by node (inner#1825 §6.5), holds it whole; a
+ * video draft's slot keeps the node it came from, which names it on screen and links it to the result; any other slot
+ * holds the copy alone.
+ * @param slot - The slot.
+ * @param value - The picked value.
+ * @returns The value the slot holds.
+ */
+export function slotCopy(slot: MiniToolSlot, value: MiniToolSlotValue): MiniToolSlotValue {
+  if (isJoinSlot(slot)) return value;
+  const { nodeId, name: _name, ...copy } = value;
+  return nodeId !== undefined && (slot.key === 'timeline' || slot.key.startsWith('dialogue:')) ? { ...copy, nodeId } : copy;
+}
+
 /** A canvas node as the selection reads it. */
 interface SelectedNode {
   id: string;

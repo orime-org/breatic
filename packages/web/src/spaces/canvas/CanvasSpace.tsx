@@ -261,8 +261,9 @@ import {
   joinOfSelection,
   miniToolSlotCandidate,
   miniToolSlotValue,
+  slotCopy,
 } from '@web/spaces/canvas/mini-tool/mini-tool-slot-pick';
-import { isJoinSlot, isJoinTool, joinFirstClipOf } from '@web/spaces/canvas/mini-tool/join';
+import { isJoinTool, joinFirstClipOf } from '@web/spaces/canvas/mini-tool/join';
 import { pickedSlotUrl } from '@web/spaces/canvas/generate/slot-pick';
 import { readSlotPicks, slotForPurpose, slotSpec } from '@web/spaces/canvas/generate/slots';
 import { planResizeJoin } from '@web/spaces/canvas/group-reparent';
@@ -1756,10 +1757,7 @@ function CanvasSpaceInner({
         if (!miniToolSlotCandidate(node, target, slot, held)) return;
         const value = miniToolSlotValue(node);
         if (value === null) return;
-        // Only a join's list is ordered and wired by node (inner#1825 §6.5);
-        // any other slot keeps the copy it always held.
-        const { nodeId: _nodeId, name: _name, ...copy } = value;
-        fillMiniToolSlot(slot.key, isJoinSlot(slot) ? value : copy, slot.many);
+        fillMiniToolSlot(slot.key, slotCopy(slot, value), slot.many);
         if (!slot.many || (session.capacity !== undefined && held.size + 1 >= session.capacity)) endPick();
         return;
       }

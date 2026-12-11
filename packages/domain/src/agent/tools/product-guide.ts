@@ -1590,7 +1590,7 @@ export function renderProductGuide(): string {
       "and a person over the limit is dimmed there too. " +
       "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
       "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
-      "A filled slot shows its truncated filename; hover it to listen in the preview. " +
+      "A filled slot shows the audio node's name; hover it to listen in the preview. " +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
       "inside each audio. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
