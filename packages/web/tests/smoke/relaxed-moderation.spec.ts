@@ -70,7 +70,8 @@ test('without an enterprise agreement, the switch is dimmed and a press opens an
   const toggle = await openSettings(page);
   await expect(toggle).toHaveAttribute('aria-disabled', 'true');
   await expect(toggle).not.toBeChecked();
-  await toggle.click();
+  // Playwright waits on an aria-disabled control; a user's press goes through.
+  await toggle.click({ force: true });
 
   const dialog = page.getByRole('dialog', { name: 'Apply for Relaxed Moderation' });
   await expect(dialog).toBeVisible();
