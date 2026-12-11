@@ -29,7 +29,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -61,7 +64,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -93,7 +99,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -125,7 +134,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -157,7 +169,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -189,7 +204,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -221,7 +239,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -253,7 +274,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -285,7 +309,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -317,7 +344,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -349,7 +379,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -381,7 +414,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -413,7 +449,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -445,7 +484,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -477,7 +519,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -508,7 +553,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -539,7 +587,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -570,7 +621,10 @@
         "background": "opaque",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }
@@ -601,7 +655,10 @@
         "background": "transparent",
         "prompt": "a red fox running through fresh snow at dawn image 1",
         "provider": {
-          "sort": "price"
+          "sort": "price",
+          "only": [
+            "google-ai-studio"
+          ]
         },
         "model": "google/gemini-nano-banana-3"
       }

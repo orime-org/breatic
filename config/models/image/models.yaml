@@ -204,7 +204,7 @@ models:
       strengths: "Google's latest high-efficiency image generation model. Outputs 1K, 2K, 4K and 8K with ratios down to 1:8 and 8:1; draws a native transparent background (an RGBA PNG). Web search grounds images in real-time data; image search uses web images as visual context, alone or with web search."
       limits: "Search grounding cannot use real-world images of people found on the web. Text works best when the text is generated first and then requested in the image. All outputs carry a SynthID watermark."
       inputs: {}
-      prompt: "Be hyper-specific and state the image's purpose; describe the wanted scene positively instead of negatives; break complex scenes into steps; photographic terms (wide-angle, macro, low-angle) control composition. With Transparent background on, describe only the subject and leave out any background. Best performance in EN, ar-EG, de-DE, es-MX, fr-FR, hi-IN, id-ID, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, ua-UA, vi-VN, zh-CN."
+      prompt: "Be hyper-specific and state the image's purpose; describe the wanted scene positively instead of negatives; break complex scenes into steps; photographic terms (wide-angle, macro, low-angle) control composition. With Transparent background on, leave out any background. Best performance in EN, ar-EG, de-DE, es-MX, fr-FR, hi-IN, id-ID, it-IT, ja-JP, ko-KR, pt-BR, ru-RU, ua-UA, vi-VN, zh-CN."
       sources:
         - "https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3"
         - "https://ai.google.dev/gemini-api/docs/image-generation"

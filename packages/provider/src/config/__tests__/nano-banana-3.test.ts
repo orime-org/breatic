@@ -52,6 +52,8 @@ describe.each(MODELS)("$name", ({ name, mode, params, ratios, wavespeed, images 
   it("asks OpenRouter for the size, the ratio and the background", () => {
     expect(bodyOn("openrouter", { resolution: "8k", aspect_ratio: "8:1", transparency: true })).toMatchObject({
       prompt, resolution: "8K", aspect_ratio: "8:1", background: "transparent",
+      // Vertex keeps no data, so OpenRouter would answer the picture inline, past the limit at 8K.
+      provider: { only: ["google-ai-studio"] },
       ...(images !== undefined && { input_references: images.map((url) => ({ type: "image_url", image_url: { url } })) }),
     });
   });

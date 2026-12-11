@@ -271,6 +271,11 @@ models:
           lens: "*"
           focal_length: "*"
           aperture: "*"
+        # OpenRouter's other endpoint, Vertex, keeps no data, so it answers the picture inline instead of as a link, and a
+        # picture at 8K is larger than an inline answer may be.
+        fixed:
+          provider.only:
+            - google-ai-studio
         # OpenRouter's output_image price per token (images/models/google/gemini-nano-banana-3/endpoints) times the
         # tokens Google states an output image consumes: 1120 at 1K, 1680 at 2K, 3780 at 4K, 11340 at 8K
         # (https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3).
@@ -871,6 +876,11 @@ models:
           style_images: "*"
         mentions:
           images: image {n}
+        # OpenRouter's other endpoint, Vertex, keeps no data, so it answers the picture inline instead of as a link, and a
+        # picture at 8K is larger than an inline answer may be.
+        fixed:
+          provider.only:
+            - google-ai-studio
         # OpenRouter's output_image price per token (images/models/google/gemini-nano-banana-3/endpoints) times the
         # tokens Google states an output image consumes: 1120 at 1K, 1680 at 2K, 3780 at 4K, 11340 at 8K
         # (https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-3).

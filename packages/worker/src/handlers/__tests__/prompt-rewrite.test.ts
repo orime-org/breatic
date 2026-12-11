@@ -55,11 +55,11 @@ describe("rewrittenPrompt", () => {
     expect(JSON.parse((await rewrittenPrompt("a cat", {}, FALLBACK, LATER)).prompt)).toEqual({ subject: "a cat", lighting: "dusk" });
   });
 
-  it.each([[true, true], [false, false], [undefined, false]])("with transparency %s, asks for the subject alone: %s", async (transparency, alone) => {
+  it.each([[true, true], [false, false], [undefined, false]])("with transparency %s, asks for no background and nothing the user did not write: %s", async (transparency, asks) => {
     mockLlm.mockResolvedValue({ text: '{"subject":"a cat"}' } as never);
     await rewrittenPrompt("a cat", { transparency }, FALLBACK, LATER);
     const asked = String((mockLlm.mock.calls[0]![0] as { messages: { content: string }[] }).messages[0]!.content);
-    expect(asked.includes("no background")).toBe(alone);
+    expect(asked.includes("leave out any background, and add no surface or shadow the description does not ask for")).toBe(asks);
     expect(asked).toContain('Description: "a cat"');
   });
 
