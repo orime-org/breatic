@@ -114,14 +114,15 @@ export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies 
 type Creatable = (typeof CREATABLE)[number];
 
 /**
- * What a posted note or reply shows until collab has written it (inner#2291 design 7.1), said of one kind of annotation.
- * @param what - What is posted, as the section names it: "A note or reply", "A reply".
+ * What a posted annotation shows until collab has written it (inner#2291 design 7.1), said of one kind of annotation.
+ * @param what - What is posted, as the section names it: "A note, reply or rewrite", "A comment or reply".
+ * @param where - Where it shows meanwhile.
  * @returns The sentences.
  * @throws {never} Never.
  */
-function postedShows(what: string): string {
-  return `${what} you post shows at the end of its list as ${quoted(t("annotationSend.sending"))} until it is written, and the box ` +
-    `is free for the next one at once. One that cannot be written stays there as ${quoted(t("annotationSend.failed"))} with ` +
+function postedShows(what: string, where: string): string {
+  return `${what} you post shows ${where} as ${quoted(t("annotationSend.sending"))}, to you alone, until it is written, and you can ` +
+    `write the next one at once. One that cannot be written stays there as ${quoted(t("annotationSend.failed"))} with ` +
     `${quoted(t("annotationSend.retry"))}, which sends it again without writing it twice, and ${quoted(t("annotationSend.discard"))}, which drops it. `;
 }
 
@@ -381,10 +382,11 @@ export function renderProductGuide(): string {
       `For the Owner the list ends with ${quoted(t("members.popover.manage"))}, which opens ` +
       `${quoted(t("members.modal.title"))}. There each ` +
       "member's row has a list to change their role to " +
-      `${quoted(t("role.editor"))}, ${quoted(t("role.commenter"))} or ${quoted(t("role.viewer"))} (a ` +
-      `${quoted(t("role.commenter"))} sees everything and writes annotations and comments, and changes nothing else), and ` +
-      `${quoted(t("members.modal.remove"))}, which asks ${quoted(t("members.modal.removeConfirmTitle"))} first; ` +
-      `the Owner's own row cannot be changed, and ${quoted(t("members.modal.ownerNote"))} sits beside the ` +
+      `${quoted(t("role.editor"))}, ${quoted(t("role.commenter"))} or ${quoted(t("role.viewer"))}, and ` +
+      `${quoted(t("members.modal.remove"))}, which asks ${quoted(t("members.modal.removeConfirmTitle"))} first. ` +
+      "What each role may do: the Owner changes everything and also manages the members and the project; an Editor changes everything " +
+      "in the project; a Commenter sees everything and writes annotations and comments, and changes nothing else; a Viewer only looks. " +
+      `The Owner's own row cannot be changed, and ${quoted(t("members.modal.ownerNote"))} sits beside the ` +
       `list's heading. Below the list, ${quoted(t("members.modal.transferTitle"))} has ` +
       `${quoted(t("members.modal.transferButton"))}: pick a member from ` +
       `${quoted(t("members.modal.transferSelectPlaceholder"))} and press ` +
@@ -965,7 +967,7 @@ export function renderProductGuide(): string {
       "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
       "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
       mentionsReach("a box there", "note", true) +
-      postedShows("A note or reply") +
+      postedShows("A note, reply or rewrite", "in its place in the list") +
       "Anyone but a Viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
       `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
       "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
@@ -1033,7 +1035,7 @@ export function renderProductGuide(): string {
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
       "opened again. " +
       mentionsReach("the box that writes a note, a reply or a rewrite", "note", true) +
-      postedShows("A reply") +
+      postedShows("A note, reply or rewrite", "in its place (a new note as a faded bubble, which turns to a red mark if it cannot be written; clicking it shows its words)") +
       "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
@@ -2077,7 +2079,7 @@ export function renderProductGuide(): string {
       "with a switch between open and all. Pressing one, its mark on the slider or its pin on the picture shows that web animation at that time with the annotation's card " +
       "beside its spot, and opens this panel with the annotation in view (switched to all when it is resolved). In the card you can reply, resolve or reopen it; " +
       "the card stays open while you work elsewhere, and its X or Esc closes it. A reply you have not sent stays in its card until you send it. " +
-      postedShows("A reply") +
+      postedShows("An annotation or reply", "in its card and in the panel") +
       "Closing an annotation you have started writing asks before throwing it away. Everyone in the Space sees annotations as they are written.",
     `Commenters and Viewers can open both panels, play, read annotations and download videos, without ${quoted(t("spaces.webAnimation.new"))} or any action that changes something; a Commenter also writes annotations.`,
     "## 3D spaces",
@@ -2661,10 +2663,10 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
       "With nothing typed yet, clicking anywhere outside its card also drops it. " +
       mentionsReach("the box that writes a comment or a reply", "comment", false) +
-      postedShows("A reply") +
+      postedShows("A comment or reply", "in its place in the panel") +
       "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
-      `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +
+      `into ${quoted(t("spaces.document.comment.targetGone"))} If the user may no longer comment (a Commenter still may), it turns into ` +
       `${quoted(t("spaces.document.comment.cannotWrite"))} The panel's header has ` +
       `${quoted(t("spaces.document.comment.filterOpen"))} (chosen when opening from the document menu), ` +
       `${quoted(t("spaces.document.comment.filterAll"))}, each followed by a small grey count of the cards ` +
