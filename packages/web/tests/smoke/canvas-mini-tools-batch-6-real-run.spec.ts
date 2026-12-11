@@ -724,11 +724,11 @@ test('transitions: the preview plays two videos of different sizes, before and a
     await c.page.keyboard.type('0.5');
     await expect(overlap).toHaveValue('0.5');
     await expect(overlap).toHaveAttribute('aria-invalid', 'false');
-    // A length past the limit is refused, Export says why, and Tab from it still goes on to a control rather than the dialog.
+    // A length past the limit is refused with the lengths it can be, and Tab from it still goes on to a control inside the dialog.
     await overlap.click({ clickCount: 3 });
     await c.page.keyboard.type('9');
     await expect(overlap).toHaveAttribute('aria-invalid', 'true');
-    await expect(dialog.getByText('Enter a valid number.')).toBeVisible();
+    await expect(dialog.getByText('Enter 0.05 to 1.50 s.')).toBeVisible();
     await c.page.keyboard.press('Tab');
     expect(await dialog.evaluate((root, field) => document.activeElement !== field && document.activeElement !== root && root.contains(document.activeElement) && document.activeElement instanceof HTMLElement && document.activeElement.tabIndex >= 0, await overlap.elementHandle())).toBe(true);
     expect(pageErrors).toEqual([]);
