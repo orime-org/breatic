@@ -51,17 +51,17 @@ export interface FittedCanvas {
 
 /**
  * The field a proposal on a node changes that a text the fit may cut belongs to
- * (inner#2039): a prompt, a shot, a text node's words, or a param.
+ * (inner#2039): a prompt, a shot, a text node's words, its lyrics, or a param by its name.
  * @param path - Where the text sits in the node's entry.
  * @param type - The node's type.
  * @returns The field names.
  */
 function fieldsOfText(path: readonly (string | number)[], type: unknown): string[] {
-  if (path[0] === 'current') return ['params'];
+  if (path[0] === 'current') return [String(path[2])];
   const key = path[1];
   if (key === 'prompts') return ['prompt', 'lines'];
   if (key === 'shots') return ['shots'];
-  if (key === 'body' || key === 'content') return [type === 'text' ? 'text' : 'content'];
+  if (key === 'body' || key === 'content') return type === 'text' ? ['text'] : [];
   return [String(key)];
 }
 

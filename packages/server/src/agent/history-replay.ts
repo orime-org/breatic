@@ -499,8 +499,8 @@ function canvasEventsOf(row: ReplayRow): CanvasEvent[] {
 
 /**
  * Canvases as read so far with newer reads laid over them (inner#2039): each
- * node as its newest read showed it, and each edge as the newest read that
- * showed both of its ends had it.
+ * node as its newest read showed it, and each edge as the newest read of the
+ * node it goes into had it.
  * @param known - The canvases as read so far.
  * @param reads - Newer reads, oldest first.
  * @returns The canvases, one per Space.
@@ -513,7 +513,7 @@ export function withCanvasReads(known: readonly ReadCanvas[], reads: readonly Re
     const shown = new Set(read.nodes.map((node) => node.id));
     const nodes = new Map((before?.nodes ?? []).map((node) => [node.id, node]));
     for (const node of read.nodes) nodes.set(node.id, node);
-    const edges = (before?.edges ?? []).filter((edge) => !(shown.has(edge.source) && shown.has(edge.target)));
+    const edges = (before?.edges ?? []).filter((edge) => !shown.has(edge.target));
     last.set(read.spaceId, { spaceId: read.spaceId, spaceName: read.spaceName, nodes: [...nodes.values()], edges: [...edges, ...read.edges] });
   }
   return [...last.values()];

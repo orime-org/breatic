@@ -75,8 +75,8 @@ const CANVAS: ReadCanvas = {
     { id: "n-poster", type: "image", name: "Poster", locked: false, content: POSTER, generation: POSTER_GEN, partial: false, cut: [] },
     { id: "n-note", type: "text", name: "Note", locked: false, text: "Opening line.", partial: false, cut: [] },
     { id: "n-locked", type: "image", name: "Locked", locked: true, content: LOCKED, generation: HERO_GEN, partial: false, cut: [] },
-    // Sent to the model as its id, type and name only; its fields are still recorded whole.
-    { id: "n-slim", type: "image", name: "Slim", locked: false, content: SLIM, generation: HERO_GEN, partial: true, cut: [] },
+    // Sent to the model as its id, type and name only.
+    { id: "n-slim", type: "image", name: "Slim", locked: false, content: SLIM, partial: true, cut: [] },
     // Its prompt reached the model cut short.
     { id: "n-long", type: "image", name: "Long", locked: false, content: LONG, generation: { ...HERO_GEN, prompt: "A very long prompt about a hero." }, partial: false, cut: ["prompt"] },
     // Configured with a value its model no longer offers.
@@ -971,6 +971,16 @@ describe("an existing node judged by what it ends with (implementation adversary
   ])("refuses %s for a node already on the canvas", async (_what, fields) => {
     const reason = await refusal(propose(onCanvas([at("n-photo", fields)])));
     expect(reason).toContain("goes into a new node");
+  });
+
+  it("turns away a replacement of lyrics or a param that reached the agent cut short", async () => {
+    const canvas = songCanvas();
+    const cut = (field: string): ReadCanvas => ({ ...canvas, nodes: canvas.nodes.map((node) => (node.id === "n-song" ? { ...node, cut: [field] } : node)) });
+    const lyrics = onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
+    expect((await failureOf(propose(lyrics, [cut("lyrics")])))?.forModel).toContain("lyrics");
+    const param = onCanvas([{ role: "generate", type: "audio", existing: "n-song", params: { compose_from: "melody" } }]);
+    expect((await failureOf(propose(param, [cut("compose_from")])))?.forModel).toContain("compose_from");
+    await placed(propose(param, [cut("lyrics")]));
   });
 
   it("empties a slot", async () => {

@@ -19,7 +19,7 @@ import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
 import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog, ReadCanvas } from '@breatic/shared';
 import type * as Y from 'yjs';
 
-import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
+import { readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
@@ -90,6 +90,11 @@ function selectedOn(spaceId: string, nodes: ReadonlyArray<{ id: string; parentId
   return ids;
 }
 
+/** A canvas read: what is fitted for the Agent, and every link on the canvas, for the read record. */
+export interface CanvasRead extends FitInput {
+  links: readonly CanvasEdge[];
+}
+
 /**
  * A synced canvas's nodes and the links between them, each node with the run
  * settings of the model it would run and whether the user selected it, as a
@@ -100,7 +105,7 @@ function selectedOn(spaceId: string, nodes: ReadonlyArray<{ id: string; parentId
  * @param catalog - The model catalog.
  * @param picked - Only these nodes, and a group's members with it; every node when absent.
  * @param firstVoiceOf - Reads each model's first voice; the cached one when absent.
- * @returns The canvas, empty when none of the nodes can be handed over.
+ * @returns The canvas and every link on it, empty when none of the nodes can be handed over.
  */
 export function readCanvas(
   doc: Y.Doc,
@@ -109,16 +114,17 @@ export function readCanvas(
   catalog: ModelCatalog,
   picked?: readonly string[],
   firstVoiceOf?: FirstVoiceOf,
-): FitInput {
+): CanvasRead {
   const nodes = readNodes(doc);
+  const links = readEdges(doc);
   // The caller fetches the first voices it reads (`withFirstVoices`); without that reader, only cached ones are named.
   const readers = pickReaders(queryClient, catalog, doc);
   const snapshot = snapshotOfPick(
-    { nodes, edges: readEdges(doc) },
+    { nodes, edges: links },
     picked ?? nodes.map((n) => n.id),
     firstVoiceOf === undefined ? readers : { ...readers, firstVoiceOf },
   );
-  if (snapshot === null) return { nodes: [], edges: [] };
+  if (snapshot === null) return { nodes: [], edges: [], links: [] };
   const selected = selectedOn(spaceId, nodes);
   return {
     nodes: snapshot.nodes.map((entry) => {
@@ -130,6 +136,7 @@ export function readCanvas(
       return fitNodeOf(entry, descriptors, selected.has(entry.id));
     }),
     edges: snapshot.edges,
+    links,
   };
 }
 
@@ -151,13 +158,14 @@ export interface FittedCanvas {
  * @param space.name - Its name.
  * @returns What goes, and the record when a Space is given.
  */
-export function fitCanvasContent(canvas: FitInput, max: number, space?: { id: string; name: string }): FittedCanvas & { canvas?: ReadCanvas } {
+export function fitCanvasContent(canvas: CanvasRead, max: number, space?: { id: string; name: string }): FittedCanvas & { canvas?: ReadCanvas } {
   const fitted = fitCanvas(canvas, max);
   const record = space === undefined
     ? {}
     : {
       canvas: readCanvasOf(
-        { nodes: canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]), edges: [...canvas.edges] },
+        canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]),
+        canvas.links,
         space,
         (id) => fitted.fits.get(id) ?? { partial: true, cut: [] },
       ),

@@ -354,6 +354,6 @@ export function itemForPick(
   const lead = picked.length === 1 ? graph.nodes.find((n) => n.id === picked[0]) : undefined;
   const name = lead && ids.has(lead.id) ? nodeNameOf(lead.type, lead.data) : '';
   const id = pickId([...ids]);
-  const chip: ChatAttachedChip = { id, type: 'canvas', name, data_snapshot: space === undefined ? snapshot : { ...snapshot, read: readCanvasOf(snapshot, space) } };
+  const chip: ChatAttachedChip = { id, type: 'canvas', name, data_snapshot: space === undefined ? snapshot : { ...snapshot, read: readCanvasOf(snapshot.nodes, graph.edges, space) } };
   return { id, name, type: 'canvas', status: 'ready', chip };
 }

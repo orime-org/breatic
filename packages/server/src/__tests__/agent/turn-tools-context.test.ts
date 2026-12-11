@@ -207,13 +207,16 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
     );
   });
 
-  it("decides each edge by the newest read that showed both its ends", () => {
+  it("decides each edge by the newest read of the node it goes into", () => {
     const wired: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [{ source: "a", target: "b" }] };
     const unwired: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [] };
     const oneEnd: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1")], edges: [] };
 
     expect(readCanvasesOf([reply({ r1: [wired] }), reply({ r2: [unwired] })])[0]?.edges).toEqual([]);
     expect(readCanvasesOf([reply({ r1: [wired] }), reply({ r2: [oneEnd] })])[0]?.edges).toEqual([{ source: "a", target: "b" }]);
+    const target: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("b", "2")], edges: [] };
+    expect(readCanvasesOf([reply({ r1: [wired] }), reply({ r2: [target] })])[0]?.edges).toEqual([]);
+    expect(readCanvasesOf([reply({ r1: [target] }), reply({ r2: [{ ...target, edges: wired.edges }] })])[0]?.edges).toEqual([{ source: "a", target: "b" }]);
     expect(readCanvasesOf([reply({ r1: [unwired] }), attached(wired)])[0]?.edges).toEqual([{ source: "a", target: "b" }]);
   });
 

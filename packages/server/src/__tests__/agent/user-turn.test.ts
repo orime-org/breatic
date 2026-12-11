@@ -109,9 +109,10 @@ describe("a piece of the canvas carrying its read record (inner#2039 design 5.1)
   const plain: ChatAttachedChip = { id: "a5", type: "canvas", name: "", data_snapshot: snapshot };
   const recorded: ChatAttachedChip = { ...plain, data_snapshot: { ...snapshot, read } };
 
-  it("reaches the model exactly as the same piece without the record", () => {
+  it("reaches the model as the same piece, with the canvas it is on", () => {
     const message = `look at ${attachmentMarker("a5")}`;
-    expect(userTurnForModel({ chips: [recorded], message })).toBe(userTurnForModel({ chips: [plain], message }));
+    const placed = { ...plain, data_snapshot: { space: { id: "c1", name: "Cast" }, ...snapshot } };
+    expect(userTurnForModel({ chips: [recorded], message })).toBe(userTurnForModel({ chips: [placed], message }));
   });
 
   it("does not put the record in the text the model receives", () => {

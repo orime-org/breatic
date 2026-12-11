@@ -11,6 +11,7 @@
 
 import { GENERATION_NODE_MODES, extractPromptText, isGenerationNodeType, isStandInOn, type ReadCanvas, type ReadCanvasNode, type ReadGeneration } from '@breatic/shared';
 
+import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import type { PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { slotsFor } from '@web/spaces/canvas/generate/proposal-fills';
 
@@ -154,8 +155,11 @@ export interface NodeFit {
 
 /**
  * A read canvas as the server keeps it: each node's fields, how the read handed
- * it to the model, and the links between the nodes read.
- * @param snapshot - The nodes and links read.
+ * it to the model, and every link into the nodes read, so a node's newest read
+ * says all that feeds it. A node that reached the model as its name alone is
+ * kept to what it is: a proposal on it has it read again first.
+ * @param nodes - The nodes read, as the snapshot hands them over.
+ * @param links - The links on the canvas.
  * @param space - The canvas they are on.
  * @param space.id - Its Space id.
  * @param space.name - Its name.
@@ -163,14 +167,22 @@ export interface NodeFit {
  * @returns The record.
  */
 export function readCanvasOf(
-  snapshot: PickSnapshot,
+  nodes: PickSnapshot['nodes'],
+  links: readonly CanvasEdge[],
   space: { id: string; name: string },
   fitOf: (id: string) => NodeFit = () => ({ partial: false, cut: [] }),
 ): ReadCanvas {
+  const read = new Set(nodes.map((entry) => entry.id));
   return {
     spaceId: space.id,
     spaceName: space.name,
-    nodes: snapshot.nodes.map((entry) => ({ ...nodeFieldsOf(entry), ...fitOf(entry.id) })),
-    edges: snapshot.edges.map((edge) => ({ source: edge.source, target: edge.target })),
+    nodes: nodes.map((entry) => {
+      const fit = fitOf(entry.id);
+      const fields = nodeFieldsOf(entry);
+      if (!fit.partial) return { ...fields, ...fit };
+      const { id, type, name, locked, content } = fields;
+      return { id, type, name, locked, ...(content === undefined ? {} : { content }), ...fit };
+    }),
+    edges: links.flatMap(({ source, target }) => (read.has(target) ? [{ source, target }] : [])),
   };
 }

@@ -462,9 +462,9 @@ describe('the read record a canvas attachment carries (inner#2039 design 5.1)', 
     });
   });
 
-  it('keeps the links between the picked nodes as source and target only', () => {
-    expect(readOf(['i1', 't1', 'v1'])).toMatchObject({ edges: [{ source: 'i1', target: 'v1' }] });
-    expect((readOf(['i1', 't1', 'v1']) as { edges: unknown[] }).edges).toEqual([{ source: 'i1', target: 'v1' }]);
+  it('keeps every link into the picked nodes as source and target only, its source picked or not', () => {
+    expect((readOf(['t1', 'v1']) as { edges: unknown[] }).edges).toEqual([{ source: 'i1', target: 'v1' }]);
+    expect((readOf(['t1']) as { edges: unknown[] }).edges).toEqual([]);
   });
 
   it('leaves the nodes the Agent reads as they were', () => {

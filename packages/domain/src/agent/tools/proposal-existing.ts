@@ -19,6 +19,7 @@
  */
 import {
   GENERATION_SETTINGS,
+  PANEL_EDITOR_PARAM,
   markedSegments,
   readRecordOf,
   runsOnRun,
@@ -142,14 +143,17 @@ function changesAnything(node: SentNode): boolean {
  * The fields a sent node replaces whose words reached the model cut short.
  * @param node - The node as sent.
  * @param read - The node as read.
+ * @param sung - Whether the proposal wires an edge into its lyrics box.
  * @returns The field names.
  * @throws {never} Never.
  */
-function cutFieldsReplaced(node: SentNode, read: ReadCanvasNode): string[] {
+function cutFieldsReplaced(node: SentNode, read: ReadCanvasNode, sung: boolean): string[] {
   const replaced = [
     ...(node.prompt === undefined ? [] : [read.type === "text" ? "text" : "prompt"]),
     ...(node.shots === undefined ? [] : ["shots"]),
     ...(node.lines === undefined ? [] : ["lines"]),
+    ...(sung ? ["lyrics"] : []),
+    ...Object.keys(node.params ?? {}),
   ];
   return replaced.filter((field) => read.cut.includes(field));
 }
@@ -404,14 +408,14 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       return { reason: `${named(read)} is already on the canvas, where its material stays as it is; ${node.material !== undefined ? "other material" : "a template's node"} goes into a new node.` };
     }
     if (node.type !== read.type) return { reason: `${named(read)} is ${read.type === "text" ? "a text" : `an ${read.type}`} node on the canvas, and the proposal sends it as ${node.type}.` };
-    if (node.rerun === true && (read.type === "text" || read.generation === undefined)) {
-      return { reason: `${named(read)} holds ${read.type === "text" ? "words" : "material"} and generates nothing on the canvas; rerun runs a generation again.` };
-    }
     const acts = changesAnything(node) || node.rerun === true || node.remove === true;
     if (read.partial && acts) {
       throw turnedAway(`${named(read)} reached you as its name alone, so what it holds was not read. Read it whole first (request_space_content with its id in node_ids), then propose on it.`);
     }
-    const cut = cutFieldsReplaced(node, read);
+    if (node.rerun === true && (read.type === "text" || read.generation === undefined)) {
+      return { reason: `${named(read)} holds ${read.type === "text" ? "words" : "material"} and generates nothing on the canvas; rerun runs a generation again.` };
+    }
+    const cut = cutFieldsReplaced(node, read, sent.edges.some((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM));
     if (cut.length > 0) {
       throw turnedAway(`The ${cut.join(" and ")} of ${named(read)} reached you cut short, so a replacement would drop words you did not read. Read the node whole first (request_space_content with its id in node_ids).`);
     }
