@@ -398,7 +398,10 @@ export async function checkedAnswerFor(
 ): Promise<ProposalAnswer> {
   const judged = judgeSent(sent, materials, templates, existing);
   if (!("proposal" in judged)) return { placed: false, reason: judged.reason };
-  const { proposal } = judged;
+  const answer = answerFor(sent, materials, templates, existing);
+  if (!answer.placed) return answer;
+  // The edges as the answer routes them: one sent with no way named still brings what it brings.
+  const proposal = { ...judged.proposal, edges: answer.edges };
   const onPayerKey = new Set<string>();
   for (const [index, node] of proposal.nodes.entries()) {
     const kept = existing.kept.get(index);
@@ -408,15 +411,13 @@ export async function checkedAnswerFor(
     if (run === undefined) continue;
     const resolved = await keysFor({ kind: "media", model: run.model });
     if (resolved.keyId !== null) onPayerKey.add(run.model);
-    // With material the node holds not all known, the run asks when it starts, as a run from its panel does.
-    if (kept !== undefined && kept.sources === undefined) continue;
+    // The words the node itself holds are the run's to judge, when it starts.
+    if (kept?.mentioned !== undefined || (kept?.lyrics ?? "") !== "") continue;
     // What reaches the pool through an edge is sent as a param too, so both checks read it.
     const params = sentParams(proposal, node, index, run.params, kept?.sources);
     const refusal = await inputRefusalFor(run.model, { params, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
     if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
   }
-  const answer = answerFor(sent, materials, templates, existing);
-  if (!answer.placed) return answer;
   const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey] };
   return { ...keyed, prices: await pricesOf(keyed, proposal, existing) };
 }
@@ -440,8 +441,12 @@ async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>, judge
     })
       .filter(({ model }) => !onPayerKey.has(model))
       .map(async ({ node, index, model }): Promise<ProposalPrice> => {
-        const estimate = await estimateModelCredits(model, { params: wiredParams(judged, node, index, existing.kept.get(index)?.sources), prompt: wordsOf(node), outputCount: node.outputCount });
-        return estimate === undefined ? { index } : { index, estimate };
+        const held = existing.kept.get(index)?.sources ?? [];
+        const estimate = await estimateModelCredits(model, { params: wiredParams(judged, node, index, held), prompt: wordsOf(node), outputCount: node.outputCount });
+        if (estimate === undefined) return { index };
+        // What a node's own words @ is counted when it runs.
+        const floor = estimate.bound === "exact" && held.some(({ into }) => into === "pool");
+        return { index, estimate: floor ? { ...estimate, bound: "at_least" } : estimate };
       }),
   );
 }

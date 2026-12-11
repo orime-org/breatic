@@ -240,16 +240,28 @@ function sendsWords(node: SentNode): boolean {
 }
 
 /**
+ * Whether the proposal wires an edge into a node's lyrics box.
+ * @param sent - What the model sent.
+ * @param index - Where the node sits.
+ * @returns True when it does.
+ * @throws {never} Never.
+ */
+function sings(sent: Sent, index: number): boolean {
+  return sent.edges.some((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM);
+}
+
+/**
  * The material a generation on the canvas holds beside what the proposal
- * brings it: what its slots hold, and, run on its own words, the nodes they @.
+ * brings it: what its slots hold, and the nodes its own words still @.
  * @param sent - What the model sent.
  * @param index - Where the node sits.
  * @param read - The node as read.
+ * @param mentioned - The ids of the nodes its own words still @.
  * @param reads - The nodes read, by id.
- * @returns The material, or undefined when what the words @ was not read or may belong to another mode's words.
+ * @returns The material.
  * @throws {never} Never.
  */
-function heldSources(sent: Sent, index: number, read: ReadCanvasNode, reads: ReadonlyMap<string, ReadCanvasNode>): HeldSource[] | undefined {
+function heldSources(sent: Sent, index: number, read: ReadCanvasNode, mentioned: readonly string[], reads: ReadonlyMap<string, ReadCanvasNode>): HeldSource[] {
   const node = sent.nodes[index] as SentNode;
   const generation = read.generation;
   if (generation === undefined) return [];
@@ -258,13 +270,10 @@ function heldSources(sent: Sent, index: number, read: ReadCanvasNode, reads: Rea
     node.fills?.[into] !== undefined || brought.some((edge) => edge.into === into)
       ? []
       : (Array.isArray(value) ? value : [value]).map(() => ({ into, kind: undefined })));
-  if (sendsWords(node)) return slots;
+  // The read names what any of its boxes @; which box it runs is known only when it holds one.
+  const oneBox = (node.mode ?? generation.mode) === generation.mode && Object.keys(generation.promptsByMode ?? {}).length <= 1 && generation.heldShots === undefined;
   const wired = new Set(brought.map((edge) => sent.nodes[edge.fromIndex]?.existing));
-  const ids = Object.keys(read.mentions ?? {}).filter((id) => !wired.has(id));
-  if (ids.length > 0 && (node.mode ?? generation.mode) !== generation.mode) return undefined;
-  if (ids.length > 0 && Object.keys(generation.promptsByMode ?? {}).length > 1) return undefined;
-  const kinds = ids.map((id) => reads.get(id)?.type);
-  return kinds.includes(undefined) ? undefined : [...slots, ...kinds.map((kind) => ({ into: "pool", kind }))];
+  return [...slots, ...mentioned.filter((id) => !wired.has(id)).map((id) => ({ into: "pool", kind: oneBox ? reads.get(id)?.type : undefined }))];
 }
 
 /**
@@ -450,7 +459,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     }
     if (node.type !== read.type) return { reason: `${named(read)} is ${read.type === "text" ? "a text" : `an ${read.type}`} node on the canvas, and the proposal sends it as ${node.type}.` };
     // Lyrics an edge of the proposal writes replace the node's own.
-    const sung = sent.edges.some((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM);
+    const sung = sings(sent, index);
     const acts = changesAnything(node) || node.rerun === true || node.remove === true || sung;
     if (read.partial && acts) {
       throw turnedAway(`${named(read)} reached you as its name alone, so what it holds was not read. Read it whole first (request_space_content with its id in node_ids), then propose on it.`);
@@ -498,7 +507,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
   ]);
   for (const index of takenFrom) {
     const read = readAt.get(index);
-    if (read?.generation !== undefined && read.content === undefined && !holdsNothing(read) && !runs.has(index) && !removed.has(index)) {
+    if (read?.generation !== undefined && read.content === undefined && !holdsNothing(read) && !runs.has(index)) {
       return { reason: `${named(read)} is a generation that holds no result yet and does not run here, so what draws on it has nothing to take; mark it rerun to generate it first.` };
     }
   }
@@ -509,12 +518,22 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     return { reason: `An edge puts node ${String(edge.fromIndex)} into the "${edge.into}" slot of ${named(read)}, which does not run here; a slot takes what feeds it when its node runs, so mark ${named(read)} rerun.` };
   }
 
+  const unwired = new Set((sent.removeEdges ?? []).map(({ fromIndex, toIndex }) => `${sent.nodes[fromIndex]?.existing ?? ""}>${String(toIndex)}`));
+  const removedIds = new Set([...removed].map((index) => sent.nodes[index]?.existing));
+  /**
+   * The nodes a node's own words still @ once the proposal lands.
+   * @param index - Where the node sits.
+   * @returns Their ids; none when the proposal sends it words.
+   */
+  const ownMentions = (index: number): string[] => {
+    const node = sent.nodes[index];
+    if (node === undefined || sendsWords(node)) return [];
+    return Object.keys(readAt.get(index)?.mentions ?? {}).filter((id) => !removedIds.has(id) && !unwired.has(`${id}>${String(index)}`));
+  };
   // Run waits for each generation before the ones that @ it, the nodes' own words included.
-  const unwired = new Set((sent.removeEdges ?? []).map(({ fromIndex, toIndex }) => `${String(fromIndex)}>${String(toIndex)}`));
   const ownWaits = [...runs].flatMap((toIndex) => {
-    const node = sent.nodes[toIndex];
-    const own = node === undefined || sendsWords(node) ? {} : (readAt.get(toIndex)?.mentions ?? {});
-    return named0.flatMap(({ id, index: fromIndex }) => (runs.has(fromIndex) && own[id] !== undefined && !unwired.has(`${String(fromIndex)}>${String(toIndex)}`) ? [{ fromIndex, toIndex }] : []));
+    const own = ownMentions(toIndex);
+    return named0.flatMap(({ id, index: fromIndex }) => (runs.has(fromIndex) && own.includes(id) ? [{ fromIndex, toIndex }] : []));
   });
   if (ownWaits.length > 0 && hasRing({ ...sent, edges: [...sent.edges, ...ownWaits] } as CanvasProposal)) {
     const waiting = [...new Set(ownWaits.flatMap(({ fromIndex, toIndex }) => [fromIndex, toIndex]))].flatMap((index) => {
@@ -553,10 +572,10 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       kept: new Map([...readAt].flatMap(([index, read]): Array<[number, KeptNode]> => {
         const node = sent.nodes[index];
         const { generation } = read;
-        const lyrics = generation?.lyricsByMode?.[node?.mode ?? generation.mode];
+        const lyrics = sings(sent, index) ? undefined : generation?.lyricsByMode?.[node?.mode ?? generation.mode];
         const sentParams = new Set(Object.keys(node?.params ?? {}));
-        const sources = heldSources(sent, index, read, reads);
-        const mentioned = wordsRead.has(index) ? new Set(named0.flatMap((one) => (read.mentions?.[one.id] === undefined ? [] : [one.index]))) : undefined;
+        const own = ownMentions(index);
+        const mentioned = wordsRead.has(index) ? new Set(named0.flatMap((one) => (own.includes(one.id) ? [one.index] : []))) : undefined;
         return removed.has(index)
           ? []
           : [[index, {
@@ -564,7 +583,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
             sentParams,
             ...(lyrics === undefined ? {} : { lyrics }),
             ...(mentioned === undefined ? {} : { mentioned }),
-            ...(sources === undefined ? {} : { sources }),
+            sources: heldSources(sent, index, read, own, reads),
           }]];
       })),
       removed,

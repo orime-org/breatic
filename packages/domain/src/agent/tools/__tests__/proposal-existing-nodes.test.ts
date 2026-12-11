@@ -861,12 +861,12 @@ describe("an existing node judged by what it ends with (implementation adversary
 
   /**
    * The canvas with one more node on it.
-   * @param node - The node.
+   * @param nodes - The nodes.
    * @returns The canvas.
    */
-  const withNode = (node: Partial<ReadCanvas["nodes"][number]> & { id: string; type: string; name: string }): ReadCanvas => ({
+  const withNode = (...nodes: Array<Partial<ReadCanvas["nodes"][number]> & { id: string; type: string; name: string }>): ReadCanvas => ({
     ...CANVAS,
-    nodes: [...CANVAS.nodes, { locked: false, partial: false, cut: [], ...node }],
+    nodes: [...CANVAS.nodes, ...nodes.map((node) => ({ locked: false, partial: false, cut: [], ...node }))],
   });
 
   /**
@@ -1041,18 +1041,47 @@ describe("an existing node judged by what it ends with (implementation adversary
     expect(await refusal(propose(rerun, [edit()]))).toContain("no ref @s it");
   });
 
-  it("asks the upstream with the material the node holds, and leaves it to the run where that is not known", async () => {
-    const sound = (more: Partial<ReadCanvas["nodes"][number]>): ReadCanvas => {
-      const base = withNode({
-        id: "n-ref", type: "video", name: "Ref", content: "https://resource.example/video/3.mp4", ...more,
-        generation: { mode: "ref", model: "kling-v4.0-reference-to-video", params: { keep_original_sound: true }, prompt: "Like @Take.", promptsByMode: { ref: "Like @Take." } },
-      });
-      return { ...base, nodes: [...base.nodes, { id: "n-take", type: "video", name: "Take", locked: false, content: "https://resource.example/video/4.mp4", partial: false, cut: [] }] };
-    };
-    const rerun = onCanvas([{ role: "generate", type: "video", existing: "n-ref", rerun: true }]);
-    await placed(propose(rerun, [sound({ mentions: { "n-take": "Take" } })]));
-    await placed(propose(rerun, [sound({ mentions: { "n-unread": "Take" } })]));
-    expect(await refusal(propose(rerun, [sound({})]))).toContain("keep_original_sound");
+  it("leaves what a node run on its own words sends to the run, and judges the words the proposal sends", async () => {
+    const take = { id: "n-take", type: "video", name: "Take", content: "https://resource.example/video/4.mp4" };
+    const script = { id: "n-script", type: "text", name: "Script", text: "word ".repeat(1999) };
+    const ref = withNode({
+      id: "n-ref", type: "video", name: "Ref", content: "https://resource.example/video/3.mp4",
+      generation: { mode: "ref", model: "kling-v4.0-reference-to-video", params: { keep_original_sound: true }, prompt: "A cat.", promptsByMode: { ref: "A cat." } },
+    }, take);
+    const onRef = (fields: Record<string, unknown>): Record<string, unknown> => ({ role: "generate", type: "video", existing: "n-ref", ...fields });
+    await placed(propose(onCanvas([onRef({ rerun: true })]), [ref]));
+    expect(await refusal(propose(onCanvas([onRef({ prompt: [{ text: "A dog." }] })]), [ref]))).toContain("keep_original_sound");
+    await placed(propose(onCanvas([{ role: "source", type: "video", existing: "n-take" }, onRef({ prompt: [{ text: "Like " }, { ref: 0 }] })], { edges: [{ fromIndex: 0, toIndex: 1 }] }), [ref]));
+
+    const speech = withNode({
+      id: "n-speech", type: "audio", name: "Speech", content: "https://resource.example/audio/1.mp3", mentions: { "n-script": "Script" },
+      generation: { mode: "tts", model: "realtime-tts-2", params: { voice_id: "Alex" }, prompt: "@Script", promptsByMode: { tts: "@Script" } },
+    }, script);
+    const onSpeech = (fields: Record<string, unknown>): Record<string, unknown> => ({ role: "generate", type: "audio", existing: "n-speech", ...fields });
+    expect((await placed(propose(onCanvas([onSpeech({ rerun: true })]), [speech]))).prices?.[0]?.estimate?.bound).toBe("at_least");
+    const long = withNode({ id: "n-speech", type: "audio", name: "Speech", content: "https://resource.example/audio/1.mp3", generation: { mode: "tts", model: "realtime-tts-2", params: { voice_id: "Alex" }, prompt: script.text, promptsByMode: { tts: script.text } } });
+    await placed(propose(onCanvas([onSpeech({ rerun: true })]), [long]));
+    expect(await refusal(propose(onCanvas([onSpeech({ prompt: [{ text: script.text }] })]), [long]))).toContain("2000 characters");
+  });
+
+  it("prices what an edge brings the same with its way named or left out, and a source it unwires or removes not at all", async () => {
+    const CLIP = { role: "source", type: "video", existing: "n-clip" };
+    const read = { id: "n-clip", type: "video", name: "Clip", content: "https://resource.example/video/5.mp4" };
+    const clip = withNode(read);
+    const restyle = { name: "Out", role: "generate", type: "video", mode: "ref", model: "seedance-2.5-text-to-video", prompt: [{ text: "Like " }, { ref: 0 }] };
+    const priced = async (nodes: Array<Record<string, unknown>>, extra: Record<string, unknown>, canvas: ReadCanvas): Promise<unknown> => (await placed(propose(onCanvas(nodes, extra), [canvas]))).prices?.at(-1)?.estimate;
+    const named = await priced([CLIP, restyle], { edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }] }, clip);
+    expect(await priced([CLIP, restyle], { edges: [{ fromIndex: 0, toIndex: 1 }] }, clip)).toEqual(named);
+
+    const out = { ...withNode({
+      id: "n-out", type: "video", name: "Out", content: "https://resource.example/video/6.mp4", mentions: { "n-clip": "Clip" },
+      generation: { mode: "ref", model: "seedance-2.5-text-to-video", params: {}, prompt: "Like @Clip", promptsByMode: { ref: "Like @Clip" } },
+    }, read), edges: [{ source: "n-clip", target: "n-out" }] };
+    const rerun = { role: "generate", type: "video", existing: "n-out", rerun: true };
+    const alone = await priced([{ ...rerun, rerun: undefined, prompt: [{ text: "A cat." }] }], {}, out);
+    expect(await priced([rerun], {}, out)).toEqual({ ...(named as object), bound: "at_least" });
+    expect(await priced([CLIP, rerun], { removeEdges: [{ fromIndex: 0, toIndex: 1 }] }, out)).toEqual(alone);
+    expect(await priced([{ ...CLIP, remove: true }, rerun], {}, out)).toEqual(alone);
   });
 
   it("refuses to run together two nodes whose own words @ each other", async () => {

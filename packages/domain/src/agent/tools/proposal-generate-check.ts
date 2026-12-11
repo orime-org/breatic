@@ -465,11 +465,11 @@ export function generateRunOf(proposal: CanvasProposal, node: ProposalNode, inde
  * @param chosen - Its model.
  * @param wiring - What its wiring settled.
  * @param at - The generation, as a fix names it.
- * @param heldLyrics - The lyrics it holds on the canvas; none for a new node.
+ * @param kept - What the proposal does with it when it is already on the canvas; a new node when left out.
  * @returns Whether it stands, and the gate's refusal when it does not.
  * @throws {never} Never.
  */
-function checkPanelGate(proposal: CanvasProposal, node: ProposalNode, chosen: ModelInfo, wiring: Wiring, at: NodeLabel, heldLyrics?: string): ProposalVerdict {
+function checkPanelGate(proposal: CanvasProposal, node: ProposalNode, chosen: ModelInfo, wiring: Wiring, at: NodeLabel, kept?: KeptNode): ProposalVerdict {
   const { arriving, pooled } = wiring;
   // The storyboard counts only on a node writing its shots out.
   const board = node.shots === undefined ? undefined : chosen.storyboard;
@@ -487,7 +487,7 @@ function checkPanelGate(proposal: CanvasProposal, node: ProposalNode, chosen: Mo
   const { sent, shots } = sentPrompt(proposal, node, chosen, pooled);
   // A song model's lyrics box is a second box the panel holds to the same
   // gate: the words of the nodes wired into it, a line apart.
-  const lyricsText = lyricsSent(node, chosen, arriving, heldLyrics);
+  const lyricsText = lyricsSent(node, chosen, arriving, kept?.lyrics);
   const lyricsRequired = lyricsText !== undefined;
   const verdict = evaluateExecute({
     promptText: sent,
@@ -496,7 +496,7 @@ function checkPanelGate(proposal: CanvasProposal, node: ProposalNode, chosen: Mo
     isSubmitting: false,
     promptRequired: takesPromptHere(node, chosen),
     ...(lyricsRequired ? { lyricsRequired, lyricsText: lyricsText ?? "" } : {}),
-    ...(chosen.maxInputChars === undefined ? {} : { maxInputChars: chosen.maxInputChars }),
+    ...(chosen.maxInputChars === undefined || kept?.mentioned !== undefined ? {} : { maxInputChars: chosen.maxInputChars }),
     ...(node.shots !== undefined && total !== undefined
       ? { storyboard: { shots, total, ...(board === undefined ? {} : { maxShots: board.maxShots }) } }
       : {}),
@@ -569,17 +569,22 @@ export interface KeptNode {
   runs: boolean;
   /** The params the proposal sends; the rest of those it is judged with are the ones it holds. */
   sentParams: ReadonlySet<string>;
-  /** The lyrics it holds in the mode it ends on. */
+  /** The lyrics it holds in the mode it ends on, when the proposal wires none in. */
   lyrics?: string;
-  /** The proposal's nodes its own words @, when the proposal sends it none; absent when it does. */
+  /**
+   * The proposal's nodes its own words still @; absent when the proposal sends it words. What its own words and the
+   * material they @ come to is worked out where it runs, so their limits are the run's to judge (inner#2039).
+   */
   mentioned?: ReadonlySet<number>;
-  /** The material it holds beside what the proposal brings it, by the param it goes into; absent when not all of it is known. */
-  sources?: readonly HeldSource[];
+  /** The material it holds beside what the proposal brings it. */
+  sources: readonly HeldSource[];
 }
 
-/** One piece of material a node holds: the param or pool it goes into, and its kind. */
+/** One piece of material a node holds. */
 export interface HeldSource {
+  /** The param it goes into, or the pool. */
   into: string;
+  /** Its kind, for one in the pool; absent when which words @ it, or what it is, is not known. */
   kind: string | undefined;
 }
 
@@ -602,5 +607,5 @@ export function checkGenerateNode(proposal: CanvasProposal, node: ProposalNode, 
   if (!settings.ok) return settings;
   const wiring = checkWiring(proposal, node, index, chosen, at, optionalNodes, kept);
   if ("refusal" in wiring) return wiring;
-  return kept?.runs === false ? { ok: true } : checkPanelGate(proposal, node, chosen, wiring, at, kept?.lyrics);
+  return kept?.runs === false ? { ok: true } : checkPanelGate(proposal, node, chosen, wiring, at, kept);
 }
