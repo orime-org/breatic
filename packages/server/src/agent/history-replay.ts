@@ -33,7 +33,7 @@ import type { ModelMessage } from "ai";
 import { ASK_USER, PROPOSE_CANVAS_ACTION, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
 import type { AgentPicture, AgentPicturePolicy, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { z } from "zod";
-import { readCanvasSchema, type ChatAttachedChip, type MessageData, type ReadCanvas } from "@breatic/shared";
+import { readCanvasSchema, type ChatAttachedChip, type MessageData, type MessagePart, type ReadCanvas } from "@breatic/shared";
 
 import { UNANSWERED_ASK, UNANSWERED_SPACE_REQUEST } from "@server/agent/ask-result.js";
 import { toModelMessages } from "@server/agent/model-messages.js";
@@ -468,33 +468,38 @@ export function withoutProposed(canvases: readonly ReadCanvas[], answer: unknown
 type CanvasEvent = { reads: ReadCanvas[] } | { proposed: unknown };
 
 /**
+ * What the pieces of a canvas a user message attached recorded as read.
+ * @param parts - The message's parts.
+ * @returns The records.
+ * @throws {never} Never.
+ */
+function attachedReads(parts: readonly MessagePart[]): ReadCanvas[] {
+  return canvasReadsOfChips(parts.flatMap((part) => (part.type === "attachment" ? [part.chip] : [])));
+}
+
+/**
  * What a stored message did to the canvases as read, in the order it did it
- * (inner#2039): a reply's Space reads and canvas proposals, or the read
- * record of each piece of a canvas a user message attached.
+ * (inner#2039): a reply's Space reads and canvas proposals, and the read
+ * record of each piece of a canvas a user message attached, one a reply took
+ * in while it ran included.
  * @param row - A stored message.
  * @returns Its events, in order.
  * @throws {never} Never.
  */
 function canvasEventsOf(row: ReplayRow): CanvasEvent[] {
-  if (row.role !== "assistant") {
-    return [{ reads: canvasReadsOfChips((row.parts ?? []).flatMap((part) => (part.type === "attachment" ? [part.chip] : []))) }];
-  }
+  if (row.role !== "assistant") return [{ reads: attachedReads(row.parts ?? []) }];
   // Only this field is read: a row whose other fields would not parse still holds what was read.
   const kept = replyForModel.pick({ readCanvases: true }).safeParse(row.forModel);
-  const reads = new Map(Object.entries(kept.success ? (kept.data.readCanvases ?? {}) : {}));
+  const reads = kept.success ? (kept.data.readCanvases ?? {}) : {};
   const events: CanvasEvent[] = [];
   for (const part of row.parts ?? []) {
+    if (part.type === "user-message") events.push({ reads: attachedReads(part.parts) });
     if (part.type !== "tool") continue;
-    const read = reads.get(part.toolCallId);
-    if (read !== undefined) {
-      events.push({ reads: read });
-      reads.delete(part.toolCallId);
-    } else if (part.toolName === PROPOSE_CANVAS_ACTION && part.status === "success") {
-      events.push({ proposed: part.output });
-    }
+    const read = reads[part.toolCallId];
+    if (read !== undefined) events.push({ reads: read });
+    else if (part.toolName === PROPOSE_CANVAS_ACTION && part.status === "success") events.push({ proposed: part.output });
   }
-  // A read whose call the parts do not show still counts.
-  return [{ reads: [...reads.values()].flat() }, ...events];
+  return events;
 }
 
 /**

@@ -37,9 +37,7 @@ describe("turnToolsContext", () => {
   const readDocuments = [{ spaceId: "d1", spaceName: "Storyboard", blocks: [] }];
   const readCanvases = [{ spaceId: "c1", spaceName: "Cast", nodes: [], edges: [] }];
   const readPages = async () => ({ pages: [], usage: { wallMs: 0, cpuUsec: null } });
-  // Held in a variable, not written inline: the turn argument gains `readCanvases` with the implementation (inner#2039).
-  const turn = { saveToStorage, studioId: "s1", readDocuments, readCanvases, records, memory, readPages, completionWaits };
-  const context = turnToolsContext(tools, usage, turn);
+  const context = turnToolsContext(tools, usage, { saveToStorage, studioId: "s1", readDocuments, readCanvases, records, memory, readPages, completionWaits });
 
   it("keeps the usage recorder on every tool", () => {
     for (const name of Object.keys(tools)) expect(context[name]).toMatchObject({ usage });
@@ -90,11 +88,7 @@ describe("turnToolsContext", () => {
 
 describe("turnToolsContext for web_fetch (inner#1664)", () => {
   const readPages = async () => ({ pages: [], usage: { wallMs: 0, cpuUsec: null } });
-  // Held in a variable, not written inline: the turn argument gains
-  // `readPages` with the implementation, and an inline literal would not
-  // compile against the argument as it is declared today.
-  const turn = { saveToStorage, studioId: "s1", readDocuments: [], readCanvases: [], records, memory, readPages, completionWaits };
-  const context = turnToolsContext({ web_search: {}, web_fetch: {} }, usage, turn);
+  const context = turnToolsContext({ web_search: {}, web_fetch: {} }, usage, { saveToStorage, studioId: "s1", readDocuments: [], readCanvases: [], records, memory, readPages, completionWaits });
 
   it("hands web_fetch the turn's page read beside its usage recorder", () => {
     expect(context.web_fetch).toEqual({ usage, readPages });
@@ -157,8 +151,17 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
    * @param readCanvases - The canvases, by read call.
    * @returns The row.
    */
-  function reply(readCanvases: Record<string, Canvas[]>): ReplayRow {
-    return { role: "assistant", content: "", parts: [], forModel: { messages: [], readCanvases } } as unknown as ReplayRow;
+  function reply(readCanvases: Record<string, unknown>): ReplayRow {
+    return { role: "assistant", content: "", parts: readParts(readCanvases), forModel: { messages: [], readCanvases } } as unknown as ReplayRow;
+  }
+
+  /**
+   * The Space requests a reply made.
+   * @param readCanvases - What they read, by call.
+   * @returns Their parts.
+   */
+  function readParts(readCanvases: Record<string, unknown>): unknown[] {
+    return Object.keys(readCanvases).map((id) => ({ type: "tool", toolCallId: id, toolName: "request_space_content", input: {}, status: "success", output: {} }));
   }
 
   /**
@@ -196,6 +199,15 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
     expect(readCanvasesOf([attached(cast)])).toEqual([cast]);
   });
 
+  it("is what a message sent while a reply ran attached, where the reply took it in", () => {
+    const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "old")], edges: [] };
+    const now: Canvas = { ...cast, nodes: [node("a", "new")] };
+    const taken = { type: "user-message", id: "m1", sentAt: "2026-12-11T00:00:00.000Z", parts: [...attached(now).parts, { type: "text", text: "and this" }] };
+    const row = (parts: unknown[]): ReplayRow => ({ ...reply({ r1: [cast] }), parts }) as unknown as ReplayRow;
+    expect(readCanvasesOf([row([...readParts({ r1: [cast] }), taken])])).toEqual([now]);
+    expect(readCanvasesOf([row([taken, ...readParts({ r1: [cast] })])])).toEqual([cast]);
+  });
+
   it("keeps each node as its newest read showed it, whichever way it was read, and the nodes older reads alone showed", () => {
     const first: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "old"), node("b", "kept")], edges: [] };
     const second: Canvas = { spaceId: "c1", spaceName: "Cast, renamed", nodes: [node("a", "new")], edges: [] };
@@ -228,7 +240,7 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
 
   it("is nothing for a conversation that read no canvas, and reads past a row whose record does not parse", () => {
     const user = { role: "user", content: "hi", parts: [{ type: "text", text: "hi" }], forModel: { messages: [] } } as unknown as ReplayRow;
-    const broken = { role: "assistant", content: "", parts: [], forModel: { messages: [], readCanvases: { r1: [{ spaceId: 7 }] } } } as unknown as ReplayRow;
+    const broken = reply({ r1: [{ spaceId: 7 }] });
     const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1")], edges: [] };
     expect(readCanvasesOf([user, reply({})])).toEqual([]);
     expect(readCanvasesOf([broken, reply({ r2: [cast] })])).toEqual([cast]);
@@ -242,9 +254,8 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
    * @returns The row.
    */
   function proposedOn(spaceId: string, nodes: Array<{ existing?: string; before?: Record<string, unknown> }>, readCanvases: Record<string, Canvas[]> = {}): ReplayRow {
-    const reads = Object.keys(readCanvases).map((id) => ({ type: "tool", toolCallId: id, toolName: "request_space_content", input: {}, status: "success", output: {} }));
     const proposal = { type: "tool", toolCallId: "p1", toolName: "propose_canvas_action", input: {}, status: "success", output: { placed: true, spaceId, nodes, edges: [] } };
-    return { role: "assistant", content: "", parts: [...reads, proposal], forModel: { messages: [], readCanvases } } as unknown as ReplayRow;
+    return { role: "assistant", content: "", parts: [...readParts(readCanvases), proposal], forModel: { messages: [], readCanvases } } as unknown as ReplayRow;
   }
 
   it("forgets a node a later proposal changes, so the next proposal on it reads it again, and keeps the edges at it", () => {
