@@ -3,7 +3,8 @@
 
 /**
  * Adding an annotation at the playhead (#1490 design §13.7). The one writer is `transitionAnnotationDraft`; its
- * effects pause playback, ask before throwing text away and hand the annotation to the send queue.
+ * effects pause playback, ask before throwing text away, hand the annotation to the send queue and say it may no longer
+ * be written.
  */
 
 import type { WebAnimationAnchor } from '@breatic/shared/space-content';
@@ -24,12 +25,14 @@ export type AnnotationDraftEvent =
   | { type: 'type'; text: string }
   | { type: 'send' }
   | { type: 'cancel'; confirmed: boolean }
-  | { type: 'switch_result'; confirmed: boolean };
+  | { type: 'switch_result'; confirmed: boolean }
+  | { type: 'right_lost' };
 
 /** What the Space does after a transition. */
 export type AnnotationDraftEffect =
   | { type: 'pause' }
   | { type: 'confirm_discard' }
+  | { type: 'say_cannot_write' }
   | { type: 'write'; anchor: WebAnimationAnchor; text: string };
 
 /** A transition's outcome. */
@@ -72,7 +75,7 @@ export function transitionAnnotationDraft(state: AnnotationDraftState, event: An
       switch (event.type) {
         case 'click_frame': return { state: { ...base, point: event.point, text: '' }, effects: [] };
         case 'type': return { state: { ...base, point: null, text: event.text }, effects: [] };
-        case 'cancel': case 'switch_result': return IDLE;
+        case 'cancel': case 'switch_result': case 'right_lost': return IDLE;
         default: return stay;
       }
     }
@@ -86,6 +89,7 @@ export function transitionAnnotationDraft(state: AnnotationDraftState, event: An
           return { state: ANNOTATION_DRAFT_IDLE, effects: [{ type: 'write', anchor: { executionId, timeSeconds, point }, text }] };
         }
         case 'cancel': case 'switch_result': return closeWriting(state, event.confirmed);
+        case 'right_lost': return { state: ANNOTATION_DRAFT_IDLE, effects: [{ type: 'say_cannot_write' }] };
         default: return stay;
       }
   }

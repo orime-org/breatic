@@ -338,10 +338,12 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   // other than the shown one, is read by id under the key the shown one is read under below, so a change in the
   // Space's document reads it again too.
   const threads = useThreads(store);
-  const unlistedIds = React.useMemo(() => [...new Set(threads.flatMap((thread) => {
-    const anchor = anchorOf(thread);
-    return anchor === null || lists.byId.has(anchor.executionId) || anchor.executionId === selectedId ? [] : [anchor.executionId];
-  }))], [threads, lists.byId, selectedId]);
+  const queued = useQueuedAnnotations(threadSendGroup(store, NEW_THREADS) ?? '');
+  const sending = React.useMemo(() => sendingAnnotations(queued), [queued]);
+  const unlistedIds = React.useMemo(() => {
+    const annotated = [...threads.map((thread) => anchorOf(thread)?.executionId), ...sending.map(({ anchor }) => anchor.executionId)];
+    return [...new Set(annotated.filter((id) => id !== undefined && id !== selectedId && !lists.byId.has(id)))] as string[];
+  }, [threads, sending, lists.byId, selectedId]);
   const unlistedRows = useQueries({
     queries: unlistedIds.map((id) => byIdQuery(projectId, spaceId, id)),
     combine: rowsRead,
@@ -421,6 +423,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
     for (const effect of effects) {
       if (effect.type === 'pause') pauseClock();
       if (effect.type === 'confirm_discard') setDiscardAsked(event.type === 'switch_result' ? 'switch_result' : 'cancel');
+      if (effect.type === 'say_cannot_write') toast.warning(t('canvas.annotation.cannotWrite'));
       if (effect.type === 'write') {
         const text = effect.text.trim();
         const id = postThreadWrite(store, {
@@ -435,6 +438,12 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
     }
   }, [pauseClock, store, t]);
   const pendingSwitch = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => {
+    if (mayComment) return;
+    annotate({ type: 'right_lost' });
+    setDiscardAsked(null);
+    pendingSwitch.current = null;
+  }, [mayComment, annotate]);
   const showResult = React.useCallback((go: () => void): void => {
     annotate({ type: 'switch_result', confirmed: false });
     const now = annotationRef.current.status;
@@ -588,8 +597,6 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   // Annotations (design §10): one owner opens a thread from every entry and keeps the unsent replies.
   const openAnnotationPanel = React.useCallback((): void => dispatchPanels({ type: 'open_thread' }), []);
   const focused = React.useCallback((threadId: string): void => select({ type: 'focused', threadId }), [select]);
-  const queued = useQueuedAnnotations(threadSendGroup(store, NEW_THREADS) ?? '');
-  const sending = React.useMemo(() => sendingAnnotations(queued), [queued]);
   const annotations = useMotionAnnotations({
     threads, sending, selectedId, focusThreadId: selection.status === 'selected' ? selection.focusThreadId : null,
     baseExecutionId: row?.kind === 'web_animation_modify' ? row.base.executionId : null,
@@ -597,6 +604,8 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   });
   const { resultThreads, resultSending, activeThread, activeSending, openThread, closeThread } = annotations;
   sentCards.current = annotations;
+  // Sent and then written, an annotation keeps the one card, and the focus stays where the user has it.
+  const activeCard = activeThread ?? activeSending;
   const addAnnotation = React.useCallback((): void => {
     // The open card hides while the annotation is written and shows again after (design §13.7).
     // The anchor's time lies within the result (design §13.6).
@@ -704,16 +713,13 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
                 onChange={typeAnnotation} onSave={sendAnnotation} onCancel={cancelAnnotation} />
             </div>
           </MotionFrameCard>}
-          {activeSending !== null && annotation.status === 'idle'
-            && <MotionFrameCard key={activeSending.id} testId='motion-sending-card' point={activeSending.anchor.point} boundary={previewArea} container={spaceElement}
-              onClose={closeThread} className='w-72 border-0 bg-transparent shadow-none'>
-              <DocumentCommentSendingCard entry={activeSending.entry} quote={formatMotionTime(activeSending.anchor.timeSeconds)} />
-            </MotionFrameCard>}
-          {activeThread !== null && annotation.status === 'idle'
-            && <MotionFrameCard key={activeThread.thread.id} testId='motion-thread-card-popover' point={activeThread.anchor.point} boundary={previewArea} container={spaceElement}
-              onClose={closeThread} className='w-auto border-0 bg-transparent shadow-none'>
-              <MotionThreadCard thread={activeThread.thread} timeSeconds={activeThread.anchor.timeSeconds} store={store} myRole={myRole} viewerId={viewerId} canWrite={annotationsWritable}
-                draft={activeDraft} onDraft={annotations.setDraft} />
+          {activeCard !== null && annotation.status === 'idle'
+            && <MotionFrameCard key={annotations.cardKey} testId={activeThread === null ? 'motion-sending-card' : 'motion-thread-card-popover'} point={activeCard.anchor.point} boundary={previewArea}
+              container={spaceElement} onClose={closeThread} className={cn('border-0 bg-transparent shadow-none', activeThread === null ? 'w-72' : 'w-auto')}>
+              {activeThread !== null
+                ? <MotionThreadCard thread={activeThread.thread} timeSeconds={activeThread.anchor.timeSeconds} store={store} myRole={myRole} viewerId={viewerId} canWrite={annotationsWritable}
+                  draft={activeDraft} onDraft={annotations.setDraft} />
+                : activeSending !== null && <DocumentCommentSendingCard entry={activeSending.entry} quote={formatMotionTime(activeSending.anchor.timeSeconds)} />}
             </MotionFrameCard>}
         </div>}
     </div>

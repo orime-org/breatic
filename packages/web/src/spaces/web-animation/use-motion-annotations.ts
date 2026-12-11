@@ -59,6 +59,8 @@ export interface MotionAnnotations {
   activeThread: AnchoredThread | null;
   /** The annotation being sent whose card is open; one card is open at a time. */
   activeSending: SendingAnnotation | null;
+  /** Which card is open: the same one while what it holds goes from sent to written. */
+  cardKey: string | null;
   unresolvedCount: number;
   /** How many open threads the result a modification started from has. */
   openOnBaseCount: number;
@@ -92,6 +94,7 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
   const { threads, sending, selectedId, focusThreadId, baseExecutionId, showResult, locate, openPanel, seek, onFocused } = input;
   // The thread or the annotation being sent whose card is open.
   const [activeThreadId, setActiveThreadId] = React.useState<string | null>(null);
+  const [cardKey, setCardKey] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<AnnotationFilter>('open');
   const [detailsOpen, setDetailsOpen] = React.useState(false);
   const [drafts, setDrafts] = React.useState<ReadonlyMap<string, string>>(() => new Map());
@@ -134,6 +137,7 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
     showResult(() => {
       setDetailsOpen(false);
       setActiveThreadId(threadId);
+      setCardKey(threadId);
       if (thread?.resolved === true) setFilter('all');
       setReveal({ threadId });
       openPanel();
@@ -153,7 +157,10 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
     });
   }, [openOnBase, openThread, baseExecutionId, showResult, locate]);
   const closeThread = React.useCallback((): void => setActiveThreadId(null), []);
-  const showSent = React.useCallback((id: string): void => setActiveThreadId(id), []);
+  const showSent = React.useCallback((id: string): void => {
+    setActiveThreadId(id);
+    setCardKey(id);
+  }, []);
   const showWritten = React.useCallback((id: string, threadId: string): void => setActiveThreadId((open) => (open === id ? threadId : open)), []);
   const setDraft = React.useCallback((threadId: string, body: string): void => setDrafts((current) => {
     const next = new Map(current);
@@ -178,7 +185,7 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
   }, [focusThreadId, activeAnchor, activeThreadId, selectedId, seek, onFocused]);
 
   return {
-    resultThreads, resultSending, activeThread, activeSending, unresolvedCount, openOnBaseCount: openOnBase.length, filter, setFilter, viewportRef,
+    resultThreads, resultSending, activeThread, activeSending, cardKey, unresolvedCount, openOnBaseCount: openOnBase.length, filter, setFilter, viewportRef,
     drafts, setDraft, detailsOpen, setDetailsOpen, openThread, openBase, closeThread, showSent, showWritten,
   };
 }
