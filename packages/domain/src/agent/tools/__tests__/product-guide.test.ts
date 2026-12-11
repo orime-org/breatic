@@ -395,6 +395,23 @@ describe("what the guide says", () => {
     expect(doc).not.toMatch(/marked not open yet\)/);
   });
 
+  it("says what each role may do (inner#2291)", () => {
+    // Where the guide tells about members: a section of its own, or the top bar's list of them.
+    const members = section("Members") || section("The top bar");
+    expect(members).toMatch(/Owner\W[^.]*\bmanages?\b[^.]*\bmembers\b[^.]*\bproject\b/);
+    expect(members).toMatch(/Editor\W[^.;]*\b(changes?|edits?) everything\b/);
+    expect(members).toMatch(/Commenter\W[^.;]*\bsees everything\b[^.;]*\bannotations and comments\b/);
+    expect(members).toMatch(/Viewer\W[^.;]*\bonly (looks?|views?|sees)\b/);
+  });
+
+  it("says a comment not posted yet is closed to whoever may no longer comment, which a Commenter still may (inner#2291)", () => {
+    const comments = section("Document comments");
+    const sentence = comments.split(`"${t("spaces.document.comment.cannotWrite")}"`)[0]?.split(`"${t("spaces.document.comment.targetGone")}"`)[1] ?? "";
+    expect(sentence).toMatch(/\bno longer\b[^.]*\bcomment/);
+    expect(sentence).not.toMatch(/\bno longer edit\b/);
+    expect(comments).toMatch(/Commenter\W[^.]*\bstill\b/);
+  });
+
   it("walks through the Shots row in the settings pill, and says each mode keeps its own prompt (inner#2192, inner#2037)", () => {
     const panel = section("Inside the generation panel");
     expect(panel).toMatch(/- Shots, the "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
