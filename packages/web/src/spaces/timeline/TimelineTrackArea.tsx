@@ -24,6 +24,8 @@ import { TIMELINE_TRACK_HEADER_PX, timelineRulerStep } from '@web/spaces/timelin
 import { timelineUploadText, type TimelineUploadView } from '@web/spaces/timeline/use-timeline-upload-views';
 
 const DRAG_ACTIVATION_PX = 3;
+// The room a ruler label takes; tracks that never scroll sideways leave out a label cut by the lane's end.
+const RULER_LABEL_PX = 24;
 const HEADER_STYLE = { width: TIMELINE_TRACK_HEADER_PX };
 // Text that stays beside the sticky track headers while the lanes scroll: the zone hint, clip text, drop readouts.
 const BESIDE_HEADERS = { left: TIMELINE_TRACK_HEADER_PX };
@@ -88,7 +90,7 @@ interface TimelineTrackAreaProps {
   onDraggingChange: (dragging: boolean) => void;
   viewportRef: React.Ref<HTMLDivElement>;
   /**
-   * Makes the tracks trim-only (the transitions Dialog, inner#2047): clips cannot be moved, no track is added or deleted,
+   * Makes the tracks trim-only (the transitions Dialog, inner#2047): clips cannot be moved, no track is added or deleted, nothing scrolls sideways,
    * and a released trim hands its edge and travel in Timeline frames here instead of committing a command.
    */
   onTrim?: (clipId: string, mode: 'trim-start' | 'trim-end', deltaFrames: number) => void;
@@ -343,12 +345,12 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
   const header = 'sticky left-0 z-20 flex shrink-0 items-center gap-1 border-r border-border bg-background px-2 text-xs';
 
   return <DndContext sensors={sensors} onDragStart={startDrag} onDragMove={moveDrag} onDragEnd={endDrag} onDragCancel={cancelDrag} autoScroll={false}>
-    <ScrollArea scrollbars='both' viewportRef={viewportRef} className='h-full min-h-0 border-t border-border'>
+    <ScrollArea scrollbars={fixed ? 'vertical' : 'both'} viewportRef={viewportRef} className='h-full min-h-0 border-t border-border'>
       <div style={{ width: width + TIMELINE_TRACK_HEADER_PX }} className='relative min-w-full'>
         <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
           <div className={header} style={HEADER_STYLE} />
           <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
-            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).map((second) => <span key={second} className='absolute inset-y-0 border-l border-border pl-1 text-2xs tabular-nums text-muted-foreground' style={{ left: second * fps * pixelsPerFrame }}>{second}s</span>)}
+            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} className='absolute inset-y-0 border-l border-border pl-1 text-2xs tabular-nums text-muted-foreground' style={{ left: second * fps * pixelsPerFrame }}>{second}s</span>)}
             <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadStyle} />
           </div>
         </div>

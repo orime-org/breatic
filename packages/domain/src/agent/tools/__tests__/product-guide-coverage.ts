@@ -164,6 +164,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.transitionTooShort": { described: /clips too short for one leave only Cut/ },
   "canvas.miniTool.videoUI.timelineSlotHint": { excluded: REASONS.TOOL_NOTE },
   "canvas.miniTool.videoUI.clipDuration": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.transitionDurationInvalid": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.overlapLimit": { described: /any type but Cut lasts at most half the shorter clip/ },
   "server.credit.agent_tools_need_credits": { described: /web search, image search and page reading, and a web animation's rendering, are paid in credits/ },
   // inner#2041: the desktop client's Downloads panel.

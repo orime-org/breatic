@@ -1741,6 +1741,7 @@
         "timelineSlotHint": "Choose one video; it joins the current video in a transition.",
         "clipDuration": "Clip duration",
         "overlapLimit": "At most {limit}, half the length of the shorter clip.",
+        "transitionDurationInvalid": "Enter {min} to {max} s.",
         "selectedClip": "Selected clip",
         "selectedClipEmpty": "Select a clip to edit its settings.",
         "transitionBetween": "Transition",

@@ -1741,6 +1741,7 @@
         "timelineSlotHint": "选择一个视频，与当前视频组成转场。",
         "clipDuration": "片段时长",
         "overlapLimit": "最长 {limit}，即较短片段时长的一半。",
+        "transitionDurationInvalid": "请输入 {min} 到 {max} 秒。",
         "selectedClip": "当前片段",
         "selectedClipEmpty": "选择片段以编辑参数。",
         "transitionBetween": "中间转场",

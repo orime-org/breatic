@@ -1741,6 +1741,7 @@
         "timelineSlotHint": "동영상 하나를 선택하면 현재 동영상과 전환으로 이어집니다.",
         "clipDuration": "클립 길이",
         "overlapLimit": "최대 {limit}(짧은 클립 길이의 절반).",
+        "transitionDurationInvalid": "{min}~{max}초 사이의 값을 입력하세요.",
         "selectedClip": "선택한 클립",
         "selectedClipEmpty": "클립을 선택하여 설정을 편집하세요.",
         "transitionBetween": "클립 사이 전환",

@@ -10,6 +10,7 @@
  */
 
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import createTransition, { type GLTextureLike } from 'gl-transition';
 import fade from 'gl-transitions/transitions/fade.glsl?raw';
 import wipeLeft from 'gl-transitions/transitions/wipeLeft.glsl?raw';
@@ -22,8 +23,10 @@ import {
 } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useBoxSize } from '@web/lib/use-box-size';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
 import type { TimelineMediaLayer } from '@web/spaces/timeline/media-layer-controller';
+import { timelinePreviewFit } from '@web/spaces/timeline/timeline-preview-fit';
 import { useTimelinePlayback } from '@web/spaces/timeline/use-timeline-playback';
 import { useTimelinePresentations } from '@web/spaces/timeline/use-timeline-presentations';
 
@@ -131,6 +134,8 @@ export interface VideoTimelinePreviewProps {
   frame: number;
   onFrame: (frame: number) => void;
   seekRef: VideoTimelineSeek;
+  /** Where the transport is drawn: the Dialog's row above the tracks. */
+  transport?: HTMLElement | null;
 }
 
 const RENDERERS = { fade, wipeLeft, wipeRight } as const;
@@ -200,7 +205,7 @@ export function pictureOf(surface: HTMLElement | undefined): HTMLVideoElement | 
 /**
  * Plays the two clips on the Timeline engine and composites the overlap with the export's shaders.
  * @param props - The timeline, its rates and frame, and the composition frame.
- * @returns The preview frame with its transport row.
+ * @returns The preview frame, with its transport drawn in the Dialog's row.
  * @throws {never} Playback and graphics failures show Retry.
  */
 export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JSX.Element {
@@ -356,9 +361,15 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
   }, [failedIds, retryVideo]);
   const fps = timeline.fps.numerator / timeline.fps.denominator;
   const end = Math.max(0, timeline.frameCount - 1);
-  const stage = React.useMemo((): React.CSSProperties => ({ aspectRatio: `${format.width} / ${format.height}`, ...(format.transparent ? checkerboardStyle(1, { x: 0, y: 0 }) : {}) }), [format]);
-  return <div className='grid min-h-0 gap-2'>
-    <div className='relative mx-auto max-h-full w-full max-w-full overflow-hidden rounded-content-sm bg-black' style={stage}>
+  // The output's ratio inside the room the preview has, in whole pixels so the lanes and the GL canvas share its edges.
+  const [area, setArea] = React.useState<HTMLDivElement | null>(null);
+  const room = useBoxSize(area);
+  const stage = React.useMemo((): React.CSSProperties => {
+    const fit = timelinePreviewFit(room ?? { width: 0, height: 0 }, format);
+    return { width: Math.round(fit.width), height: Math.round(fit.height), ...(format.transparent ? checkerboardStyle(1, { x: 0, y: 0 }) : {}) };
+  }, [room, format]);
+  return <div ref={setArea} className='flex min-h-0 min-w-0 items-center justify-center'>
+    <div className='relative shrink-0 overflow-hidden rounded-content-sm bg-black' style={stage}>
       <div ref={host} className='absolute inset-0' />
       <canvas ref={canvas} width={format.width} height={format.height} data-testid='video-timeline-gl' className='absolute inset-0 size-full' style={{ visibility: inWindow ? 'visible' : 'hidden' }} />
       {failedIds.length > 0 || glFailed ? <div className='absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/80 text-xs'>
@@ -366,10 +377,10 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
         <Button variant='outline' size='compact' icon={<RefreshCw className='size-3.5' />} onClick={retry}>{t('canvas.task.action.retry')}</Button>
       </div> : null}
     </div>
-    <div className='flex items-center gap-2'>
+    {props.transport ? createPortal(<>
       <Button variant='ghost' size='compact' className='w-[var(--btn-compact)] px-0' aria-label={t('canvas.miniTool.videoUI.rewind')} onClick={() => seek(0)} icon={<RotateCcw className='size-3.5' />} />
       <Button variant='outline' size='compact' icon={playing ? <Pause className='size-3.5' /> : <Play className='size-3.5' />} onClick={() => { if (!playing && frame >= end) seek(0); toggle(); }}>{t(playing ? 'canvas.miniTool.videoUI.pause' : 'canvas.miniTool.videoUI.preview')}</Button>
       <span className='text-xs tabular-nums text-muted-foreground'>{(frame / fps).toFixed(2)} / {(timeline.frameCount / fps).toFixed(2)} s</span>
-    </div>
+    </>, props.transport) : null}
   </div>;
 }

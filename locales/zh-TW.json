@@ -1741,6 +1741,7 @@
         "timelineSlotHint": "選擇一部影片，與目前影片組成轉場。",
         "clipDuration": "片段時長",
         "overlapLimit": "最長 {limit}，即較短片段時長的一半。",
+        "transitionDurationInvalid": "請輸入 {min} 到 {max} 秒。",
         "selectedClip": "目前片段",
         "selectedClipEmpty": "選擇片段以編輯設定。",
         "transitionBetween": "中間轉場",

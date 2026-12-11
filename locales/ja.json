@@ -1741,6 +1741,7 @@
         "timelineSlotHint": "動画を1つ選ぶと、現在の動画とトランジションでつながります。",
         "clipDuration": "クリップの長さ",
         "overlapLimit": "最大 {limit}（短い方のクリップの長さの半分）。",
+        "transitionDurationInvalid": "{min}～{max} 秒の値を入力してください。",
         "selectedClip": "選択中のクリップ",
         "selectedClipEmpty": "クリップを選択して設定を編集します。",
         "transitionBetween": "クリップ間のトランジション",
