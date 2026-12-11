@@ -143,12 +143,13 @@ function seedContent(): Y.Doc {
  * @param client - This render's query cache.
  * @param connection - The open tab's connection facts.
  * @param readOnly - Whether the current Project role is Viewer.
+ * @param archived - Whether the Project is archived.
  * @returns The actual application component tree.
  * @throws {never} Never.
  */
-function surface(client: QueryClient, connection: SocketState = CONNECTED, readOnly = false): React.JSX.Element {
+function surface(client: QueryClient, connection: SocketState = CONNECTED, readOnly = false, archived = false): React.JSX.Element {
   return <QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={connection}>
-    <div data-region='space'><TimelineSpace projectId={PROJECT} spaceId={SPACE} readOnly={readOnly} myRole={readOnly ? 'viewer' : 'editor'} /></div>
+    <div data-region='space'><TimelineSpace projectId={PROJECT} spaceId={SPACE} readOnly={readOnly} archived={archived} myRole={readOnly ? 'viewer' : 'editor'} /></div>
   </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>;
 }
 
@@ -390,6 +391,22 @@ describe('TimelineSpace content and permissions', () => {
     if (add !== null) fireEvent.click(add);
     expect(screen.queryByRole('dialog')).toBe(null);
     expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+  });
+  it.each([
+    ['the archive once the Project is archived', true, 'project.archived.banner', 'timeline.errors.readonly'],
+    ['the role once the user is demoted', false, 'timeline.errors.readonly', 'project.archived.banner'],
+  ])('names in the open material form %s, before and after a submission', async (_reason, archived, shown, absent) => {
+    seedContent();
+    const { view, client } = showTimeline();
+    const dialog = await openMaterial();
+    view.rerender(surface(client, CONNECTED, true, archived));
+    expect(within(dialog).getByTestId('timeline-confirm-material')).toBeDisabled();
+    expect.soft(dialog).toHaveTextContent(t(shown));
+    expect.soft(dialog).not.toHaveTextContent(t(absent));
+    // The confirm button is disabled, so the form itself is submitted.
+    fireEvent.submit(dialog.querySelector('form')!);
+    expect.soft(await within(dialog).findByTestId('timeline-material-error')).toHaveTextContent(t(shown));
+    expect.soft(dialog).not.toHaveTextContent(t(absent));
   });
   it('renders an addition received from another user through Yjs', async () => {
     const doc = seedContent();
