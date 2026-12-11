@@ -84,6 +84,7 @@ export const SceneCreationMenu = React.memo(function SceneCreationMenu({ project
    */
   const openFilled = React.useCallback((next: SceneGenerateFill): void => { setFill(next); setAiOpen(true); }, [setAiOpen]);
   useSceneProposalReceiver({ submitting, open: openFilled });
+  React.useEffect(() => { if (readOnlyRole) setAiOpen(false); }, [readOnlyRole, setAiOpen]);
   // The row a submit opened, handed on once the dialog has finished closing:
   // the close returns focus to whatever opened the dialog, so a row focused
   // before that would lose it again. A dialog closed while the submit was

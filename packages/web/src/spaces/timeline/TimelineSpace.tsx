@@ -552,6 +552,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
   const hasMotionSpace = React.useMemo(() => spaces.some((space) => space.type === 'web_animation'), [spaces]);
   const openPicker = React.useCallback((): void => setPickerOpen(true), []);
   const closePicker = React.useCallback((): void => setPickerOpen(false), []);
+  React.useEffect(() => { if (readOnly) setPickerOpen(false); }, [readOnly]);
   // Each pick places a copy of its own, bound to the result's source.
   const placeResult = React.useCallback((row: PlayableRow): void => {
     const { input } = row;

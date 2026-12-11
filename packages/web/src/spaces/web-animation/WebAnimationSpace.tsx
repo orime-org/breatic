@@ -527,6 +527,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   const openNew = React.useCallback((): void => openDialog({}), [openDialog]);
   const editDraft = React.useCallback((patch: Partial<CreationDraftInput>): void => dispatchDraft({ type: 'edit', patch }), []);
   const closeDraft = React.useCallback((): void => dispatchDraft({ type: 'close' }), []);
+  React.useEffect(() => { if (readOnly) dispatchDraft({ type: 'drop' }); }, [readOnly]);
   const execute = React.useCallback((): void => {
     if (draft.status !== 'drafting' || readOnly) return;
     const { input } = draft;
