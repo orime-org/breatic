@@ -42,6 +42,8 @@ interface PriceCase {
  * (https://ai.google.dev/gemini-api/docs/pricing).
  */
 const FLASH_IMAGE_TOKENS: Readonly<Record<string, number>> = { "0.5k": 747, "1k": 1120, "2k": 1680, "4k": 2520 };
+/** The output tokens Google states one image of Gemini Nano Banana 3 consumes, by our resolution (same page). */
+const NANO_BANANA_3_TOKENS: Readonly<Record<string, number>> = { "1k": 1120, "2k": 1680, "4k": 3780, "8k": 11340 };
 /** The tokens Google states for Gemini 3 Pro Image: a 4K output image, and each input image (same page). */
 const PRO_IMAGE_TOKENS = { output4k: 2000, input: 560 };
 
@@ -108,6 +110,7 @@ const FAST_SIZES = {
   "480p": { "16:9": [854, 480], "4:3": [640, 480], "1:1": [480, 480], "3:4": [480, 640], "9:16": [480, 854], "21:9": [1120, 480] },
   "720p": { "16:9": [1280, 720], "4:3": [960, 720], "1:1": [720, 720], "3:4": [720, 960], "9:16": [720, 1280], "21:9": [1680, 720] },
 } as const;
+const nanoBanana3: readonly PriceCase[] = Object.entries(NANO_BANANA_3_TOKENS).map(([resolution, tokens]) => ({ input: { resolution }, usd: (f) => tokens * line("output_image")(f) }));
 const seedream = (images: number): readonly PriceCase[] => [
   { input: { resolution: "1k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
   { input: { resolution: "1.5k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
@@ -129,6 +132,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "nano-banana-2": nanoBanana2,
   "nano-banana-2-relight": nanoBanana2,
   "nano-banana-2-quick-edit": nanoBanana2,
+  "nano-banana-3-text-to-image": nanoBanana3,
+  "nano-banana-3-edit": nanoBanana3,
   "riverflow-2.0-pro-text-to-image": [
     { input: { resolution: "1k" }, usd: line("output_image") },
     { input: { resolution: "2k" }, usd: line("output_image", "2k") },
