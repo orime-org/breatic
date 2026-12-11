@@ -452,13 +452,14 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const cappedPersonIds = React.useMemo(() => new Set(lipSyncRows === undefined || activeRow === undefined ? []
     : (visiblePeople?.people ?? []).filter((person) => overPeopleLimit(lipSyncRows, activeRow.dialogueId, person.personId, maxPeople)).map((person) => person.personId)),
   [lipSyncRows, activeRow, visiblePeople, maxPeople]);
-  // Each input's name on screen: the name of the node it was picked from, else its file name.
+  // Each input's name on screen: the name of the node it was picked from, else its kind.
+  const inputKind = t(toolId === 'video.lip-sync' ? 'canvas.connection.kindAudio' : 'canvas.connection.kindVideo');
   const currentInputs = current?.inputs;
   const inputNames = React.useMemo(() => new Map((currentInputs ?? []).map((input) => {
     const picked = nodes.find((candidate) => candidate.id === input.sourceNodeId);
     const name = picked !== undefined && 'name' in picked.data && typeof picked.data.name === 'string' ? picked.data.name : undefined;
-    return [input.inputId, name ?? input.url.split('/').at(-1) ?? ''];
-  })), [currentInputs, nodes]);
+    return [input.inputId, name ?? inputKind];
+  })), [currentInputs, nodes, inputKind]);
   const inputCovers = React.useMemo(() => new Map((currentInputs ?? []).flatMap((input) => {
     const picked = nodes.find((candidate) => candidate.id === input.sourceNodeId);
     return picked !== undefined && 'coverUrl' in picked.data && picked.data.coverUrl ? [[input.inputId, picked.data.coverUrl] as const] : [];
