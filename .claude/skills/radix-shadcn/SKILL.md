@@ -15,7 +15,7 @@ description: Use before building or changing anything in `packages/web/src/compo
 
 ## Tooltips and hover cards
 
-- **`TooltipContent` renders inline unless it gets `portal`.** Pass `portal` in two cases only: the trigger sits inside a CSS-transformed ancestor (the canvas), or inside a clipping scroll container (e.g. `pages/project/chat/SpaceContextChip.tsx`, whose card would cut the tooltip off). The TSDoc in `components/ui/tooltip.tsx` says the same.
+- **`TooltipContent` renders inline unless it gets `portal`.** Pass `portal` in two cases only: the trigger sits inside a CSS-transformed ancestor (the canvas), or inside a clipping scroll container (e.g. the stop button in `pages/project/chat/ChatComposer.tsx`, whose card would cut the tooltip off). The TSDoc in `components/ui/tooltip.tsx` says the same.
 - **An inline tooltip inherits every ancestor's opacity, and an `img`'s computed `opacity` stays 1 even when an ancestor fades it.** Reading the image's opacity therefore cannot explain why two previews look different; walk the ancestor chain. To show something as unavailable, set the opacity on that element itself (for a preview, on the image), not on a wrapper that also contains the inline tooltip, which would make the whole tooltip see-through.
 - **`HoverCard` content portals to `body`, and an open modal sets `pointer-events:none` on `body`, so give the content `pointer-events: auto`** (as `spaces/canvas/nodes/_shared/HoverPreview.tsx` does). CDP-synthesised clicks skip real hit-testing and give false results here in both directions; check with `document.elementFromPoint` or a real pointer.
   Check: can this portalled overlay open while a modal is up?

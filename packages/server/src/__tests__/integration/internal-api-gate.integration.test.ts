@@ -445,6 +445,11 @@ describe("authorisation table (§4.3)", () => {
 
     expect(registered).toEqual(
       [
+        "GET /internal/v1/account-management/accounts",
+        "GET /internal/v1/accounts/:userId/account-management",
+        "GET /internal/v1/accounts/:userId/account-management-history",
+        "GET /internal/v1/account-management-operations/:key",
+        "POST /internal/v1/accounts/:userId/account-management",
         "GET /internal/v1/accounts/:userId/enterprise-membership",
         "GET /internal/v1/enterprise-memberships",
         "GET /internal/v1/enterprise-membership-operations/:key",
@@ -455,6 +460,9 @@ describe("authorisation table (§4.3)", () => {
         "GET /internal/v1/accounts/:userId/enterprise-credit-purchases/profile",
         "POST /internal/v1/accounts/:userId/enterprise-credit-purchases",
         "GET /internal/v1/enterprise-credit-purchase-operations/:key",
+        "GET /internal/v1/credit-lots/:lotId/invalidation-profile",
+        "POST /internal/v1/credit-lots/:lotId/invalidation",
+        "GET /internal/v1/credit-lot-invalidations/operations/:key",
         "POST /internal/v1/influencers",
         "POST /internal/v1/influencers/:code/status",
         "GET /internal/v1/influencer-operations/:key",

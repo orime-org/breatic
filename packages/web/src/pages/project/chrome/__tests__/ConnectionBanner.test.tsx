@@ -50,40 +50,48 @@ describe('ConnectionBanner', () => {
     expect(onReload).toHaveBeenCalledTimes(1);
   });
 
-  it('authFailed paints the status-error triple, not the old static red (#1549)', () => {
-    render(<ConnectionBanner status='authFailed' onReLogin={() => {}} />);
+  it.each([
+    ['authFailed', 'error'],
+    ['disconnected', 'warning'],
+  ] as const)('renders %s copy with the normal foreground and its %s surface', (status, tone) => {
+    render(<ConnectionBanner status={status} onReLogin={() => {}} onReload={() => {}} />);
     const surface = screen.getByTestId('connection-banner-surface');
     expect(surface).toHaveClass(
-      'bg-status-error-bg',
-      'text-status-error-foreground',
-      'border-status-error-border',
+      `bg-status-${tone}-bg`,
+      'text-foreground',
+      `border-status-${tone}-border`,
     );
-    expect(screen.getByTestId('connection-banner').className).not.toContain(
-      'bg-red-900',
-    );
+    expect(surface).not.toHaveClass(`text-status-${tone}-foreground`);
   });
 
-  it('disconnected paints the status-warning triple, not the old static amber (#1549)', () => {
-    render(<ConnectionBanner status='disconnected' onReload={() => {}} />);
+  it.each([
+    ['authFailed', 'error'],
+    ['disconnected', 'warning'],
+  ] as const)('retains %s action geometry and %s hover and focus styling', (status, tone) => {
+    render(<ConnectionBanner status={status} onReLogin={() => {}} onReload={() => {}} />);
+    const actions = screen.getAllByRole('button');
+    expect(actions).toHaveLength(status === 'authFailed' ? 2 : 1);
+    for (const action of actions) {
+      expect(action).toHaveClass(
+        'h-8', 'px-3', 'rounded-md', 'text-foreground',
+        `border-status-${tone}-border`,
+        `hover:bg-status-${tone}-bg`,
+        `focus-visible:ring-status-${tone}`,
+      );
+      expect(action).not.toHaveClass(`text-status-${tone}-foreground`);
+    }
+  });
+
+  it.each([
+    ['authFailed', 'error'],
+    ['disconnected', 'warning'],
+  ] as const)('retains the %s status and reload icons in the %s foreground', (status, tone) => {
+    render(<ConnectionBanner status={status} onReLogin={() => {}} onReload={() => {}} />);
     const surface = screen.getByTestId('connection-banner-surface');
-    expect(surface).toHaveClass(
-      'bg-status-warning-bg',
-      'text-status-warning-foreground',
-      'border-status-warning-border',
-    );
-    expect(screen.getByTestId('connection-banner').className).not.toContain(
-      'bg-amber-700',
-    );
-  });
-
-  it('banner buttons follow the tone (identity text/border, no white-on-dark override)', () => {
-    render(<ConnectionBanner status='authFailed' onReLogin={() => {}} />);
-    const btn = screen.getByTestId('connection-banner-relogin');
-    expect(btn).toHaveClass(
-      'text-status-error-foreground',
-      'border-status-error-border',
-    );
-    expect(btn.className).not.toContain('text-white');
+    const statusIcon = surface.firstElementChild?.querySelector('svg');
+    const reloadIcon = screen.getByTestId('connection-banner-reload').querySelector('svg');
+    expect(statusIcon).toHaveClass(`text-status-${tone}-foreground`);
+    expect(reloadIcon).toHaveClass(`text-status-${tone}-foreground`);
   });
 
   it('authFailed banner shows reload too if onReload is provided', () => {

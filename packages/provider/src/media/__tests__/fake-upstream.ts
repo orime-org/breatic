@@ -24,7 +24,7 @@ export interface Seen {
  * raw text, left open when `hold` is set or its connection cut after it when `cut` is set;
  * a reset after the request arrived; or no answer.
  */
-export type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | { status: number; raw: string; contentType: string; headers?: Record<string, string>; hold?: boolean; cut?: boolean } | "reset" | "hang";
+export type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | { status: number; raw: string | Buffer; contentType: string; headers?: Record<string, string>; hold?: boolean; cut?: boolean } | "reset" | "hang";
 
 /** Answers a request by its method, path and query string; the default answers 404. */
 export type Route = (req: { method: string; path: string; query: string; body: unknown }) => Reply | undefined;

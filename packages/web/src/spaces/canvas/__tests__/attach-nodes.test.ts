@@ -150,16 +150,15 @@ function videoModel(name: string, storyboard: boolean): ModelEntry {
       duration: { description: '', default: 5, values: [3, 5], fill: 'panel' },
       ...(storyboard
         ? {
-          multi_prompt: {
+          shots: {
             description: '',
             default: null,
             type: 'items',
-            max_items: 6,
             modes: ['t2v'],
+            into_prompt: 'Shot {n} [{start}-{end}s]: {prompt}',
             fill: 'storyboard',
             fields: { prompt: { type: 'text' }, duration: { values: [1, 2, 3, 4, 5] } },
           },
-          shot_type: { description: '', default: null, values: ['customize'], modes: ['t2v'], fill: 'storyboard' },
         }
         : {}),
     },
@@ -422,5 +421,11 @@ describe('a dialogue handed over (inner#1825)', () => {
 
   it('gives the words as written when the node reads in one voice', () => {
     expect(handed({ speakers: PAIR, _stand_in_on: false })?.data).toMatchObject({ prompts: { tts: 'Hi.\nHello.\nBye.' } });
+  });
+});
+
+describe('the name of a sticky with a mention (inner#2342)', () => {
+  it('reads the mention as @name', () => {
+    expect(nodeNameOf('annotation', { content: 'ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now' })).toBe('ask @Ann now');
   });
 });

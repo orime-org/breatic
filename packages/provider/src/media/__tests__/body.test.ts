@@ -57,7 +57,7 @@ describe("buildBody — one binding at a time", () => {
 
 describe("buildBody — reseller binding vocabulary", () => {
   const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
-  const base = { upstream: "fal", weight: 2, model_id: "m", pricing };
+  const base = { upstream: "openrouter", weight: 2, model_id: "m", pricing };
 
   it("writes a dotted field under nested objects and merges fields of one object", () => {
     const binding = {
@@ -188,5 +188,38 @@ describe("buildBody — a dialogue script sent as turns (#1521)", () => {
   it("reads speakers that are not what they claim to be as no speakers, as collaborative data can be anything", () => {
     expect(buildBody(binding, { prompt: "Hi.", params: { speakers: "Ava" } })).toEqual({ text: "Hi.", speakers: "Ava" });
     expect(buildBody(binding, { prompt: "Ava: Hi.", params: { speakers: [null, { speaker: 3 }] } }).turns).toBeUndefined();
+  });
+});
+
+describe("buildBody — list entries an upstream takes as objects", () => {
+  const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
+  const part = { type: "image_url" };
+  const binding: MediaBinding = {
+    upstream: "openrouter",
+    weight: 1,
+    model_id: "m",
+    params: {
+      refs: { field: "input_references", item_key: "image_url.url", item_fixed: part },
+      image: { field: "frame_images", as: "list", item_key: "image_url.url", item_fixed: { ...part, frame_type: "first_frame" } },
+      end_image: { field: "frame_images", as: "list", item_key: "image_url.url", item_fixed: { ...part, frame_type: "last_frame" }, append: true },
+    },
+    pricing,
+  };
+
+  it("writes each entry under a dotted item key, beside the fields every entry carries", () => {
+    expect(buildBody(binding, { prompt: "", params: { refs: ["a", "b"] } })).toEqual({
+      input_references: [{ type: "image_url", image_url: { url: "a" } }, { type: "image_url", image_url: { url: "b" } }],
+    });
+  });
+
+  it("adds an appending param's entries after what another param wrote to the field", () => {
+    expect(buildBody(binding, { prompt: "", params: { image: "a", end_image: "b" } }).frame_images).toEqual([
+      { type: "image_url", image_url: { url: "a" }, frame_type: "first_frame" },
+      { type: "image_url", image_url: { url: "b" }, frame_type: "last_frame" },
+    ]);
+  });
+
+  it("writes an appending param's entries alone when nothing else wrote the field", () => {
+    expect(buildBody(binding, { prompt: "", params: { end_image: "b" } }).frame_images).toEqual([{ type: "image_url", image_url: { url: "b" }, frame_type: "last_frame" }]);
   });
 });

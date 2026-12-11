@@ -13,6 +13,8 @@ vi.mock("@domain/provider/instance.js", () => ({
   provider: () => ({
     availability: () => ({ upstreams: [{ upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" }] }),
     pricingRules: (model: string) => ({ model, upstreams: [] }),
+    config: { models: {} },
+    inputLimits: () => [],
     estimate: async () => null,
     llm: {
       capabilities: async () => ({ pictures: true, contextWindow: 1_000_000 }),
@@ -300,14 +302,14 @@ describe("the template prompts the agent reads inside a request", () => {
 
 describe("empty nodes counted, a slot's and an unused kind's left out", () => {
   /**
-   * A first-frame slot node listed before a pool node, both empty, feeding
-   * Kling O3 image-to-video, the pool node @'d by the given number of refs.
+   * A style slot node listed before a pool node, both empty, feeding
+   * HappyHorse 1.1 reference-to-video, the pool node @'d by the given number of refs.
    * @param refs - How many refs to the pool node the prompt carries.
    * @returns The proposal as the agent sends it.
    */
   function slotThenPool(refs: number): Parameters<typeof answerFor>[0] {
     const prompt = [
-      { slot: { kind: "note" as const, label: "Pick the first frame into the image slot" } },
+      { slot: { kind: "note" as const, label: "Pick the style picture into the style slot" } },
       { slot: { kind: "note" as const, label: "Put the character in Character first" } },
       { text: "She walks forward. " },
       ...(refs >= 2 ? [{ ref: 1 }, { text: " looks back. " }] : []),
@@ -316,22 +318,22 @@ describe("empty nodes counted, a slot's and an unused kind's left out", () => {
     ];
     return {
       nodes: [
-        { role: "source", type: "image", name: "First frame" },
+        { role: "source", type: "image", name: "Style" },
         { role: "source", type: "image", name: "Character" },
         {
           role: "generate",
           type: "video",
           name: "Clip",
-          mode: "i2v",
-          model: "kling-video-o3-4k-image-to-video",
+          mode: "ref",
+          model: "happyhorse-1.1-reference-to-video",
           prompt,
         },
       ],
       edges: [
-        { fromIndex: 0, toIndex: 2, into: "image" },
+        { fromIndex: 0, toIndex: 2, into: "style_images" },
         { fromIndex: 1, toIndex: 2, into: "pool" },
       ],
-      rationale: "A clip from a first frame, keeping the character.",
+      rationale: "A clip in a style, keeping the character.",
       groupName: "Clip",
     };
   }
@@ -687,7 +689,7 @@ describe("template tags are checked before the defaults are filled (design 6.7 s
   it("asks nothing of an upstream node and resource left behind once the agent changes the anchor's model and unwires them", () => {
     const shape = withoutEdge(agentShape(SHEET), "node:sketch", "node:sheet", SKETCH_FIRST);
     const anchor = shape.at.get("node:sheet") ?? -1;
-    const nodes = shape.sent.nodes.map((node, i) => (i === anchor ? ({ ...node, model: "gpt-image-2.5-sunburst-edit" }) : node));
+    const nodes = shape.sent.nodes.map((node, i) => (i === anchor ? ({ ...node, model: "gpt-image-2.6-sunburst-edit" }) : node));
     const answer = placedAnswer(answerFor({ ...shape.sent, nodes }, undefined, FIXTURES));
     expect(answer.nodes[shape.at.get("node:sketch") ?? -1]?.templateNode).toBeUndefined();
     expect(answer.nodes[shape.at.get("node:palette") ?? -1]?.templateNode).toBeUndefined();
@@ -720,7 +722,7 @@ describe("the consistency check (design 6.7 step 3)", () => {
   it("asks no template edge into a node whose model the agent changed", () => {
     const shape = withoutNode(agentShape(SHEET), "node:palette");
     const sketch = shape.at.get("node:sketch") ?? -1;
-    const nodes = shape.sent.nodes.map((node, i) => (i === sketch ? ({ ...node, model: "gpt-image-2.5-sunburst-edit" }) : node));
+    const nodes = shape.sent.nodes.map((node, i) => (i === sketch ? ({ ...node, model: "gpt-image-2.6-sunburst-edit" }) : node));
     expect(verdictFor({ ...shape.sent, nodes }, undefined, FIXTURES)).toEqual({ ok: true });
   });
 

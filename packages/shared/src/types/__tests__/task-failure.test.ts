@@ -190,6 +190,12 @@ describe("a cause and what it was about", () => {
     expect(TASK_FAILURE_REASONS).toContain("cut_short");
   });
 
+  // inner#2193: a step of a run that never started because a step it waits on did not produce a result.
+  it("names a run step whose upstream step did not produce a result", () => {
+    expect(TASK_FAILURE_REASONS).toContain("upstream_failed");
+    expect(readTaskFailure("upstream_failed")).toEqual({ reason: "upstream_failed" });
+  });
+
   // Every row written before a cause could carry anything holds a bare code,
   // and reads back the same way it always has.
   it("reads a bare code as the cause it has always been", () => {
@@ -217,11 +223,27 @@ describe("a model run refused here (#1521)", () => {
   });
 
   it("keeps the model's name and the variables a deployment is missing", () => {
-    expect(readTaskFailure(encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "FAL_KEY"] }))).toEqual({
+    expect(readTaskFailure(encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "OPENROUTER_API_KEY"] }))).toEqual({
       reason: "model_not_configured",
       model: "Voice Model",
-      envVars: ["WAVESPEED_API_KEY", "FAL_KEY"],
+      envVars: ["WAVESPEED_API_KEY", "OPENROUTER_API_KEY"],
     });
+  });
+
+  it("keeps the model's name and the upstream that is no longer offered (inner#2312)", () => {
+    expect(readTaskFailure(encodeTaskFailure("upstream_not_offered", { model: "Voice Model", upstream: "reseller" }))).toEqual({
+      reason: "upstream_not_offered",
+      model: "Voice Model",
+      upstream: "reseller",
+    });
+  });
+
+  it("keeps the track a separation answered without (inner#2082)", () => {
+    expect(readTaskFailure(encodeTaskFailure("track_missing", { track: "sfx" }))).toEqual({ reason: "track_missing", track: "sfx" });
+  });
+
+  it("reads a run whose model left the catalog (inner#2082)", () => {
+    expect(readTaskFailure(encodeTaskFailure("model_retired"))).toEqual({ reason: "model_retired" });
   });
 
   it("keeps a seconds limit a media run was refused on, fractional bounds included", () => {
@@ -233,6 +255,12 @@ describe("a model run refused here (#1521)", () => {
     for (const limit of limits) {
       expect(readTaskFailure(encodeTaskFailure("input_refused", { limit }))).toEqual({ reason: "input_refused", limit });
     }
+  });
+
+  it("keeps a bytes limit a text was refused on, and only a whole count of bytes", () => {
+    const limit = { field: "prompt", measure: "bytes", max: 4000 } as const;
+    expect(readTaskFailure(encodeTaskFailure("input_refused", { limit }))).toEqual({ reason: "input_refused", limit });
+    expect(readTaskFailure(JSON.stringify({ reason: "input_refused", limit: { ...limit, max: 0.5 } }))).toEqual({ reason: "input_refused" });
   });
 
   it("drops a stored limit or variable list that is not what it claims to be", () => {

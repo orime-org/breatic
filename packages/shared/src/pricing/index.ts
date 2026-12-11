@@ -3,10 +3,13 @@
 
 export {
   creditEstimateOf,
+  estimateForResults,
   prepareRunParams,
+  sumEstimates,
   type CreditEstimate,
   type EstimateBound,
   type EstimateInput,
+  type EstimateSum,
   type PreparableModel,
   type PreparableParam,
   type PreparedRun,

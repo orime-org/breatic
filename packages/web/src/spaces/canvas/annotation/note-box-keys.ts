@@ -19,6 +19,7 @@
 import * as React from 'react';
 
 import type { DraftAction } from '@web/stores/annotation-draft';
+import { textBoxAt, textBoxHasWords } from '@web/lib/is-editable-target';
 
 /** What a note's box needs on its element, plus the IME question its panel asks. */
 export interface NoteBox {
@@ -93,4 +94,15 @@ export function useNoteBox(
     }),
     [],
   );
+}
+
+/**
+ * Leave Esc to a text box with words in it, which throws its words away (or asks to); the next Esc closes what
+ * holds the box. For a Radix overlay's `onEscapeKeyDown`.
+ * @param event - The key.
+ * @throws {never} Never.
+ */
+export function leaveWordsToTheBox(event: KeyboardEvent): void {
+  const box = textBoxAt(event.target);
+  if (box !== null && textBoxHasWords(box)) event.preventDefault();
 }

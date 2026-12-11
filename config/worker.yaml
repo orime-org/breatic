@@ -25,6 +25,11 @@ concurrency:
     # instance and to settle what it finds.
     upload-finish: 50
     url-ingest: 50
+    # A provider-sync job is one synchronous upstream call (an OpenRouter
+    # image, speech or Lyria), and holds its place from the request until
+    # the outputs are handed to the ingest Worker; its tasks parent waits
+    # on it holding none (inner#2160).
+    provider-sync: 200
     # Expense recovery only reads original identities, independently of media jobs.
     mini-tool-settlement: 2
     # One charge sweep round runs at a time; settlements lock their own rows.
@@ -56,6 +61,17 @@ job_backoff_delay_ms: 2000
 # upstream, or sleeps on it until a completion message wakes it.
 lock_duration_ms: 600000
 
+# How long a worker stopping at its shutdown deadline waits for Redis to take its
+# running jobs back. A job it could not put back is handed out again once its
+# lock expires.
+shutdown_requeue_timeout_ms: 1000
+
+# Lock durations for queues whose jobs need another window. A provider-sync
+# job renews its lock while its call is open, so a crashed process is found
+# stalled and its job handed out again after about a minute.
+lock_duration_per_queue_ms:
+  provider-sync: 60000
+
 # ── Polling and rechecks ─────────────────────────
 # An async vendor task is "submit, get an id, then keep asking whether it
 # is done". Each pickup of the job asks once; a task still going goes back
@@ -80,7 +96,7 @@ slot_wait_max_delay_ms: 30000
 slot_wait_sweep_interval_ms: 60000
 # How many stale waiters one round of that sweep looks at.
 slot_wait_sweep_batch_size: 200
-# ── Planned video tool run sweep (frames-split §7.19) ──
+# ── Planned video tool run sweep ──
 # How often the sweep for planned runs whose job will not pick them up again runs.
 planned_run_sweep_interval_ms: 60000
 # How many running and how many pending planned runs one round looks at.

@@ -6,7 +6,10 @@ import { z } from "zod";
 import { dialogueSchema, dialogueTurns } from "@provider/pricing/dialogue.js";
 import { evaluationMessage, holds, priceUsd, type PriceContract } from "@provider/pricing/evaluate.js";
 
-/** How the caller wants its upstream chosen. */
+/**
+ * How the caller wants its upstream chosen: `default` is by weight for a language model and by price for a media run
+ * (inner#2160), `cheapest` by price, `upstream` only the one named.
+ */
 export type Route =
   | { mode: "default" }
   | { mode: "upstream"; upstream: string }
@@ -37,24 +40,23 @@ export interface EstimateInput {
 }
 
 /** What a clone is of. */
-export type CloneKind = "voice" | "vocal" | "element";
+export type CloneKind = "voice" | "vocal";
 
 /** One live clone the caller holds; other fields, such as the upstream's id for it, may come along. */
 export interface HeldClone {
   upstream: string;
   kind: CloneKind;
-  /** The source asset's sha256, with a suffix for an element. */
+  /** The source asset's sha256. */
   sourceKey: string;
 }
 
 /**
  * The cache key of the clone one call makes, from the url that call reads (`stepSource`): a voice or vocal clone is
- * keyed by that url's sha256, an element by its sha256 and its place in the list (`{sha}:Element {n}`, `n` from 1).
+ * keyed by that url's sha256.
  * @param kind - The call's kind (`voice` for a binding's own call when it has `reused_by`).
  * @param param - The param the call reads its source from (`reused_by` for a voice, the step's `for_param` otherwise).
  * @param params - Our params.
  * @param sourceKeys - Source url to the sha256 key of the asset behind it.
- * @param itemIndex - The call's item index (stepCalls); null for a call that runs once.
  * @returns The kind and key, or undefined for a call that makes no clone or a source without a key.
  */
 export function cloneKeyOf(
@@ -62,23 +64,22 @@ export function cloneKeyOf(
   param: string | undefined,
   params: Readonly<Record<string, unknown>>,
   sourceKeys: Readonly<Record<string, string>>,
-  itemIndex: number | null,
 ): { kind: CloneKind; sourceKey: string } | undefined {
   if (param === undefined || !makesClone(kind)) return undefined;
-  const url = stepSource(params, param, itemIndex);
+  const url = stepSource(params, param);
   const sha = url === undefined ? undefined : sourceKeys[url];
   if (sha === undefined) return undefined;
-  return { kind, sourceKey: kind === "element" ? `${sha}:Element ${(itemIndex ?? 0) + 1}` : sha };
+  return { kind, sourceKey: sha };
 }
 
 /**
  * Whether a call of this kind makes a clone, so a clone the upstream holds lets a run skip it; a binding's own call
  * is one when it has `reused_by` (kind `voice`).
  * @param kind - The call's kind.
- * @returns True for a voice, vocal or element clone.
+ * @returns True for a voice or vocal clone.
  */
 function makesClone(kind: string): kind is CloneKind {
-  return kind === "voice" || kind === "vocal" || kind === "element";
+  return kind === "voice" || kind === "vocal";
 }
 
 /**
@@ -103,43 +104,24 @@ export function stepRequested(value: unknown): boolean {
 }
 
 /**
- * Whether a run describes an input on a language model first (Kling O3's elements): some binding has a describing step
- * its params ask for. That call is charged in credits whenever the language model runs on our keys (inner#1953).
- * @param rules - The model's pricing rules.
- * @param params - The run's params, in our names.
- * @returns True when the run has a description step.
- */
-export function describesInput(rules: PricingRules, params: Readonly<Record<string, unknown>>): boolean {
-  return (rules.upstreams as readonly UpstreamPricing[]).some((upstream) =>
-    upstream.steps.some((step) => step.describes === true && (step.for_param === undefined || stepRequested(params[step.for_param]))),
-  );
-}
-
-/**
- * The calls one extra step makes on a run, by item index.
+ * Whether an extra step makes its one call on a run.
  * @param step - The step.
  * @param step.for_param - The param it serves.
- * @param step.per_item - Whether it runs once per item of that param.
  * @param params - Our params.
- * @returns None when its param asks for no call (`stepRequested`), each index for a per-item step over a list, else one call (`null`).
+ * @returns True for a step that serves no param, or whose param asks for it (`stepRequested`).
  */
-export function stepCalls(step: { for_param?: string; per_item?: boolean }, params: Readonly<Record<string, unknown>>): (number | null)[] {
-  if (step.for_param === undefined) return [null];
-  const value = params[step.for_param];
-  if (!stepRequested(value)) return [];
-  return step.per_item === true && Array.isArray(value) ? value.map((_, i) => i) : [null];
+export function stepRuns(step: { for_param?: string }, params: Readonly<Record<string, unknown>>): boolean {
+  return step.for_param === undefined || stepRequested(params[step.for_param]);
 }
 
 /**
- * The url one call of a step reads: its param's value, or that value's item at the call's index.
+ * The url a step reads: its param's value.
  * @param params - Our params.
  * @param param - The param the step serves.
- * @param itemIndex - The call's item index; null for a step that runs once.
- * @returns The url, or undefined when the param carries none there.
+ * @returns The url, or undefined when the param carries none.
  */
-export function stepSource(params: Readonly<Record<string, unknown>>, param: string | undefined, itemIndex: number | null): string | undefined {
-  const value = params[param ?? ""];
-  const url: unknown = itemIndex === null ? value : Array.isArray(value) ? value[itemIndex] : undefined;
+export function stepSource(params: Readonly<Record<string, unknown>>, param: string | undefined): string | undefined {
+  const url = params[param ?? ""];
   return typeof url === "string" && url !== "" ? url : undefined;
 }
 
@@ -153,9 +135,29 @@ export interface Estimate {
   upstream: string;
 }
 
-/** Which of a model's upstreams this deployment can reach, in effective weight order. */
+/**
+ * Which of a model's upstreams this deployment can reach, in effective weight order. `fee` is the top-up fee buying an
+ * upstream's credits adds to what the keys counted here pay it, as a fraction; absent when they pay none (an account's
+ * own keys, or an upstream that declares none).
+ */
 export interface Availability {
-  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string }[];
+  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string; fee?: number }[];
+  /**
+   * The exclusive upstream every call on these keys goes to alone (inner#2339): a route that names another upstream is
+   * served there as the default route is.
+   */
+  exclusive?: string;
+}
+
+/**
+ * What a run on one upstream costs the keys that pay it: the upstream's estimate times one plus its top-up fee, the
+ * way the actual cost is rated. Every estimate and every price choice reads an upstream's price through this.
+ * @param estimate - The upstream's own estimate.
+ * @param fee - Its top-up fee on these keys; none when absent.
+ * @returns The estimate with the fee in it.
+ */
+export function withFee(estimate: Estimate, fee: number | undefined): Estimate {
+  return fee === undefined || fee <= 0 ? estimate : { ...estimate, usd: estimate.usd * (1 + fee) };
 }
 
 /** A model's pricing on each of its upstreams; opaque to the caller, sent to the browser with the model list. */
@@ -176,6 +178,11 @@ export const pricingRuleSchema = z.strictObject({
   base_price: z.number(),
   formula: z.string(),
   discount_rate: z.number(),
+  /**
+   * `at_most` when the formula prices the dearest case of something the run cannot know before it is sent (the shape
+   * an input image gives the output), so its price is an upper bound.
+   */
+  bound: z.literal("at_most").optional(),
 });
 
 /** How one call on one upstream is priced. */
@@ -196,8 +203,11 @@ export const rejectSchema = z.strictObject({
     .strictObject({
       /** Our param the limit is on; the prompt is `prompt`. */
       field: z.string().min(1),
-      /** Characters, lines, only the Chinese characters (CJK ideographs) of the value, or the seconds a media param runs. */
-      measure: z.enum(["characters", "lines", "chinese_characters", "seconds"]),
+      /**
+       * Characters, lines, only the Chinese characters (CJK ideographs) of the value, its UTF-8 bytes, or the seconds a
+       * media param runs.
+       */
+      measure: z.enum(["characters", "lines", "chinese_characters", "bytes", "seconds"]),
       max: z.number().nonnegative().optional(),
       min: z.number().nonnegative().optional(),
       /** Counted for each line or each list item rather than for the whole value. */
@@ -229,6 +239,8 @@ export type RejectedInput =
     evaluationError?: string;
     /** What the broken condition limits, when its reject says. */
     limit?: InputLimit;
+    /** How long the prompt the limit read is, in its measure, for a limit counting the whole prompt (not its lines). */
+    size?: number;
   };
 
 /** What one input limit counts and where it stops. */
@@ -245,16 +257,17 @@ const upstreamPricingSchema = z.looseObject({
   /** Our param name to the upstream's field, for the params whose names differ. */
   fields: z.record(z.string(), z.string()),
   pricing: pricingRuleSchema,
+  /**
+   * The rule for each value of a param that chooses the model a run is sent to, in place of `pricing`; null for a value
+   * whose model has no price, which leaves its runs unpriced here.
+   */
+  pricing_by: z.strictObject({ param: z.string(), rules: z.record(z.string(), pricingRuleSchema.nullable()) }).optional(),
   /** Calls the run makes besides the model's own. */
   steps: z.array(z.looseObject({
     /** What the step does; a clone's kind keys the clone it makes. */
     kind: z.string(),
     /** The param the step serves; the step is skipped when it carries nothing. */
     for_param: z.string().optional(),
-    /** Whether the step runs once per item of its param. */
-    per_item: z.boolean().optional(),
-    /** Whether the step describes its input on a language model first, a call charged on our keys. */
-    describes: z.boolean().optional(),
     pricing: pricingRuleSchema.optional(),
   })),
   /** The param whose source, once cloned, lets a later run skip the model's own call. */
@@ -349,16 +362,25 @@ function fieldNamer(rule: UpstreamPricing): (param: string) => string {
 
 /**
  * A run in some field names, as formulas and conditions read it: the params it is sent (a param left out or empty
- * is not) under their fields and clip lengths under the same fields; the prompt is the caller's to place.
+ * is not) under their fields and clip lengths under the same fields; the prompt is the caller's to place. Params one
+ * field takes together (OpenRouter's `input_references`) are read as one list of all their entries and clips, as they
+ * are sent.
  * @param input - The prepared run.
  * @param fieldOf - The field each of our params goes under (an upstream's `fieldNamer`); our own names when left out.
  * @returns The fields and the clip lengths.
  */
 function runIn(input: EstimateInput, fieldOf: (param: string) => string = (param) => param): { fields: Record<string, unknown>; durations: Record<string, readonly number[]> } {
   const fields: Record<string, unknown> = {};
-  for (const [param, value] of Object.entries(input.params)) if (isPresent(value)) fields[fieldOf(param)] = value;
+  for (const [param, value] of Object.entries(input.params)) {
+    if (!isPresent(value)) continue;
+    const field = fieldOf(param);
+    fields[field] = field in fields ? [fields[field], value].flat() : value;
+  }
   const durations: Record<string, readonly number[]> = {};
-  for (const [param, clips] of Object.entries(input.durations)) durations[fieldOf(param)] = clips;
+  for (const [param, clips] of Object.entries(input.durations)) {
+    const field = fieldOf(param);
+    durations[field] = [...(durations[field] ?? []), ...clips];
+  }
   return { fields, durations };
 }
 
@@ -381,7 +403,7 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
   const promptField = rule.prompt_field;
   const textPriced = promptField !== undefined && input.prompt === "" && billsBy(formulas, "$length", promptField);
   const ownClones = rule.reused_by !== undefined && isPresent(input.params[rule.reused_by]);
-  const stepClones = rule.steps.some((s) => makesClone(s.kind) && stepCalls(s, input.params).length > 0);
+  const stepClones = rule.steps.some((s) => makesClone(s.kind) && stepRuns(s, input.params));
   const { known } = input;
 
   /**
@@ -398,18 +420,16 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
      * @param clone - Whether the call makes a clone, which a held one lets the run skip.
      * @param kind - The call's kind.
      * @param param - The param it reads its source from.
-     * @param itemIndex - For an element, its place in the list.
      * @returns True when it is.
      */
-    const skipped = (clone: boolean, kind: string, param: string | undefined, itemIndex: number | null): boolean =>
+    const skipped = (clone: boolean, kind: string, param: string | undefined): boolean =>
       clone && (known === undefined
         ? everyRun
-        : heldClone(known.clones, rule.upstream, cloneKeyOf(kind, param, input.params, known.sourceKeys, itemIndex)) !== undefined);
-    let usd = skipped(ownClones, "voice", rule.reused_by, null) ? 0 : await priceUsd(contractOf(rule.pricing), fields, durations);
+        : heldClone(known.clones, rule.upstream, cloneKeyOf(kind, param, input.params, known.sourceKeys)) !== undefined);
+    let usd = skipped(ownClones, "voice", rule.reused_by) ? 0 : await priceUsd(contractOf(rule.pricing), fields, durations);
     for (const step of rule.steps) {
       if (step.pricing === undefined) continue;
-      const calls = stepCalls(step, input.params).filter((i) => !skipped(makesClone(step.kind), step.kind, step.for_param, i)).length;
-      if (calls > 0) usd += calls * (await priceUsd(contractOf(step.pricing), fields, durations));
+      if (stepRuns(step, input.params) && !skipped(makesClone(step.kind), step.kind, step.for_param)) usd += await priceUsd(contractOf(step.pricing), fields, durations);
     }
     return usd;
   };
@@ -421,8 +441,21 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
     unknown = true;
   }
   if (unknown) return { usd: everyRun, bound: "at_least", upstream: rule.upstream };
-  // Only a caller that does not know its clones leaves a clone call in doubt.
-  return { usd, bound: known === undefined && (ownClones || stepClones) ? "at_most" : "exact", upstream: rule.upstream };
+  // A price declared an upper bound, the model's own or a step's the run calls, bounds the whole; only a caller that
+  // does not know its clones leaves a clone call in doubt.
+  const declaredAtMost = rule.pricing.bound === "at_most"
+    || rule.steps.some((s) => s.pricing?.bound === "at_most" && stepRuns(s, input.params));
+  return { usd, bound: declaredAtMost || (known === undefined && (ownClones || stepClones)) ? "at_most" : "exact", upstream: rule.upstream };
+}
+
+/**
+ * Whether a limit holds at a time: always, or from the date it was announced for.
+ * @param reject - The limit.
+ * @param now - The time, in epoch milliseconds.
+ * @returns True once it holds.
+ */
+export function inForce(reject: Reject, now = Date.now()): boolean {
+  return reject.from === undefined || Date.parse(reject.from) <= now;
 }
 
 /**
@@ -433,8 +466,9 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
  */
 async function firstHeld(rejects: readonly Reject[], read: ReturnType<typeof runIn>): Promise<RejectedInput | undefined> {
   const now = Date.now();
-  for (const { when, reason, from, limit } of rejects) {
-    if (from !== undefined && Date.parse(from) > now) continue;
+  for (const reject of rejects) {
+    if (!inForce(reject, now)) continue;
+    const { when, reason, limit } = reject;
     try {
       if (await holds(when, read.fields, read.durations)) return limit === undefined ? { reason } : { reason, limit };
     } catch (error) {
@@ -442,6 +476,23 @@ async function firstHeld(rejects: readonly Reject[], read: ReturnType<typeof run
     }
   }
   return undefined;
+}
+
+/**
+ * A refusal with how long the prompt is, when it broke a limit on the whole prompt's characters, Chinese characters or
+ * bytes: the prompt
+ * as the limit read it, each reference written the upstream's way and the slots' notes joined in.
+ * @param refusal - What the run broke.
+ * @param prompt - The prompt the limit read.
+ * @returns The refusal, with `size` when its limit counts the whole prompt.
+ */
+function sized(refusal: RejectedInput, prompt: string): RejectedInput {
+  const limit = "limit" in refusal ? refusal.limit : undefined;
+  if (limit === undefined || limit.field !== "prompt" || limit.per !== undefined) return refusal;
+  if (limit.measure === "bytes") return { ...refusal, size: new TextEncoder().encode(prompt).length };
+  // The Han ideographs the shipped Chinese-character limits count (CJK Extension A and the unified block), read as they read.
+  if (limit.measure === "chinese_characters") return { ...refusal, size: prompt.replace(/[^\u3400-\u4DBF\u4E00-\u9FFF]/gu, "").length };
+  return limit.measure === "characters" ? { ...refusal, size: [...prompt].length } : refusal;
 }
 
 /**
@@ -484,15 +535,15 @@ async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: rea
   }
   const written = input.prompt === "" ? "" : mentionsWritten(rule.mentions, input.prompt);
   // The vendor's limits read our names, the upstream's own its fields; the vendor's are checked first.
-  const ours = runIn(input);
-  if (written !== "") ours.fields.prompt = written;
+  const vendorHit = await vendorRefusal(vendor, { ...input, prompt: written });
+  if (vendorHit !== undefined) return { rejected: vendorHit };
   const run = runIn(input, fieldNamer(rule));
   if (rule.prompt_field !== undefined && written !== "") run.fields[rule.prompt_field] = written;
   // A dialogue goes as turns, and the upstream's limits on a turn read the turn it is sent.
   const turns = rule.dialogue === undefined ? undefined : dialogueTurns(rule.dialogue, input.params, written);
   if (rule.dialogue !== undefined && turns !== undefined) run.fields[rule.dialogue.field] = turns;
-  const hit = (await firstHeld(vendor, ours)) ?? (await firstHeld(rule.rejects ?? [], run));
-  if (hit !== undefined) return { rejected: hit };
+  const hit = await firstHeld(rule.rejects ?? [], run);
+  if (hit !== undefined) return { rejected: sized(hit, written) };
   try {
     return { estimate: await estimateOn(rule, input, run) };
   } catch (error) {
@@ -513,6 +564,24 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
 }
 
 /**
+ * An upstream's pricing for one run: its own call priced at the rule `pricing_by` lists for the run's value of the
+ * param that chooses the model, in place of `pricing`.
+ * @param rule - The upstream's pricing.
+ * @param params - The run's params.
+ * @returns The pricing, or undefined when `pricing_by` lists the value with no rule: the model it chooses has no price.
+ */
+function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>): UpstreamPricing | undefined {
+  const by = rule.pricing_by;
+  const value = by === undefined ? undefined : params[by.param];
+  if (by === undefined || value === undefined || value === null) return rule;
+  // The value comes from a request: read only the rules' own keys.
+  const key = String(value);
+  if (!Object.hasOwn(by.rules, key)) return rule;
+  const chosen = by.rules[key];
+  return chosen === null ? undefined : { ...rule, pricing: chosen! };
+}
+
+/**
  * One upstream's whole answer on a run, worked out once: why it cannot take the run, or what it would charge (as each
  * estimate reads it). It cannot take the run for a value outside its limits, a voice it does not have, the first of
  * the model vendor's conditions (read in our param names) or of its own (`rejects`) that holds, or a check that cannot be made on this run (one of those conditions fails
@@ -526,7 +595,8 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
  *   the estimate; undefined when the rules list no such upstream.
  */
 export async function assess(rules: PricingRules, upstream: string, input: EstimateInput): Promise<{ rejected: RejectedInput } | { estimate: Estimate } | undefined> {
-  const rule = ruleOf(rules, upstream);
+  const listed = ruleOf(rules, upstream);
+  const rule = listed === undefined ? undefined : forRun(listed, input.params);
   return rule === undefined ? undefined : assessed(rule, input, rules.rejects ?? []);
 }
 
@@ -548,8 +618,8 @@ export function byPrice(a: { usd: number; atLeast: boolean; weight: number }, b:
 }
 
 /**
- * Every configured upstream's estimate for a run, cheapest first and equal prices by weight; an estimate that is
- * only a lower bound (`at_least`) after every one with a known price.
+ * Every configured upstream's estimate for a run, its top-up fee in it, cheapest first and equal prices by weight; an
+ * estimate that is only a lower bound (`at_least`) after every one with a known price.
  * @param rules - The model's pricing rules.
  * @param availability - Which upstreams are configured.
  * @param input - The prepared run.
@@ -557,16 +627,16 @@ export function byPrice(a: { usd: number; atLeast: boolean; weight: number }, b:
  */
 export async function orderByPrice(rules: PricingRules, availability: Availability, input: EstimateInput): Promise<(Estimate & { weight: number })[]> {
   const out: (Estimate & { weight: number })[] = [];
-  for (const { upstream, weight, configured } of availability.upstreams) {
+  for (const { upstream, weight, configured, fee } of availability.upstreams) {
     if (!configured) continue;
     const read = await assess(rules, upstream, input);
-    if (read !== undefined && "estimate" in read) out.push({ ...read.estimate, weight });
+    if (read !== undefined && "estimate" in read) out.push({ ...withFee(read.estimate, fee), weight });
   }
   return out.sort((a, b) => byPrice({ ...a, atLeast: a.bound === "at_least" }, { ...b, atLeast: b.bound === "at_least" }));
 }
 
 /**
- * The upstreams a route tries, in the order it tries them: the configured ones by weight, or only the one it names.
+ * The upstreams a route tries, in the order refusals are read: the configured ones by weight, or only the one it names.
  * @param availability - Which upstreams are configured.
  * @param route - The caller's mode.
  * @returns The upstreams in order.
@@ -577,38 +647,66 @@ function routePool(availability: Availability, route: Route): Availability["upst
 }
 
 /**
- * The estimate of the upstream the route would choose.
+ * An upstream priced by the prompt whose lower bound, with the prompt not written yet, is below the known price at
+ * the head of the order: the run, once its prompt is written, may go there. A lower bound for any other reason (a
+ * source whose length is not known) stays behind the known price, as the run's routing keeps it.
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured.
  * @param input - The prepared run.
- * @param route - The caller's mode.
+ * @param order - The configured upstreams' estimates, by price.
+ * @returns That upstream's lower bound, or undefined.
+ */
+async function unwrittenBelow(rules: PricingRules, input: EstimateInput, order: Estimate[]): Promise<Estimate | undefined> {
+  const [head] = order;
+  if (input.prompt !== "" || head === undefined || head.bound === "at_least") return undefined;
+  for (const e of order) {
+    if (e.bound !== "at_least" || e.usd >= head.usd) continue;
+    const written = await assess(rules, e.upstream, { ...input, prompt: "a" });
+    if (written !== undefined && "estimate" in written && written.estimate.bound !== "at_least") return e;
+  }
+  return undefined;
+}
+
+/**
+ * The estimate of the upstream the route would choose, its top-up fee in it: a media run's default route goes where
+ * the cheapest one does (inner#2160), the cheapest after each upstream's fee and equal prices by weight. With the
+ * prompt not written yet, an upstream priced by it below that known price makes the estimate its lower bound.
+ * @param rules - The model's pricing rules.
+ * @param availability - Which upstreams are configured, the fee each carries, and the exclusive one when there is one.
+ * @param input - The prepared run.
+ * @param given - The caller's mode; a pin is served as the default route on the exclusive gateway.
  * @returns The estimate, or null when the route reaches no configured upstream that can take the run and price it.
  */
-export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<Estimate | null> {
-  if (route.mode === "cheapest") {
-    const [head] = await orderByPrice(rules, availability, input);
-    return head === undefined ? null : { usd: head.usd, bound: head.bound, upstream: head.upstream };
+export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<Estimate | null> {
+  const route = routeOn(availability.exclusive, given);
+  if (route.mode !== "upstream") {
+    const order = await orderByPrice(rules, availability, input);
+    const [head] = order;
+    if (head === undefined) return null;
+    const quoted = (await unwrittenBelow(rules, input, order)) ?? head;
+    return { usd: quoted.usd, bound: quoted.bound, upstream: quoted.upstream };
   }
-  const pool = routePool(availability, route);
-  for (const { upstream } of pool) {
+  for (const { upstream, fee } of routePool(availability, route)) {
     const read = await assess(rules, upstream, input);
-    if (read !== undefined && "estimate" in read) return read.estimate;
+    if (read !== undefined && "estimate" in read) return withFee(read.estimate, fee);
   }
   return null;
 }
 
 /**
- * Why no configured upstream the route may use takes a run: the refusal of the first of them in the order the route
- * tries them (weight order; every configured upstream on the cheapest route), the one whose limit the user meets first.
+ * Why no configured upstream the route may use takes a run: the refusal of the first of them in weight order (every
+ * configured upstream on the default and cheapest routes, which try the same ones by price; only the named one on an
+ * upstream route), the one whose limit the user meets first. A refusal reads no price, so no fee enters it. On the
+ * exclusive gateway, the vendor's limits alone (`vendorRefusal`).
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured.
+ * @param availability - Which upstreams are configured, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param route - The caller's mode.
+ * @param given - The caller's mode.
  * @returns The refusal, or null when one of them takes the run, none is configured (which servability answers), or
  *   none of the configured ones has pricing for the model.
  */
-export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<RejectedInput | null> {
-  const pool = routePool(availability, route);
+export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<RejectedInput | null> {
+  if (availability.exclusive !== undefined) return (await vendorRefusal(rules.rejects ?? [], input)) ?? null;
+  const pool = routePool(availability, given);
   let first: RejectedInput | null = null;
   for (const { upstream } of pool) {
     const read = await assess(rules, upstream, input);
@@ -617,4 +715,30 @@ export async function inputRefusal(rules: PricingRules, availability: Availabili
     first ??= read.rejected;
   }
   return first;
+}
+
+/**
+ * Why the model's vendor refuses a run, by its own limits alone, read in our param names with the prompt as given: every
+ * upstream's first check, and on the exclusive gateway, which applies each reseller's limits itself and whose price for
+ * a run, if our evaluator cannot compute it, only leaves the run unpriced (inner#2339), the only one.
+ * @param rejects - The vendor's limits (the model's `rejects`).
+ * @param input - The prepared run, its prompt as the upstream is sent it.
+ * @returns The first limit the run breaks, or undefined.
+ */
+export async function vendorRefusal(rejects: readonly Reject[], input: EstimateInput): Promise<RejectedInput | undefined> {
+  const ours = runIn(input);
+  if (input.prompt !== "") ours.fields.prompt = input.prompt;
+  const hit = await firstHeld(rejects, ours);
+  return hit === undefined ? undefined : sized(hit, input.prompt);
+}
+
+/**
+ * The route a call is served, priced and checked on: on the exclusive gateway, the one upstream our keys reach, every
+ * route is served as the default one (inner#2339); otherwise the caller's.
+ * @param exclusive - The exclusive upstream the call's keys reach, if any.
+ * @param route - The caller's mode.
+ * @returns The route.
+ */
+export function routeOn(exclusive: string | undefined, route: Route): Route {
+  return exclusive === undefined ? route : { mode: "default" };
 }

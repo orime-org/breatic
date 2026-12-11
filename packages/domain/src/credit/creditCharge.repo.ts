@@ -14,6 +14,7 @@
 import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { db, creditChargeRequests } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
+import { redactText } from "@breatic/shared";
 
 /** What kind of delivery a request charges for. */
 export type ChargeRequestKind = "task" | "timeline_execution" | "operation";
@@ -141,7 +142,7 @@ export async function recordFailure(id: string, message: string): Promise<void> 
     .update(creditChargeRequests)
     .set({
       attempts: sql`${creditChargeRequests.attempts} + 1`,
-      lastError: message,
+      lastError: redactText(message),
       updatedAt: sql`now()`,
     })
     .where(and(eq(creditChargeRequests.id, id), eq(creditChargeRequests.status, "pending")));

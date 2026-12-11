@@ -9,9 +9,10 @@
  */
 
 import { Queue, QueueEvents, Worker } from "bullmq";
-import type { Processor, ConnectionOptions } from "bullmq";
+import type { ConnectionOptions, Job, Processor } from "bullmq";
+import { redactErrorInPlace } from "@breatic/shared";
 import { env } from "@core/config/env.js";
-import { getWorkerConfig, workerConcurrencyFor } from "@core/config/worker.js";
+import { getWorkerConfig, workerConcurrencyFor, workerLockDurationFor } from "@core/config/worker.js";
 import { jitterBackoffStrategy } from "@core/infra/retry.js";
 import { QueuesForbiddenError } from "@core/infra/errors.js";
 
@@ -43,6 +44,20 @@ function parseRedisUrl(): ConnectionOptions {
 const _queues: Queue[] = [];
 const _workers: Worker[] = [];
 const _queueEvents: QueueEvents[] = [];
+
+/** A job this process is running, with the lock token it holds. */
+interface ActiveJob {
+  queue: string;
+  jobId: string;
+  token: string | undefined;
+  job: Job;
+}
+
+/** Every job a processor of this process is running, keyed `queue:jobId`. */
+const _active = new Map<string, ActiveJob>();
+
+/** What putting one running job back answered: its result, or why the move failed. */
+export type RequeueOutcome = { queue: string; jobId: string; result: number } | { queue: string; jobId: string; error: string };
 
 let forbidden = false;
 let refused = 0;
@@ -130,10 +145,10 @@ export function createWorker<T>(
 ): Worker<T> {
   assertQueuesAllowed(name);
   const cfg = getWorkerConfig();
-  const worker = new Worker<T>(name, processor, {
+  const worker = new Worker<T>(name, registeredProcessor(name, redactedProcessor(processor)), {
     connection: parseRedisUrl(),
     concurrency: workerConcurrencyFor(name),
-    lockDuration: cfg.lock_duration_ms,
+    lockDuration: workerLockDurationFor(name),
     settings: {
       // Full-jittered exponential backoff for job retries (#1625 Slice 2).
       // Paired with defaultJobOpts' `backoff: { type: "jitter" }`.
@@ -174,6 +189,65 @@ export function defaultJobOpts(): {
 }
 
 /**
+ * A processor that lists its job among the running ones for as long as it runs, however it ends (inner#2287).
+ * @param queue - The queue it consumes.
+ * @param processor - The processor.
+ * @returns The processor, registered.
+ * @throws {Error} Whatever the processor throws.
+ */
+function registeredProcessor<T>(queue: string, processor: Processor<T>): Processor<T> {
+  return async (job, token, signal) => {
+    const jobId = job.id ?? "";
+    const key = `${queue}:${jobId}`;
+    _active.set(key, { queue, jobId, token, job });
+    try {
+      return await processor(job, token, signal);
+    } finally {
+      _active.delete(key);
+    }
+  };
+}
+
+/**
+ * The ids of the jobs this process is running, by queue; a queue with none is left out.
+ * @returns The running job ids per queue.
+ */
+export function activeJobsByQueue(): Record<string, string[]> {
+  const byQueue: Record<string, string[]> = {};
+  for (const { queue, jobId } of _active.values()) (byQueue[queue] ??= []).push(jobId);
+  return byQueue;
+}
+
+/**
+ * Stop every worker of this process taking jobs: BullMQ's `pause()` without an argument cuts a fetch blocked at the
+ * time and resolves once its loop has ended, so nothing more is taken and nothing is left running.
+ * @returns Once every worker has paused.
+ * @throws {Error} When a worker's pause fails.
+ */
+export async function pauseAllWorkers(): Promise<void> {
+  await Promise.all(_workers.map((worker) => worker.pause()));
+}
+
+/**
+ * Put every job this process is running back to wait under the lock it holds, so another instance takes it at once
+ * (inner#2287). A job whose lock is no longer this process's is only dropped from the register.
+ * @returns What each move answered.
+ */
+export async function requeueActiveJobs(): Promise<RequeueOutcome[]> {
+  const running = [..._active.entries()];
+  return await Promise.all(
+    running.map(async ([key, { queue, jobId, token, job }]): Promise<RequeueOutcome> => {
+      _active.delete(key);
+      try {
+        return { queue, jobId, result: await job.moveToWait(token) };
+      } catch (err) {
+        return { queue, jobId, error: err instanceof Error ? err.message : String(err) };
+      }
+    }),
+  );
+}
+
+/**
  * Close all BullMQ queues and workers.
  *
  * Call during graceful shutdown.
@@ -187,4 +261,25 @@ export async function closeQueues(): Promise<void> {
   _queues.length = 0;
   _workers.length = 0;
   _queueEvents.length = 0;
+}
+
+/**
+ * A processor whose failures reach BullMQ with no secret in them (inner#2244).
+ * BullMQ keeps a failed job's `err.message` as `failedReason` and its stack in
+ * Redis, and the crash net writes that text where users read it; by then a
+ * query's parameters cannot be found by value, so the error is redacted here,
+ * while it is still an object. Control errors (`DelayedError`, a rate limit)
+ * carry no secret and keep their words.
+ * @param processor - The processor.
+ * @returns The processor, its failures redacted.
+ * @throws {Error} Whatever the processor throws, redacted.
+ */
+export function redactedProcessor<T>(processor: Processor<T>): Processor<T> {
+  return async (job, token, signal) => {
+    try {
+      return await processor(job, token, signal);
+    } catch (err) {
+      throw redactErrorInPlace(err);
+    }
+  };
 }

@@ -11,7 +11,7 @@
  */
 
 import { z } from "zod";
-import type { Cost } from "@provider/cost.js";
+import { charge, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { NoAnswer, type HttpStatus } from "@provider/http/errors.js";
 import { fetchJson, parsed } from "@provider/http/request.js";
@@ -19,7 +19,6 @@ import {
   bearerHeaders as headers,
   billingFailure,
   readOptions,
-  minimaxVoiceGone,
   outputField,
   outputUrls,
   submitText,
@@ -32,21 +31,11 @@ import {
   type RequestBounds,
   type StepCodec,
   type Submitted,
+  vendorCloneGone,
 } from "@provider/media/adapter.js";
 import type { MediaWarning } from "@provider/media/runner.js";
 import { readBilling } from "@provider/media/wavespeed/billing.js";
 import { buildBody } from "@provider/media/body.js";
-
-/**
- * How the upstream says a cloned id it once gave is gone, by clone kind (the
- * error text probed 2026-09-28 for voice, 2026-09-29 for element). Mureka
- * answers an unknown vocal with the words it uses for any refused input, so
- * vocal has no rule.
- */
-const GONE: Readonly<Partial<Record<string, (message: string, id: string) => boolean>>> = {
-  voice: minimaxVoiceGone,
-  element: (message, id) => /Element id not found: (\S+)/.exec(message)?.[1] === id,
-};
 
 /** A submit answer, as far as it is read. */
 const submittedSchema = z.looseObject({
@@ -126,7 +115,7 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
  *   failed query or an answer it cannot read is missing on every attempt: the transport already sent it three times.
  * @returns The cost and anything to log.
  */
-async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
+async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }> {
   let body: unknown;
   try {
     body = await fetchJson(
@@ -143,7 +132,7 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
   if (read.kind === "none") {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [...read.warnings, { code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   }
-  return { cost: { state: "known", usd: read.usd, source: "billing" }, warnings: read.warnings };
+  return { cost: charge.known(read.usd, "billing"), warnings: read.warnings };
 }
 
 /** WaveSpeed's message for a model id it does not serve (measured 2026-10-26, a 400). */
@@ -170,17 +159,6 @@ function refusal(error: HttpStatus): Refusal {
 }
 
 /**
- * Whether the upstream's failure says a cached clone is gone.
- * @param kind - The clone's kind.
- * @param message - The upstream's words.
- * @param id - The clone's upstream id.
- * @returns True when the clone should be retired.
- */
-function gone(kind: string, message: string, id: string): boolean {
-  return GONE[kind]?.(message, id) === true;
-}
-
-/**
  * An upload step: the source sent for a purpose, its id read back.
  * @param purpose - `reference` or `melody`.
  * @returns The step's codec.
@@ -192,7 +170,7 @@ function upload(purpose: string): StepCodec {
   };
 }
 
-/** WaveSpeed's extra steps: Mureka uploads and vocal clones, MiniMax voice clones and speech, Kling elements, the Tripo rig. */
+/** WaveSpeed's extra steps: Mureka uploads and vocal clones, MiniMax voice clones and speech, the Tripo rig. */
 const STEPS: MediaAdapter["steps"] = {
   upload_reference: upload("reference"),
   upload_melody: upload("melody"),
@@ -213,21 +191,15 @@ const STEPS: MediaAdapter["steps"] = {
     body: (context) => ({ model: context.generated(), rig_type: "auto", spec: "vrm", out_format: "glb" }),
     output: (outputs) => ({ urls: [outputUrls(outputs)[0]!] }),
   },
-  element: {
-    body: (context) => {
-      const image = context.source();
-      return { name: `Element ${(context.itemIndex ?? 0) + 1}`, description: context.description ?? "", image, element_refer_list: [image] };
-    },
-    output: (outputs, context) => ({ index: context.itemIndex ?? 0, elementId: outputField(outputs, "element_id") }),
-  },
 };
 
 /** WaveSpeed, as the runner and cost lookups reach it. */
 export const wavespeedAdapter: MediaAdapter = {
   submit,
+  sync: () => false,
   ask,
   billed,
   refusal,
-  gone,
+  gone: vendorCloneGone,
   steps: STEPS,
 };

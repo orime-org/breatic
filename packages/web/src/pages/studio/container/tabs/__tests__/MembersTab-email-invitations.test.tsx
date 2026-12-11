@@ -55,7 +55,8 @@ describe('Studio email invitation display', () => {
     setup([EMAIL]);
     expect(screen.getByText(EMAIL.email)).toBeInTheDocument();
     expect(screen.getByText('U', { exact: true })).toBeInTheDocument();
-    expect(screen.getByText(t('studio.container.members.awaitingSignup'), { exact: false })).toBeInTheDocument();
+    // Role, dot and status are one text node, so the inline-flex badge keeps the spaces around the dot.
+    expect(screen.getByText(t('studio.container.members.awaitingSignup'), { exact: false })).toHaveTextContent(/\S · \S/);
     expect(screen.getByRole('button', { name: 'Revoke' })).toBeEnabled();
   });
 

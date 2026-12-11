@@ -16,6 +16,7 @@ vi.mock("@domain/provider/instance.js", () => ({
   provider: () => ({
     availability: () => ({ upstreams: [{ upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" }] }),
     pricingRules: (model: string) => ({ model, upstreams: [] }),
+    config: { models: {} },
     estimate: async () => null,
   }),
 }));
@@ -127,8 +128,8 @@ describe("expandTemplate", () => {
   });
 
   it("carries none of the template's params once the agent picks another model", () => {
-    const out = expandTemplate(named(SKETCH, { model: "gpt-image-2.5-sunburst-edit", params: { quality: "high" } }), AT, FIXTURES);
-    expect(out.ok && out.node.model).toBe("gpt-image-2.5-sunburst-edit");
+    const out = expandTemplate(named(SKETCH, { model: "gpt-image-2.6-sunburst-edit", params: { quality: "high" } }), AT, FIXTURES);
+    expect(out.ok && out.node.model).toBe("gpt-image-2.6-sunburst-edit");
     expect(out.ok && out.node.params).toEqual({ quality: "high" });
   });
 
@@ -196,14 +197,6 @@ describe("expandTemplate", () => {
     expect(reason).toContain("sends no shots");
     expect(reason).toContain("write the shots.");
     expect(reason).not.toContain("write a prompt.");
-  });
-
-  it("asks a shot-list template's node moved to Kling with its own shot planning on for a prompt, as auto_shots takes one", () => {
-    const out = expandTemplate({ role: "generate", type: "video", name: "Clip", template: { id: "vertical-15s-quick-tip" }, mode: "t2v", model: "kling-v3.0-4k-text-to-video", params: { auto_shots: true } }, AT);
-    expect(out).toMatchObject({ ok: false, refusal: "template-no-prompt" });
-    const reason = out.ok ? "" : out.reason;
-    expect(reason).toContain("sends no prompt");
-    expect(reason).toContain("write a prompt.");
   });
 
   it("asks a shot-list template's node moved to a model that takes no shots in the mode for a prompt", () => {

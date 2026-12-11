@@ -10,6 +10,8 @@
 import { ADS_CONVERSION_QUEUE, MINI_TOOL_SETTLEMENT_QUEUE, createQueue } from "@breatic/core";
 import { MAIL_QUEUE, TIMELINE_QUEUE, UPLOAD_FINISH_QUEUE, USAGE_LOOKUP_QUEUE, VIDEO_PRESENTATION_QUEUE } from "@breatic/domain";
 
+import { PROVIDER_SYNC_QUEUE } from "@worker/handlers/provider-sync-wait.js";
+
 /** Queue holding the recurring sweep of Timeline executions that have not ended (inner#1711). */
 export const TIMELINE_SWEEP_QUEUE = "timeline-sweep";
 
@@ -25,9 +27,13 @@ export const SLOT_WAIT_SWEEP_QUEUE = "slot-wait-sweep";
 /** Queue holding the recurring sweep of planned video tool runs whose job may be lost (frames-split §7.19). */
 export const PLANNED_RUN_SWEEP_QUEUE = "planned-run-sweep";
 
+/** Queue holding the recurring sweep of proposal card run steps whose upstream steps have all ended (inner#2193). */
+export const RUN_STEP_SWEEP_QUEUE = "run-step-sweep";
+
 /** Every BullMQ queue this process runs a worker for. */
 export const WORKER_QUEUES: readonly string[] = [
   "tasks",
+  PROVIDER_SYNC_QUEUE,
   "url-ingest",
   UPLOAD_FINISH_QUEUE,
   USAGE_LOOKUP_QUEUE,
@@ -41,6 +47,7 @@ export const WORKER_QUEUES: readonly string[] = [
   COMMERCE_LOT_MIRROR_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
   PLANNED_RUN_SWEEP_QUEUE,
+  RUN_STEP_SWEEP_QUEUE,
 ];
 
 /**

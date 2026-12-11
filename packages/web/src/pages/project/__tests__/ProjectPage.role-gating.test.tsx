@@ -160,6 +160,12 @@ describe('ProjectPage — agent-column role gating (B model — hide)', () => {
     expect(await screen.findByTestId('agent-column')).toBeInTheDocument();
   });
 
+  it('editor sees the Agent icon rail inside the agent column (inner#2250)', async () => {
+    setup('editor');
+    const column = await screen.findByTestId('agent-column');
+    expect(column).toContainElement(await screen.findByTestId('agent-rail'));
+  });
+
   it('viewer does NOT see the agent column', async () => {
     setup('viewer');
     await screen.findByTestId('top-bar');
@@ -173,6 +179,8 @@ describe('ProjectPage — agent-column role gating (B model — hide)', () => {
       ).toBeInTheDocument();
     });
     expect(screen.queryByTestId('agent-column')).toBeNull();
+    // The rail belongs to the column and goes with it (inner#2250).
+    expect(screen.queryByTestId('agent-rail')).toBeNull();
   });
 });
 

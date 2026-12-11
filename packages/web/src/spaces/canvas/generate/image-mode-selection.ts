@@ -4,7 +4,7 @@
 /**
  * The two generation modes the user toggles between: text-to-image and
  * image-to-image. A model belongs to a mode when its `mode` field includes
- * that value (a multi-mode `["i2i", "edit"]` model belongs to `i2i`).
+ * that value (a model declaring several modes belongs to each of them).
  */
 
 import type { ModeOption } from '@web/spaces/canvas/generate/ModeToggle';

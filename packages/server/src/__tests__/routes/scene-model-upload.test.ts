@@ -98,7 +98,7 @@ describe("scene model upload request contract", () => {
     expect(mocks.projectService.assertAccess).toHaveBeenCalledWith(PROJECT, "user-1", "editor");
     expect(mocks.assetService.resolveOwnerStudioId).toHaveBeenCalledWith(PROJECT);
     expect(issueUploadTicket).toHaveBeenCalledWith(
-      { userId: "user-1", studioId: STUDIO, projectId: PROJECT },
+      { userId: "user-1", studioId: STUDIO, projectId: PROJECT, accountIdentity: { userId: "user-1", accessVersion: 0 } },
       { ...MODEL, content_type: contentType, filename },
       expect.any(Function),
     );
@@ -222,7 +222,7 @@ describe("scene model upload request contract", () => {
       expect(response.status).toBe(201);
       expect(mocks.projectService.assertAccess).toHaveBeenLastCalledWith(projectId, "user-1", "editor");
       expect(mocks.assetService.resolveOwnerStudioId).toHaveBeenLastCalledWith(projectId);
-      expect(issueUploadTicket.mock.calls[0]?.[0]).toEqual({ userId: "user-1", studioId, projectId });
+      expect(issueUploadTicket.mock.calls[0]?.[0]).toEqual({ userId: "user-1", studioId, projectId, accountIdentity: { userId: "user-1", accessVersion: 0 } });
     }), { numRuns: 20 });
   });
 });

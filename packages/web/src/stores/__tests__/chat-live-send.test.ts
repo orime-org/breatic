@@ -27,7 +27,7 @@ import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { settle, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
 
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 /** An attached item. */
 const CHIP = { id: 'chip-1', type: 'text' as const, name: 'notes.txt', data_snapshot: { text: 'n' } };
@@ -78,7 +78,7 @@ function bodies(): Array<Record<string, unknown>> {
 beforeEach(() => {
   wire = stubRunWire();
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
-    heartbeatIntervalMs: 1000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
+    heartbeatIntervalMs: 1000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
   });
   vi.spyOn(chatApi, 'readConversation').mockResolvedValue({ conversation: { id: 'c1' } as never, messages: [], hasMore: false });

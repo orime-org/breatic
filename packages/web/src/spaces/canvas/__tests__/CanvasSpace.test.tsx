@@ -12,6 +12,7 @@ import { modelsApi } from '@web/data/api';
 import { toast } from 'sonner';
 import { Awareness } from 'y-protocols/awareness';
 import type * as React from 'react';
+import { StrictMode } from 'react';
 import type * as Y from 'yjs';
 
 // Mock the Yjs binding so the component test never opens a real WebSocket
@@ -106,6 +107,7 @@ import { hashFile } from '@web/data/upload/hash';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { waitForUploadEnding, type UploadEnding } from '@web/data/upload/upload-status';
 import { hasRetryFile, resetRetryFilesForTests } from '@web/spaces/canvas/upload-retry-files';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 const mockUseCanvasSpace = vi.mocked(canvasSpace.useCanvasSpace);
 
@@ -2471,12 +2473,14 @@ describe('CanvasSpace (ReactFlow mount)', () => {
   });
 
   it('readOnly canvas tells the card its proposal was not placed', async () => {
-    // The card disables its button while it waits for an answer. Dropping the
-    // intent without one leaves it disabled for as long as the conversation
-    // is open, and the next proposal it draws starts out waiting too.
+    // The card keeps its button busy while it waits for an answer. Dropping the
+    // proposal without one leaves it busy for as long as the conversation is open.
     mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
-    useCanvasStore.getState().requestNodeCreate({
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 's',
+      kind: 'place',
       settle,
       proposal: {
         nodes: [
@@ -2498,9 +2502,70 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     renderSpace(true);
 
     await waitFor(() =>
-      expect(useCanvasStore.getState().pendingNodeCreate).toBeNull(),
+      expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull(),
     );
     expect(settle.mock.calls).toEqual([['failed']]);
+  });
+
+  it('a canvas that goes before it could take its proposal tells the card it was not placed', async () => {
+    // Taken only once synced; a canvas closed, or switched away from, before then would leave the card busy.
+    mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
+    const settle = vi.fn();
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 's',
+      kind: 'place',
+      settle,
+      proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
+    });
+    const { unmount } = renderSpace();
+    expect(settle).not.toHaveBeenCalled();
+    unmount();
+    await waitFor(() => expect(settle.mock.calls).toEqual([['failed']]));
+    expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull();
+  });
+
+  it('a canvas StrictMode mounts twice keeps the proposal waiting for it', async () => {
+    // Development runs every effect's cleanup once on mount; the canvas is still there and takes it once synced.
+    mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
+    const settle = vi.fn();
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 's',
+      kind: 'place',
+      settle,
+      proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
+    });
+    render(
+      <StrictMode>
+        <QueryClientProvider client={new QueryClient()}>
+          <CanvasSpace projectId='p' spaceId='s' readOnly={false} />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(settle).not.toHaveBeenCalled();
+    expect(useCanvasStore.getState().pendingProposalPlacement?.spaceId).toBe('s');
+    useCanvasStore.setState({ pendingProposalPlacement: null });
+  });
+
+  it('a canvas takes only the proposal posted for it', async () => {
+    mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
+    const settle = vi.fn();
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 'another-canvas',
+      kind: 'place',
+      settle,
+      proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
+    });
+
+    renderSpace();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(useCanvasStore.getState().pendingProposalPlacement?.spaceId).toBe('another-canvas');
+    expect(settle).not.toHaveBeenCalled();
+    useCanvasStore.setState({ pendingProposalPlacement: null });
   });
 
   it('editor canvas fulfils a library create intent (writes via addNode)', async () => {
@@ -3239,6 +3304,13 @@ describe('CanvasSpace (ReactFlow mount)', () => {
             position: { x: 0, y: 0 },
             data: { handling: false },
           },
+          // The node the pick runs for: a pick ends once its node is gone.
+          {
+            id: 'other',
+            type: 'image',
+            position: { x: 400, y: 0 },
+            data: { content: 'other.png', handling: false },
+          },
         ],
       }),
     );
@@ -3834,7 +3906,10 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       });
 
       it('escape does not end a pick session', () => {
-        mockUseCanvasSpace.mockReturnValue(mockSpace());
+        // The node the pick runs for is on the board: a pick ends once its node is gone.
+        mockUseCanvasSpace.mockReturnValue(
+          mockSpace({ nodes: [{ id: 'n1', type: 'image', position: { x: 0, y: 0 }, data: { handling: false } }] }),
+        );
         renderSpace();
         act(() => {
           canvasSessions.of('s').getState().startReferencePick('n1');
@@ -3999,18 +4074,18 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       // by the physical key, so this holds on every keyboard layout.
       describe('a tool layer open on a node', () => {
         /**
-         * Mount a selected node and open the markup tool on it.
+         * Mount a selected node and open the sketch tool, which draws on a layer over it.
          */
-        const mountWithMarkup = (): void => {
+        const mountWithToolLayer = (): void => {
           mountWithSelection();
           act(() => {
             canvasSessions.of('s').getState()
-              .openMiniTool('n1', 'image.mark', { sourceContent: 'https://cdn/a.png', params: {} });
+              .openMiniTool('n1', 'image.sketch', { sourceContent: 'https://cdn/a.png', params: {} });
           });
         };
 
         it('copy leaves the clipboard alone', () => {
-          mountWithMarkup();
+          mountWithToolLayer();
           expect(copyAndRead()).toBe('');
         });
 
@@ -4018,7 +4093,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
           ['the space', 'space'],
           ['the agent panel', 'agent'],
         ] as const)('paste with %s active creates no node and keeps the tool open', (_name, region) => {
-          mountWithMarkup();
+          mountWithToolLayer();
           useUIStore.setState({ activeRegion: region });
           const { addNode } = spyWrites();
           dispatchPaste('hello');
@@ -4036,7 +4111,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
             position: { x: 0, y: 0 },
             data: { name: 'N', createdAt: 1, createdBy: 'u', locked: false, attachments: [] },
           });
-          mountWithMarkup();
+          mountWithToolLayer();
           const event = new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true, cancelable: true });
           act(() => {
             keyTarget().dispatchEvent(event);
@@ -4392,8 +4467,8 @@ describe('onLocateSource absolute-position contract (item 7 grouped source)', ()
 
 describe('what opening a tool on a node does to the camera and its layers', () => {
   const src = readFileSync(resolve(__dirname, '../CanvasSpace.tsx'), 'utf8');
-  const inspect = src.slice(src.indexOf('const inspectNode'), src.indexOf('const openToolFromMenu'));
-  const open = src.slice(src.indexOf('const openToolFromMenu'), src.indexOf('const understandFromMenu'));
+  const inspect = src.slice(src.indexOf('const inspectNode'), src.indexOf('const openToolOnNode'));
+  const open = src.slice(src.indexOf('const openToolOnNode'), src.indexOf('const understandFromMenu'));
 
   // §6.1: the picture adjust brings the camera close, no closer than the
   // picture's own pixels and never past the canvas's own limit.
@@ -5011,7 +5086,7 @@ describe('placing a note (#1881)', () => {
       .mockImplementation(() => ({ ok: true }));
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
     const node = written.mock.calls[0][2] as unknown as {
@@ -5037,10 +5112,10 @@ describe('placing a note (#1881)', () => {
       .mockImplementation(() => ({ ok: false, reason: 'full' }));
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('annotation-composer-input')).toHaveValue('a cooler shot here');
+    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
     written.mockRestore();
   });
 

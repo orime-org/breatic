@@ -357,61 +357,6 @@ describe('MiniToolPanelContainer', () => {
     });
   });
 
-  describe('markup', () => {
-    const RECT = { id: 'r', kind: 'rect', color: '#FF3B30', size: 5, x: 0.1, y: 0.1, w: 0.2, h: 0.2 } as const;
-    const TEXT = { id: 't', kind: 'text', color: '#FF3B30', size: 5, x: 0.5, y: 0.5, text: 'look' } as const;
-
-    beforeEach(() => {
-      canvasSessions.of('').getState().openMiniTool('src', 'image.mark', { sourceContent: 'a.png', params: {} });
-    });
-
-    it('leaves the text being edited at the press and hands the run the objects as they then stand', () => {
-      const onRun = vi.fn(() => Promise.resolve());
-      const session = canvasSessions.of('').getState();
-      session.commitMark([RECT]);
-      session.setMarkEditingText('look');
-      // The canvas writes the text back when it leaves the edit.
-      session.registerMarkChannel({
-        exitEditing: () => {
-          canvasSessions.of('').getState().commitMark([RECT, TEXT]);
-          canvasSessions.of('').getState().setMarkEditingText(null);
-        },
-        discardSelection: () => undefined,
-      });
-      render(tree(source('a.png'), onRun));
-      fireEvent.click(screen.getByTestId('mini-tool-run'));
-      expect(onRun).toHaveBeenCalledWith(
-        'src',
-        expect.objectContaining({ id: 'image.mark' }),
-        expect.anything(),
-        { kind: 'mark', objects: [RECT, TEXT] },
-        { width: 1600, height: 1000 },
-      );
-    });
-
-    // A4, §6.6: the only text emptied in its edit leaves nothing; the press
-    // leaves the edit and finds nothing to run.
-    it('runs nothing when leaving the edit leaves the markup empty', () => {
-      const onRun = vi.fn(() => Promise.resolve());
-      const session = canvasSessions.of('').getState();
-      session.commitMark([TEXT]);
-      session.selectMark('t');
-      session.setMarkEditingText('look');
-      session.registerMarkChannel({
-        exitEditing: () => {
-          canvasSessions.of('').getState().commitMark([]);
-          canvasSessions.of('').getState().setMarkEditingText(null);
-        },
-        discardSelection: () => undefined,
-      });
-      render(tree(source('a.png'), onRun));
-      act(() => canvasSessions.of('').getState().setMarkEditingText(''));
-      expect(screen.getByTestId('mini-tool-run')).toBeDisabled();
-      fireEvent.click(screen.getByTestId('mini-tool-run'));
-      expect(onRun).not.toHaveBeenCalled();
-    });
-  });
-
   describe('expand', () => {
     // A 1600×1000 source: 1:1 wraps it at 1600×1600, 16:9 at 1778×1000.
     const GENFILL = { ...ERASER, name: 'bria-genfill', mode: ['expand'], max_output_side: 1700 } as unknown as ModelEntry;
@@ -446,14 +391,14 @@ describe('MiniToolPanelContainer', () => {
   });
 });
 
-// inner#1305 §7.3: the enhance model's ceilings are said on the press, in the
+// inner#1305 §7.3: a pinned model's ceilings are said on the press, in the
 // user's terms, and nothing runs.
-describe('an enhance source past the model\'s ceilings', () => {
-  const ENHANCE = {
-    name: 'veed-clean-audio',
-    display_name: 'Clean Audio',
+describe('an audio source past the model\'s ceilings', () => {
+  const SEPARATE = {
+    name: 'vocal-remover',
+    display_name: 'Vocal Remover',
     modality: 'audio',
-    mode: ['enhance'],
+    mode: ['separate'],
     description: '',
     guide: '',
     tier: 'internal',
@@ -461,7 +406,6 @@ describe('an enhance source past the model\'s ceilings', () => {
     takes_prompt: false,
     params: {
       audio: { description: '', default: null, accepts: 'audio', fill: 'tool', max_total_duration: 1800, max_bytes: 536_870_912 },
-      strength: { description: '', default: 0.85, min: 0, max: 1, step: 0.05, fill: 'tool' },
     },
     availability: { upstreams: [] },
   } as unknown as ModelEntry;
@@ -481,10 +425,10 @@ describe('an enhance source past the model\'s ceilings', () => {
   beforeEach(() => {
     client.setQueryData(modelCatalogQuery().queryKey, {
       ...CATALOG,
-      audio: [ENHANCE],
+      audio: [SEPARATE],
     } as unknown as ModelCatalog);
     canvasSessions.of('').getState().closeActivePanel();
-    canvasSessions.of('').getState().openMiniTool('src', 'audio.enhance', { sourceContent: 'a.m4a', params: {} });
+    canvasSessions.of('').getState().openMiniTool('src', 'audio.separate', { sourceContent: 'a.m4a', params: {} });
   });
 
   it('says how long a source the tool takes', () => {
@@ -506,12 +450,12 @@ describe('an enhance source past the model\'s ceilings', () => {
 
 // #1521: why no upstream here takes the run as set up is said on the press, and nothing runs.
 describe('a mini-tool run no upstream here takes', () => {
-  /** The enhance model served here, its vendor refusing a strength above one half. */
+  /** The vocal remover served here, its vendor refusing audio over half a minute. */
   const CAPPED = {
-    name: 'veed-clean-audio',
-    display_name: 'Clean Audio',
+    name: 'vocal-remover',
+    display_name: 'Vocal Remover',
     modality: 'audio',
-    mode: ['enhance'],
+    mode: ['separate'],
     description: '',
     guide: '',
     tier: 'internal',
@@ -519,12 +463,11 @@ describe('a mini-tool run no upstream here takes', () => {
     takes_prompt: false,
     params: {
       audio: { description: '', default: null, accepts: 'audio', fill: 'tool' },
-      strength: { description: '', default: 0.85, min: 0, max: 1, step: 0.05, fill: 'tool' },
     },
     availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' }] },
     pricing_rules: {
-      model: 'veed-clean-audio',
-      rejects: [{ when: 'strength > 0.5', reason: 'Clean Audio strength at most 0.5' }],
+      model: 'vocal-remover',
+      rejects: [{ when: 'get_duration(audio) > 30', reason: 'Vocal Remover audio up to 30 seconds' }],
       upstreams: [{
         upstream: 'wavespeed',
         fields: {},
@@ -550,7 +493,7 @@ describe('a mini-tool run no upstream here takes', () => {
     vi.spyOn(modelsApi, 'list').mockResolvedValue(capped);
     client.setQueryData(modelCatalogQuery().queryKey, capped);
     canvasSessions.of('').getState().closeActivePanel();
-    canvasSessions.of('').getState().openMiniTool('src', 'audio.enhance', { sourceContent: 'a.m4a', params: { strength: 0.9 } });
+    canvasSessions.of('').getState().openMiniTool('src', 'audio.separate', { sourceContent: 'a.m4a', params: {} });
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -566,7 +509,7 @@ describe('a mini-tool run no upstream here takes', () => {
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
-      'Clean Audio can’t take this run as set up. Change the settings or pick another model.',
+      'Vocal Remover can’t take this run as set up. Change the settings or pick another model.',
     );
   });
 });

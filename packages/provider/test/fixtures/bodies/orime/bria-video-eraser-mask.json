@@ -1,0 +1,25 @@
+{
+  "model": "bria-video-eraser-mask",
+  "upstream": "orime",
+  "model_id": "bria-video-eraser-mask",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4",
+        "mask_video": "https://example.com/mask_video.mp4",
+        "copy_audio": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "bria-video-eraser-mask",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4",
+          "mask_video": "https://example.com/mask_video.mp4",
+          "copy_audio": false
+        }
+      }
+    }
+  ],
+  "steps": []
+}

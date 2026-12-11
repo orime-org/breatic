@@ -1,0 +1,80 @@
+{
+  "model": "tripo-h3.1-t23d",
+  "upstream": "orime",
+  "model_id": "tripo-h3.1-t23d",
+  "runs": [
+    {
+      "params": {
+        "texture": true,
+        "pbr": true,
+        "texture_quality": "standard",
+        "texture_version": "v3.0",
+        "geometry_quality": "standard",
+        "smart_low_poly": false,
+        "generate_parts": false,
+        "auto_size": false,
+        "export_uv": true,
+        "rig_skeleton": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "tripo-h3.1-t23d",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "texture": true,
+          "pbr": true,
+          "texture_quality": "standard",
+          "texture_version": "v3.0",
+          "geometry_quality": "standard",
+          "smart_low_poly": false,
+          "generate_parts": false,
+          "auto_size": false,
+          "export_uv": true
+        }
+      }
+    },
+    {
+      "params": {
+        "texture": true,
+        "pbr": true,
+        "texture_quality": "standard",
+        "texture_version": "v3.0",
+        "geometry_quality": "standard",
+        "smart_low_poly": false,
+        "generate_parts": false,
+        "auto_size": false,
+        "export_uv": true,
+        "rig_skeleton": true
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "tripo-h3.1-t23d",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "texture": true,
+          "pbr": true,
+          "texture_quality": "standard",
+          "texture_version": "v3.0",
+          "geometry_quality": "standard",
+          "smart_low_poly": false,
+          "generate_parts": false,
+          "auto_size": false,
+          "export_uv": true
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "rig",
+      "endpoint": "tripo-rig",
+      "body": {
+        "model": "tripo-rig",
+        "input": {
+          "model": "https://out.example/task"
+        }
+      },
+      "run": 1
+    }
+  ]
+}

@@ -67,8 +67,8 @@ export function ByokModelsTab({
     if (found !== undefined) setModality(found);
   }, []);
 
-  const hasMediaKey = view.keys.some((key) => view.upstreams.find((u) => u.upstream === key.upstream)?.kind !== 'llm');
-  if (!hasMediaKey) {
+  // Every key can run media models, OpenRouter's included (inner#2160).
+  if (view.keys.length === 0) {
     return (
       <div className='flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center'>
         <p className='text-sm text-muted-foreground'>{t('byok.modelsEmpty')}</p>

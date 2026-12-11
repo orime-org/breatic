@@ -1,0 +1,23 @@
+{
+  "model": "seed-audio-1.5-video-dubbing",
+  "upstream": "orime",
+  "model_id": "seed-audio-1.5-video-dubbing",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4",
+        "language": "en"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seed-audio-1.5-video-dubbing",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4",
+          "language": "en"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

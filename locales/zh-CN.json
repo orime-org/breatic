@@ -41,6 +41,8 @@
       "invalid_credentials": "邮箱或密码错误",
       "email_taken": "该邮箱已注册",
       "token_expired": "登录已过期，请重新登录",
+      "account_frozen": "账号已被冻结，请联系运营人员。",
+      "session_ended": "会话已结束，请重新登录。",
       "logout_success": "已退出登录",
       "logout_others_success": "已登出其他设备",
       "not_authenticated": "未登录",
@@ -126,8 +128,8 @@
       "message_too_long": "这条消息太长了。最多 {limit, number} 个字符，这条有 {actual, number} 个。",
       "attachments_too_long": "附带的内容太长了。最多 {limit, number} 个字符，现在有 {actual, number} 个。",
       "attachments_too_many": "附带的内容太多了。最多 {limit, number} 项，这条有 {actual, number} 项。",
-      "current_space_too_long": "当前 Space 的内容太长了。最多 {limit, number} 个字符，现在有 {actual, number} 个。",
-      "shared_space_too_long": "从 {name} 共享的内容太长了。最多 {limit, number} 个字符，现在有 {actual, number} 个。",
+      "shared_spaces_too_long": "从 Space 读到的内容太长了。合计最多 {limit, number} 个字符，现在有 {actual, number} 个。",
+      "selected_nodes_too_many": "列出的选中节点太多了。最多 {limit, number} 个，这条有 {actual, number} 个。",
       "spaces_too_many": "列出的 Space 太多了。最多 {limit, number} 个，这条有 {actual, number} 个。",
       "references_too_many": "引用附件的次数太多。一条消息最多 {limit, number} 次，这条有 {actual, number} 次。",
       "ask_not_found": "这条会话里没有这张问题卡片。",
@@ -175,6 +177,10 @@
         "transfer": "这条转让请求将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。",
         "request": "这条申请将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "你的 {tier} 会员已结束",
         "lead": "你的 <b>{tier}</b> 会员已结束，账号已回到免费方案。",
@@ -185,6 +191,16 @@
         "lead": "你的存储空间已满，<b>{studio}</b> 中的上传和生成被拒绝了。存储按你管理的所有 Studio 合计，不只是这一个。",
         "footer": "升级会员可以获得更多空间。",
         "footer_enterprise": "你的存储额度由协议约定，联系我们调整。"
+      },
+      "credit_arrival": {
+        "subject": "{credits} 积分已到账",
+        "lead_trial": "注册赠送的 <b>{credits}</b> 积分已到账。",
+        "lead_compensation": "我们给你的账号补偿了 <b>{credits}</b> 积分。",
+        "lead_gift": "我们给你的账号赠送了 <b>{credits}</b> 积分。",
+        "lead_enterprise": "企业购买的 <b>{credits}</b> 积分已到账。",
+        "repaid": "其中 <b>{repaid}</b> 积分已抵扣欠款，可用 <b>{available}</b> 积分。",
+        "studio": "这些积分可以在 Studio <b>{studio}</b> 里使用。",
+        "unassigned": "这些积分还没有指定给 Studio。请在头像菜单 →「积分」→「指定」里指定后再使用。"
       },
       "password_reset": {
         "subject": "重置密码",
@@ -219,7 +235,7 @@
       "unavailable": "这个工具暂时不可用。",
       "invalidParam": "“{name}”的值这个工具不支持。",
       "foreignSource": "这个文件无法处理。",
-      "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的音频。",
+      "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的{kind, select, video {视频} other {音频}}。",
       "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
@@ -281,6 +297,7 @@
         "item_characters_max": "{model} 的{field}每条最多 {max, number} 个字符。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 个汉字。",
+        "bytes_max": "{model} 的{field}最多 {max, number} 字节（一个中日韩文字算 3 字节，一个英文字母算 1 字节）。",
         "seconds_max": "{model} 每次调用的{field}最长 {max, number} 秒。",
         "seconds_min": "{model} 每次调用的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 接不了现在的设置，请改设置或换个模型。"
@@ -289,7 +306,6 @@
         "prompt": "文本",
         "negative_prompt": "反向提示词",
         "lyrics": "歌词",
-        "multi_prompt": "分镜提示词",
         "video": "视频",
         "audio": "音频"
       }
@@ -328,10 +344,6 @@
       "sending": "发送中",
       "atLimit": "已达 {limit, number} 字上限",
       "attach": "添加文件",
-      "spaceContextOn": "Agent 会读到这个 Space · 点击禁止",
-      "spaceContextOff": "Agent 不会读到这个 Space · 点击允许",
-      "spaceContextOnUnreadable": "Agent 知道你开着这个 Space，但读不了它的内容 · 点击禁止",
-      "spaceContextOffUnreadable": "Agent 不知道你开着这个 Space · 点击允许",
       "removeAttachment": "移除 {name}",
       "attachmentUploading": "上传中",
       "attachmentFailed": "{reason, select, upload {上传失败} rate_limited {上传太频繁，请稍后重试} extract {读取失败} too_long {太长} other {失败}}",
@@ -353,24 +365,63 @@
         "buildWorkflow": "帮我在 Canvas 上搭一个生成角色三视图的流程",
         "annotateDocument": "帮我给 Document 提修改意见",
         "writePrompt": "帮我写一个生成插画的提示词"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "我来写故事：结构、人物、对白和剧本格式",
+          "quick": {
+            "q1": "帮我把这个点子写成三分钟短片剧本",
+            "q2": "帮我梳理这个故事的结构",
+            "q3": "帮我给主角写一份人物小传",
+            "q4": "帮我把剧本里的人物都建成角色卡"
+          }
+        },
+        "director": {
+          "intro": "我来把握整体：风格、节奏、表演和每个镜头的意图",
+          "quick": {
+            "q1": "帮我定这支片子的整体风格和节奏",
+            "q2": "帮我把剧本拆成场次并说明每场的意图",
+            "q3": "这场戏演员该怎么演",
+            "q4": "帮我把剧本拆成分镜卡"
+          }
+        },
+        "art_director": {
+          "intro": "我来定视觉：画风、色彩、场景和服化道",
+          "quick": {
+            "q1": "帮我给这个故事出几个视觉方向",
+            "q2": "帮我做一份风格表：色板、光线、材质",
+            "q3": "帮我把主要场景建成场景卡",
+            "q4": "帮我把剧本里的道具建成道具卡"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "我来拆镜头：分镜表、景别、机位、运镜和时长",
+          "quick": {
+            "q1": "帮我把这段剧本拆成分镜表",
+            "q2": "帮我把分镜建成分镜卡",
+            "q3": "帮我画出第 1 场的分镜",
+            "q4": "帮我检查这几个镜头接得顺不顺"
+          }
+        },
+        "character": {
+          "intro": "我演你故事里的一个人物：怎么理解角色、我的形象、出场镜头和角色卡",
+          "quick": {
+            "q1": "说说你对这个人物的理解",
+            "q2": "你的形象描述在哪个 Space 里",
+            "q3": "帮我建你的角色卡",
+            "q4": "第 1 场你打算怎么演"
+          }
+        }
       }
     },
     "history": {
-      "title": "Session 列表",
-      "description": "切换或回顾之前的对话。",
-      "empty": "暂无历史会话",
-      "moreFailed": "没能加载更早的对话",
-      "loadingMore": "正在加载更早的对话",
-      "loading": "正在加载对话列表"
+      "moreFailed": "没能加载更早的对话"
     },
     "relative": {
       "justNow": "刚刚",
       "minutesAgo": "{count, plural, other {# 分钟前}}",
       "hoursAgo": "{count, plural, other {# 小时前}}",
-      "yesterday": "昨天",
       "daysAgo": "{count, plural, other {# 天前}}",
-      "weeksAgo": "{count, plural, other {# 周前}}",
-      "monthsAgo": "{count, plural, other {# 月前}}",
       "isoDate": "{date}"
     },
     "error": {
@@ -426,6 +477,7 @@
       "savingImage": "正在保存图片",
       "checkingModels": "正在查可用的模型",
       "readingGuide": "正在查产品怎么用",
+      "readingModelUsage": "正在查模型的用法",
       "readingTemplate": "正在读模板",
       "understanding": "正在查看媒体",
       "judging": "正在权衡",
@@ -449,6 +501,7 @@
         "listModels": "查可用的模型",
         "canvasCapabilities": "查 Canvas 能做什么",
         "productGuide": "查产品怎么用",
+        "modelUsage": "查模型的用法",
         "searchConversations": "查找你的对话",
         "readConversation": "读对话记录",
         "readNodeHistory": "查节点的历史",
@@ -458,22 +511,17 @@
         "readMemory": "查记忆",
         "other": "调用 {tool}",
         "readTemplate": "读模板",
-        "requestSpace": "请求查看 Space",
+        "requestSpace": "读取 Space",
         "proposeScene": "拟 3D 生成建议"
       },
-      "proposingSceneGeneration": "正在拟一份 3D 生成建议"
+      "proposingSceneGeneration": "正在拟一份 3D 生成建议",
+      "readGaveUp": "没能读取 Space。发一条消息即可继续。"
     },
     "loadEarlier": "加载更早的消息",
     "conversation": {
-      "untitled": "未命名对话",
-      "rename": "重命名",
-      "delete": "删除",
-      "renamePlaceholder": "给这条对话起个名字",
-      "deleteTitle": "删除这条对话？",
       "deleteBody": "对话里说过的内容会一起删掉，无法撤销。",
       "deleteConfirm": "删除",
       "deleteCancel": "取消",
-      "rowActions": "重命名或删除这条对话",
       "gone": "这条对话已经不存在了"
     },
     "load": {
@@ -503,13 +551,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使用",
-      "building": "正在建…",
       "failed": "没建成，可以再试一次。",
       "expired": "这张提议已过期，请让 Agent 重新提议。",
-      "needCanvas": "先打开一个 Canvas。",
-      "promptReady": "提示词已写好，右键节点选「生成」，在打开的生成面板里查看",
-      "settingsReady": "设置已配好，右键节点选「生成」，在打开的生成面板里查看"
+      "promptReady": "提示词已写好，可在节点的生成面板里查看",
+      "settingsReady": "设置已配好，可在节点的生成面板里查看",
+      "place": "放置",
+      "run": "执行",
+      "pickCanvas": "放到哪个 Canvas",
+      "currentCanvas": "当前",
+      "newCanvas": "新建 Canvas",
+      "total": "执行约 {credits} 积分",
+      "totalAtLeast": "执行至少 {credits} 积分",
+      "totalAtMost": "执行最多 {credits} 积分",
+      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -558,21 +612,6 @@
       "hide": "收起",
       "atLeastOne": "至少答一题"
     },
-    "spaceRequest": {
-      "title": "Agent 想查看这些内容",
-      "allow": "同意查看",
-      "decline": "拒绝查看",
-      "shared": "已给 Agent 查看",
-      "declined": "没有给 Agent 查看",
-      "partBlocks": "{to, select, end {第 {from} 块起} other {第 {from}–{to} 块}}",
-      "partNodes": "{count} 个节点",
-      "state": {
-        "unreadable": "读不了",
-        "gone": "已删除",
-        "timedOut": "读取超时",
-        "failed": "读取失败"
-      }
-    },
     "sceneProposal": {
       "title": "3D 生成",
       "open": "在 3D Space 中打开",
@@ -600,6 +639,61 @@
       "retract": "撤回到输入框",
       "delete": "删除",
       "listAria": "等待 Agent 读取的消息"
+    },
+    "agent": {
+      "untitled": "未命名 Agent",
+      "new": "新建 Agent",
+      "edit": "编辑 Agent",
+      "dialog": {
+        "description": "每个 Agent 有自己的聊天记录和记忆，只有你自己看得到。",
+        "name": "名字",
+        "namePlaceholder": "可以先空着，发第一条消息后自动起名",
+        "role": "角色",
+        "create": "创建",
+        "save": "保存"
+      },
+      "role": {
+        "general": "通用",
+        "screenwriter": "编剧",
+        "director": "导演",
+        "art_director": "美术",
+        "storyboard_artist": "分镜师",
+        "character": "演员"
+      },
+      "roleDesc": {
+        "general": "什么都能帮，照常规出片流程推进",
+        "screenwriter": "故事、结构、人物、对白、剧本格式",
+        "director": "整体风格、节奏、表演、镜头意图",
+        "art_director": "视觉风格、色彩、场景、服化道",
+        "storyboard_artist": "分镜表、景别、机位、运镜、时长",
+        "character": "故事里的一个人物：形象、出场镜头、表演"
+      },
+      "roleEditor": {
+        "content": "角色内容",
+        "restore": "恢复模板",
+        "loadFailed": "角色模板没有加载出来，请刷新页面后再试。"
+      },
+      "status": {
+        "running": "执行任务中",
+        "awaiting": "等你回复",
+        "unread": "有新结果"
+      },
+      "menu": {
+        "edit": "编辑",
+        "avatar": "更换头像",
+        "delete": "删除"
+      },
+      "more": "更多",
+      "avatar": {
+        "pickEmoji": "选一个表情",
+        "random": "随机换一个",
+        "upload": "上传图片",
+        "change": "更换",
+        "reset": "恢复默认",
+        "uploadFailed": "头像没有更新，请重试"
+      },
+      "moveFailed": "顺序没有保存，已恢复原来的顺序",
+      "deleteTitle": "删除「{name}」？"
     }
   },
   "canvas": {
@@ -709,6 +803,8 @@
       "reference": "参考",
       "referenceTip": "从 Canvas 选图作为参考",
       "referenceTipAudio": "从 Canvas 选文字作为参考",
+      "referenceTipAudioMedia": "从 Canvas 选文字、图片或音频作为参考",
+      "referenceTipAudioSound": "从 Canvas 选文字或音频作为参考",
       "emptyImageReference": "尚未生成或上传",
       "emptyTextReference": "暂无内容",
       "refuseInsertModeOff": "这一档不使用参考素材",
@@ -779,7 +875,7 @@
       "imageParams": "参数",
       "videoParams": "参数",
       "videoPromptPlaceholder": "描述你想生成的视频，@ 引用参考",
-      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} other {参考素材}} —— 先把它连到这个节点，再在提示词里输入 @ 引用它。",
+      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} imageOrVideo {一张参考图或一段参考视频} other {参考素材}} —— 先把它连到这个节点，再在提示词里输入 @ 引用它。",
       "firstFrame": "首帧",
       "firstFrameTip": "挑一张图作为视频的第一帧",
       "removeFirstFrame": "移除首帧",
@@ -877,7 +973,6 @@
         "speakers": "说话人",
         "emotion": "情绪",
         "pronunciation_dict": "读音",
-        "loop": "无缝循环",
         "quality": "质量",
         "enable_image_search": "图片搜索",
         "enable_web_search": "网络搜索",
@@ -901,11 +996,11 @@
         "duration": "时长",
         "generate_audio": "生成音频",
         "enable_prompt_expansion": "扩写提示词",
-        "character_orientation": "朝向依据",
         "keep_original_sound": "保留原声",
+        "prime": "Prime",
+        "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",
-        "double_output": "生成两版",
         "light_azimuth": "光源方向",
         "light_elevation": "光源高度",
         "light_color": "光的颜色",
@@ -929,30 +1024,35 @@
         "texture_seed": "贴图种子",
         "texture_alignment": "贴图对齐",
         "orientation": "朝向",
-        "enable_image_autofix": "图片自动修正"
+        "enable_image_autofix": "图片自动修正",
+        "complexity": "构图规划",
+        "background_mode": "背景",
+        "instructions": "表达指示",
+        "glossaries": "术语表",
+        "split": "拆成"
       },
       "paramField": {
         "speaker": "名字",
         "voice": "音色",
         "text": "文字",
-        "pronunciation": "读作"
+        "pronunciation": "读作",
+        "source": "原词",
+        "target": "译为"
       },
       "storyboard": {
+        "shots": "镜头",
         "shot": "镜头 {n, number}",
         "removeShot": "删除",
         "addShot": "添加镜头",
         "shotPlaceholder": "描述这个镜头，@ 引用参考",
         "shotCapReached": "最多 {max, number} 个镜头",
         "noSecondToSpare": "加长总时长才能再加镜头",
-        "single": "单镜头",
-        "multi": "多镜头",
-        "multiHint": "逐个镜头自己写",
-        "auto": "自动多镜头",
-        "autoHint": "由模型自己拆分镜头"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "逐个镜头自己写"
       },
       "refuseStoryboardShotEmpty": "镜头 {shot, number} 没有内容",
       "refuseStoryboardTooMany": "最多 {limit, number} 个镜头",
-      "refuseStoryboardShotTooLong": "镜头 {shot, number} 超过 {limit, number} 字上限",
       "refuseStoryboardDurationMismatch": "镜头时长合计 {shots, number} 秒，视频时长 {total, number} 秒",
       "style": "风格",
       "styleTip": "从 Canvas 选最多 3 张图作为风格参考",
@@ -981,27 +1081,31 @@
       "integerBlank": "留空为自动",
       "ownKeyLabel": "你的 key",
       "studioKeyLabel": "Studio 的 key",
-      "alsoCredits": "积分",
       "usesOwnKey": "用你的 key，不扣积分",
       "usesStudioKey": "用 Studio 的 key，不扣积分",
-      "usesOwnKeyDescribing": "用你的 key；描述元素用积分",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分",
       "usesOwnKeyProcessing": "用你的 key；处理视频用积分",
       "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分"
     },
     "nodeMenu": {
       "generate": "生成",
       "upload": "上传",
+      "replace": "替换",
       "tools": "工具",
       "lock": "锁定节点",
       "unlock": "解锁节点",
       "resetEmpty": "重置为空图片",
       "history": "历史记录",
+      "annotate": "批注",
       "snapshot": "保存快照",
       "download": "下载",
       "understand": "理解",
       "transcribe": "转写",
       "openSourceAnimation": "打开源动画"
+    },
+    "replaceContent": {
+      "pickBanner": "点选一个同类节点，用它的内容替换",
+      "failed": "替换没有完成，请重试",
+      "pending": "替换中…"
     },
     "edge": {
       "delete": "删除连线"
@@ -1132,12 +1236,25 @@
         "tool_failed": "工具没能处理这个文件。",
         "no_audio_track": "{kind, select, audio {这段音频读不出声音。} other {这个视频没有音轨。}}",
         "cut_short": "内容太长，没能转写完。",
+        "upstream_failed": "上一步没有生成出来，这一步没有运行。",
+        "missing_source": "这个模型需要源素材，这一步没有给，没有运行。",
+        "prompt_not_taken": "这个模型在当前设置下不接受提示词，没有运行。",
+        "too_many_inputs": "这一步给模型的同类输入超过了它能接受的个数，没有运行。",
+        "param_too_short": "这个模型需要的一项设置是空的，没有运行。",
+        "storage_full": "Studio 存储已满，没有运行。",
+        "spend_cap_reached": "已达到每月消耗上限，没有运行。",
+        "account_inactive": "轮到这一步时，执行它的账号无法开始运行，没有运行。",
+        "no_access": "轮到这一步时，执行它的人已不能编辑这个 Project，没有运行。",
         "cancelled": "已取消。",
         "input_refused": "{model} 接不了现在的设置，请改设置或换个模型。",
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的 key：key 无效。到 BYOK 设置换 key。} no_balance {你的 {upstream} key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制你这把 key 的请求，稍后再试。} other {你的 {upstream} key 出错了。到 BYOK 设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了 Studio Admin 的 key：key 无效。请 Studio Admin 换 key。} no_balance {Studio Admin 的 {upstream} key 余额不足。请 Studio Admin 去 {upstream} 充值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了这个模型。请 Studio Admin 换一家上游。} rate_limited {{upstream} 在限制 Studio Admin 这把 key 的请求，稍后再试。} other {Studio Admin 的 {upstream} key 出错了。请 Studio Admin 检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这把 key：key 无效。到 BYOK 设置换 key。} no_balance {{upstream} 的 key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这把 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制这把 key 的请求，稍后再试。} other {{upstream} 的 key 出错了。到 BYOK 设置检查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的 key 已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的 Studio Admin 的 key 已被替换或删除，请重新运行。} other {这次运行用的 Studio Admin 的 {upstream} key 已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的 key 已被替换或删除，请重新运行。} other {这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}}}",
         "upstream_unavailable": "连不上 {upstream}，稍后再试。",
+        "upstream_not_offered": "这次运行用的上游在这里已不再提供 {model}，请重新运行。",
+        "tool_not_offered": "这个工具已不再提供。",
+        "model_retired": "这次运行用的模型已下架。",
+        "track_missing": "{track, select, speaker {这段音频里没有对白。} sfx {这段音频里没有音效。} bgm {这段音频里没有音乐。} other {这段音频里没有这类音轨。}}",
         "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
@@ -1160,6 +1277,8 @@
       "waitReasonOther": "发起人同时运行的任务已达上限，等发起人前面的任务结束后自动开始。",
       "waitReasonOtherLimit": "发起人同时运行的任务已达上限（{limit} 个），等发起人前面的任务结束后自动开始。",
       "waitReasonEach": "{count, plural, =1 {这条排队任务会在它的发起人同时运行的任务少于上限后自动开始。} other {每条排队任务会在它的发起人同时运行的任务少于上限后自动开始。}}",
+      "waitUpstream": "等上一步完成后开始。",
+      "waitUpstreamEach": "{count} 个任务在等上一步完成",
       "waitReasonEachLimit": "{count, plural, =1 {这条排队任务会在它的发起人同时运行的任务少于上限（{limit} 个）后自动开始。} other {每条排队任务会在它的发起人同时运行的任务少于上限（{limit} 个）后自动开始。}}"
     },
     "panel": {
@@ -1172,13 +1291,6 @@
         },
         "upscale": {
           "label": "放大"
-        },
-        "digital-human": {
-          "label": "数字人",
-          "slot": {
-            "audio": "选一个音频节点作为声音"
-          },
-          "prompt": "描述表情和动作"
         },
         "inpaint": {
           "label": "局部修改",
@@ -1314,11 +1426,14 @@
         },
         "transitions": {
           "label": "转场"
+        },
+        "translate": {
+          "label": "视频翻译"
         }
       },
       "audio": {
         "separate": {
-          "label": "人声分离"
+          "label": "音轨分离"
         },
         "denoise": {
           "label": "降噪"
@@ -1356,9 +1471,6 @@
         },
         "pitch": {
           "label": "变调"
-        },
-        "enhance": {
-          "label": "增强"
         }
       },
       "param": {
@@ -1455,13 +1567,14 @@
         "imageTooLarge": "这张图片太大，这台设备上无法调色。",
         "sourceTooLargeToExpand": "这张图片已经到外扩能做的最大尺寸。",
         "ratioTooLarge": "超出外扩能做的最大尺寸",
-        "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的音频。",
+        "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的{kind, select, video {视频} other {音频}}。",
         "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
         "joinClips": "片段 · 按顺序拼接，可拖动调整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再加一段才能执行。",
-        "joinTooMany": "最多 {n} 段"
+        "joinTooMany": "最多 {n} 段",
+        "outputsNote": "结果放进 {count} 个新节点：{names}"
       },
       "adjust": {
         "exposure": "曝光",
@@ -1646,7 +1759,10 @@
       "empty": "暂无模板",
       "unavailable": "当前不可用",
       "styleLoadFailed": "风格没有加载出来，请刷新页面后再试。",
-      "styleRemove": "去掉画风",
+      "styleRemove": {
+        "film-styles": "去掉画风",
+        "impact-accents": "去掉视觉重音"
+      },
       "styleEdited": "{name} · 已改",
       "goal": {
         "character": "角色设定与一致性",
@@ -2652,31 +2768,8 @@
       },
       "film-style-still": {
         "name": "名作画风定帧",
-        "description": "把你的主体画成一种经典画风里的一幕",
-        "prompt": "把 [📎 主体] 重画成下面这种画风里的一幕横幅画面。它的脸、外形和衣着一眼就能认出来；周围的场景就是这里写的，用这种画风画出来：{✏️ 场景，例如黄昏时站在起风的港口}。不加水印；只有下面的画风本身要求时才出现文字。",
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先放入一张你的主体图，再生成"
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "画风镜头",
-        "description": "先出画风定帧，再按这种画风自己的运镜动起来",
-        "prompt": "(💡 先生成画风定帧，再把它设为首帧)一段 5 秒、有声音的镜头，从首帧开始，每一帧都保持下面这种画风的样子：介质、颜色和肌理不变成别的介质。动的东西：{✏️ 动的东西，例如外套被风掀起、海鸥在头顶盘旋}。除了下面的画风本身要求的文字，画面里不出现文字。",
-        "node": {
-          "still": {
-            "name": "画风定帧",
-            "prompt": "把 [📎 主体] 重画成下面这种画风里的一幕横幅画面。它的脸、外形和衣着一眼就能认出来；周围的场景就是这里写的，用这种画风画出来：{✏️ 场景，例如黄昏时站在起风的港口}。不加水印；只有下面的画风本身要求时才出现文字。"
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先放入一张你的主体图，再生成画风定帧"
-          }
-        }
+        "description": "按你写的内容画一幕经典画风的画面",
+        "prompt": "用下面这种画风画一幅横幅画面：{✏️ 主体和场景，例如黄昏时站在起风港口的守灯人}。不加水印；只有下面的画风本身要求时才出现文字。"
       },
       "era-walkthrough-montage": {
         "name": "穿越年代",
@@ -2706,11 +2799,6 @@
             "note": "先放入一张你的角色图，再生成四个年代"
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "年代声床",
-        "description": "按一种经典画风的年代和介质配没有歌词的音乐",
-        "prompt": "一段 30 秒的声床音乐，没有歌词，情绪：{✏️ 情绪，例如明快俏皮}。"
       },
       "vehicle-speed-cutlist": {
         "name": "车辆高速快切",
@@ -2747,8 +2835,8 @@
       },
       "ambience-sfx-bed": {
         "name": "环境声床加拟音",
-        "description": "循环的环境声，加几个拟音点",
-        "prompt": "一段可以无缝循环的环境声床，地点是{✏️ 地点，例如老城区下雨的夜晚街道}。持续的那一层：{✏️ 持续的声音，例如雨打在石板路上、远处的车流}。里面有两三个拟音点：{✏️ 点状的声音，例如远处一扇门关上、近处有人走过}。每个声音都有远近，拟音点隔一阵出现一次，不踩节拍。没有音乐，没有人声。"
+        "description": "持续的环境声，加几个拟音点",
+        "prompt": "一段环境声床，地点是{✏️ 地点，例如老城区下雨的夜晚街道}。持续的那一层：{✏️ 持续的声音，例如雨打在石板路上、远处的车流}。里面有两三个拟音点：{✏️ 点状的声音，例如远处一扇门关上、近处有人走过}。每个声音都有远近，拟音点隔一阵出现一次，不踩节拍。没有音乐，没有人声。"
       },
       "voice-line": {
         "name": "配音台词",
@@ -3502,8 +3590,7 @@
         "nudgeFar": "移得更远",
         "pan": "平移",
         "zoom": "缩放",
-        "brushSize": "画笔或备注大小",
-        "deleteMark": "删除选中的备注",
+        "brushSize": "画笔大小",
         "closePanel": "关闭面板",
         "exitPick": "退出选取",
         "cancelNote": "取消放批注"
@@ -3516,7 +3603,10 @@
         "spaceDrag": "空格 + 拖动",
         "pinch": "双指捏合",
         "wheel": "滚轮"
-      }
+      },
+      "onSelect": "选中节点时",
+      "generateBelow": "生成面板显示在节点下方",
+      "toolsAbove": "工具显示在节点上方"
     },
     "textFullscreen": {
       "edit": "全屏编辑",
@@ -3525,6 +3615,32 @@
       "exit": "退出全屏",
       "inProgress": "正在全屏编辑",
       "readOnly": "只读"
+    },
+    "resultStrip": {
+      "split": "拆成 {count} 个独立节点"
+    },
+    "toolsBar": {
+      "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "批注 · {name}",
+      "failed": "批注没有保存成功。",
+      "placeholder": "写下要改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解决",
+      "discardTitle": "放弃这条批注？",
+      "discard": "放弃",
+      "keepWriting": "继续写",
+      "none": "还没有批注",
+      "noneOpen": "没有未解决的批注",
+      "replies": "{count} 条回复",
+      "whole": "整体",
+      "pin": "钉",
+      "hasPin": "有位置",
+      "hasDrawing": "有图形",
+      "draw": "画图",
+      "audioHint": "点时间条跳转，在上面拖动标出时间段",
+      "openCount": "{count} 条未解决的批注"
     }
   },
   "auth": {
@@ -3860,7 +3976,6 @@
       "description": "选 Space 类型 + 命名",
       "typeLabel": "类型",
       "typeAria": "Space 类型",
-      "notAvailable": "未实现",
       "nameLabel": "名称",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {还可输入 # 个字符}}",
@@ -3930,7 +4045,6 @@
         "ai_shorten": "缩写",
         "ai_translate": "翻译",
         "ai_tone": "改语气",
-        "ai_storyboard": "生成分镜表",
         "ai_custom": "自定义要求…"
       },
       "ai": {
@@ -3976,7 +4090,8 @@
         "resolve": "解决",
         "reopen": "重新打开",
         "deleteThread": "删除",
-        "deleteReply": "删除这条回复"
+        "deleteReply": "删除这条回复",
+        "edit": "编辑这条评论"
       },
       "schemaOutdated": {
         "headline": "Document 编辑器已更新",
@@ -3990,14 +4105,6 @@
         "show": "显示大纲",
         "hide": "隐藏大纲",
         "empty": "还没有标题"
-      },
-      "docMenu": {
-        "label": "整个 Document 的命令",
-        "saveSnapshot": "保存快照",
-        "restoreSnapshot": "恢复快照",
-        "comments": "批注",
-        "commentsUnresolved": "{count} 条未解决",
-        "commentsNone": "无"
       },
       "link": {
         "placeholder": "粘贴或输入网址",
@@ -4090,6 +4197,7 @@
         "ok": "确定"
       },
       "versions": {
+        "saveSnapshot": "保存快照",
         "title": "快照",
         "close": "关闭快照",
         "current": "当前内容",
@@ -4137,6 +4245,151 @@
       },
       "slashMenu": {
         "empty": "没有匹配项"
+      },
+      "settings": {
+        "kind": {
+          "character": "角色",
+          "scene": "场景",
+          "prop": "道具",
+          "shot": "分镜"
+        },
+        "field": {
+          "name": "名字",
+          "age": "年龄",
+          "gender": "性别",
+          "identity": "身份",
+          "look": "外貌",
+          "outfit": "服装",
+          "personality": "性格",
+          "place": "地点",
+          "interiorExterior": "内/外景",
+          "time": "时间",
+          "lightWeather": "光线天气",
+          "mood": "氛围",
+          "setDressing": "关键陈设",
+          "shape": "外形",
+          "material": "材质",
+          "color": "颜色",
+          "owner": "归属角色",
+          "storyRole": "剧情作用",
+          "shotSize": "景别",
+          "angle": "机位",
+          "movement": "运镜",
+          "picture": "画面内容",
+          "sound": "对白和声音",
+          "duration": "时长",
+          "notes": "备注"
+        },
+        "heading": {
+          "character": "角色设定",
+          "scene": "场景设定",
+          "prop": "道具设定",
+          "shot": "分镜设定"
+        },
+        "sourceNote": "从 Document「{document}」全文提取 · {date}",
+        "source": "{space} 第 {scenes} 场",
+        "scenesOnly": "第 {scenes} 场",
+        "missingCount": "{count, plural, other {缺 # 项}}",
+        "delete": "删除",
+        "missing": "缺",
+        "notFilled": "未填",
+        "suggestion": "AI 建议：{value}",
+        "basis": "（{basis}）",
+        "adopt": "采用",
+        "noSuggestion": "剧本里没写到，生成时会按模型的理解来，建议补上",
+        "style": "风格",
+        "styleNote": "建卡时选的，已经写进这张卡",
+        "noStyle": "建卡时没有选风格",
+        "prompt": "生成提示词",
+        "promptStyle": "含风格「{style}」",
+        "copy": "复制",
+        "copied": "提示词已复制",
+        "placeholder": "[{field}待补]",
+        "separator": "，"
+      },
+      "open": {
+        "chooseTitle": "打开「{file}」",
+        "replace": "覆盖当前内容",
+        "insert": "插入到末尾",
+        "replaced": "已用「{file}」覆盖。按 Cmd/Ctrl+Z 可以撤销。",
+        "unsupported": "不支持这种文件，可以打开 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」里没有读到文字。",
+        "unreadable": "「{file}」打不开，可能已损坏或设了密码。"
+      },
+      "rail": {
+        "open": "打开文件",
+        "comments": "批注",
+        "snapshots": "快照",
+        "extract": {
+          "character": "角色提取",
+          "scene": "场景提取",
+          "prop": "道具提取",
+          "shot": "分镜提取"
+        },
+        "styles": "风格设定"
+      },
+      "extract": {
+        "read": "读了 Document「{document}」全文",
+        "applyStyle": "应用风格",
+        "noStyle": "不用风格",
+        "stylesGroup": "风格设定里的风格",
+        "editStyles": "编辑风格设定…",
+        "styleNote": "插入的每张卡都写上这个风格",
+        "stylesLoading": "风格加载中…",
+        "stylesFailed": "风格没有加载出来，请刷新页面",
+        "reading": "正在读全文…",
+        "scenes": "第 {scenes} 场",
+        "empty": {
+          "character": "这个 Document 里没有找到角色",
+          "scene": "这个 Document 里没有找到场景",
+          "prop": "这个 Document 里没有找到道具",
+          "shot": "这个 Document 里没有拆出镜头"
+        },
+        "close": "关闭",
+        "stop": "停止",
+        "retry": "重新生成",
+        "picked": "选了 {count} 个",
+        "insert": "插入",
+        "insertHere": "这个 Document 末尾",
+        "insertOther": "另一个 Document 末尾",
+        "noOtherDocument": "这个 Project 里没有别的 Document",
+        "herePaused": "这个 Document 已满，请选另一个 Document",
+        "inserted": "插入 {added} 张卡",
+        "insertedOther": "在 Document「{document}」末尾插入 {count} 张卡",
+        "otherGone": "那个 Document 已经不在了",
+        "insertFailed": "插入失败",
+        "failed": "提取失败，请重试",
+        "emptyDocument": "Document 里还没有内容",
+        "tooLong": "Document 太长，提取最多 {limit} 字"
+      },
+      "styles": {
+        "title": "风格设定",
+        "intro": "整个 Project 共用。提取时选一个，写进卡片。",
+        "done": "完成",
+        "default": "默认",
+        "makeDefault": "设为默认",
+        "remove": "删除",
+        "add": "+ 加一个风格（{count}/{max}）",
+        "full": "已经 {max} 个，删掉一个才能再加",
+        "custom": "自己写的",
+        "customName": "自定义风格 {n}",
+        "name": "名字",
+        "text": "描述",
+        "deleted": "这个风格已被删除",
+        "loading": "加载中…",
+        "failed": "风格没有加载出来，请刷新页面",
+        "limit": "这个 Project 已经有 4 个风格，删掉一个才能再加",
+        "gone": "这个风格已被删除",
+        "added": "风格设定里已经有这个风格",
+        "picker": {
+          "title": "名作画风",
+          "count": "{count} 个，和 Canvas 模板里的是同一套",
+          "all": "全部",
+          "added": "已添加",
+          "write": "自己写一个",
+          "writeNote": "名字和描述都由你写"
+        },
+        "changeFailed": "风格设定没有保存"
       }
     },
     "readOnlyReconnect": "重新连接",
@@ -4548,8 +4801,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "通过邮箱邀请",
-    "invitePlaceholder": "邮箱地址",
+    "inviteSection": "邀请",
+    "invitePlaceholder": "输入名字或邮箱",
     "inviteButton": "发送邀请",
     "inviteSending": "发送中…",
     "inviteSent": "邀请已发送。",
@@ -4565,7 +4818,14 @@
     "pendingBadge": "{role} · 待确认",
     "revoke": "撤销",
     "revokeSuccess": "邀请已撤销。",
-    "revokeFailed": "无法撤销邀请，请重试。"
+    "revokeFailed": "无法撤销邀请，请重试。",
+    "inviteButtonCount": "发送邀请（{count}）",
+    "inviteEmailRow": "邀请 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀请",
+    "noOtherMembers": "Studio 里没有其他成员",
+    "noMatch": "没有匹配的成员",
+    "invitesSent": "已发送 {count} 份邀请。"
   },
   "notifications": {
     "title": "通知",
@@ -4573,6 +4833,27 @@
     "loading": "加载中…",
     "markRead": "标为已读",
     "markAllRead": "全部已读",
+    "subscriptionSettled": {
+      "title": "订阅相关会员状态已更新",
+      "effective": "截至 {asOf}，实际会员为 {tier}。",
+      "unavailable": "通知详情暂不可用。",
+      "situation": {
+        "none": "当前无有效订阅。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "订阅有效。",
+        "cancelling": "订阅将在当前周期结束。",
+        "upgradePending": "订阅升级待付款。",
+        "retrying": "订阅付款正在重试。",
+        "unexpected": "订阅状态暂不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授权有效至 {expiresAt}。",
+        "subscription": "订阅提供 {tier} 权益。",
+        "subscriptionUntil": "订阅 {tier} 权益有效至 {expiresAt}。",
+        "enterprise": "合同 {tier} 权益有效至 {expiresAt}。",
+        "self_hosted": "部署权益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申请 {project} 的 Editor 权限",
       "roleUpgradeApproved": "{actor} 通过了你在 {project} 的 Editor 权限",
@@ -4594,7 +4875,10 @@
       "storageQuotaExceeded": "存储已满",
       "creditRefundCompleted": "{credits} 积分的退款已完成",
       "creditRefundRejected": "{credits} 积分的退款申请未通过",
-      "creditRefundRestored": "{credits} 积分已恢复到你的账号"
+      "creditRefundRestored": "{credits} 积分已恢复到你的账号",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回复了「{space}」里的批注",
+      "annotationReply": "{actor} 回复了「{space}」里的批注"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4611,7 +4895,8 @@
       "hours": "{count} 小时后过期",
       "days": "{count} 天后过期"
     },
-    "openDecision": "去答复"
+    "openDecision": "去答复",
+    "openAnnotation": "打开"
   },
   "connection": {
     "banner": {
@@ -4635,16 +4920,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近参与的 Projects",
-      "collectionsTitle": "最近的 Collections",
-      "emptyProjects": "还没有最近的 Projects。",
-      "emptyCollections": "还没有最近的 Collections。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "你最近编辑、参与过的 Projects 和 Collections —— 跨你所有的 Studio,按最近时间排序。",
+      "subtitle": "你最近编辑、参与过的 Projects —— 跨你所有的 Studio,按最近时间排序。",
       "emptyTitle": "还没有最近的内容",
       "emptyHint": "你还没有创建或参与任何 Project。创建第一个 Project,或进入一个 Studio 开始创作 —— 之后你最近编辑的内容会显示在这里。",
       "loadError": "无法加载最近的 Projects，请刷新页面重试。",
@@ -4675,7 +4957,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "成员",
         "credits": "积分",
@@ -4697,8 +4978,6 @@
         "memberCount": "{count} 名成员"
       },
       "badge": {
-        "visibilityStudio": "Studio 内可见",
-        "visibilityPrivate": "私有",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4709,7 +4988,6 @@
         "kindAudio": "音频"
       },
       "card": {
-        "assetCount": "{count} 个素材",
         "more": "更多操作",
         "createdAt": "创建于 {time}",
         "rename": "改名",
@@ -4740,11 +5018,6 @@
         "createError": "创建 Project 失败",
         "emptyTitle": "还没有 Projects",
         "emptyHint": "Project 是你在无限 Canvas 上创作的地方。创建第一个 Project,开始你的创作。"
-      },
-      "collections": {
-        "new": "新建 Collection",
-        "emptyTitle": "还没有 Collections",
-        "emptyHint": "Collection 是跨 Projects 复用的素材集合(图 / 视频 / 音频)。后端能力上线后,这里会列出你创建的 Collection。"
       },
       "credits": {
         "spendableLabel": "这个 Studio 可用",
@@ -4855,7 +5128,7 @@
         "description": "简介",
         "dangerTitle": "危险操作",
         "transfer": "转让 Studio",
-        "dangerHint": "转让会把 Studio（含 Projects、Collections）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
+        "dangerHint": "转让会把 Studio（含 Projects）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
         "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是这个 Studio 的网址。修改不可撤销。",
         "transferTitle": "转让 Studio 所有权",
         "transferBody": "选择一位 Maintainer 成为新的 Admin。对方接受后转让才生效,你会变成 Maintainer。",
@@ -4906,7 +5179,6 @@
       },
       "dialog": {
         "newProjectTitle": "新建 Project",
-        "newCollectionTitle": "新建 Collection",
         "newStudioTitle": "新建 Studio",
         "studioLabel": "Studio",
         "nameLabel": "名称",
@@ -4914,7 +5186,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "不填会按名称自动生成",
         "slugHelperProject": "Project 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
-        "slugHelperCollection": "Collection 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "create": "创建",
         "cancel": "取消",
         "slugFormat": "要以小写字母开头，只能用小写字母、数字和连字符，连字符不能连用或放在末尾。",
@@ -4925,9 +5196,7 @@
         "slugAvailable": "该 Slug 可用",
         "createStudioError": "无法创建 Studio",
         "namePlaceholderStudio": "我的 Studio",
-        "namePlaceholderCollection": "我的 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "不填会按名称自动生成",
         "slugHelperStudio": "Studio 网址的一部分（/studio/…）。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "nameRequired": "请填写名称。",
         "slugRequired": "请填写 Slug。",
@@ -4937,7 +5206,6 @@
       },
       "toolbar": {
         "sortLabel": "排序",
-        "sortValue": "最近打开",
         "sort": {
           "opened": "最近打开",
           "edited": "最近修改",
@@ -4994,9 +5262,7 @@
     "rail": {
       "navLabel": "Studio 导航",
       "createProject": "新建 Project",
-      "createCollection": "新建 Collection",
       "createStudio": "新建 Studio",
-      "comingSoon": "即将推出",
       "recent": "最近",
       "personalStudio": "个人 Studio",
       "personalStudioEmpty": "还没有个人 Studio",
@@ -5014,9 +5280,7 @@
       "newSpace": "新建 Space",
       "revealActiveTab": "显示当前 Space",
       "agentHide": "收起 Agent 面板",
-      "agentShow": "展开 Agent 面板",
-      "openHistory": "对话历史",
-      "newConversation": "新建对话"
+      "agentShow": "展开 Agent 面板"
     },
     "aria": {
       "backToStudio": "返回 Studio",
@@ -5292,25 +5556,17 @@
     "heading": "BYOK 设置",
     "tabKeys": "上游 key",
     "tabModels": "模型",
-    "searchUpstreams": "搜索上游",
-    "added": "已添加",
-    "noneAdded": "还没有添加",
-    "notAddedGroup": "未添加 · {group}",
-    "groupLanguageModel": "语言模型",
-    "groupOfficial": "官方 API",
-    "groupReseller": "中转",
-    "noUpstreamMatch": "没有匹配的上游",
+    "languageModel": "语言模型",
     "connected": "已连通",
     "notConnected": "未连通",
     "lastChecked": "上次检测 {time}",
     "lastCheckedToday": "上次检测 今天 {time}",
     "balance": "余额 {amount}",
     "balanceKeyLimit": "这把 key 剩余额度 {amount}",
+    "keyUsage": "这把 key 已用 {total}，本月 {month}",
     "balanceForbidden": "这把 key 没有查余额的权限，换一把有账单权限的 key 就能看到。",
     "balanceNoCap": "这把 key 没设额度上限。",
     "balanceUnsupported": "这家查不到余额。",
-    "costsUnreadable": "这把 key 记不到实际花费，换一把有账单权限的 key 就能看到。",
-    "balanceAndCostsUnreadable": "这把 key 查不到余额和实际花费，换一把有账单权限的 key 就能看到。",
     "refresh": "刷新",
     "replace": "替换",
     "delete": "删除",
@@ -5327,12 +5583,14 @@
     "getKey": "到 {upstream} 获取 key",
     "runsModels": "这家能跑的模型",
     "runsNone": "这里没有能用它跑的模型。",
+    "runsSummary": "{count} 个媒体模型",
+    "runsSummaryOpenRouter": "语言模型和 {count} 个媒体模型",
     "openrouterNote": "所有语言模型调用（含网页动画）都用这把 key，不扣积分；网页动画的渲染仍扣积分。",
     "replaceTitle": "替换 {upstream} 的 key",
     "replaceBody": "保存前会先检测新 key 能不能连通。替换后，正在用旧 key 的任务可能会中断或失败。旧 key 若已泄露，请同时到 {upstream} 作废它。",
     "deleteTitle": "要删除 {upstream} 的 key 吗？",
     "deleteBody": "删除后，正在用这把 key 的任务可能会中断或失败，设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
-    "deleteBodyLanguage": "删除后，正在用这把 key 的任务可能会中断或失败，语言模型调用改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
+    "deleteBodyOpenRouter": "删除后，正在用这把 key 的任务可能会中断或失败，语言模型调用和设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
     "platformKey": "平台的 key（扣积分）",
     "modelsIntro": "没选的模型用平台的 key，扣积分。只列出你已填 key 的上游能跑的模型。",
     "modelsEmpty": "添加上游的 key 后，在这里选模型用哪家；没选的都用平台的 key。",
@@ -5823,5 +6081,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下载 {received}",
     "close": "关闭"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "这条批注所在的内容已被删除",
+      "earlierMedia": "这条批注在早先的版本上，从历史记录恢复后可以看到",
+      "earlierMediaReadOnly": "这条批注在早先的版本上",
+      "empty": "没有成员",
+      "noticeFailed": "通知没有发出去",
+      "spaceGone": "这个 Space 已删除",
+      "commentGone": "这条批注已删除",
+      "threadGone": "这条批注已删除"
+    }
   }
 }

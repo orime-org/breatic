@@ -14,6 +14,7 @@
 # landing read. Needs Docker and network access for the install.
 # IMAGE names the image (default breatic-ingest-media-test:local); BUILD=0 skips the build and uses IMAGE as it is.
 # DOCKERFILE picks the Dockerfile to build (default packages/ingest/Dockerfile).
+# SHARD=N/M runs the Nth of M shards of the selected files (vitest --shard), as the CI media job does.
 #
 # GL=1 runs the tests in the MiniToolContainerGl image: it builds the `gl` variant of the Dockerfile (VARIANT=gl) into
 # IMAGE (default breatic-ingest-gl-test:local), sets MINI_TOOL_CONTAINER_GL=1 so the GL-only cases run instead of
@@ -36,6 +37,7 @@ fi
 pnpm_version=$(node -p "require('$root/package.json').packageManager.split('@')[1]")
 filters=("$@")
 [[ ${#filters[@]} -gt 0 ]] || filters=(container/__tests__ src/__tests__/seek-landing-read.node.test.ts)
+[[ -z "${SHARD:-}" ]] || filters+=("--shard=$SHARD")
 
 # BUILD=0 reuses an image already built from this Dockerfile (the OpenCV stage takes long under emulation).
 [[ "${BUILD:-1}" == 0 ]] || docker build --platform "$platform" -f "$dockerfile" --build-arg VARIANT="$variant" -t "$image" "$root"
@@ -58,5 +60,7 @@ docker run --rm --init --platform "$platform" -v "$root:/repo:ro" -e PNPM_VERSIO
   cd /work
   pnpm install --frozen-lockfile $install_flags --filter @breatic/ingest... >/dev/null
   cd packages/ingest
-  pnpm exec vitest run --project node "$@"
+  # A fontkit build and FFmpeg encodes share the runner CPU. Run one file at a time so a font setup hook does not
+  # compete with concurrent media jobs; retain every selected file and its existing hook and test deadlines.
+  pnpm exec vitest run --project node --no-file-parallelism "$@"
 ' sh "${filters[@]}"

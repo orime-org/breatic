@@ -18,12 +18,13 @@ export {
   type UnavailableReason,
 } from "@provider/errors.js";
 export { ACCOUNT_LLM_UPSTREAM, MalformedKey, type KeySet } from "@provider/keys.js";
-export type { KeyBalance, KeyCheck } from "@provider/check-key.js";
-export { costSchema, type Cost, type CostLookup, type Payer, type PendingCost, type TokenBuckets } from "@provider/cost.js";
+export type { KeyBalance, KeyCheck, KeyUsage } from "@provider/check-key.js";
+export { costSchema, type Cost, type CostLookup, type Payer, type PendingCost, type RunPart, type TokenBuckets } from "@provider/cost.js";
 export { createProvider, type Provider, type ProviderOptions } from "@provider/provider.js";
 export { providerErrorOf, readContextOverflow, unrecognised400, type ContextOverflow } from "@provider/llm/context-overflow.js";
 export type { Route } from "@provider/routing/route.js";
-export type { InputLimit, RejectedInput } from "@provider/pricing/estimate.js";
+export { SYSTEM_PART_ORDER } from "@provider/llm/api.js";
+export { routeOn, type Availability, type InputLimit, type RejectedInput } from "@provider/pricing/estimate.js";
 export type { MessagesCallEnd, MessagesCandidate, MessagesPlan, MessagesTokens } from "@provider/messages/relay.js";
 export { ProviderConfigError, type CatalogShape, type ProviderConfigInput } from "@provider/config/schema.js";
 export type {
@@ -34,6 +35,7 @@ export type {
   JudgeRequest,
   LlmApi,
   PreparedCall,
+  SystemPart,
   SystemParts,
   UnderstandAnswer,
   UnderstandMedia,

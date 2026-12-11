@@ -18,6 +18,7 @@ import {
   NOBODY,
 } from '@web/spaces/canvas/nodes/_shared/node-occupants-context';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
+import { NodeResultStripHost } from '@web/spaces/canvas/nodes/_shared/NodeResultStripHost';
 import { NodeBusyContext } from '@web/spaces/canvas/nodes/_shared/node-peer-activity-context';
 import { useDevicePixelRatio } from '@web/lib/device-pixel-ratio';
 import { usePreviewWidth } from '@web/lib/preview-src';
@@ -37,7 +38,6 @@ import { NodeDrawLayer } from '@web/spaces/canvas/mini-tool/NodeDrawLayer';
 import { NodeAdjustLayer } from '@web/spaces/canvas/mini-tool/NodeAdjustLayer';
 import { NodeExpandLayer } from '@web/spaces/canvas/mini-tool/NodeExpandLayer';
 import { NodeGridLayer } from '@web/spaces/canvas/mini-tool/NodeGridLayer';
-import { NodeMarkLayer } from '@web/spaces/canvas/mini-tool/NodeMarkLayer';
 import { TaskCountColumn } from '@web/spaces/canvas/tasks/TaskCountColumn';
 import type { TaskListKind } from '@web/spaces/canvas/tasks/TaskStatusDot';
 import { typedViewOf } from '@web/data/yjs/node-view';
@@ -236,6 +236,7 @@ function makeFlowNode(
                     onRename={onRename}
                     onActivate={onActivate}
                   />
+                  {type === 'image' || type === 'video' || type === 'audio' ? <NodeResultStripHost nodeId={props.id} medium={type} data={data} shown={cellMeetsTargetSize(zoom)} /> : null}
                   {/* The resize controls render AFTER the body for the same reason
                 the connection handles below do: absolutely-positioned siblings
                 paint in DOM order, and a Group's body fills the whole rect. An
@@ -296,7 +297,6 @@ function makeFlowNode(
                   {takesEdges ? <NodeGridLayer nodeId={props.id} wrapper={wrapper} /> : null}
                   {takesEdges ? <NodeAdjustLayer nodeId={props.id} wrapper={wrapper} /> : null}
                   {takesEdges ? <NodeExpandLayer nodeId={props.id} wrapper={wrapper} /> : null}
-                  {takesEdges ? <NodeMarkLayer nodeId={props.id} wrapper={wrapper} /> : null}
                   {/* Outside the node's own box, so it never covers content and
                 never changes what the body is sized to. It counter-scales on
                 the same factor as the name header. Once the canvas has taken

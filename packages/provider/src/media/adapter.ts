@@ -7,13 +7,15 @@
  * the upstream's kind (`mediaAdapter` or `adapterOf` in `media/adapters.ts`).
  */
 
-import type { MediaBinding, UpstreamDecl } from "@provider/config/schema.js";
-import type { Cost, Payer } from "@provider/cost.js";
+import type { MediaBinding, ProviderConfig, UpstreamDecl } from "@provider/config/schema.js";
+import { termsOf } from "@provider/config/fee.js";
+import { charge, rate, type Cost, type Payer, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, isSuccess, send, type ReadOptions } from "@provider/http/request.js";
-import { buildBody } from "@provider/media/body.js";
+import type { KeySet } from "@provider/keys.js";
 import type { MediaWarning, StepKind } from "@provider/media/runner.js";
+import type { PricingRule } from "@provider/pricing/estimate.js";
 
 /** One upstream as a call reaches it. */
 export interface Reach {
@@ -38,19 +40,24 @@ export interface Submitted {
   predictionId: string | undefined;
   /** The outputs, when the submit already finished. */
   outputs: unknown[] | undefined;
-  /** Data of the adapter's own that later questions about this prediction need; it survives a JSON round trip in the ticket. */
-  handle?: Record<string, string>;
   /** Why the step fails although the upstream took it (an answer over the read limit, a run failed at once); it is billed under `predictionId`. */
   error?: string;
+  /**
+   * What the answer itself says the step cost, when it says (an OpenRouter image's or music's `usage.cost`): the runner
+   * rates it at once and never asks billing about the step again.
+   */
+  charge?: UpstreamCharge;
   /** The upstream's own error fields beside `error` (such as its code and error), kept as it answered for the application to read. */
   detail?: unknown;
+  /** What each output is, in the outputs' order, when the answer names it (an OpenRouter separated track's type). */
+  labels?: string[];
 }
 
 /** What one question about a prediction answered. */
 export type Asked =
-  /** `handle` replaces the step's handle for the next question; it survives a JSON round trip in the ticket. */
-  | { state: "running"; handle?: Record<string, string> }
-  | { state: "done"; outputs: unknown[] }
+  | { state: "running" }
+  /** `labels` names each output, in their order, when the upstream names them (a separated track's type). */
+  | { state: "done"; outputs: unknown[]; labels?: string[] }
   /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would; `detail` is the upstream's own error fields (such as its code and error), kept as it answered. */
   | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
 
@@ -60,18 +67,15 @@ export interface StepOutput {
   param?: string;
   id?: string;
   voiceId?: string;
-  /** An element's place in its pool, and its id. */
-  index?: number;
-  elementId?: string;
   urls?: string[];
+  /** What each of `urls` is, in their order, when the answer named it. */
+  labels?: string[];
   /** One url, as steps stored it before lists. */
   url?: string;
   /** Whether the id came from the caller's clone cache. */
   cached?: boolean;
   /** The prediction to bill. */
   prediction?: string;
-  /** An element's description, as legacy rows stored it. */
-  description?: string;
   error?: string;
 }
 
@@ -95,9 +99,6 @@ export interface StepContext {
    * @throws {Error} When no step before made one.
    */
   generated(): string;
-  /** For an element step: what its describe step wrote. */
-  description: string | undefined;
-  itemIndex: number | null;
   /** The param the step serves. */
   param: string | undefined;
 }
@@ -109,36 +110,48 @@ export interface StepCodec {
   output(outputs: readonly unknown[], context: StepContext): StepOutput;
 }
 
-/** How a refused submit reads: a lasting answer of this upstream, or neither. */
-export type Refusal = "model_not_found" | "insufficient_balance" | undefined;
-
-/** What a question about a prediction needs besides its id. */
-export interface AskContext {
-  binding: MediaBinding;
-  /** What the submit handed back for later questions, if it did. */
-  handle: Record<string, string> | undefined;
-  /** The kind of step asked about: the model's own call reads output files, an extra step its own fields. */
-  kind: StepKind;
-}
+/** How a refused submit reads: a lasting answer of this upstream, a failure of the provider behind it, or neither. */
+export type Refusal = "model_not_found" | "insufficient_balance" | "provider_unavailable" | undefined;
 
 /** One media upstream kind. */
 export interface MediaAdapter {
-  /** Submit one step of a kind; resent only when the HTTP module knows the upstream did not process it. */
-  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, kind: StepKind): Promise<Submitted>;
-  /** Ask once about a prediction. */
-  ask(reach: Reach, predictionId: string, bounds: RequestBounds, context: AskContext): Promise<Asked>;
+  /** Submit one step of a binding; resent only when the HTTP module knows the upstream did not process it. */
+  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, binding: MediaBinding): Promise<Submitted>;
   /**
-   * What a prediction cost: pending while the upstream answers that it has not billed it yet, missing on the last
-   * attempt; a failed query or an answer it cannot read is missing on every attempt, since the transport already sent
-   * it three times.
+   * Whether a step of a kind of a binding is one synchronous call, whose submit does the whole work and answers its
+   * outputs: the runner marks its send `sync`, so the caller can make it without holding its own place.
    */
-  billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }>;
+  sync(binding: MediaBinding, kind: StepKind): boolean;
+  /** Ask once about a prediction. */
+  ask(reach: Reach, predictionId: string, bounds: RequestBounds): Promise<Asked>;
+  /**
+   * What a prediction was charged, before it is rated (read it through `billedCost`): pending while the upstream answers
+   * that it has not billed it yet, missing on the last attempt; a failed query or an answer it cannot read is missing on
+   * every attempt, since the transport already sent it three times.
+   */
+  billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }>;
   /** What a refused submit says, read this upstream's way. */
   refusal(error: HttpStatus): Refusal;
   /** Whether the upstream's failure words say a cached clone is gone. */
   gone(kind: string, message: string, id: string): boolean;
   /** The extra step kinds this upstream speaks, and how. */
-  steps: Partial<Record<Exclude<StepKind, "generate" | "describe">, StepCodec>>;
+  steps: Partial<Record<Exclude<StepKind, "generate">, StepCodec>>;
+  /**
+   * The model each kind of extra step runs as, for an upstream whose bindings are generated rather than written (the
+   * exclusive gateway's): a generated binding's step is sent there.
+   */
+  stepModels?: Partial<Record<Exclude<StepKind, "generate" | "voice">, string>>;
+  /**
+   * The prices the upstream publishes in our pricing rule format, read on the deployment's keys (the exclusive
+   * gateway's): its bindings are generated, so it carries no price in the configuration.
+   */
+  prices?: (config: ProviderConfig, upstream: string, keys: KeySet) => PublishedPrices;
+}
+
+/** The pricing rules an upstream publishes, as provider holds them. */
+export interface PublishedPrices {
+  /** A model's rule, by our model id or a step model's; reading one starts a read of the list when it is due. */
+  ruleOf(model: string): PricingRule | undefined;
 }
 
 /** The largest JSON answer read from a media upstream. */
@@ -242,8 +255,23 @@ export function outputUrls(outputs: readonly unknown[]): string[] {
  * @param reason - Why the upstream did not say.
  * @returns Missing on the last attempt, otherwise a lookup to ask again with.
  */
-export function unbilled(reach: Reach, predictionId: string, lastAttempt: boolean, reason: string): Cost {
-  return lastAttempt ? { state: "missing", reason } : { state: "pending", lookup: { upstream: reach.name, predictionId } };
+export function unbilled(reach: Reach, predictionId: string, lastAttempt: boolean, reason: string): UpstreamCharge {
+  return lastAttempt ? charge.missing(reason) : charge.pending({ upstream: reach.name, predictionId });
+}
+
+/**
+ * What a prediction cost: the upstream's billing read, rated on the keys that reached it. The one way a media charge
+ * becomes a Cost, for the runner's finish and a later lookup alike.
+ * @param adapter - The upstream's adapter.
+ * @param reach - The upstream, its declaration and whose key reached it.
+ * @param predictionId - The prediction.
+ * @param bounds - The read's bounds.
+ * @param lastAttempt - Whether no later lookup follows.
+ * @returns The cost and anything to log.
+ */
+export async function billedCost(adapter: MediaAdapter, reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
+  const read = await adapter.billed(reach, predictionId, bounds, lastAttempt);
+  return { cost: rate(read.cost, termsOf(reach.name, reach.decl, reach.owner)), warnings: read.warnings };
 }
 
 /**
@@ -253,8 +281,8 @@ export function unbilled(reach: Reach, predictionId: string, lastAttempt: boolea
  * @param detail - What the warning logs.
  * @returns The missing cost and its warning.
  */
-export function billingMissing(code: string, detail: Record<string, unknown>): { cost: Cost; warnings: MediaWarning[] } {
-  return { cost: { state: "missing", reason: code }, warnings: [{ code, detail }] };
+export function billingMissing(code: string, detail: Record<string, unknown>): { cost: UpstreamCharge; warnings: MediaWarning[] } {
+  return { cost: charge.missing(code), warnings: [{ code, detail }] };
 }
 
 /**
@@ -276,20 +304,13 @@ export function bearerHeaders(reach: Reach): Record<string, string> {
 }
 
 /**
- * Whether MiniMax's words say a voice id it once gave is gone (probed on WaveSpeed 2026-09-28); a
- * reseller passes MiniMax's error through.
+ * Whether a model vendor's words say a clone it once made is gone, by the clone's kind: every reseller and our gateway
+ * pass the vendor's error through. MiniMax's words for a voice were probed on WaveSpeed 2026-09-28; Mureka answers an
+ * unknown vocal with the words it uses for any refused input, so a vocal has no rule.
+ * @param kind - The clone's kind.
  * @param message - The upstream's words.
- * @returns True when the voice is gone.
+ * @returns True when the clone is gone.
  */
-export function minimaxVoiceGone(message: string): boolean {
-  return /Voice ID does not exist/.test(message);
+export function vendorCloneGone(kind: string, message: string): boolean {
+  return kind === "voice" && /Voice ID does not exist/.test(message);
 }
-
-/**
- * MiniMax's clone on a reseller that makes the voice id and answers it. The clone's preview text is
- * not sent: the speak step after it says the run's text.
- */
-export const resellerVoiceClone: StepCodec = {
-  body: (context) => buildBody(context.binding, { params: context.params, prompt: "" }),
-  output: (outputs) => ({ voiceId: outputField(outputs, "custom_voice_id") }),
-};

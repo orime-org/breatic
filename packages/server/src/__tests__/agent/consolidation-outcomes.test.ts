@@ -286,6 +286,19 @@ describe("a consolidation that works", () => {
     expect(prompt()).toContain("what was settled so far");
   });
 
+  it("shows the model the role this conversation's Agent works in, and files notes on how it plays the role under the conversation (inner#2322)", async () => {
+    await consolidate({ role: { template: "character", prompt: "You play Forrest." } });
+
+    expect(prompt()).toContain("<agent_role>\nYou play Forrest.\n</agent_role>");
+    expect(prompt()).toContain('What the user asks of this conversation\'s Agent itself, about how it works or plays its role, is "conversation".');
+  });
+
+  it("says there is no role when the conversation's Agent has none", async () => {
+    await consolidate();
+
+    expect(prompt()).toContain("The role this conversation's Agent works in:\n(none)");
+  });
+
   it("puts the window where the prompt says the window goes, even when memory holds the placeholder", async () => {
     await consolidate();
 

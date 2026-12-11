@@ -13,8 +13,10 @@ import type { Route } from "../../routing/route.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner, type MediaTicket } from "../runner.js";
 import { accepted, billedIds, billing, fakeUpstream, finishedAtOnce, result, submits, type FakeUpstream, type Reply } from "./fake-upstream.js";
 import { accountKeys } from "../../__tests__/keys-harness.js";
+import { feeArb, rawCharged, withFees, type Fees } from "../../__tests__/rated-harness.js";
 
-// Every billed answer reaches the caller once, whatever way the run ends.
+// Every billed answer reaches the caller once, whatever way the run ends, its known amount the upstream's raw one
+// times one plus its top-up fee only on our keys.
 
 const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
 const DEFAULT: Route = { mode: "default" };
@@ -60,14 +62,15 @@ const tripoRig: Partial<MediaBinding> = {
 
 /**
  * The configuration of these cases.
+ * @param fees - The top-up fee each upstream's credits carry; none by default.
  * @returns The raw configuration.
  */
-function config(): ProviderConfigInput {
+function config(fees: Fees = {}): ProviderConfigInput {
   return {
-    upstreams: {
+    upstreams: withFees({
       ws_a: { kind: "wavespeed", base_url: a.url, key_env: "WS_A_KEY" },
       ws_b: { kind: "wavespeed", base_url: b.url, key_env: "WS_B_KEY" },
-    },
+    }, fees),
     media: {
       models: {
         seedance: { upstreams: [bound("ws_a", 1, { prompt_field: "prompt" }), bound("ws_b", 2, { prompt_field: "prompt" })] },
@@ -82,24 +85,34 @@ function config(): ProviderConfigInput {
 
 /**
  * The provider over the fakes.
+ * @param fees - The top-up fee each upstream's credits carry; none by default.
  * @returns The provider.
  */
-function provider(): Provider {
+function provider(fees: Fees = {}): Provider {
   const keys: Record<string, string> = { WS_A_KEY: "key-a", WS_B_KEY: "key-b" };
-  return createProvider({ config: config(), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
+  return createProvider({ config: config(fees), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
 }
 
 /**
  * A runner over the fakes.
+ * @param fees - The top-up fee each upstream's credits carry; none by default.
  * @returns The runner.
  */
-const runner = (): MediaRunner => createMediaRunner(provider(), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: POLL_MS });
+const runner = (fees: Fees = {}): MediaRunner => createMediaRunner(provider(fees), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: POLL_MS });
 
 const stored = (ticket: MediaTicket): MediaTicket => JSON.parse(JSON.stringify(ticket)) as MediaTicket;
 const live = (): { deadlineAt: number } => ({ deadlineAt: Date.now() + 60_000 });
 const options = { idempotencyKey: "task-1", sourceKeys: { "https://cdn.example/a.mp3": "sha-a" }, clones: [], durations: {} };
 const video = { prompt: "a fox in snow", params: {} };
 const speech = { prompt: "hello there", params: { audio: "https://cdn.example/a.mp3" } };
+
+/**
+ * The next answer of a script, or its default once the script is spent.
+ * @param script - The script.
+ * @param fallback - The default.
+ * @returns The answer.
+ */
+const draw = <T>(script: { list: readonly T[]; at: number }, fallback: T): T => script.list[script.at++] ?? fallback;
 
 /**
  * Narrow an answer to one state, failing the case otherwise.
@@ -261,7 +274,7 @@ describe("billing", () => {
       return ++searches === 1 ? { status: 503, body: {} } : billing([{ type: "deduct", price: 0.2 }]);
     });
     const done = expectState(await submitVideo(runner()) as MediaAnswer, "done");
-    expect(done.costs).toEqual([{ state: "known", usd: 0.2, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd: 0.2, source: "billing", upstream: "ws_a" }]);
     expect(searches).toBe(2);
   });
 });
@@ -277,22 +290,24 @@ describe("a failed prediction's words", () => {
 });
 
 describe("a legacy step's inline cost", () => {
-  it("is carried as a reported cost beside the billing of the predictions", async () => {
+  it.each([0, 0.5])("is carried as a reported cost beside the billing of the predictions, rated with the upstream's fee of %s", async (fee) => {
     a.answer(({ method, path }) => {
       if (path === "/billings/search") return billing([{ type: "deduct", price: 0.1 }]);
       return method === "POST" ? accepted("p-speak") : result("p-speak", "completed", ["https://out.example/s.mp3"]);
     });
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
-    const r = runner();
+    const r = runner(fee === 0 ? {} : { ws_a: fee });
     const next = expectState(await r.ticketFromLegacy("voice-clone", speech, DEFAULT, options, legacy), "send");
     const speaking = expectState(await r.send(stored(next.ticket), live()), "running");
     const done = expectState(await r.poll(stored(speaking.ticket), live()), "done");
-    expect(done.costs).toContainEqual({ state: "known", usd: 0.12, source: "reported" });
+    expect(done.costs).toContainEqual(fee === 0
+      ? { state: "known", usd: 0.12, source: "reported", upstream: "ws_a" }
+      : { state: "known", usd: 0.12 * (1 + fee), upstreamUsd: 0.12, source: "reported", upstream: "ws_a" });
   });
 });
 
@@ -333,7 +348,7 @@ describe("a billing read is a side request", () => {
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000 }), "done");
     expect(Date.now() - started).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   }, 60_000);
 
   it("hands back a finished run of two predictions within one side-request limit while its billing endpoint hangs", async () => {
@@ -353,7 +368,7 @@ describe("a billing read is a side request", () => {
     }
     const done = expectState(answer, "done");
     expect(lastCallMs).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }, { state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }, { state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   }, 90_000);
 
   it("stops a billing read at the call's own deadline when that comes sooner, its cost missing", async () => {
@@ -363,7 +378,7 @@ describe("a billing read is a side request", () => {
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 2_000 }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   });
 
   it("stops a billing read when the caller stops, its cost missing", async () => {
@@ -375,7 +390,7 @@ describe("a billing read is a side request", () => {
     setTimeout(() => stop.abort(), 1_000);
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000, signal: stop.signal }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   });
 
   it("ends a last cost lookup within the side-request limit while the billing endpoint hangs, its cost missing", async () => {
@@ -393,7 +408,8 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
 
   it("property: whatever the submits and polls answer", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.constantFrom(...SUBMITS), { maxLength: 6 }), fc.array(fc.constantFrom(...POLLS), { maxLength: 6 }), fc.boolean(), async (submitScript, pollScript, onAccount) => {
+      fc.asyncProperty(fc.array(fc.constantFrom(...SUBMITS), { maxLength: 6 }), fc.array(fc.constantFrom(...POLLS), { maxLength: 6 }), fc.boolean(), fc.record({ ws_a: feeArb, ws_b: feeArb }), fc.integer({ min: 4, max: 30 }), async (submitScript, pollScript, onAccount, fees, k) => {
+        const price = 2 ** -k;
         // On the payer's own WaveSpeed key (inner#1953) the run is held to that upstream and its failures are the key's.
         const keys = onAccount ? { keys: accountKeys({ ws_a: "acct-ws" }) } : {};
         vi.spyOn(Math, "random").mockReturnValue(0);
@@ -402,7 +418,7 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         let acceptedCount = 0;
         let unreadable = 0;
         const fake = ({ method, path }: { method: string; path: string }): ReturnType<typeof accepted> => {
-          if (path === "/billings/search") return billing([{ type: "deduct", price: 0.1 }]);
+          if (path === "/billings/search") return billing([{ type: "deduct", price }]);
           const id = path.split("/")[2] ?? "";
           if (method !== "POST") {
             const next = pollScript[p++] ?? "completed";
@@ -421,7 +437,7 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         };
         a.answer(fake);
         b.answer(fake);
-        const r = runner();
+        const r = runner(fees);
         const reached: Cost[] = [];
         let answer: MediaAnswer = await r.plan("voice-clone", speech, DEFAULT, { ...options, ...keys });
         let ended = false;
@@ -448,55 +464,62 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         expect(billingEntries).toBe(acceptedCount);
         expect(reached.filter((c) => c.state === "missing")).toHaveLength(unreadable);
         if (onAccount) expect(reached.map((cost) => cost.payer)).toEqual(reached.map(() => "account"));
+        for (const cost of reached) if (cost.state === "known") expect(rawCharged(cost, fees)).toBe(price);
+        // A billing lookup left pending is rated the same way once it is answered.
+        const p2 = provider(fees);
+        for (const cost of reached) {
+          if (cost.state !== "pending") continue;
+          const found = await p2.cost.lookup(cost.lookup, { lastAttempt: true, ...(onAccount ? { keys: accountKeys({ ws_a: "acct-ws" }) } : {}) });
+          expect(rawCharged(found, fees)).toBe(price);
+        }
       }),
       { numRuns: 40 },
     );
   });
 });
 
-describe("a run's billed answers on fal and SandBase reach the caller once, however it ends (critical path)", () => {
-  const FAL_SUBMITS = ["accept", "unreadable", "cut", "busy", "locked", "noModel", "cut503", "cut429", "cut403Locked", "cut400"] as const;
-  const FAL_STATUSES = ["inProgress", "completed", "completedWithError"] as const;
-  const FAL_RESULTS = ["ok", "dataUri", "busyForAPoll", "refused"] as const;
-  const FAL_BILLINGS = ["events", "none", "forbidden", "busy", "malformed"] as const;
-  /** A refusal whose body breaks off, with and without an id header: billed by nobody. */
-  const CUT_REFUSALS = ["cut503", "cut503Named", "cut429", "cut429Named", "cut402", "cut402Named", "cut400", "cut400Named"] as const;
-  const SB_SUBMITS = ["accept", "finishNow", "finishNowDataUri", "finishNowNoId", "failedNow", "overLimitNamed", "overLimitUnnamed", "unreadable", "cutNamed", "cutUnnamed", "cutEmptyTaskId", "emptyId", "emptyHeader", "busy", "balance", "noModel", ...CUT_REFUSALS] as const;
-  const SB_ASKS = ["running", "completed", "completedEmpty", "dataUri", "failed", "overLimit", "busy"] as const;
-  const SB_COSTS = ["settled", "unsettled", "unknown", "busy", "malformed", "noCost"] as const;
-  /** The caller's media limit here: a SandBase answer carrying a bigger inline file is over the read limit. */
+describe("a run's billed answers on WaveSpeed and OpenRouter's video API reach the caller once, however it ends (critical path)", () => {
+  const WS_SUBMITS = ["accept", "unreadable", "cut", "busy", "credits", "noModel", "cut503", "cut429", "cut400"] as const;
+  const WS_RESULTS = ["completed", "processing", "failed", "dataUri", "busyForAPoll"] as const;
+  const WS_BILLINGS = ["billed", "none", "busy", "malformed"] as const;
+  /** A refusal whose body breaks off: billed by nobody. */
+  const CUT_REFUSALS = ["cut503", "cut429", "cut402", "cut400"] as const;
+  const OR_SUBMITS = ["accept", "unreadable", "cut", "emptyId", "busy", "balance", "keySpent", "noModel", "moderation", ...CUT_REFUSALS] as const;
+  /** What `GET /videos/{id}` answers, to a question and to the cost read after it alike. */
+  const OR_JOBS = ["pending", "completed", "completedCostless", "completedNoUrls", "failed", "busy"] as const;
+  /** What `GET /generation` answers when the job states no cost. */
+  const OR_GENERATIONS = ["settled", "unsettled", "busy"] as const;
+  /** The caller's media limit here: WaveSpeed's inline result stays under it. */
   const MAX_MEDIA_BYTES = 2_000;
   const smallDataUri = `data:audio/mpeg;base64,${Buffer.from("ID3 tiny").toString("base64")}`;
-  const bigDataUri = `data:audio/mpeg;base64,${Buffer.alloc(MAX_MEDIA_BYTES * 2, 7).toString("base64")}`;
   const song = { prompt: "a song", params: { song: "https://cdn.example/a.mp3" } };
 
   /**
-   * fal (on fake a) with a reference upload before the song, and SandBase (on fake b) with the song alone.
-   * @param falFirst - Whether fal has the lower weight.
+   * WaveSpeed (on fake a) with a reference upload before the song, and OpenRouter's video API (on fake b) with the song alone.
+   * @param wsFirst - Whether WaveSpeed has the lower weight.
+   * @param fees - The top-up fee each upstream's credits carry; none by default.
    * @returns The raw configuration.
    */
-  function resellers(falFirst: boolean): ProviderConfigInput {
+  function resellers(wsFirst: boolean, fees: Fees = {}): ProviderConfigInput {
     return {
-      upstreams: {
-        fal: { kind: "fal", base_url: a.url, billing_url: `${a.url}/v1`, key_env: "FAL_KEY" },
-        // A completed run without outputs fails at the next poll, so the property reaches that ending too.
-        sandbase: { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 1 },
-      },
+      upstreams: withFees({
+        ws: { kind: "wavespeed", base_url: a.url, key_env: "WAVESPEED_API_KEY" },
+        openrouter: { kind: "openrouter", base_url: `${b.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
+      }, fees),
       media: {
         models: {
           song: {
             upstreams: [
               {
-                upstream: "fal",
-                weight: falFirst ? 1 : 2,
+                upstream: "ws",
+                weight: wsFirst ? 1 : 2,
                 model_id: "mureka/song",
                 prompt_field: "prompt",
                 params: { song: { field: "reference_id" } },
                 extra_steps: [{ kind: "upload_reference", endpoint: "mureka/upload", at: "before", for_param: "song" }],
-                output_field: "audio",
                 pricing,
               },
-              { upstream: "sandbase", weight: falFirst ? 2 : 1, model_id: "mureka/song", prompt_field: "prompt", params: { song: { field: "song_url" } }, pricing },
+              { upstream: "openrouter", weight: wsFirst ? 2 : 1, model_id: "vendor/song", api: "video", prompt_field: "prompt", params: { song: { field: "song_url" } }, pricing },
             ],
           },
         },
@@ -504,52 +527,46 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
     };
   }
 
-  /**
-   * The next answer of a script, or its default once the script is spent.
-   * @param script - The script.
-   * @param fallback - The default.
-   * @returns The answer.
-   */
-  const draw = <T>(script: { list: readonly T[]; at: number }, fallback: T): T => script.list[script.at++] ?? fallback;
 
-  it("property: whatever fal and SandBase answer to submits, questions and cost lookups", async () => {
+  it("property: whatever WaveSpeed and OpenRouter answer to submits, questions and cost lookups", async () => {
     const scripts = fc.record({
-      falFirst: fc.boolean(),
-      falSubmit: fc.array(fc.constantFrom(...FAL_SUBMITS), { maxLength: 5 }),
-      falStatus: fc.array(fc.constantFrom(...FAL_STATUSES), { maxLength: 5 }),
-      falResult: fc.array(fc.constantFrom(...FAL_RESULTS), { maxLength: 4 }),
-      falBilling: fc.array(fc.constantFrom(...FAL_BILLINGS), { maxLength: 3 }),
-      sbSubmit: fc.array(fc.constantFrom(...SB_SUBMITS), { maxLength: 5 }),
-      sbAsk: fc.array(fc.constantFrom(...SB_ASKS), { maxLength: 4 }),
-      sbCost: fc.array(fc.constantFrom(...SB_COSTS), { maxLength: 3 }),
+      wsFirst: fc.boolean(),
+      wsSubmit: fc.array(fc.constantFrom(...WS_SUBMITS), { maxLength: 5 }),
+      wsResult: fc.array(fc.constantFrom(...WS_RESULTS), { maxLength: 5 }),
+      wsBilling: fc.array(fc.constantFrom(...WS_BILLINGS), { maxLength: 3 }),
+      orSubmit: fc.array(fc.constantFrom(...OR_SUBMITS), { maxLength: 5 }),
+      orJob: fc.array(fc.constantFrom(...OR_JOBS), { maxLength: 4 }),
+      orGeneration: fc.array(fc.constantFrom(...OR_GENERATIONS), { maxLength: 3 }),
       // The turn at which the caller's deadline has passed or the caller stopped, if any.
       endAt: fc.option(fc.nat(8), { nil: undefined }),
       endBy: fc.constantFrom("deadline", "abort"),
+      fees: fc.record({ ws: feeArb, openrouter: feeArb }),
+      onAccount: fc.boolean(),
     });
     await fc.assert(
       fc.asyncProperty(scripts, async (s) => {
         vi.spyOn(Math, "random").mockReturnValue(0);
         const at = <T>(list: readonly T[]): { list: readonly T[]; at: number } => ({ list, at: 0 });
-        const falSubmit = at(s.falSubmit);
-        const falStatus = at(s.falStatus);
-        const falResult = at(s.falResult);
-        const falBilling = at(s.falBilling);
-        const sbSubmit = at(s.sbSubmit);
-        const sbAsk = at(s.sbAsk);
-        const sbCost = at(s.sbCost);
-        // Every billed answer the fakes gave: an id, unique across both, whose number is also its billed dollars; or none.
+        const wsSubmit = at(s.wsSubmit);
+        const wsResult = at(s.wsResult);
+        const wsBilling = at(s.wsBilling);
+        const orSubmit = at(s.orSubmit);
+        const orJob = at(s.orJob);
+        const orGeneration = at(s.orGeneration);
+        // Every billed answer the fakes gave: an id, unique across both, whose number n also gives its billed dollars,
+        // 2 ** -n, a power of two so that each one is told apart and every product is exact; or none.
         let n = 0;
         const billedAs: string[] = [];
         let anonymous = 0;
-        // Whether the last billing answer each id got was a failed read (a refusal, a 503 after the transport's sends,
+        // Whether the last cost answer each id got was a failed read (a refusal, a 503 after the transport's sends,
         // a body the reader cannot read): such a cost is missing at once, never looked up again.
         const billingFailed = new Map<string, boolean>();
-        const falKinds = new Map<string, "upload" | "song">();
+        const wsKinds = new Map<string, "upload" | "song">();
         let resultBusy = 0;
-        const usdOf = (id: string): number => Number(id.slice(1));
+        const usdOf = (id: string): number => 2 ** -Number(id.replace(/^\D+/, ""));
         /**
          * Bill a new id on one of the fakes.
-         * @param prefix - `r` for fal, `s` for SandBase.
+         * @param prefix - `w` for WaveSpeed, `gen-vid-` for an OpenRouter video job.
          * @returns The id.
          */
         const bill = (prefix: string): string => {
@@ -557,22 +574,21 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           billedAs.push(id);
           return id;
         };
-        a.answer(({ method, path, query }): Reply | undefined => {
-          if (path === "/v1/models/billing-events") {
-            const id = new URLSearchParams(query).get("request_id") ?? "";
-            const next = draw(falBilling, "events");
-            billingFailed.set(id, next === "forbidden" || next === "busy" || next === "malformed");
-            if (next === "busy") return { status: 503, body: { detail: "busy" } };
-            if (next === "malformed") return { status: 200, body: { billing_events: [{ request_id: id, cost_total: "a lot", quantity: 1 }], has_more: false } };
-            if (next === "forbidden") return { status: 403, body: { error: { type: "authorization_error", message: "forbidden" } } };
-            return { status: 200, body: { billing_events: next === "none" ? [] : [{ request_id: id, cost_total: usdOf(id), quantity: 1 }], has_more: false } };
+        a.answer(({ method, path, body }): Reply | undefined => {
+          if (path === "/billings/search") {
+            const id = (body as { prediction_uuids?: string[] }).prediction_uuids?.[0] ?? "";
+            const next = draw(wsBilling, "billed");
+            billingFailed.set(id, next === "busy" || next === "malformed");
+            if (next === "busy") return { status: 503, body: { code: 503, message: "busy" } };
+            if (next === "malformed") return { status: 200, body: { code: 200, data: "n/a" } };
+            return next === "none" ? { status: 200, body: { code: 200, data: { items: [] } } } : billing([{ type: "deduct", price: usdOf(id) }]);
           }
           if (method === "POST") {
-            const next = draw(falSubmit, "accept");
+            const next = draw(wsSubmit, "accept");
             if (next === "accept") {
-              const id = bill("r");
-              falKinds.set(id, path === "/mureka/upload" ? "upload" : "song");
-              return { status: 200, body: { request_id: id, status_url: `${a.url}/q/requests/${id}/status`, response_url: `${a.url}/q/requests/${id}`, queue_position: 0 } };
+              const id = bill("w");
+              wsKinds.set(id, path === "/mureka/upload" ? "upload" : "song");
+              return accepted(id);
             }
             if (next === "unreadable") {
               anonymous++;
@@ -580,103 +596,242 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
             }
             if (next === "cut") {
               anonymous++;
-              return { status: 200, raw: "{\"request_id\":\"r", contentType: "application/json", cut: true };
+              return { status: 200, raw: "{\"code\":200,\"data\":{\"id\":\"w", contentType: "application/json", cut: true };
             }
-            if (next === "busy") return { status: 503, body: { detail: "busy" } };
-            if (next.startsWith("cut")) {
-              const raw = next === "cut403Locked" ? "{\"detail\":\"User is locked. Reason: Exhausted bal" : "{\"detail\":\"bu";
-              return { status: Number(next.slice(3, 6)), raw, contentType: "application/json", cut: true };
-            }
-            if (next === "locked") return { status: 403, body: { detail: "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." } };
-            return { status: 404, body: { detail: 'Application "mureka" not found' } };
+            if (next === "busy") return { status: 503, body: { code: 503, message: "busy" } };
+            if (next.startsWith("cut")) return { status: Number(next.slice(3, 6)), raw: "{\"code\":40", contentType: "application/json", cut: true };
+            // wavespeed.ai/docs/error-codes: 1407 insufficient_credits.
+            if (next === "credits") return { status: 400, body: { code: 1407, message: "insufficient credits" } };
+            return { status: 400, body: { code: 400, message: "Model not found." } };
           }
-          const asked = /^\/q\/requests\/([^/]+)(\/status)?$/.exec(path);
+          const asked = /^\/predictions\/([^/]+)\/result$/.exec(path);
           if (asked === null) return undefined;
           const id = asked[1]!;
-          if (asked[2] !== undefined) {
-            const next = draw(falStatus, "completed");
-            if (next === "inProgress") return { status: 202, body: { status: "IN_PROGRESS" } };
-            return { status: 200, body: next === "completed" ? { status: "COMPLETED" } : { status: "COMPLETED", error: "content policy violation" } };
-          }
           if (resultBusy > 0) {
             resultBusy--;
-            return { status: 503, body: { detail: "busy" } };
+            return { status: 503, body: { code: 503, message: "busy" } };
           }
-          const next = draw(falResult, "ok");
+          const next = draw(wsResult, "completed");
           if (next === "busyForAPoll") {
             // Every delivery of this poll's result read answers 503.
             resultBusy = 2;
-            return { status: 503, body: { detail: "busy" } };
+            return { status: 503, body: { code: 503, message: "busy" } };
           }
-          if (next === "refused") return { status: 422, body: { detail: [{ msg: "no media generated", type: "no_media_generated" }] } };
-          if (falKinds.get(id) === "upload") return { status: 200, body: { id: `upload-${id}`, purpose: "reference" } };
-          return { status: 200, body: { audio: { url: next === "dataUri" ? smallDataUri : `https://out.example/${id}.mp3` } } };
+          if (next === "processing") return result(id, "processing");
+          if (next === "failed") return result(id, "failed", [], "boom");
+          if (wsKinds.get(id) === "upload") return result(id, "completed", [{ reference_id: `upload-${id}` }]);
+          return result(id, "completed", [next === "dataUri" ? smallDataUri : `https://out.example/${id}.mp3`]);
         });
-        b.answer(({ method, path }): Reply | undefined => {
-          if (method === "POST" && path === "/v1/run") {
-            const next = draw(sbSubmit, "accept");
-            const done = (url: string): { id?: string; status: string; outputs: { url: string }[] } => ({ status: "completed", outputs: [{ url }] });
-            if (next === "accept") return { status: 202, body: { id: bill("s"), status: "pending" } };
-            if (next === "finishNow" || next === "finishNowDataUri") {
-              const id = bill("s");
-              return { status: 200, body: { ...done(next === "finishNow" ? `https://out.example/${id}.mp3` : smallDataUri), id } };
-            }
-            if (next === "overLimitNamed") {
-              const id = bill("s");
-              return { status: 200, headers: { "x-task-id": id }, body: { ...done(bigDataUri), id } };
-            }
-            if (next === "failedNow") return { status: 200, body: { id: bill("s"), status: "failed", error: "boom" } };
-            if (next === "cutNamed") return { status: 202, raw: `{"id":"${bill("s")}","sta`, contentType: "application/json", headers: { "x-request-id": `s${n}` }, cut: true };
-            if (next === "emptyId") {
-              anonymous++;
-              return { status: 202, body: { id: "", status: "pending" } };
-            }
-            if (next === "emptyHeader") {
-              anonymous++;
-              return { status: 200, headers: { "x-task-id": "" }, body: done("https://out.example/empty-header.mp3") };
-            }
-            if (next === "cutEmptyTaskId") return { status: 202, raw: `{"id":"${bill("s")}","sta`, contentType: "application/json", headers: { "x-task-id": "", "x-request-id": `s${n}` }, cut: true };
-            if (next === "cutUnnamed") {
-              anonymous++;
-              return { status: 202, raw: "{\"id\":\"s", contentType: "application/json", cut: true };
-            }
-            if (next === "finishNowNoId" || next === "overLimitUnnamed" || next === "unreadable") {
+        b.answer(({ method, path, query }): Reply | undefined => {
+          if (method === "POST" && path === "/api/v1/videos") {
+            const next = draw(orSubmit, "accept");
+            if (next === "accept") return { status: 202, body: { id: bill("gen-vid-"), status: "pending" } };
+            if (next === "unreadable" || next === "cut" || next === "emptyId") {
               anonymous++;
               if (next === "unreadable") return { status: 200, raw: "<html>ok</html>", contentType: "text/html" };
-              return { status: 200, body: done(next === "finishNowNoId" ? "https://out.example/no-id.mp3" : bigDataUri) };
+              if (next === "cut") return { status: 202, raw: "{\"id\":\"gen-vid-", contentType: "application/json", cut: true };
+              return { status: 202, body: { id: "", status: "pending" } };
             }
-            if (next === "busy") return { status: 503, body: { error: "busy" } };
-            if ((CUT_REFUSALS as readonly string[]).includes(next)) {
-              const headers = next.endsWith("Named") ? { "x-task-id": `refused${n}`, "x-request-id": `refused${n}` } : undefined;
-              return { status: Number(next.slice(3, 6)), raw: "{\"error\":\"insufficient bal", contentType: "application/json", headers, cut: true };
-            }
-            if (next === "balance") return { status: 402, body: { error: "insufficient balance" } };
-            return { status: 404, body: { error: "model not found: mureka/song" } };
+            if (next === "busy") return { status: 503, body: { error: { code: 503, message: "No provider" } } };
+            if ((CUT_REFUSALS as readonly string[]).includes(next)) return { status: Number(next.slice(3, 6)), raw: "{\"error\":{\"code\":40", contentType: "application/json", cut: true };
+            if (next === "balance") return { status: 402, body: { error: { code: 402, message: "Insufficient credits" } } };
+            if (next === "keySpent") return { status: 403, body: { error: { code: 403, message: "Key limit", metadata: { limit_source: "openrouter_key_limit" } } } };
+            if (next === "noModel") return { status: 404, body: { error: { code: 404, message: "No endpoints found" } } };
+            return { status: 403, body: { error: { code: 403, message: "flagged", metadata: { reasons: ["violence"] } } } };
           }
-          const run = /^\/v1\/run\/([^/]+)$/.exec(path);
-          if (run !== null) {
-            const id = run[1]!;
-            const next = draw(sbAsk, "completed");
-            if (next === "busy") return { status: 503, body: { error: "busy" } };
-            if (next === "completedEmpty") return { status: 200, body: { id, status: "completed" } };
-            if (next === "running") return { status: 200, body: { id, status: "running" } };
-            if (next === "failed") return { status: 200, body: { id, status: "failed", error: "boom" } };
-            const url = next === "completed" ? `https://out.example/${id}.mp3` : next === "dataUri" ? smallDataUri : bigDataUri;
-            return { status: 200, body: { id, status: "completed", outputs: [{ url }] } };
+          const job = /^\/api\/v1\/videos\/([^/]+)$/.exec(path);
+          if (job !== null) {
+            const id = job[1]!;
+            const next = draw(orJob, "completed");
+            if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
+            if (next === "pending") return { status: 200, body: { id, status: "in_progress" } };
+            if (next === "completedNoUrls") return { status: 200, body: { id, status: "completed" } };
+            if (next === "failed") return { status: 200, body: { id, status: "failed", error: "boom", usage: { cost: usdOf(id) } } };
+            const usage = next === "completed" ? { usage: { cost: usdOf(id) } } : {};
+            return { status: 200, body: { id, status: "completed", urls: [`https://out.example/${id}.mp4`], ...usage } };
           }
-          const cost = /^\/v1\/tasks\/([^/]+)\/cost$/.exec(path);
-          if (cost === null) return undefined;
-          const next = draw(sbCost, "settled");
-          billingFailed.set(cost[1]!, next === "busy" || next === "malformed" || next === "noCost");
-          if (next === "busy") return { status: 503, body: { error: "busy" } };
-          if (next === "malformed") return { status: 200, body: { id: cost[1], settled: true, currency: "USD", cost: "n/a" } };
-          if (next === "noCost") return { status: 200, body: { id: cost[1], settled: true, currency: "USD" } };
-          if (next === "unknown") return { status: 404, body: { error: "task not found" } };
-          return { status: 200, body: { id: cost[1], settled: next === "settled", currency: "USD", cost: String(usdOf(cost[1]!)) } };
+          if (path !== "/api/v1/generation") return undefined;
+          const id = new URLSearchParams(query).get("id") ?? "";
+          const next = draw(orGeneration, "settled");
+          billingFailed.set(id, next === "busy");
+          if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
+          return { status: 200, body: { data: { id, total_cost: next === "settled" ? usdOf(id) : null } } };
         });
-        const keys: Record<string, string> = { FAL_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
-        const p = createProvider({ config: resellers(s.falFirst), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+        const keys: Record<string, string> = { WAVESPEED_API_KEY: "ws-key", OPENROUTER_API_KEY: "or-key" };
+        const p = createProvider({ config: resellers(s.wsFirst, s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
         const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
+        const reached: Cost[] = [];
+        // On the payer's own keys (inner#1953) the run is held to the first upstream the account holds a key for.
+        const held = s.onAccount ? { keys: accountKeys({ ws: "acct-ws", openrouter: "acct-or" }) } : {};
+        let answer: MediaAnswer = await r.plan("song", song, DEFAULT, { ...options, ...held });
+        let givenUp = false;
+        for (let turn = 0; turn < 24 && (answer.state === "send" || answer.state === "running"); turn++) {
+          const ticket = stored((answer as { ticket: MediaTicket }).ticket);
+          const ended = turn === s.endAt;
+          const bounds = { ...(!ended ? live() : s.endBy === "deadline" ? { deadlineAt: Date.now() - 1 } : { deadlineAt: Date.now() + 60_000, signal: AbortSignal.abort() }), ...held };
+          try {
+            answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
+          } catch (error) {
+            reached.push(...costsOf(error));
+            // A failure of the payer's key, as a deadline or the caller's stop, ends the run.
+            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+              // The caller gives the run up: what the ticket still holds comes from abandon.
+              reached.push(...r.abandon(ticket).costs);
+              givenUp = true;
+              break;
+            }
+            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...held });
+            else if (!(error instanceof SendNotAccepted)) throw error;
+          }
+          if (ended) break;
+        }
+        if (!givenUp) {
+          if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
+          else reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
+        }
+        const identified: string[] = [];
+        let missing = 0;
+        for (const cost of reached) {
+          if (cost.state === "missing") missing++;
+          else if (cost.state === "pending") {
+            const id = String(cost.lookup.predictionId ?? cost.lookup.generationId);
+            expect(cost.lookup.upstream).toBe(id.startsWith("w") ? "ws" : "openrouter");
+            identified.push(id);
+          } else {
+            const raw = rawCharged(cost, s.fees);
+            const id = billedAs.find((x) => usdOf(x) === raw);
+            expect(id).toBeDefined();
+            // WaveSpeed's cost is its bill; OpenRouter's the job's stated cost, or the generation's when it states none.
+            if (id!.startsWith("w")) expect(cost.source).toBe("billing");
+            else expect(["reported", "billing"]).toContain(cost.source);
+            expect(cost.upstream).toBe(id!.startsWith("w") ? "ws" : "openrouter");
+            identified.push(id!);
+          }
+          if (s.onAccount) expect(cost.payer).toBe("account");
+        }
+        const unread = billedAs.filter((id) => billingFailed.get(id) === true);
+        expect(identified.sort()).toEqual(billedAs.filter((id) => !unread.includes(id)).sort());
+        expect(missing).toBe(anonymous + unread.length);
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it.each([
+    ["ws", 503, true],
+    ["ws", 429, true],
+    ["ws", 400, false],
+    ["openrouter", 503, true],
+    ["openrouter", 429, true],
+    ["openrouter", 402, true],
+    ["openrouter", 400, false],
+  ] as const)("a %s submit answered %i whose body breaks off is that status, nothing billed; moves on: %s", async (first, status, moves) => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const refuse = (): Reply => ({ status, raw: "{\"error\":\"insufficient bal", contentType: "application/json", cut: true });
+    (first === "ws" ? a : b).answer(({ method }) => (method === "POST" ? refuse() : undefined));
+    const keys: Record<string, string> = { WAVESPEED_API_KEY: "ws-key", OPENROUTER_API_KEY: "or-key" };
+    const p = createProvider({ config: resellers(first === "ws"), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
+    const planned = expectState(await r.plan("song", song, DEFAULT, options), "send");
+    const answer = await r.send(stored(planned.ticket), live());
+    if (moves) expect(expectState(answer, "send").warnings.map((w) => w.code)).toContain("upstream_switched");
+    else expect(expectState(answer, "failed").costs).toEqual([]);
+  });
+});
+
+describe("a run's billed tasks on our gateway reach the caller once, however it ends (critical path, inner#2339)", () => {
+  const SUBMITS = ["accept", "unreadable", "cut", "busy", "balance", "noModel", "refused", "cutBusy"] as const;
+  /** What `GET /v1/tasks/{id}` answers, to a question and to the cost read after it alike. */
+  const VIEWS = ["running", "succeeded", "failed", "busy", "unreadable"] as const;
+  /** The cost a view states. */
+  const COSTS = ["settled", "pending", "none"] as const;
+  const song = { prompt: "a song", params: { song: "https://cdn.example/a.mp3" } };
+
+  /**
+   * Our gateway (on fake a), exclusive, and the reseller whose binding it is generated from: a song with a reference
+   * upload before it.
+   * @returns The raw configuration.
+   */
+  function gatewayConfig(): ProviderConfigInput {
+    return {
+      upstreams: {
+        orime: { kind: "orime", base_url: `${a.url}/v1`, key_env: "ORIME_API_KEY", exclusive: true },
+        ws: { kind: "wavespeed", base_url: b.url, key_env: "WAVESPEED_API_KEY" },
+      },
+      media: {
+        models: {
+          song: {
+            upstreams: [{
+              upstream: "ws",
+              weight: 1,
+              model_id: "mureka/song",
+              prompt_field: "prompt",
+              params: { song: { field: "reference_id" } },
+              extra_steps: [{ kind: "upload_reference", endpoint: "mureka/upload", at: "before", for_param: "song" }],
+              pricing,
+            }],
+          },
+        },
+      },
+    };
+  }
+
+  it("property: whatever the gateway answers to submits, questions and cost reads", async () => {
+    const scripts = fc.record({
+      submit: fc.array(fc.constantFrom(...SUBMITS), { maxLength: 4 }),
+      view: fc.array(fc.constantFrom(...VIEWS), { maxLength: 6 }),
+      cost: fc.array(fc.constantFrom(...COSTS), { maxLength: 6 }),
+      // The turn at which the caller's deadline has passed or the caller stopped, if any.
+      endAt: fc.option(fc.nat(8), { nil: undefined }),
+      endBy: fc.constantFrom("deadline", "abort"),
+    });
+    await fc.assert(
+      fc.asyncProperty(scripts, async (s) => {
+        const at = <T>(list: readonly T[]): { list: readonly T[]; at: number } => ({ list, at: 0 });
+        const submit = at(s.submit);
+        const view = at(s.view);
+        const cost = at(s.cost);
+        // Every task the gateway took: its id's number n also gives its dollars, 2 ** -n, each told apart and exact.
+        let n = 0;
+        const billedAs: string[] = [];
+        const uploads = new Set<string>();
+        let anonymous = 0;
+        const usdOf = (id: string): number => 2 ** -Number(id.replace(/^\D+/, ""));
+        a.answer(({ method, path, body }): Reply | undefined => {
+          if (method === "GET" && path === "/v1/pricing") return { status: 200, body: { version: "v", data: [] } };
+          if (method === "POST" && path === "/v1/tasks") {
+            const next = draw(submit, "accept");
+            if (next === "accept") {
+              const id = `task_${++n}`;
+              billedAs.push(id);
+              if ((body as { model?: string }).model === "mureka-upload-reference") uploads.add(id);
+              return { status: 202, body: { id } };
+            }
+            if (next === "unreadable" || next === "cut") {
+              anonymous++;
+              return next === "unreadable" ? { status: 200, raw: "<html>ok</html>", contentType: "text/html" } : { status: 202, raw: "{\"id\":\"task_", contentType: "application/json", cut: true };
+            }
+            if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
+            if (next === "cutBusy") return { status: 503, raw: "{\"error\":{\"code\":50", contentType: "application/json", cut: true };
+            if (next === "balance") return { status: 402, body: { error: { code: 402, message: "Insufficient credits" } } };
+            if (next === "noModel") return { status: 404, body: { error: { code: 404, message: "Model `song` does not exist" } } };
+            return { status: 400, body: { error: { code: 400, message: "Invalid input" } } };
+          }
+          const asked = /^\/v1\/tasks\/(task_\d+)$/.exec(path);
+          if (method !== "GET" || asked === null) return undefined;
+          const id = asked[1]!;
+          const next = draw(view, "succeeded");
+          if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
+          if (next === "unreadable") return { status: 200, raw: "<html>ok</html>", contentType: "text/html" };
+          const stated = draw(cost, "settled");
+          const costs = stated === "settled" ? { cost_status: "settled", cost: usdOf(id) } : stated === "pending" ? { cost_status: "pending" } : {};
+          if (next === "running") return { status: 200, body: { id, status: "running", ...costs } };
+          if (next === "failed") return { status: 200, body: { id, status: "failed", error: "boom", ...costs } };
+          const outputs = uploads.has(id) ? [{ type: "value", value: `orf_${id.slice(5).padStart(32, "0")}` }] : [{ type: "file", url: `https://out.example/${id}.mp3` }];
+          return { status: 200, body: { id, status: "succeeded", outputs, ...costs } };
+        });
+        const p = createProvider({ config: gatewayConfig(), keyOf: (name) => (name === "ORIME_API_KEY" ? "og-key" : undefined), llmMaxRetries: 0, cleanText: (t) => t });
+        const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: 2_000 }, pollIntervalMs: 0 });
         const reached: Cost[] = [];
         let answer: MediaAnswer = await r.plan("song", song, DEFAULT, options);
         let givenUp = false;
@@ -688,8 +843,9 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
             answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
           } catch (error) {
             reached.push(...costsOf(error));
-            if (error instanceof DeadlinePassed || error instanceof Aborted) {
-              // The caller gives the run up: what the ticket still holds comes from abandon.
+            // A deadline, the caller's stop or an answer the next ask would read the same (not JSON) ends the run:
+            // the caller gives it up, and what the ticket still holds comes from abandon.
+            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof SyntaxError) {
               reached.push(...r.abandon(ticket).costs);
               givenUp = true;
               break;
@@ -705,49 +861,28 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
         }
         const identified: string[] = [];
         let missing = 0;
-        for (const cost of reached) {
-          if (cost.state === "missing") missing++;
-          else if (cost.state === "pending") {
-            identified.push(String(cost.lookup.predictionId));
-            expect(cost.lookup.upstream).toBe(String(cost.lookup.predictionId).startsWith("r") ? "fal" : "sandbase");
+        for (const reachedCost of reached) {
+          expect(reachedCost.payer).not.toBe("account");
+          if (reachedCost.state === "missing") missing++;
+          else if (reachedCost.state === "pending") {
+            expect(reachedCost.lookup.upstream).toBe("orime");
+            identified.push(String(reachedCost.lookup.predictionId));
           } else {
-            expect(cost.source).toBe("billing");
-            const id = billedAs.find((x) => usdOf(x) === cost.usd);
+            // The gateway's settled amount, no top-up fee on it.
+            const id = billedAs.find((x) => usdOf(x) === rawCharged(reachedCost, {}));
             expect(id).toBeDefined();
+            expect(reachedCost).toMatchObject({ source: "billing", upstream: "orime" });
             identified.push(id!);
           }
         }
-        const unread = billedAs.filter((id) => billingFailed.get(id) === true);
-        expect(identified.sort()).toEqual(billedAs.filter((id) => !unread.includes(id)).sort());
-        expect(missing).toBe(anonymous + unread.length);
+        // Each task the gateway took is handed back once, known or to look up, or missing when its cost could not be
+        // read; each answer that took a task no one could name is missing.
+        expect(new Set(identified).size).toBe(identified.length);
+        expect(identified.every((id) => billedAs.includes(id))).toBe(true);
+        expect(identified.length + missing).toBe(billedAs.length + anonymous);
       }),
       { numRuns: 60 },
     );
-  });
-
-  it.each([
-    ["fal", 503, false, true],
-    ["fal", 429, false, true],
-    ["fal", 400, false, false],
-    ["sandbase", 503, false, true],
-    ["sandbase", 503, true, true],
-    ["sandbase", 429, false, true],
-    ["sandbase", 429, true, true],
-    ["sandbase", 402, false, true],
-    ["sandbase", 402, true, true],
-    ["sandbase", 400, false, false],
-    ["sandbase", 400, true, false],
-  ] as const)("a %s submit answered %i whose body breaks off (id header: %s) is that status, nothing billed; moves on: %s", async (first, status, named, moves) => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    const refuse = (): Reply => ({ status, raw: "{\"error\":\"insufficient bal", contentType: "application/json", headers: named ? { "x-task-id": "t1", "x-request-id": "t1" } : undefined, cut: true });
-    (first === "fal" ? a : b).answer(({ method }) => (method === "POST" ? refuse() : undefined));
-    const keys: Record<string, string> = { FAL_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
-    const p = createProvider({ config: resellers(first === "fal"), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
-    const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
-    const planned = expectState(await r.plan("song", song, DEFAULT, options), "send");
-    const answer = await r.send(stored(planned.ticket), live());
-    if (moves) expect(expectState(answer, "send").warnings.map((w) => w.code)).toContain("upstream_switched");
-    else expect(expectState(answer, "failed").costs).toEqual([]);
   });
 });
 
@@ -1018,8 +1153,8 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     a.answer(tripoUpstream("failed"));
     const legacy = {
       steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
       ],
     };
     const r = runner();
@@ -1035,8 +1170,8 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     a.answer(tripoUpstream("refused"));
     const legacy = {
       steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
       ],
     };
     const r = runner();
@@ -1172,5 +1307,196 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
         { numRuns: 60 },
       );
     });
+  });
+});
+
+describe("a run's billed answers on OpenRouter's synchronous image and speech APIs reach the caller once, however it ends (critical path)", () => {
+  /** What OpenRouter (on fake a) answers a call: each billed answer names a generation `gen-n` or, read off, none. */
+  const OR_CALLS = ["statedCost", "unstatedCost", "noOutput", "unreadableNamed", "unreadableAnonymous", "cutNamed", "overLimitNamed", "overLimitAnonymous", "balance", "keySpent", "noModel", "busy", "moderation"] as const;
+  /** What its `GET /generation` answers. */
+  const OR_GENERATIONS = ["settled", "unsettled", "busy"] as const;
+  /** What WaveSpeed (on fake b), the upstream after it, answers a submit. */
+  const WS_SUBMITS = ["finishNow", "busy", "refused"] as const;
+  const MAX_MEDIA_BYTES = 2_000;
+  const image = { prompt: "a fox", params: {} };
+
+  /**
+   * OpenRouter's image API first (WaveSpeed dearer, so it stays first whatever the fee), WaveSpeed after it.
+   * @param fees - The top-up fee each upstream's credits carry.
+   * @returns The raw configuration.
+   */
+  function syncConfig(fees: Fees): ProviderConfigInput {
+    return {
+      upstreams: withFees({
+        openrouter: { kind: "openrouter", base_url: `${a.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
+        ws: { kind: "wavespeed", base_url: b.url, key_env: "WS_KEY" },
+      }, fees),
+      media: {
+        models: {
+          image: {
+            upstreams: [
+              { upstream: "openrouter", weight: 1, model_id: "google/gemini-3-pro-image", api: "image", prompt_field: "prompt", pricing: { ...pricing, base_price: 100_000 } },
+              { upstream: "ws", weight: 2, model_id: "ws/image", prompt_field: "prompt", pricing: { ...pricing, base_price: 1_000_000 } },
+            ],
+          },
+          // Speech asked for separate tracks answers a list of tracks and states no cost (inner#2082).
+          tracks: {
+            upstreams: [
+              { upstream: "openrouter", weight: 1, model_id: "bytedance-seed/seed-audio-1-5", api: "speech", prompt_field: "input", fixed: { separate_tracks: true }, pricing: { ...pricing, base_price: 100_000 } },
+              { upstream: "ws", weight: 2, model_id: "ws/audio", prompt_field: "prompt", pricing: { ...pricing, base_price: 1_000_000 } },
+            ],
+          },
+        },
+      },
+    };
+  }
+
+  it("fails an image answer over the media limit that names no generation, its cost missing", async () => {
+    a.answer(({ method }) => (method === "POST" ? { status: 200, body: { data: [{ b64_json: Buffer.alloc(MAX_MEDIA_BYTES * 2, 7).toString("base64") }] } } : undefined));
+    const p = createProvider({ config: syncConfig({}), keyOf: () => "or-key", llmMaxRetries: 0, cleanText: (t) => t });
+    const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
+    const planned = expectState(await r.plan("image", image, DEFAULT, options), "send");
+    const failed = expectState(await r.send(stored(planned.ticket), live()), "failed");
+    expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
+    expect(failed.costs).toEqual([{ state: "missing", reason: "openrouter took the generate step and named no id to bill it by" }]);
+    expect(failed.warnings.map((w) => w.code)).toContain("cost_unavailable");
+  });
+
+  it("property: whatever the call, its generation lookups and the next upstream answer", async () => {
+    const scripts = fc.record({
+      api: fc.constantFrom("image", "tracks"),
+      calls: fc.array(fc.constantFrom(...OR_CALLS), { maxLength: 5 }),
+      generations: fc.array(fc.constantFrom(...OR_GENERATIONS), { maxLength: 3 }),
+      wsSubmits: fc.array(fc.constantFrom(...WS_SUBMITS), { maxLength: 4 }),
+      // The turn at which the caller's deadline has passed or the caller stopped, if any.
+      endAt: fc.option(fc.nat(6), { nil: undefined }),
+      endBy: fc.constantFrom("deadline", "abort"),
+      fees: fc.record({ openrouter: feeArb, ws: feeArb }),
+      onAccount: fc.boolean(),
+    });
+    await fc.assert(
+      fc.asyncProperty(scripts, async (s) => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        const at = { calls: 0, generations: 0, ws: 0 };
+        // Every billed answer: an id whose number n gives its billed dollars, 2 ** -n, exact and told apart; or none.
+        let n = 0;
+        const billedAs: string[] = [];
+        let anonymous = 0;
+        let settleAll = false;
+        const usdOf = (id: string): number => 2 ** -Number(id.replace(/^\D+/, ""));
+        const bill = (prefix: string): string => {
+          const id = `${prefix}${++n}`;
+          billedAs.push(id);
+          return id;
+        };
+        a.answer(({ method, path, query }): Reply | undefined => {
+          if (path === "/api/v1/generation") {
+            const id = new URLSearchParams(query).get("id") ?? "";
+            const next = settleAll ? "settled" : s.generations[at.generations++] ?? "settled";
+            if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
+            return { status: 200, body: { data: { id, total_cost: next === "settled" ? usdOf(id) : null } } };
+          }
+          if (method !== "POST" || path !== (s.api === "image" ? "/api/v1/images" : "/api/v1/audio/speech")) return undefined;
+          const next = s.calls[at.calls++] ?? "statedCost";
+          if (next === "statedCost" || next === "unstatedCost" || next === "noOutput") {
+            const id = bill("gen-");
+            if (s.api === "tracks") {
+              // A speech answer states no cost, so a stated and an unstated one are the same tracks.
+              const track = { type: "speaker", url: "https://storage.example/s.mp3", media_type: "audio/mpeg" };
+              return { status: 200, headers: { "x-generation-id": id }, body: { tracks: next === "noOutput" ? [] : [track] } };
+            }
+            const url = { url: "https://storage.example/i.png", media_type: "image/png" };
+            const usage = next === "unstatedCost" ? {} : { usage: { cost: usdOf(id) } };
+            return { status: 200, headers: { "x-generation-id": id }, body: { created: 1, data: [next === "noOutput" ? {} : url], ...usage } };
+          }
+          if (next === "unreadableNamed") return { status: 200, raw: "<html>", contentType: "text/html", headers: { "x-generation-id": bill("gen-") } };
+          if (next === "cutNamed") return { status: 200, raw: "{\"data\":[{\"url\":\"https://st", contentType: "application/json", headers: { "x-generation-id": bill("gen-") }, cut: true };
+          if (next === "overLimitNamed") return { status: 200, headers: { "x-generation-id": bill("gen-") }, body: { data: [{ b64_json: Buffer.alloc(MAX_MEDIA_BYTES * 2, 7).toString("base64") }] } };
+          if (next === "unreadableAnonymous") {
+            anonymous++;
+            return { status: 200, raw: "<html>", contentType: "text/html" };
+          }
+          if (next === "overLimitAnonymous") {
+            anonymous++;
+            return { status: 200, body: { data: [{ b64_json: Buffer.alloc(MAX_MEDIA_BYTES * 2, 7).toString("base64") }] } };
+          }
+          if (next === "balance") return { status: 402, body: { error: { code: 402, message: "Insufficient credits" } } };
+          if (next === "keySpent") return { status: 403, body: { error: { code: 403, message: "Key limit", metadata: { limit_source: "openrouter_key_limit" } } } };
+          if (next === "noModel") return { status: 404, body: { error: { code: 404, message: "No endpoints found" } } };
+          if (next === "busy") return { status: 503, body: { error: { code: 503, message: "No provider" } } };
+          return { status: 403, body: { error: { code: 403, message: "flagged", metadata: { reasons: ["violence"] } } } };
+        });
+        b.answer(({ method, path, body }): Reply | undefined => {
+          if (path === "/billings/search") {
+            const ids = (body as { prediction_uuids?: string[] }).prediction_uuids ?? [];
+            return billing(ids.map((id) => ({ type: "deduct" as const, price: usdOf(id) })));
+          }
+          if (method !== "POST") return undefined;
+          const next = s.wsSubmits[at.ws++] ?? "finishNow";
+          if (next === "finishNow") return finishedAtOnce(bill("w"), ["https://out.example/w.png"]);
+          return next === "busy" ? { status: 503, body: {} } : { status: 400, body: { message: "bad" } };
+        });
+        const keys: Record<string, string> = { OPENROUTER_API_KEY: "or-key", WS_KEY: "ws-key" };
+        const p = createProvider({ config: syncConfig(s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+        const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
+        const held = s.onAccount ? { keys: accountKeys({ openrouter: "acct-or" }) } : {};
+        const reached: Cost[] = [];
+        let answer: MediaAnswer = await r.plan(s.api, image, DEFAULT, { ...options, ...held });
+        let givenUp = false;
+        for (let turn = 0; turn < 12 && (answer.state === "send" || answer.state === "running"); turn++) {
+          const ticket = stored((answer as { ticket: MediaTicket }).ticket);
+          const ended = turn === s.endAt;
+          const bounds = { ...(!ended ? live() : s.endBy === "deadline" ? { deadlineAt: Date.now() - 1 } : { deadlineAt: Date.now() + 60_000, signal: AbortSignal.abort() }), ...held };
+          try {
+            answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
+          } catch (error) {
+            reached.push(...costsOf(error));
+            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+              reached.push(...r.abandon(ticket).costs);
+              givenUp = true;
+              break;
+            }
+            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...held });
+            else if (!(error instanceof SendNotAccepted)) throw error;
+          }
+          if (ended) break;
+        }
+        if (!givenUp) {
+          if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
+          else reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
+        }
+        const identified: string[] = [];
+        let missing = 0;
+        const pending: Extract<Cost, { state: "pending" }>[] = [];
+        for (const cost of reached) {
+          if (s.onAccount) expect(cost.payer).toBe("account");
+          if (cost.state === "missing") {
+            missing++;
+            continue;
+          }
+          if (cost.state === "pending") {
+            const id = String(cost.lookup.predictionId ?? cost.lookup.generationId);
+            expect(cost.lookup.upstream).toBe(id.startsWith("gen-") ? "openrouter" : "ws");
+            identified.push(id);
+            pending.push(cost);
+            continue;
+          }
+          const raw = rawCharged(cost, s.fees);
+          const id = billedAs.find((x) => usdOf(x) === raw);
+          expect(id, `a known cost of ${String(raw)} belongs to a billed answer`).toBeDefined();
+          expect(cost.upstream).toBe(id!.startsWith("gen-") ? "openrouter" : "ws");
+          identified.push(id!);
+        }
+        expect(identified.sort()).toEqual([...billedAs].sort());
+        expect(missing).toBe(anonymous);
+        // A lookup left pending is rated the same way, once, when OpenRouter or WaveSpeed answers it.
+        settleAll = true;
+        for (const cost of pending) {
+          const found = await p.cost.lookup(cost.lookup, { lastAttempt: true, ...held });
+          expect(rawCharged(found, s.fees)).toBe(usdOf(String(cost.lookup.predictionId ?? cost.lookup.generationId)));
+        }
+      }),
+      { numRuns: 60 },
+    );
   });
 });

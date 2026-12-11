@@ -1,0 +1,33 @@
+{
+  "model": "qwen-image-edit-multiple-angles",
+  "upstream": "orime",
+  "model_id": "qwen-image-edit-multiple-angles",
+  "runs": [
+    {
+      "params": {
+        "distance": 1,
+        "horizontal_angle": 0,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "output_format": "png",
+        "vertical_angle": 0
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "qwen-image-edit-multiple-angles",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "distance": 1,
+          "horizontal_angle": 0,
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "output_format": "png",
+          "vertical_angle": 0
+        }
+      }
+    }
+  ],
+  "steps": []
+}

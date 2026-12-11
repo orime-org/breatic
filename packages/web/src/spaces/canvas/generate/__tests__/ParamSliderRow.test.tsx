@@ -11,6 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 import { ParamSliderRow, type SliderStop } from '@web/spaces/canvas/generate/ParamSliderRow';
+import { stubPrototype } from '@web/test-utils/stub-prototype';
 
 const AZIMUTH_STOPS: SliderStop[] = [
   { value: 0, label: 'Front' },
@@ -95,12 +96,12 @@ describe('ParamSliderRow', () => {
   });
 
   it('ends a pointer drag that comes back to where it began once the slider lets the pointer go: the stored value shows again and the draft is over', () => {
-    const proto = HTMLElement.prototype;
-    const saved = [proto.getBoundingClientRect, proto.setPointerCapture, proto.hasPointerCapture, proto.releasePointerCapture] as const;
-    proto.getBoundingClientRect = () => ({ left: 0, top: 0, right: 315, bottom: 24, width: 315, height: 24, x: 0, y: 0, toJSON: () => ({}) });
-    proto.setPointerCapture = () => {};
-    proto.hasPointerCapture = () => true;
-    proto.releasePointerCapture = () => {};
+    const restore = stubPrototype(HTMLElement.prototype, {
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 315, bottom: 24, width: 315, height: 24, x: 0, y: 0, toJSON: () => ({}) }),
+      setPointerCapture: () => {},
+      hasPointerCapture: () => true,
+      releasePointerCapture: () => {},
+    });
     try {
       const onChange = vi.fn();
       const onDraftEnd = vi.fn();
@@ -130,7 +131,7 @@ describe('ParamSliderRow', () => {
       rerender(<ParamSliderRow {...props} value={180} />);
       expect(screen.getByTestId('generate-param-horizontal_angle-value')).toHaveTextContent('180');
     } finally {
-      [proto.getBoundingClientRect, proto.setPointerCapture, proto.hasPointerCapture, proto.releasePointerCapture] = saved;
+      restore();
     }
   });
 

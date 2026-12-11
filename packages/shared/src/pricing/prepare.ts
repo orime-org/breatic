@@ -46,6 +46,8 @@ export interface EstimateInput {
    * slots are `fill: tool`).
    */
   readonly sources?: readonly string[];
+  /** How many results the run asks for (inner#2037); one when absent. Each is its own request, priced the same. */
+  readonly outputCount?: number;
 }
 
 /** One run as provider prices it: provider's `EstimateInput`, which this shape is checked against where it is passed. */
@@ -69,7 +71,10 @@ export interface PreparedRun {
  * is counted in; or that much per thousand characters, while the text is
  * empty and what every run pays follows the text alone.
  */
-export type EstimateBound = "exact" | "at_least" | "at_most" | "per_thousand_chars";
+export const ESTIMATE_BOUNDS = ["exact", "at_least", "at_most", "per_thousand_chars"] as const;
+
+/** One of {@link ESTIMATE_BOUNDS}. */
+export type EstimateBound = (typeof ESTIMATE_BOUNDS)[number];
 
 /** An estimate of one run, in credits. */
 export interface CreditEstimate {
@@ -151,4 +156,47 @@ export function creditEstimateOf(
 ): CreditEstimate | undefined {
   if (estimate === null) return undefined;
   return { credits: ceilToCreditCent(estimate.usd * CENTS_PER_USD * creditMultiplier), bound: estimate.bound };
+}
+
+/** Estimates summed together, and which way the sum may move. */
+export interface EstimateSum {
+  credits: number;
+  /** A run left out of the sum or priced at least: the charge may be more. */
+  floor: boolean;
+  /** A run priced up to: the charge may be less. */
+  ceiling: boolean;
+  /** How many runs are left out of the sum: unpriced, or priced per 1000 characters with no words to count. */
+  left: number;
+}
+
+/**
+ * Several runs' estimates summed, the one sum a template's cost and a
+ * proposal's total are both worded from: a run unpriced or priced per 1000
+ * characters is left out and makes the sum a floor, as does one priced at
+ * least; one priced up to makes it a ceiling.
+ * @param prices - Each run's estimate, undefined when unpriced.
+ * @returns The sum, or undefined when no estimate could be summed.
+ */
+export function sumEstimates(prices: readonly (CreditEstimate | undefined)[]): EstimateSum | undefined {
+  const summed = prices.flatMap((price) => (price === undefined || price.bound === "per_thousand_chars" ? [] : [price]));
+  if (summed.length === 0) return undefined;
+  const left = prices.length - summed.length;
+  return {
+    credits: summed.reduce((sum, price) => sum + price.credits, 0),
+    floor: left > 0 || summed.some((price) => price.bound === "at_least"),
+    ceiling: summed.some((price) => price.bound === "at_most"),
+    left,
+  };
+}
+
+/**
+ * An estimate of one result scaled to the results a run asks for (inner#2037): every result is one more request
+ * priced like the first, rounded up to the cent once on the total.
+ * @param estimate - The estimate of one result, or undefined without one.
+ * @param outputCount - How many results the run asks for; one when absent.
+ * @returns The estimate of the whole run, or undefined without one.
+ */
+export function estimateForResults(estimate: CreditEstimate | undefined, outputCount: number | undefined): CreditEstimate | undefined {
+  if (estimate === undefined || outputCount === undefined || outputCount === 1) return estimate;
+  return { credits: ceilToCreditCent(estimate.credits * outputCount), bound: estimate.bound };
 }

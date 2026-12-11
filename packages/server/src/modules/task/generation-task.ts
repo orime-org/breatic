@@ -4,8 +4,9 @@
 /**
  * The task rows a generation leaves on the nodes it will write to (#186).
  *
- * A generation and a mini-tool reach this the same way: the caller named the
- * nodes its result lands on, and each of those gets a row of its own carrying
+ * Understanding, transcription and a mini-tool reach this the same way (a
+ * canvas generation opens its rows in domain's `openGenerationRows`): the
+ * caller named the nodes its result lands on, and each of those gets a row of its own carrying
  * the shared job id. That is what lets a node show several tasks at once, and
  * what lets the worker settle exactly the row for the node it just wrote.
  *
@@ -16,22 +17,22 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { getNodeTaskConfig, AppError, logger } from "@breatic/core";
-import { canvasSpaceDocName } from "@breatic/shared";
-import { creditHoldService, nodeTaskService, taskService } from "@breatic/domain";
+import { logger, withActorAdmission } from "@breatic/core";
+import {
+  RowOpenFailed,
+  failOpenedRows,
+  failureLines,
+  openGenerationRows,
+  recordJobId,
+  settleUnqueuedRun,
+  type OpenedTaskRow,
+} from "@breatic/domain";
 import { reserveForRun } from "@server/modules/credit/credit-precheck.service.js";
+import { logLines } from "@server/utils/log-lines.js";
 import { assertAccess } from "@server/modules/project/project.service.js";
-import { publishCountsQuietly } from "@server/modules/task/publish-counts.js";
-import { t } from "@breatic/shared";
 import type { NodeTaskAction, TaskFailureReason } from "@breatic/shared";
 
-/** One row this request opened, for a caller that may have to settle it. */
-export interface OpenedTaskRow {
-  /** The node the row sits on. */
-  nodeId: string;
-  /** The row itself, which is what `settle` names. */
-  rowId: string;
-}
+export type { OpenedTaskRow } from "@breatic/domain";
 
 /**
  * Open one running row per target node and publish each node's counts.
@@ -61,40 +62,14 @@ export async function openGenerationTasks(opts: {
   action: Exclude<NodeTaskAction, "upload">;
   label: string;
 }): Promise<OpenedTaskRow[]> {
-  const budgetMs = getNodeTaskConfig().default_budget_ms;
-  const docName = canvasSpaceDocName(opts.projectId, opts.spaceId);
-  const rows: OpenedTaskRow[] = [];
-
-  for (const nodeId of opts.nodeIds) {
-    let opened;
-    try {
-      opened = await nodeTaskService.open({
-        projectId: opts.projectId,
-        spaceId: opts.spaceId,
-        nodeId,
-        kind: "generation",
-        action: opts.action,
-        startedByUserId: opts.startedByUserId,
-        budgetMs,
-        label: opts.label,
-        taskId: opts.taskId,
-      });
-    } catch (err) {
-      logger.error(
-        { err, nodeId, taskId: opts.taskId, projectId: opts.projectId },
-        "node_task_open_failed",
-      );
-      // The rows already open belong to a run that is not happening; left
-      // running they would count it until the two-hour harvest.
-      await failOpenedTasks(opts.projectId, opts.spaceId, rows, "internal").catch((settleErr: unknown) => {
-        logger.error({ err: settleErr, taskId: opts.taskId, projectId: opts.projectId }, "node_task_open_cleanup_failed");
-      });
-      throw new AppError(503, t("canvas.task.couldNotStart"));
-    }
-    await publishCountsQuietly(docName, nodeId, opened.counts);
-    rows.push({ nodeId, rowId: opened.id });
+  try {
+    const opened = await openGenerationRows(opts);
+    logLines(failureLines("node_task_counts_publish_failed", opened.publishFailures), { taskId: opts.taskId, projectId: opts.projectId });
+    return opened.rows;
+  } catch (err) {
+    if (err instanceof RowOpenFailed) logger.error({ err: err.cause, nodeId: err.nodeId, taskId: opts.taskId, projectId: opts.projectId }, "node_task_open_failed");
+    throw err;
   }
-  return rows;
 }
 
 /**
@@ -116,15 +91,7 @@ export async function failOpenedTasks(
   rows: readonly OpenedTaskRow[],
   reason: TaskFailureReason,
 ): Promise<void> {
-  const docName = canvasSpaceDocName(projectId, spaceId);
-  for (const row of rows) {
-    const settled = await nodeTaskService.settle({
-      taskId: row.rowId,
-      outcome: "failed",
-      errorMessage: reason,
-    });
-    await publishCountsQuietly(docName, row.nodeId, settled.counts);
-  }
+  logLines(failureLines("node_task_counts_publish_failed", await failOpenedRows(projectId, spaceId, rows, reason)), { projectId, spaceId });
 }
 
 /**
@@ -137,6 +104,7 @@ export async function failOpenedTasks(
  * @param opts.taskId - The id the task row takes.
  * @param opts.projectId - Owning project.
  * @param opts.userId - Who started it.
+ * @param opts.accessVersion - The epoch carried by the original authenticated request.
  * @param opts.credits - The run's estimate; null holds nothing (the payer's own key pays, inner#1953).
  * @param opts.create - Writes the task row.
  * @returns The task row.
@@ -147,19 +115,16 @@ export async function holdRowedRun<T>(opts: {
   taskId: string;
   projectId: string;
   userId: string;
+  /** The authenticated epoch retained by the original HTTP request. */
+  accessVersion?: number;
   credits: () => Promise<number | null>;
   create: () => Promise<T>;
 }): Promise<T> {
   const credits = await opts.credits();
-  if (credits !== null) await reserveForRun(opts.projectId, opts.userId, opts.taskId, credits);
-  try {
-    return await opts.create();
-  } catch (err) {
-    await creditHoldService.releaseHold(opts.taskId).catch((releaseErr: unknown) =>
-      logger.error({ err: releaseErr, taskId: opts.taskId, projectId: opts.projectId }, "credit_hold_release_failed"),
-    );
-    throw err;
-  }
+  return withActorAdmission(opts.userId, async () => {
+    if (credits !== null) await reserveForRun(opts.projectId, opts.userId, opts.taskId, credits);
+    return opts.create();
+  }, opts.accessVersion ?? 0);
 }
 
 /**
@@ -216,7 +181,7 @@ export async function startRowedRun(opts: {
       label: opts.label,
     });
     const job = await opts.enqueue();
-    await recordJobId(taskId, job.id, projectId, opts.logTag);
+    logLines(await recordJobId(taskId, job.id, `${opts.logTag}_job_id_not_recorded`), { taskId, jobId: job.id, projectId });
     return "pending";
   } catch (err) {
     const reason: TaskFailureReason = "internal";
@@ -238,7 +203,7 @@ export async function startRowedRun(opts: {
         logger.error({ err: settleErr, taskId, projectId }, `${opts.logTag}_run_settle_failed`);
       }
     } else {
-      await settleUnqueuedRun(taskId, projectId, reason, () => failOpenedTasks(projectId, spaceId, rows, reason), opts.logTag);
+      logLines(failureLines(`${opts.logTag}_run_settle_failed`, await settleUnqueuedRun(taskId, reason, () => failOpenedTasks(projectId, spaceId, rows, reason))), { taskId, projectId });
     }
     logger.error({ err, taskId, projectId, ...opts.logContext }, `${opts.logTag}_run_failed`);
     // An open row is the answer — it holds the cause and the node shows it.
@@ -249,8 +214,8 @@ export async function startRowedRun(opts: {
 }
 
 /**
- * Admit a generation up to its hold, the first steps a Canvas generation and a
- * 3D Space generation share (inner#1691 design 4.2 steps 1 to 5): the caller
+ * Admit a 3D Space generation up to its hold (inner#1691 design 4.2 steps 1 to
+ * 5; a canvas generation is admitted by domain's `admitGenerationRequest`): the caller
  * may edit the project, the submission passes the caller's checks, and the
  * estimate is held under the id its task row will carry, before that row
  * exists, so a refusal leaves nothing behind. From here until the job is
@@ -259,74 +224,28 @@ export async function startRowedRun(opts: {
  * @param opts - The submission.
  * @param opts.projectId - The project it runs in.
  * @param opts.userId - Who submits it.
+ * @param opts.accessVersion - The epoch carried by the original authenticated request.
  * @param opts.check - The submission's own checks; throws its refusal, returns what the estimate reads.
  * @param opts.credits - The run's estimate, from what the checks returned; null holds nothing (the payer's own key
  *   pays, inner#1953).
  * @returns The new task id, and what the checks returned.
  * @throws {AppError} 403 or 404 without editor access, the checks' refusal, 402 when the studio cannot cover the estimate.
  */
-export async function holdRun<T>(opts: {
+export async function admitSceneGeneration<T>(opts: {
   projectId: string;
   userId: string;
+  /** The original authenticated epoch, never re-read from current account state. */
+  accessVersion?: number;
   check: () => Promise<T>;
   credits: (checked: T) => Promise<number | null>;
-}): Promise<{ taskId: string; checked: T }> {
+}): Promise<{ taskId: string; checked: T; accessVersion: number }> {
   await assertAccess(opts.projectId, opts.userId, "editor");
   const checked = await opts.check();
   const taskId = randomUUID();
   const credits = await opts.credits(checked);
-  if (credits !== null) await reserveForRun(opts.projectId, opts.userId, taskId, credits);
-  return { taskId, checked };
+  return withActorAdmission(opts.userId, async (_tx, identity) => {
+    if (credits !== null) await reserveForRun(opts.projectId, opts.userId, taskId, credits);
+    return { taskId, checked, accessVersion: identity.accessVersion };
+  }, opts.accessVersion ?? 0);
 }
 
-/**
- * End a run that failed before its job was queued: release its hold, fail its
- * task, then settle its own row. Each step runs whatever the others did, so
- * neither account of the run takes the other down: a task left `pending` is
- * one no worker picks up and no sweep ends, and a row left `running` counts a
- * run that is not happening.
- * @param taskId - The run.
- * @param projectId - Owning project, for the log.
- * @param reason - Why the task failed.
- * @param settleRow - Settles the run's own row or rows.
- * @param logTag - Prefix of this lane's log events.
- * @throws {never} Each failure only logs.
- */
-export async function settleUnqueuedRun(
-  taskId: string,
-  projectId: string,
-  reason: TaskFailureReason,
-  settleRow: () => Promise<unknown>,
-  logTag: string,
-): Promise<void> {
-  for (const settle of [
-    // A refused admission held nothing, and releasing it does nothing.
-    (): Promise<unknown> => creditHoldService.releaseHold(taskId),
-    (): Promise<unknown> => taskService.markFailed(taskId, reason),
-    settleRow,
-  ]) {
-    try {
-      await settle();
-    } catch (settleErr) {
-      logger.error({ err: settleErr, taskId, projectId }, `${logTag}_run_settle_failed`);
-    }
-  }
-}
-
-/**
- * Keep a queued job's id on its task. Queueing is the point of no return: the
- * job runs whether or not its id is kept, which is for whoever has to find the
- * job in the queue by hand, so a failure here only logs.
- * @param taskId - The run.
- * @param jobId - The queue's id for its job.
- * @param projectId - Owning project, for the log.
- * @param logTag - Prefix of this lane's log events.
- * @throws {never} A failure only logs.
- */
-export async function recordJobId(taskId: string, jobId: string | undefined, projectId: string, logTag: string): Promise<void> {
-  try {
-    await taskService.setJobId(taskId, jobId ?? "");
-  } catch (err) {
-    logger.error({ err, taskId, jobId, projectId }, `${logTag}_job_id_not_recorded`);
-  }
-}

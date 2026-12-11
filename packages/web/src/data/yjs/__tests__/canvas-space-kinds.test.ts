@@ -46,6 +46,7 @@ import {
   resizeGroup,
   restoreNodeMedia,
   runCanvasUndoBatch,
+  selectNodeResult,
   setGroupBackground,
   setNodeExtractedText,
   setNodeLocked,
@@ -133,6 +134,14 @@ function buildC0(source: Y.Doc): void {
     putNode(source, 'm3', 'image', { content: URL_A }, { position: { x: 5, y: 5 }, parentId: 'g3' });
     putNode(source, 'lk1', 'image', { content: URL_A, locked: true });
     putNode(source, 'lkf', 'image', { content: URL_A, locked: false });
+    putNode(source, 'res1', 'image', {
+      content: URL_A,
+      results: [
+        { status: 'done', result: { content: URL_A, coverUrl: null, width: 64, height: 64, duration: null, mimeType: 'image/png', size: 10 } },
+        { status: 'done', result: { content: URL_B, coverUrl: null, width: 64, height: 64, duration: null, mimeType: 'image/png', size: 10 } },
+      ],
+      selectedResult: 0,
+    });
     const edge = new Y.Map<unknown>();
     edge.set('id', 'e1');
     edge.set('source', 'img1');
@@ -371,6 +380,19 @@ describe('section 3: add writes', () => {
       }),
       written: (_result, doc) => expect(dataOf(doc, 'img1').get('content')).toBe('https://cdn.example.test/restored.png'),
       refused: (_result, doc) => expect(dataOf(doc, 'img1').get('content')).toBe(URL_A),
+    });
+  });
+
+  describe('E-07b', () => {
+    // Putting another result on the node is new content, as a history restore is.
+    kindRows({
+      ...ROW,
+      id: 'E-07b',
+      title: 'selectNodeResult on res1',
+      kind: 'add',
+      run: () => selectNodeResult(PID, SID, 'res1', 1),
+      written: (_result, doc) => expect(dataOf(doc, 'res1').get('content')).toBe(URL_B),
+      refused: (_result, doc) => expect(dataOf(doc, 'res1').get('content')).toBe(URL_A),
     });
   });
 

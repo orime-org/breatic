@@ -78,11 +78,11 @@ afterAll(() => {
 
 describe('matchTemplateStyle: a match in each loaded locale', () => {
   const cases: Array<{ locale: (typeof LOCALES)[number]; set: string; style: string; part: string; template: string }> = [
-    { locale: 'en', set: 'film-styles', style: 'impasto-oil', part: 'sound', template: 'style-sound-bed' },
-    { locale: 'ja', set: 'film-styles', style: 'gothic-charcoal', part: 'shot', template: 'film-style-shot' },
+    { locale: 'en', set: 'film-styles', style: 'impasto-oil', part: 'still', template: 'film-style-still' },
+    { locale: 'ja', set: 'film-styles', style: 'gothic-charcoal', part: 'still', template: 'film-style-still' },
     { locale: 'ko', set: 'impact-accents', style: 'white-flash', part: 'accent', template: 'impact-frame-hit' },
     { locale: 'zh-CN', set: 'film-styles', style: 'art-deco-poster', part: 'still', template: 'film-style-still' },
-    { locale: 'zh-TW', set: 'film-styles', style: 'rubber-hose', part: 'sound', template: 'style-sound-bed' },
+    { locale: 'zh-TW', set: 'film-styles', style: 'rubber-hose', part: 'still', template: 'film-style-still' },
   ];
   for (const one of cases) {
     it(`reads ${one.locale} ${one.set}.${one.style}.${one.part} back as ${one.template}, with English active`, () => {
@@ -104,13 +104,9 @@ describe('matchTemplateStyle: which template a part belongs to', () => {
     expect(matchTemplateStyle(still())).toEqual({ template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still' });
   });
 
-  it("reads the same words on film-style-shot's still node as film-style-shot", () => {
-    expect(matchTemplateStyle(still(), { template: 'film-style-shot', key: 'still' })).toEqual({
-      template: 'film-style-shot',
-      set: 'film-styles',
-      style: 'impasto-oil',
-      part: 'still',
-    });
+  it('reads no style on a node of a template that was taken out, so its paragraph stays plain text (inner#2274)', () => {
+    expect(matchTemplateStyle(still(), { template: 'film-style-shot', key: 'still' })).toBeNull();
+    expect(matchTemplateStyle(still(), { template: 'film-style-shot', key: 'result' })).toBeNull();
   });
 
   it("reads them on film-style-still's own anchor, named by its key, as film-style-still", () => {
@@ -122,18 +118,6 @@ describe('matchTemplateStyle: which template a part belongs to', () => {
     });
   });
 
-  it("does not read a still part on film-style-shot's anchor, which takes the shot part", () => {
-    expect(matchTemplateStyle(still(), { template: 'film-style-shot', key: 'result' })).toBeNull();
-  });
-
-  it("reads a shot part on film-style-shot's anchor as its shot", () => {
-    expect(matchTemplateStyle(wordsIn('ko', 'film-styles', 'daguerreotype', 'shot'), { template: 'film-style-shot', key: 'result' })).toEqual({
-      template: 'film-style-shot',
-      set: 'film-styles',
-      style: 'daguerreotype',
-      part: 'shot',
-    });
-  });
 });
 
 describe('matchTemplateStyle: no match', () => {
@@ -152,7 +136,7 @@ describe('matchTemplateStyle: no match', () => {
   it("gives null for one set's words on a node whose template picks from another set", () => {
     const accent = wordsIn('en', 'impact-accents', 'white-flash', 'accent');
     expect(matchTemplateStyle(accent, { template: 'film-style-still', key: 'result' })).toBeNull();
-    expect(matchTemplateStyle(wordsIn('en', 'film-styles', 'impasto-oil', 'shot'), { template: 'impact-frame-hit', key: 'result' })).toBeNull();
+    expect(matchTemplateStyle(wordsIn('en', 'film-styles', 'impasto-oil', 'still'), { template: 'impact-frame-hit', key: 'result' })).toBeNull();
   });
 
   it("gives null for a style's name, which is not a paragraph it writes", () => {
@@ -168,9 +152,9 @@ describe('matchTemplateStyle: no match', () => {
 describe('matchTemplateStyle after the catalogs change', () => {
   it('reads words a catalog brought in after an earlier read', () => {
     expect(matchTemplateStyle('A lighthouse at dawn, scored for strings.')).toBeNull();
-    mergeLocaleMessages('en', { canvas: { template: { styleSet: { 'film-styles': { style: { 'impasto-oil': { sound: 'A lighthouse at dawn, scored for strings.' } } } } } } });
+    mergeLocaleMessages('en', { canvas: { template: { styleSet: { 'film-styles': { style: { 'impasto-oil': { still: 'A lighthouse at dawn, scored for strings.' } } } } } } });
     try {
-      expect(matchTemplateStyle('A lighthouse at dawn, scored for strings.')).toEqual({ template: 'style-sound-bed', set: 'film-styles', style: 'impasto-oil', part: 'sound' });
+      expect(matchTemplateStyle('A lighthouse at dawn, scored for strings.')).toEqual({ template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still' });
     } finally {
       setLocaleMessages('en', styleCatalog('en'));
     }
@@ -188,19 +172,15 @@ describe('the every-locale keys the web build bundles', () => {
 
 describe('expandTemplate gives the style paragraph its identity (design 4.3, template menu row)', () => {
   const input = { anchorAt: 0, base: 1, inputs: new Map(), wired: [], reuse: new Map(), guide: false };
-  const SHOT = GENERATION_TEMPLATES.find((one) => one.id === 'film-style-shot');
+  const STILL = GENERATION_TEMPLATES.find((one) => one.id === 'film-style-still');
 
-  it("closes film-style-shot's video and still prompts with their parts of the picked style", () => {
-    if (SHOT === undefined) throw new Error('film-style-shot is not registered');
-    const result = expandTemplate(SHOT, { ...input, style: 'impasto-oil' });
+  it("closes film-style-still's prompt with the still words of the picked style", () => {
+    if (STILL === undefined) throw new Error('film-style-still is not registered');
+    const result = expandTemplate(STILL, { ...input, style: 'impasto-oil' });
     expect(result.rewritten.get(0)?.prompt?.at(-1)).toEqual({
-      style: { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'shot' },
-      text: `\n${t(templateStyleKey('film-styles', 'impasto-oil', 'shot'))}`,
-    });
-    const still = result.appended.find((node) => node.type === 'image');
-    expect(still?.prompt?.at(-1)).toEqual({
-      style: { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'still' },
+      style: { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still' },
       text: `\n${t(templateStyleKey('film-styles', 'impasto-oil', 'still'))}`,
     });
+    expect(result.appended).toEqual([]);
   });
 });

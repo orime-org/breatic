@@ -4,10 +4,10 @@
 /**
  * A message taken in while the turn runs is prepared as the opening is
  * (inner#1717): its pictures are prepared and go into the request and the
- * kept copy, its open Space goes in full only when it changed since the last
- * time this turn or the history sent it whole, its links are the user's, and
- * a Space it carries becomes what the turn's tools work against from the
- * next step on, in this stream and every later one. Where it was read stays
+ * kept copy, its current Space is named as the opening's is (inner#2258),
+ * its links are the user's, and a Space list it carries becomes what the
+ * turn's tools work against from the next step on, in this stream and every
+ * later one. Where it was read stays
  * right across a fold and a second stream.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -207,31 +207,12 @@ const says = (text: string) => (): unknown[] => [
 ];
 
 /**
- * An open document, loaded.
- * @param id - Its id.
- * @param words - Its one block's text.
- * @returns The Space as a message carries it.
+ * The Spaces a message carries with one canvas current.
+ * @param id - The canvas.
+ * @returns The Space fields.
  */
-function documentOpen(id: string, words: string): NonNullable<ChatSpaceContext["current_space"]> {
-  return {
-    id,
-    name: `Doc ${id}`,
-    kind: "document",
-    state: "loaded",
-    content: words,
-    total_chars: words.length,
-    blocks: [{ id: `${id}-b1`, text: words }],
-  } as never;
-}
-
-/**
- * An open canvas, loaded.
- * @param id - Its id.
- * @param words - What it reads as.
- * @returns The Space as a message carries it.
- */
-function canvasOpen(id: string, words: string): NonNullable<ChatSpaceContext["current_space"]> {
-  return { id, name: `Canvas ${id}`, kind: "canvas", state: "loaded", content: words, total_chars: words.length } as never;
+function currentCanvas(id: string): ChatSpaceContext {
+  return { spaces: [{ id, name: `Canvas ${id}`, kind: "canvas" }], spaces_total: 1, current_space_id: id };
 }
 
 /**
@@ -322,30 +303,31 @@ describe("a Space a taken message carries", () => {
       calls("propose_document_edit", "p4"),
       says("done"),
     ];
-    script.onCall[0] = () => waiting.push(taken("a", "look at this one", { space: { current_space: documentOpen("D2", "second doc") } }));
+    script.onCall[0] = () => waiting.push(taken("a", "look at this one", { space: currentCanvas("D2") }));
     script.onCall[1] = () => waiting.push(taken("b", "no space here"));
     script.onCall[2] = () => waiting.push(taken("c", "these spaces", { space: { spaces: [{ id: "S9", name: "Nine", kind: "canvas" }] as never } }));
     script.onCall[4] = () => waiting.push(taken("d", "one more"));
-    await runTurn({ current_space: documentOpen("D1", "first doc"), spaces: [{ id: "S1", name: "One", kind: "document" }] as never });
+    await runTurn({ spaces: [{ id: "S1", name: "One", kind: "document" }] as never, current_space_id: "S1" });
 
-    const docs = script.contexts.filter((c) => c.tool === "propose_document_edit").map((c) => (c.context.openDocument as { spaceId?: string } | null)?.spaceId);
-    expect(docs).toEqual(["D1", "D2", "D2", "D2"]);
+    // The documents a proposal goes to are the ones the conversation read, whatever a message names.
+    const docs = script.contexts.filter((c) => c.tool === "propose_document_edit").map((c) => c.context.readDocuments);
+    expect(docs).toEqual([[], [], [], []]);
     const records = script.contexts.find((c) => c.tool === "search_conversations")!.context.records as { scope: { spaces: Array<{ id: string }> } };
     expect(records.scope.spaces.map((s) => s.id)).toEqual(["S9"]);
   });
 });
 
-describe("a taken message's open Space", () => {
-  it("goes in full when it changed since the turn last sent it whole, and as one line when it did not (PS-16)", async () => {
+describe("a taken message's current Space (inner#2258)", () => {
+  it("is named each time, by the message that carries it (PS-16)", async () => {
     script.calls = [calls("search_conversations", "s1"), calls("search_conversations", "s2"), says("done")];
-    script.onCall[0] = () => waiting.push(taken("a", "now this", { space: { current_space: canvasOpen("S2", "CAST OF S-TWO") } }));
-    script.onCall[1] = () => waiting.push(taken("b", "still this", { space: { current_space: canvasOpen("S2", "CAST OF S-TWO") } }));
-    await runTurn({ current_space: canvasOpen("S1", "CAST OF S-ONE") });
+    script.onCall[0] = () => waiting.push(taken("a", "now this", { space: currentCanvas("S2") }));
+    script.onCall[1] = () => waiting.push(taken("b", "still this", { space: currentCanvas("S2") }));
+    await runTurn(currentCanvas("S1"));
     const last = userTexts(script.prompts[2]!);
     const a = last.find((t) => t.includes("now this"))!;
     const b = last.find((t) => t.includes("still this"))!;
-    expect(a).toContain("CAST OF S-TWO");
-    expect(b).not.toContain("CAST OF S-TWO");
+    expect(a).toContain('\\"Canvas S2\\" (canvas, id: S2) — the current Space');
+    expect(b).toContain('\\"Canvas S2\\" (canvas, id: S2) — the current Space');
   });
 });
 
@@ -374,12 +356,12 @@ describe("a taken message's links", () => {
 
 describe("the opening and a taken message", () => {
   it("are prepared alike: the same words and Space give the same user message (PS-19)", async () => {
-    const space: ChatSpaceContext = { current_space: canvasOpen("S1", "CAST OF S-ONE") };
+    const space: ChatSpaceContext = currentCanvas("S1");
     script.calls = [calls("search_conversations", "s1"), says("done")];
-    script.onCall[0] = () => waiting.push(taken("a", "open", { space: { current_space: canvasOpen("S3", "CAST OF S-THREE") } }));
+    script.onCall[0] = () => waiting.push(taken("a", "open", { space: currentCanvas("S3") }));
     await runTurn(space, [imageChip("https://example.com/dog.png")]);
     const opening = userTexts(script.prompts[0]!).at(-1)!;
-    expect(opening).toContain("CAST OF S-ONE");
+    expect(opening).toContain('\\"Canvas S1\\" (canvas, id: S1) — the current Space');
     expect(opening).toContain(encodeURIComponent("https://example.com/dog.png"));
     expect(script.prepared[0]).toEqual(["https://example.com/dog.png"]);
   });

@@ -98,19 +98,17 @@ async function columnsOf(table: string): Promise<string[]> {
 }
 
 describe("studio_upstream_clones", () => {
-  it("answers the live clones of the sources asked about, an element's by its sha256 prefix, on every upstream", async () => {
+  it("answers the live clones of the sources asked about, by exact sha256, on every upstream", async () => {
     const { studioId } = await seedStudio();
     expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "vocal", "sha-a", "vocal-1", "deployment")).toBe(true);
-    await upstreamCloneRepo.recordClone(studioId, "fal", "vocal", "sha-a", "vocal-fal", "deployment");
-    await upstreamCloneRepo.recordClone(studioId, "wavespeed", "element", "sha-a:Element 1", "el-1", "deployment");
+    await upstreamCloneRepo.recordClone(studioId, "openrouter", "vocal", "sha-a", "vocal-2", "deployment");
     await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-b", "voice-b", "deployment");
     await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a-longer", "not-a", "deployment");
 
     const live = await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], "deployment");
 
     expect(live.map((c) => [c.upstream, c.kind, c.sourceKey, c.upstreamId]).sort()).toEqual([
-      ["fal", "vocal", "sha-a", "vocal-fal"],
-      ["wavespeed", "element", "sha-a:Element 1", "el-1"],
+      ["openrouter", "vocal", "sha-a", "vocal-2"],
       ["wavespeed", "vocal", "sha-a", "vocal-1"],
     ]);
     expect(await upstreamCloneRepo.liveClonesFor(studioId, [], "deployment")).toEqual([]);
@@ -127,7 +125,7 @@ describe("studio_upstream_clones", () => {
   it("does not answer one studio's clone to another", async () => {
     const a = await seedStudio();
     const b = await seedStudio();
-    await upstreamCloneRepo.recordClone(a.studioId, "wavespeed", "element", "sha-a:cat", "el-1", "deployment");
+    await upstreamCloneRepo.recordClone(a.studioId, "wavespeed", "vocal", "sha-a", "vocal-1", "deployment");
 
     expect(await upstreamCloneRepo.liveClonesFor(b.studioId, ["sha-a"], "deployment")).toEqual([]);
   });
@@ -135,11 +133,11 @@ describe("studio_upstream_clones", () => {
   it("forgets a clone the upstream no longer knows, on that upstream alone, and takes a new one for that source", async () => {
     const { studioId } = await seedStudio();
     await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "gone", "deployment");
-    await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "gone", "deployment");
+    await upstreamCloneRepo.recordClone(studioId, "openrouter", "voice", "sha-a", "gone", "deployment");
 
     await upstreamCloneRepo.retireClone(studioId, "wavespeed", "voice", "gone", "deployment");
 
-    expect((await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], "deployment")).map((c) => c.upstream)).toEqual(["fal"]);
+    expect((await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], "deployment")).map((c) => c.upstream)).toEqual(["openrouter"]);
     expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "fresh", "deployment")).toBe(true);
     const rows = await sql`SELECT upstream_id, deleted_at FROM studio_upstream_clones WHERE studio_id = ${studioId} AND upstream = 'wavespeed'`;
     expect(rows).toHaveLength(2);

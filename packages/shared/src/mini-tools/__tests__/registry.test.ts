@@ -36,7 +36,6 @@ const BATCH_ONE = {
     "image.grid",
     "image.remove-bg",
     "image.upscale",
-    "image.digital-human",
     "image.inpaint",
     "image.erase",
     "image.sketch",
@@ -68,6 +67,7 @@ const BATCH_ONE = {
     "video.interpolate",
     "video.extend",
     "video.edit",
+    "video.translate",
     "video.motion",
     "video.animate",
   ],
@@ -84,7 +84,6 @@ const BATCH_ONE = {
     "audio.reverb",
     "audio.voice",
     "audio.pitch",
-    "audio.enhance",
     "audio.separate",
   ],
 } as const;
@@ -160,10 +159,11 @@ describe("MINI_TOOLS registry", () => {
     ]);
   });
 
-  it("marks a picture up in the browser, for people to read", () => {
+  // Retired by media node annotations (inner#2222); kept so old records find its name.
+  it("keeps the retired markup tool's entry for the records it left", () => {
     const mark = miniToolById("image.mark");
     expect(mark?.run.kind).toBe("browser");
-    expect(mark?.markup).toBe(true);
+    expect(mark?.retired).toBe(true);
     expect(mark?.params).toEqual([]);
     expect(mark && outputsOf(mark, {}).map((output) => output.namePrefix)).toEqual(["MARK"]);
   });
@@ -185,15 +185,6 @@ describe("MINI_TOOLS registry", () => {
     expect(separate && outputsOf(separate, {}).map((output) => output.namePrefix)).toEqual([
       "VOCALS",
       "INSTRUMENTAL",
-    ]);
-  });
-
-  it("makes the digital human an image tool whose output is a video", () => {
-    const digitalHuman = miniToolById("image.digital-human");
-    expect(digitalHuman?.source).toBe("image");
-    expect(digitalHuman && outputsOf(digitalHuman, {}).map((output) => output.modality)).toEqual(["video"]);
-    expect(digitalHuman?.slots.map((slot) => [slot.key, slot.accepts])).toEqual([
-      ["audio", "audio"],
     ]);
   });
 
@@ -221,7 +212,8 @@ describe("MINI_TOOLS registry", () => {
 
 describe("miniToolsFor", () => {
   it("lists a modality's tools in registry order", () => {
-    expect(miniToolsFor("image").map((tool) => tool.id)).toEqual(BATCH_ONE.image);
+    // A retired tool stays declared and is offered by no node (inner#2222).
+    expect(miniToolsFor("image").map((tool) => tool.id)).toEqual(BATCH_ONE.image.filter((id) => miniToolById(id)?.retired !== true));
     expect(miniToolsFor("video").map((tool) => tool.id)).toEqual(BATCH_ONE.video);
     expect(miniToolsFor("audio").map((tool) => tool.id)).toEqual(BATCH_ONE.audio);
   });
@@ -262,7 +254,6 @@ describe("servedMiniToolsFor", () => {
       "image.crop",
       "image.rotate",
       "image.adjust",
-      "image.mark",
       "image.grid",
       "image.upscale",
     ]);
@@ -273,7 +264,6 @@ describe("servedMiniToolsFor", () => {
       "image.crop",
       "image.rotate",
       "image.adjust",
-      "image.mark",
       "image.grid",
     ]);
   });
@@ -443,7 +433,6 @@ describe("drawing tools", () => {
   it("names every media param a tool fills, the mask included", () => {
     expect(toolFilledParams(miniToolById("image.inpaint")!)).toEqual(["image", "mask_image"]);
     expect(toolFilledParams(miniToolById("image.sketch")!)).toEqual(["images"]);
-    expect(toolFilledParams(miniToolById("image.digital-human")!)).toEqual(["image", "audio"]);
   });
 
   it("writes a list source param as a list even before anything is drawn", () => {
@@ -559,7 +548,7 @@ describe("batch-four tools", () => {
     expect(rows).toEqual([
       ["image.angle", "qwen-image-edit-multiple-angles", "Rotate3d", [["image", "ANGLE"]]],
       ["image.relight", "nano-banana-2-relight", "Lightbulb", [["image", "RELIGHT"]]],
-      ["image.restyle", "gpt-image-2.5-sunburst-edit", "Palette", [["image", "RESTYLE"]]],
+      ["image.restyle", "gpt-image-2.6-sunburst-edit", "Palette", [["image", "RESTYLE"]]],
       ["image.quickEdit", "nano-banana-2-quick-edit", "SquarePen", [["image", "EDIT"]]],
     ]);
   });

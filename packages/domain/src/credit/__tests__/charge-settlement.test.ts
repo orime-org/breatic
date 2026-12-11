@@ -160,6 +160,21 @@ describe("settleCharge", () => {
     expect(h.rows.get("req-a")?.status).toBe("settled");
   });
 
+  it("records a failed settlement's causes with no query parameters in them (inner#2244)", async () => {
+    seedRequest("req-f");
+    const token = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+    const query = 'insert into "credit_ledger" values ($1)';
+    const failed = Object.assign(new Error(`Failed query: ${query}\nparams: ${token}`), { query, params: [token] });
+    h.appendLedgerEntry.mockRejectedValueOnce(new Error("ledger write failed", { cause: failed }));
+
+    await expect(settleCharge("req-f")).rejects.toThrow();
+
+    const recorded = String(h.recordFailure.mock.calls[0]?.[1]);
+    expect(recorded).not.toContain(token);
+    expect(recorded).toContain("ledger write failed");
+    expect(recorded).toContain("Failed query:");
+  });
+
   it("returns null for a request already settled, charging nothing", async () => {
     seedRequest("req-c", "settled");
 

@@ -8,21 +8,23 @@
  */
 
 import type { JSONValue, SystemModelMessage } from "ai";
-import { candidateOf, ProviderConfigError, type LlmRoute, type ProviderConfig } from "@provider/config/schema.js";
-import type { Cost, PendingCost, TokenBuckets } from "@provider/cost.js";
+import { candidateOf, exclusiveOn, ProviderConfigError, type LlmRoute, type ProviderConfig } from "@provider/config/schema.js";
+import { feeOf, termsOf } from "@provider/config/fee.js";
+import { charge, rate, type ChargeTerms, type Cost, type Payer, type PendingCost, type TokenBuckets, type UpstreamCharge } from "@provider/cost.js";
 import { AccountKeyFailure, BilledAnswerLost, NoUpstreamAvailable, UnderstandInterrupted, UpstreamRequestRejected } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, boundSignal, fetchJson, isSuccess, parsed, send } from "@provider/http/request.js";
-import type { CapabilityPolicy, CallWants, FinishedCall, LlmApi, PreparedCall, SystemParts } from "@provider/llm/api.js";
+import { SYSTEM_PART_ORDER, type CapabilityPolicy, type CallWants, type FinishedCall, type LlmApi, type PreparedCall, type SystemParts } from "@provider/llm/api.js";
 import { priceAt, tokenUsd } from "@provider/llm/prices.js";
 import { classifyLlm, costRefOf, InBandError, pauseBeforeRetry, statusFailure, SwitchingModel } from "@provider/llm/switching.js";
 import { AnswerUnread, assertSucceeded, MediaReadFailed, StepRefused, UnreadableAnswer, type UnderstandSession } from "@provider/llm/understand/adapter.js";
 import { understandAdapterOf } from "@provider/llm/understand/dispatch.js";
 import { messagesSpeakerOf } from "@provider/llm/upstreams/messages.js";
-import { assertAccountReaches, hasKey, keyFailureOf, keyFor, keyScope, llmFailureOn, paidAsMarked, paidOn, payerMark, triedOn, type KeySet } from "@provider/keys.js";
+import { assertAccountReaches, hasKey, keyFailureOf, keyFor, keyScope, llmFailureOn, ownerMarked, paidAsMarked, paidOn, payerMark, triedOn, type KeySet } from "@provider/keys.js";
 import { cacheMark, hasLlmAdapter, isClaude, messageOf, optionsFor, vendorOf, type ModelV4, type Vendor, type VendorOptions } from "@provider/llm/vendors.js";
 import type { MessagesPlan } from "@provider/messages/relay.js";
 import type { ProviderOptions } from "@provider/provider.js";
+import { routeOn, type Availability } from "@provider/pricing/estimate.js";
 import { accountFailureOf, type Failure } from "@provider/routing/decide.js";
 import { planRoute, type Candidate, type Route, type RoutePlan } from "@provider/routing/route.js";
 import { tryInOrder } from "@provider/routing/try-in-order.js";
@@ -163,7 +165,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * The upstreams a call tries, in order.
    * @param route - The matched route.
    * @param modelId - Our model id.
-   * @param chosen - The caller's mode.
+   * @param given - The caller's mode.
    * @param keys - The key set; an account's tries only the first upstream it holds a key for.
    * @returns The plan.
    * @throws {NoUpstreamAvailable} When none is configured.
@@ -171,22 +173,26 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @throws {AccountKeyFailure} When an account's set holds a key for none of the route's upstreams.
    * @throws {MalformedKey} When an account's key is not printable ASCII.
    */
-  const planFor = (route: LlmRoute, modelId: string, chosen: Route, keys: KeySet): RoutePlan => {
+  const planFor = (route: LlmRoute, modelId: string, given: Route, keys: KeySet): RoutePlan => {
+    // On the exclusive upstream a call pinned to another upstream is served as the default route is.
+    const chosen = routeOn(exclusiveOn(config, keys), given);
     const candidates = candidatesOn(route, keys);
     assertAccountReaches(modelId, keys, candidates);
     const plan = planRoute(modelId, chosen.mode === "cheapest" ? DEFAULT_ROUTE : chosen, candidates);
-    const order = chosen.mode === "cheapest" ? byUnitPrice(modelId, plan.order) : plan.order;
+    const order = chosen.mode === "cheapest" ? byUnitPrice(modelId, plan.order, keys.owner) : plan.order;
     return { ...plan, order: triedOn(keys, order), ...(keys.owner === "account" ? { heldToOne: true as const } : {}) };
   };
 
   /**
    * Upstreams cheapest first by unit price: input first, then output, then weight; an upstream without a price goes
-   * last. One moment for the whole ranking: the direct price in effect now.
+   * last. A price is what the keys pay, the upstream's top-up fee on them in it (OpenRouter's on ours). One moment for
+   * the whole ranking: the direct price in effect now.
    * @param modelId - Our model id.
    * @param upstreams - The upstreams, each with its weight.
+   * @param owner - Whose keys the call runs on.
    * @returns Them in price order.
    */
-  const byUnitPrice = <T extends { upstream: string; weight: number }>(modelId: string, upstreams: readonly T[]): T[] => {
+  const byUnitPrice = <T extends { upstream: string; weight: number }>(modelId: string, upstreams: readonly T[], owner: Payer): T[] => {
     const at = Date.now();
     const direct = priceAt(config.llm.prices[modelId], at);
     /**
@@ -197,7 +203,8 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
     const price = (c: T): [number, number] => {
       const listed = vendorOf(kindOf(c.upstream)).listedPrice;
       const p = listed === undefined ? direct : listed(config.llm, modelId, at);
-      return p === undefined ? [Infinity, Infinity] : [p.input_cache_miss_per_mtok, p.output_per_mtok];
+      const paid = 1 + feeOf(config, c.upstream, owner);
+      return p === undefined ? [Infinity, Infinity] : [p.input_cache_miss_per_mtok * paid, p.output_per_mtok * paid];
     };
     return [...upstreams].sort((a, b) => {
       const [pa, pb] = [price(a), price(b)];
@@ -207,13 +214,17 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
 
   /**
    * A route's upstreams as routing candidates, in the order the route holds them:
-   * lowest weight first, since parseProviderConfig sorts every route when it loads.
+   * lowest weight first, since parseProviderConfig sorts every route when it loads; the exclusive upstream alone on the
+   * deployment's keys that hold its key.
    * @param route - The route.
    * @param keys - The key set.
    * @returns One candidate per upstream.
    */
-  const candidatesOn = (route: LlmRoute, keys: KeySet): Candidate[] =>
-    route.upstreams.map(({ upstream, weight }) => candidateOf(config, upstream, weight, keys));
+  const candidatesOn = (route: LlmRoute, keys: KeySet): Candidate[] => {
+    const exclusive = exclusiveOn(config, keys);
+    if (exclusive !== undefined) return [candidateOf(config, exclusive, 0, keys)];
+    return route.upstreams.map(({ upstream, weight }) => candidateOf(config, upstream, weight, keys));
+  };
 
   /**
    * The upstreams that serve the decisions endpoint, the one it uses first.
@@ -221,9 +232,25 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @returns Their names.
    */
   const judgeUpstreams = (keys: KeySet): string[] => {
+    const exclusive = exclusiveOn(config, keys);
+    if (exclusive !== undefined) return [exclusive];
     const names = Object.keys(config.upstreams).filter((u) => llmVendorOf(u)?.decisions !== undefined);
     const used = names.find((u) => hasKey(keys, u)) ?? names[0];
     return used === undefined ? [] : [used, ...names.filter((u) => u !== used)];
+  };
+
+  /**
+   * Candidates as an availability answer, marked with the exclusive upstream the key set's calls go to alone.
+   * @param candidates - The candidates.
+   * @param keys - The key set.
+   * @returns The availability.
+   */
+  const availabilityOf = (candidates: readonly Candidate[], keys: KeySet): Availability => {
+    const exclusive = exclusiveOn(config, keys);
+    return {
+      upstreams: candidates.map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })),
+      ...(exclusive === undefined ? {} : { exclusive }),
+    };
   };
 
   /**
@@ -231,11 +258,10 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @param upstream - The upstream the call goes to.
    * @param modelId - Our model id.
    * @param chosen - The caller's mode.
-   * @param pinned - Whether the call is held to the model's backend pin: an understand call is, a prepared call never.
    * @returns The options, or undefined.
    */
-  const routingFor = (upstream: string, modelId: string, chosen: Route, pinned: boolean): VendorOptions | undefined =>
-    vendorOf(kindOf(upstream)).routing?.(config.llm, modelId, chosen.mode === "cheapest", pinned);
+  const routingFor = (upstream: string, modelId: string, chosen: Route): VendorOptions | undefined =>
+    vendorOf(kindOf(upstream)).routing?.(config.llm, modelId, chosen.mode === "cheapest");
 
   /**
    * What a call sends each upstream of its plan, keyed by the SDK name each reads.
@@ -249,8 +275,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
     const merged: Record<string, VendorOptions> = {};
     for (const { upstream } of plan.order) {
       const vendor = vendorOf(kindOf(upstream));
-      // A prepared call is never pinned to a backend: the pin is understand's alone.
-      const provider = routingFor(upstream, modelId, chosen, false);
+      const provider = routingFor(upstream, modelId, chosen);
       merged[vendor.sdkName] = { ...optionsFor(vendor, modelId, wants), ...(provider === undefined ? {} : { provider }) };
     }
     return merged;
@@ -277,48 +302,68 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
   };
 
   /**
-   * The cost of a finished call.
-   * @param finished - The call's model, usage and metadata.
-   * @returns Known, pending or missing.
+   * The terms an upstream's charge on one owner's keys is rated under.
+   * @param upstream - The upstream that charged.
+   * @param owner - Whose keys paid.
+   * @returns The terms.
    */
-  const costOf = (finished: FinishedCall): Cost => paidAsMarked(finished.providerMetadata?.breatic)(rawCostOf(finished));
+  const termsOn = (upstream: string, owner: Payer): ChargeTerms => termsOf(upstream, config.upstreams[upstream], owner);
 
   /**
-   * The cost of a finished call, before it is marked with its payer.
+   * The cost of a finished call: its upstream's charge, rated on the keys its metadata names, marked with its payer.
    * @param finished - The call's model, usage and metadata.
    * @returns Known, pending or missing.
    */
-  const rawCostOf = (finished: FinishedCall): Cost => {
+  const costOf = (finished: FinishedCall): Cost => {
+    const breatic = finished.providerMetadata?.breatic;
+    const upstream = servedBy(finished);
+    const cost: Cost = upstream === undefined
+      ? { state: "missing", reason: "the call names no upstream", tokens: tokensOf(finished) }
+      : rate(chargeOf(finished, upstream), termsOn(upstream, ownerMarked(breatic)));
+    return paidAsMarked(breatic)(cost);
+  };
+
+  /**
+   * The token buckets of a finished call: input counts every input token, the cached among them; reasoning is part of
+   * output.
+   * @param finished - The call's usage.
+   * @returns The buckets.
+   */
+  const tokensOf = (finished: Pick<FinishedCall, "usage">): TokenBuckets => ({
+    input: finished.usage.inputTokens ?? 0,
+    cachedInput: finished.usage.inputTokenDetails?.cacheReadTokens ?? 0,
+    output: finished.usage.outputTokens ?? 0,
+    reasoning: finished.usage.outputTokenDetails?.reasoningTokens ?? 0,
+  });
+
+  /**
+   * What the upstream that served a finished call charged for it, before it is rated.
+   * @param finished - The call's model, usage and metadata.
+   * @param upstream - The upstream that served it.
+   * @returns Charged, pending or missing.
+   */
+  const chargeOf = (finished: FinishedCall, upstream: string): UpstreamCharge => {
     const breatic = finished.providerMetadata?.breatic as { costRef?: unknown; cacheTtl?: unknown; sentAt?: unknown } | undefined;
     const { usage } = finished;
-    // Input counts every input token, the cached among them; reasoning is part of output.
-    const tokens: TokenBuckets = {
-      input: usage.inputTokens ?? 0,
-      cachedInput: usage.inputTokenDetails?.cacheReadTokens ?? 0,
-      output: usage.outputTokens ?? 0,
-      reasoning: usage.outputTokenDetails?.reasoningTokens ?? 0,
-    };
-    const upstream = servedBy(finished);
-    if (upstream === undefined) return { state: "missing", reason: "the call names no upstream", tokens };
+    const tokens = tokensOf(finished);
     const costs = llmVendorOf(upstream)?.costs;
     if (costs !== undefined) {
       const reported = costs.reported(finished.providerMetadata);
-      if (reported !== undefined) return { state: "known", usd: reported, tokens, source: "reported" };
+      if (reported !== undefined) return charge.known(reported, "reported", tokens);
       const ref = breatic?.costRef as { upstream?: unknown; generationId?: unknown } | undefined;
       return typeof ref?.generationId === "string"
-        ? { state: "pending", lookup: { upstream: String(ref.upstream ?? upstream), generationId: ref.generationId } }
-        : { state: "missing", reason: `${upstream} reported no cost and no generation id`, tokens };
+        ? charge.pending({ upstream: String(ref.upstream ?? upstream), generationId: ref.generationId })
+        : charge.missing(`${upstream} reported no cost and no generation id`, tokens);
     }
     // Priced when the request that served the call was sent, which provider stamped on its finish.
-    if (typeof breatic?.sentAt !== "number") return { state: "missing", reason: `the call of ${finished.model} on ${upstream} names no send time`, tokens };
+    if (typeof breatic?.sentAt !== "number") return charge.missing(`the call of ${finished.model} on ${upstream} names no send time`, tokens);
     // A finish with no token counts at all (a stream closed before its usage chunk) is unknown, never free; one count
     // alone is priced, as Gemini answers a blocked prompt with its input tokens only.
-    if (usage.inputTokens === undefined && usage.outputTokens === undefined) return { state: "missing", reason: `${upstream} reported no token usage for ${finished.model}`, tokens };
+    if (usage.inputTokens === undefined && usage.outputTokens === undefined) return charge.missing(`${upstream} reported no token usage for ${finished.model}`, tokens);
     const price = priceAt(config.llm.prices[finished.model], breatic.sentAt);
-    if (price === undefined) return { state: "missing", reason: `no direct price for ${finished.model}`, tokens };
+    if (price === undefined) return charge.missing(`no direct price for ${finished.model}`, tokens);
     const written = usage.inputTokenDetails?.cacheWriteTokens ?? 0;
-    const usd = tokenUsd(price, { input: tokens.input, cachedInput: tokens.cachedInput, written, output: usage.outputTokens ?? 0 }, breatic?.cacheTtl);
-    return { state: "known", usd, tokens, source: "price_table" };
+    return charge.known(tokenUsd(price, { input: tokens.input, cachedInput: tokens.cachedInput, written, output: usage.outputTokens ?? 0 }, breatic?.cacheTtl), "price_table", tokens);
   };
 
   /**
@@ -384,26 +429,29 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    * @param upstream - The upstream that answered.
    * @param status - The answer's status.
    * @param text - The answer's body.
+   * @param owner - Whose keys it was sent on.
    * @returns The cost, or undefined for a refusal status whose body names none.
    */
-  const answerCost = (upstream: string, status: number, text: string | undefined): Cost | undefined => {
+  const answerCost = (upstream: string, status: number, text: string | undefined, owner: Payer): Cost | undefined => {
     const costs = vendorOf(kindOf(upstream)).costs;
     const body = costs?.ofBody(parsed(text)) ?? {};
-    if (body.cost !== undefined) return { state: "known", usd: body.cost, source: "reported" };
     const ref = costRefOf(upstream, costs, body.id, undefined);
-    if (ref !== undefined) return { state: "pending", lookup: ref };
-    return isSuccess(status) ? { state: "missing", reason: `${upstream} answered with no cost and no generation id` } : undefined;
+    const raw = body.cost !== undefined ? charge.known(body.cost, "reported")
+      : ref !== undefined ? charge.pending(ref)
+        : isSuccess(status) ? charge.missing(`${upstream} answered with no cost and no generation id`) : undefined;
+    return raw === undefined ? undefined : rate(raw, termsOn(upstream, owner));
   };
 
   /**
    * The first upstream serving the decisions endpoint that the route allows.
-   * @param chosen - The caller's mode.
+   * @param given - The caller's mode; a pin is served as the default route on the exclusive upstream.
    * @param keys - The key set.
    * @returns Its name, key and the endpoint it serves.
    * @throws {NoUpstreamAvailable} When none has a key.
    * @throws {UpstreamRequestRejected} When the route names an upstream that does not serve it.
    */
-  const decisionsUpstream = (chosen: Route, keys: KeySet): { upstream: string; key: string; decisions: NonNullable<Vendor["decisions"]> } => {
+  const decisionsUpstream = (given: Route, keys: KeySet): { upstream: string; key: string; decisions: NonNullable<Vendor["decisions"]> } => {
+    const chosen = routeOn(exclusiveOn(config, keys), given);
     const names = judgeUpstreams(keys);
     // The endpoint's model, named in an error before an upstream is chosen.
     const model = names.length === 0 ? "the decisions endpoint" : llmVendorOf(names[0]!)!.decisions!.model;
@@ -526,16 +574,19 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             const mark = cacheMark(vendor, modelId, wants.cache);
             if (Object.keys(mark).length > 0) marks[vendor.sdkName] = mark;
           }
+          const present = SYSTEM_PART_ORDER.flatMap((part) => {
+            const content = parts[part];
+            return content === undefined ? [] : [{ part, content }];
+          });
           if (Object.keys(marks).length === 0) {
-            return [{ role: "system", content: [parts.base, parts.project, parts.conversation, parts.projectInstructions].filter((p) => p !== undefined).join("\n\n") }];
+            return [{ role: "system", content: present.map(({ content }) => content).join("\n\n") }];
           }
           const providerOptions = marks as Record<string, Record<string, JSONValue>>;
-          return [
-            { role: "system", content: parts.base, providerOptions },
-            ...(parts.project === undefined ? [] : [{ role: "system" as const, content: parts.project, providerOptions }]),
-            ...(parts.conversation === undefined ? [] : [{ role: "system" as const, content: parts.conversation }]),
-            ...(parts.projectInstructions === undefined ? [] : [{ role: "system" as const, content: parts.projectInstructions }]),
-          ];
+          return present.map(({ part, content }) => ({
+            role: "system" as const,
+            content,
+            ...((part === "base" || part === "project") && { providerOptions }),
+          }));
         },
         pendingCosts: () => [...pending.values()].map((cost) => paid(cost) as PendingCost),
       };
@@ -568,8 +619,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             answering = c.upstream;
             const decl = config.upstreams[c.upstream]!;
             const adapter = understandAdapterOf(decl.kind);
-            // Held to the model's backend pin, which is understand's alone, and in cheapest mode sorted by price as a prepared call is.
-            const provider = routingFor(c.upstream, request.model, chosen, true);
+            const provider = routingFor(c.upstream, request.model, chosen);
             let answered;
             try {
               answered = await adapter.ask({
@@ -589,7 +639,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             } catch (error) {
               // A 2xx whose body was lost was still billed, for an amount nobody can now read.
               if (error instanceof AnswerUnread) {
-                billed.push({ state: "missing", reason: `${c.upstream} answered ${error.status} and its body could not be read` });
+                billed.push(rate(charge.missing(`${c.upstream} answered ${error.status} and its body could not be read`), termsOn(c.upstream, keys.owner)));
               }
               throw error;
             }
@@ -599,7 +649,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
              * generation was billed; an unusable 2xx always was, never a price-table guess.
              */
             const recordUnserved = (): void => {
-              const cost = answerCost(c.upstream, answered.status, answered.text);
+              const cost = answerCost(c.upstream, answered.status, answered.text, keys.owner);
               if (cost !== undefined) billed.push(cost);
             };
             if (!isSuccess(answered.status)) {
@@ -613,9 +663,10 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             }
             const { usage, providerMetadata, generationId, missing } = adapter.billing(answered.body);
             const costRef = costRefOf(c.upstream, vendorOf(kindOf(c.upstream)).costs, generationId, providerMetadata);
+            // Marked with the payer as a prepared call's finish is, so an account's own key is never rated with our fee.
             billed.push(missing !== undefined
-              ? { state: "missing", reason: missing }
-              : costOf({ model: request.model, usage, providerMetadata: { ...providerMetadata, breatic: { upstream: c.upstream, sentAt: answered.sentAt, ...(costRef ? { costRef } : {}) } } }));
+              ? rate(charge.missing(missing), termsOn(c.upstream, keys.owner))
+              : costOf({ model: request.model, usage, providerMetadata: { ...providerMetadata, breatic: { upstream: c.upstream, sentAt: answered.sentAt, ...(costRef ? { costRef } : {}), ...payerMark(keys) } } }));
             if ("error" in reading) throw new InBandError(reading.error, answered.status);
             return reading;
           },
@@ -629,19 +680,23 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
       }
     },
 
-    messagesPlan(modelId, chosen = DEFAULT_ROUTE, keys): MessagesPlan {
+    messagesPlan(modelId, given = DEFAULT_ROUTE, keys): MessagesPlan {
       const route = routeOf(config.llm.routes, modelId);
       const onAccount = keys?.owner === "account";
+      // On the deployment's keys that hold the exclusive upstream's key, the relay goes there alone, however pinned.
+      const exclusive = exclusiveOn(config, keys ?? deploymentKeys);
+      const chosen = routeOn(exclusive, given);
+      const listed = exclusive === undefined ? route.upstreams : [{ upstream: exclusive, weight: 0 }];
       // Every upstream of the route that takes a Messages request, whatever keys this process holds: the Worker that
       // sends the call reads its own. On an account's keys, only those the account holds a key for.
-      const speaking = route.upstreams.filter(({ upstream }) => messagesSpeakerOf(kindOf(upstream)) !== undefined && (!onAccount || hasKey(keys, upstream)));
+      const speaking = listed.filter(({ upstream }) => messagesSpeakerOf(kindOf(upstream)) !== undefined && (!onAccount || hasKey(keys, upstream)));
       if (onAccount && speaking.length === 0) throw new AccountKeyFailure(modelId, "account_key_missing");
       if (chosen.mode === "upstream" && !speaking.some(({ upstream }) => upstream === chosen.upstream)) {
         throw new UpstreamRequestRejected(modelId, chosen.upstream, `${chosen.upstream} takes no Messages request for ${modelId}`);
       }
       const picked = chosen.mode === "upstream"
         ? speaking.filter(({ upstream }) => upstream === chosen.upstream)
-        : chosen.mode === "cheapest" ? byUnitPrice(modelId, speaking) : speaking;
+        : chosen.mode === "cheapest" ? byUnitPrice(modelId, speaking, onAccount ? "account" : "deployment") : speaking;
       if (picked.length === 0) {
         throw new NoUpstreamAvailable(modelId, route.upstreams.map(({ upstream }) => ({ upstream, kind: "failed", failure: "takes no Messages request" })));
       }
@@ -652,7 +707,9 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
           const decl = config.upstreams[upstream]!;
           // An upstream that reports no cost of its own is priced from the model's direct prices.
           const prices = vendorOf(decl.kind).costs === undefined ? config.llm.prices[modelId] : undefined;
-          const provider = routingFor(upstream, modelId, chosen, false);
+          // The Worker reads no configuration: the fee its charges are rated with travels with the plan.
+          const fee = feeOf(config, upstream, onAccount ? "account" : "deployment");
+          const provider = routingFor(upstream, modelId, chosen);
           return {
             upstream,
             kind: decl.kind,
@@ -660,6 +717,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             vendorModel: vendorModelId(route, upstream, modelId),
             keyEnv: decl.key_env,
             ...(prices === undefined ? {} : { prices }),
+            ...(fee === 0 ? {} : { fee }),
             ...(provider === undefined ? {} : { provider }),
           };
         }),
@@ -695,19 +753,18 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
         return { status: response.status, body: text, ...served };
       }
       const reported = vendorOf(kindOf(upstream)).costs?.ofBody(parsed(text)).cost;
-      const cost: Cost = reported === undefined ? { state: "missing", reason: "the decisions endpoint reported no cost" } : { state: "known", usd: reported, source: "reported" };
-      return { status: response.status, body: text, cost: paidOn(used)(cost), ...served };
+      const raw = reported === undefined ? charge.missing("the decisions endpoint reported no cost") : charge.known(reported, "reported");
+      return { status: response.status, body: text, cost: paidOn(used)(rate(raw, termsOn(upstream, used.owner))), ...served };
     },
 
-    availability(modelId, use, keys) {
-      const candidates = candidatesOn(routeOf(use === "call" ? config.llm.routes : config.llm.understand_routes, modelId), keys ?? deploymentKeys);
-      return { upstreams: candidates.map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })) };
+    availability(modelId, use, given) {
+      const keys = given ?? deploymentKeys;
+      return availabilityOf(candidatesOn(routeOf(use === "call" ? config.llm.routes : config.llm.understand_routes, modelId), keys), keys);
     },
 
     judgeAvailability(given) {
       const keys = given ?? deploymentKeys;
-      const candidates = judgeUpstreams(keys).map((upstream, weight) => candidateOf(config, upstream, weight, keys));
-      return { upstreams: candidates.map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })) };
+      return availabilityOf(judgeUpstreams(keys).map((upstream, weight) => candidateOf(config, upstream, weight, keys)), keys);
     },
 
     assertModelsPriced(models) {

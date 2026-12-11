@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as XLSX from 'xlsx';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setLocale } from '@breatic/shared';
 
 import {
   pickExtractor,
@@ -111,5 +112,16 @@ describe('defaultExtractDeps.xlsx — real SheetJS extraction', () => {
 
     expect(text).toContain('Name,Score');
     expect(text).toContain('Ada,47.2');
+  });
+});
+
+describe('extractText — the words of a text file not written in UTF-8 (inner#2351)', () => {
+  afterEach(() => setLocale('en'));
+
+  it('decodes a GBK text file under a Chinese interface', async () => {
+    setLocale('zh-CN');
+    const file = new File([new Uint8Array([0xd6, 0xd0, 0xce, 0xc4])], 'a.txt', { type: 'text/plain' });
+
+    expect(await extractText(file)).toBe('中文');
   });
 });

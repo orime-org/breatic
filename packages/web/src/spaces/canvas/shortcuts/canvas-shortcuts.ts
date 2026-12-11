@@ -109,7 +109,6 @@ export const CANVAS_SHORTCUT_GROUPS: ReadonlyArray<ShortcutGroup> = [
     titleKey: 'canvas.shortcuts.group.drawing',
     rows: [
       { id: 'brushSize', labelKey: 'canvas.shortcuts.row.brushSize', keys: [K.brushSmaller, K.brushLarger], requiresEdit: true },
-      { id: 'deleteMark', labelKey: 'canvas.shortcuts.row.deleteMark', keys: [K.delete], requiresEdit: true },
     ],
   },
   {

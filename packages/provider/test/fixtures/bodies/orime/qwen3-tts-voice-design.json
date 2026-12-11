@@ -1,0 +1,23 @@
+{
+  "model": "qwen3-tts-voice-design",
+  "upstream": "orime",
+  "model_id": "qwen3-tts-voice-design",
+  "runs": [
+    {
+      "params": {
+        "voice_description": "A clear, warm adult narrator with a neutral accent, speaking at a calm, steady pace.",
+        "language": "auto"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "qwen3-tts-voice-design",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "voice_description": "A clear, warm adult narrator with a neutral accent, speaking at a calm, steady pace.",
+          "language": "auto"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

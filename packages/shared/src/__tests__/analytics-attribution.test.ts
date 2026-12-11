@@ -38,6 +38,22 @@ describe("parseAttribution", () => {
     expect(parseAttribution({ first: touch, last: touch })?.first.utm_term).toHaveLength(200);
   });
 
+  it("cuts at 200 without splitting a character in two", () => {
+    const touch = { utm_campaign: `${"x".repeat(199)}🎬`, at: AT };
+    expect(parseAttribution({ first: touch, last: touch })?.first.utm_campaign).toBe("x".repeat(199));
+  });
+
+  it("keeps only text the store can hold: NUL removed, a lone surrogate replaced", () => {
+    const touch = { utm_source: "goo\u0000gle", utm_term: "a\ud800b", landing_page: "/pri\u0000cing", at: AT };
+    expect(parseAttribution({ first: touch, last: touch })?.first).toEqual({
+      utm_source: "google",
+      utm_term: "a\ufffdb",
+      // The address keeps the NUL percent-encoded, which the store holds.
+      landing_page: "/pri%00cing",
+      at: AT,
+    });
+  });
+
   it("returns null for anything malformed instead of failing the sign-up", () => {
     for (const bad of [undefined, null, "x", {}, { first: {}, last: {} }, { first: { at: "soon" }, last: { at: AT } }]) {
       expect(parseAttribution(bad), JSON.stringify(bad)).toBeNull();

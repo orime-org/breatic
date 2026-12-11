@@ -11,11 +11,13 @@
  * the way it would in a list the editors report into.
  */
 
+import { dialogueText } from '@breatic/shared';
 import * as Y from 'yjs';
 
 import { PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
+import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { MENTION_OPTIONAL_ATTR, heldBackBy } from '@web/spaces/canvas/generate/optional-paragraph';
 import { chipWordsReader, MENTION_KIND_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import type { MentionTokens } from '@web/spaces/canvas/generate/reference-urls';
@@ -96,16 +98,43 @@ function pieceText(
  * @param fragment - The prompt.
  * @param pool - The node's reference rows, for what a text chip says.
  * @param tokens - Each media chip's words, by source id.
+ * @param blockSeparator - What goes between two blocks, as the editor showing the prompt is given it.
  * @returns The text.
  */
 export function serializePromptFragment(
   fragment: Y.XmlFragment,
   pool: ReadonlyArray<ReferenceRailItem>,
   tokens: MentionTokens,
+  blockSeparator = BLOCK_SEPARATOR,
 ): string {
   const words = chipWordsReader(pool, tokens);
   // Skipped before joining, so no block left out leaves a separator.
   return sentBlocks(fragment, pool)
     .map((block) => pieceText(block, words))
-    .join(BLOCK_SEPARATOR);
+    .join(blockSeparator);
+}
+
+/**
+ * A dialogue prompt as the model reads it, the same script
+ * `serializeDialogueText` gives for a mounted editor: each line a paragraph
+ * carrying its speaker, a line an empty optional input holds back left out.
+ * @param fragment - The prompt.
+ * @param pool - The node's reference rows, for what a text chip says.
+ * @param names - The speakers' names, in speaker order.
+ * @param tokens - Each media chip's words, by source id.
+ * @returns The script.
+ */
+export function serializeDialogueFragment(
+  fragment: Y.XmlFragment,
+  pool: ReadonlyArray<ReferenceRailItem>,
+  names: readonly string[],
+  tokens: MentionTokens,
+): string {
+  const words = chipWordsReader(pool, tokens);
+  const lines = sentBlocks(fragment, pool).flatMap((block) => {
+    if (!(block instanceof Y.XmlElement) || block.nodeName !== 'paragraph') return [];
+    const speaker = Number(block.getAttribute(SPEAKER_ATTR));
+    return [{ speaker: Number.isInteger(speaker) ? speaker : null, text: pieceText(block, words) }];
+  });
+  return dialogueText(lines, names.map((speaker) => ({ speaker })));
 }

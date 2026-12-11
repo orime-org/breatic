@@ -10,8 +10,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
-import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
+import { admitGeneration, admitGenerationRequest, reportRefusal, tasksQueue } from "@breatic/domain";
+import { logLines } from "@server/utils/log-lines.js";
 import {
   currentConsent,
   validate,
@@ -40,7 +40,7 @@ import { requireAuth } from "@server/middleware/auth.js";
 import { acceptTransferBody } from "@server/middleware/transfer-body.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
-import { modelSecondsRange, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, UNDERSTAND_PINS } from "@breatic/domain";
+import { modelSecondsRange, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, runStepService, UNDERSTAND_PINS } from "@breatic/domain";
 import {
   getCanvasReferencePoolCap,
   getNodeHistoryPageSize,
@@ -48,33 +48,22 @@ import {
 import {
   taskService,
   estimateTaskCredits,
-  sendsUntakenPrompt,
-  violatesSourceRequirementForModel,
-  violatesReferenceCountForModel,
-  modelCatalog,
-  violatesTextLengthForModel,
 } from "@breatic/domain";
-import { assertLlmServable, assertServable, assertTakesInput } from "@server/modules/task/model-servable.js";
-import { accountKeys, creditsToHold, mediaRunKeys, runRoute, taskKeyRows } from "@server/modules/task/run-keys.js";
-import { catalogEntryOf } from "@breatic/shared/mini-tools";
+import { assertLlmServable } from "@server/modules/task/model-servable.js";
+import { accountKeys } from "@server/modules/task/run-keys.js";
 import {
   holdRowedRun,
-  holdRun,
-  failOpenedTasks,
-  openGenerationTasks,
-  settleUnqueuedRun,
-  type OpenedTaskRow,
   startRowedRun,
 } from "@server/modules/task/generation-task.js";
 import { startUrlIngest } from "@server/modules/asset/url-ingest.js";
 import { publishCountsQuietly } from "@server/modules/task/publish-counts.js";
 import { resolveKeys } from "@breatic/domain";
 import {
-  assertStorageAllowance,
+  explainHoldRefusal,
   pasteAssetsService,
   projectService,
 } from "@server/modules";
-import { t, GENERATION_TEMPLATES, extractPromptText } from "@breatic/shared";
+import { t, GENERATION_TEMPLATES, canvasRunCreateSchema } from "@breatic/shared";
 import { canvasSpaceDocName } from "@breatic/shared";
 import type { UnderstandInput } from "@breatic/shared";
 
@@ -254,11 +243,24 @@ canvas.post(
       spaceId: body.space_id,
       nodeId: body.node_id,
       userId: user.id,
+      accountIdentity: c.get("accountIdentity"),
     });
     return c.json({ data: { task_id: taskId } }, 201);
   },
 );
 
+/**
+ * `POST /canvas/tasks` — run a generation on the canvas.
+ *
+ * The admission is domain's (inner#2193 design 4.5.1), the same one a proposal card's run steps pass: the gates, the
+ * credit hold under the id the task row will carry (inner#1611), the storage gate, the task row, the node's row and
+ * the job. A refusal leaves nothing behind and answers with its own sentence; a failure after the hold settles what it
+ * wrote and answers 500.
+ * @param c - Hono context with a validated `taskCreateSchema` body.
+ * @returns `201` with `{ data: { task_id, status: "pending" } }`.
+ * @throws {AppError} 404 or 403 without editor access, 422 for a gate, 402 for credits, 503 for a model this deployment
+ *   cannot serve, 507 for full storage.
+ */
 canvas.post(
   "/tasks",
   rateLimitFor("generate", "user"),
@@ -266,208 +268,56 @@ canvas.post(
   validate("json", taskCreateSchema),
   runOnce("generate"),
   async (c) => {
-  const user = c.get("user");
-  const body = c.req.valid("json");
-
-  const rawNodeIds = body.params.node_ids;
-  const nodeIds = Array.isArray(rawNodeIds)
-    ? rawNodeIds.filter((x): x is string => typeof x === "string" && x.length > 0)
-    : [];
-  const projectId = body.project_id;
-  const spaceId = body.space_id;
-  const mode = body.mode;
-  const targetNodeId = body.target_node_id;
-
-  // node_ids without project_id no longer happens because project_id is
-  // required in the schema, but keep the assertion as defense in depth
-  // — schemas can drift, this branch should never hit at runtime.
-  if (nodeIds.length > 0 && !projectId) {
-    throw new ValidationError(t("server.error.validation"));
-  }
-
-  // Cross-tenant guard: never trust body.project_id. Without this,
-  // any logged-in user who knows a victim project UUID can enqueue
-  // a task that writes into that project's canvas node and is billed
-  // to the attacker's own account. `holdRun` asks it first.
-  //
-  // #1580 #7 / inner#1611: the run is admitted by holding its estimate under
-  // the id its task row will carry, BEFORE that row exists, so a refusal
-  // leaves nothing behind. From here until the job is queued, every way out
-  // releases the hold; once queued, the worker charges or releases it.
-  // The run as it is priced, and asked about before anything is held.
-  const estimateInput = { params: body.params, prompt: extractPromptText(body.params.prompt ?? body.params.text) };
-  const { taskId, checked: { runKeys: keys, route } } = await holdRun({
-    projectId,
-    userId: user.id,
-    check: async () => {
-      // #1675 execute gate (cross-modality): a model whose modes all need a source
-      // input (image / video / audio) must not be submitted without it (e.g. Nano
-      // Banana Edit needs an image; a video-edit needs a video). Reject BEFORE
-      // enqueue so a doomed submission never creates a task row, burns a worker
-      // slot, or leaves the user waiting for a node that can only fail — the client
-      // gets an immediate 422 instead. This is NOT a billing guard: billing is
-      // post-success (markCompletedAndBill), so a source-less run that reached the
-      // worker would fail and never bill anyway — the gate saves the doomed attempt,
-      // not the credits. Defence in depth behind the Generate panel's frontend gate;
-      // the rule is the same per-mode `sourcesByMode` the frontend reads, applied
-      // here to params.
-      if (violatesSourceRequirementForModel(body.model, body.params)) {
-        // Structured record for security monitoring: a rejection here means the
-        // frontend gate was bypassed (crafted request) or drifted — worth a trace.
-        logger.warn(
-          { userId: user.id, projectId, model: body.model, reason: "missing_source" },
-          "execute_gate_rejected",
-        );
-        throw new ValidationError(
-          t("server.canvas.model_requires_source"),
-        );
-      }
-
-      // A prompt the model takes none of with these settings (Mureka V9.5 Song
-      // composing from a melody) fails at the vendor after submission; the panel
-      // never sends one, so this is the Agent or a crafted request.
-      if (sendsUntakenPrompt(body.model, body.params)) {
-        logger.warn(
-          { userId: user.id, projectId, model: body.model, reason: "prompt_not_taken" },
-          "execute_gate_rejected",
-        );
-        throw new ValidationError(t("server.canvas.prompt_not_taken"));
-      }
-
-      // #1735 reference-count gate: a submission that over-fills a capped list
-      // param (e.g. more reference images than the model's `max_items`) is rejected
-      // BEFORE enqueue so the user is told, rather than the worker silently
-      // truncating (`cleanParams` in handlers/model-params.ts). Same gate location as the source check.
-      const countViolation = violatesReferenceCountForModel(body.model, body.params);
-      if (countViolation) {
-        logger.warn(
-          {
-            userId: user.id,
-            projectId,
-            model: body.model,
-            reason: "too_many_references",
-            field: countViolation.field,
-            limit: countViolation.limit,
-            actual: countViolation.actual,
-          },
-          "execute_gate_rejected",
-        );
-        throw new ValidationError(
-          t("server.canvas.too_many_inputs", { limit: countViolation.limit, actual: countViolation.actual }),
-        );
-      }
-      // A model no upstream here can serve, or a route through one it is not offered on, is refused before
-      // anything is held or queued.
-      const entry = body.model === undefined ? undefined : catalogEntryOf(modelCatalog.getModelCatalog(), body.model);
-      // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
-      const runKeys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name, body.params);
-      const route = runKeys === null ? body.route : runRoute(runKeys, body.route);
-      const onAccount = runKeys === null ? undefined : accountKeys(runKeys.media);
-      if (entry !== undefined) assertServable(entry.name, entry.display_name, route, onAccount);
-      // inner#1825 text-length gate: a setting the model needs written, emptied.
-      const short = violatesTextLengthForModel(body.model, body.params);
-      if (short) {
-        logger.warn({ userId: user.id, projectId, model: body.model, reason: "param_too_short", field: short.param }, "execute_gate_rejected");
-        throw new ValidationError(t("server.canvas.param_too_short", { name: t(`canvas.generatePanel.param.${short.param}`) }));
-      }
-      // #1521: a run no upstream here takes (too long a text, too many lines) is refused naming the limit.
-      if (entry !== undefined) {
-        await assertTakesInput(entry.name, entry.display_name, estimateInput, route, { userId: user.id, projectId }, onAccount);
-      }
-      return { runKeys, route };
-    },
-    credits: ({ runKeys, route }) => creditsToHold(runKeys, projectId, user.id, () => estimateTaskCredits(body.model, estimateInput, route)),
-  });
-
-  let task: Awaited<ReturnType<typeof taskService.create>>;
-  let job: Awaited<ReturnType<ReturnType<typeof tasksQueue>["add"]>>;
-  let rows: OpenedTaskRow[] = [];
-  try {
-    // #89: storage gate, the other soft pre-check. AFTER credits, because
-    // refusing for storage tells the studio's admin about it — and a request
-    // that was going to be refused for credits anyway should not send anyone
-    // mail about storage.
-    await assertStorageAllowance(projectId, "generate");
-
-    // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
-    const runParams = route === undefined ? body.params : { ...body.params, route };
-    task = await admitGeneration(
-      user.id,
-      projectId,
-      spaceId,
-      body.task_type,
-      mode,
-      runParams,
-      body.model,
-      body.source,
-      taskId,
-      keys === null ? undefined : taskKeyRows(keys),
-    );
-
-    // A node carries several tasks at once (#186), so an overwrite claims
-    // nothing: whichever result the user keeps is decided on the node's task
-    // list. The schema's `superRefine` guarantees `target_node_id` is present
-    // when mode is 'overwrite'; the assertion below is defense in depth.
-    if (mode === "overwrite") {
-      if (!targetNodeId) {
-        // Should never reach here; schema validation rejects this case.
-        throw new ValidationError(
-          t("server.error.validation"),
-        );
-      }
-    }
-
-    // One task row per node this run will write to (#186, design §4.2), opened
-    // before anything is queued. The row is the only path this run's result
-    // takes back to its node, so a run that cannot get one is a run that would
-    // bill the user for a result nothing can deliver. An append-mode run names
-    // no node: its result lands on one the browser creates, so there is no
-    // corner to count in yet.
-    rows = await openGenerationTasks({
-      projectId,
-      spaceId,
-      nodeIds: targetNodeId ? [targetNodeId] : [],
-      startedByUserId: user.id,
-      taskId: task.id,
-      // What the list shows for this row. The model names it when there is
-      // one; the rest name what they are.
-      action: "generate",
-      label: body.model ?? body.task_type,
+    const user = c.get("user");
+    const body = c.req.valid("json");
+    const projectId = body.project_id;
+    const admitted = await admitGenerationRequest({
+      userId: user.id,
+      accessVersion: c.get("accountIdentity").accessVersion,
+      request: body,
     });
+    logLines(admitted.failures, { userId: user.id, projectId });
+    if (admitted.outcome === "refused") {
+      const { refusal } = admitted;
+      logLines(await reportRefusal(refusal, "generate"), { userId: user.id, projectId, model: body.model });
+      throw await explainHoldRefusal(refusal.error);
+    }
+    if (admitted.outcome === "failed") {
+      logger.error({ err: admitted.error, userId: user.id, projectId }, "canvas_task_run_failed");
+      throw admitted.error;
+    }
+    return c.json({ data: { task_id: admitted.taskId, status: "pending" } }, 201);
+  },
+);
 
-    // Per spec §4.2: the worker reads targetNodeIds to settle each node's task
-    // row and writes the result back into `project-{projectId}/canvas-{spaceId}`
-    // (v10 multi-doc). The job payload carries spaceId so the worker can
-    // compute the canvas-{spaceId} doc name without reloading the task row.
-    job = await tasksQueue().add(
-      "execute-task",
-      {
-        taskId: task.id,
-        userId: user.id,
-        // The requesting browser's choice; the worker has no cookie (inner#1442 §4.4.5).
-        analyticsConsent: currentConsent(),
-        projectId,
-        spaceId,
-        taskType: body.task_type,
-        model: body.model,
-        params: runParams,
-        source: body.source,
-        targetNodeIds: targetNodeId ? [targetNodeId] : [],
-        mode,
-      },
-      defaultJobOpts(),
-    );
-  } catch (err) {
-    // The hold, the task row and any node row opened end here together, as
-    // every other rowed entry ends them (inner#1968, design 3.10 L5).
-    await settleUnqueuedRun(taskId, projectId, "internal", () => failOpenedTasks(projectId, spaceId, rows, "internal"), "canvas_task");
-    throw err;
-  }
-
-  await taskService.setJobId(task.id, job.id ?? "");
-
-  return c.json({ data: { task_id: task.id, status: "pending" } }, 201);
-});
+/**
+ * `POST /canvas/runs` — run a proposal card's placed group (inner#2193, design 4.5).
+ *
+ * Every step's task row and node row are written at once; the steps that take no other step's result are admitted
+ * as `POST /canvas/tasks` admits a run, and the rest wait for theirs. A refused step ends on its node with its cause
+ * and the request still succeeds: the steps after it end with `upstream_failed`. One press runs once
+ * (`Idempotency-Key`); a new press is a new run.
+ * @param c - Hono context with a validated `canvasRunCreateSchema` body.
+ * @returns `201` with `{ data: { steps: [{ node_id, task_id }] } }`.
+ * @throws {AppError} 404 with no role on the Project, 403 below editor.
+ */
+canvas.post(
+  "/runs",
+  rateLimitFor("generate", "user"),
+  validate("header", idempotencyKeyHeaderSchema),
+  validate("json", canvasRunCreateSchema),
+  runOnce("generate"),
+  async (c) => {
+    const user = c.get("user");
+    const run = c.req.valid("json");
+    const started = await runStepService.startRun({ userId: user.id, accessVersion: c.get("accountIdentity").accessVersion, run });
+    for (const { taskId, refusal } of started.refused) {
+      logLines(await reportRefusal(refusal, "generate"), { userId: user.id, projectId: run.project_id, taskId });
+    }
+    logLines(started.failures, { userId: user.id, projectId: run.project_id });
+    return c.json({ data: { steps: started.steps } }, 201);
+  },
+);
 
 /**
  * `POST /canvas/paste` — a paste or duplicate counts as an upload (inner#1349).
@@ -542,6 +392,7 @@ canvas.post(
  * @param body - The press, as either route validated it.
  * @param action - What the row on the node names this run as.
  * @param reading - What this reading asks, beside the media it reads.
+ * @param accessVersion - The original authenticated access epoch.
  * @returns The task and what became of it: queued, or refused on its row.
  * @throws {AppError} The refusal itself, when no row was opened to carry it.
  */
@@ -550,6 +401,7 @@ async function startReading(
   body: Omit<UnderstandInput, "prompt" | "source_type"> & { source_type: string },
   action: "understand" | "transcribe",
   reading: Record<string, unknown>,
+  accessVersion: number,
 ): Promise<{ taskId: string; status: Awaited<ReturnType<typeof startRowedRun>> }> {
   // A reading runs on one model, pinned (user 2026-09-19). Naming it here is
   // what puts it on the row the user sees, in the history row this run
@@ -591,6 +443,7 @@ async function startReading(
     taskId,
     projectId: body.project_id,
     userId,
+    accessVersion,
     // What the payer's own key pays for is not held (inner#1953).
     credits: () => (keys.keyId === null ? estimateTaskCredits(model, { params }) : Promise.resolve(null)),
     create: () => admitGeneration(
@@ -607,6 +460,7 @@ async function startReading(
       "understand",
       taskId,
       { keyId: null, llmKeyId: keys.keyId },
+      accessVersion,
     ),
   });
 
@@ -668,7 +522,7 @@ canvas.post(
     const body = c.req.valid("json");
     const { taskId, status } = await startReading(c.get("user").id, body, "understand", {
       prompt: body.prompt,
-    });
+    }, c.get("accountIdentity").accessVersion);
     return c.json({ data: { task_id: taskId, status } }, 201);
   },
 );
@@ -693,7 +547,7 @@ canvas.post(
     const { taskId, status } = await startReading(c.get("user").id, body, "transcribe", {
       reading: "transcribe",
       keep_fillers: body.keep_fillers,
-    });
+    }, c.get("accountIdentity").accessVersion);
     return c.json({ data: { task_id: taskId, status } }, 201);
   },
 );

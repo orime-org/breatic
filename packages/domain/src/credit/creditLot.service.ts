@@ -56,6 +56,8 @@ import {
   minCreditMicro,
   negateCreditMicro,
   parseCreditDecimal,
+  redactErrorText,
+  redactText,
   serializeCreditMicro,
 } from "@breatic/shared";
 import type {
@@ -525,7 +527,8 @@ function errorChainText(err: unknown): string {
   const messages: string[] = [];
   let current: unknown = err;
   while (current !== undefined && current !== null && messages.length < 5) {
-    messages.push(current instanceof Error ? current.message : String(current));
+    // Each message redacted while it is still an error, so a query's parameters can be removed (inner#2244).
+    messages.push(current instanceof Error ? redactErrorText(current) : redactText(String(current)));
     current = current instanceof Error ? current.cause : undefined;
   }
   return messages.join(" <- ");
@@ -653,7 +656,7 @@ export async function designateLot(input: {
     if (!lot || lot.userId !== input.requestingUserId) {
       throw new NotFoundError(t("server.error.not_found"));
     }
-    if (REFUND_LIFECYCLES.has(lot.lifecycle)) {
+    if (lot.lifecycle === "invalidated" || REFUND_LIFECYCLES.has(lot.lifecycle)) {
       throw new AppError(409, t("server.credit.designation_locked"));
     }
     // Where granted credits point was decided when they were written, and
@@ -1272,6 +1275,9 @@ export async function repayDesignatedLot(input: {
   owedMicro: CreditMicro;
   actorUserId: string | null;
 }, tx: DbTx): Promise<{ lot: CreditLotEntity; repaidCredits: CreditDecimal; debtAfter: CreditDecimal }> {
+  if (input.lot.lifecycle !== "active" && input.lot.lifecycle !== "depleted") {
+    throw new AppError(409, t("server.credit.designation_locked"));
+  }
   const remainingMicro = parseCreditDecimal(input.lot.remainingCredits);
   const repaidMicro = minCreditMicro(input.owedMicro, remainingMicro);
   if (repaidMicro <= 0n) return { lot: input.lot, repaidCredits: serializeCreditMicro(0n), debtAfter: serializeCreditMicro(input.owedMicro) };

@@ -21,6 +21,9 @@ const connection = {
   authFailedReason: null,
 };
 const useSocketMock = vi.fn((_options: { name: string }) => connection);
+// The Space's mention roster (inner#2342) is read from the members query; these cases are about the connection.
+vi.mock('@web/data/use-project-members', () => ({ useProjectMembers: () => ({ members: [] }) }));
+
 vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: (options: { name: string }) => useSocketMock(options),
 }));

@@ -21,8 +21,14 @@ export interface KeyCheck {
   balance?: KeyBalance;
   /** Why it is not connected: the upstream refused the key, limited it, could not be reached, or refused the check. */
   reason?: "invalid" | "rate_limited" | "unavailable" | "refused";
-  /** fal only: whether the key can read the billing events actual costs are read from. */
-  costsReadable?: boolean;
+  /** OpenRouter only: what the key has spent in USD, in all and in the current UTC month (`usage`, `usage_monthly`). */
+  usage?: KeyUsage;
+}
+
+/** What a key has spent in USD. */
+export interface KeyUsage {
+  total: number;
+  month: number;
 }
 
 /** How one upstream kind is asked about a key. */
@@ -33,6 +39,8 @@ interface Checker {
   auth: (key: string) => string;
   /** The balance an answered 2xx body states. */
   balance: (body: unknown) => KeyBalance;
+  /** What an answered 2xx body states the key has spent, where the upstream states it. */
+  usage?: (body: unknown) => KeyUsage | undefined;
 }
 
 /** The largest check answer read. */
@@ -58,35 +66,22 @@ function at(body: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((v, k) => (typeof v === "object" && v !== null ? (v as Record<string, unknown>)[k] : undefined), body);
 }
 
-/** The billing events of a request that does not exist: costs nothing, and is refused only to a key without billing permission. */
-const PROBE_REQUEST_ID = "00000000-0000-0000-0000-000000000000";
-
 const CHECKERS: Readonly<Record<string, Checker>> = {
   wavespeed: {
     url: (decl) => `${decl.base_url}/balance`,
     auth: (key) => `Bearer ${key}`,
     balance: (body) => usd(at(body, "data.balance")),
   },
-  fal: {
-    // The configuration load refuses a fal upstream without billing_url.
-    url: (decl) => `${decl.billing_url!}/account/billing?expand=credits`,
-    auth: (key) => `Key ${key}`,
-    balance: (body) => {
-      const amount = usd(at(body, "credits.current_balance"));
-      const currency = at(body, "credits.currency");
-      return typeof amount === "object" && typeof currency === "string" ? { ...amount, currency } : amount;
-    },
-  },
-  sandbase: {
-    url: (decl) => `${decl.base_url}/account/balance`,
-    auth: (key) => `Bearer ${key}`,
-    balance: (body) => usd(at(body, "balance")),
-  },
   openrouter: {
     url: (decl) => `${decl.base_url}/key`,
     auth: (key) => `Bearer ${key}`,
     // A key with no limit has no cap of its own; the account's balance needs a management key, so it is not read.
     balance: (body) => (at(body, "data.limit") === null ? "no_cap" : usd(at(body, "data.limit_remaining"))),
+    usage: (body) => {
+      const total = usd(at(body, "data.usage"));
+      const month = usd(at(body, "data.usage_monthly"));
+      return typeof total === "object" && typeof month === "object" ? { total: total.amount, month: month.amount } : undefined;
+    },
   },
 };
 
@@ -113,7 +108,7 @@ async function ask(url: string, authorization: string): Promise<{ status: number
  * @param config - The validated configuration.
  * @param upstream - The upstream, by its name in the configuration.
  * @param key - The key.
- * @returns Whether it reaches the upstream, its balance and, on fal, whether it reads billing.
+ * @returns Whether it reaches the upstream and its balance.
  * @throws {MalformedKey} When the key is not printable ASCII; nothing is sent.
  * @throws {Error} When the upstream is unknown or provider cannot check its keys.
  */
@@ -123,16 +118,13 @@ export async function checkKey(config: Pick<ProviderConfig, "upstreams">, upstre
   if (decl === undefined || checker === undefined) throw new Error(`provider cannot check keys of upstream ${upstream}`);
   const authorization = checker.auth(wellFormed(upstream, key));
   const { status, body } = await ask(checker.url(decl), authorization);
-  let check: KeyCheck;
-  if (isSuccess(status)) check = { connected: true, balance: checker.balance(body) };
-  else if (status === 403) check = { connected: true, balance: "forbidden" };
-  else if (status === 401) check = { connected: false, reason: "invalid" };
-  else if (status === 429) check = { connected: false, reason: "rate_limited" };
-  else if (status === 0 || status === 408 || isServerError(status)) check = { connected: false, reason: "unavailable" };
-  else check = { connected: false, reason: "refused" };
-  if (decl.kind !== "fal" || !check.connected) return check;
-  const query = new URLSearchParams({ request_id: PROBE_REQUEST_ID, start: new Date(Date.now() - 24 * 3600 * 1000).toISOString() });
-  const probe = await ask(`${decl.billing_url!}/models/billing-events?${query.toString()}`, authorization);
-  if (isSuccess(probe.status)) return { ...check, costsReadable: true };
-  return probe.status === 401 || probe.status === 403 ? { ...check, costsReadable: false } : check;
+  if (isSuccess(status)) {
+    const usage = checker.usage?.(body);
+    return { connected: true, balance: checker.balance(body), ...(usage === undefined ? {} : { usage }) };
+  }
+  if (status === 403) return { connected: true, balance: "forbidden" };
+  if (status === 401) return { connected: false, reason: "invalid" };
+  if (status === 429) return { connected: false, reason: "rate_limited" };
+  if (status === 0 || status === 408 || isServerError(status)) return { connected: false, reason: "unavailable" };
+  return { connected: false, reason: "refused" };
 }

@@ -40,7 +40,8 @@ export type ItemFieldControl =
 
 /** One control a model's own param calls for. */
 export type ModelControl =
-  | { kind: 'toggle'; name: string }
+  /** `hint` says under a switch that runs another model what turning it on does. */
+  | { kind: 'toggle'; name: string; hint?: string }
   | { kind: 'choice'; name: string; options: ParamOption[] }
   | { kind: 'range'; name: string; min: number; max: number; step: number; stops?: SliderStop[]; display?: 'percent' }
   | { kind: 'text'; name: string }
@@ -54,10 +55,17 @@ export type ModelControl =
       options: ParamOption[];
       /** The param a colour picked by hand is written to, as the last cell. */
       custom?: string;
-    };
+    }
+  /** A choice of language among many, as a searchable list naming each in the user's language (inner#2082). */
+  | { kind: 'languages'; name: string; options: LanguageOption[] };
+
+/** One option of a languages control: its BCP-47 tag names it in the user's language, its label when none can. */
+export interface LanguageOption extends ParamOption {
+  tag?: string;
+}
 
 /** How a mini-tool's registry asks a param to be drawn (inner#1304). */
-export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent';
+export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages';
 
 /**
  * How a pose on a sphere reads, azimuth then elevation then distance, each step
@@ -129,7 +137,9 @@ function controlFor(name: string, spec: ParamDescriptor): ModelControl | undefin
   if (spec.type === 'integer') return { kind: 'integer', name };
   const values = spec.values;
   if (values && values.length > 0) {
-    if (values.every((v) => typeof v === 'boolean')) return { kind: 'toggle', name };
+    if (values.every((v) => typeof v === 'boolean')) {
+      return spec.switches_model === true && spec.description !== '' ? { kind: 'toggle', name, hint: spec.description } : { kind: 'toggle', name };
+    }
     const options = values
       .filter((v): v is string | number => typeof v !== 'boolean')
       .map((v) => ({ value: v, label: optionLabel(spec, v) }));
@@ -226,7 +236,22 @@ export function controlsForKeys(
     }
     if (name === custom) continue;
     const control = controlFor(name, spec);
-    if (control?.kind === 'choice' && display[name] === 'swatches') {
+    if (control?.kind === 'choice' && display[name] === 'languages') {
+      /**
+       * The language tag the catalog names one value by.
+       * @param value - One of the param's values.
+       * @returns Its tag, or undefined when it declares none.
+       */
+      const tagOf = (value: string | number): string | undefined => spec.value_locales?.[(spec.values ?? []).indexOf(value)];
+      controls.push({
+        kind: 'languages',
+        name,
+        options: control.options.map((option) => {
+          const tag = tagOf(option.value);
+          return tag === undefined ? option : { ...option, tag };
+        }),
+      });
+    } else if (control?.kind === 'choice' && display[name] === 'swatches') {
       controls.push({ kind: 'swatches', name, options: control.options, ...(custom !== undefined && { custom }) });
     } else if (control?.kind === 'range' && display[name] === 'percent') {
       // A 0–1 value read as a whole percentage, so it names no steps of its own.

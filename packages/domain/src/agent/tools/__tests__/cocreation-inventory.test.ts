@@ -77,8 +77,9 @@ describe("propose_canvas_action says its mechanism, not when to propose", () => 
     expect(proposeSaid()).not.toMatch(/unasked/i);
   });
 
-  it("keeps where the open canvas is found", () => {
-    expect(proposeSaid()).toContain("The Space the user has open");
+  it("keeps where the current canvas is found: read with the read tool (inner#2258)", () => {
+    expect(proposeSaid()).toMatch(/current canvas[^.]*read it with request_space_content/);
+    expect(proposeSaid()).not.toContain("The Space the user has open");
   });
 
   it("names the shape of takes with no material: several generations, each with its full prompt, in one named group", () => {
@@ -110,7 +111,7 @@ describe("the model guides steer no take to a costly model", () => {
    * itself a step on a final, and the picture model's default already carries
    * its condition (when the image simply has to be as good as it gets).
    */
-  const STANDING: ReadonlySet<string> = new Set(["pro-upscaler", "gpt-image-2.5-sunburst-text-to-image"]);
+  const STANDING: ReadonlySet<string> = new Set(["pro-upscaler", "gpt-image-2.6-sunburst-text-to-image"]);
 
   it("limits every default a guide claims to a final", () => {
     const unbounded: string[] = [];

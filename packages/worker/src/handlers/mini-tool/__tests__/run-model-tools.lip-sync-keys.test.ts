@@ -6,7 +6,7 @@
  * key" row, §13.6, §13.8 worker row; restore DD worker gaps "付款人 key" and "`failureMessage` 按步骤与人物取任务行 code").
  *
  * Admission resolved a key per model and froze, per model, the pair "key row + route" the model's own key gives through
- * `miniToolRunRoute`: SAM3 is bound only on wavespeed, while the lip-sync model may run on the payer's fal key. Every model
+ * `miniToolRunRoute`: SAM3 is bound only on wavespeed, while the lip-sync model may run on the payer's OpenRouter key. Every model
  * step therefore reads its own model's pair from the frozen plan when it sends (`keysById` of that row for `runMedia`, the
  * route, the clone owner), never the task row's `keyId`, which is shown on the task row only. A step on our keys reads no
  * key at all.
@@ -59,8 +59,8 @@ const TASK = "10000000-0000-4000-8000-000000000301";
 const USER = "30000000-0000-4000-8000-000000000301";
 // The task row's key, shown on the task row only: no step sends, looks up or records on it.
 const TASK_KEY = "70000000-0000-4000-8000-000000000301";
-// The payer's fal key (the lip-sync model's) and the payer's wavespeed key (SAM3's, in the property).
-const FAL_KEY = "71000000-0000-4000-8000-000000000301";
+// The payer's OpenRouter key (the lip-sync model's) and the payer's wavespeed key (SAM3's, in the property).
+const OPENROUTER_KEY = "71000000-0000-4000-8000-000000000301";
 const WAVESPEED_KEY = "72000000-0000-4000-8000-000000000301";
 const LIPSYNC = "sync-lipsync-3";
 const TRACKER = "sam3-video-rle";
@@ -69,10 +69,10 @@ const PEOPLE = [
   { personId: "person-a", detectionNumber: 1, anchor: { frameIndex: 40 }, anchorFaceBox: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 } },
   { personId: "person-b", detectionNumber: 3, anchor: { frameIndex: 40 }, anchorFaceBox: { x: 0.6, y: 0.1, width: 0.2, height: 0.2 } },
 ];
-/** SAM3 on our wavespeed, the lip-sync model on the payer's fal key: §13.8's two-upstream case. */
+/** SAM3 on our wavespeed, the lip-sync model on the payer's OpenRouter key: §13.8's two-upstream case. */
 const MIXED: Record<string, Pair> = {
   [TRACKER]: { keyId: null, route: { mode: "upstream", upstream: "wavespeed" } },
-  [LIPSYNC]: { keyId: FAL_KEY, route: { mode: "upstream", upstream: "fal" } },
+  [LIPSYNC]: { keyId: OPENROUTER_KEY, route: { mode: "upstream", upstream: "openrouter" } },
 };
 
 /**
@@ -192,17 +192,17 @@ describe("each model step sends on its own model's frozen key and route (§13.4;
     expect(h.keys.mock.calls.filter((call) => call[0] !== null)).toEqual([]);
   });
 
-  it("LK02 the lip-sync model on the payer's fal key: every generation goes out on the fal route with the fal key row's keys", async () => {
+  it("LK02 the lip-sync model on the payer's OpenRouter key: every generation goes out on the OpenRouter route with the OpenRouter key row's keys", async () => {
     tracksDone();
     await runMiniToolModelTool(lipSync(MIXED), USER, DEADLINE, TASK_KEY);
     const generations = h.run.mock.calls.map(sent).filter((call) => call.model === LIPSYNC);
     expect(generations.length).toBeGreaterThan(0);
     for (const call of generations) {
-      expect(call.route).toEqual({ mode: "upstream", upstream: "fal" });
-      expect(call.keys).toBe(setOf(FAL_KEY));
-      expect(call.cloneOwner).toBe(FAL_KEY);
+      expect(call.route).toEqual({ mode: "upstream", upstream: "openrouter" });
+      expect(call.keys).toBe(setOf(OPENROUTER_KEY));
+      expect(call.cloneOwner).toBe(OPENROUTER_KEY);
     }
-    expect(h.keys).toHaveBeenCalledWith(FAL_KEY);
+    expect(h.keys).toHaveBeenCalledWith(OPENROUTER_KEY);
   });
 
   it("LK03 the task row's key is never read for a step, whatever the run's argument names", async () => {
@@ -217,11 +217,11 @@ describe("each model step sends on its own model's frozen key and route (§13.4;
   // each call goes out on exactly its own model's pair, so the call our keys pay is the one charged and the payer's is the one
   // recorded on the payer's key row.
   it("LK04 property: every call goes out on its own model's key row and route, never another model's or the task row's", async () => {
-    await fc.assert(fc.asyncProperty(fc.boolean(), fc.boolean(), fc.constantFrom("wavespeed", "fal"), async (trackerPays, lipsyncPays, lipsyncUpstream) => {
+    await fc.assert(fc.asyncProperty(fc.boolean(), fc.boolean(), fc.constantFrom("wavespeed", "openrouter"), async (trackerPays, lipsyncPays, lipsyncUpstream) => {
       reset();
       const pairs: Record<string, Pair> = {
         [TRACKER]: { keyId: trackerPays ? WAVESPEED_KEY : null, route: { mode: "upstream", upstream: "wavespeed" } },
-        [LIPSYNC]: { keyId: lipsyncPays ? FAL_KEY : null, route: { mode: "upstream", upstream: lipsyncPays ? lipsyncUpstream : "wavespeed" } },
+        [LIPSYNC]: { keyId: lipsyncPays ? OPENROUTER_KEY : null, route: { mode: "upstream", upstream: lipsyncPays ? lipsyncUpstream : "wavespeed" } },
       };
       await runMiniToolModelTool(lipSync(pairs), USER, DEADLINE, TASK_KEY);
       tracksDone();
@@ -246,7 +246,7 @@ describe("a model step's failure names its own step and person (§13.6; restore 
     tracksDone();
     // runMedia runs each step under the step row's id; person-b's generation is item 1.
     h.run.mockImplementation(async (input: { model: string; taskId: string }) => {
-      if (input.model === LIPSYNC && steps.find((step) => step.id === input.taskId)?.itemIndex === 1) throw refusal("fal");
+      if (input.model === LIPSYNC && steps.find((step) => step.id === input.taskId)?.itemIndex === 1) throw refusal("openrouter");
       throw new StillRunning(Date.now() + 3000);
     });
     const pickup = await runMiniToolModelTool(lipSync(MIXED), USER, DEADLINE, TASK_KEY);

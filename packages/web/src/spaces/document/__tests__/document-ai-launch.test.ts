@@ -369,6 +369,18 @@ describe('the context sent with the selection (§5.2)', () => {
     expect(context).toContain('TARGET WORDS');
   });
 
+  it('never cuts a character in two when it cuts inside a block', () => {
+    const editor = open([{ type: 'paragraph', content: `${'🎬'.repeat(300)} TARGET ${'🎬'.repeat(300)}` }]);
+    select(editor, at(editor, 'TARGET'), at(editor, 'TARGET') + 'TARGET'.length);
+
+    for (let budget = 101; budget <= 110; budget += 1) {
+      const context = aiContextOf(editor, budget);
+      expect(context.length, String(budget)).toBeLessThanOrEqual(budget);
+      expect(/\p{Cs}/u.test(context), `a half character at budget ${String(budget)}`).toBe(false);
+      expect(context).toContain('TARGET');
+    }
+  });
+
   it('keeps the selection when it sits at the very end of a block over the budget', () => {
     const editor = open([{ type: 'paragraph', content: `${'a'.repeat(800)} THE END` }]);
     select(editor, at(editor, 'THE END'), at(editor, 'THE END') + 'THE END'.length);

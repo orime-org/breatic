@@ -6,7 +6,7 @@ import { ArrowUp, X } from 'lucide-react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
-import type { GenerationTemplate, ModelEntry, Voice } from '@breatic/shared';
+import type { GenerationTemplate, ModelEntry, OutputCount, ReferenceKind, Voice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -25,11 +25,11 @@ import {
   type ExecuteRefusal,
 } from '@breatic/shared';
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
+import { OutputCountControl } from '@web/spaces/canvas/generate/OutputCountControl';
 import { ModeToggle, type ModeOption } from '@web/spaces/canvas/generate/ModeToggle';
 import { PromptGroup, type PromptGroupItem } from '@web/spaces/canvas/generate/PromptGroup';
 import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
 import type { VoiceListState } from '@web/spaces/canvas/generate/voice-list-state';
-import { NO_REFERENCE_KINDS } from '@web/spaces/canvas/generate/reference-urls';
 import { TemplateMenu } from '@web/spaces/canvas/generate/TemplateMenu';
 import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
 import { GENERATE_PANEL_WIDTH_STYLE } from '@web/spaces/canvas/generate/panel-width';
@@ -62,8 +62,6 @@ interface AudioGeneratePanelProps {
   creditText: string | undefined;
   /** On the payer's key, the full sentence its short name stands for (inner#1953). */
   creditDetail?: string;
-  /** On the payer's key, the word for credits the run takes as well. */
-  creditAlso?: string;
   /** Whether that model consumes the prompt (its `takes_prompt`). */
   modelTakesPrompt: boolean;
   /** Whether this run takes the prompt (`promptTaken`); beside a lyrics box, the style box is drawn only then. */
@@ -130,6 +128,8 @@ interface AudioGeneratePanelProps {
   onSelectModel: (modelId: string) => void;
   /** The node's derived reference rows (from `deriveReferences`). */
   references: ReferenceRailItem[];
+  /** The kinds of media row the active model's pool takes (inner#2082); the rest are dimmed and refused. */
+  referenceKinds: readonly ReferenceKind[];
   /** Whether the reference pick is running — highlights the tool. */
   referencePicking?: boolean;
   /** Everything the node holds for the active model, the voice id included. */
@@ -158,6 +158,10 @@ interface AudioGeneratePanelProps {
   catalogModels: readonly ModelEntry[];
   /** Applies a template picked from the corner menu. */
   onPickTemplate: (template: GenerationTemplate, style?: string) => void;
+  /** How many results the run asks for (inner#2037); undefined on a speech model, which shows no count. */
+  outputCount: OutputCount | undefined;
+  /** A count was picked. */
+  onChangeOutputCount: (count: OutputCount) => void;
   /** Submit the task. */
   onExecute: () => void;
 }
@@ -178,7 +182,6 @@ interface AudioGeneratePanelProps {
  * @param root0.currentModel - That model's catalog entry.
  * @param root0.creditText - The run's estimate as printed beside the star, or the short name of the payer's key.
  * @param root0.creditDetail - On the payer's key, the full sentence its short name stands for.
- * @param root0.creditAlso - On the payer's key, the word for credits the run takes as well.
  * @param root0.modelTakesPrompt - Whether it consumes the prompt.
  * @param root0.promptShown - Whether this run takes the prompt; beside a lyrics box, the style box is drawn only then.
  * @param root0.mode - The selected mode.
@@ -196,6 +199,7 @@ interface AudioGeneratePanelProps {
  * @param root0.promptFragment - The prompt's words.
  * @param root0.lyricsFragment - The lyrics' words.
  * @param root0.references - The derived reference rows.
+ * @param root0.referenceKinds - The kinds of media row the model's pool takes.
  * @param root0.referencePicking - Whether the reference pick is running.
  * @param root0.slots - The slots the active mode collects.
  * @param root0.slotUrls - What is picked, by slot.
@@ -218,6 +222,8 @@ interface AudioGeneratePanelProps {
  * @param root0.onOpenPromptFullscreen - Opens the shown prompt box full screen.
  * @param root0.catalogModels - Every model served for the node type.
  * @param root0.onPickTemplate - Applies a picked template.
+ * @param root0.outputCount - How many results the run asks for, or undefined on a speech model.
+ * @param root0.onChangeOutputCount - Called with a picked count.
  * @param root0.onExecute - Called to submit.
  * @returns The audio Generate panel.
  */
@@ -227,7 +233,6 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
   currentModel,
   creditText,
   creditDetail,
-  creditAlso,
   modelTakesPrompt,
   promptShown,
   mode,
@@ -245,6 +250,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
   promptFragment,
   lyricsFragment,
   references,
+  referenceKinds,
   referencePicking = false,
   slots,
   slotUrls,
@@ -267,6 +273,8 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
   onOpenPromptFullscreen,
   catalogModels,
   onPickTemplate,
+  outputCount,
+  onChangeOutputCount,
   onExecute,
 }: AudioGeneratePanelProps): React.JSX.Element {
   const t = useTranslation();
@@ -374,6 +382,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
       <div className='flex items-start justify-between'>
         <AudioGenerateToolbar
           onReference={onAddReference}
+          referenceKinds={referenceKinds}
           referenceActive={referencePicking}
           slots={slots}
           slotUrls={slotUrls}
@@ -399,12 +408,11 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
         references={references}
         onRemove={onRemoveReference}
         onInsert={onInsertReference}
-        // No audio model declares a reference pool, so the rail turns away
-        // every media row here and a text row is the only one that lands —
-        // and a text row is prompt material, outside the
-        // `referenceKinds` question entirely. What it answers to is the
-        // model's own `takes_prompt`, resolved once by the view model.
-        referenceKinds={NO_REFERENCE_KINDS}
+        // The model's pool decides which media rows land (inner#2082); a
+        // model declaring none turns every media row away. A text row is
+        // prompt material, outside the `referenceKinds` question entirely:
+        // it answers to the model's own `takes_prompt`.
+        referenceKinds={referenceKinds}
         modelTakesPrompt={modelTakesPrompt}
       />
 
@@ -451,9 +459,11 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
             voice={voice}
           />
         ) : null}
+        {/* Music and sound effects only: a speech model makes one result a run. */}
+        {outputCount !== undefined ? <OutputCountControl value={outputCount} onChange={onChangeOutputCount} /> : null}
 
         <div className='ml-auto flex items-center gap-1.5'>
-          {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId='generate-audio-rate' />}
+          {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='generate-audio-rate' />}
           <Button
             type='button'
             variant={null}

@@ -70,10 +70,10 @@ REDIS_STREAM_URL=redis://localhost:6379/2
 REDIS_COLLAB_URL=redis://localhost:6379/3
 REDIS_KEY_PREFIX=local-breatic
 CHARGING_ENABLED=false
-EMAIL_BACKEND=console
+EMAIL_BACKEND=disabled
 ```
 
-`CHARGING_ENABLED=false` turns off credit recording and the corresponding credit checks; **external model charges still apply**. `EMAIL_BACKEND=console` prints email content to local logs without delivering it. Email/password registration works without Google OAuth. Signing up asks for a six-digit code; with `console` it is in the server log line `[console] email`. With `EMAIL_BACKEND=disabled` there is no code step and a recovery code is shown instead; save it.
+`CHARGING_ENABLED=false` turns off credit recording and the corresponding credit checks; **external model charges still apply**. `EMAIL_BACKEND=disabled` sends no email. Email/password registration works without Google OAuth; with `disabled` there is no code step and a recovery code is shown instead; save it. To receive sign-up and password-reset mail locally, start the stack with `pnpm dev:mailpit` instead of `pnpm dev` and read the mail at http://127.0.0.1:8025 (`MAILPIT_HTTP_PORT`).
 
 This guide assumes one local instance. Required free ports are `5432`, `6379`, `3000`, `3001`, `1234`, `1235`, `9101`, `8000` and, for local Ingest, `8787`; with `INTERNAL_API_ENABLED=true`, also `3002`. Do not accidentally connect to another instance's data. See the `.env.dev` header for multi-instance isolation.
 
@@ -172,9 +172,11 @@ The secret must exactly match the root `.env`. Do not put bucket, port or CORS s
 
 ## 5. Configure AI capabilities
 
-Every model call goes through the provider layer, which tries a model's upstreams in weight order and skips any whose key is not set. Each upstream reads its key from the variable named by `key_env` in `config/provider/upstreams.yaml`. Set your `OPENROUTER_API_KEY` in `.env` and confirm access and quota for the configured models: text models are routed to a vendor's own API when its key is set and otherwise to OpenRouter (`config/provider/llm.yaml`). Leave unused `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY` and `DEEPSEEK_API_KEY` empty.
+Every model call goes through the provider layer, which tries a text model's upstreams in weight order and a media model's from the cheapest, its top-up fee in it, and skips any whose key is not set. Each upstream reads its key from the variable named by `key_env` in `config/provider/upstreams.yaml`. Set your `OPENROUTER_API_KEY` in `.env` and confirm access and quota for the configured models: text models are routed to a vendor's own API when its key is set and otherwise to OpenRouter (`config/provider/llm.yaml`). Leave unused `OPENAI_API_KEY`, `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY` and `DEEPSEEK_API_KEY` empty.
 
-One text key does not cover image, video, audio, speech or 3D generation. Each of those models lists its upstreams in `config/provider/media/<type>.yaml`; set the key of at least one of them, for example `WAVESPEED_API_KEY` or `FAL_KEY`. Every model stays in the list whatever is configured; a run of one with no configured upstream is refused, naming the variables it needs. Unconfigured models are outside your current acceptance checks.
+The OpenRouter key also runs the image, video, audio and speech models bound on OpenRouter; the others run on WaveSpeed and need `WAVESPEED_API_KEY`. Each model lists its upstreams in `config/provider/media/<type>.yaml`. Every model stays in the list whatever is configured; a run of one with no configured upstream is refused, naming the variables it needs. Unconfigured models are outside your current acceptance checks.
+
+`ORIME_API_KEY` is the key of the Orime model gateway. Left empty, calls use the direct keys above. Once it is set, every model call on the deployment's keys (media generation, language models, reading media, web animation) goes through the gateway alone, at the prices the gateway publishes, whatever other keys are set; a user's own keys (BYOK) still go to their own provider.
 
 Google sign-in, real SMTP email and Brave search are optional integrations. Without written authorization from Orime, Inc., an instance must run in Self-Deployment Mode with `COMMERCE_API_URL` blank, selling no credits or memberships (LICENSE sections 10 and 11). Configure them in the relevant `.env.dev` sections when needed. Enabling `CHARGING_ENABLED` does not solve model-provider quota issues.
 
@@ -327,7 +329,7 @@ After an update that changes `wrangler.toml.template` or `.dev.vars.template`, c
 | ffmpeg/ffprobe not found during media verification or voice-sample work | Verify both host commands in the same terminal used for development checks |
 | Model credentials/quota errors | Check the selected provider, clear unused fake keys and inspect API/Worker logs |
 | Login returns to the sign-in screen | Keep `ENV=dev`, empty `COOKIE_DOMAIN` and consistent `localhost:8000` access |
-| No email arrives | Console mode only prints logs; delivery needs SMTP |
+| No email arrives | `disabled` and `console` deliver nothing (`console` logs only each mail's recipient and subject); run `pnpm dev:mailpit` to read mail locally, or configure SMTP |
 
 Infrastructure logs: `docker compose logs --tail=100 postgres redis`. For application logs, start with the `pnpm dev` terminal and `logs/`. Remove secrets, cookies and signed upload tokens before sharing logs.
 

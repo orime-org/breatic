@@ -1,0 +1,25 @@
+{
+  "model": "seedream-v4.5-edit",
+  "upstream": "orime",
+  "model_id": "seedream-v4.5-edit",
+  "runs": [
+    {
+      "params": {
+        "images": [
+          "https://example.com/images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seedream-v4.5-edit",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "images": [
+            "https://example.com/images.png"
+          ]
+        }
+      }
+    }
+  ],
+  "steps": []
+}

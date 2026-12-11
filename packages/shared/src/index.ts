@@ -129,6 +129,7 @@ export type {
   Space,
   ActivityNewControlEvent,
   UploadEndedEvent,
+  ChatAwaitingReadEvent,
   AssetPeaksReadyControlEvent,
   VideoPresentationChangedControlEvent,
   SceneLookSettledControlEvent,
@@ -171,6 +172,8 @@ export {
   SPACE_TASKS_VERSION,
   activityNewChannel,
   uploadEndedChannel,
+  chatAwaitingReadChannel,
+  chatAwaitingReadEventSchema,
   assetPeaksReadyChannel,
   videoPresentationChangedChannel,
   sceneLookSettledChannel,
@@ -178,6 +181,7 @@ export {
   allProjectChannelsPattern,
   sessionsRevokedChannel,
   SpaceTypeSchema,
+  spaceContentReadable,
   SPACE_NAME_MAX_LEN,
   MAX_SPACES_PER_PROJECT,
   SpaceRpcRequestSchema,
@@ -187,6 +191,9 @@ export {
   SpaceDeletePayloadSchema,
   SpaceLockPayloadSchema,
   SpaceRenamePayloadSchema,
+  DocumentStyleAddPayloadSchema,
+  DocumentStyleUpdatePayloadSchema,
+  DocumentStyleIdPayloadSchema,
   SpaceRestorePayloadSchema,
 } from "@shared/types/index.js";
 
@@ -198,6 +205,9 @@ export type {
   SpaceDeletePayload,
   SpaceLockPayload,
   SpaceRenamePayload,
+  DocumentStyleAddPayload,
+  DocumentStyleUpdatePayload,
+  DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/index.js";
 
@@ -210,6 +220,7 @@ export {
   NOTIFICATIONS_CHANGED_SIGNAL,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
+  CHAT_AWAITING_READ_SIGNAL,
   SCENE_LOOK_SETTLED_SIGNAL,
   AssetActivityPayloadSchema,
   GENERATION_SOURCES,
@@ -232,11 +243,13 @@ export type {
   ProposalNodeType,
   CanvasProposal,
   DocumentProposal,
+  ProposedSettingCard,
   SceneGenerationOrigin,
   SceneTaskNotice,
   SceneGenerationProposal,
   ProposalRefused,
   ProposalAnswer,
+  ProposalPrice,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -251,6 +264,7 @@ export type {
   NotificationsChangedSignal,
   ProjectTransferChangedSignal,
   UploadEndedSignal,
+  ChatAwaitingReadSignal,
   SceneLookSettledSignal,
 } from "@shared/types/index.js";
 
@@ -272,6 +286,7 @@ export {
   insertRefusal,
   isReferenceMaterial,
   canvasProposalSchema,
+  proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
   SCENE_TASK_NOTICES,
@@ -364,6 +379,7 @@ export {
   chatMessageSchema,
   spaceRequestInputSchema,
   sharedSpaceSchema,
+  chatDocumentBlockSchema,
   spaceRequestAnswerSchema,
   chatAttachedChipSchema,
   taskCreateSchema,
@@ -390,17 +406,28 @@ export {
   chatOpenSchema,
   chatEarlierMessagesQuerySchema,
   chatCreateConversationSchema,
-  chatRenameConversationSchema,
+  chatUpdateConversationSchema,
+  chatMoveConversationSchema,
+  chatAgentStatusAnswerSchema,
   chatSetModelSchema,
   CHAT_MESSAGE_MAX_CHARS,
   AGENT_INSTRUCTIONS_MAX_CHARS,
   agentInstructionsQuerySchema,
   agentInstructionsSaveSchema,
-  chatRunningQuerySchema,
+  chatAgentStatusQuerySchema,
   CONVERSATION_TITLE_MAX_CHARS,
   PROJECT_NAME_MAX_CHARS,
   projectNameSchema,
   sceneGenerationBodySchema,
+  AGENT_AVATAR_COLORS,
+  AGENT_ROLE_TEMPLATE_KEYS,
+  agentAvatarColorAbove,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
+  AGENT_AVATAR_EMOJI_MAX_CHARS,
+  agentAvatarEmojiSchema,
+  agentAvatarSchema,
+  agentRoleSchema,
+  agentProfileSchema,
 } from "@shared/schemas/index.js";
 
 export type {
@@ -418,7 +445,7 @@ export type {
   SpaceRequestAnswer,
   ChatAttachedChip,
   ChatSpace,
-  ChatCurrentSpace,
+  ChatSelectedNode,
   ChatCanvasDetail,
   ChatDocumentBlock,
   TaskCreateInput,
@@ -436,11 +463,12 @@ export type {
   PaginationInput,
   ChatConversationsQueryInput,
   ChatCreateConversationInput,
-  ChatRenameConversationInput,
+  ChatUpdateConversationInput,
+  ChatMoveConversationInput,
   ChatSetModelInput,
   AgentInstructionsSaveInput,
   AgentInstructionsView,
-  ChatRunningAnswer,
+  ChatAgentStatusAnswer,
   ChatPendingItem,
   ChatSendAnswer,
   ChatSyncAnswer,
@@ -448,6 +476,11 @@ export type {
   ChatQueueRemoveAnswer,
   SceneGenerationAnswer,
   SceneGenerationBody,
+  AgentAvatarColor,
+  AgentRoleTemplateKey,
+  AgentAvatar,
+  AgentRole,
+  AgentProfile,
 } from "@shared/schemas/index.js";
 
 export {
@@ -498,6 +531,27 @@ export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-rec
 
 export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
+  DOCUMENT_STYLES_MAX,
+  DOCUMENT_STYLE_NAME_MAX,
+  DOCUMENT_STYLE_TEXT_MAX,
+  META_DOCUMENT_STYLES,
+  META_DOCUMENT_STYLES_DEFAULT,
+  documentStyleEntrySchema,
+  readDocumentStyles,
+  type DocumentStyle,
+  type DocumentStyles,
+  SETTING_FIELDS,
+  SETTING_KINDS,
+  extractElementSchema,
+  mergeExtractItems,
+  mergeTarget,
+  type ExtractItem,
+  type ExtractItemOf,
+  type MergeEntry,
+  type SettingField,
+  type SettingKind,
+} from "@shared/document-settings.js";
+export {
   TEXT_TOOL_INSTRUCTIONS_MAX,
   TEXT_TOOL_LANGUAGES,
   TEXT_TOOL_TONES,
@@ -510,6 +564,7 @@ export {
   errorMonitoringDataCollection,
   errorMonitoringEnvironmentName,
   errorMonitoringRelease,
+  eventWithoutSecrets,
   isSentryDsn,
   requestWithoutQuery,
   type ErrorMonitoringDataCollection,
@@ -734,13 +789,15 @@ export {
 export { appliesInMode, paramsForMode } from "@shared/param-modes.js";
 export {
   effectiveShots,
-  storyboardSend,
+  storyboardPrompt,
   storyboardSpec,
 } from "@shared/storyboard.js";
-export type { ShotsChoice, StoryboardSend, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
+export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
+export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, type OutputCount } from "@shared/output-count.js";
+export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the
@@ -880,6 +937,19 @@ export { reasonOf } from "@shared/http/reason.js";
 // parameter already had, said out loud.
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
+export {
+  clearRegisteredSecrets,
+  redactErrorInPlace,
+  OWN_TOKEN_PREFIXES,
+  ownTokenFrom,
+  redactErrorText,
+  redactRegistered,
+  redactText,
+  redactValue,
+  registerSecret,
+  unregisterSecret,
+  isRegisteredSecret,
+} from "@shared/secret-redaction.js";
 
 // The one backoff function with a consumer outside this package.
 // `packages/core/src/infra/retry.ts` held a byte-identical copy of the backoff
@@ -1023,9 +1093,22 @@ export {
 export {
   NODE_MEDIA_KEYS,
   nodeMediaEntries,
+  nodeMediaOf,
   writeNodeMedia,
   type NodeMediaFields,
 } from "@shared/canvas/node-media.js";
+// Review annotations on media nodes (inner#2222): the thread map's key and the anchor format.
+export {
+  MEDIA_ANNOTATION_NODE_TYPES,
+  MEDIA_ANNOTATION_THREADS_KEY,
+  MarkObjectSchema,
+  MediaAnnotationAnchorSchema,
+  isMediaAnnotationNodeType,
+  readMediaAnnotationAnchor,
+  type MarkObject,
+  type MediaAnnotationAnchor,
+  type MediaAnnotationNodeType,
+} from "@shared/canvas/media-annotation.js";
 export {
   GENERATION_TEMPLATES,
   TEMPLATE_GOALS,
@@ -1334,6 +1417,8 @@ export {
   type ReferencePool,
 } from "@shared/reference-pool.js";
 export { REQUEST_NOTIFICATION_TYPES, isRequestNotification } from "@shared/request-notifications.js";
+export { membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@shared/subscription-settled-notice.js";
+export type { MembershipSubscriptionSettledNotice, MembershipSettlementProjection } from "@shared/subscription-settled-notice.js";
 export {
   CONSENT_COOKIE_NAME,
   CONSENT_MAX_AGE_DAYS,
@@ -1483,3 +1568,10 @@ export type {
   TimelineExecution, TimelineExecutionStatus, TimelineWebResolution, TimelineWebResolutionOrigin, WebAnimationSourceVersion, DocumentVersion,
 } from "@shared/types/entities.js";
 export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
+
+export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";
+
+export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapParamValues, type CanvasRunCreateInput } from "@shared/canvas/run-plan.js";
+
+export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
+export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";

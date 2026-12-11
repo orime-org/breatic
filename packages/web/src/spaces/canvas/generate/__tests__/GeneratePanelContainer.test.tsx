@@ -65,6 +65,7 @@ import { toast } from 'sonner';
 import en from '@locales/en.json';
 
 import { GeneratePanelContainer } from '@web/spaces/canvas/generate/GeneratePanelContainer';
+import { taskRequestForNode } from '@web/spaces/canvas/generate/node-task-request';
 import type { PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 import { useTextBodies } from '@web/data/yjs/use-text-body';
 import { useSocket } from '@web/data/yjs/use-socket';
@@ -1743,3 +1744,34 @@ describe('GeneratePanelContainer — a run no upstream here takes (#1521)', () =
     createSpy.mockRestore();
   });
 });
+
+// inner#2193: Run on a proposal card builds each generation's request without a panel open. The request must be the
+// one the panel sends for the same node, or a node run from the card and the same node run by hand would differ.
+describe('GeneratePanelContainer — the request a Run builds for the node', () => {
+  it('is the request the panel sends', async () => {
+    const catalog = imageCatalog([{ ...T2I_MODEL, takes_prompt: true }]);
+    const listSpy = vi.spyOn(modelsApi, 'list').mockResolvedValue(catalog);
+    const createSpy = vi
+      .spyOn(canvasApi, 'createTask')
+      .mockResolvedValue({ id: 'task-1' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    seedImageNode();
+    seedPromptText('a lighthouse at dusk');
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog });
+    mountContainer();
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
+    });
+    const btn = await screen.findByTestId('generate-execute');
+    await waitFor(() => {
+      expect((btn as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(built).toEqual(createSpy.mock.calls[0]?.[0]);
+    listSpy.mockRestore();
+    createSpy.mockRestore();
+  });
+});
+

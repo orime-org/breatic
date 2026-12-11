@@ -60,16 +60,13 @@ beforeEach(() => {
 });
 
 describe('the Project instructions entry in the Agent header (#1400)', () => {
-  it('sits between the conversation name and the new-conversation button', () => {
+  it('sits after the Agent name, at the end of the header (inner#2250)', () => {
     render(
       withProviders(
         <AgentColHeader
           projectId={PROJECT}
           conversationName='Onboarding'
-          conversationNamePlaceholder='Untitled conversation'
-          onToggleHistory={vi.fn()}
-          onNewConversation={vi.fn()}
-          creating={false}
+          conversationNamePlaceholder='Untitled Agent'
           onRenameConversation={vi.fn()}
         />,
       ),
@@ -77,11 +74,10 @@ describe('the Project instructions entry in the Agent header (#1400)', () => {
     const header = screen.getByTestId('agent-col-header');
     const title = screen.getByTestId('title-display');
     const entry = screen.getByTestId('agent-instructions-open');
-    const plus = screen.getByTestId('new-conversation');
 
     expect(header).toContainElement(entry);
     expect(title.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(entry.compareDocumentPosition(plus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(header.lastElementChild).toContainElement(entry);
   });
 
   it('names itself in a tooltip', async () => {

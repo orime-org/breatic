@@ -17,6 +17,7 @@ import {
   buildStudioTransferMail,
   buildProjectTransferMail,
   buildRoleUpgradeRequestMail,
+  buildCreditArrivalMail,
 } from "@server/utils/notification-mail.js";
 import { loadLocales } from "@breatic/core";
 
@@ -253,5 +254,51 @@ describe("the expiry footer follows the yaml knob", () => {
     // of a project read "This transfer request expires..." about a role ask.
     expect(mail.html.toLowerCase()).not.toContain("transfer");
     expect(mail.html.toLowerCase()).toContain("request expires in 3 days");
+  });
+});
+
+describe("buildCreditArrivalMail", () => {
+  const base = { locale: "en", recipientEmail: "owner@example.com", repaidCredits: "0.000000" };
+
+  it.each([
+    ["trial", "for signing up"],
+    ["compensation", "as compensation"],
+    ["gift", "as a gift"],
+    ["enterprise", "enterprise purchase"],
+  ] as const)("says where %s credits came from and how many", async (source, phrase) => {
+    const mail = await buildCreditArrivalMail({ ...base, source, credits: "1234.500000", availableCredits: "1234.500000", studioName: "Hold" });
+    expect(mail.to).toBe("owner@example.com");
+    expect(mail.subject).toContain("1,234.5");
+    expect(mail.html).toContain(phrase);
+    expect(mail.html).toContain("1,234.5");
+  });
+
+  it("separates what repaid the debt from what is left to use", async () => {
+    const mail = await buildCreditArrivalMail({ ...base, source: "compensation", credits: "100.000000", repaidCredits: "20.000000", availableCredits: "80.000000", studioName: "Hold" });
+    expect(mail.html).toContain("20");
+    expect(mail.html).toContain("80");
+    expect(mail.html).toContain("outstanding balance");
+  });
+
+  it("says nothing about a debt when none was repaid", async () => {
+    const mail = await buildCreditArrivalMail({ ...base, source: "gift", credits: "100.000000", availableCredits: "100.000000", studioName: "Hold" });
+    expect(mail.html).not.toContain("outstanding balance");
+  });
+
+  it("names the Studio the credits are for, escaped", async () => {
+    const mail = await buildCreditArrivalMail({ ...base, source: "gift", credits: "5.000000", availableCredits: "5.000000", studioName: "Team & <Co>" });
+    expect(mail.html).toContain("Team &amp; &lt;Co&gt;");
+    expect(mail.html).not.toContain("not assigned");
+  });
+
+  it("says enterprise credits are not assigned to a Studio yet", async () => {
+    const mail = await buildCreditArrivalMail({ ...base, source: "enterprise", credits: "5.000000", availableCredits: "5.000000", studioName: null });
+    expect(mail.html).toContain("not assigned to a Studio yet");
+  });
+
+  it("writes amounts the way the recipient's locale groups digits", async () => {
+    const mail = await buildCreditArrivalMail({ ...base, locale: "zh-CN", source: "gift", credits: "1234.500000", availableCredits: "1234.500000", studioName: "Hold" });
+    expect(mail.subject).toContain("1,234.5");
+    expect(mail.html).toContain("赠送");
   });
 });

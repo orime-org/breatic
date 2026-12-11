@@ -58,7 +58,7 @@ export async function seedOwner(sql: ReturnType<typeof postgres>, app: Hono): Pr
   return { userId: user!.id, projectId: project!.id, conversationId: body.data.current.conversation.id, cookie };
 }
 
-/** The five keys of a conversation's queue, as the server names them. */
+/** The six keys of a conversation's queue, as the server names them. */
 export const keysOf = chatQueueKeys;
 
 /**

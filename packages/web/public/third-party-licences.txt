@@ -369,7 +369,6 @@ inline-style-parser 0.2.7  MIT  https://github.com/remarkablemark/inline-style-p
 input-otp 1.5.0  MIT  https://input-otp.rodz.dev/
 intersection-observer 0.12.2  Apache-2.0  https://github.com/GoogleChromeLabs/intersection-observer#readme
 intl-messageformat 11.2.13  BSD-3-Clause  https://github.com/formatjs/formatjs
-ipaddr.js 2.5.0  MIT  https://github.com/whitequark/ipaddr.js#readme
 is-alphabetical 2.0.1  MIT  https://github.com/wooorm/is-alphabetical#readme
 is-alphanumerical 2.0.1  MIT  https://github.com/wooorm/is-alphanumerical#readme
 is-decimal 2.0.1  MIT  https://github.com/wooorm/is-decimal#readme
@@ -498,6 +497,7 @@ prosemirror-view 1.42.6  MIT
 proxy-from-env 2.1.0  MIT  https://github.com/Rob--W/proxy-from-env#readme
 rc-motion 2.9.5  MIT  https://react-component.github.io/motion
 rc-util 5.44.4  MIT  http://github.com/react-component/util
+re2js 2.10.0  MIT  https://github.com/le0pard/re2js#readme
 react 19.3.0  MIT  https://react.dev/
 react-aria 3.51.0  Apache-2.0  https://github.com/adobe/react-spectrum#readme
 react-colorful 5.8.0  MIT  https://omgovich.github.io/react-colorful
@@ -6834,31 +6834,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------
-Licence 160 of 282 — applies to: ipaddr.js
-------------------------------------------------------------------------
-
-Copyright (C) 2011-2017 whitequark <whitequark@whitequark.org>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
-------------------------------------------------------------------------
-Licence 161 of 282 — applies to: is-promise
+Licence 160 of 282 — applies to: is-promise
 ------------------------------------------------------------------------
 
 Copyright (c) 2014 Forbes Lindesay
@@ -6882,7 +6858,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 162 of 282 — applies to: isexe, which
+Licence 161 of 282 — applies to: isexe, which
 ------------------------------------------------------------------------
 
 The ISC License
@@ -6902,7 +6878,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 163 of 282 — applies to: isomorphic.js
+Licence 162 of 282 — applies to: isomorphic.js
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -6928,7 +6904,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 164 of 282 — applies to: its-fine
+Licence 163 of 282 — applies to: its-fine
 ------------------------------------------------------------------------
 
 MIT License
@@ -6954,7 +6930,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 165 of 282 — applies to: jose
+Licence 164 of 282 — applies to: jose
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -6980,7 +6956,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 166 of 282 — applies to: js-cookie
+Licence 165 of 282 — applies to: js-cookie
 ------------------------------------------------------------------------
 
 MIT License
@@ -7006,7 +6982,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 167 of 282 — applies to: js-tokens
+Licence 166 of 282 — applies to: js-tokens
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -7032,7 +7008,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 168 of 282 — applies to: json-schema
+Licence 167 of 282 — applies to: json-schema
 ------------------------------------------------------------------------
 
 Dojo is available under *either* the terms of the BSD 3-Clause "New" License *or* the
@@ -7232,7 +7208,7 @@ modification. This license may not be modified without the express written
 permission of its copyright owner.
 
 ------------------------------------------------------------------------
-Licence 169 of 282 — applies to: jsonata
+Licence 168 of 282 — applies to: jsonata
 ------------------------------------------------------------------------
 
 MIT license
@@ -7256,7 +7232,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 170 of 282 — applies to: jszip
+Licence 169 of 282 — applies to: jszip
 ------------------------------------------------------------------------
 
 JSZip is dual licensed. At your choice you may use it under the MIT license *or* the GPLv3
@@ -7912,7 +7888,7 @@ copy of the Program in return for a fee.
                      END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------
-Licence 171 of 282 — applies to: katex
+Licence 170 of 282 — applies to: katex
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -7938,7 +7914,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 172 of 282 — applies to: keycode
+Licence 171 of 282 — applies to: keycode
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -7964,7 +7940,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 173 of 282 — applies to: lie
+Licence 172 of 282 — applies to: lie
 ------------------------------------------------------------------------
 
 #Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband
@@ -7976,7 +7952,7 @@ The above copyright notice and this permission notice shall be included in all c
 **THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
 
 ------------------------------------------------------------------------
-Licence 174 of 282 — applies to: linkifyjs
+Licence 173 of 282 — applies to: linkifyjs
 ------------------------------------------------------------------------
 
 Copyright (c) 2024 Nick Frasser
@@ -8000,7 +7976,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 175 of 282 — applies to: lodash, lodash.merge
+Licence 174 of 282 — applies to: lodash, lodash.merge
 ------------------------------------------------------------------------
 
 Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
@@ -8052,7 +8028,7 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 
 ------------------------------------------------------------------------
-Licence 176 of 282 — applies to: longest-streak, stringify-entities, trim-lines
+Licence 175 of 282 — applies to: longest-streak, stringify-entities, trim-lines
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8079,7 +8055,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 177 of 282 — applies to: loose-envify
+Licence 176 of 282 — applies to: loose-envify
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8105,7 +8081,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 178 of 282 — applies to: lottie-web
+Licence 177 of 282 — applies to: lottie-web
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8131,7 +8107,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 179 of 282 — applies to: lucide-react
+Licence 178 of 282 — applies to: lucide-react
 ------------------------------------------------------------------------
 
 ISC License
@@ -8179,7 +8155,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 180 of 282 — applies to: lz-string
+Licence 179 of 282 — applies to: lz-string
 ------------------------------------------------------------------------
 
 MIT License
@@ -8205,7 +8181,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 181 of 282 — applies to: mdast-util-newline-to-break, remark-breaks
+Licence 180 of 282 — applies to: mdast-util-newline-to-break, remark-breaks
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8232,7 +8208,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 182 of 282 — applies to: mdast-util-phrasing
+Licence 181 of 282 — applies to: mdast-util-phrasing
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8260,7 +8236,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 183 of 282 — applies to: meshline
+Licence 182 of 282 — applies to: meshline
 ------------------------------------------------------------------------
 
 MIT License
@@ -8286,7 +8262,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 184 of 282 — applies to: meshoptimizer
+Licence 183 of 282 — applies to: meshoptimizer
 ------------------------------------------------------------------------
 
 MIT License
@@ -8312,7 +8288,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 185 of 282 — applies to: microdiff
+Licence 184 of 282 — applies to: microdiff
 ------------------------------------------------------------------------
 
 MIT License
@@ -8338,7 +8314,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 186 of 282 — applies to: micromark-extension-gfm-footnote
+Licence 185 of 282 — applies to: micromark-extension-gfm-footnote
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8365,7 +8341,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 187 of 282 — applies to: mime-db
+Licence 186 of 282 — applies to: mime-db
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8393,7 +8369,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 188 of 282 — applies to: mime-types
+Licence 187 of 282 — applies to: mime-types
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8421,7 +8397,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 189 of 282 — applies to: min-indent
+Licence 188 of 282 — applies to: min-indent
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8447,7 +8423,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 190 of 282 — applies to: ms
+Licence 189 of 282 — applies to: ms
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8473,7 +8449,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 191 of 282 — applies to: needle
+Licence 190 of 282 — applies to: needle
 ------------------------------------------------------------------------
 
 Copyright (c) Fork, Ltd.
@@ -8497,7 +8473,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 192 of 282 — applies to: object-assign, path-is-absolute
+Licence 191 of 282 — applies to: object-assign, path-is-absolute
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8523,7 +8499,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 193 of 282 — applies to: orderedmap, w3c-keyname
+Licence 192 of 282 — applies to: orderedmap, w3c-keyname
 ------------------------------------------------------------------------
 
 Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -8547,7 +8523,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 194 of 282 — applies to: pad-left
+Licence 193 of 282 — applies to: pad-left
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -8573,7 +8549,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 195 of 282 — applies to: pako
+Licence 194 of 282 — applies to: pako
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8599,7 +8575,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 196 of 282 — applies to: parse-entities, property-information
+Licence 195 of 282 — applies to: parse-entities, property-information
 ------------------------------------------------------------------------
 
 (The MIT License)
@@ -8626,7 +8602,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 197 of 282 — applies to: parse5
+Licence 196 of 282 — applies to: parse5
 ------------------------------------------------------------------------
 
 Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)
@@ -8650,7 +8626,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 198 of 282 — applies to: pdfjs-dist
+Licence 197 of 282 — applies to: pdfjs-dist
 ------------------------------------------------------------------------
 
 Apache License
@@ -8831,7 +8807,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 
 ------------------------------------------------------------------------
-Licence 199 of 282 — applies to: picocolors
+Licence 198 of 282 — applies to: picocolors
 ------------------------------------------------------------------------
 
 ISC License
@@ -8851,7 +8827,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 200 of 282 — applies to: pkce-challenge
+Licence 199 of 282 — applies to: pkce-challenge
 ------------------------------------------------------------------------
 
 MIT License
@@ -8877,7 +8853,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 201 of 282 — applies to: potpack
+Licence 200 of 282 — applies to: potpack
 ------------------------------------------------------------------------
 
 ISC License
@@ -8897,7 +8873,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 202 of 282 — applies to: pretty-format, react-is
+Licence 201 of 282 — applies to: pretty-format, react-is
 ------------------------------------------------------------------------
 
 MIT License
@@ -8923,7 +8899,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 203 of 282 — applies to: probe-image-size
+Licence 202 of 282 — applies to: probe-image-size
 ------------------------------------------------------------------------
 
 Copyright (c) 2015 Vitaly Puzrin.
@@ -8950,7 +8926,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 204 of 282 — applies to: process-nextick-args
+Licence 203 of 282 — applies to: process-nextick-args
 ------------------------------------------------------------------------
 
 # Copyright (c) 2015 Calvin Metcalf
@@ -8974,7 +8950,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.**
 
 ------------------------------------------------------------------------
-Licence 205 of 282 — applies to: promise-worker-transferable
+Licence 204 of 282 — applies to: promise-worker-transferable
 ------------------------------------------------------------------------
 
 Apache License
@@ -9180,7 +9156,7 @@ Apache License
   limitations under the License.
 
 ------------------------------------------------------------------------
-Licence 206 of 282 — applies to: prop-types
+Licence 205 of 282 — applies to: prop-types
 ------------------------------------------------------------------------
 
 MIT License
@@ -9206,7 +9182,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 207 of 282 — applies to: prosemirror-changeset
+Licence 206 of 282 — applies to: prosemirror-changeset
 ------------------------------------------------------------------------
 
 Copyright (C) 2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -9230,7 +9206,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 208 of 282 — applies to: prosemirror-commands, prosemirror-dropcursor, prosemirror-gapcursor, prosemirror-history, prosemirror-inputrules, prosemirror-keymap, prosemirror-model, prosemirror-schema-list, prosemirror-state, prosemirror-transform, prosemirror-view
+Licence 207 of 282 — applies to: prosemirror-commands, prosemirror-dropcursor, prosemirror-gapcursor, prosemirror-history, prosemirror-inputrules, prosemirror-keymap, prosemirror-model, prosemirror-schema-list, prosemirror-state, prosemirror-transform, prosemirror-view
 ------------------------------------------------------------------------
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -9254,7 +9230,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 209 of 282 — applies to: prosemirror-highlight
+Licence 208 of 282 — applies to: prosemirror-highlight
 ------------------------------------------------------------------------
 
 MIT License
@@ -9280,7 +9256,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 210 of 282 — applies to: prosemirror-safari-ime-span
+Licence 209 of 282 — applies to: prosemirror-safari-ime-span
 ------------------------------------------------------------------------
 
 MIT License
@@ -9306,7 +9282,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 211 of 282 — applies to: prosemirror-tables
+Licence 210 of 282 — applies to: prosemirror-tables
 ------------------------------------------------------------------------
 
 Copyright (C) 2015-2016 by Marijn Haverbeke <marijnh@gmail.com> and others
@@ -9330,7 +9306,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 212 of 282 — applies to: proxy-from-env
+Licence 211 of 282 — applies to: proxy-from-env
 ------------------------------------------------------------------------
 
 The MIT License
@@ -9355,7 +9331,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 213 of 282 — applies to: rc-motion
+Licence 212 of 282 — applies to: rc-motion
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -9369,7 +9345,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-Licence 214 of 282 — applies to: rc-util
+Licence 213 of 282 — applies to: rc-util
 ------------------------------------------------------------------------
 
 The MIT License (MIT)
@@ -9394,6 +9370,32 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, 
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE 
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------
+Licence 214 of 282 — applies to: re2js
+------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2023 Oleksii Vasyliev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ------------------------------------------------------------------------
 Licence 215 of 282 — applies to: react, react-dom, scheduler, use-sync-external-store

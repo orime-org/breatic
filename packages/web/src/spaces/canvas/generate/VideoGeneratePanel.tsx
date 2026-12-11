@@ -3,11 +3,13 @@
 
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { ArrowUp, X } from 'lucide-react';
+import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
 
 import type { GenerationTemplate, ModelEntry, ReferenceKind, ShotsChoice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { OutputCountControl } from '@web/spaces/canvas/generate/OutputCountControl';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
   isExecuteButtonDisabled,
@@ -18,7 +20,6 @@ import { CameraCommandPicker } from '@web/spaces/canvas/generate/CameraCommandPi
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { ModeToggle } from '@web/spaces/canvas/generate/ModeToggle';
 import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
-import { ShotsPicker } from '@web/spaces/canvas/generate/ShotsPicker';
 import { VideoGenerateToolbar } from '@web/spaces/canvas/generate/VideoGenerateToolbar';
 import { TemplateMenu } from '@web/spaces/canvas/generate/TemplateMenu';
 import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
@@ -46,8 +47,6 @@ interface VideoGeneratePanelProps {
   creditText: string | undefined;
   /** On the payer's key, the full sentence its short name stands for (inner#1953). */
   creditDetail?: string;
-  /** On the payer's key, the word for credits the run takes as well. */
-  creditAlso?: string;
   /** The active generation mode. */
   mode: string;
   /** Switch generation mode. */
@@ -128,10 +127,8 @@ interface VideoGeneratePanelProps {
    * Undefined otherwise.
    */
   durationFloor?: number;
-  /** The Shots choice the node is on; undefined where the model takes no shots in the mode, and no control is drawn. */
+  /** The Shots choice the node is on, offered in the params popover; undefined where the model takes no shots in the mode, and no section is drawn. */
   shots: ShotsChoice | undefined;
-  /** Whether the model can plan the shots itself, which offers Auto multi-shot. */
-  shotsAuto: boolean;
   /** Pick a Shots choice. */
   onSelectShots: (choice: ShotsChoice) => void;
   /** Close the panel without generating. */
@@ -146,6 +143,10 @@ interface VideoGeneratePanelProps {
   onSelectModel: (modelId: string) => void;
   /** Change one parameter. */
   onChangeParams: (partial: object) => void;
+  /** How many results the run makes (inner#2037). */
+  outputCount: OutputCount;
+  /** Called with the count picked. */
+  onChangeOutputCount: (count: OutputCount) => void;
   /**
    * Execute: submit the task (the panel closes on success). The node does NOT
    * enter handling here — the server publishes handling only after it accepts
@@ -174,7 +175,6 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   params,
   creditText,
   creditDetail,
-  creditAlso,
   mode,
   onToggleMode,
   modeOptions,
@@ -201,7 +201,6 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   promptSlot,
   durationFloor,
   shots,
-  shotsAuto,
   onSelectShots,
   onExit,
   onOpenPromptFullscreen,
@@ -209,6 +208,8 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   onPickTemplate,
   onSelectModel,
   onChangeParams,
+  outputCount,
+  onChangeOutputCount,
   onExecute,
 }: VideoGeneratePanelProps): React.JSX.Element {
   const t = useTranslation();
@@ -281,22 +282,24 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
           triggerTestId='generate-video-mode-trigger'
         />
         <ModelPicker models={models} value={model} onChange={onSelectModel} />
-        {currentModel && videoParamsPickerHasOptions(currentModel, mode) ? (
+        {currentModel && (videoParamsPickerHasOptions(currentModel, mode) || shots !== undefined) ? (
           <VideoParamsPicker
             model={currentModel}
             mode={mode}
             params={params}
             onChange={onChangeParams}
             durationFloor={durationFloor}
+            shots={shots}
+            onSelectShots={onSelectShots}
           />
         ) : null}
-        {shots !== undefined ? <ShotsPicker value={shots} auto={shotsAuto} onSelect={onSelectShots} /> : null}
         {currentModel?.camera_commands && currentModel.camera_commands.length > 0 ? (
           <CameraCommandPicker commands={currentModel.camera_commands} onInsert={onInsertCameraCommands} />
         ) : null}
+        <OutputCountControl value={outputCount} onChange={onChangeOutputCount} />
 
         <div className='ml-auto flex items-center gap-1.5'>
-          {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId='generate-video-credit' />}
+          {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='generate-video-credit' />}
           <Button
             type='button'
             variant={null}

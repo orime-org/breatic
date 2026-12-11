@@ -6,6 +6,7 @@ import { act, render } from '@testing-library/react';
 import * as React from 'react';
 
 import { MentionList, type MentionListRef } from '@web/features/reference-mention/MentionList';
+import { stubPrototype } from '@web/test-utils/stub-prototype';
 import { referenceKey, renderReferenceRow } from '@web/spaces/canvas/generate/reference-mention-list';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { resetPreviewRecords } from '@web/lib/preview-src';
@@ -223,11 +224,12 @@ describe('ReferenceMentionList — keyboard highlight vs re-rendered pools', () 
 // The selected row must scroll into view on every keyboard move.
 describe('ReferenceMentionList — keyboard selection scrolls into view', () => {
   it('scrolls the newly-selected row into view on ArrowDown', () => {
-    const original = HTMLElement.prototype.scrollIntoView;
     const scrolled: Element[] = [];
-    HTMLElement.prototype.scrollIntoView = function scrollIntoView(): void {
-      scrolled.push(this as Element);
-    };
+    const restore = stubPrototype(HTMLElement.prototype, {
+      scrollIntoView(this: HTMLElement): void {
+        scrolled.push(this);
+      },
+    });
     try {
       const ref = React.createRef<MentionListRef>();
       const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(row);
@@ -247,7 +249,7 @@ describe('ReferenceMentionList — keyboard selection scrolls into view', () => 
         'reference-mention-option-c',
       );
     } finally {
-      HTMLElement.prototype.scrollIntoView = original;
+      restore();
     }
   });
 });

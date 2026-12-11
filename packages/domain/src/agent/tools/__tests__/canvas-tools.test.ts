@@ -24,7 +24,7 @@ import {
 import { answerFor } from "@domain/agent/tools/propose-canvas-action.js";
 import { inputSchema as proposalInputSchema } from "@domain/agent/tools/proposal-input.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
 } from "@domain/model-catalog/__tests__/catalog-env.js";
@@ -32,7 +32,7 @@ import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {
@@ -247,7 +247,9 @@ describe("list_generation_models priced at the params a step will use (breatic#1
     if (!answer.available) throw new Error("t2i has models");
     let differs = 0;
     for (const model of answer.models) {
-      const atParams = await estimateModelCredits(model.name, { params: PARAMS });
+      // A value the model does not take is left out (`rejected`), and the run is priced without it.
+      const taken = Object.fromEntries(Object.entries(PARAMS).filter(([name]) => !(model.rejected ?? []).includes(name)));
+      const atParams = await estimateModelCredits(model.name, { params: taken });
       const atDefaults = await estimateModelCredits(model.name, { params: {} });
       if (atParams?.credits !== atDefaults?.credits) differs += 1;
       expect(model.price, model.name).toEqual(atParams);
@@ -274,6 +276,15 @@ function entryHead(rendered: string, name: string): string {
   const entry = rendered.split(/\n(?=- )/).find((one) => one.includes(`(${name})`)) ?? "";
   return entry.split("\n  parameters:")[0] ?? "";
 }
+
+describe("list_generation_models naming the lowest value of a setting (inner#2160)", () => {
+  it("keeps the value the call sent when it ties for the lowest price, as a take of a template does", async () => {
+    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v", params: { aspect_ratio: "9:16" } });
+    if (!answer.available) throw new Error("t2v has models");
+    const entry = renderGenerationModelsForModel(answer).split(/\n(?=- )/).find((one) => one.includes("(seedance-2.5-text-to-video)")) ?? "";
+    expect(entry).toMatch(/aspect_ratio[^\n]*lowest at "9:16"/);
+  });
+});
 
 describe("list_generation_models with params a model does not take (breatic#1361)", () => {
   it("prices every model at its defaults and names the param when the value is of the wrong type", async () => {
@@ -432,11 +443,12 @@ describe("list_generation_models says which settings set the price (breatic#1361
     expect(head).not.toContain("not priced");
   });
 
-  it("says in its description that a model is good only at what its line names", () => {
+  it("says in its description that a line only tells models apart, and the usage notes say what one does (inner#2040)", () => {
     const description: unknown = generationModels.description;
     expect(typeof description === "string" ? description : "").toContain(
-      "What a model is good at is what its line here says; a strength its line does not name, such as lettering, is not one of its strengths.",
+      "Each line tells the models apart in a sentence; get_model_usage has each model's fuller usage notes.",
     );
+    expect(description).not.toContain("a strength its line does not name");
   });
 });
 
@@ -449,21 +461,21 @@ describe("what the rendered answer tells the model", () => {
     );
   });
 
-  // GPT Image 2.5 Sunburst in edit: $0.039 for one image to edit at its defaults,
+  // GPT Image 2.6 Sunburst in edit: $0.0585 for one image to edit at its defaults,
   // and the run cannot go without one. Part-credits are charged, so they show.
   it("prices a required source not picked yet at one item, part-credits kept", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "image", mode: "i2i" });
     expect(renderGenerationModelsForModel(answer)).toMatch(
-      /\(gpt-image-2\.5-sunburst-edit\) \(at least 3\.9 credits at its defaults/,
+      /\(gpt-image-2\.6-sunburst-edit\) \(at least 5\.85 credits at its defaults/,
     );
   });
 
-  // Kling O3 image-to-video takes pictures two ways: its first frame in a slot
-  // and elements from the pool. The edge says which, so the answer names both.
+  // HappyHorse 1.1 reference-to-video takes pictures two ways: style pictures in
+  // a slot and references from the pool. The edge says which, so the answer names both.
   it("says which wired node fills a slot the pool shares a kind with", async () => {
-    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "i2v" });
+    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "ref" });
     expect(renderGenerationModelsForModel(answer)).toMatch(
-      /\(kling-video-o3-4k-image-to-video\)[^\n]*An empty image node goes into the reference pool \(at most \d+\) by an edge with into: "pool" and a ref @'ing it and a note saying what to do first, or into a slot \(at most 1\) by an edge with into: "(\w+)" and a note saying to pick it there and no ref\. An image node holding material goes into the reference pool \(at most \d+\) by an edge with into: "pool" and a ref @'ing it, or into a slot \(at most 1\) through fills "\1", with no edge and no ref\./,
+      /\(happyhorse-1\.1-reference-to-video\)[^\n]*An empty image node goes into the reference pool \(at most \d+\) by an edge with into: "pool" and a ref @'ing it and a note saying what to do first, or into a slot \(at most 3\) by an edge with into: "(\w+)" and a note saying to pick it there and no ref\. An image node holding material goes into the reference pool \(at most \d+\) by an edge with into: "pool" and a ref @'ing it, or into a slot \(at most 3\) through fills "\1", with no edge and no ref\./,
     );
   });
 
@@ -478,7 +490,7 @@ describe("what the rendered answer tells the model", () => {
 
   it("says which sources a model runs only with, one of a group where any member is enough", async () => {
     const i2v = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "i2v" }));
-    expect(i2v).toMatch(/\(kling-video-o3-4k-image-to-video\)[^\n]* It runs only when "image" holds a node\./);
+    expect(i2v).toMatch(/\(seedance-2\.5-image-to-video\)[^\n]* It runs only when "image" holds a node\./);
     const a2m = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "a2m" }));
     expect(a2m).toMatch(/\(mureka-v9\.5-generate-song\)[^\n]* It runs only when one of "song", "vocal", "melody" holds a node\./);
     const t2i = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "image", mode: "t2i" }));
@@ -489,10 +501,10 @@ describe("what the rendered answer tells the model", () => {
   // single-shot node and in its shots on a node with shots, so a node it @s is
   // @'d in the prompt or in the shot that speaks of it.
   it("says a node wired into a model that takes shots is @'d in the prompt, or in a shot on a node with shots", async () => {
-    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "i2v" }));
-    const line = said.split("\n- ").find((l) => l.includes("(kling-video-o3-4k-image-to-video)")) ?? "";
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "ref" }));
+    const line = said.split("\n- ").find((l) => l.includes("(happyhorse-1.1-reference-to-video)")) ?? "";
     expect(line).toMatch(/Takes shots here:/);
-    expect(line).toMatch(/elements: [^\n]*then a mention of it in the prompt, or a shot on a node with shots\./);
+    expect(line).toMatch(/images: [^\n]*then a mention of it in the prompt, or a shot on a node with shots\./);
   });
 
   it("says a node wired into the pool is mentioned in the prompt where the model takes no shots", async () => {
@@ -544,7 +556,8 @@ describe("what the rendered answer tells the model", () => {
     expect(said).toMatch(
       /\(seedance-2\.5-image-to-video\)[^\n]*An empty image node goes into a slot \(at most 1\) by an edge with into: "image" and a note saying to pick it there and no ref\.[^\n]*Nothing wired in but a text node can be @'d here, so a ref can only @ words\./,
     );
-    expect(said).not.toMatch(/\(kling-video-o3-4k-image-to-video\)[^\n]*Nothing wired in but a text node/);
+    const ref = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "ref" }));
+    expect(ref).not.toMatch(/\(happyhorse-1\.1-reference-to-video\)[^\n]*Nothing wired in but a text node/);
   });
 
   it("says nodes for an optional slot cannot be @'d where the model has no pool of their kind", async () => {
@@ -557,6 +570,29 @@ describe("what the rendered answer tells the model", () => {
   it("prices a per-character model per thousand characters while it has no text", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" });
     expect(renderGenerationModelsForModel(answer)).toMatch(/credits per 1000 characters of prompt/);
+  });
+
+  it("names a model's vendor limit on the prompt, so a long script goes to a model that takes it (inner#2160)", async () => {
+    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" });
+    expect(renderGenerationModelsForModel(answer)).toMatch(/\(gemini-3\.8-flash-text-to-speech\)[^\n]*takes at most 4000 bytes \(UTF-8\) in the prompt/);
+  });
+
+  it("states each prompt cap once: the catalog's cap is not repeated as the vendor's (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" }));
+    expect(said).toMatch(/\(minimax-speech-2\.8-hd\)[^\n]*takes at most 10000 characters of prompt/);
+    expect(said).not.toMatch(/\(minimax-speech-2\.8-hd\)[^\n]*10000 characters in the prompt/);
+  });
+
+  it("states the tightest of a model's caps on one field, which holds whatever else the run sets (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "t2m" }));
+    expect(said).toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*takes at most 1024 characters in the prompt/);
+    expect(said).not.toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*2000 characters in the prompt/);
+  });
+
+  it("leaves a cap on a param the shots fill to the shots sentence, and states none on a param the mode does not take (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" }));
+    expect(said).not.toMatch(/"multi_prompt"/);
+    expect(said).not.toMatch(/\(seedance-2\.5-text-to-video\)[^\n]*"(videos|audios)"/);
   });
 
   it("says when a model takes no prompt", async () => {
@@ -587,7 +623,7 @@ describe("what the rendered answer tells the model", () => {
     // two ends alone would have a user ask for a value in between.
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" });
     expect(renderGenerationModelsForModel(answer)).toMatch(
-      /duration: one of 3 \| 4 \| 5[^\n]*\| 15;/,
+      /duration: one of 3 \| 4 \| 5[^\n]*\| 30;/,
     );
   });
 

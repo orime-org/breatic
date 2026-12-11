@@ -37,6 +37,7 @@ import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { useDocumentProposalPickup } from '@web/spaces/document/use-document-proposal-pickup';
 import { useDocumentProposals } from '@web/stores/document-proposals';
 import { useFollowStore } from '@web/stores/follow';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 const connection = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('@web/data/yjs/collab-socket', async (readActual) => ({
@@ -98,7 +99,7 @@ describe('an explicit Agent comment View', () => {
 
   /** Renders the production pickup and its actual display consumer. */
   function Body(): React.JSX.Element {
-    const landed = useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME);
+    const landed = useDocumentProposalPickup(SPACE_ID, handle, 'granted', false, NAME, { name: '', text: '' });
     return <DocumentEditor handle={handle} myRole='editor' landed={landed} />;
   }
 
@@ -135,7 +136,7 @@ describe('an explicit Agent comment View', () => {
       lossy: false,
     };
     await act(async () => {
-      await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }));
+      await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
     });
     const at = landedAt(handle, proposal);
     expect(at?.how).toBe('comment');
@@ -313,14 +314,14 @@ describe('an explicit Agent comment View', () => {
       openCommentDraft(handle.editor, [{ from: run.from + 6, to: run.from + 11 }]);
     });
     const input = await screen.findByTestId('doc-comment-draft-input');
-    await userEvent.type(input, 'Unsent thought');
+    fillMentionBox(input, 'Unsent thought');
 
     rerender(visibleBody('hidden'));
     rerender(visibleBody('visible'));
 
     expect(selectedThreadsIn(handle.editor.prosemirrorState)).toEqual([DRAFT_THREAD_ID]);
     expect(draftIn(handle.editor.prosemirrorState)?.kind).toBe('aimed');
-    expect(screen.getByTestId('doc-comment-draft-input')).toHaveValue('Unsent thought');
+    expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('Unsent thought');
   });
 
   it('keeps the panel closed after the user closes a viewed comment', async () => {

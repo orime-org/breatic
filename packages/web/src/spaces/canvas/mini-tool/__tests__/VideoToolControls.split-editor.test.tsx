@@ -73,11 +73,6 @@ function sceneRecord(status: 'completed' | 'failed'): MiniToolAnalysisRecord {
     : { ...identity, kind: 'scene_cuts', status, artifactUnavailable: false, error: null, usage: [], result: { ...identity, kind: 'scene_cuts', fps: grid.fps, frameCount: 125, cuts: [{ frameIndex: 25, detectionScore: 0.9 }] } };
 }
 
-beforeEach(() => {
-  HTMLElement.prototype.setPointerCapture = vi.fn();
-  HTMLElement.prototype.releasePointerCapture = vi.fn();
-});
-
 describe('split panel rows (demo main.tsx split branch)', () => {
   it('puts Detect above the time strip and the cut editor', () => {
     mount();

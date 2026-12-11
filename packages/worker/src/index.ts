@@ -11,10 +11,13 @@
 // MUST be first: reads process.env + initCore before any env.* read.
 import "@worker/bootstrap-config.js";
 import type { Worker } from "bullmq";
-import { exitProcess, initSentry } from "@worker/sentry.js";
+import { exitProcess, exitProcessAfter, initSentry } from "@worker/sentry.js";
+import { createDrainController } from "@worker/drain.js";
+import { createShutdown } from "@worker/shutdown.js";
 import {
   env,
   initLogger,
+  isIgnoredRejection,
   loadLocales,
   createWorker,
   createQueue,
@@ -31,9 +34,9 @@ import {
   pingRedis,
   yjsRawPg,
   startHealthServer,
-  runGracefulShutdown,
   getAgentConfig,
   getWorkerConfig,
+  getNodeTaskConfig,
   getTimelineConfig,
   assertKnownQueues,
   installDeadlineBoundDispatcher,
@@ -47,6 +50,9 @@ import {
   adsConversionConfig,
   type AdsConversionJob,
   getCommerceConfig,
+  activeJobsByQueue,
+  pauseAllWorkers,
+  requeueActiveJobs,
 } from "@breatic/core";
 import { onDatabaseWaitTimeout } from "@breatic/core";
 import { googleDataManagerSink, runAdsConversion, type AdsConversionSink } from "@worker/handlers/ads-conversion.js";
@@ -70,6 +76,24 @@ import {
 const monitoring = initSentry();
 
 initLogger("worker");
+
+// Last-resort process handlers, as collab registers them: a crash is logged
+// through the logger, which redacts secrets, and then ends the process for a
+// clean restart. Left to Node or the SDK, the raw error (a query's
+// parameters, a Redis command's arguments) would be printed to stderr as
+// itself (inner#2244).
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "uncaught_exception");
+  void exitProcess(1);
+});
+process.on("unhandledRejection", (reason) => {
+  if (isIgnoredRejection(reason)) {
+    logger.warn({ err: reason }, "unhandled_rejection_ignored");
+    return;
+  }
+  logger.fatal({ err: reason }, "unhandled_rejection");
+  void exitProcess(1);
+});
 onDatabaseWaitTimeout((event) => logger.error(event, "db_wait_timeout"));
 if (monitoring === "invalid_dsn") logger.error({}, "sentry_dsn_invalid");
 const analytics = initServerAnalytics({
@@ -159,11 +183,14 @@ import {
   COMMERCE_LOT_MIRROR_QUEUE,
   CREDIT_CHARGE_SWEEP_QUEUE,
   PLANNED_RUN_SWEEP_QUEUE,
+  RUN_STEP_SWEEP_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
   TIMELINE_SWEEP_QUEUE,
   WORKER_QUEUES,
   removeRetiredSchedulers,
 } from "@worker/queues.js";
+import { runProviderSync } from "@worker/handlers/provider-sync.js";
+import { PROVIDER_SYNC_QUEUE, type ProviderSyncJobData } from "@worker/handlers/provider-sync-wait.js";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-sweep.js";
@@ -174,6 +201,7 @@ import { routeCompletion, type WakeableJob } from "@worker/completions/route-com
 import { ackCompletionsAtIngest, pullCompletionsAtIngest } from "@breatic/shared";
 import { reconcileLotMirror } from "@worker/handlers/commerce-lot-mirror.js";
 import { sweepSlotWaiters } from "@worker/handlers/slot-wait-sweep.js";
+import { sweepRunSteps } from "@worker/handlers/run-step.js";
 import { sweepPlannedRuns } from "@worker/handlers/planned-run-sweep.js";
 
 /** Cap graceful shutdown so a stuck drain can't hold the process. */
@@ -228,7 +256,7 @@ export async function startWorker(): Promise<void> {
   // would leave the queue it meant at the default.
   assertKnownQueues(WORKER_QUEUES);
 
-  // Schedulers of queues no longer run, removed once (inner#2072 design 4.11).
+  // Schedulers of queues no longer run, removed once (inner#2072).
   void removeRetiredSchedulers().catch((err: unknown) => {
     logger.error({ err }, "retired_scheduler_remove_failed");
   });
@@ -295,7 +323,21 @@ export async function startWorker(): Promise<void> {
     logger.error({ err }, "slot_wait_sweep_schedule_failed");
   });
 
-  // Planned video tool runs whose job was lost end by their own recovery (frames-split §7.19).
+  // Proposal card run steps whose upstream ended outside the worker are released here (inner#2193).
+  const runStepSweepQueue = createQueue(RUN_STEP_SWEEP_QUEUE);
+  const runStepSweep = createWorker<Record<string, never>>(RUN_STEP_SWEEP_QUEUE, () => sweepRunSteps());
+  runStepSweep.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id }, "run_step_sweep_failed");
+  });
+  void runStepSweepQueue.upsertJobScheduler(
+    RUN_STEP_SWEEP_QUEUE,
+    { every: getNodeTaskConfig().run_step_sweep_ms },
+    { name: RUN_STEP_SWEEP_QUEUE, data: {}, opts: defaultJobOpts() },
+  ).catch((err: unknown) => {
+    logger.error({ err }, "run_step_sweep_schedule_failed");
+  });
+
+  // Planned video tool runs whose job was lost end by their own recovery.
   const plannedRunSweepQueue = createQueue(PLANNED_RUN_SWEEP_QUEUE);
   const plannedRunSweep = createWorker<Record<string, never>>(PLANNED_RUN_SWEEP_QUEUE, () => sweepPlannedRuns(tasksQueue));
   plannedRunSweep.on("failed", (job, err) => {
@@ -360,6 +402,14 @@ export async function startWorker(): Promise<void> {
   // activity row whatever ran, and none of those belong to a pasted link.
   // A pickup creates or reads the ft_ instance under the key and sleeps, so a
   // pickup that runs again meets the same instance.
+  // One synchronous upstream call of a media run, made while its tasks job waits on it holding no place (inner#2160).
+  // A job that fails is read by its tasks job as a send with no answer.
+  const providerSync = createWorker<ProviderSyncJobData>(PROVIDER_SYNC_QUEUE, (job) => runProviderSync(job));
+
+  providerSync.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id, taskId: job?.data.taskId }, "provider_sync_job_failed");
+  });
+
   const urlIngest = createWorker<UrlIngestJobData>("url-ingest", runUrlIngest);
 
   urlIngest.on("failed", (job, err) => {
@@ -372,7 +422,7 @@ export async function startWorker(): Promise<void> {
     settleWhenStalled(job);
   });
 
-  // Finishing a browser upload (inner#1367 §4.2a, inner#2072 design 4.6). A pickup
+  // Finishing a browser upload (inner#1367, inner#2072). A pickup
   // creates or reads the up_ instance under the key and sleeps, so a pickup
   // that runs again meets the same instance.
   const uploadFinish = createWorker<UploadFinishJob>(UPLOAD_FINISH_QUEUE, runUploadFinish);
@@ -411,7 +461,7 @@ export async function startWorker(): Promise<void> {
     logger.error({ err, ctx: job?.data, attemptsMade: job?.attemptsMade, attemptsAllowed: job?.opts?.attempts }, 'video_presentation_job_failed');
   });
   // Only the worker's job advances a presentation candidate: one that gave up for good is settled from the queue event
-  // every live instance receives, so a crashed worker's job is settled too (frames-split design §7.1 failure sources).
+  // every live instance receives, so a crashed worker's job is settled too.
   const videoPresentationQueue = createQueue(VIDEO_PRESENTATION_QUEUE);
   const videoPresentationEvents = createQueueEvents(VIDEO_PRESENTATION_QUEUE);
   videoPresentationEvents.on('failed', ({ jobId }) => {
@@ -439,7 +489,7 @@ export async function startWorker(): Promise<void> {
     );
   });
 
-  // Ad conversions a request or webhook queued (inner#1442 §4.9). The sink is
+  // Ad conversions a request or webhook queued (inner#1442). The sink is
   // built on the first job, so a deployment without Google Ads configured
   // never constructs a client.
   let adsSink: AdsConversionSink | undefined;
@@ -522,7 +572,7 @@ export async function startWorker(): Promise<void> {
     "BullMQ workers started",
   );
 
-  // The ingest Worker's completion messages (inner#2072 design 4.2): one loop per
+  // The ingest Worker's completion messages (inner#2072): one loop per
   // process, outside the queues. A message wakes the queue job its waiter
   // names, or registers an upload or a pulled link.
   const wakeable: Record<string, ReturnType<typeof createQueue>> = { tasks: tasksQueue, [TIMELINE_QUEUE]: timelineQueue, [VIDEO_PRESENTATION_QUEUE]: videoPresentationQueue };
@@ -538,6 +588,18 @@ export async function startWorker(): Promise<void> {
         enqueueSettlement: (woken) => addMiniToolSettlement(settlementQueue, woken),
       }),
   });
+
+  // The instance drain a rolling deploy asks for (inner#2287): SIGTSTP stops this instance taking jobs and pulling
+  // completion messages while what it runs finishes; `/healthz` reports where it stands, and the deploy stops the
+  // container once it reads `drained`.
+  const drain = createDrainController({
+    pauseAll: pauseAllWorkers,
+    stopPull: () => completionPull.stop(),
+    activeJobsByQueue,
+    now: () => new Date(),
+    log: logger,
+  });
+  process.on("SIGTSTP", () => drain.drain());
 
   // Health probe - a load balancer or orchestrator replaces the
   // instance after N consecutive 503s when its Redis or Postgres pool
@@ -574,7 +636,7 @@ export async function startWorker(): Promise<void> {
       }
     },
     // The pull loop's last success and last error; it is not a liveness check.
-    info: () => ({ completion_pull: completionPull.info() }),
+    info: () => ({ completion_pull: completionPull.info(), drain: drain.info() }),
     checks: [
       {
         name: "redis_general",
@@ -594,54 +656,42 @@ export async function startWorker(): Promise<void> {
     ],
   });
 
-  // Graceful shutdown - per AGENTS.md#graceful-shutdown
-  // any long-running process must drain in-flight work
-  // before exiting on SIGTERM. BullMQ's `worker.close(force?)`
-  // (force=false, the default) stops accepting new jobs and
-  // waits for the currently-running job's handler to resolve,
-  // which is exactly what docker `stop --time=30` / k8s
-  // preStop expects. SIGINT (Ctrl+C in dev) follows the same
-  // path so `pnpm dev:worker` shutdown in a terminal isn't
-  // SIGKILL-equivalent either.
-  /**
-   * Drain the worker and health probe, then exit, on a termination signal.
-   * @param signal - The received signal name (e.g. "SIGTERM", "SIGINT")
-   */
-  const shutdown = async (signal: string): Promise<void> => {
-    logger.info({ signal }, "worker_shutdown_starting");
-    // Stop health probe first so the LB rotates this instance out, then ask
-    // BullMQ to drain (its `close()` resolves once the in-flight job, if any,
-    // has finished). Bounded by the shared deadline so a stuck close can't hold
-    // the process past the grace window.
-    await health.stop();
-    await runGracefulShutdown({
-      releaseListenSocket: () => {},
-      drains: [
-        () => completionPull.stop(),
-        () => worker.close(),
-        () => miniToolSettlement.close(),
-        () => timelineWorker.close(),
-        () => timelineSweep.close(),
-        () => deadlineSweep.close(),
-        () => creditChargeSweep.close(),
-        () => lotMirror?.close() ?? Promise.resolve(),
-        () => slotWaitSweep.close(),
-        () => plannedRunSweep.close(),
-        () => timelineEvents.close(),
-        () => urlIngest.close(),
-        () => uploadFinish.close(),
-        () => usageLookup.close(),
-        () => videoPresentation.close(),
-        () => videoPresentationEvents.close(),
-        () => mail.close(),
-        () => adsConversion.close(),
-        () => flushServerAnalytics(),
-      ],
-      deadlineMs: SHUTDOWN_DEADLINE_MS,
-    });
-    logger.info("worker_shutdown_complete");
-    await exitProcess(0);
-  };
+  // Graceful shutdown - per AGENTS.md#graceful-shutdown any long-running process drains in-flight work before
+  // exiting on SIGTERM; SIGINT (Ctrl+C in dev) follows the same path. Each drain's `close()` resolves once the job it
+  // runs has finished, bounded by the shared deadline; jobs still running then go back to wait (inner#2287).
+  const shutdown = createShutdown({
+    stopHealth: () => health.stop(),
+    deadlineMs: SHUTDOWN_DEADLINE_MS,
+    requeueTimeoutMs: getWorkerConfig().shutdown_requeue_timeout_ms,
+    activeJobsByQueue,
+    requeueActiveJobs,
+    exitProcess,
+    exitProcessAfter,
+    log: logger,
+    drains: [
+      () => completionPull.stop(),
+      () => worker.close(),
+      () => providerSync.close(),
+      () => miniToolSettlement.close(),
+      () => timelineWorker.close(),
+      () => timelineSweep.close(),
+      () => deadlineSweep.close(),
+      () => creditChargeSweep.close(),
+      () => lotMirror?.close() ?? Promise.resolve(),
+      () => slotWaitSweep.close(),
+      () => runStepSweep.close(),
+      () => plannedRunSweep.close(),
+      () => timelineEvents.close(),
+      () => urlIngest.close(),
+      () => uploadFinish.close(),
+      () => usageLookup.close(),
+      () => videoPresentation.close(),
+      () => videoPresentationEvents.close(),
+      () => mail.close(),
+      () => adsConversion.close(),
+      () => flushServerAnalytics(),
+    ],
+  });
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));
 }

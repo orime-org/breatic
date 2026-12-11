@@ -119,6 +119,11 @@ export const PICK_PURPOSE_UI = {
     banner: 'canvas.generatePanel.selectStyleFromCanvas',
     trigger: { generate: STYLE_SLOT.testId, generateVideo: STYLE_SLOT.testId },
   },
+  // Started from the node menu, which is closed by the time the pick ends.
+  replaceContent: {
+    banner: 'canvas.replaceContent.pickBanner',
+    trigger: {},
+  },
 } as const satisfies Record<Exclude<PickPurpose, 'miniToolSlot'>, PickPurposeUi>;
 
 /** What a running pick shows and where focus goes back to when it ends. */

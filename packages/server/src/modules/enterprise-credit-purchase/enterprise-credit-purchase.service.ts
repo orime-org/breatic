@@ -4,7 +4,9 @@
 import { db, env, enterpriseCreditPurchaseProfileSchema, enterpriseCreditPurchaseResultSchema, getEnterpriseMembershipProfile, lockRawMembershipSnapshot } from "@breatic/core";
 import type { EnterpriseCreditPurchaseProfile, EnterpriseCreditPurchaseResult, EnterpriseCreditPurchaseWrite } from "@breatic/core";
 import { creditLotService } from "@breatic/domain";
+import { serializeCreditMicro } from "@breatic/shared";
 import * as operationRepo from "@server/modules/enterprise-credit-purchase/enterprise-credit-purchase.repo.js";
+import { sendCreditArrivalMail } from "@server/modules/credit/credit-arrival-mail.js";
 
 /** The authenticated original corporate purchase intent. */
 export interface EnterpriseCreditPurchaseRequest { userId: string; key: string; hash: string; adminId: string; body: EnterpriseCreditPurchaseWrite }
@@ -40,16 +42,17 @@ export async function operation(key: string): Promise<EnterpriseCreditPurchaseAn
 }
 
 /**
- * Create corporate credits and the original decision in one transaction.
+ * Create corporate credits and the original decision in one transaction, then
+ * tell the account by mail when this call created them.
  * @param request - The validated original operator, target and contract snapshot.
  * @returns The exact original decision or a conflicting reuse of its key.
  * @throws {Error} When a write fails; the enclosing transaction rolls back.
  */
 export async function purchase(request: EnterpriseCreditPurchaseRequest): Promise<EnterpriseCreditPurchaseAnswer<EnterpriseCreditPurchaseResult>> {
-  return db.transaction(async tx => {
+  const answer = await db.transaction(async (tx): Promise<{ status: 200; body: EnterpriseCreditPurchaseResult; fresh: boolean } | { status: 409; body: { code: "idempotency_conflict" } }> => {
     await operationRepo.lockOperationKey(request.key, tx);
     const previous = await operationRepo.findOperation(request.key, tx);
-    if (previous !== null) return previous.requestHash === request.hash ? { status: 200, body: previous.result } : { status: 409, body: { code: "idempotency_conflict" } };
+    if (previous !== null) return previous.requestHash === request.hash ? { status: 200, body: previous.result, fresh: false } : { status: 409, body: { code: "idempotency_conflict" } };
     const snapshot = await lockRawMembershipSnapshot(request.userId, tx);
     const now = new Date();
     const operation = { key: request.key, accountId: request.userId, adminId: request.adminId, requestHash: request.hash, recordedAt: now.toISOString() };
@@ -64,6 +67,13 @@ export async function purchase(request: EnterpriseCreditPurchaseRequest): Promis
       contractNumber: snapshot.enterprise.contractNumber, reason: request.body.reason, operationKey: request.key, adminId: request.adminId }, tx) };
     result = enterpriseCreditPurchaseResultSchema.parse(result);
     await operationRepo.insertOperation({ ...request, result }, tx);
-    return { status: 200, body: result };
+    return { status: 200, body: result, fresh: true };
   });
+  if (answer.status !== 200) return answer;
+  const { body, fresh } = answer;
+  if (fresh && body.status === "applied") {
+    await sendCreditArrivalMail({ userId: request.userId, source: "enterprise", credits: body.credits,
+      repaidCredits: serializeCreditMicro(0n), availableCredits: body.remainingCredits, studioName: null });
+  }
+  return { status: 200, body };
 }

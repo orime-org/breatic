@@ -48,7 +48,16 @@ models:
     prompt_max_length: 1024
     tier: "recommended"
     description: "Textured, PBR-ready meshes from text"
-    guide: "Tripo H3.1 turns a text description into a GLB mesh, with optional texture and PBR materials, a face limit, smart low-poly topology or separate untextured parts."
+    guide: "Text-to-3D: describe an object in words and get a model with optional textures, PBR materials, smart low-poly topology or separate parts."
+    usage:
+      strengths: "Tripo's H3.1 model turns a text description into a 3D model, bare or textured with PBR maps (base color, metallic, roughness, normal); Tripo calls v3.1 its recommended, best-quality version. Detailed geometry is Ultra mode, up to 2 million faces. It also offers smart low-poly topology, separate editable parts, real-world scale in meters, UV unwrapping and separate geometry and texture seeds."
+      limits: "Separate parts are untextured and triangle-only, and are not produced with smart low-poly, which suits simple inputs and uses 500 to 20,000 faces. Faces go up to 1.5 million, or 2 million with detailed geometry; Tripo advises not going below 20,000. PBR forces texture. Real-world scaling needs a textured model. Rig naming conventions apply only to biped rigs."
+      inputs: {}
+      prompt: "A description of the object, up to 1,024 characters, covering shape, material, style and scale; material and style hints help PBR results. A separate negative prompt of up to 255 characters says what to avoid."
+      sources:
+        - "https://developers.tripo3d.com/en/docs/animations-rig.md"
+        - "https://developers.tripo3d.com/en/docs/generation-text-to-model/standard.md"
+        - "https://wavespeed.ai/models/tripo3d/h3.1/text-to-3d"
     generation_time: 240
     params:
       texture: &tripo_texture
@@ -110,7 +119,7 @@ models:
         label: "Face limit"
         default: null
         type: "integer"
-        # WaveSpeed's floor; fal and SandBase take 1000 up.
+        # WaveSpeed's floor.
         min: 48
         max: 1500000
         fill: "panel"
@@ -190,7 +199,18 @@ models:
     takes_prompt: false
     tier: "recommended"
     description: "One picture of an object to a mesh"
-    guide: "Tripo H3.1 turns one picture of an object into a GLB mesh, with optional texture and PBR materials, a face limit, smart low-poly topology or separate untextured parts."
+    guide: "Builds the model from a single picture of one object; the Multi-view entry instead takes two to four views of it."
+    usage:
+      strengths: "Tripo's H3.1 model turns one picture of an object into a 3D model, inferring geometry and texture, bare or textured with PBR maps. Detailed geometry is Ultra mode, up to 2 million faces. It also offers smart low-poly, separate parts, real-world scale and separate seeds. Textures can follow the picture's colours or the geometry, and autofix improves low-quality pictures."
+      limits: "Separate parts are untextured and triangle-only, and are not produced with smart low-poly, which suits simple inputs. Faces go up to 1.5 million, or 2 million with detailed geometry; Tripo advises not going below 20,000. PBR forces texture. Aligning to the picture's viewpoint and real-world scaling need a textured model. Rig naming conventions apply only to biped rigs."
+      inputs:
+        image: "One picture of the object to model: PNG, JPEG or WebP up to 20 MB, at least 256×256 px recommended. The subject should be clearly visible on a clean background with minimal occlusion."
+      prompt: "Takes no prompt; Tripo infers the geometry and texture from the picture."
+      sources:
+        - "https://developers.tripo3d.com/en/docs/animations-rig.md"
+        - "https://developers.tripo3d.com/en/docs/generation-image-to-model/standard.md"
+        - "https://wavespeed.ai/models/tripo3d/h3.1/image-to-3d"
+        - "https://wavespeed.ai/models/tripo3d/h3.1/multiview-to-3d"
     generation_time: 240
     params:
       image:
@@ -242,7 +262,16 @@ models:
     takes_prompt: false
     tier: "recommended"
     description: "Two to four views of one object"
-    guide: "Tripo H3.1 turns two to four views of one object, in front, left, back, right order, into a GLB mesh, with the same texture, PBR and topology settings as a single picture."
+    guide: "Takes two to four views of one object, front view required, instead of a single picture."
+    usage:
+      strengths: "Tripo's H3.1 model builds a 3D model from two to four views of one object; Tripo says multiple angles improve geometry accuracy and texture coverage. It offers textures with PBR, detailed geometry up to 2 million faces, smart low-poly, separate parts, real-world scale and seeds. Textures can follow the input colours or the geometry, and autofix improves low-quality images."
+      limits: "At least 2 views, and the front view is required. All views should show the same object under consistent lighting. Separate parts are untextured and not produced with smart low-poly. Faces go up to 1.5 million, or 2 million with detailed geometry. PBR forces texture. Aligning to the source viewpoint and real-world scaling need a textured model."
+      inputs:
+        images: "Two to four views of the same object under consistent lighting, in front, left, back, right order, with the front view first and required. PNG, JPEG or WebP, at least 256×256 px recommended."
+      prompt: "Takes no prompt; the model is generated from the uploaded views."
+      sources:
+        - "https://developers.tripo3d.com/en/docs/generation-multiview-to-model/standard.md"
+        - "https://wavespeed.ai/models/tripo3d/h3.1/multiview-to-3d"
     generation_time: 260
     params:
       images:

@@ -68,39 +68,78 @@ function writeAt(body: Record<string, unknown>, path: string, value: unknown): v
 }
 
 /**
+ * The value at a dotted path of a body being built.
+ * @param body - The body.
+ * @param path - The field, dots separating nested objects.
+ * @returns What is there, or undefined.
+ */
+function readAt(body: Record<string, unknown>, path: string): unknown {
+  return path.split(".").reduce<unknown>((at, key) => (typeof at === "object" && at !== null ? (at as Record<string, unknown>)[key] : undefined), body);
+}
+
+/**
  * One param's value as the upstream takes it.
  * @param bound - The param's binding.
  * @param value - Our value.
- * @param sendEmpty - Whether "" and [] are sent, only null and absent left out.
  * @returns The value to send, or undefined to send nothing.
  */
-function written(bound: ParamBinding, value: unknown, sendEmpty: boolean): unknown {
+function written(bound: ParamBinding, value: unknown): unknown {
   if (bound.transform === "pronunciation_pairs") {
     const pairs = (Array.isArray(value) ? value : []).map(pronunciationPair).filter((p): p is string => p !== undefined);
     return pairs.length > 0 ? pairs : undefined;
   }
-  if (value === null || value === undefined || (!sendEmpty && !isPresent(value)) || value === bound.absent_value) return undefined;
+  if (!isPresent(value) || value === bound.absent_value) return undefined;
   if (bound.item_fields !== undefined && Array.isArray(value)) return value.map((item: unknown) => itemWritten(item, bound.item_fields!));
   const isChoice = typeof value === "string" || typeof value === "number" || typeof value === "boolean";
   const spelled = converted(isChoice ? (bound.values?.[String(value)] ?? value) : value, bound.as);
-  return bound.item_key !== undefined && Array.isArray(spelled) ? spelled.map((item: unknown) => ({ [bound.item_key!]: item })) : spelled;
+  return bound.item_key !== undefined && Array.isArray(spelled) ? spelled.map((item: unknown) => entryOf(bound, item)) : spelled;
 }
 
+/**
+ * One list entry wrapped under the binding's item key, beside the fields every entry carries.
+ * @param bound - The param's binding, which has an item key.
+ * @param item - The entry's value.
+ * @returns The entry to send.
+ */
+function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
+  const entry = structuredClone(bound.item_fixed ?? {});
+  writeAt(entry, bound.item_key!, item);
+  return entry;
+}
+
+
+/**
+ * The switches that only ask for a step after the model (the Tripo rig): ours to act on, so a binding passed through to
+ * the exclusive gateway leaves them out of the body, as the gateway's catalog does.
+ * @param binding - The binding.
+ * @returns The params, by our names.
+ */
+export function afterSwitches(binding: MediaBinding): string[] {
+  return (binding.extra_steps ?? []).flatMap((step) => (step.at === "after" && step.for_param !== undefined ? [step.for_param] : []));
+}
 
 /**
  * The body of a model's own call: each of our params under the binding's field
  * (dots writing nested objects), its value spelled and converted the upstream's
  * way, an absent value and an unbound param left out (a null, absent, "" or [] one written as its
  * `unset` when the binding names one), the prompt under
- * `prompt_field` when there is one (empty values and an empty prompt only when
- * the binding sets `send_empty`), or, when the binding has a dialogue rule and the run
+ * `prompt_field` when there is one and the prompt is not empty, or, when the binding has a dialogue rule and the run
  * names its speakers, the prompt as that rule's turns instead; and the binding's fixed
- * fields, written at their dotted paths as params are.
+ * fields, written at their dotted paths as params are. A passthrough binding sends our present params under our own
+ * names, except the switches that only ask for a step after the model (`afterSwitches`) and the param that chooses
+ * the model (`switch_param`), and the prompt as `prompt` when it is not empty.
  * @param binding - The model's binding.
  * @param input - Our prepared params and prompt.
  * @returns The body.
  */
 export function buildBody(binding: MediaBinding, input: MediaInput): Record<string, unknown> {
+  // A binding generated for the exclusive gateway sends our params and prompt as they are: the gateway writes each
+  // upstream's fields itself, from the same bindings.
+  if (binding.passthrough === true) {
+    const after = new Set([...afterSwitches(binding), ...(binding.switch_param === undefined ? [] : [binding.switch_param])]);
+    const passed = Object.fromEntries(Object.entries(input.params).filter(([name, value]) => isPresent(value) && !after.has(name)));
+    return { ...(input.prompt === "" ? {} : { prompt: input.prompt }), ...passed };
+  }
   const body: Record<string, unknown> = {};
   for (const [param, bound] of Object.entries(binding.params ?? {})) {
     const value = input.params[param];
@@ -109,13 +148,14 @@ export function buildBody(binding: MediaBinding, input: MediaInput): Record<stri
       continue;
     }
     const voices = binding.voice_map?.[param];
-    const out = written(bound, voices !== undefined && typeof value === "string" ? (voices[value] ?? value) : value, binding.send_empty === true);
-    if (out !== undefined) writeAt(body, bound.field, out);
+    const out = written(bound, voices !== undefined && typeof value === "string" ? (voices[value] ?? value) : value);
+    const before = bound.append === true ? readAt(body, bound.field) : undefined;
+    if (out !== undefined) writeAt(body, bound.field, Array.isArray(before) && Array.isArray(out) ? [...before, ...out] : out);
   }
   const turns = binding.dialogue === undefined ? undefined : dialogueTurns(binding.dialogue, input.params, mentionsWritten(binding.mentions, input.prompt));
   if (binding.dialogue !== undefined && turns !== undefined) {
     if (turns.length > 0) writeAt(body, binding.dialogue.field, turns);
-  } else if (binding.prompt_field !== undefined && (input.prompt !== "" || binding.send_empty === true)) {
+  } else if (binding.prompt_field !== undefined && input.prompt !== "") {
     body[binding.prompt_field] = mentionsWritten(binding.mentions, input.prompt);
   }
   for (const [path, value] of Object.entries(binding.fixed ?? {})) writeAt(body, path, value);

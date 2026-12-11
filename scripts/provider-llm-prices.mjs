@@ -11,8 +11,8 @@
  * (`GET https://openrouter.ai/api/v1/models/{author}/{slug}/endpoints`). A service-tier endpoint (flex,
  * priority, fast) is reached only through `:floor`, `:nitro` or `service_tier`, never by `sort: "price"`
  * (OpenRouter's provider-selection docs), so it is not ranked. A model pinned to providers
- * (`openrouter_backends[model].only`) is ranked over their endpoints, the ones an understand call is held to; a
- * prepared call is not pinned, so it is priced at that or less.
+ * (`openrouter_backends[model].only`) is ranked over their endpoints at any quantization, the ones its every call is
+ * held to: OpenRouter marks a model maker's own endpoint `unknown`.
  */
 
 import { parseDocument } from "yaml";
@@ -42,7 +42,7 @@ function servedByOneOf(tag, providers) {
 
 /**
  * Our models' OpenRouter token prices: per model, its cheapest standard-tier endpoint with a fixed price, a
- * quantization among the model's levels, a provider it is not ignored on and, for a pinned model, a pinned provider, by input then output; and the
+ * quantization among the model's levels (any, for a pinned model), a provider it is not ignored on and, for a pinned model, a pinned provider, by input then output; and the
  * models one of whose listed endpoints states a level other than `unknown`, priced or not.
  * @param {ReadonlyMap<string, readonly { tag?: unknown; service_tier?: unknown; quantization?: unknown; pricing?: { prompt?: unknown; completion?: unknown } }[]>} endpoints - The endpoints OpenRouter lists, by OpenRouter's model id; a model it does not list is absent.
  * @param {ReadonlyMap<string, string>} ids - Our model id to the id OpenRouter lists it under.
@@ -67,16 +67,17 @@ export function openRouterPrices(endpoints, ids, quantizations, levels, backends
     }
     const states = listed.some((e) => typeof e.quantization === "string" && e.quantization !== "unknown");
     if (states) statesQuantization.push(ours);
+    const only = backends[ours]?.only;
     const taken = levels(quantizations, states);
     const fixed = listed
       .filter((e) => e.service_tier == null && !servedByOneOf(e.tag, ignore[ours] ?? []))
-      .filter((e) => { const only = backends[ours]?.only; return only === undefined || servedByOneOf(e.tag, only); })
-      .filter((e) => taken.includes(typeof e.quantization === "string" ? e.quantization : "unknown"))
+      .filter((e) => only === undefined || servedByOneOf(e.tag, only))
+      .filter((e) => only !== undefined || taken.includes(typeof e.quantization === "string" ? e.quantization : "unknown"))
       .map((e) => ({ input: perMtok(e.pricing?.prompt), output: perMtok(e.pricing?.completion) }))
       .filter((p) => p.input !== undefined && p.output !== undefined)
       .sort((a, b) => a.input - b.input || a.output - b.output);
     if (fixed.length === 0) {
-      problems.push(`${ours}: none of the ${listed.length} endpoints of ${theirs} states a fixed token price at the standard tier, a quantization a cheapest call takes, a provider it is not ignored on and a provider it is pinned to`);
+      problems.push(`${ours}: none of the ${listed.length} endpoints of ${theirs} states a fixed token price at the standard tier, a quantization a cheapest call takes when it is not pinned, a provider it is not ignored on and a provider it is pinned to`);
       continue;
     }
     prices[ours] = { input_cache_miss_per_mtok: fixed[0].input, output_per_mtok: fixed[0].output };

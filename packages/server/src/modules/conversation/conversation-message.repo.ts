@@ -31,10 +31,11 @@ import {
   type ActivityCursor,
 } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import { ASK_USER, RECORD_TOOL_NAMES } from "@breatic/domain";
+import { ASK_USER, conversationRepo, RECORD_TOOL_NAMES } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import { asStorable } from "@breatic/core";
-import type { MessageData, MessageInput, MessagePart } from "@breatic/shared";
+import { formatAcceptedAgentUploadNote } from "@breatic/shared";
+import type { AcceptedAgentUpload, MessageData, MessageInput, MessagePart } from "@breatic/shared";
 
 /** Trusted HTTP identity accompanying a first accepted card answer. */
 export interface AnswerActor {
@@ -144,14 +145,9 @@ export async function addMessage(id: string, message: MessageInput, forModel?: u
  * @throws {NotFoundError} if the conversation does not exist or is soft-deleted.
  */
 async function insertIn(tx: DbTx, id: string, message: MessageInput, forModel?: unknown, rowId?: string): Promise<number> {
-  const owner = await tx
-    .select({ userId: conversations.userId })
-    .from(conversations)
-    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)))
-    .for("update")
-    .limit(1);
+  const ownerId = await conversationRepo.lockLive(tx, id);
 
-  if (!owner[0]) {
+  if (ownerId === null) {
     throw new NotFoundError(t("server.conversation.not_found"));
   }
 
@@ -190,7 +186,7 @@ async function insertIn(tx: DbTx, id: string, message: MessageInput, forModel?: 
   await tx.insert(conversationMessages).values({
     ...(rowId === undefined ? {} : { id: rowId }),
     conversationId: id,
-    userId: owner[0].userId,
+    userId: ownerId,
     role: message.role,
     turnIndex,
     seq,
@@ -198,10 +194,7 @@ async function insertIn(tx: DbTx, id: string, message: MessageInput, forModel?: 
     ...(forModel === undefined ? {} : { forModel: asStorable(forModel) }),
   });
 
-  await tx
-    .update(conversations)
-    .set({ updatedAt: new Date() })
-    .where(eq(conversations.id, id));
+  await conversationRepo.touchUsed(tx, id);
 
   return turnIndex;
 }
@@ -212,6 +205,12 @@ export interface AskSettlement {
   output: unknown;
   /** The tool result appended to the asking row's `for_model`, as sent to the model. */
   forModel: unknown;
+  /**
+   * The documents a read of Spaces showed, kept in the asking row's
+   * `for_model` under the call's id, beside the messages and never in them
+   * (inner#2258).
+   */
+  readDocuments?: unknown[];
 }
 
 /**
@@ -236,9 +235,12 @@ async function settleInRow(
   const parts = row.parts.map((part) =>
     part.type === "tool" && part.toolCallId === toolCallId ? { ...part, status: "success" as const, output: asStorable(settlement.output) } : part,
   );
-  const kept = row.forModel as { messages?: unknown[] } | null;
+  const kept = row.forModel as { messages?: unknown[]; readDocuments?: Record<string, unknown> } | null;
+  const read = settlement.readDocuments === undefined || settlement.readDocuments.length === 0
+    ? {}
+    : { readDocuments: { ...kept?.readDocuments, [toolCallId]: asStorable(settlement.readDocuments) } };
   const forModel =
-    kept && Array.isArray(kept.messages) ? { ...kept, messages: [...kept.messages, asStorable(settlement.forModel)] } : kept;
+    kept && Array.isArray(kept.messages) ? { ...kept, messages: [...kept.messages, asStorable(settlement.forModel)], ...read } : kept;
   await tx.update(conversationMessages).set({ parts, forModel }).where(eq(conversationMessages.id, row.id));
   return { id: row.id, parts, forModel };
 }
@@ -352,6 +354,38 @@ export async function takenStatus(
   return { answered, unansweredRows };
 }
 
+/**
+ * The live reply of a conversation that holds a call.
+ * @param id - Conversation UUID.
+ * @param toolCallId - The call.
+ * @returns The condition, for a `where`.
+ */
+function replyHolding(id: string, toolCallId: string): SQL | undefined {
+  return and(
+    eq(conversationMessages.conversationId, id),
+    eq(conversationMessages.role, "assistant"),
+    isNull(conversationMessages.deletedAt),
+    sql`${conversationMessages.parts} @> ${JSON.stringify([{ toolCallId }])}::jsonb`,
+  );
+}
+
+/**
+ * The tool of a call the conversation's turn still waits on, as its reply
+ * stores it, found as `answerWaitingAsk` finds the call it settles.
+ * @param id - Conversation UUID.
+ * @param toolCallId - The call.
+ * @returns The tool's name, or null when no live reply holds the call or it no longer waits.
+ */
+export async function awaitingCallTool(id: string, toolCallId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ parts: conversationMessages.parts })
+    .from(conversationMessages)
+    .where(replyHolding(id, toolCallId))
+    .limit(1);
+  const part = row?.parts.find((p) => p.type === "tool" && p.toolCallId === toolCallId);
+  return part?.type === "tool" && part.status === "awaiting" ? part.toolName : null;
+}
+
 /** How an answer to a waiting question was taken. */
 export type AnswerOutcome =
   | { kind: "answered"; turnIndex: number; output: unknown }
@@ -381,13 +415,7 @@ export async function answerWaitingAsk(
   actor?: AnswerActor,
 ): Promise<AnswerOutcome> {
   return db.transaction(async (tx) => {
-    const owner = await tx
-      .select({ id: conversations.id })
-      .from(conversations)
-      .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)))
-      .for("update")
-      .limit(1);
-    if (!owner[0]) throw new NotFoundError(t("server.conversation.not_found"));
+    if (await conversationRepo.lockLive(tx, id) === null) throw new NotFoundError(t("server.conversation.not_found"));
     const [row] = await tx
       .select({
         id: conversationMessages.id,
@@ -396,14 +424,7 @@ export async function answerWaitingAsk(
         forModel: conversationMessages.forModel,
       })
       .from(conversationMessages)
-      .where(
-        and(
-          eq(conversationMessages.conversationId, id),
-          eq(conversationMessages.role, "assistant"),
-          isNull(conversationMessages.deletedAt),
-          sql`${conversationMessages.parts} @> ${JSON.stringify([{ toolCallId }])}::jsonb`,
-        ),
-      )
+      .where(replyHolding(id, toolCallId))
       .limit(1);
     const part = row?.parts.find((p) => p.type === "tool" && p.toolCallId === toolCallId);
     if (row === undefined || part?.type !== "tool") return { kind: "missing" };
@@ -458,14 +479,7 @@ export async function getReplyRun(id: string, toolCallId: string): Promise<{ mod
   const [row] = await db
     .select({ forModel: conversationMessages.forModel })
     .from(conversationMessages)
-    .where(
-      and(
-        eq(conversationMessages.conversationId, id),
-        eq(conversationMessages.role, "assistant"),
-        isNull(conversationMessages.deletedAt),
-        sql`${conversationMessages.parts} @> ${JSON.stringify([{ toolCallId }])}::jsonb`,
-      ),
-    )
+    .where(replyHolding(id, toolCallId))
     .limit(1);
   const kept = row?.forModel as { modelId?: unknown; servedUpstream?: unknown; keyId?: unknown } | null | undefined;
   return {
@@ -931,4 +945,35 @@ export async function cascadeDeleteMessages(
         isNull(conversationMessages.deletedAt),
       ),
     );
+}
+
+/**
+ * Attach a committed original grant to its original tool without changing its outcome.
+ * @param replyId - The server-generated original reply row id.
+ * @param toolCallId - The SDK's original accepted tool call.
+ * @param upload - The grant identity and original deadline.
+ * @returns Whether the original live tool record exists and holds the fact.
+ */
+export async function attachAcceptedUpload(replyId: string, toolCallId: string, upload: AcceptedAgentUpload): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ parts: conversationMessages.parts, forModel: conversationMessages.forModel }).from(conversationMessages)
+      .where(and(eq(conversationMessages.id, replyId), eq(conversationMessages.role, "assistant"), isNull(conversationMessages.deletedAt)))
+      .for("update").limit(1);
+    const original = row?.parts.find((part) => part.type === "tool" && part.toolCallId === toolCallId);
+    if (!row || original?.type !== "tool") return false;
+    const previous = original.acceptedUploads ?? [];
+    const same = previous.find((entry) => entry.uploadId === upload.uploadId);
+    if (same && same.deadlineAt !== upload.deadlineAt) throw new Error("Accepted upload deadline changed");
+    const parts = same ? row.parts : row.parts.map((part) => part === original ? { ...part, acceptedUploads: [...previous, upload] } : part);
+    const kept = row.forModel as { messages?: unknown[] } | null;
+    const note = original.status === "error" ? formatAcceptedAgentUploadNote(toolCallId, upload) : undefined;
+    const messages = Array.isArray(kept?.messages) ? kept.messages : undefined;
+    const hasNote = messages?.some((message) => typeof message === "object" && message !== null && "role" in message && message.role === "assistant" && "content" in message && message.content === note);
+    const forModel = note !== undefined && kept && messages && !hasNote
+      ? { ...kept, messages: [...messages, { role: "assistant", content: note }] }
+      : row.forModel;
+    if (same && forModel === row.forModel) return true;
+    await tx.update(conversationMessages).set({ parts: asStorable(parts), forModel: asStorable(forModel) }).where(eq(conversationMessages.id, replyId));
+    return true;
+  });
 }

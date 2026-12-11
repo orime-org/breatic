@@ -631,12 +631,22 @@ function editorLanguage(data: string): string | null {
  * @param text - The text.
  * @returns The HTML.
  */
-function escapeHTML(text: string): string {
+export function escapeHTML(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /** A clipboard or a drag, as a paste or a drop hands it. */
 export type Transfer = Pick<DataTransfer, 'types' | 'getData'>;
+
+/**
+ * A transfer holding one format, for content read from somewhere other than a paste.
+ * @param format - The format.
+ * @param data - What it holds.
+ * @returns The transfer.
+ */
+export function transferOf(format: string, data: string): Transfer {
+  return { types: [format], getData: (asked: string) => (asked === format ? data : '') };
+}
 
 /**
  * Blocks as content.

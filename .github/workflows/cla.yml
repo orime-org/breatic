@@ -12,6 +12,10 @@ name: CLA
 # pull_request_target and issue_comment both run this file from the base
 # branch, and the job checks out only that branch: no code from a pull request
 # is checked out or run here. The pull request is read through the GitHub API.
+# GitHub blocks pull_request_target in public repositories unless an Actions
+# event policy allows it; the repository's policy (Settings > Actions >
+# Policies) allows pull_request_target and issue_comment for this file only.
+# Without it every run ends in startup_failure and `CLA signed` never reports.
 
 on:
   issue_comment:

@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
+import { useTranslation } from '@web/i18n/use-translation';
+import { toast } from '@web/lib/toast';
+import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { cn } from '@web/lib/utils';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { BODY_ROW_CLASS, BODY_SCROLLER_CLASS } from '@web/spaces/document/document-body-scroller';
@@ -11,7 +15,8 @@ import {
   type ShowableEditor,
 } from '@web/spaces/document/document-editor-cache';
 import { DocumentBlockControls } from '@web/spaces/document/DocumentBlockControls';
-import { DocumentMenuEntry } from '@web/spaces/document/DocumentMenuEntry';
+import { DocumentBodyTop } from '@web/spaces/document/DocumentBodyTop';
+import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { DocumentTableFullscreenExit } from '@web/spaces/document/DocumentTableFullscreenExit';
 import { useTableFullscreen } from '@web/spaces/document/use-table-fullscreen';
 import { useTableFullscreenShell } from '@web/spaces/document/use-table-fullscreen-shell';
@@ -36,6 +41,7 @@ import {
 import { useCommentRail } from '@web/spaces/document/use-comment-rail';
 import { DocumentLinkToolbar } from '@web/spaces/document/DocumentLinkToolbar';
 import { DocumentTableCellButton } from '@web/spaces/document/DocumentTableCellButton';
+import { DocumentSettingCards } from '@web/spaces/document/DocumentSettingCards';
 import { type FocusReturn, useFocusReturn } from '@web/lib/use-focus-return';
 import { DocumentAiDialog } from '@web/spaces/document/DocumentAiDialog';
 import { DocumentMediaPicker } from '@web/spaces/document/DocumentMediaPicker';
@@ -68,7 +74,7 @@ const DocumentVersionArea = React.lazy(() =>
 
 interface DocumentEditorProps {
   /** The live editor and its surface, created and owned by the cache. */
-  handle: ShowableEditor & Pick<DocumentEditorHandle, 'onEvict'>;
+  handle: ShowableEditor & Pick<DocumentEditorHandle, 'onEvict'> & Partial<Pick<DocumentEditorHandle, 'undoManager'>>;
   /** True for a viewer. */
   readOnly?: boolean;
   /**
@@ -91,6 +97,10 @@ interface DocumentEditorProps {
   scope?: DocumentScope | null;
   /** This document Space's awareness, for following a member (#920); null before it is attached. */
   awareness?: Awareness | null;
+  /** This document's Space, for extracting setting cards (inner#2142); null outside a Project. */
+  spaceId?: string | null;
+  /** Whether the connection may write, for inserting setting cards. */
+  writeAccess?: WriteAccess;
 }
 
 /** How long a block an Agent proposal landed stays marked. */
@@ -111,9 +121,14 @@ const LANDED_MARK_FADE = {
 /** The body's left gutter, where the strips stand. */
 const GUTTER_START: React.CSSProperties = { paddingLeft: BODY_GUTTER_START };
 
+/** A block the body itself just wrote (an opened file, inner#2351), marked as a landed proposal is. */
+interface BodyMark {
+  readonly blockId: string;
+}
+
 /** Where the mark around a landed block is drawn, in the viewport's coordinates. */
 interface LandedBox {
-  location: ProposalLocation;
+  location: ProposalLocation | BodyMark;
   style: { top: number; left: number; width: number; height: number };
 }
 
@@ -161,6 +176,8 @@ function cutTo(box: DOMRect, frame: DOMRect): DOMRect {
  * @param root0.landed - The block an Agent proposal just landed.
  * @param root0.scope - The document, for its snapshots.
  * @param root0.awareness - This document Space's awareness.
+ * @param root0.spaceId - This document's Space.
+ * @param root0.writeAccess - Whether the connection may write.
  * @returns The editor body, the comment panel beside it, the entry and the
  *   bubble bar.
  */
@@ -173,6 +190,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   landed = null,
   scope = null,
   awareness = null,
+  spaceId = null,
+  writeAccess = 'unknown',
 }: DocumentEditorProps): React.JSX.Element {
   const body = React.useRef<HTMLDivElement>(null);
   // The same element as state, for the hooks that wait for it to exist.
@@ -186,11 +205,11 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   const versions = useDocumentVersions(handle.editor, scope);
   const { panelOpen, restoring, closePanel } = versions;
   // The one bit that says whether the panel is on screen, and the user is
-  // the only one who writes it: a comment arriving from a peer marks the `⋯`
-  // button and moves nothing (design §5). Held here because the menu opens
-  // the panel and the panel closes itself, so neither owns it.
+  // the only one who writes it: a comment arriving from a peer marks the
+  // comments button and moves nothing (design §5). Held here because the rail
+  // opens the panel and the panel closes itself, so neither owns it.
   const [railOpen, setRailOpen] = React.useState(false);
-  // Opening only: the menu row this is on stands aside while the panel is up,
+  // Opening only: the rail this is on stands aside while the panel is up,
   // and the panel closes itself.
   const openRail = React.useCallback(() => {
     setRailOpen(true);
@@ -298,6 +317,25 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     adoptDocumentEditor(handle, container);
   }, [handle]);
 
+  // A bell notice asked for one of this document's threads (inner#2342): selecting it opens the panel and brings its
+  // card into view, as a press on its highlight does. A thread settled since is opened all the same. Declared after the
+  // effect that mounts the editor, so the selection lands on the view the page shows.
+  const t = useTranslation();
+  // The panel opens on it: whether the thread still has a card, and under which filter, is the panel's to judge.
+  const [revealing, setRevealing] = React.useState<string | null>(null);
+  useTakeAnnotationOpen(spaceId, (target) => {
+    if (target.surface !== 'document') return;
+    const thread = commentsOn(handle.editor)?.threadStore.getThreads().get(target.threadId);
+    if (thread === undefined || thread.deletedAt !== undefined) {
+      toast.warning(t('annotation.mention.commentGone'));
+      return;
+    }
+    if (panelOpen) closePanel();
+    setRevealing(target.threadId);
+    setRailOpen(true);
+  });
+  const revealed = React.useCallback(() => setRevealing(null), []);
+
   // Where an Agent proposal landed is shown once per landing: a hidden Space
   // runs its effects again when shown, and the user may have scrolled away
   // since. Comment selection is issued once by the pickup's command outlet;
@@ -305,14 +343,22 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   // to a third of the way down the viewport and outlined for a moment. A
   // located proposal is shown the same way (inner#1646): the block it points
   // at, or only a comment's quoted words, found in the document as it is now.
+  // A block the body wrote itself is shown the same way, whichever came last.
   const [landedBox, setLandedBox] = React.useState<LandedBox | null>(null);
+  const [bodyMark, setBodyMark] = React.useState<BodyMark | null>(null);
+  const showBlock = React.useCallback((blockId: string): void => setBodyMark({ blockId }), []);
   const shown = React.useRef<ProposalLocation | null>(null);
+  const shownBodyMark = React.useRef<BodyMark | null>(null);
   React.useEffect(() => {
-    if (landed === shown.current) return undefined;
-    if (landed === null || landed.how === 'comment' || !isCurrentProposalLocation(landed, handle.editor)) return undefined;
-    const spot = landed.how === 'source'
-      ? sourceSpot(handle.editor.prosemirrorState.doc, landed)
-      : { blockId: landed.blockId, ranges: null };
+    const fresh = bodyMark !== shownBodyMark.current ? bodyMark : landed !== shown.current ? landed : null;
+    if (fresh === null) return undefined;
+    const proposal = fresh === landed ? landed : null;
+    if (proposal !== null && (proposal.how === 'comment' || !isCurrentProposalLocation(proposal, handle.editor))) return undefined;
+    const spot = proposal === null
+      ? { blockId: (fresh as BodyMark).blockId, ranges: null }
+      : proposal.how === 'source'
+        ? sourceSpot(handle.editor.prosemirrorState.doc, proposal)
+        : { blockId: proposal.blockId, ranges: null };
     const block = spot === null ? null : body.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(spot.blockId)}"]`);
     if (viewport === null || spot === null || block === null || block === undefined) return undefined;
     // There is a block to show and the body is unseen behind the snapshot
@@ -322,14 +368,15 @@ export const DocumentEditor = React.memo(function DocumentEditor({
       if (!restoring) closePanel();
       return undefined;
     }
-    shown.current = landed;
+    if (proposal === null) shownBodyMark.current = fresh as BodyMark;
+    else shown.current = proposal;
     // A landed block's own content leaves its indented children out. A
     // layout table is already its own content frame; descendants belong to
     // its cells and cannot stand in for the whole table (inner#1619). A
     // located block takes its children with it, as a rewrite replaces them
     // and an insert goes after them (inner#1646).
     const own = block.querySelector<HTMLElement>(':scope > .bn-block > .bn-block-content') ?? block;
-    const content = landed.how === 'source' ? block : own;
+    const content = proposal?.how === 'source' ? block : own;
     const view = viewOf(handle.editor);
     const words = spot.ranges === null || view === null ? null : spot.ranges.map((r) => {
       const range = document.createRange();
@@ -379,24 +426,24 @@ export const DocumentEditor = React.memo(function DocumentEditor({
       };
     };
     const style = measure();
-    setLandedBox({ location: landed, style });
+    setLandedBox({ location: fresh, style });
     const sizes = new ResizeObserver(() => {
       const currentStyle = measure();
-      setLandedBox((current) => current?.location === landed ? { location: landed, style: currentStyle } : current);
+      setLandedBox((current) => current?.location === fresh ? { location: fresh, style: currentStyle } : current);
     });
     sizes.observe(content, { box: 'border-box' });
     sizes.observe(viewport, { box: 'border-box' });
     viewport.scrollTo({ top: Math.max(0, style.top - viewport.clientHeight / 3), behavior: 'smooth' });
     const timer = window.setTimeout(() => {
       sizes.disconnect();
-      setLandedBox((current) => current?.location === landed ? null : current);
+      setLandedBox((current) => current?.location === fresh ? null : current);
     }, LANDED_MARK_MS);
     return () => {
       sizes.disconnect();
       window.clearTimeout(timer);
-      setLandedBox((current) => current?.location === landed ? null : current);
+      setLandedBox((current) => current?.location === fresh ? null : current);
     };
-  }, [landed, viewport, handle.editor, panelOpen, restoring, closePanel]);
+  }, [landed, bodyMark, viewport, handle.editor, panelOpen, restoring, closePanel]);
 
   // The scroller is where a press on blank space leaves the focus, and where
   // a press in the body is first read (inner#1127 A20). A Space hidden
@@ -508,16 +555,19 @@ export const DocumentEditor = React.memo(function DocumentEditor({
                 : 'flex min-w-0 flex-1 flex-col pr-[var(--doc-body-gutter)]'}
               style={GUTTER_START}
             >
-              {inFullscreen ? null : (
-                <DocumentMenuEntry
-                  commentsOpen={railOpen}
-                  onOpenComments={openRail}
-                  unresolvedComments={rail.unresolved.length}
-                  versionsOpen={panelOpen}
-                  onSaveSnapshot={scope === null || readOnly ? null : versions.requestSave}
-                  onRestoreSnapshot={scope === null ? null : openVersions}
-                />
-              )}
+              <DocumentBodyTop
+                handle={handle}
+                readOnly={readOnly}
+                spaceId={spaceId}
+                writeAccess={writeAccess}
+                hidden={inFullscreen || panelOpen}
+                commentsOpen={railOpen}
+                onOpenComments={openRail}
+                unresolvedComments={rail.unresolved.length}
+                onOpenSnapshots={scope === null ? null : openVersions}
+                onShowBlock={showBlock}
+                viewport={viewport}
+              />
               <div
                 ref={bodyRef}
                 data-testid='document-editor-content'
@@ -552,6 +602,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
                 <DocumentCommentRail
                   editor={handle.editor}
                   rail={rail}
+                  noticeThread={revealing}
+                  onRevealed={revealed}
                   myRole={myRole}
                   onClose={closeRail}
                   scroller={viewport}
@@ -582,6 +634,9 @@ export const DocumentEditor = React.memo(function DocumentEditor({
           <DocumentMediaViews editor={handle.editor} readOnly={readOnly} viewport={viewport} />
         </PendingUploadsContext.Provider>
       )}
+      {/* Each setting card's header, field marks, suggestions, style and
+          prompt, drawn into its frame's containers (inner#2142). */}
+      <DocumentSettingCards editor={handle.editor as never} readOnly={readOnly} />
       {/* The strip beside the row under the pointer. A viewer gets none of it
           (A3): every command in the handle's menu writes to the document. */}
       {!readOnly && <DocumentBlockControls editor={handle.editor} />}

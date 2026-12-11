@@ -22,6 +22,7 @@ import { test, stateFile } from '../helpers/slot';
 
 import { dataOf } from '../helpers/api';
 import { openGenerate, registerCanvasStage, seedNode } from '../helpers/audio-panel';
+import { setPanelsOnSelect } from '../helpers/canvas-chrome';
 import { credentialsFor } from '../helpers/credentials';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { cleanMembership, inviteMember } from '../helpers/project-members';
@@ -29,6 +30,12 @@ import { roomForUploads } from '../helpers/upload-budget';
 import { VISIBLE_SPACE, openSpaceById, visibleSpace } from '../helpers/space';
 
 registerCanvasStage();
+// These cases click one node and then reach for what sits beside or below it;
+// the panels a click opens (inner#2253) would cover it.
+test.beforeEach(async ({ page }) => {
+  await expect(visibleSpace(page).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
+  await setPanelsOnSelect(page, false);
+});
 
 /**
  * The browser's user agent for this file. The suite runs as Desktop Chrome,

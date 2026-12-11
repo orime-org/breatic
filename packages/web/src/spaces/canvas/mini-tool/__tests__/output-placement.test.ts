@@ -192,7 +192,7 @@ describe('outputPlacementOf for picked tiles', () => {
 describe('plannedOutputSizes for a result the size of its source', () => {
   const SOURCE = { width: 1600, height: 1000 };
 
-  it.each(['image.adjust', 'image.mark'])('plans %s at the source’s size', (id) => {
+  it.each(['image.adjust'])('plans %s at the source’s size', (id) => {
     expect(plannedOutputSizes(miniToolById(id)!, {}, SOURCE)).toEqual([SOURCE]);
   });
 

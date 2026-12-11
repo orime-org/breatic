@@ -1,0 +1,23 @@
+{
+  "model": "grok-imagine-image-v2.0-text-to-image",
+  "upstream": "orime",
+  "model_id": "grok-imagine-image-v2.0-text-to-image",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "resolution": "2k"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "grok-imagine-image-v2.0-text-to-image",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "1:1",
+          "resolution": "2k"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

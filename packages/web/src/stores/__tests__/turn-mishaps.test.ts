@@ -30,7 +30,7 @@ import { chatLive, resetChatLiveForTests } from '@web/stores/chat-live';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { replyOpens, settle, stubRunWire, type RunStream, type RunWire } from '@web/test-utils/chat-run-wire';
 
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 const RUNNING: ChatSyncAnswer = { ...IDLE, running: true };
 
 /** The message that opened the run, as the history holds it. */
@@ -79,7 +79,7 @@ async function attachToARun(): Promise<RunStream> {
 beforeEach(() => {
   wire = stubRunWire();
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
-    heartbeatIntervalMs: 600_000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
+    heartbeatIntervalMs: 600_000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
   });
   vi.spyOn(chatApi, 'readConversation').mockResolvedValue(page());

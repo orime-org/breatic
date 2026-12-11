@@ -20,6 +20,7 @@ import * as React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
+import { stubPrototype } from '@web/test-utils/stub-prototype';
 import * as Y from 'yjs';
 import { TextSelection } from '@tiptap/pm/state';
 
@@ -125,7 +126,7 @@ describe('DocumentEditor', () => {
     // document steps down for it.
     act(() => useFollowStore.getState().start('u2', 'Li Lei'));
     render(<DocumentEditor handle={handle} />);
-    expect(screen.getByTestId('doc-doc-menu-trigger').closest('.sticky')).toHaveClass('top-5');
+    expect(screen.getByTestId('doc-rail-comments').closest('.sticky')).toHaveClass('top-5');
     expect(screen.getByTestId('doc-outline-toggle').parentElement).toHaveClass('pt-5');
     act(() => useFollowStore.getState().reset());
   });
@@ -138,7 +139,7 @@ describe('DocumentEditor', () => {
     const viewport = document.querySelector(
       `.${BODY_SCROLLER_CLASS} [data-radix-scroll-area-viewport]`,
     )!;
-    const trigger = screen.getByTestId('doc-doc-menu-trigger');
+    const trigger = screen.getByTestId('doc-rail-comments');
     const content = screen.getByTestId('document-editor-content');
 
     expect(viewport.contains(trigger)).toBe(true);
@@ -152,7 +153,7 @@ describe('DocumentEditor', () => {
   it('renders the body and the whole-document entry', () => {
     render(<DocumentEditor handle={handle} />);
     expect(screen.getByTestId('document-editor-content')).toBeInTheDocument();
-    expect(screen.getByTestId('doc-doc-menu-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId('doc-rail-comments')).toBeInTheDocument();
   });
 
   /**
@@ -279,8 +280,7 @@ describe('DocumentEditor', () => {
   it('brings a landed block into view once, not again each time its Space is shown (inner#1509)', async () => {
     const files: FileUploads = { prepare: () => null };
     const scrollTo = vi.fn();
-    const original = HTMLElement.prototype.scrollTo;
-    HTMLElement.prototype.scrollTo = scrollTo as typeof HTMLElement.prototype.scrollTo;
+    const restore = stubPrototype(HTMLElement.prototype, { scrollTo: scrollTo as typeof HTMLElement.prototype.scrollTo });
     try {
       const at = (mode: 'visible' | 'hidden', landed: ProposalLocation | null): React.JSX.Element => (
         <React.Activity mode={mode}>
@@ -298,7 +298,7 @@ describe('DocumentEditor', () => {
 
       expect(scrollTo).toHaveBeenCalledTimes(1);
     } finally {
-      HTMLElement.prototype.scrollTo = original;
+      restore();
     }
   });
 
@@ -469,7 +469,7 @@ describe('DocumentEditor', () => {
       blockType: 'paragraph',
       lossy: false,
     };
-    await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }));
+    await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
     const landed = landedAt(handle, proposal);
     expect(landed?.how).toBe('comment');
 

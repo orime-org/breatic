@@ -36,13 +36,18 @@ import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
 import { toast } from '@web/lib/toast';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
+import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
 import { claimRegion } from '@web/features/active-region/use-track-active-region';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
 import {
   canGenerate,
+  isMediaAnnotationNodeType,
   newId,
   type CanvasProposal,
+  type ModelCatalog,
+  type NodeType,
 } from '@breatic/shared';
 import {
   defaultParamsOf,
@@ -142,11 +147,9 @@ import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut
 import {
   brushSizeStep,
   historyAvailability,
-  routeDeleteCommand,
   routeHistoryCommand,
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
-import { steppedMarkSize } from '@web/stores/mark-draft';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
@@ -220,9 +223,13 @@ import {
   NODE_GATE_TOAST_KEY,
 } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
+import { replaceCandidate } from '@web/spaces/canvas/replace-content/replace-candidate';
+import { replaceNodeContent } from '@web/spaces/canvas/replace-content/replace-node-content';
 import { sourceAnimationOf } from '@web/spaces/canvas/source-animation';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
+import { NodeToolsBar } from '@web/spaces/canvas/NodeToolsBar';
+import { clickPicksNode, NODE_DRAG_THRESHOLD, panelsOnNodeClick } from '@web/spaces/canvas/panels-on-select';
 import { keepSnapshot } from '@web/spaces/canvas/keep-snapshot';
 import {
   startTranscribeRun,
@@ -233,6 +240,7 @@ import {
 import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
+import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
 import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
@@ -328,7 +336,7 @@ import type { EmptyImageExecuteOpts } from '@web/spaces/canvas/empty-image/Empty
 import { generateBlankPng } from '@web/spaces/canvas/empty-image/generate-blank-png';
 import { EdgeContextMenu } from '@web/spaces/canvas/EdgeContextMenu';
 import { GroupSelectionToolbar, SELECTION_TOOLBAR_OFFSET_PX } from '@web/spaces/canvas/GroupSelectionToolbar';
-import { NodeContextMenu } from '@web/spaces/canvas/NodeContextMenu';
+import { NodeContextMenu, type NodeMenuTool } from '@web/spaces/canvas/NodeContextMenu';
 import { SelectionContextMenu } from '@web/spaces/canvas/SelectionContextMenu';
 import {
   mergeMirroredEdgeSelection,
@@ -357,7 +365,7 @@ import {
 import { FLOW_NODE_TYPES } from '@web/spaces/canvas/nodes/flow-node-types';
 import { useNodeCreation, type ExistingNode, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
 import { toCanvasPoint } from '@web/spaces/canvas/canvas-pointers';
-import { isProposalIntent, useCanvasStore } from '@web/stores';
+import { useCanvasStore } from '@web/stores';
 import { canvasGraphs } from '@web/stores/canvas-graph';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { readSpaceViewport, writeSpaceViewport } from '@web/lib/project-tabs-storage';
@@ -550,28 +558,30 @@ function toFlowEdge(edge: CanvasEdge): Edge {
   };
 }
 
-/**
- * How far a press may travel and still be a click on a node, in pixels.
- *
- * Opening a note's sticky and dragging its pin share one press, and a press
- * that slides a pixel or two is how a trackpad clicks. It takes BOTH of the
- * library's knobs, because they answer different halves and both defaults are
- * against us:
- *
- *   - `nodeDragThreshold` (default 1, `@xyflow/react@12.11.2:3314`) decides
- *     whether the drag STARTS — under it no position is written.
- *   - `nodeClickDistance` (default 0, `:3728`) is handed to d3-drag as
- *     `.clickDistance()` (`@xyflow/system@0.0.79:2217`), and d3-drag installs
- *     a capture-phase `click → noevent` for any gesture that travelled
- *     further. Under it the click is delivered.
- *
- * Measured on a board with only the first one set: a two-pixel slip left the
- * pin where it was and opened nothing at all.
- */
-const NODE_DRAG_THRESHOLD = 3;
-
 /** One stable empty id list, for a selection that offers no plus. */
 const NO_IDS: readonly string[] = [];
+
+/** One stable empty tool list, for a node the tools bar is not on. */
+const NO_MENU_TOOLS: readonly NodeMenuTool[] = [];
+
+/**
+ * The tools a node of this kind runs, as the right-click Tools submenu and the
+ * tools bar list them: a model tool whose pinned model the catalog does not
+ * serve is left off, as the generation panel leaves such models off its list,
+ * and so is lip-sync on a deployment that offers no lip-sync model.
+ * @param type - The node's kind.
+ * @param catalog - The served model catalog, absent while it loads.
+ * @param offersLipSync - Whether the deployment offers a lip-sync model.
+ * @returns The tools, in menu order.
+ */
+function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined, offersLipSync: boolean): NodeMenuTool[] {
+  return servedMiniToolsFor(type, catalog).filter((tool) => tool.id !== 'video.lip-sync' || offersLipSync).map((tool) => ({
+    id: tool.id,
+    labelKey: tool.labelKey,
+    icon: tool.icon,
+    model: tool.run.kind === 'model',
+  }));
+}
 
 /**
  * Canvas body — mounts ReactFlow over the Yjs-backed canvas space.
@@ -704,6 +714,14 @@ function CanvasSpaceInner({
   // candidate-dimming / banner text branch on it (#1664).
   const pickForNodeId = pickSession?.nodeId ?? null;
   const endPick = useCanvasSession((s) => s.endPick);
+  const startReplaceContentPick = useCanvasSession((s) => s.startReplaceContentPick);
+  const queryClient = useQueryClient();
+  // A replacement settles after its request (inner#2329 design 7.2) and must
+  // see the user's rights as they are then, not as they were at the click.
+  const readOnlyRef = React.useRef(readOnly);
+  React.useEffect(() => {
+    readOnlyRef.current = readOnly;
+  }, [readOnly]);
   // Banner Exit (a11y, adversarial round-1): the Exit button unmounts with
   // the banner, dropping keyboard focus to <body>. Hand focus to the panel's
   // pick trigger — still mounted, because the pick keeps the panel open. The
@@ -962,6 +980,17 @@ function CanvasSpaceInner({
     if (document.activeElement === document.body) containerRef.current?.focus();
   }, [panelHostGone, panelHostId, deletedByPeer, closeActivePanel, t]);
 
+  // A pick stands only on a node that is there, for a user who can still edit
+  // (inner#2329 design 7.3). A panel's pick ends with its panel when the host
+  // goes (above); a Replace pick has no panel, so this ends every kind of pick
+  // the same way, telling a collaborator's delete as the panel does.
+  const pickTargetGone = pickForNodeId !== null && !nodes.some((n) => n.id === pickForNodeId);
+  React.useEffect(() => {
+    if (pickForNodeId === null || (!pickTargetGone && !readOnly)) return;
+    if (pickTargetGone && deletedByPeer(pickForNodeId)) toast.warning(t('canvas.panel.hostDeletedByPeer'));
+    endPick();
+  }, [pickForNodeId, pickTargetGone, readOnly, deletedByPeer, endPick, t]);
+
   const pendingViewportCommand = useCanvasStore(
     (s) => s.pendingViewportCommand,
   );
@@ -996,7 +1025,7 @@ function CanvasSpaceInner({
   // While a drawing tool is open the buttons act on the drawing (inner#1302 §6.3).
   React.useEffect(() => {
     const shown = historyAvailability(
-      miniToolDraft?.drawing ?? miniToolDraft?.mark ?? null,
+      miniToolDraft?.drawing ?? null,
       miniToolDraft?.exporting ?? false,
       canUndo,
       canRedo,
@@ -1041,18 +1070,10 @@ function CanvasSpaceInner({
       const session = sessionStore.getState();
       const step = brushSizeStep(event);
       const drawing = session.miniTool?.drawing;
-      const mark = session.miniTool?.mark;
-      if (step !== null && (drawing != null || mark != null)) {
+      if (step !== null && drawing != null) {
         event.preventDefault();
         if (session.miniTool?.exporting) return;
-        if (drawing != null) {
-          session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
-          return;
-        }
-        // Markup shares the brush's size keys (inner#1303 §6.2), stepping a
-        // selected object from its own size.
-        const size = steppedMarkSize(mark!, step);
-        if (size !== null) session.setMarkSize(size);
+        session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
         return;
       }
       const action = matchHistoryShortcut(event);
@@ -1272,8 +1293,8 @@ function CanvasSpaceInner({
   // Drag-attempt toast for locked nodes (A.1, user 2026-07-18): a locked node
   // (or a locked Group's member) renders draggable:false, so ReactFlow fires NO
   // drag events on it — detect the drag GESTURE ourselves. pointerdown on a
-  // frozen node's BODY arms a start point; movement past a small threshold (past
-  // a click's jitter) warns ONCE per gesture; pointerup OR pointercancel disarms
+  // frozen node's BODY arms a start point; movement past NODE_DRAG_THRESHOLD (the
+  // distance xyflow and the click rule call a drag) warns ONCE per gesture; pointerup OR pointercancel disarms
   // (the spec ends an interrupted pointer — touch pan / native drag — with
   // pointercancel, not pointerup, so both must clear the armed origin, else a
   // later stray move from the stale origin would toast). A plain click (no
@@ -1288,7 +1309,6 @@ function CanvasSpaceInner({
   React.useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const DRAG_THRESHOLD = 4;
     let start: { x: number; y: number } | null = null;
     let warned = false;
     /**
@@ -1332,7 +1352,7 @@ function CanvasSpaceInner({
         return;
       }
       if (
-        Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_THRESHOLD
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) > NODE_DRAG_THRESHOLD
       ) {
         warned = true;
         warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
@@ -1696,6 +1716,35 @@ function CanvasSpaceInner({
       // Clicking the target itself is always a no-op (dimmed for both purposes).
       if (node.id === target) return;
 
+      if (session.purpose === 'replaceContent') {
+        // Judged by the same rule the dimming uses (inner#2329 design 7.1); the
+        // lock is read fresh, as Upload reads it, since a collaborator may have
+        // locked the node since the pick began.
+        const targetNode = graphStore.getState().flowNodes.find((n) => n.id === target);
+        if (targetNode === undefined) return;
+        const words = readTextBodies(projectId, spaceId, [target, node.id]);
+        if (!replaceCandidate(node, targetNode, words)) return;
+        endPick();
+        const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, target) });
+        if (gateBlock) {
+          warnNodeGate(t(gateBlock.toastKey));
+          return;
+        }
+        const { startReplacing, endReplacing } = sessionStore.getState();
+        startReplacing(target);
+        void replaceNodeContent({
+          projectId,
+          spaceId,
+          targetId: target,
+          sourceId: node.id,
+          readOnly: () => readOnlyRef.current,
+          // A history panel open on the node lists rows from before; a
+          // replacement is not a run, so it is told here, as a snapshot is.
+          onRecorded: () => void queryClient.invalidateQueries({ queryKey: historyKey(projectId, target) }),
+        }).finally(() => endReplacing(target));
+        return;
+      }
+
       if (session.purpose === 'miniToolSlot') {
         // A mini-tool slot (inner#888 §7.3): the pick writes into the panel's
         // draft, never into a node. A list slot takes one per click until it
@@ -1806,7 +1855,7 @@ function CanvasSpaceInner({
       // Exit is the only way out (item 7).
       if (written.ok && !added) toast.error(t('canvas.generatePanel.referenceAddFailed'));
     },
-    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick],
+    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick, queryClient],
   );
 
   // Where the new note goes, in canvas coordinates, while its box is open.
@@ -1819,14 +1868,16 @@ function CanvasSpaceInner({
 
   // Enter on the new-note box: this is the moment the node exists. Everything
   // before it lived in one browser.
+  const notifyAnnotation = useAnnotationNotices();
   const createAnnotationAt = React.useCallback(
-    (at: { x: number; y: number }, content: string): boolean =>
-      addNode(
-        projectId,
-        spaceId,
-        createAnnotationNode(at, viewerId ?? '', content),
-      ).ok,
-    [projectId, spaceId, viewerId],
+    (at: { x: number; y: number }, content: string): boolean => {
+      const node = createAnnotationNode(at, viewerId ?? '', content);
+      const ok = addNode(projectId, spaceId, node).ok;
+      // The people it mentions hear of it (inner#2342).
+      if (ok) notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId: node.id }, content);
+      return ok;
+    },
+    [projectId, spaceId, viewerId, notifyAnnotation],
   );
 
   // `<ReactFlow>`'s own element, so the board can be found under it. Its
@@ -1936,17 +1987,77 @@ function CanvasSpaceInner({
     setComposerAt(null);
   }, [readOnly, endAnnotationPlacement]);
 
-  // Node click: in pick mode delegate to the pick handler. Off pick mode there
-  // is nothing to do here — clicking a node moves selection natively, and the
-  // selection-edge rule closes an open panel whose host lost selection (no
-  // per-handler close enumeration).
+  // Node click: in pick mode delegate to the pick handler. Off pick mode the
+  // selection moves natively, and the selection-edge rule closes an open panel
+  // whose host lost selection (no per-handler close enumeration).
+  // A plain click that leaves the node as the only selection also opens its
+  // generation panel and claims the tools bar above it (inner#2253).
+  const [toolsBarNodeId, setToolsBarNodeId] = React.useState<string | null>(null);
+  // The press behind the next click and the furthest it moved, so the click
+  // rule can tell a click from a drag on a node xyflow does not drag.
+  const pressRef = React.useRef<{ x: number; y: number; travelled: number } | null>(null);
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    /**
+     * Starts a new press where the pointer went down.
+     * @param e - The pointerdown event, seen in the capture phase.
+     */
+    const onDown = (e: PointerEvent): void => {
+      pressRef.current = { x: e.clientX, y: e.clientY, travelled: 0 };
+    };
+    /**
+     * Records how far a held press has moved from where it went down.
+     * @param e - The pointermove event.
+     */
+    const onMove = (e: PointerEvent): void => {
+      const press = pressRef.current;
+      if (!press || e.buttons === 0) return;
+      press.travelled = Math.max(press.travelled, Math.hypot(e.clientX - press.x, e.clientY - press.y));
+    };
+    container.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove);
+    return () => {
+      container.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onMove);
+    };
+  }, []);
   const onNodeClick = React.useCallback(
     (event: React.MouseEvent, node: Node): void => {
-      if (sessionStore.getState().pickSession) {
+      const session = sessionStore.getState();
+      if (session.pickSession) {
         onPickNodeClick(event, node);
+        return;
       }
+      const picks = clickPicksNode({
+        target: event.target,
+        currentTarget: event.currentTarget,
+        travelled: pressRef.current?.travelled ?? 0,
+      });
+      if (!picks) return;
+      // xyflow writes this click's selection into the graph store before it
+      // calls here, so the store already says whether the node is now the
+      // sole selection, read as the selection plus and the group toolbar read
+      // it: sticky notes beside it do not count.
+      const flowNodes = graphStore.getState().flowNodes;
+      const sole = resolveSelectionAdd(
+        flowNodes.filter((n) => n.selected).map((n) => n.id),
+        flowNodes.map((n) => ({ id: n.id, type: n.type ?? '', parentId: n.parentId })),
+      );
+      if (sole.kind !== 'single' || sole.nodeId !== node.id) return;
+      // Flow nodes carry the document's node type (`toFlowNode`).
+      const type = node.type as NodeType;
+      const opens = panelsOnNodeClick({
+        type,
+        readOnly,
+        withModifier: event.metaKey || event.ctrlKey || event.shiftKey,
+        panelOnNode: session.panelHostId === node.id,
+        generatePanelOnSelect: useCanvasStore.getState().generatePanelOnSelect,
+      });
+      if (opens.openGenerate) openGeneratePanel(node.id, type);
+      if (opens.claimToolsBar) setToolsBarNodeId(node.id);
     },
-    [sessionStore, onPickNodeClick],
+    [sessionStore, onPickNodeClick, graphStore, readOnly, openGeneratePanel],
   );
 
   // Clicking the empty canvas deselects everything (nodes AND edges — native
@@ -2067,7 +2178,6 @@ function CanvasSpaceInner({
   const consumePendingNodeCreate = useCanvasStore(
     (s) => s.consumePendingNodeCreate,
   );
-  const setCanvasListening = useCanvasStore((s) => s.setCanvasListening);
   const [selectAfterCreate, setSelectAfterCreate] = React.useState<
     string[] | null
   >(null);
@@ -2148,6 +2258,17 @@ function CanvasSpaceInner({
     // Which mini-tools the Tools submenu lists (inner#888 §7.1).
     type: '',
   });
+  // The media node whose annotations are open (inner#2222); the dialog goes
+  // away with the node.
+  const annotatingId = useCanvasSession((s) => s.mediaAnnotationNodeId);
+  const annotatingThreadId = useCanvasSession((s) => s.mediaAnnotationThreadId);
+  const setAnnotatingId = useCanvasSession((s) => s.setMediaAnnotationNode);
+  const annotatingNode = annotatingId === null ? undefined : nodes.find((n) => n.id === annotatingId && isMediaAnnotationNodeType(n.type));
+  const closeAnnotations = React.useCallback((): void => setAnnotatingId(null), [setAnnotatingId]);
+  // A node deleted while its annotations are open closes them for good: an undo that brings it back does not reopen them.
+  React.useEffect(() => {
+    if (annotatingId !== null && annotatingNode === undefined) setAnnotatingId(null);
+  }, [annotatingId, annotatingNode, setAnnotatingId]);
   const [selectionMenu, setSelectionMenu] = React.useState({
     open: false,
     x: 0,
@@ -2481,106 +2602,111 @@ function CanvasSpaceInner({
     [readOnly, screenToFlowPosition, processFiles],
   );
 
-  // Mailbox path: chrome posted a create intent -- one node type from the
-  // library, or a whole wired group from a proposal card. Neither sender has a
-  // viewport, so the drop point is decided here: the viewport centre. Library
-  // nodes stagger repeats so they don't stack exactly; a proposal steps right
-  // past whatever is there instead. Always clear the mailbox afterward.
+  // Mailbox path: chrome posted one node type from the library. Chrome has no
+  // viewport, so the drop point is decided here: the viewport centre, staggered
+  // so repeats don't stack exactly. Always clear the mailbox afterward.
   React.useEffect(() => {
     if (!pendingNodeCreate) return;
     const intent = pendingNodeCreate;
     const rect = containerRef.current?.getBoundingClientRect();
-    if (
-      readOnly ||
-      !rect ||
-      (!isProposalIntent(intent) && !isCreatableNodeType(intent))
-    ) {
-      // A card that posted a proposal is waiting on an answer, and its button
-      // stays disabled until one comes. Dropping the intent silently leaves it
-      // disabled for the life of the conversation.
-      if (isProposalIntent(intent)) intent.settle('failed');
+    if (readOnly || !rect || !isCreatableNodeType(intent)) {
       consumePendingNodeCreate();
       return;
     }
     const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    if (isProposalIntent(intent)) {
-      const { proposal: posted, settle } = intent;
-      /**
-       * Place a proposal whose material already has this Project's addresses.
-       * @param proposal - The proposal.
-       */
-      const place = (proposal: CanvasProposal): void => {
-        const center = screenToFlowPosition(middle);
-        try {
-          // Sized as `occupiedRects` describes, from the document and the
-          // canvas's measurements together.
-          const occupied = occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf);
-          // The card reports a refusal by the size cap itself, so no toast here.
-          const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false);
-          if ('ok' in placed) {
-            settle(placed);
-            return;
-          }
-          const focus = whatToFocus(proposal, placed);
-          // A Space opened empty and never framed still has its opening fit
-          // queued for the first nodes to arrive; the framing below is that one.
-          if (placed.bounds) clearOpeningFit();
-          if (focus.panel) {
-            // The panel that opens under one of them is framed with them once
-            // it has landed, in one move.
-            openGeneratePanel(focus.panel.nodeId, focus.panel.type);
-            showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS);
-          } else if (placed.bounds) {
-            // The camera follows what landed: centred on it, zoomed out only as
-            // far as it takes to show all of it (inner#1443 A4).
-            const zoom = rfStoreApi.getState().transform[2];
-            void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom), {
-              duration: PROPOSAL_FRAME_MS,
-              // A straight slide, like the other framings: the default arc zooms
-              // out on the way and back in.
-              interpolate: 'linear',
-            });
-          }
-          if (focus.select.length > 0) setSelectAfterCreate(focus.select);
-          settle('placed');
-        } catch {
-          // `placeProposalAt` takes back whatever it wrote before it threw, so
-          // nothing half-placed is left behind -- but the card is still waiting,
-          // and a button that stays disabled forever is worse than one that says
-          // it did not work.
-          settle('failed');
-        }
-      };
-      // The user's material joins this Project the way a paste does before the nodes are written (inner#2171 design
-      // §5.2); the write itself stays one synchronous batch, so it runs once the answer is in.
-      const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
-      if (materials.length === 0) place(posted);
-      else {
-        const name = docName.canvasSpace(projectId, spaceId);
-        void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map }) => {
-          // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
-          if (!hasDoc(name)) { settle('failed'); return; }
-          place({ ...posted, nodes: posted.nodes.map((node) => {
-            const copy = node.material === undefined ? undefined : map[node.material];
-            return typeof copy === 'string' ? { ...node, material: copy } : node;
-          }) });
-        }, () => {
-          // The card says the proposal failed, once.
-          settle('failed');
-        });
-      }
-    } else {
-      const offset = (staggerRef.current % STAGGER_WRAP) * STAGGER_STEP_PX;
-      staggerRef.current += 1;
-      createNode(intent, screenToFlowPosition({ x: middle.x + offset, y: middle.y + offset }));
-    }
+    const offset = (staggerRef.current % STAGGER_WRAP) * STAGGER_STEP_PX;
+    staggerRef.current += 1;
+    createNode(intent, screenToFlowPosition({ x: middle.x + offset, y: middle.y + offset }));
     consumePendingNodeCreate();
+  }, [pendingNodeCreate, readOnly, consumePendingNodeCreate, screenToFlowPosition, createNode]);
+
+  // A proposal card's group for this canvas (inner#2193): taken once this canvas
+  // has synced, so its free-spot search reads the nodes already here. The card
+  // has no viewport, so the group lands at the viewport centre, stepping right
+  // past whatever is there.
+  const pendingProposal = useCanvasStore((s) => s.pendingProposalPlacement);
+  React.useEffect(() => {
+    if (!synced || pendingProposal?.spaceId !== spaceId) return;
+    const placement = useCanvasStore.getState().takeProposalPlacement(spaceId);
+    if (placement === null) return;
+    const { proposal: posted, kind, settle } = placement;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (readOnly || !rect) {
+      // The card is waiting on an answer, and its button stays busy until one comes.
+      settle('failed');
+      return;
+    }
+    const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    /**
+     * Place a proposal whose material already has this Project's addresses.
+     * @param proposal - The proposal.
+     */
+    const place = (proposal: CanvasProposal): void => {
+      const center = screenToFlowPosition(middle);
+      try {
+        // Sized as `occupiedRects` describes, from the document and the
+        // canvas's measurements together.
+        const occupied = occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf);
+        // The card reports a refusal by the size cap itself, so no toast here.
+        const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false);
+        if ('ok' in placed) {
+          settle(placed);
+          return;
+        }
+        // After Run the server generates every node, so no panel opens: its Generate would start a second run.
+        const focus = whatToFocus(proposal, placed, kind === 'run');
+        // A Space opened empty and never framed still has its opening fit
+        // queued for the first nodes to arrive; the framing below is that one.
+        if (placed.bounds) clearOpeningFit();
+        if (focus.panel) {
+          // The panel that opens under one of them is framed with them once
+          // it has landed, in one move.
+          openGeneratePanel(focus.panel.nodeId, focus.panel.type);
+          showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS);
+        } else if (placed.bounds) {
+          // The camera follows what landed: centred on it, zoomed out only as
+          // far as it takes to show all of it (inner#1443 A4).
+          const zoom = rfStoreApi.getState().transform[2];
+          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom), {
+            duration: PROPOSAL_FRAME_MS,
+            // A straight slide, like the other framings: the default arc zooms
+            // out on the way and back in.
+            interpolate: 'linear',
+          });
+        }
+        if (focus.select.length > 0) setSelectAfterCreate(focus.select);
+        settle({ placed: placed.nodeIds });
+      } catch {
+        // `placeProposalAt` takes back whatever it wrote before it threw, so
+        // nothing half-placed is left behind -- but the card is still waiting,
+        // and a button that stays disabled forever is worse than one that says
+        // it did not work.
+        settle('failed');
+      }
+    };
+    // The user's material joins this Project the way a paste does before the nodes are written (inner#2171 design
+    // §5.2); the write itself stays one synchronous batch, so it runs once the answer is in.
+    const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
+    if (materials.length === 0) place(posted);
+    else {
+      const name = docName.canvasSpace(projectId, spaceId);
+      void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map }) => {
+        // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
+        if (!hasDoc(name)) { settle('failed'); return; }
+        place({ ...posted, nodes: posted.nodes.map((node) => {
+          const copy = node.material === undefined ? undefined : map[node.material];
+          return typeof copy === 'string' ? { ...node, material: copy } : node;
+        }) });
+      }, () => {
+        // The card says the proposal failed, once.
+        settle('failed');
+      });
+    }
   }, [
-    pendingNodeCreate,
+    pendingProposal,
+    synced,
     readOnly,
-    consumePendingNodeCreate,
     screenToFlowPosition,
-    createNode,
     placeProposalAt,
     openGeneratePanel,
     projectId,
@@ -2592,14 +2718,29 @@ function CanvasSpaceInner({
     showPlaced,
   ]);
 
-  // Whoever posts a proposal is outside the canvas and cannot see whether one
-  // is open. Saying so here rather than having the chat column read which
-  // space is showing keeps that column out of the space state: what it needs
-  // to know is whether anybody is listening, and only the listener knows.
+  // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
+  // answers that proposal, or its card stays busy. Judged a task later: StrictMode runs this cleanup once on a canvas
+  // that stays mounted, and the effect running again in between marks it alive.
+  const mountedRef = React.useRef(false);
   React.useEffect(() => {
-    setCanvasListening(true);
-    return () => setCanvasListening(false);
-  }, [setCanvasListening]);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      setTimeout(() => {
+        if (mountedRef.current) return;
+        const waiting = useCanvasStore.getState().pendingProposalPlacement;
+        if (waiting?.spaceId === spaceId) useCanvasStore.getState().dropProposalPlacement(waiting);
+      }, 0);
+    };
+  }, [spaceId]);
+
+  // A request to open this canvas (inner#2193) is done once it is in front.
+  const openRequest = useSpaceOpenRequestStore((state) => state.state);
+  React.useEffect(() => {
+    if (openRequest.status !== 'opened' || openRequest.spaceId !== spaceId || openRequest.request.type !== 'canvas') return;
+    useSpaceOpenRequestStore.getState().dispatch({ type: 'handled' });
+  }, [openRequest, spaceId]);
+
 
   // Right-click path: open the creatable-node menu at the cursor; the node
   // drops exactly where the user clicked. Suppress the browser menu for
@@ -2639,7 +2780,9 @@ function CanvasSpaceInner({
       // hijack it. Every other canvas surface suppresses it (R1).
       if (isEditableTarget(event.target as Element | null)) return;
       event.preventDefault();
-      if (readOnly) return;
+      // Someone who may only read gets a menu on a media node, holding its
+      // annotations (inner#2222), and none on any other.
+      if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;
       // Pick session gate (adversarial round-1): the node menu's Upload
       // silently no-ops behind the item-12 gate and its Delete would mutate
       // the pick surface — the pick owns node interactions until Exit.
@@ -2744,6 +2887,20 @@ function CanvasSpaceInner({
     setSelectAfterCreate([id]);
   }, [getInternalNode, nodes, setCenter, rfStoreApi, clearOpeningFit]);
   useCanvasRevealReceiver(spaceId, synced, hasNode, revealNode);
+
+  // A bell notice asked for an annotation on this board (inner#2342): centre on its note and open it.
+  const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
+  const setMediaAnnotationNode = useCanvasSession((s) => s.setMediaAnnotationNode);
+  useTakeAnnotationOpen(synced ? spaceId : null, (target) => {
+    if (target.surface === 'document') return;
+    if (!hasNode(target.nodeId)) {
+      toast.warning(t('annotation.mention.threadGone'));
+      return;
+    }
+    revealNode(target.nodeId);
+    if (target.surface === 'canvas-sticky') openAnnotationPanel(target.nodeId);
+    else setMediaAnnotationNode(target.nodeId, target.threadId);
+  });
 
   // One dispatch for Cmd+V and the menu's Paste (design 5.9): our nodes paste
   // as nodes, media copied in the document body as media nodes (inner#1537),
@@ -2943,6 +3100,27 @@ function CanvasSpaceInner({
     setLoneSelectedId(loneSelectedId);
   }, [loneSelectedId, setLoneSelectedId]);
   React.useEffect(() => () => setLoneSelectedId(null), [setLoneSelectedId]);
+  // ---- The tools bar a click claims (inner#2253) ----
+  const toolsOnSelect = useCanvasStore((s) => s.toolsOnSelect);
+  // The bar belongs to the click that showed it: any other selection ends it.
+  React.useEffect(() => {
+    if (toolsBarNodeId !== null && toolsBarNodeId !== loneSelectedId) setToolsBarNodeId(null);
+  }, [toolsBarNodeId, loneSelectedId]);
+  const toolsBarNode = React.useMemo(
+    () => (toolsBarNodeId === null || toolsBarNodeId !== loneSelectedId ? undefined : nodes.find((n) => n.id === toolsBarNodeId)),
+    [toolsBarNodeId, loneSelectedId, nodes],
+  );
+  const toolsBarSource = React.useMemo(
+    () => (toolsBarNode === undefined ? null : downloadableAsset(toolsBarNode)),
+    [toolsBarNode],
+  );
+  // Keyed on the kind, so a write elsewhere on the canvas keeps the same list.
+  const toolsBarType = toolsBarSource === null ? undefined : toolsBarNode?.type;
+  const offersLipSync = useQuery(canvasLimitsQuery()).data?.lipSync !== null;
+  const toolsBarTools = React.useMemo(
+    () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog, offersLipSync)),
+    [toolsBarType, modelCatalog, offersLipSync],
+  );
   // A marquee that ends on one node leaves xyflow's NodesSelection active,
   // and its rect lies over the node and takes the presses meant for the
   // node's own controls; a lone node takes its presses like a click-selected
@@ -3434,7 +3612,6 @@ function CanvasSpaceInner({
     (s) => s.navigatingByProject[projectId] === true,
   );
 
-  const queryClient = useQueryClient();
   /**
    * Hand the picked piece of the canvas to the agent as one item. Without the
    * catalog nothing is handed over and the user hears why, as the panel
@@ -3580,8 +3757,6 @@ function CanvasSpaceInner({
       if (isEditableTarget(event.target as Element | null)) return;
       event.preventDefault();
       if (event.repeat) return;
-      // Open markup takes the key for its own selected object or text first.
-      if (routeDeleteCommand(sessionStore.getState()) === 'mark') return;
       const { nodes, edges } = rfStoreApi.getState();
       void deleteElements({
         nodes: nodes.filter((node) => node.selected),
@@ -3830,6 +4005,8 @@ function CanvasSpaceInner({
         restoreNodeMedia(projectId, spaceId, nodeId, {
           content: decision.content,
           media: decision.media,
+          // A row of a run of several brings that run's strip back (inner#2037).
+          run: entry.metadata,
         });
         // Keep the panel open after a restore (user 2026-07-23, reversing the
         // 2026-07-22 close-on-restore): users often restore / compare several
@@ -3841,11 +4018,29 @@ function CanvasSpaceInner({
   // Node menu "history": open the browse panel. Unlike reset, browsing is a
   // read — it opens even on a locked / handling node; only the restore ACTION
   // is gated (in restoreNodeContent), so there is no gate here.
+  // History opens the browse + restore panel for editable content nodes
+  // (#1619); groups / read-only get no item. Which types have a history is
+  // `HISTORY_MODALITIES` — the same set the panel and the task list's Replace
+  // read, so a modality cannot be offered a panel one of them refuses to act
+  // on. Browsing itself is gate-free (only restore is gated).
+  const menuHasHistory =
+    !nodeMenu.isGroup && !readOnly && HISTORY_MODALITIES.has(nodes.find((n) => n.id === nodeMenu.nodeId)?.type ?? '');
   const openHistoryFromMenu = React.useCallback((): void => {
     const nodeId = nodeMenu.nodeId;
     openHistoryPanel(nodeId);
     selectOnlyNode(nodeId);
   }, [nodeMenu.nodeId, openHistoryPanel, selectOnlyNode]);
+  // Replace (inner#2329): pick on the canvas the node whose content this one
+  // takes. Refused on a locked node as Upload is, on a fresh read of the lock.
+  const replaceFromMenu = React.useCallback((): void => {
+    const nodeId = nodeMenu.nodeId;
+    const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
+    if (gateBlock) {
+      warnNodeGate(t(gateBlock.toastKey));
+      return;
+    }
+    startReplaceContentPick(nodeId);
+  }, [nodeMenu.nodeId, projectId, spaceId, t, startReplaceContentPick]);
   // A video still showing what a Motion Space exported opens that result (#1490 design §9.3).
   const menuSourceAnimation = React.useMemo(() => {
     const node = nodes.find((n) => n.id === nodeMenu.nodeId);
@@ -3869,11 +4064,10 @@ function CanvasSpaceInner({
     [readOnly, nodes, nodeMenu.nodeId],
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
-  // The role term above is what its three neighbours state, and what keeps it
-  // out of the set that reaches a viewer the moment #1958 lifts the early
-  // return in `onNodeContextMenu` — today that return is what keeps this menu
-  // shut for them. The browser makes the request itself so the file lands in
-  // its download list; nothing here learns how it went.
+  // The role term above is what its three neighbours state; a viewer's node
+  // menu is its read-only form, which holds Annotations alone (inner#2222).
+  // The browser makes the request itself so the file lands in its download
+  // list; nothing here learns how it went.
   const downloadFromMenu = React.useCallback((): void => {
     if (menuDownloadUrl !== null) downloadAsset(menuDownloadUrl);
   }, [menuDownloadUrl]);
@@ -3911,21 +4105,10 @@ function CanvasSpaceInner({
   }, [nodeMenu.nodeId, projectId, spaceId, queryClient]);
   // Tools act on the asset the node is showing, so they are listed exactly
   // when Download is offered (inner#888 §7.1).
-  // A model tool whose pinned model the catalog does not serve is left off,
-  // as the generation panel leaves such models off its list.
-  // A deployment that offers no lip-sync model leaves it off the list too (canvas design §4 lip-sync row).
-  const menuLipSync = useQuery(canvasLimitsQuery()).data?.lipSync;
   const menuTools = React.useMemo(
     () =>
-      menuDownloadUrl === null
-        ? undefined
-        : servedMiniToolsFor(nodeMenu.type, modelCatalog).filter((tool) => tool.id !== 'video.lip-sync' || menuLipSync !== null).map((tool) => ({
-          id: tool.id,
-          labelKey: tool.labelKey,
-          icon: tool.icon,
-          model: tool.run.kind === 'model',
-        })),
-    [menuDownloadUrl, nodeMenu.type, modelCatalog, menuLipSync],
+      menuDownloadUrl === null ? undefined : nodeMenuToolsFor(nodeMenu.type, modelCatalog, offersLipSync),
+    [menuDownloadUrl, nodeMenu.type, modelCatalog, offersLipSync],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
   // The picture adjust is judged in fine detail (inner#1303 §6.1): on opening
@@ -3981,17 +4164,16 @@ function CanvasSpaceInner({
     },
     [measuredRects, rfStoreApi, setViewport, sessionStore],
   );
-  const openToolFromMenu = React.useCallback(
-    (toolId: string): void => {
+  const openToolOnNode = React.useCallback(
+    (nodeId: string, toolId: string, sourceContent: string): void => {
       const spec = miniToolById(toolId);
-      if (spec === undefined || menuDownloadUrl === null) return;
-      const nodeId = nodeMenu.nodeId;
+      if (spec === undefined) return;
       // A join's list starts with the node it opened on (inner#1825 §6.5).
       const clip = isJoinTool(spec) ? miniToolSlotValue(buffer.settled().find((n) => n.id === nodeId) ?? { id: nodeId }) : null;
       if (clip !== null) openJoinPanel(toolId, [clip]);
       else {
         openMiniTool(nodeId, toolId, {
-          sourceContent: menuDownloadUrl,
+          sourceContent,
           params: defaultParamsOf(spec),
         });
       }
@@ -4000,7 +4182,19 @@ function CanvasSpaceInner({
         inspectNode(nodeId);
       }
     },
-    [inspectNode, menuDownloadUrl, nodeMenu.nodeId, openMiniTool, openJoinPanel, buffer, selectOnlyNode],
+    [inspectNode, openMiniTool, openJoinPanel, buffer, selectOnlyNode],
+  );
+  const openToolFromBar = React.useCallback(
+    (toolId: string): void => {
+      if (toolsBarNodeId !== null && toolsBarSource !== null) openToolOnNode(toolsBarNodeId, toolId, toolsBarSource);
+    },
+    [toolsBarNodeId, toolsBarSource, openToolOnNode],
+  );
+  const openToolFromMenu = React.useCallback(
+    (toolId: string): void => {
+      if (menuDownloadUrl !== null) openToolOnNode(nodeMenu.nodeId, toolId, menuDownloadUrl);
+    },
+    [menuDownloadUrl, nodeMenu.nodeId, openToolOnNode],
   );
   // Understand is offered on exactly what Download is offered on — the asset
   // the node's body is showing — so it reads the same answer. What happens
@@ -4231,6 +4425,7 @@ function CanvasSpaceInner({
     response: videoResolved.query.data, readFailed: videoResolved.query.isError, retrying: videoRetrying, onRetry: retryVideoSource, previewSource: videoResolved.source,
   }), [videoResolved.query.data, videoResolved.query.isError, videoResolved.source, videoRetrying, retryVideoSource]);
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
+  const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId, setAnnotatingId]);
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
   const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
@@ -4440,6 +4635,8 @@ function CanvasSpaceInner({
         else writeDocument();
       },
       activateNodeUpload,
+      // A split's group is put in front of the user the way a mini-tool's result group is (inner#2037).
+      showSplitGroup: (sourceId, group): void => showMiniToolResults(sourceId, [], group),
     }),
     [
       graphStore,
@@ -4455,6 +4652,7 @@ function CanvasSpaceInner({
       videoRuntime.onVideoFrame,
       sessionStore,
       selectOnlyNode,
+      showMiniToolResults,
     ],
   );
 
@@ -4569,6 +4767,15 @@ function CanvasSpaceInner({
         };
       });
 
+    if (pickSession.purpose === 'replaceContent') {
+      // Judged by the same rule the click uses (inner#2329 design 7.1).
+      const targetNode = renderNodes.find((n) => n.id === target);
+      if (targetNode === undefined) return paint(() => true);
+      const texts = targetNode.type === 'text' ? renderNodes.filter((n) => n.type === 'text').map((n) => n.id) : [];
+      const words = readTextBodies(projectId, spaceId, texts);
+      return paint((node) => !replaceCandidate(node, targetNode, words));
+    }
+
     if (pickSession.purpose === 'miniToolSlot') {
       // Judged by the same predicate the click uses (inner#888 §7.3).
       const slot = activeMiniToolSlot(pickSession, miniToolDraft);
@@ -4618,7 +4825,7 @@ function CanvasSpaceInner({
         alreadyReferenced.has(node.id) ||
         !canConnect(node.type ?? '', targetKind),
     );
-  }, [renderNodes, pickSession, flowEdges, miniToolDraft]);
+  }, [renderNodes, pickSession, flowEdges, miniToolDraft, projectId, spaceId]);
 
   // Arrow keys move the selected nodes through xyflow; this writes each
   // nudge the way a drag release would.
@@ -4911,6 +5118,25 @@ function CanvasSpaceInner({
             {/* Bird's-eye minimap (#1548) — toolbar-toggled via the canvas
               store; safe for read-only viewers (viewport navigation only). */}
             {minimapVisible ? <CanvasMiniMap /> : null}
+            {/* The clicked node's tools, above it (inner#2253). */}
+            <NodeToolbar
+              nodeId={toolsBarNodeId ?? undefined}
+              // Hidden while a tool panel is open on the node: the tool's own
+              // layer can reach past the node (the expand frame's handles), and
+              // a bar floating over it takes the presses meant for it, as the
+              // selection toolbar would over a pick.
+              isVisible={
+                toolsOnSelect &&
+                toolsBarTools.length > 0 &&
+                !readOnly &&
+                pickForNodeId == null &&
+                !(panelKind === 'miniTool' && panelHostId === toolsBarNodeId)
+              }
+              position={Position.Top}
+              offset={SELECTION_TOOLBAR_OFFSET_PX}
+            >
+              <NodeToolsBar tools={toolsBarTools} onPick={openToolFromBar} />
+            </NodeToolbar>
             {/* Floating selection toolbar: arrange, download and insert into
               Document for a Group or a multi-selection (inner#2226), plus group
               a fresh selection or ungroup a selected group (mirrors the
@@ -5136,10 +5362,12 @@ function CanvasSpaceInner({
             onToggleLock={onToggleNodeLock}
             onAddToAgent={addNodeToAgent}
             addToAgentDisabled={chatNavigating}
+            readOnly={readOnly}
+            onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
             // Upload fills / replaces the node's content (node-only; its presence
-            // also gates the Generate / Upload / Tools block). The menu only opens
-            // for editors (onNodeContextMenu returns early when read-only), and
-            // activateNodeUpload no-ops for read-only / pickerless modalities.
+            // also gates the Generate / Upload / Tools block). A viewer's menu
+            // holds Annotations alone (`readOnly`), and activateNodeUpload
+            // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from
             // `UPLOAD_ACCEPT`, so the picker never opens and the press answers
             // with nothing at all.
@@ -5188,20 +5416,10 @@ function CanvasSpaceInner({
                 ? resetImageFromMenu
                 : undefined;
             })()}
-            // History opens the browse + restore panel for editable content
-            // nodes (#1619); groups / read-only get no item. Which types have a
-            // history is `HISTORY_MODALITIES` — the same set the panel and the
-            // task list's Replace read, so a modality cannot be offered a panel
-            // one of them refuses to act on. Browsing itself is gate-free (only
-            // restore is gated).
-            onOpenHistory={(() => {
-              const contentNode = nodes.find((n) => n.id === nodeMenu.nodeId);
-              return !nodeMenu.isGroup &&
-              !readOnly &&
-              HISTORY_MODALITIES.has(contentNode?.type ?? '')
-                ? openHistoryFromMenu
-                : undefined;
-            })()}
+            onOpenHistory={menuHasHistory ? openHistoryFromMenu : undefined}
+            // Replace takes its old content back from the history, so it is
+            // offered on exactly the nodes History is (inner#2329 design 7.4).
+            onReplace={menuHasHistory ? replaceFromMenu : undefined}
             // Snapshot is on a text node's menu and nowhere else: every other
             // modality's content is an asset that already has a row of its own.
             // It is there even with nothing to keep, disabled — a user looking
@@ -5271,6 +5489,18 @@ function CanvasSpaceInner({
             onOpenChange={onEdgeMenuOpenChange}
             onDelete={deleteEdgeFromMenu}
           />
+          {annotatingNode !== undefined ? (
+            <MediaAnnotationDialog
+              projectId={projectId}
+              spaceId={spaceId}
+              node={annotatingNode}
+              myRole={myRole}
+              viewerId={viewerId}
+              readOnly={readOnly}
+              initialThreadId={annotatingThreadId}
+              onClose={closeAnnotations}
+            />
+          ) : null}
         </div>
       </PeerActivityContext.Provider>
     </CanvasActionsContext.Provider>

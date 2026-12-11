@@ -399,3 +399,27 @@ export async function lockGrantMemberRole(studioId: string, userId: string, tx: 
     .for("no key update").limit(1);
   return rows[0] ? rows[0].role as StudioRole : null;
 }
+
+/** Where and how to mail a Studio's admin about that Studio. */
+export interface AdminMailFacts {
+  email: string;
+  locale: string;
+  studioName: string;
+}
+
+/**
+ * The admin's address and language, with the Studio's name, for a mail about that Studio.
+ * @param studioId - The Studio the mail is about.
+ * @param userId - Its admin.
+ * @returns The facts, or null when the account or the Studio is gone.
+ * @throws {Error} When the read fails.
+ */
+export async function adminMailFacts(studioId: string, userId: string): Promise<AdminMailFacts | null> {
+  const rows = await db
+    .select({ email: users.email, locale: users.locale, studioName: studios.name })
+    .from(users)
+    .innerJoin(studios, and(eq(studios.id, studioId), isNull(studios.deletedAt)))
+    .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+    .limit(1);
+  return rows[0] ?? null;
+}

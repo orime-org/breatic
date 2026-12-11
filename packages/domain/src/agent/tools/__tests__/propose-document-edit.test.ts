@@ -15,8 +15,8 @@ import {
   documentEditInputSchema,
   makeProposeDocumentEdit,
   renderDocumentProposalForModel,
-  type OpenDocument,
 } from "@domain/agent/tools/propose-document-edit.js";
+import type { ReadDocument } from "@domain/agent/tools/read-document.js";
 
 const PROPOSAL_ID = "33333333-3333-4333-8333-333333333333";
 
@@ -32,7 +32,7 @@ function block(id: string, type: string, text: string, more: Partial<ChatDocumen
   return { id, type, text, lossy: false, partial: false, ...more };
 }
 
-const DOC: OpenDocument = {
+const DOC: ReadDocument = {
   spaceId: "44444444-4444-4444-8444-444444444444",
   spaceName: "Storyboard",
   blocks: [
@@ -48,20 +48,20 @@ const DOC: OpenDocument = {
 /**
  * The answer for one input.
  * @param input - What the agent sent.
- * @param open - The open document, or null.
+ * @param open - The document as last read.
  * @returns The answer.
  */
-function answer(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument | null = DOC): ReturnType<typeof answerDocumentEdit> {
+function answer(input: Parameters<typeof answerDocumentEdit>[0], open: ReadDocument = DOC): ReturnType<typeof answerDocumentEdit> {
   return answerDocumentEdit(input, open, PROPOSAL_ID);
 }
 
 /**
  * Why an answer was refused.
  * @param input - What the agent sent.
- * @param open - The open document, or null.
+ * @param open - The document as last read.
  * @returns The reason.
  */
-function refusal(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument | null = DOC): string {
+function refusal(input: Parameters<typeof answerDocumentEdit>[0], open: ReadDocument = DOC): string {
   const got = answer(input, open);
   if (got.placed) throw new Error("expected a refusal");
   return got.reason;
@@ -124,11 +124,53 @@ describe("a proposal that holds together", () => {
   });
 });
 
-describe("a refused proposal says what is wrong and the facts to fix it", () => {
-  it("when the user has no readable document open", () => {
-    expect(refusal({ kind: "insert", body: "x", title: "t" }, null)).toMatch(/no document open/i);
+describe("a proposal on what was not read is turned away, saying to read it first (inner#2258)", () => {
+  it("when the conversation has not read the document it names", async () => {
+    const tool = makeProposeDocumentEdit();
+    const run = tool.execute?.({ space_id: "never-read", kind: "insert", body: "x", title: "t" }, {
+      toolCallId: "c1",
+      messages: [],
+      context: { readDocuments: [DOC] },
+    });
+
+    await expect(Promise.resolve(run)).rejects.toThrow(/read[^.]*first/i);
   });
 
+  it("when only a range was read and the block is outside it, with the range there is", () => {
+    const range: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2 };
+
+    expect(() => answer({ kind: "rewrite", block: 5, body: "x", title: "t" }, range)).toThrow(/block 5\b.*2 to 3.*read[^.]*first/i);
+    expect(answer({ kind: "rewrite", block: 2, body: "x", title: "t" }, range)).toMatchObject({ placed: true, blockId: "p1" });
+  });
+
+  it("when a range from block 1 was read and the block is in the document past it", () => {
+    const range: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(0, 2), blocksTotal: 6 };
+
+    expect(() => answer({ kind: "rewrite", block: 4, body: "x", title: "t" }, range)).toThrow(/block 4\b.*1 to 2.*read block 4 first/i);
+  });
+
+  it("when a whole read was cut short and the block is in the document past what it showed", () => {
+    const cut: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(0, 3), blocksTotal: 6 };
+
+    expect(() => answer({ kind: "rewrite", block: 5, body: "x", title: "t" }, cut)).toThrow(/block 5\b.*1 to 3.*read block 5 first/i);
+  });
+});
+
+describe("a proposal on a block the document does not have says how many it has (inner#2258)", () => {
+  it("after a whole read", () => {
+    const whole: ReadDocument = { ...DOC, blocksTotal: 6 };
+
+    expect(refusal({ kind: "rewrite", block: 9, body: "x", title: "t" }, whole)).toMatch(/no block 9\b.*6 blocks/i);
+  });
+
+  it("after a range was read, rather than saying to read it", () => {
+    const range: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2, blocksTotal: 6 };
+
+    expect(refusal({ kind: "rewrite", block: 9, body: "x", title: "t" }, range)).toMatch(/no block 9\b.*6 blocks/i);
+  });
+});
+
+describe("a refused proposal says what is wrong and the facts to fix it", () => {
   it("when a comment or a rewrite names no block", () => {
     expect(refusal({ kind: "rewrite", body: "x", title: "t" })).toMatch(/rewrite names the block/i);
     expect(refusal({ kind: "comment", quote: "gate", body: "x", title: "t" })).toMatch(/comment names the block/i);
@@ -175,14 +217,14 @@ describe("what the model reads back", () => {
 });
 
 describe("the tool", () => {
-  it("reads the open document from its context and gives each proposal its own id", async () => {
+  it("reads the document it names from the documents read in its context and gives each proposal its own id", async () => {
     const tool = makeProposeDocumentEdit();
     const run = (): Promise<unknown> =>
       Promise.resolve(
-        tool.execute?.({ kind: "insert", body: "x", title: "t" }, {
+        tool.execute?.({ space_id: DOC.spaceId, kind: "insert", body: "x", title: "t" }, {
           toolCallId: "c1",
           messages: [],
-          context: { openDocument: DOC },
+          context: { readDocuments: [DOC] },
         }),
       );
 
@@ -216,5 +258,128 @@ describe("the tool's description", () => {
 
   it("says the document has three heading levels (review round 4)", () => {
     expect(makeProposeDocumentEdit().description).toMatch(/headings? .*levels? 1 to 3|#, ## and ###/i);
+  });
+});
+
+describe("a proposal names the document it goes to (inner#2258)", () => {
+  const insert = { kind: "insert" as const, body: "x", title: "t" };
+
+  it("takes the document's Space id", () => {
+    expect(documentEditInputSchema.safeParse({ ...insert, space_id: DOC.spaceId }).success).toBe(true);
+  });
+
+  it("refuses a proposal that names no document", () => {
+    expect(documentEditInputSchema.safeParse(insert).success).toBe(false);
+  });
+
+  it("tells the model to read the document first and to name it by its id, not to look for the Space the user has open", () => {
+    const description = makeProposeDocumentEdit().description ?? "";
+
+    expect(description).toContain("space_id");
+    expect(description).toMatch(/read/i);
+    expect(description).not.toContain("The Space the user has open");
+  });
+});
+
+describe("a setting card proposal (inner#2322 design 4.2)", () => {
+  const SCRIPT = "55555555-5555-4555-8555-555555555555";
+  /** A whole character as the extract tool returns one, with a suggestion for the field the script leaves out. */
+  const FORREST = {
+    kind: "character" as const,
+    name: "阿甘",
+    scenes: "1, 3, 7",
+    fields: { age: "30 岁左右", gender: "男", identity: "退伍军人", look: "平头", outfit: "浅色西装", personality: "" },
+    suggestions: [{ field: "personality" as const, value: "单纯、执着", basis: "第 3、7 场" }],
+  };
+  /** A card proposal as the model sends it, without the document it names. */
+  const card = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ kind: "card", card: FORREST, title: "Forrest's card", ...over });
+  /** The answer, with the Spaces this conversation has read. */
+  const cardAnswer = (input: Record<string, unknown>, readSpaceIds: readonly string[] = [DOC.spaceId]): ReturnType<typeof answerDocumentEdit> =>
+    (answerDocumentEdit as (...args: unknown[]) => ReturnType<typeof answerDocumentEdit>)(input, DOC, PROPOSAL_ID, readSpaceIds);
+  /** Why a card proposal was refused. */
+  const cardRefusal = (input: Record<string, unknown>, readSpaceIds?: readonly string[]): string => {
+    const got = cardAnswer(input, readSpaceIds);
+    if (got.placed) throw new Error("expected a refusal");
+    return got.reason;
+  };
+
+  it("is taken by the input schema with a card in the extract item's shape and no body", () => {
+    expect(documentEditInputSchema.safeParse({ ...card(), space_id: DOC.spaceId }).success).toBe(true);
+  });
+
+  it("lands at the end with the whole item, its suggestions, and the document itself as the source when none is named", () => {
+    const got = cardAnswer(card());
+
+    expect(got).toMatchObject({
+      placed: true,
+      kind: "card",
+      blockId: null,
+      card: {
+        kind: "character",
+        item: { name: "阿甘", scenes: "1, 3, 7", fields: FORREST.fields, suggestions: FORREST.suggestions },
+        sourceSpaceId: DOC.spaceId,
+      },
+    });
+    expect(documentProposalSchema.safeParse(got).success).toBe(true);
+  });
+
+  it("goes after the block it names", () => {
+    expect(cardAnswer(card({ block: 2 }))).toMatchObject({ placed: true, kind: "card", blockId: "p1", heading: "Scene 1" });
+  });
+
+  it("names its card in the body, so a card read back as text still says what it was", () => {
+    const got = cardAnswer(card());
+
+    expect(got.placed && got.body).toContain("阿甘");
+  });
+
+  it("records the Space its content came from when that Space was read in this conversation", () => {
+    expect(cardAnswer(card({ source_space_id: SCRIPT }), [DOC.spaceId, SCRIPT])).toMatchObject({ card: { sourceSpaceId: SCRIPT } });
+  });
+
+  it("is refused when the Space its content came from was not read in this conversation, listing the ones that were", () => {
+    const reason = cardRefusal(card({ source_space_id: SCRIPT }), [DOC.spaceId]);
+
+    expect(reason).toContain(SCRIPT);
+    expect(reason).toContain(DOC.spaceId);
+  });
+
+  it.each([
+    ["a field of its kind missing", { ...FORREST, fields: { age: "30" } }],
+    ["a field no character card has", { ...FORREST, fields: { ...FORREST.fields, shotSize: "Close" } }],
+    ["a suggestion for a field the kind does not have", { ...FORREST, suggestions: [{ field: "shotSize", value: "x", basis: "y" }] }],
+  ])("is refused with %s, naming the fields its kind has", (_name, bad) => {
+    expect(cardRefusal(card({ card: bad }))).toMatch(/age.*gender.*identity.*look.*outfit.*personality/);
+  });
+
+  it("is refused with a suggestion on a field that already has a value, naming that field (inner#2322)", () => {
+    const reason = cardRefusal(card({ card: { ...FORREST, suggestions: [...FORREST.suggestions, { field: "look", value: "中等身材", basis: "第 1 场" }] } }));
+
+    expect(reason).toMatch(/only on a field left empty/);
+    expect(reason).toContain("look");
+    expect(reason).not.toContain("personality");
+  });
+
+  it("is refused with an empty name", () => {
+    expect(cardRefusal(card({ card: { ...FORREST, name: "  " } }))).toMatch(/card has no name/i);
+  });
+
+  it.each(["scene", "prop", "shot"] as const)("takes a %s card with its own kind's fields", (kind) => {
+    const fields = { scene: ["place", "interiorExterior", "time", "lightWeather", "mood", "setDressing"], prop: ["shape", "material", "color", "owner", "storyRole"], shot: ["shotSize", "angle", "movement", "picture", "sound", "duration", "notes"] }[kind];
+    const item = { kind, name: "x", scenes: "", fields: Object.fromEntries(fields.map((f) => [f, "v"])), suggestions: [] };
+
+    expect(cardAnswer(card({ card: item }))).toMatchObject({ placed: true, card: { kind } });
+  });
+
+  it("is refused without a card, and a card is refused on another kind of proposal", () => {
+    expect(cardRefusal({ kind: "card", title: "t" })).toMatch(/card/i);
+    expect(cardRefusal({ kind: "insert", body: "x", title: "t", card: FORREST })).toMatch(/card/i);
+  });
+
+  it("is described to the model with the four kinds and that the user applies it", () => {
+    const description = makeProposeDocumentEdit().description ?? "";
+
+    expect(description).toMatch(/setting card/i);
+    for (const kind of ["character", "scene", "prop", "shot"]) expect(description).toContain(kind);
   });
 });

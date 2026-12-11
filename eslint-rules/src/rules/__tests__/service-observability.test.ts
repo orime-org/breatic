@@ -11,25 +11,35 @@ ruleTester.run("service-observability", serviceObservability, {
   valid: [
     {
       filename: entry,
-      code: `initLogger("collab");\nstartHealthServer(1235);`,
+      code: `initLogger("collab");\nstartHealthServer(1235);
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);`,
     },
     {
       filename: "/repo/packages/server/src/index.ts",
-      code: `const log = createLogger("server");\nstartHealthServer(3001);`,
+      code: `const log = createLogger("server");\nstartHealthServer(3001);
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);`,
     },
     {
       filename: "/repo/packages/worker/src/index.ts",
-      code: `logger.info("up");\nstartHealthServer(9101);`,
+      code: `logger.info("up");\nstartHealthServer(9101);
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);`,
     },
     // A child or scoped logger reads through a member.
     {
       filename: entry,
-      code: `deps.logger.warn("x");\nstartHealthServer(1);`,
+      code: `deps.logger.warn("x");\nstartHealthServer(1);
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);`,
     },
     // Either may be reached through a namespace import.
     {
       filename: entry,
-      code: `initLogger("collab");\ncore.startHealthServer(1);`,
+      code: `initLogger("collab");\ncore.startHealthServer(1);
+process.on("uncaughtException", fail);
+process.on("unhandledRejection", fail);`,
     },
   ],
   invalid: [
@@ -41,6 +51,7 @@ ruleTester.run("service-observability", serviceObservability, {
       errors: [
         { messageId: "noLogger" },
         { messageId: "noHealthServer" },
+        { messageId: "noCrashHandler" },
       ],
     },
     {
@@ -49,17 +60,18 @@ ruleTester.run("service-observability", serviceObservability, {
       errors: [
         { messageId: "noLogger" },
         { messageId: "noHealthServer" },
+        { messageId: "noCrashHandler" },
       ],
     },
     {
       filename: entry,
       code: `initLogger("collab");`,
-      errors: [{ messageId: "noHealthServer" }],
+      errors: [{ messageId: "noHealthServer" }, { messageId: "noCrashHandler" }],
     },
     {
       filename: entry,
       code: `startHealthServer(1235);`,
-      errors: [{ messageId: "noLogger" }],
+      errors: [{ messageId: "noLogger" }, { messageId: "noCrashHandler" }],
     },
     // An import is not a wire. The guard this replaces matched text, so a
     // file containing only these two imports satisfied it.
@@ -69,6 +81,7 @@ ruleTester.run("service-observability", serviceObservability, {
       errors: [
         { messageId: "noLogger" },
         { messageId: "noHealthServer" },
+        { messageId: "noCrashHandler" },
       ],
     },
     // A name mentioned in a comment or a string is not a call either.
@@ -78,6 +91,7 @@ ruleTester.run("service-observability", serviceObservability, {
       errors: [
         { messageId: "noLogger" },
         { messageId: "noHealthServer" },
+        { messageId: "noCrashHandler" },
       ],
     },
     // console is not a logger — another rule bans it in libraries, and
@@ -85,7 +99,19 @@ ruleTester.run("service-observability", serviceObservability, {
     {
       filename: entry,
       code: `console.info("up");\nstartHealthServer(1);`,
-      errors: [{ messageId: "noLogger" }],
+      errors: [{ messageId: "noLogger" }, { messageId: "noCrashHandler" }],
+    },
+    // A service that crashes prints its error itself, around the redacting
+    // logger, unless the entry handles both kinds of crash (inner#2244).
+    {
+      filename: entry,
+      code: `initLogger("collab");\nstartHealthServer(1);\nprocess.on("uncaughtException", fail);`,
+      errors: [{ messageId: "noCrashHandler" }],
+    },
+    {
+      filename: entry,
+      code: `initLogger("collab");\nstartHealthServer(1);\nprocess.on("unhandledRejection", fail);\nprocess.on("exit", fail);`,
+      errors: [{ messageId: "noCrashHandler" }],
     },
   ],
 });

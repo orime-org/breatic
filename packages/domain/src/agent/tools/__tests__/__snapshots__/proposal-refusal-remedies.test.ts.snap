@@ -114,7 +114,7 @@ exports[`every refusal states its fault, its rule and its facts > material-wrong
 
 exports[`every refusal states its fault, its rule and its facts > mode-unbacked (0): is met and says what is wrong 1`] = `"No model here backs "no-such-mode" on an image node. It offers: t2i, i2i."`;
 
-exports[`every refusal states its fault, its rule and its facts > model-not-in-mode (0): is met and says what is wrong 1`] = `""nano-banana-pro-edit-ultra" does not back "t2i". Those that do: gpt-image-2.5-sunburst-text-to-image, grok-imagine-image-v2.0-text-to-image, nano-banana-2, recraft-v4.1-pro-text-to-vector, riverflow-2.0-pro-text-to-image, krea-v2-large-text-to-image, ideogram-v3-quality, seedream-v5.5-text-to-image, recraft-v4-style-text-to-image."`;
+exports[`every refusal states its fault, its rule and its facts > model-not-in-mode (0): is met and says what is wrong 1`] = `""nano-banana-pro-edit-ultra" does not back "t2i". Those that do: gpt-image-2.6-sunburst-text-to-image, gpt-image-2.6-flare-text-to-image, grok-imagine-image-v2.0-text-to-image, nano-banana-2, riverflow-2.0-pro-text-to-image, krea-v2-large-text-to-image, ideogram-v3-quality, seedream-v5.5-text-to-image, recraft-v4-style-text-to-image."`;
 
 exports[`every refusal states its fault, its rule and its facts > no-mode-model (0): is met and says what is wrong 1`] = `"Node 0 generates, so it needs a mode and a model."`;
 
@@ -127,6 +127,8 @@ exports[`every refusal states its fault, its rule and its facts > notes-missing 
 exports[`every refusal states its fault, its rule and its facts > nothing-generates (0): is met and says what is wrong 1`] = `"Nothing here generates, so a card placed from this leaves the user nothing to press."`;
 
 exports[`every refusal states its fault, its rule and its facts > nothing-generates-words (0): is met and says what is wrong 1`] = `"Nothing here generates, so these are words the user reads and takes from your message: words with nothing generating belong in your reply."`;
+
+exports[`every refusal states its fault, its rule and its facts > output-count-not-offered (0): is met and says what is wrong, and its one fix clears it 1`] = `"outputCount 3 is not a count the image panel offers; it takes 1, 2, 4. On node 0 ("Gen"), set outputCount to one of 1, 2, 4."`;
 
 exports[`every refusal states its fault, its rule and its facts > param-box (0): is met and says what is wrong, and its one fix clears it 1`] = `""lyrics" is written in a box of its own on the panel, and nothing set here reaches it. A written text node goes into "Gen" by an edge with into: "lyrics", which landing @s into that box, and no ref. On node 1 ("Gen"), leave "lyrics" out of params."`;
 
@@ -148,7 +150,7 @@ exports[`every refusal states its fault, its rule and its facts > param-pool (0)
 
 exports[`every refusal states its fault, its rule and its facts > param-slot (0): is met and says what is wrong, and its one fix clears it 1`] = `""style_images" is a slot for the user's own material, which nodes reach and nothing set here does. An empty image node goes into "Gen" by an edge with into: "style_images" and a note saying to pick it there and no ref. An image node holding material goes into "Gen" through fills "style_images" on "Gen", with no edge and no ref. On node 0 ("Gen"), leave "style_images" out of params."`;
 
-exports[`every refusal states its fault, its rule and its facts > param-storyboard (0): is met and says what is wrong, and its one fix clears it 1`] = `""multi_prompt" is set by the node's shots. On node 0 ("Gen"), leave "multi_prompt" out of params."`;
+exports[`every refusal states its fault, its rule and its facts > param-storyboard (0): is met and says what is wrong, and its one fix clears it 1`] = `""shots" is set by the node's shots. On node 0 ("Gen"), leave "shots" out of params."`;
 
 exports[`every refusal states its fault, its rule and its facts > param-storyboard-other-mode (0): is met and says what is wrong, and its one fix clears it 1`] = `""shots" is set by shots, and "gemini-omni-1.1-flash-image-to-video" takes no shots in "first_last". On node 0 ("Gen"), leave "shots" out of params."`;
 
@@ -194,17 +196,11 @@ exports[`every refusal states its fault, its rule and its facts > ref-self (1): 
 
 exports[`every refusal states its fault, its rule and its facts > ref-self (2): is met and says what is wrong, and its one fix clears it 1`] = `""A" @s itself with {"ref": 0}, and a node cannot @ itself. On node 0 ("A"), take every {"ref": 0} out."`;
 
-exports[`every refusal states its fault, its rule and its facts > script-too-long-for-shot (0): is met and says what is wrong 1`] = `""Words" is longer than the 512 characters "kling-v3.0-4k-text-to-video" takes for one shot, so @'ing it into a shot is refused at Generate."`;
-
 exports[`every refusal states its fault, its rule and its facts > shot-empty (0): is met and says what is wrong 1`] = `"Shot 1 writes nothing. Every shot needs its own words."`;
-
-exports[`every refusal states its fault, its rule and its facts > shot-too-long (0): is met and says what is wrong 1`] = `"Shot 1 is 600 characters, longer than the 512 characters "kling-v3.0-4k-text-to-video" takes for one shot."`;
 
 exports[`every refusal states its fault, its rule and its facts > shots-duration (0): is met and says what is wrong 1`] = `"The shots add up to 5 seconds and duration is 8."`;
 
 exports[`every refusal states its fault, its rule and its facts > shots-not-taken (0): is met and says what is wrong, and its one fix clears it 1`] = `""nano-banana-2" takes no shots in "t2i". On node 0 ("Gen"), leave shots out."`;
-
-exports[`every refusal states its fault, its rule and its facts > shots-with-auto (0): is met and says what is wrong 1`] = `"auto_shots lets "kling-v3.0-4k-text-to-video" plan the shots itself, and this node writes its shots out."`;
 
 exports[`every refusal states its fault, its rule and its facts > shots-with-prompt (0): is met and says what is wrong, and its one fix clears it 1`] = `"With shots the main prompt is not sent; its words, refs and notes go in the shots. On node 0 ("Gen"), leave prompt out."`;
 
@@ -218,15 +214,15 @@ exports[`every refusal states its fault, its rule and its facts > sources-over-r
 
 exports[`every refusal states its fault, its rule and its facts > speakers-missing (0): is met and says what is wrong 1`] = `""gemini-3.8-flash-text-to-speech" reads a dialogue between 2 speakers, each named and voiced in params speakers, and this proposal completes 1 of them."`;
 
-exports[`every refusal states its fault, its rule and its facts > style-line-break (0): is met and says what is wrong 1`] = `""Bed"'s style segment holds a line break. A style is one paragraph, with no line break in its words."`;
+exports[`every refusal states its fault, its rule and its facts > style-line-break (0): is met and says what is wrong 1`] = `""Still"'s style segment holds a line break. A style is one paragraph, with no line break in its words."`;
 
-exports[`every refusal states its fault, its rule and its facts > style-not-in-set (0): is met and says what is wrong 1`] = `""Bed" names style "white-flash", which set "film-styles" of template "style-sound-bed" does not hold."`;
+exports[`every refusal states its fault, its rule and its facts > style-not-in-set (0): is met and says what is wrong 1`] = `""Still" names style "white-flash", which set "film-styles" of template "film-style-still" does not hold."`;
 
-exports[`every refusal states its fault, its rule and its facts > style-not-last (0): is met and says what is wrong 1`] = `""Bed" writes words after its style segment. The style segment is the prompt's last paragraph."`;
+exports[`every refusal states its fault, its rule and its facts > style-not-last (0): is met and says what is wrong 1`] = `""Still" writes words after its style segment. The style segment is the prompt's last paragraph."`;
 
 exports[`every refusal states its fault, its rule and its facts > style-outside-prompt (0): is met and says what is wrong 1`] = `""Clip" writes a style segment in a shot. A style segment goes only in the node's prompt, as its last paragraph."`;
 
-exports[`every refusal states its fault, its rule and its facts > style-repeated (0): is met and says what is wrong 1`] = `""Bed" writes 2 style segments. A prompt takes one style, once."`;
+exports[`every refusal states its fault, its rule and its facts > style-repeated (0): is met and says what is wrong 1`] = `""Still" writes 2 style segments. A prompt takes one style, once."`;
 
 exports[`every refusal states its fault, its rule and its facts > style-untemplated (0): is met and says what is wrong 1`] = `""Loose" writes a style segment and names no template. Only a node of a template that picks a style takes one."`;
 
@@ -280,7 +276,7 @@ exports[`every refusal states its fault, its rule and its facts > template-tweak
 
 exports[`every refusal states its fault, its rule and its facts > template-tweak-unfilled (1): is met and says what is wrong, and its one fix clears it 1`] = `""Gen" still holds the blanks "Ava's first line". On node 0 ("Gen"), write each one from what the user said, or ask them, make takes first, or choose it, as your working rules say, and send the words in its place."`;
 
-exports[`every refusal states its fault, its rule and its facts > template-unknown (0): is met and says what is wrong 1`] = `"No template "no-such-template". Templates: costume-sheet, character-bible, expression-sheet, character-design-from-text, single-view-refs-scene, identity-locked-sequence, character-showcase-orbit, storyboard-grid-25, storyboard-sheet-9, comic-page, comic-4koma, storyboard-to-video, comic-page-to-motion, comic-panels-to-shots, scene-plate, drama-single-scene, short-drama-reversal, emotional-dialogue-timeline, horror-suspense, short-drama-episode, fight-duel-one-take, fight-exchange-short, fight-duel-locked, hero-orbit-reveal, bullet-time-moment, impact-frame-hit, cartoon-gag, 3d-cartoon-short, stop-motion-short, anime-scene, anime-action-climax, anime-opening-15s, mv-style-sheet, mv-performer-sheet, beat-synced-music-clip, music-first-mv, song-with-lyrics, mv-chorus-performance, mv-full, product-ad-15s, ugc-creator-review, livestream-pitch, hype-then-twist-ad, product-commercial-shotlist, unboxing-ad, variant-carousel-ad, product-hero-still, product-hero-motion, product-turntable-360, product-particle-reveal, product-hero-direct-i2v, product-state-change, app-launch-promo, brand-origin-film, launch-story-3-beat, promo-film-assembled, food-money-shot, recipe-process-montage, dish-hero-still, space-tour-single-take, room-staging-still, renovation-before-after, day-to-night-exterior, before-after-reveal, listing-walkthrough-15s, property-full-tour, fashion-lookbook, try-on-still, lookbook-multi-look, pet-selfie-vlog, phone-vlog-realism, retro-found-footage, time-freeze-rewind, bullet-time-mishap, beat-sync-outfit-change, pov-continuous-shot, carried-object-transition, fisheye-clone-pov, flash-photo-dump-grid, game-ui-livestream, travel-city-walk, twist-comedy-skit, vertical-15s-quick-tip, talking-presenter, talking-head-pitch, two-speaker-talk, talking-own-voice, name-as-world-typography, destination-festival-poster, photo-paper-diorama, film-style-still, film-style-shot, era-walkthrough-montage, style-sound-bed, cinematic-15s-arc, landscape-3-shot, epic-fantasy-scifi, trailer-beat-3-shot, transformation-6-shot, long-form-acts, vehicle-speed-cutlist, sports-live-coverage, extreme-sports-run, ambience-sfx-bed, voice-line, two-voice-dialogue, underscore-bgm, voice-from-descriptor, song-cover, voice-clone-line, score-for-my-video, music-mood-from-image, clip-ambience-foley, section-mapped-score, reference-video-remix, seamless-bridge, comic-drama-cast-sheet, comic-drama-episode, narrated-motion-comic, comic-drama-voice-line."`;
+exports[`every refusal states its fault, its rule and its facts > template-unknown (0): is met and says what is wrong 1`] = `"No template "no-such-template". Templates: costume-sheet, character-bible, expression-sheet, character-design-from-text, single-view-refs-scene, identity-locked-sequence, character-showcase-orbit, storyboard-grid-25, storyboard-sheet-9, comic-page, comic-4koma, storyboard-to-video, comic-page-to-motion, comic-panels-to-shots, scene-plate, drama-single-scene, short-drama-reversal, emotional-dialogue-timeline, horror-suspense, short-drama-episode, fight-duel-one-take, fight-exchange-short, fight-duel-locked, hero-orbit-reveal, bullet-time-moment, impact-frame-hit, cartoon-gag, 3d-cartoon-short, stop-motion-short, anime-scene, anime-action-climax, anime-opening-15s, mv-style-sheet, mv-performer-sheet, beat-synced-music-clip, music-first-mv, song-with-lyrics, mv-chorus-performance, mv-full, product-ad-15s, ugc-creator-review, livestream-pitch, hype-then-twist-ad, product-commercial-shotlist, unboxing-ad, variant-carousel-ad, product-hero-still, product-hero-motion, product-turntable-360, product-particle-reveal, product-hero-direct-i2v, product-state-change, app-launch-promo, brand-origin-film, launch-story-3-beat, promo-film-assembled, food-money-shot, recipe-process-montage, dish-hero-still, space-tour-single-take, room-staging-still, renovation-before-after, day-to-night-exterior, before-after-reveal, listing-walkthrough-15s, property-full-tour, fashion-lookbook, try-on-still, lookbook-multi-look, pet-selfie-vlog, phone-vlog-realism, retro-found-footage, time-freeze-rewind, bullet-time-mishap, beat-sync-outfit-change, pov-continuous-shot, carried-object-transition, fisheye-clone-pov, flash-photo-dump-grid, game-ui-livestream, travel-city-walk, twist-comedy-skit, vertical-15s-quick-tip, talking-presenter, talking-head-pitch, two-speaker-talk, talking-own-voice, name-as-world-typography, destination-festival-poster, photo-paper-diorama, film-style-still, era-walkthrough-montage, cinematic-15s-arc, landscape-3-shot, epic-fantasy-scifi, trailer-beat-3-shot, transformation-6-shot, long-form-acts, vehicle-speed-cutlist, sports-live-coverage, extreme-sports-run, ambience-sfx-bed, voice-line, two-voice-dialogue, underscore-bgm, voice-from-descriptor, song-cover, voice-clone-line, score-for-my-video, music-mood-from-image, clip-ambience-foley, section-mapped-score, reference-video-remix, seamless-bridge, comic-drama-cast-sheet, comic-drama-episode, narrated-motion-comic, comic-drama-voice-line."`;
 
 exports[`every refusal states its fault, its rule and its facts > template-unknown (1): is met and says what is wrong 1`] = `"No template "no-such-template". Templates: fixture-sheet, fixture-solo, fixture-steps, fixture-shots."`;
 
@@ -288,7 +284,7 @@ exports[`every refusal states its fault, its rule and its facts > text-generates
 
 exports[`every refusal states its fault, its rule and its facts > text-source (0): is met and says what is wrong 1`] = `""Copy" is an empty text node, which the user makes in one click; words go on a written node."`;
 
-exports[`every refusal states its fault, its rule and its facts > too-many-shots (0): is met and says what is wrong 1`] = `""kling-v3.0-4k-text-to-video" takes at most 6 shots, and this proposal gives 7."`;
+exports[`every refusal states its fault, its rule and its facts > too-many-shots (0): is met and says what is wrong 1`] = `""kling-v4.0-text-to-video" takes at most 6 shots, and this proposal gives 7."`;
 
 exports[`every refusal states its fault, its rule and its facts > way-over-room (0): is met and says what is wrong 1`] = `""qwen-image-edit-multiple-angles" takes 3 image node(s) by "pool", and 4 are going that way ("Pic 0", "Pic 1", "Pic 2", "Pic 3"). An empty image node goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first."`;
 

@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { DeadlinePassed, encodeTaskFailure, setLocale, setLocaleMessages } from "@breatic/shared";
-import { BilledAnswerLost, costsOf, DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamTaskFailed, type Cost } from "@breatic/provider";
+import { DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 import { logger } from "@breatic/core";
 
@@ -35,36 +35,26 @@ const NONE = { clones: [], retiredClones: [], warnings: [] };
 const LATER = Date.now() + 3_600_000;
 
 /**
- * A ticket at one phase, with its next step for a send ticket.
+ * A ticket at one phase, its next step a generation.
  * @param version - Its version.
  * @param phase - Its phase.
- * @param kind - The next step's kind, for a send ticket.
  * @returns The ticket.
  */
-function ticket(version: number, phase: "send" | "running", kind = "generate"): MediaTicket {
-  return { version, phase, steps: [{ kind, status: phase === "send" ? "pending" : "submitted" }] };
+function ticket(version: number, phase: "send" | "running"): MediaTicket {
+  return { version, phase, steps: [{ kind: "generate", status: phase === "send" ? "pending" : "submitted" }] };
 }
 
 /**
  * Answers of each kind.
  */
-const send = (t: MediaTicket): MediaAnswer => ({ state: "send", ticket: t, step: { kind: ticketKind(t) }, ...NONE });
+const send = (t: MediaTicket): MediaAnswer => ({ state: "send", ticket: t, step: { kind: "generate" }, ...NONE });
 const running = (t: MediaTicket, askAgainAt = LATER): MediaAnswer => ({ state: "running", ticket: t, askAgainAt, ...NONE });
 const COST: Cost = { state: "known", usd: 0.25, source: "billing" };
 /** What the run hands provider once opened. */
 const INPUT = { prompt: "hello", params: { audio: "https://cdn/a.mp3", speed: 1 } };
 const done = (urls: string[], extra: { notice?: "rig_failed"; passedOverCosts?: Cost[] } = {}): MediaAnswer => ({
-  state: "done", outputs: urls.map((url) => ({ kind: "url" as const, url })), costs: [COST], servedBy: "fal", passedOverCosts: [], ...extra, ...NONE,
+  state: "done", outputs: urls.map((url) => ({ kind: "url" as const, url })), costs: [COST], servedBy: "reseller", passedOverCosts: [], ...extra, ...NONE,
 });
-
-/**
- * The kind of a fake ticket's next step.
- * @param t - The ticket.
- * @returns Its kind.
- */
-function ticketKind(t: MediaTicket): "generate" | "describe" {
-  return ((t.steps as { kind: "generate" | "describe" }[])[0]!.kind);
-}
 
 /**
  * A run and its dependencies over a fake runner and store.
@@ -73,11 +63,10 @@ function ticketKind(t: MediaTicket): "generate" | "describe" {
  * @param legacy - What a task from before the provider layer left behind.
  * @returns The run, its dependencies and the store.
  */
-function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, legacy = {}): { run: MediaRun; deps: MediaRunDeps; store: Held; recorded: unknown[][]; retired: unknown[][]; slot: ReturnType<typeof vi.fn> } {
+function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, legacy = {}): { run: MediaRun; deps: MediaRunDeps; store: Held; recorded: unknown[][]; retired: unknown[][] } {
   const store: Held = { ticket: null, sendingAt: null, log: [], ...held };
   const recorded: unknown[][] = [];
   const retired: unknown[][] = [];
-  const slot = vi.fn(async <T>(work: () => Promise<T>): Promise<T> => work());
   const deps: MediaRunDeps = {
     runner: {
       plan: vi.fn(),
@@ -117,7 +106,6 @@ function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, lega
     },
     sourceOf: async (url) => (url === "https://cdn/a.mp3" ? { sha256: "sha-a", durationSeconds: 12.5 } : null),
     legacy: async () => legacy,
-    readingPlace: slot as MediaRunDeps["readingPlace"],
     pollIntervalMs: 1_000,
   };
   const run: MediaRun = {
@@ -132,7 +120,7 @@ function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, lega
     outputCount: 1,
     lastAttempt: false,
   };
-  return { run, deps, store, recorded, retired, slot };
+  return { run, deps, store, recorded, retired };
 }
 
 describe("a new task", () => {
@@ -200,7 +188,7 @@ describe("a new task", () => {
 
     expect(deps.runner.send).toHaveBeenCalledTimes(2);
     // A generation writes as many outputs as it has nodes for.
-    expect(result).toEqual({ outputs: [{ kind: "url", url: "https://up/a.wav" }], costs: [COST], servedBy: "fal", passedOverCosts: [] });
+    expect(result).toEqual({ outputs: [{ kind: "url", url: "https://up/a.wav" }], costs: [COST], servedBy: "reseller", passedOverCosts: [] });
   });
 
   it("tells every send whether it is the caller's last try, so an optional step is given up then", async () => {
@@ -222,7 +210,7 @@ describe("a new task", () => {
 
     const result = await runMedia(run, deps);
 
-    expect(result).toEqual({ outputs: [{ kind: "url", url: "https://up/a.glb" }], costs: [COST], servedBy: "fal", passedOverCosts: [RIG], notice: "rig_failed" });
+    expect(result).toEqual({ outputs: [{ kind: "url", url: "https://up/a.glb" }], costs: [COST], servedBy: "reseller", passedOverCosts: [RIG], notice: "rig_failed" });
   });
 
   it("keeps the sending mark of a send that finished the run, for the caller to clear once the result is recorded", async () => {
@@ -299,35 +287,95 @@ describe("a task holding a ticket", () => {
   });
 });
 
-describe("a description step", () => {
-  it("is sent inside a reading place, and its mark is written only once inside", async () => {
-    const { run, deps, store, slot } = setup({ ticket: ticket(3, "send", "describe") }, {
-      send: vi.fn(async () => {
-        expect(slot).toHaveBeenCalledTimes(1);
-        return running(ticket(4, "running"));
-      }),
+describe("a synchronous step (inner#2160)", () => {
+  /**
+   * A send ticket whose next step is one synchronous call, as provider stores it.
+   * @param version - Its version.
+   * @returns The ticket.
+   */
+  const syncTicket = (version: number): MediaTicket => ({ ...ticket(version, "send"), syncSend: true });
+  const syncSend = (t: MediaTicket): MediaAnswer => ({ state: "send", ticket: t, step: { kind: "generate", sync: true }, ...NONE });
+
+  it("is handed to the sync place with its ticket stored, and the loop goes on from what the place answers", async () => {
+    const planned = syncTicket(1);
+    const { run, deps, store } = setup({}, { plan: vi.fn(async () => syncSend(planned)) });
+    const place = vi.fn(async () => running(ticket(2, "running")));
+    deps.syncPlace = place;
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(place).toHaveBeenCalledWith(planned);
+    expect(deps.runner.send).not.toHaveBeenCalled();
+    expect(store.log).toEqual(["store 1", "store 2", "clear"]);
+  });
+
+  it("goes back to the sync place, never recovering, when the task holds it with the sending mark its child job wrote", async () => {
+    const held = syncTicket(3);
+    const { run, deps } = setup({ ticket: held, sendingAt: new Date() });
+    const place = vi.fn(async () => running(ticket(4, "running")));
+    deps.syncPlace = place;
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(place).toHaveBeenCalledWith(held);
+    expect(deps.runner.recover).not.toHaveBeenCalled();
+    expect(deps.runner.send).not.toHaveBeenCalled();
+  });
+
+  it("keeps its child job's mark while it waits on that ticket, and clears it once the ticket the child answered is stored", async () => {
+    const held = syncTicket(3);
+    const { run, deps, store } = setup({ ticket: held, sendingAt: new Date() });
+    let markWhileWaiting: Date | null = null;
+    deps.syncPlace = async () => {
+      markWhileWaiting = store.sendingAt;
+      return running(ticket(4, "running"));
+    };
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(markWhileWaiting).not.toBeNull();
+    expect(store.log).toEqual(["store 4", "clear"]);
+  });
+
+  it("clears the mark the first sync job wrote before a second sync step goes to its own job", async () => {
+    const { run, deps, store } = setup({ ticket: syncTicket(3), sendingAt: new Date() });
+    const seen: (Date | null)[] = [];
+    deps.syncPlace = vi.fn(async (t: MediaTicket) => {
+      seen.push(store.sendingAt);
+      return t.version === 3 ? syncSend(syncTicket(4)) : running(ticket(5, "running"));
     });
 
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
 
-    expect(store.log[0]).toBe("mark");
+    expect(seen[1]).toBeNull();
+    expect(store.log).toEqual(["store 4", "clear", "store 5", "clear"]);
   });
 
-  it("leaves no mark when no reading place is free", async () => {
-    const full = new StillRunning(LATER);
-    const { run, deps, store } = setup({ ticket: ticket(3, "send", "describe") });
-    deps.readingPlace = async () => {
-      throw full;
-    };
+  it("is still handed to the sync place past the deadline, which alone knows whether its child already answered", async () => {
+    const held = syncTicket(3);
+    const { run, deps } = setup({ ticket: held, sendingAt: new Date() });
+    const answered = new MediaRunFailed(new Error("openrouter task failed: blocked"), [], "GPT Image 2.6");
+    const place = vi.fn(async () => Promise.reject(answered));
+    deps.syncPlace = place;
 
-    await expect(runMedia(run, deps)).rejects.toBe(full);
-    expect(store.sendingAt).toBeNull();
+    await expect(runMedia({ ...run, deadlineAt: Date.now() - 1 }, deps)).rejects.toBe(answered);
+
+    expect(place).toHaveBeenCalledWith(held);
+  });
+
+  it("is sent in place, its mark written first, when the run is given no sync place", async () => {
+    const { run, deps, store } = setup({ ticket: syncTicket(3) }, { send: vi.fn(async () => running(ticket(4, "running"))) });
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(deps.runner.send).toHaveBeenCalledOnce();
+    expect(store.log[0]).toBe("mark");
   });
 });
 
 describe("how a run ends", () => {
   it("clears the mark and rethrows a send the upstream did not take, for the queue to retry the same ticket", async () => {
-    const refused = new SendNotAccepted("fal", new Error("503"));
+    const refused = new SendNotAccepted("reseller", new Error("503"));
     const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async () => Promise.reject(refused)) });
 
     await expect(runMedia(run, deps)).rejects.toBe(refused);
@@ -340,16 +388,6 @@ describe("how a run ends", () => {
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(DeadlinePassed);
   });
 
-  it("keeps what the deadline cut, so a billed answer it lost still reaches the failed run's costs", async () => {
-    const cut = new ProviderDeadlinePassed(LATER, new BilledAnswerLost("read timed out"));
-    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async () => Promise.reject(cut)) });
-
-    const ended = await runMedia(run, deps).catch((e: unknown) => e);
-
-    expect(ended).toBeInstanceOf(DeadlinePassed);
-    expect(costsOf(ended)).toEqual([{ state: "missing", reason: "read timed out" }]);
-  });
-
   it("keeps the mark when the send got no answer, so the next pickup recovers", async () => {
     const lost = new Error("socket hang up");
     const { run, deps, store } = setup({ ticket: ticket(3, "send") }, { send: vi.fn(async () => Promise.reject(lost)) });
@@ -359,7 +397,7 @@ describe("how a run ends", () => {
   });
 
   it("fails with the upstream's reason, the mark cleared", async () => {
-    const reason = new UpstreamTaskFailed("fal", "content flagged");
+    const reason = new UpstreamTaskFailed("reseller", "content flagged");
     const { run, deps, store } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
 
     const failed = await runMedia(run, deps).catch((e: unknown) => e);
@@ -367,7 +405,7 @@ describe("how a run ends", () => {
     expect(failed).toBeInstanceOf(MediaRunFailed);
     expect((failed as MediaRunFailed).reason).toBe(reason);
     // The row and the node read an upstream's failure as they did before provider.
-    expect((failed as MediaRunFailed).message).toBe("fal task failed: content flagged");
+    expect((failed as MediaRunFailed).message).toBe("reseller task failed: content flagged");
     expect((failed as MediaRunFailed).costs).toEqual([COST]);
     expect(store.sendingAt).toBeNull();
   });
@@ -384,13 +422,13 @@ describe("how a run ends", () => {
     setLocale("en");
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
-      { upstream: "fal", kind: "missing_key", envVar: "FAL_KEY" },
+      { upstream: "openrouter", kind: "missing_key", envVar: "OPENROUTER_API_KEY" },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
     await expect(runMedia(run, deps)).rejects.toMatchObject({
       reason,
-      message: encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "FAL_KEY"] }),
+      message: encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "OPENROUTER_API_KEY"] }),
     });
   });
 
@@ -399,7 +437,7 @@ describe("how a run ends", () => {
     setLocale("en");
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "unsupported_input", reason: "WaveSpeed text maxLength 8000", limit: { field: "prompt", measure: "characters", max: 8000 } },
-      { upstream: "fal", kind: "missing_key", envVar: "FAL_KEY" },
+      { upstream: "openrouter", kind: "missing_key", envVar: "OPENROUTER_API_KEY" },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
@@ -418,10 +456,37 @@ describe("how a run ends", () => {
     await expect(runMedia(run, deps)).rejects.toMatchObject({ message: encodeTaskFailure("input_refused", { model: "Voice Model" }) });
   });
 
+  it("stores that the run's upstream is no longer offered, naming it, for each viewer's own sentence (inner#2312)", async () => {
+    const reason = new NoUpstreamAvailable("voice-model", [{ upstream: "reseller", kind: "not_offered" }]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({
+      reason,
+      message: encodeTaskFailure("upstream_not_offered", { model: "Voice Model", upstream: "reseller" }),
+    });
+  });
+
+  it("stores that the run's model left the catalog, naming no model (inner#2082)", async () => {
+    const reason = new NoUpstreamAvailable("old-model", [{ upstream: "reseller", kind: "model_withdrawn" }]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ reason, message: encodeTaskFailure("model_retired") });
+  });
+
+  it("names the upstream that ended the run, not a withdrawn one the run moved off (inner#2312)", async () => {
+    const reason = new NoUpstreamAvailable("voice-model", [
+      { upstream: "reseller", kind: "not_offered" },
+      { upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 },
+    ]);
+    const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: "No upstream can serve voice-model" });
+  });
+
   it("keeps provider's words when an upstream that had its key failed too", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
-      { upstream: "fal", kind: "failed", failure: "http_status", status: 503 },
+      { upstream: "openrouter", kind: "failed", failure: "http_status", status: 503 },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
@@ -429,22 +494,22 @@ describe("how a run ends", () => {
   });
 
   it("writes back every clone an answer made or retired, and logs its warnings", async () => {
-    const made = { upstream: "fal", kind: "voice" as const, sourceKey: "sha-a", upstreamId: "fv-1" };
+    const made = { upstream: "reseller", kind: "voice" as const, sourceKey: "sha-a", upstreamId: "fv-1" };
     const gone = { upstream: "wavespeed", kind: "voice" as const, sourceKey: "sha-a", upstreamId: "v-1" };
     const { run, deps, recorded, retired } = setup({ ticket: ticket(3, "running") }, {
-      poll: vi.fn(async (): Promise<MediaAnswer> => ({ ...done(["https://up/a.wav"]), clones: [made], retiredClones: [gone], warnings: [{ code: "upstream_switched", detail: { to: "fal" } }] })),
+      poll: vi.fn(async (): Promise<MediaAnswer> => ({ ...done(["https://up/a.wav"]), clones: [made], retiredClones: [gone], warnings: [{ code: "upstream_switched", detail: { to: "reseller" } }] })),
     });
 
     await runMedia(run, deps);
 
-    expect(recorded).toEqual([["studio-1", "fal", "voice", "sha-a", "fv-1", "deployment"]]);
+    expect(recorded).toEqual([["studio-1", "reseller", "voice", "sha-a", "fv-1", "deployment"]]);
     expect(retired).toEqual([["studio-1", "wavespeed", "voice", "v-1", "deployment"]]);
-    expect(logger.warn).toHaveBeenCalledWith({ taskId: "task-1", to: "fal" }, "upstream_switched");
+    expect(logger.warn).toHaveBeenCalledWith({ taskId: "task-1", to: "reseller" }, "upstream_switched");
   });
 
   it("writes no clone for a run outside a studio", async () => {
     const { run, deps, recorded } = setup({ ticket: ticket(3, "running") }, {
-      poll: vi.fn(async (): Promise<MediaAnswer> => ({ ...done(["https://up/a.wav"]), clones: [{ upstream: "fal", kind: "voice", sourceKey: "sha-a", upstreamId: "x" }] })),
+      poll: vi.fn(async (): Promise<MediaAnswer> => ({ ...done(["https://up/a.wav"]), clones: [{ upstream: "reseller", kind: "voice", sourceKey: "sha-a", upstreamId: "x" }] })),
     });
 
     await runMedia({ ...run, studioId: null }, deps);

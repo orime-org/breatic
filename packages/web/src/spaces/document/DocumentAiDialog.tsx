@@ -93,7 +93,6 @@ import { blockById, type ProposalAdmission } from '@web/spaces/document/document
 import { useTableFullscreen } from '@web/spaces/document/use-table-fullscreen';
 import { mediaUrlsOf, ourMediaPrefix, ourMediaPrefixReady, withMediaUrls } from '@web/spaces/document/document-external-media';
 import { inPlaceOf } from '@web/spaces/document/document-preview-styles';
-import { withShotListWidths } from '@web/spaces/document/document-ai-shot-list';
 import { frameStaticTable } from '@web/spaces/document/document-table-nodes';
 import { onEditorSettled, useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
 
@@ -144,7 +143,6 @@ function requestFor(base: Opened['base'], command: AiCommand, instructions: stri
       return { tool: 'polish', ...base };
     case 'expand':
     case 'shorten':
-    case 'storyboard':
       return { tool: command.id, ...base };
     case 'translate':
       return { tool: 'translate', ...base, language: command.language };
@@ -170,8 +168,6 @@ function titleOf(command: AiCommand, t: (key: string) => string): string {
       return t('spaces.document.commands.ai_expand');
     case 'shorten':
       return t('spaces.document.commands.ai_shorten');
-    case 'storyboard':
-      return t('spaces.document.commands.ai_storyboard');
     case 'custom':
       return t('spaces.document.ai.customTitle');
     case 'translate': {
@@ -319,10 +315,9 @@ export function DocumentAiDialog({ editor, viewport, children }: DocumentAiDialo
         try {
           const parsed = aiAnswer(editor, editor.prosemirrorState, effect.result, ourMediaPrefix(), at.insertBlockId);
           const read = { ...parsed, preview: withMediaUrls(parsed.preview, mediaMap.current) };
-          const answer = command === 'storyboard' ? withShotListWidths(read) : read;
           told(effect.how === 'insert'
-            ? insertAiAnswer({ editor }, at.insertBlockId, answer, admission)
-            : replaceAiAnswer({ editor }, answer, admission));
+            ? insertAiAnswer({ editor }, at.insertBlockId, read, admission)
+            : replaceAiAnswer({ editor }, read, admission));
         } catch (err) {
           failed();
           throw err;
@@ -671,7 +666,6 @@ function AiPanel({
               text={shown}
               streaming={session.state === 'streaming' || !isComplete}
               running={session.state === 'streaming'}
-              shotList={session.command.id === 'storyboard'}
               scroll={previewScroll}
               openingKey={opened.key}
             />
@@ -934,7 +928,6 @@ function useOurMediaPrefix(): string | null {
  * @param props.text - The result as far as it is shown yet.
  * @param props.streaming - Whether the text is still growing.
  * @param props.running - Whether the request is still running; the Agent's dot shows until it has drawn words.
- * @param props.shotList - Whether the answer is a shot list: its columns are sized, and once it is written the preview goes back to its header.
  * @param props.scroll - Where the preview was scrolled to, written as it scrolls and read as it is drawn.
  * @param props.openingKey - The opening the preview belongs to.
  * @returns The preview.
@@ -946,7 +939,6 @@ function Preview({
   text,
   streaming,
   running,
-  shotList,
   scroll,
   openingKey,
 }: {
@@ -956,7 +948,6 @@ function Preview({
   text: string;
   streaming: boolean;
   running: boolean;
-  shotList: boolean;
   scroll: React.RefObject<PreviewScroll | null>;
   openingKey: number;
 }): React.JSX.Element {
@@ -987,7 +978,7 @@ function Preview({
       timer.current = null;
       const shown = latest.current;
       const read = aiAnswer(parser, editor.prosemirrorState, shown, ourPrefix, insertBlockId);
-      const blocks = (shotList ? withShotListWidths(read) : read).preview;
+      const blocks = read.preview;
       const next = blocks.length === 0 ? '' : parser.blocksToFullHTML(blocks as never);
       // Every parse gives the blocks new ids, so a body change elsewhere (a
       // collaborator typing) reads the same answer as new HTML. The same
@@ -1006,14 +997,10 @@ function Preview({
     // While it streams, at most one parse per interval, of whatever has
     // arrived by then.
     timer.current ??= window.setTimeout(parse, PREVIEW_THROTTLE_MS);
-  }, [parser, text, streaming, ourPrefix, insertBlockId, editor, shotList]);
+  }, [parser, text, streaming, ourPrefix, insertBlockId, editor]);
 
   const host = React.useRef<HTMLDivElement>(null);
   const scroller = React.useRef<HTMLDivElement>(null);
-  // Whether the last run was of text still growing, and whether the text has
-  // stopped growing since and is yet to be drawn.
-  const grew = React.useRef(false);
-  const ended = React.useRef(false);
   // Written as it scrolls: a node the browser does not lay out reads 0 for its
   // scroll positions, so they cannot be read once its Space tab is hidden.
   // Capture, as a table frame's own scroll does not bubble.
@@ -1035,8 +1022,6 @@ function Preview({
     };
   }, [scroll, openingKey]);
   React.useEffect(() => {
-    if (grew.current && !streaming) ended.current = true;
-    grew.current = streaming;
     const element = host.current;
     if (element === null) return undefined;
     element.replaceChildren();
@@ -1056,20 +1041,16 @@ function Preview({
     const lefts = scroll.current?.key === openingKey ? scroll.current.lefts : [];
     const frames = [...content.querySelectorAll('table')].map((table, index) => frameStaticTable(table, lefts[index] ?? 0));
     if (streaming) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
-    // The preview follows a shot list down as it is written, which leaves its
-    // last rows on screen with no column names above them.
-    else if (ended.current && shotList) scroller.current?.scrollTo({ top: 0 });
     // Where it was left: the same place for a redraw, and back from 0 when
     // its Space tab shows again.
     else if (scroll.current?.key === openingKey && scroller.current !== null) scroller.current.scrollTop = scroll.current.top;
-    if (!streaming) ended.current = false;
     return () => {
       // React refuses a synchronous unmount while it is rendering.
       queueMicrotask(() => {
         for (const frame of frames) frame.unmount();
       });
     };
-  }, [html, editor, streaming, shotList, scroll, openingKey]);
+  }, [html, editor, streaming, scroll, openingKey]);
 
   return (
     <ScrollArea viewportRef={scroller} className='min-h-16' viewportClassName='max-h-56 px-3 py-2.5'>

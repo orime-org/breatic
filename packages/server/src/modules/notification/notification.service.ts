@@ -22,9 +22,9 @@
 
 import { notificationRepo } from "@breatic/domain";
 import { NotFoundError } from "@breatic/core";
-import { t } from "@breatic/shared";
+import { t, membershipSubscriptionSettledSchema } from "@breatic/shared";
 import type { DbTx } from "@breatic/core";
-import type { BillingPeriod, DecisionGrantRole, NotificationEntity } from "@breatic/shared";
+import type { BillingPeriod, DecisionGrantRole, NotificationEntity, MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 export type { NotificationEntity };
 
@@ -317,6 +317,20 @@ export async function createStudioTransferRequest(input: {
     },
     input.tx,
   );
+}
+
+/**
+ * Persist the factual settlement snapshot in its membership transaction.
+ * @param input - The recipient, immutable event and transaction.
+ * @param input.userId - The affected account.
+ * @param input.payload - The validated event-time entitlement snapshot.
+ * @param input.tx - The transaction committing the subscription and raw tier.
+ * @returns The informational notification with no request deadline.
+ * @throws {Error} When the event is invalid or its database write fails.
+ */
+export async function createMembershipSubscriptionSettled(input: { userId: string; payload: MembershipSubscriptionSettledNotice; tx?: DbTx }): Promise<NotificationEntity> {
+  const payload = membershipSubscriptionSettledSchema.parse(input.payload);
+  return notificationRepo.create({ userId: input.userId, type: "membership.subscription_settled", payload }, input.tx);
 }
 
 /** Payload for `membership.ended` — which tier the account fell from. */
@@ -703,54 +717,6 @@ export async function markRead(id: string, userId: string): Promise<void> {
   if (!ok) {
     throw new NotFoundError(t("server.error.not_found"));
   }
-}
-
-/** Payload for `storage.quota_exceeded` — where the refusal happened. */
-export interface StorageQuotaExceededPayload {
-  /**
-   * The studio whose project the refused write was aimed at.
-   *
-   * The bell line does not say it, and deliberately. The sentence the operator
-   * sees on screen does name the studio — they are looking at it right then —
-   * but this line may be read hours later by somebody who administers several,
-   * and what filled up is the ACCOUNT, summed across all of them. It is on the
-   * row because the row is the record of one refusal, and a question about a
-   * particular notice has to be answerable later.
-   */
-  studioId: string;
-}
-
-/**
- * Tell a studio's admin that a write was refused for lack of storage (#89).
- *
- * Goes to the ADMIN whoever tripped the gate, because they are the only one
- * who can act: a member who is refused can neither raise the membership nor
- * delete assets. It goes to them even when they tripped it themselves — the
- * 507 on screen is gone as soon as the page changes, and upgrading is rarely
- * something anyone does in that same minute.
- *
- * What is full is the ACCOUNT, summed across every studio it administers; the
- * studio in the payload only says where this particular refusal happened, and
- * may well be a nearly empty one.
- * @param input - Recipient inbox, where it happened, and optional tx.
- * @param input.userId - The admin whose account is out of storage.
- * @param input.payload - The studio the refused write was aimed at.
- * @param input.tx - A transaction to write the row in, if the caller has one.
- * @returns The inserted `storage.quota_exceeded` notification.
- */
-export async function createStorageQuotaExceeded(input: {
-  userId: string;
-  payload: StorageQuotaExceededPayload;
-  tx?: DbTx;
-}): Promise<NotificationEntity> {
-  return notificationRepo.create(
-    {
-      userId: input.userId,
-      type: "storage.quota_exceeded",
-      payload: input.payload as unknown as Record<string, unknown>,
-    },
-    input.tx,
-  );
 }
 
 /** Payload for `credit.refund_completed` — the money is back with the buyer. */

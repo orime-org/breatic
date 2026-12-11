@@ -14,15 +14,16 @@
  * exfiltrate the session token from the page.
  */
 
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import * as Sentry from "@sentry/node";
 import { authService } from "@server/modules";
-import { logger } from "@breatic/core";
+import { AccountAccessError, getRedis, logger, readSessionIdentity, registerAccountConsumer, type AccountConsumer, type AccountIdentity } from "@breatic/core";
 import { t, type MembershipTier } from "@breatic/shared";
 import { readSessionCookie } from "@server/middleware/session-cookie.js";
 
 /** Hono context variables set by auth middleware. */
 export interface AuthVariables {
+  accountIdentity: AccountIdentity;
   user: {
     id: string;
     email: string;
@@ -43,6 +44,84 @@ export interface AuthVariables {
   };
 }
 
+// Only this fixed public acknowledgement can outlive the session it ended.
+// Match its exact body: Hono may reconstruct Response objects while merging
+// middleware headers, but replacing that body must remove the exception.
+const sessionEndReceipts = new WeakMap<Context<{ Variables: AuthVariables }>, ReadableStream<Uint8Array>>();
+
+/**
+ * Acknowledge a successfully ended session without returning protected data.
+ * @param c - The authenticated context after the route revoked its session.
+ * @returns The fixed public logout receipt.
+ */
+export function sessionEndedResponse(c: Context<{ Variables: AuthVariables }>): Response {
+  const response = c.json({ message: t("server.auth.logout_success") });
+  sessionEndReceipts.set(c, response.body!);
+  return response;
+}
+
+/**
+ * Render the account kernel's public refusal in the request's language.
+ * @param c - The authenticated request context.
+ * @param reason - The stable public refusal.
+ * @returns The translated authentication refusal.
+ */
+function refused(c: Context<{ Variables: AuthVariables }>, reason: AccountAccessError["code"]): Response {
+  logger.warn({ reason, path: c.req.path }, "auth_rejected");
+  return c.json({ error: { code: 401, reason, message: t(reason === "account_frozen" ? "server.auth.account_frozen" : "server.auth.session_ended") } }, 401);
+}
+
+/**
+ * Keep an ordinary HTTP body inside its admitted identity's output lifetime.
+ * @param response - The handler's protected response.
+ * @param consumer - Its leased synchronous output guard.
+ * @param onError - The application's IO diagnostic boundary.
+ * @returns The guarded body and an immediate stop invoked by account control.
+ */
+function protectBody(response: Response, consumer: AccountConsumer, onError: (error: unknown) => void): { response: Response; stop: () => Promise<void> } {
+  const reader = response.body!.getReader();
+  let controller: ReadableStreamDefaultController<Uint8Array>;
+  let ended = false;
+
+  /**
+   * Close output first, then release only after its upstream read has ended.
+   * @throws {Error} When the completed consumer cannot be released.
+   */
+  async function stop(): Promise<void> {
+    if (ended) return;
+    ended = true;
+    controller.error(new Error(t("server.auth.session_ended")));
+    try { await reader.cancel(); }
+    catch (error) { onError(error); }
+    finally { await consumer.release(); }
+  }
+
+  const body = new ReadableStream<Uint8Array>({
+    start(value) { controller = value; },
+    async pull(value) {
+      if (ended) return;
+      if (!consumer.isActive()) { await stop(); return; }
+      try {
+        const next = await reader.read();
+        if (ended) return;
+        if (!consumer.isActive()) { await stop(); return; }
+        if (next.done) { ended = true; value.close(); await consumer.release(); }
+        else value.enqueue(next.value);
+      } catch (error) {
+        if (!ended) { ended = true; value.error(error); onError(error); }
+        await consumer.release();
+      }
+    },
+    async cancel(reason) {
+      if (ended) return;
+      ended = true;
+      try { await reader.cancel(reason); }
+      finally { await consumer.release(); }
+    },
+  });
+  return { response: new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers }), stop };
+}
+
 /**
  * Require authentication — returns 401 if the session cookie is
  * missing or invalid.
@@ -59,12 +138,25 @@ export const requireAuth: MiddlewareHandler<{
     return c.json({ error: { code: 401, message: t("server.auth.not_authenticated") } }, 401);
   }
 
+  let refusal: AccountAccessError["code"] = "session_ended";
+  const identity = await readSessionIdentity(getRedis(), token, (reason) => { refusal = reason; });
+  if (identity === null) {
+    return refused(c, refusal);
+  }
   const user = await authService.getUserByToken(token);
-  if (!user) {
-    logger.warn({ reason: "session_expired", path: c.req.path }, "auth_rejected");
-    return c.json({ error: { code: 401, message: t("server.auth.token_expired") } }, 401);
+  if (!user || user.id !== identity.userId) return refused(c, "session_ended");
+
+  let stopped = false;
+  let stopBody: (() => Promise<void>) | null = null;
+  let consumer: AccountConsumer;
+  try {
+    consumer = await registerAccountConsumer({ ...identity, kind: "http", stop: async () => { stopped = true; await stopBody?.(); }, onError: (error) => logger.error({ err: error, userId: identity.userId, path: c.req.path }, "account_consumer_failed") });
+  } catch (error) {
+    if (error instanceof AccountAccessError) return refused(c, error.code);
+    throw error;
   }
 
+  c.set("accountIdentity", identity);
   c.set("user", {
     id: user.id,
     email: user.email,
@@ -74,5 +166,25 @@ export const requireAuth: MiddlewareHandler<{
   // Errors raised while serving this request carry the account id, and
   // nothing else about the person (the Sentry request isolation scopes it).
   Sentry.setUser({ id: user.id });
-  await next();
+  let bodyOwned = false;
+  try {
+    await next();
+    if (sessionEndReceipts.get(c) === c.res.body && c.res.status === 200) return;
+    // An SSE route registers its own account consumer and stops its own work on freeze.
+    if (c.res.headers.get("Content-Type")?.startsWith("text/event-stream")) return;
+    const current = await readSessionIdentity(getRedis(), token, (reason) => { refusal = reason; });
+    if (current === null || current.userId !== identity.userId || current.accessVersion !== identity.accessVersion || stopped || !consumer.isActive()) {
+      await c.res.body?.cancel();
+      c.res = refused(c, refusal);
+      return;
+    }
+    if (c.res.body !== null) {
+      const protectedBody = protectBody(c.res, consumer, (error) => logger.error({ err: error, userId: identity.userId, path: c.req.path }, "account_response_failed"));
+      stopBody = protectedBody.stop;
+      c.res = protectedBody.response;
+      bodyOwned = true;
+    }
+  } finally {
+    if (!bodyOwned) await consumer.release();
+  }
 };

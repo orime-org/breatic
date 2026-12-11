@@ -2,47 +2,39 @@
 # it, its address, the environment variable that holds its key, and for media
 # upstreams how many requests one process sends it at once. An upstream whose
 # key variable is empty is skipped, and the call says which variable is missing.
-# billing_url is where a fal upstream's costs are read, its platform API;
-# empty_output_wait_ms is how long a SandBase run answered completed without
-# outputs is waited for.
-# display_name, group (official: the model vendor's own API; reseller: one
-# that resells many vendors' models) and key_url are how the bring-your-own-key
-# settings list an upstream a user can add a key for.
+# display_name and key_url are how the bring-your-own-key settings list an
+# upstream a user can add a key for.
+# top_up_fee is the fee buying the upstream's credits adds to what it charges
+# our keys (OpenRouter's Standard plan: 5.5%); a deployment on another plan sets
+# its own, and a user's own key never carries it.
+# exclusive marks our own gateway: once its key is set, every call on the
+# deployment's keys goes to it alone, a call pinned to another upstream
+# included, and its binding of each media model is generated from the files in
+# media/ rather than written; a user's own key still goes to its own upstream.
+# Its key left empty, calls route over the other upstreams as before.
+# price_refresh_ms is how often the gateway's own prices are read again.
 
 upstreams:
+  orime:
+    kind: orime
+    base_url: https://token.orime.ai/v1
+    key_env: ORIME_API_KEY
+    exclusive: true
+    price_refresh_ms: 600000
   wavespeed:
     kind: wavespeed
     display_name: WaveSpeed
-    group: reseller
     key_url: https://wavespeed.ai/accesskey
     base_url: https://api.wavespeed.ai/api/v3
     key_env: WAVESPEED_API_KEY
     concurrency: 50
-  fal:
-    kind: fal
-    display_name: fal
-    group: reseller
-    key_url: https://fal.ai/dashboard/keys
-    base_url: https://queue.fal.run
-    billing_url: https://api.fal.ai/v1
-    key_env: FAL_KEY
-    concurrency: 10
-  sandbase:
-    kind: sandbase
-    display_name: SandBase
-    group: reseller
-    key_url: https://www.sandbase.ai/console/keys
-    base_url: https://api.sandbase.ai/v1
-    key_env: SANDBASE_API_KEY
-    concurrency: 10
-    empty_output_wait_ms: 600000
   openrouter:
     kind: openrouter
     display_name: OpenRouter
-    group: reseller
     key_url: https://openrouter.ai/settings/keys
     base_url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_API_KEY
+    top_up_fee: 0.055
   anthropic:
     kind: anthropic
     base_url: https://api.anthropic.com/v1

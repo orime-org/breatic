@@ -1,0 +1,11 @@
+{
+  "source": "https://openrouter.ai/api/v1/models/elevenlabs/eleven-v3/endpoints",
+  "price": {
+    "provider_slug": "elevenlabs",
+    "pricing": {
+      "prompt": "0.00008",
+      "completion": "0",
+      "discount": 0
+    }
+  }
+}

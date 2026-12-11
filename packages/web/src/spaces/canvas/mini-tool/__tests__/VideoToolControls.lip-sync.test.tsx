@@ -20,6 +20,7 @@ import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 
 vi.mock('@web/spaces/canvas/mini-tool/FilmStrip', () => ({ FilmStrip: () => null }));
 
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { VideoToolControls } from '../video/VideoToolControls';
 
 const source = { nodeId: '10000000-0000-4000-8000-000000000001', canonicalURL: 'https://media.example.test/source.mp4', mediaInfo: { width: 960, height: 540, duration: 5, mimeType: 'video/mp4' } };
@@ -51,7 +52,7 @@ const lipSync = { models: [model('sync-lipsync-3', 'Sync Lipsync 3', 300), model
  */
 function mount(over: Record<string, unknown> = {}, onChange: (next: VideoToolDraftById['video.lip-sync']) => void = vi.fn()): void {
   const props: object = { ...base, disabled: false, lipSync, onChange, ...over };
-  render(<VideoToolControls {...(props as React.ComponentProps<typeof VideoToolControls>)} />);
+  render(<TooltipProvider><VideoToolControls {...(props as React.ComponentProps<typeof VideoToolControls>)} /></TooltipProvider>);
 }
 
 beforeEach(() => { vi.clearAllMocks(); });

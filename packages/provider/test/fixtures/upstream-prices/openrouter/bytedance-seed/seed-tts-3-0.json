@@ -1,0 +1,11 @@
+{
+  "source": "https://openrouter.ai/api/v1/models/bytedance-seed/seed-tts-3-0/endpoints",
+  "price": {
+    "provider_slug": "seed",
+    "pricing": {
+      "prompt": "0.00002",
+      "completion": "0",
+      "discount": 0
+    }
+  }
+}

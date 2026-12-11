@@ -5,6 +5,8 @@ import {
   assertBindsCatalog,
   candidatesOf,
   droppedValues,
+  bindingOn,
+  exclusiveOn,
   parseProviderConfig,
   type CatalogShape,
   type ProviderConfig,
@@ -12,15 +14,18 @@ import {
   type ProviderConfigInput,
 } from "@provider/config/schema.js";
 import { checkKey, type KeyCheck } from "@provider/check-key.js";
-import type { Cost, CostLookup } from "@provider/cost.js";
+import { feeOf, termsOf } from "@provider/config/fee.js";
+import { rate, type Cost, type CostLookup } from "@provider/cost.js";
 import { sideBounds } from "@provider/http/request.js";
 import type { LlmApi } from "@provider/llm/api.js";
 import { createLlm } from "@provider/llm/llm.js";
 import { hasLlmAdapter, vendorOf } from "@provider/llm/vendors.js";
 import { deploymentKeySet, keyFor, lookupOwner, paidOn, recordedKeys, type KeySet } from "@provider/keys.js";
+import { billedCost } from "@provider/media/adapter.js";
 import { mediaAdapter } from "@provider/media/adapters.js";
 import {
   estimateCost,
+  inForce,
   inputRefusal,
   type Availability,
   type Estimate,
@@ -50,16 +55,22 @@ export interface Provider {
   readonly config: ProviderConfig;
   /** The deployment's key set, which a call handed no key set runs on. */
   readonly deploymentKeys: KeySet;
-  /** A model's upstreams in effective weight order, each saying whether the key set (the deployment's by default) holds its key. */
+  /**
+   * A model's upstreams in effective weight order, each saying whether the key set (the deployment's by default) holds
+   * its key, and the top-up fee those keys pay on it when they pay one (only ours ever do).
+   */
   availability(model: string, keys?: KeySet): Availability;
   /**
    * Check this instance's bindings against our catalog.
    * @throws {ProviderConfigError} Listing every mismatch.
    */
   assertBindsCatalog(catalog: CatalogShape): void;
-  /** A model's pricing on each upstream, for the browser to estimate with. */
+  /**
+   * A model's pricing on each upstream, for the browser to estimate with: the exclusive gateway's once it has published
+   * one (inner#2339), beside each reseller's, which an account's own keys are priced by.
+   */
   pricingRules(model: string): PricingRules;
-  /** The model vendor's input limits that state their count, in the order its rejects list them. */
+  /** The model vendor's input limits that state their count and hold now, in the order its rejects list them. */
   inputLimits(model: string): InputLimit[];
   /** The estimate of the upstream the route would choose on the key set; null when it reaches none. */
   estimate(model: string, input: EstimateInput, route: Route, keys?: KeySet): Promise<Estimate | null>;
@@ -98,32 +109,69 @@ export function createProvider(options: ProviderOptions): Provider {
   const config = parseProviderConfig(options.config);
   const deploymentKeys = deploymentKeySet(config, options.keyOf);
   /**
-   * A model's upstreams in effective weight order, each with its key state.
+   * A model's upstreams in effective weight order, each with its key state and the fee the key set pays on it.
    * @param model - Our model id.
    * @param keys - The key set; the deployment's when absent.
    * @returns The availability.
    */
-  const availability = (model: string, keys?: KeySet): Availability => ({
-    upstreams: candidatesOf(config, model, keys ?? deploymentKeys).map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })),
-  });
+  const availability = (model: string, keys?: KeySet): Availability => {
+    const used = keys ?? deploymentKeys;
+    const exclusive = exclusiveOn(config, used);
+    return {
+      upstreams: candidatesOf(config, model, used).map(({ upstream, weight, configured, envVar }) => {
+        const fee = feeOf(config, upstream, used.owner);
+        return { upstream, weight, configured, envVar, ...(fee > 0 ? { fee } : {}) };
+      }),
+      ...(exclusive === undefined ? {} : { exclusive }),
+    };
+  };
+  const exclusive = exclusiveOn(config, deploymentKeys);
+  const prices = exclusive === undefined ? undefined : mediaAdapter(config.upstreams[exclusive]!.kind)?.prices?.(config, exclusive, deploymentKeys);
+  /**
+   * The exclusive gateway's pricing of a model: its own rule and each step model's, with our params passed through.
+   * @param model - Our model id, one the gateway binds.
+   * @returns The entry, or undefined before the gateway has published a price for the model.
+   */
+  const gatewayPricingOf = (model: string): UpstreamPricing | undefined => {
+    const binding = exclusive === undefined ? undefined : bindingOn(config, model, exclusive);
+    const pricing = binding === undefined ? undefined : prices?.ruleOf(model);
+    if (binding === undefined || pricing === undefined) return undefined;
+    // A switched model the gateway has published no price for leaves its runs unpriced, as an unpriced model's are.
+    const rules = Object.fromEntries(Object.entries(binding.model_id_by ?? {}).map(([value, id]) => [value, prices?.ruleOf(id) ?? null]));
+    return {
+      upstream: binding.upstream,
+      prompt_field: "prompt",
+      fields: {},
+      pricing,
+      ...(binding.switch_param === undefined ? {} : { pricing_by: { param: binding.switch_param, rules } }),
+      steps: (binding.extra_steps ?? []).map((step) => {
+        const rule = prices?.ruleOf(step.endpoint);
+        return { kind: step.kind, ...(step.for_param === undefined ? {} : { for_param: step.for_param }), ...(rule === undefined ? {} : { pricing: rule }) };
+      }),
+      ...(binding.reused_by === undefined ? {} : { reused_by: binding.reused_by }),
+    };
+  };
   /**
    * A model's pricing on each upstream.
    * @param model - Our model id.
    * @returns The rules.
    */
   // The model name may come from a request: read only the records' own keys, never an Object.prototype member.
-  const pricingRules = (model: string): PricingRules => ({
-    model,
-    ...(Object.hasOwn(config.rejects, model) ? { rejects: config.rejects[model] } : {}),
-    upstreams: Object.hasOwn(config.models, model) ? config.models[model]!.map(pricingOf) : [],
-  });
+  const pricingRules = (model: string): PricingRules => {
+    const gateway = gatewayPricingOf(model);
+    return {
+      model,
+      ...(Object.hasOwn(config.rejects, model) ? { rejects: config.rejects[model] } : {}),
+      upstreams: [...(Object.hasOwn(config.models, model) ? config.models[model]!.map(pricingOf) : []), ...(gateway === undefined ? [] : [gateway])],
+    };
+  };
   return {
     config,
     deploymentKeys,
     availability,
     assertBindsCatalog: (catalog) => assertBindsCatalog(config, catalog),
     pricingRules,
-    inputLimits: (model) => (config.rejects[model] ?? []).flatMap((reject) => (reject.limit === undefined ? [] : [reject.limit])),
+    inputLimits: (model) => (config.rejects[model] ?? []).flatMap((reject) => (reject.limit === undefined || !inForce(reject) ? [] : [reject.limit])),
     estimate: (model, input, route, keys) => estimateCost(pricingRules(model), availability(model, keys), input, route),
     refusal: (model, input, route, keys) => inputRefusal(pricingRules(model), availability(model, keys), input, route),
     checkKey: (upstream, key) => checkKey(config, upstream, key),
@@ -155,8 +203,6 @@ function pricingOf(binding: MediaBinding): UpstreamPricing {
     steps: (binding.extra_steps ?? []).map((step) => ({
       kind: step.kind,
       ...(step.for_param === undefined ? {} : { for_param: step.for_param }),
-      ...(step.per_item === undefined ? {} : { per_item: step.per_item }),
-      ...(step.describe === undefined ? {} : { describes: true }),
       ...(step.pricing === undefined ? {} : { pricing: step.pricing as PricingRule }),
     })),
     ...(binding.reused_by === undefined ? {} : { reused_by: binding.reused_by }),
@@ -207,9 +253,9 @@ async function lookupCost(config: ProviderConfig, keys: KeySet, lookup: CostLook
   const key = keyFor(keys, lookup.upstream);
   const media = mediaAdapter(decl.kind);
   if (media !== undefined && typeof lookup.predictionId === "string") {
-    return (await media.billed({ name: lookup.upstream, decl, key, owner: keys.owner }, lookup.predictionId, sideBounds(), lastAttempt)).cost;
+    return (await billedCost(media, { name: lookup.upstream, decl, key, owner: keys.owner }, lookup.predictionId, sideBounds(), lastAttempt)).cost;
   }
   const costs = hasLlmAdapter(decl.kind) ? vendorOf(decl.kind).costs : undefined;
   if (costs === undefined || typeof lookup.generationId !== "string") return { state: "missing", reason: "the lookup names nothing to ask" };
-  return costs.lookup(decl, key, lookup.generationId, lookup, lastAttempt);
+  return rate(await costs.lookup(decl, key, lookup.generationId, lookup, lastAttempt), termsOf(lookup.upstream, decl, keys.owner));
 }

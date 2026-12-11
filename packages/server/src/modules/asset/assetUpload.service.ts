@@ -23,7 +23,7 @@ import {
   nodeHistoryService,
   nodeTaskService,
 } from "@breatic/domain";
-import { getStreamRedis, logger, projectAssetReferenceService } from "@breatic/core";
+import { db, getStreamRedis, logger, projectAssetReferenceService } from "@breatic/core";
 import { canvasSpaceDocName } from "@breatic/shared";
 import type { NodeTaskAction, NodeTaskResult } from "@breatic/shared";
 
@@ -97,8 +97,8 @@ export async function checkUploadDedup(params: {
 }
 
 /**
- * Carry out what a dedup hit means: nothing uploads, and the node now holds
- * content it did not hold before (design §7).
+ * Persist a dedup hit's SQL facts, returning the original event for publication
+ * after the caller's fixed-identity admission commits (design §7).
  *
  * This request opens the task row and settles it in one pass, and no Worker
  * will report on an upload that never happened — so nothing else would
@@ -122,9 +122,10 @@ export async function checkUploadDedup(params: {
  * @param params.row.label - The row's label.
  * @param params.nodeId - The node, when this upload has one.
  * @param params.spaceId - The space that node lives in.
- * @throws {unknown} When the event cannot be published.
+ * @returns The node announcement, or null when this hit has no node to notify.
+ * @throws {Error} When the required references or task facts cannot persist.
  */
-export async function settleDedupHit(params: {
+export async function persistDedupHit(params: {
   projectId: string;
   hit: DedupHit;
   userId: string;
@@ -133,7 +134,7 @@ export async function settleDedupHit(params: {
   row: { action: NodeTaskAction; label: string };
   nodeId?: string | undefined;
   spaceId?: string | undefined;
-}): Promise<void> {
+}): Promise<DedupAnnouncement | null> {
   await projectAssetReferenceService.recordProjectAssetReferences({
     projectId: params.projectId,
     assetIds: [params.hit.assetId],
@@ -165,17 +166,20 @@ export async function settleDedupHit(params: {
   // (design §4.3). A history write that failed leaves the pointer unset; the
   // node still has its content, which came in on the event below.
   let historyEntryId: string | undefined;
-  if (params.nodeId !== undefined) {
+  const nodeId = params.nodeId;
+  if (nodeId !== undefined) {
     try {
-      const recorded = await nodeHistoryService.recordUpload({
+      // Keep this best-effort write in a savepoint when admission owns the
+      // outer transaction; its failure must not poison the accepted edit.
+      const recorded = await db.transaction(async () => nodeHistoryService.recordUpload({
         projectId: params.projectId,
-        nodeId: params.nodeId,
+        nodeId,
         userId: params.userId,
         content: params.hit.fileUrl,
         ...(coverUrl !== null && { thumbnailUrl: coverUrl }),
         metadata: params.metadata,
         media: result,
-      });
+      }));
       historyEntryId = recorded.entry.id;
     } catch (err) {
       logger.warn(
@@ -187,7 +191,7 @@ export async function settleDedupHit(params: {
 
   // An upload with no node reads its result from this request's own answer,
   // so there is nothing to announce and nowhere to announce it.
-  if (params.nodeId === undefined || params.spaceId === undefined) return;
+  if (params.nodeId === undefined || params.spaceId === undefined) return null;
 
   // A hit is an upload that finished before it started, so it gets the same
   // row every other upload gets and reaches the node through the same door
@@ -208,12 +212,34 @@ export async function settleDedupHit(params: {
     outcome: "done",
     ...(historyEntryId !== undefined && { nodeHistoryId: historyEntryId }),
   });
-  await emitNodeTaskCounts(
-    getStreamRedis(),
-    canvasSpaceDocName(params.projectId, params.spaceId),
-    params.nodeId,
-    settled.counts,
-    result,
-  );
+  return { projectId: params.projectId, spaceId: params.spaceId, nodeId: params.nodeId, counts: settled.counts, result };
+}
+
+/** The original node announcement, published only after its admitted SQL commits. */
+export interface DedupAnnouncement {
+  readonly projectId: string;
+  readonly spaceId: string;
+  readonly nodeId: string;
+  readonly counts: Awaited<ReturnType<typeof nodeTaskService.settle>>["counts"];
+  readonly result: NodeTaskResult;
+}
+
+/**
+ * Publish the already committed dedup result through the original node event.
+ * @param announcement - The committed node task counts and media facts.
+ * @throws {unknown} When the original event cannot be published.
+ */
+export async function publishDedupHit(announcement: DedupAnnouncement): Promise<void> {
+  await emitNodeTaskCounts(getStreamRedis(), canvasSpaceDocName(announcement.projectId, announcement.spaceId), announcement.nodeId, announcement.counts, announcement.result);
+}
+
+/**
+ * Persist a dedup hit and publish its original event for existing direct callers.
+ * @param params - The original matched asset and destination.
+ * @throws {unknown} When persistence or the original event fails.
+ */
+export async function settleDedupHit(params: Parameters<typeof persistDedupHit>[0]): Promise<void> {
+  const announcement = await persistDedupHit(params);
+  if (announcement !== null) await publishDedupHit(announcement);
 }
 

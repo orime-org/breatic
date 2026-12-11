@@ -21,6 +21,7 @@ import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import { projectIdOf } from '../helpers/tab-restore';
+import { placeProposal } from '../helpers/proposal';
 
 /**
  * The layout module and the node geometry, read for the numbers the blocker
@@ -104,7 +105,7 @@ async function answerWithProposal(p: Page, proposal: object): Promise<void> {
 }
 
 /**
- * Ask in chat and press "Use" on the card that comes back.
+ * Ask in chat and press Place on the card that comes back, putting it on the open canvas.
  * @param p - The page.
  */
 async function useTheProposal(p: Page): Promise<void> {
@@ -114,7 +115,7 @@ async function useTheProposal(p: Page): Promise<void> {
   await composer.press('Enter');
   const card = p.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(p, card);
 }
 
 /**
@@ -323,7 +324,7 @@ test('shows a proposal kept in an older shape as expired, with nothing to press'
 
   await expect(page.getByTestId('proposal-expired')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.getByTestId('proposal-card')).toHaveCount(0);
-  await expect(page.getByTestId('proposal-use')).toHaveCount(0);
+  await expect(page.getByTestId('proposal-place')).toHaveCount(0);
 });
 
 test('on a Space opened empty, keeps the user\u2019s zoom and centres on what landed', async () => {
@@ -353,7 +354,7 @@ test('lands a second press of the same card in the same row, to the right', asyn
   const nodes = visibleSpace(page).locator('.react-flow__node');
   await expect(nodes).toHaveCount(1, { timeout: 20_000 });
   await settledView(page);
-  await page.getByTestId('proposal-card').last().getByTestId('proposal-use').click();
+  await placeProposal(page, page.getByTestId('proposal-card').last());
   await expect(nodes).toHaveCount(2, { timeout: 20_000 });
   await settledView(page);
 

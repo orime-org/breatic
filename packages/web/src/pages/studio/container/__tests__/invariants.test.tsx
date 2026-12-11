@@ -9,7 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import StudioContainerPage from '@web/pages/studio/container/StudioContainerPage';
-import { NewItemDialog } from '@web/pages/studio/container/dialogs/NewItemDialog';
+import { NewProjectDialog } from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { ProjectsTab } from '@web/pages/studio/container/tabs/ProjectsTab';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import type { StudioDetail } from '@breatic/shared';
@@ -64,14 +64,14 @@ describe('studio container — invariant 5 (StrictMode-safe)', () => {
       </StrictMode>,
     );
     // If a component duplicated DOM under the double render, the section count
-    // would multiply; exactly 7 (once the shell query resolves) proves render
+    // would multiply; exactly 6 (once the shell query resolves) proves render
     // idempotence. The top bar moved to the layout route, so the standalone
-    // container no longer renders a banner. 7 sections = a team studio as its
+    // container no longer renders a banner. 6 sections = a team studio as its
     // admin sees it. Counted inside the nav: the project cards are links too.
     const nav = await screen.findByRole('navigation', {
       name: 'Studio sections',
     });
-    expect(within(nav).getAllByRole('link')).toHaveLength(7);
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
   });
 });
 
@@ -79,7 +79,7 @@ describe('studio container — invariant 5 (StrictMode-safe)', () => {
 describe('studio container — invariant 6 (a11y)', () => {
   it('the create dialog has no a11y violations when open', async () => {
     const { baseElement } = render(
-      <NewItemDialog kind='project' open onOpenChange={() => {}} />,
+      <NewProjectDialog open onOpenChange={() => {}} />,
     );
     // The dialog renders in a portal under document.body (baseElement).
     await expectNoA11yViolations(baseElement);

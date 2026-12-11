@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
 
 import { VideoParamsPicker } from '@web/spaces/canvas/generate/VideoParamsPicker';
+import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { resolveParamsForModel } from '@web/spaces/canvas/generate/model-params';
 
 /**
@@ -111,7 +113,7 @@ describe('VideoParamsPicker', () => {
   });
 
   it('leaves out the parts the model does not declare', () => {
-    // seedance-2.0 declares no resolution, kling-o3-pro no resolution either —
+    // seedance-2.0 declares no resolution —
     // the trigger must read as the model's own params, not as a fixed shape
     // with blanks in it.
     const noResolution = model({ aspect_ratio: RATIO, duration: DURATION_LIST });
@@ -145,6 +147,24 @@ describe('VideoParamsPicker', () => {
     expect(
       screen.getByTestId('generate-video-resolution-option-720p'),
     ).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('names a resolution as the model labels it, in the popover and on the trigger', () => {
+    const labelled = model({
+      ...FULL.params,
+      resolution: { description: '', values: ['720p', '1080p', '4k'], default: '720p', value_labels: { '4k': '4K' } },
+    });
+    render(<VideoParamsPicker mode='t2v' model={labelled} params={{ aspect_ratio: '16:9', resolution: '4k', duration: 6 }} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('16:9 · 4K · 6s');
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-resolution-option-4k')).toHaveTextContent(/^4K$/);
+  });
+
+  it('reads the whole summary on hover, where the pill cuts it short', async () => {
+    const own = model({ ...FULL.params, dynamic_range: { description: '', label: 'Dynamic range', values: ['sdr', 'hdr'], default: 'sdr', fill: 'panel', value_labels: { sdr: 'SDR', hdr: 'HDR' } } });
+    render(<VideoParamsPicker mode='t2v' model={own} params={{ aspect_ratio: '16:9', resolution: '720p', duration: 6, dynamic_range: 'hdr' }} onChange={() => {}} />);
+    fireEvent.pointerMove(screen.getByTestId('generate-video-params-trigger'), { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('16:9 · 720p · 6s · HDR');
   });
 
   it('holds back totals below one second per shot (#2218)', () => {
@@ -231,9 +251,9 @@ describe('VideoParamsPicker', () => {
   });
 
   it('expands a range-shaped duration into one option per second', () => {
-    // `kling-o3-pro` states 3 to 15 with no values list, and it is the only
-    // text-to-video model that does. Without this the duration group would
-    // vanish for it entirely and the user could not pick a duration.
+    // `kling-v4.0-text-to-video` states 3 to 30 with no values list, like most
+    // video models. Without this the duration group would vanish for them
+    // entirely and the user could not pick a duration.
     const ranged = model({
       aspect_ratio: RATIO,
       duration: { description: '', min: 4, max: 6, default: 5 },
@@ -248,6 +268,53 @@ describe('VideoParamsPicker', () => {
     expect(screen.getByTestId('generate-video-duration-option-6')).toBeVisible();
     fireEvent.click(screen.getByTestId('generate-video-duration-option-5'));
     expect(onChange).toHaveBeenCalledWith({ duration: 5 });
+  });
+
+  it('draws more than eight evenly spaced durations as one slider, every second still reachable', async () => {
+    // HappyWan states 2 to 45 seconds: as buttons, 44 of them push the popover
+    // past the top of the screen.
+    const long = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 45, default: 5 } });
+    const onChange = vi.fn();
+    render(<VideoParamsPicker mode='t2v' model={long} params={{ duration: 5 }} onChange={onChange} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.queryByTestId('generate-video-duration-option-5')).toBeNull();
+    const slider = screen.getByRole('slider');
+    expect(slider).toHaveAttribute('aria-valuemin', '2');
+    expect(slider).toHaveAttribute('aria-valuemax', '45');
+    expect(slider).toHaveAttribute('aria-valuenow', '5');
+    expect(screen.getByTestId('generate-video-duration-value')).toHaveTextContent('5s');
+    slider.focus();
+    await userEvent.setup().keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith({ duration: 6 });
+  });
+
+  it('keeps eight durations, two rows, as buttons, and draws nine as a slider', () => {
+    const eight = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 9, default: 5 } });
+    const { unmount } = render(<VideoParamsPicker mode='t2v' model={eight} params={{ duration: 5 }} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-duration-option-9')).toBeVisible();
+    expect(screen.queryByRole('slider')).toBeNull();
+    unmount();
+    const nine = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 10, default: 5 } });
+    render(<VideoParamsPicker mode='t2v' model={nine} params={{ duration: 5 }} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.queryByTestId('generate-video-duration-option-10')).toBeNull();
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuemax', '10');
+  });
+
+  it('keeps more than eight unevenly spaced durations as buttons, which a slider could land between', () => {
+    const uneven = model({ aspect_ratio: RATIO, duration: { description: '', values: [1, 2, 3, 4, 5, 6, 8, 10, 20], default: 5 } });
+    render(<VideoParamsPicker mode='t2v' model={uneven} params={{ duration: 5 }} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-duration-option-20')).toBeVisible();
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  it('starts the duration slider at the floor the shots hold it to', () => {
+    const long = model({ aspect_ratio: RATIO, duration: { description: '', min: 2, max: 45, default: 5 } });
+    render(<VideoParamsPicker mode='t2v' model={long} params={{ duration: 8 }} onChange={() => {}} durationFloor={6} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuemin', '6');
   });
 
   it('toggling audio reports a boolean', () => {
@@ -265,3 +332,71 @@ describe('VideoParamsPicker', () => {
   });
 });
 
+describe('VideoParamsPicker shots section (inner#2037)', () => {
+  it('offers the shots choices as the last group, under ratio, resolution and duration', () => {
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}}
+        shots='single' onSelectShots={() => {}} />,
+    );
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByText('Shots')).toBeVisible();
+    expect(screen.getByTestId('generate-video-shots-single')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('generate-video-shots-multi')).toBeVisible();
+    expect(screen.queryByTestId('generate-video-shots-auto')).toBeNull();
+    // The duration group is followed by the shots group, so it keeps its gap.
+    expect(screen.getByTestId('generate-video-duration-option-6').closest('.mb-3')).not.toBeNull();
+  });
+
+  it('draws no shots section where the model takes no shots in the mode', () => {
+    render(<VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.queryByText('Shots')).toBeNull();
+    expect(screen.queryByTestId('generate-video-shots-single')).toBeNull();
+  });
+
+  it.each([
+    ['single', undefined],
+    ['multi', 'Write each shot yourself'],
+  ] as const)('states the hint of %s under the section', (shots, hint) => {
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}}
+        shots={shots} onSelectShots={() => {}} />,
+    );
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    const shown = screen.queryByTestId('generate-video-shots-hint');
+    if (hint === undefined) expect(shown).toBeNull();
+    else expect(shown).toHaveTextContent(hint);
+  });
+
+  it('reports a picked choice through onSelectShots, not onChange', () => {
+    const onChange = vi.fn();
+    const onSelectShots = vi.fn();
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={onChange}
+        shots='single' onSelectShots={onSelectShots} />,
+    );
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-shots-multi'));
+    expect(onSelectShots).toHaveBeenCalledWith('multi');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['single', '16:9 · 720p · 6s'],
+    ['multi', '16:9 · 720p · 6s · Multi-shot'],
+  ] as const)('carries %s on the pill only when it is not Single shot', (shots, label) => {
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{ aspect_ratio: '16:9', resolution: '720p', duration: 6 }}
+        onChange={() => {}} shots={shots} onSelectShots={() => {}} />,
+    );
+    expect(screen.getByTestId('generate-video-params-trigger').textContent).toBe(label);
+  });
+
+  it('gives way first when the row is full, truncating its text, as the model pill keeps its width (inner#2192)', () => {
+    render(<VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}} />);
+    const pill = screen.getByTestId('generate-video-params-trigger');
+    expect(pill.className).not.toContain('shrink-0');
+    expect(pill).toHaveClass('min-w-0');
+    expect(pill.querySelector('span')?.className).toContain('truncate');
+  });
+});

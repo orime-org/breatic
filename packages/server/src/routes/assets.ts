@@ -55,6 +55,7 @@ import {
   studioAuthService,
   uploadDeadlineByKey,
   uploadFinishService,
+  uploadGrantRepo,
   UPLOAD_FINISH_QUEUE,
   type UploadFinishJob,
 } from "@breatic/domain";
@@ -74,6 +75,7 @@ import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor, rateLimitForAll } from "@server/middleware/rate-limit.js";
 import {
   assertStudioStorageAllowance,
+  conversationService,
   projectService,
 } from "@server/modules";
 import { recordProjectActivity } from "@server/modules/activity/projectActivity.service.js";
@@ -195,7 +197,10 @@ const uploadTicketFields = z.object({
   /** The browser tool whose export this is; present exactly when `source` is. */
   tool_name: z
     .string()
-    .refine((id) => miniToolById(id)?.run.kind === "browser")
+    .refine((id) => {
+      const tool = miniToolById(id);
+      return tool?.run.kind === "browser" && tool.retired !== true;
+    })
     .optional(),
   derived: z.boolean().optional(),
 });
@@ -219,6 +224,22 @@ const uploadTicketSchema = z
       studio_id: z.string().uuid(),
       project_id: z.never().optional(),
       purpose: z.literal("studio_avatar"),
+      node_id: z.never().optional(),
+      space_id: z.never().optional(),
+      upload_id: z.never().optional(),
+      upload_target: z.never().optional(),
+      label: z.never().optional(),
+      object_id: z.never().optional(),
+      part: z.never().optional(),
+      start_map: z.never().optional(),
+    }),
+    // An Agent's avatar (inner#2250): filed under the studio that owns the
+    // conversation's project, like a studio avatar, and in no project's media.
+    uploadTicketFields.extend({
+      conversation_id: z.string().uuid(),
+      project_id: z.never().optional(),
+      studio_id: z.never().optional(),
+      purpose: z.literal("conversation_avatar"),
       node_id: z.never().optional(),
       space_id: z.never().optional(),
       upload_id: z.never().optional(),
@@ -408,6 +429,7 @@ assets.post(
       spaceId: body.space_id,
       documentUploadId: body.upload_id,
       userId: user.id,
+      accountIdentity: c.get("accountIdentity"),
     });
     return c.json({ data: { storage_key: key } }, 201);
   },
@@ -439,7 +461,7 @@ assets.post(
       await projectService.assertAccess(body.project_id, user.id, "editor");
       const studioId = await assetService.resolveOwnerStudioId(body.project_id);
       const outcomes = await issueUploadTicketBatch(
-        { userId: user.id, studioId, projectId: body.project_id },
+        { userId: user.id, studioId, projectId: body.project_id, accountIdentity: c.get("accountIdentity") },
         { spaceId: body.space_id, toolName: body.tool_name },
         body.items,
       );
@@ -454,21 +476,23 @@ assets.post(
 
     // Upload is a write — edit-or-above can ask for a ticket. A project's
     // cover follows the cover rule (the studio admin may set it without being
-    // on the project); a studio's own picture is its admin's to change.
-    if (body.project_id !== undefined && body.purpose === "project_cover") {
-      await projectService.assertMayManage(body.project_id, user.id);
+    // on the project); a studio's own picture is its admin's to change; an
+    // Agent's picture is its owner's, while they may still edit its project.
+    let studioId: string;
+    if (body.purpose === "conversation_avatar") {
+      const projectId = await conversationService.avatarUploadProject(body.conversation_id, user.id);
+      studioId = await assetService.resolveOwnerStudioId(projectId);
     } else if (body.project_id !== undefined) {
-      await projectService.assertAccess(body.project_id, user.id, "editor");
+      if (body.purpose === "project_cover") await projectService.assertMayManage(body.project_id, user.id);
+      else await projectService.assertAccess(body.project_id, user.id, "editor");
+      studioId = await assetService.resolveOwnerStudioId(body.project_id);
     } else {
       await studioAuthService.assertStudioRole(user.id, body.studio_id, "admin");
+      studioId = body.studio_id;
     }
-    const studioId =
-      body.project_id !== undefined
-        ? await assetService.resolveOwnerStudioId(body.project_id)
-        : body.studio_id;
 
     const outcome = await issueUploadTicket(
-      { userId: user.id, studioId, projectId: body.project_id },
+      { userId: user.id, studioId, projectId: body.project_id, accountIdentity: c.get("accountIdentity") },
       body,
       async () => {
         await assertStudioStorageAllowance(studioId, "upload");
@@ -518,7 +542,7 @@ assets.post(
     const body = c.req.valid("json");
     await projectService.assertAccess(body.project_id, user.id, "editor");
     const studioId = await assetService.resolveOwnerStudioId(body.project_id);
-    const ticket = await issueTransferTicket({ userId: user.id, studioId, projectId: body.project_id }, body.size);
+    const ticket = await issueTransferTicket({ userId: user.id, studioId, projectId: body.project_id, accountIdentity: c.get("accountIdentity") }, body.size);
     return c.json({ data: ticketBody(ticket) }, 201);
   },
 );
@@ -530,15 +554,22 @@ type UploadSession = NonNullable<Awaited<ReturnType<typeof verifySessionToken>>>
 
 /**
  * Admit a request whose upload token was signed for the upload in its path,
- * and hand the signed session on. It runs before the limiter, which keeps one
- * bucket per user and upload id and one per user: only an id the Worker
- * signed is counted.
+ * and hand the signed session on. This continues the original accepted work;
+ * a subsequently ended login cannot enlarge or revoke its signed scope.
+ * The limiter counts the original grant's user, independently of any cookie.
  */
-const requireUploadSession = createMiddleware<{ Variables: { uploadSession: UploadSession } }>(async (c, next) => {
+const requireUploadSession = createMiddleware<{ Variables: { uploadSession: UploadSession; user: { id: string } } }>(async (c, next) => {
   const session = await verifySessionToken(c.req.header("x-upload-token") ?? "", env.INGEST_SHARED_SECRET, Date.now());
   if (session === null || session.uploadId !== c.req.param("uploadId")) {
     return c.json({ error: { code: 401, message: t("server.auth.not_authenticated") } }, 401);
   }
+  const grant = await uploadGrantRepo.findGrantByKey(session.storageKey);
+  if (grant === null || grant.voidedAt !== null) {
+    return c.json({ error: { message: t("server.error.not_found") } }, 404);
+  }
+  // Only the limiter's principal is needed; this credential grants no profile
+  // access and cannot open a new upload or change its original destination.
+  c.set("user", { id: grant.userId });
   c.set("uploadSession", session);
   await next();
 });
@@ -559,7 +590,6 @@ const requireUploadSession = createMiddleware<{ Variables: { uploadSession: Uplo
  */
 assets.post(
   "/uploads/:uploadId/complete",
-  requireAuth,
   requireUploadSession,
   rateLimitForAll([{ action: "upload-complete", keyBy: { userAndParam: "uploadId" } }, { action: "upload-complete-user", keyBy: "user" }]),
   validate(

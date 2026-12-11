@@ -292,7 +292,7 @@ export default [
       'no-restricted-syntax': [
         'error',
         {
-          selector: 'CallExpression[callee.property.name="getByTestId"][arguments.0.value="new-conversation"]',
+          selector: 'CallExpression[callee.property.name="getByTestId"][arguments.0.value="rail-new"]',
           message: 'Start a conversation with startNewConversation from tests/helpers/conversation.ts, which waits until the composer takes input.',
         },
       ],

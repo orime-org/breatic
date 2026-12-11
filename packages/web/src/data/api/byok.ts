@@ -5,14 +5,12 @@ import type { ModelAvailability } from '@breatic/shared';
 
 import { apiDelete, apiGet, apiPost, apiPut } from '@web/data/api/request';
 
-/** Which group an upstream is listed under (inner#1953). */
-export type ByokUpstreamKind = 'llm' | 'official' | 'reseller';
-
-/** One upstream the deployment lists. */
+/** One upstream the deployment lists, one key each (inner#2160); the media models it runs are the catalog's bindings on it. */
 export interface ByokUpstream {
   upstream: string;
   name: string;
-  kind: ByokUpstreamKind;
+  /** Whether its key also runs every language model call (OpenRouter's). */
+  languageModels: boolean;
   /** Where the upstream hands out keys; null when it publishes no such page. */
   keyUrl: string | null;
 }
@@ -31,8 +29,9 @@ export interface ByokSavedKey {
   /** The ISO 4217 code of the balance; null when the upstream reported none. */
   lastBalanceCurrency: string | null;
   lastFailure: string | null;
-  /** Whether the key can read the actual costs of its calls; false is said in its detail, null has no such probe. */
-  costsReadable: boolean | null;
+  /** What the key has spent in US dollars, as decimal text, in all and this month; null where its upstream states none. */
+  lastUsageTotal: string | null;
+  lastUsageMonth: string | null;
 }
 
 /** The account's BYOK settings, as `GET /account/byok` answers them. */

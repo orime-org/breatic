@@ -4,7 +4,6 @@
 import { describe, it, expect } from 'vitest';
 import { type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 import { miniToolById, miniToolRequestSchema } from '@breatic/shared/mini-tools';
-import { EMPTY_MARK } from '@web/stores/mark-draft';
 
 import {
   BLOCKING_REFUSALS,
@@ -62,6 +61,12 @@ describe('resolvedParams', () => {
     expect(resolvedParams(tool('video.upscale'), pinned, { target_resolution: '720p' })).toEqual({
       target_resolution: '720p',
     });
+  });
+
+  // inner#2082: the way the user picked travels with the run, the default one until they pick.
+  it('keeps the way a tool with a choice runs, its default until the user picks', () => {
+    expect(resolvedParams(tool('audio.separate'), entry({}), {})).toEqual({ split: 'vocals' });
+    expect(resolvedParams(tool('audio.separate'), entry({}), { split: 'stems' })).toEqual({ split: 'stems' });
   });
 
   it('keeps only the keys a tool lists', () => {
@@ -193,18 +198,17 @@ describe('miniToolRefusal', () => {
 
   // inner#1305 §7.3: the pinned model's own ceilings on the source, said on the press.
   describe('a source past the model\'s ceilings', () => {
-    const enhance = entry({
+    const separate = entry({
       audio: { description: '', default: null, fill: 'tool', accepts: 'audio', max_total_duration: 1800, max_bytes: 536_870_912 },
-      strength: { description: '', default: 0.85, min: 0, max: 1, step: 0.05, fill: 'tool' },
     });
     const run = (source: { duration?: number; sizeBytes?: number }) =>
-      miniToolRefusal({ spec: tool('audio.enhance'), entry: enhance, prompt: '', slots: {}, sourceShown: true, exporting: false, source });
+      miniToolRefusal({ spec: tool('audio.separate'), entry: separate, prompt: '', slots: {}, sourceShown: true, exporting: false, source });
 
     it('refuses a source longer or larger than the model takes, naming the ceiling', () => {
       expect(run({ duration: 1801, sizeBytes: 10 })).toBe('sourceTooLong');
       expect(run({ duration: 60, sizeBytes: 536_870_913 })).toBe('sourceTooLarge');
-      expect(sourceLimitOf(tool('audio.enhance'), enhance, { duration: 1801 })).toEqual({ kind: 'duration', limit: 1800 });
-      expect(sourceLimitOf(tool('audio.enhance'), enhance, { sizeBytes: 536_870_913 })).toEqual({ kind: 'bytes', limit: 536_870_912 });
+      expect(sourceLimitOf(tool('audio.separate'), separate, { duration: 1801 })).toEqual({ kind: 'duration', limit: 1800 });
+      expect(sourceLimitOf(tool('audio.separate'), separate, { sizeBytes: 536_870_913 })).toEqual({ kind: 'bytes', limit: 536_870_912 });
     });
 
     it('lets a source at the ceilings, or of unknown length and size, run', () => {
@@ -351,20 +355,6 @@ describe('the expand tool', () => {
   });
 });
 
-describe('the markup tool', () => {
-  const mark = { spec: tool('image.mark'), entry: undefined, prompt: '', slots: {}, sourceShown: true, exporting: false };
-  const RECT = { id: 'a', kind: 'rect', color: '#FF3B30', size: 5, x: 0.1, y: 0.1, w: 0.2, h: 0.2 } as const;
-
-  it('holds Run back while nothing is drawn', () => {
-    expect(miniToolRefusal({ ...mark, mark: { ...EMPTY_MARK } })).toBe('markEmpty');
-  });
-
-  it('runs with one object, or with a text still being typed', () => {
-    expect(miniToolRefusal({ ...mark, mark: { ...EMPTY_MARK, objects: [RECT] } })).toBeNull();
-    expect(miniToolRefusal({ ...mark, mark: { ...EMPTY_MARK, editingText: 'note' } })).toBeNull();
-  });
-});
-
 describe('BLOCKING_REFUSALS', () => {
   it('disables Execute for the reasons the user fixes in the panel', () => {
     expect([...BLOCKING_REFUSALS].sort()).toEqual([
@@ -372,7 +362,6 @@ describe('BLOCKING_REFUSALS', () => {
       'drawingEmpty',
       'exporting',
       'frameNotExpanded',
-      'markEmpty',
       'noTilePicked',
       'promptMissing',
       'singleTile',

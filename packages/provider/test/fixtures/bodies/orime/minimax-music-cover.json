@@ -1,0 +1,21 @@
+{
+  "model": "minimax-music-cover",
+  "upstream": "orime",
+  "model_id": "minimax-music-cover",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "minimax-music-cover",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

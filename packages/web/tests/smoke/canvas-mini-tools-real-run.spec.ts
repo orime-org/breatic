@@ -14,7 +14,8 @@
  * The media with people in it — `portrait.jpg` (a face), `driving.mp4` (a
  * person moving) and `speech.mp3` (a few seconds of speech) — are fixtures,
  * made with our own generators; the run cuts the sound to 3.9 s and the
- * movement to 3 s, the least the talking head, motion and animate models bill.
+ * movement to 3 s, the least the talking head and animate models bill (the
+ * motion model bills it as 4 s, its least).
  * The rest are drawn by ffmpeg as the run starts: `song.mp3` (that speech over
  * a tone), `short720.mp4` (8 s with sound, for the container tools),
  * `brief720.mp4` (2 s with sound) and `low360.mp4` (3 s of 640x360 with sound),
@@ -300,10 +301,6 @@ function jitter(url: string): number {
 const RUNS: Run[] = [
   { label: 'remove background', tool: 'image.remove-bg', source: 'portrait.jpg', outputs: 1 },
   { label: 'upscale image', tool: 'image.upscale', source: 'portrait.jpg', clicks: ['mini-tool-size-target_megapixels-2K'], outputs: 1 },
-  {
-    label: 'talking head', tool: 'image.digital-human', source: 'portrait.jpg', slots: { audio: 'speech.mp3' },
-    prompt: 'Calm, friendly, looking at the camera', clicks: ['generate-param-resolution-option-480p'], outputs: 1,
-  },
   { label: 'upscale video', tool: 'video.upscale', source: 'low360.mp4', clicks: ['generate-param-target_resolution-option-720p'], outputs: 1 },
   { label: 'interpolate', tool: 'video.interpolate', source: 'brief720.mp4', outputs: 1 },
   {
@@ -316,7 +313,10 @@ const RUNS: Run[] = [
     clicks: ['generate-param-resolution-option-480p'], off: ['generate-param-generate_audio-toggle'],
     keys: [{ slider: 'generate-param-duration-slider', key: 'Home', times: 1 }], outputs: 1,
   },
-  { label: 'motion transfer', tool: 'video.motion', source: 'driving.mp4', slots: { character: 'portrait.jpg' }, prompt: 'A man dancing', outputs: 1 },
+  {
+    label: 'motion transfer', tool: 'video.motion', source: 'driving.mp4', slots: { character: 'portrait.jpg' }, prompt: 'A man dancing',
+    clicks: ['generate-param-resolution-option-480p'], outputs: 1,
+  },
   { label: 'animate', tool: 'video.animate', source: 'driving.mp4', slots: { character: 'portrait.jpg' }, prompt: 'A man in a plain room', outputs: 1 },
   { label: 'separate vocals', tool: 'audio.separate', source: 'song.mp3', outputs: 2 },
   { label: 'crop video', tool: 'video.crop', source: 'short720.mp4', outputs: 1 },

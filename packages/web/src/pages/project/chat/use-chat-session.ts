@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useChat } from '@ai-sdk/react';
 
-import type { AskUserAnswer, ChatPendingItem, ChatSpaceContext, SpaceRequestAnswer } from '@breatic/shared';
+import type { AskUserAnswer, ChatPendingItem } from '@breatic/shared';
 
 import { joinContinued, splitAtAnswer, toChatMessage } from '@web/pages/project/chat/to-chat-message';
 
@@ -20,7 +20,6 @@ import { chatApi } from '@web/data/api/chat';
 import type { StoredUiMessage } from '@web/data/api/chat';
 import { clipSpaceContext } from '@web/pages/project/chat/space-context';
 import type { ReadSpaces } from '@web/pages/project/chat/space-context';
-import type { ConversationOnTheWire } from '@web/data/api/chat';
 import type { ChatMessage } from '@web/pages/project/chat/types';
 
 /**
@@ -65,8 +64,6 @@ export interface ChatSession {
    * just asked for.
    */
   navigating: boolean;
-  /** A request for the next page of the conversation list is out. */
-  loadingMore: boolean;
   /** The conversation reaches back further than the messages on screen. */
   hasMore: boolean;
   /** Load the messages before the ones on screen; settles once the page has landed or failed. */
@@ -88,12 +85,6 @@ export interface ChatSession {
    * (inner#1542); the turn that asked resumes. Resolves when that turn is over.
    */
   answer: (toolCallId: string, answers: AskUserAnswer['answers']) => Promise<void>;
-  /**
-   * Answer the request to look at Spaces the conversation on screen stopped
-   * at (inner#1552); the turn that asked resumes. Resolves when that turn is
-   * over.
-   */
-  shareSpaces: (answer: SpaceRequestAnswer) => Promise<void>;
   /** Stop the run the conversation on screen is running. */
   abort: () => void;
   /** A stop is on its way to the server. */
@@ -102,36 +93,11 @@ export interface ChatSession {
   waiting: WaitingArea;
   /** Take a waiting message back into the box, or delete it. */
   takeBack: (item: ChatPendingItem, how: 'retract' | 'delete') => void;
-  /** The conversations fetched so far here, most recently used first. */
-  conversations: ConversationOnTheWire[];
-  /** The project has conversations older than the ones listed. */
-  hasMoreConversations: boolean;
-  /** Fetch the page after the ones listed. */
-  loadMoreConversations: () => void;
-  /**
-   * The last attempt at that page failed.
-   *
-   * While this is true the end of the list is not watched at all; a
-   * single scroll is. A failure moves nothing, so an end still in view would
-   * have the failure asking again on its own behalf, over and over. What asks
-   * again is the user moving.
-   */
-  nextPageFailed: boolean;
-  /** The first page of the list is on its way. */
-  listLoading: boolean;
-  /** Fetch the list again from its first page. */
-  reloadList: () => void;
-  /** Which one is on screen, for the list to mark. */
+  /** Which one is on screen. */
   currentId: string | undefined;
   /** What this conversation has half-typed, and how to change it. */
   draft: string;
   setDraft: (text: string) => void;
-  /** Show a different conversation. */
-  switchTo: (conversationId: string) => void;
-  /** Name one; rejects when the name was not saved. */
-  rename: (conversationId: string, title: string) => Promise<void>;
-  /** Delete one, after the user has confirmed; settles once the attempt is over. */
-  remove: (conversationId: string) => Promise<void>;
 }
 
 /**
@@ -151,14 +117,6 @@ const UPDATE_THROTTLE_MS = 50;
 
 /** What a panel is looking at before the conversation has arrived. */
 const NO_MESSAGES: StoredUiMessage[] = [];
-
-/**
- * The list before one has arrived.
- *
- * Module-level, because an array built at each read is a changed value to
- * every subscriber -- and this one is read on every store change.
- */
-const NO_CONVERSATIONS: ConversationOnTheWire[] = [];
 
 /**
  * The chat panel's view of the conversation it is showing.
@@ -193,7 +151,7 @@ export function useChatSession(
   const noteTitle = React.useCallback(
     (id: string) =>
       (title: string | null): void =>
-        conversationRuntime.noteActivity(projectId, id, title),
+        conversationRuntime.applyTitle(projectId, id, title),
     [projectId],
   );
 
@@ -216,20 +174,9 @@ export function useChatSession(
   const waiting = useChatWaiting((s) => (conversationId === undefined ? undefined : s.byConversation[conversationId])) ?? NOTHING_WAITING;
   const turnPhase: TurnPhase = sendHeld || sending ? 'sending' : readingRun(status) ? 'running' : 'idle';
   const navigating = useConversationRuntime((s) => s.navigatingByProject[projectId] === true);
-  const loadingMore = useConversationRuntime((s) => s.listLoadingMore[projectId] === true);
   const hasMore = useConversationRuntime((s) =>
     conversationId ? (s.conversations[conversationId]?.hasMore ?? false) : false,
   );
-  const conversations = useConversationRuntime(
-    (s) => s.listByProject[projectId] ?? NO_CONVERSATIONS,
-  );
-  const hasMoreConversations = useConversationRuntime(
-    (s) => s.listHasMore[projectId] ?? false,
-  );
-  const nextPageFailed = useConversationRuntime(
-    (s) => s.listMoreFailed[projectId] ?? false,
-  );
-  const listLoading = useConversationRuntime((s) => s.listLoading[projectId] === true);
   // A draft belongs to the conversation it was typed in, and there is always
   // one: the box is read-only for the round trip before the first arrives.
   const draft = useConversationRuntime(
@@ -292,7 +239,7 @@ export function useChatSession(
         conversationId: opened,
         words: said,
         chips: attached,
-        spaces: clipSpaceContext(spaces, limits, attached),
+        spaces: clipSpaceContext(spaces, limits),
         // The model as the picker last set it (#1363).
         model: useConversationRuntime.getState().conversations[opened]?.agentModel.id,
       });
@@ -300,8 +247,8 @@ export function useChatSession(
     [projectId, noteTitle, readSpaces],
   );
 
-  const answerCard = React.useCallback(
-    async (send: (opened: string, spaces: ChatSpaceContext) => Promise<void>): Promise<void> => {
+  const answer = React.useCallback(
+    async (toolCallId: string, answers: AskUserAnswer['answers']): Promise<void> => {
       // The card is in the conversation on screen, which is where it goes.
       // The Spaces are read at the press, as for a typed message.
       const opened = conversationId;
@@ -312,25 +259,9 @@ export function useChatSession(
         chatAttachments.say({ key: 'sendUnavailable' });
         return;
       }
-      await send(opened, clipSpaceContext(spaces, limits, []));
+      await chatLive.answerCard({ projectId, conversationId: opened, answer: { toolCallId, answers }, spaces: clipSpaceContext(spaces, limits) });
     },
-    [conversationId, readSpaces],
-  );
-
-  const answer = React.useCallback(
-    (toolCallId: string, answers: AskUserAnswer['answers']): Promise<void> =>
-      answerCard((opened, spaces) =>
-        chatLive.answerCard({ projectId, conversationId: opened, toolCallId, card: { answer: { toolCallId, answers } }, spaces }),
-      ),
-    [answerCard, projectId],
-  );
-
-  const shareSpaces = React.useCallback(
-    (shared: SpaceRequestAnswer): Promise<void> =>
-      answerCard((opened, spaces) =>
-        chatLive.answerCard({ projectId, conversationId: opened, toolCallId: shared.toolCallId, card: { shared_spaces: shared }, spaces }),
-      ),
-    [answerCard, projectId],
+    [conversationId, projectId, readSpaces],
   );
 
   const abort = React.useCallback((): void => {
@@ -351,32 +282,6 @@ export function useChatSession(
   const setDraft = React.useCallback(
     (text: string): void => conversationRuntime.setDraft(conversationId, text),
     [conversationId],
-  );
-
-  const switchTo = React.useCallback(
-    (id: string): void => void conversationRuntime.switchTo(projectId, id),
-    [projectId],
-  );
-
-  const loadMoreConversations = React.useCallback(
-    (): void => void conversationRuntime.loadMoreConversations(projectId),
-    [projectId],
-  );
-
-  /** Fetch the list again from its first page. */
-  const reloadList = React.useCallback(
-    (): void => void conversationRuntime.reloadConversationList(projectId),
-    [projectId],
-  );
-
-  const rename = React.useCallback(
-    (id: string, title: string): Promise<void> => conversationRuntime.rename(projectId, id, title),
-    [projectId],
-  );
-
-  const remove = React.useCallback(
-    (id: string): Promise<void> => conversationRuntime.remove(projectId, id),
-    [projectId],
   );
 
   React.useEffect(
@@ -467,27 +372,16 @@ export function useChatSession(
     status: openStatus,
     turnPhase,
     navigating,
-    loadingMore,
     hasMore,
     loadEarlier,
     send,
     answer,
-    shareSpaces,
     abort,
     stopping,
     waiting,
     takeBack,
-    conversations,
-    hasMoreConversations,
-    loadMoreConversations,
-    nextPageFailed,
-    listLoading,
-    reloadList,
     currentId: conversationId,
     draft,
     setDraft,
-    switchTo,
-    rename,
-    remove,
   };
 }

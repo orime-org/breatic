@@ -136,4 +136,15 @@ describe("what the assembly hands the turn", () => {
     expect(agentInstructionsService.textFor).not.toHaveBeenCalledWith("p1");
     expect(context.projectInstructions).toBeUndefined();
   });
+
+  it("hands over the Agent's name as the rail shows it, null when it has none (inner#2322 design 3)", async () => {
+    const { conversationService } = await import("@server/modules");
+    const { buildTurnContext } = await import("@server/agent/turn-context.js");
+    vi.mocked(conversationService.getConversation)
+      .mockResolvedValueOnce({ id: "c1", lastConsolidatedTurn: 0, title: "阿甘" } as never)
+      .mockResolvedValueOnce({ id: "c1", lastConsolidatedTurn: 0, title: null } as never);
+
+    expect((await buildTurnContext("u1", "c1", "p1", 7)).agentName).toBe("阿甘");
+    expect((await buildTurnContext("u1", "c1", "p1", 7)).agentName).toBeNull();
+  });
 });

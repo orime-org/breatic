@@ -27,7 +27,8 @@ import {
   type Notification,
   type NotificationType,
 } from '@web/data/api/notifications';
-import { notificationHeadline } from '@web/features/notifications/notification-headline';
+import { readAnnotationOpen, type AnnotationOpenRequest } from '@web/features/annotation-mentions/annotation-open';
+import { notificationHeadline, projectPath } from '@web/features/notifications/notification-headline';
 import { EMPTY_RESOLVED } from '@web/data/api/notifications';
 import type { NotificationResolved } from '@web/data/api/notifications';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -209,6 +210,12 @@ export function BellMenu(): React.JSX.Element {
                       setOpen(false);
                       navigate(`/decision?token=${token}`);
                     }}
+                    onOpenAnnotation={(request) => {
+                      if (n.readAt === null) markReadMutation.mutate(n.id);
+                      setOpen(false);
+                      const project = n.projectId === null ? undefined : resolved.projects[n.projectId];
+                      navigate(projectPath(project && !project.deleted ? project.slug : '', n.projectId ?? ''), { state: { annotationOpen: request } });
+                    }}
                     onMarkRead={() => markReadMutation.mutate(n.id)}
                     pending={markingIds.includes(n.id)}
                   />
@@ -227,6 +234,8 @@ interface NotificationItemProps {
   /** Current identities for the ids this notification carries. */
   resolved: NotificationResolved;
   onOpenDecision: (token: string) => void;
+  /** Opens the annotation an annotation notice points at (inner#2342). */
+  onOpenAnnotation: (request: AnnotationOpenRequest) => void;
   onMarkRead: () => void;
   /** Whether this row's mark-read is waiting on the server. */
   pending: boolean;
@@ -240,6 +249,7 @@ interface NotificationItemProps {
  * @param root0.notification - Notification rendered by this row.
  * @param root0.resolved - Current identities for the ids it carries.
  * @param root0.onOpenDecision - Opens the shared landing page for this request.
+ * @param root0.onOpenAnnotation - Opens the annotation an annotation notice points at.
  * @param root0.onMarkRead - Called when an informational notification is marked read.
  * @param root0.pending - Whether this row's mark-read is waiting on the server.
  * @returns the notification row with its type-specific actions.
@@ -248,6 +258,7 @@ function NotificationItem({
   notification,
   resolved,
   onOpenDecision,
+  onOpenAnnotation,
   onMarkRead,
   pending,
 }: NotificationItemProps): React.JSX.Element {
@@ -263,6 +274,7 @@ function NotificationItem({
   const token = shareTokenOf(notification.payload);
   const isDecidable = isRequestNotification(notification.type) && token !== null;
   const icon = iconForType(notification.type);
+  const annotation = annotationOpenOf(notification);
 
   return (
     <div className='flex flex-col gap-2 rounded-chrome px-2 py-2 hover:bg-accent'>
@@ -292,7 +304,17 @@ function NotificationItem({
             ? expiresInLabel(notification.expiresAt, t)
             : formatRelativeTime(notification.createdAt, t)}
         </span>
-        {isDecidable ? (
+        {annotation !== null ? (
+          <Button
+            variant='outline'
+            size='sm'
+            className='h-7 px-3 text-xs'
+            onClick={() => onOpenAnnotation(annotation)}
+            data-testid={`bell-open-annotation-${notification.id}`}
+          >
+            {t('notifications.openAnnotation')}
+          </Button>
+        ) : isDecidable ? (
           // Every waiting request is answered on the shared landing page now.
           // The bell says one is waiting; it does not decide it.
           <Button
@@ -366,6 +388,8 @@ function iconForType(type: NotificationType): string {
       return '✓';
     case 'membership.ended':
       return initialsFromString('ME');
+    case 'membership.subscription_settled':
+      return initialsFromString('MS');
     case 'membership.upgrade_incomplete':
       return initialsFromString('UI');
     case 'storage.quota_exceeded':
@@ -376,9 +400,24 @@ function iconForType(type: NotificationType): string {
       return '✕';
     case 'credit.refund_restored':
       return '↺';
+    case 'annotation.mention':
+      return '@';
+    case 'annotation.reply':
+      return '↩';
     default:
       return '?';
   }
+}
+
+/**
+ * The annotation an annotation notice opens (inner#2342), read from its payload.
+ * @param n - The notification.
+ * @returns The request, or null for any other notification or one whose payload names no annotation.
+ */
+function annotationOpenOf(n: Notification): AnnotationOpenRequest | null {
+  if (n.projectId === null || (n.type !== 'annotation.mention' && n.type !== 'annotation.reply')) return null;
+  const space = n.payload.space as { id?: unknown } | undefined;
+  return readAnnotationOpen({ annotationOpen: { spaceId: space?.id, target: n.payload.target } });
 }
 
 /**
@@ -425,7 +464,7 @@ function subtitleFor(
   n: Notification,
   t: ReturnType<typeof useTranslation>,
 ): string | null {
-  const p = n.payload as Record<string, unknown>;
+  const p = n.payload;
   if (n.type === 'access.role_upgrade_request' || n.type === 'project.join_request') {
     const msg = typeof p.message === 'string' ? p.message : null;
     return msg && msg.length > 0 ? msg : null;
@@ -443,6 +482,9 @@ function subtitleFor(
   }
   if (n.type === 'project.transfer_request') {
     return t('notifications.subtitle.projectTransferHint');
+  }
+  if (n.type === 'annotation.mention' || n.type === 'annotation.reply') {
+    return typeof p.excerpt === 'string' && p.excerpt.length > 0 ? p.excerpt : null;
   }
   return null;
 }

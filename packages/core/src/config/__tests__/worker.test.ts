@@ -8,7 +8,7 @@ import { parse } from "yaml";
 
 import { getUnderstandConfig } from "@core/config/understand.js";
 import { MONOREPO_ROOT } from "@core/config/env.js";
-import { assertKnownQueues, getWorkerConfig, workerConcurrencyFor, workerConfigSchema } from "@core/config/worker.js";
+import { assertKnownQueues, getWorkerConfig, workerConcurrencyFor, workerConfigSchema, workerLockDurationFor } from "@core/config/worker.js";
 import { MINI_TOOL_SETTLEMENT_QUEUE } from "@core/infra/mini-tool-settlement.js";
 
 // A task waiting on an upstream is back on the queue between questions, so
@@ -25,6 +25,13 @@ describe("worker concurrency", () => {
 
   it("gives every other queue the default", () => {
     expect(workerConcurrencyFor("mail")).toBe(5);
+  });
+
+  // A provider-sync job holds its place for the whole synchronous call (inner#2160).
+  it("gives the provider-sync queue 200 places and a one-minute lock, every other queue the default lock", () => {
+    expect(workerConcurrencyFor("provider-sync")).toBe(200);
+    expect(workerLockDurationFor("provider-sync")).toBe(60_000);
+    expect(workerLockDurationFor("tasks")).toBe(getWorkerConfig().lock_duration_ms);
   });
 
   it("has no per-round wait left: an upstream is asked once per pickup", () => {
@@ -70,11 +77,16 @@ describe("credit charge sweep", () => {
 // A misspelt queue name would leave that queue at the default without a word.
 describe("assertKnownQueues", () => {
   it("accepts per-queue figures that name the queues the worker runs", () => {
-    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "credit-charge-sweep", "commerce-lot-mirror"])).not.toThrow();
+    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "provider-sync", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "credit-charge-sweep", "commerce-lot-mirror"])).not.toThrow();
   });
 
   it("refuses a per-queue figure for a queue the worker does not run", () => {
     expect(() => assertKnownQueues(["url-ingest", "mail"])).toThrow(/tasks/);
+  });
+
+  it("refuses a per-queue lock duration for a queue the worker does not run", () => {
+    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "credit-charge-sweep", "commerce-lot-mirror"]))
+      .toThrow(/lock_duration_per_queue_ms names provider-sync/);
   });
 });
 
@@ -108,6 +120,26 @@ describe("deadline sweep", () => {
   it("refuses an interval that is not a positive integer", () => {
     for (const interval_ms of [0, -1, 1.5]) {
       expect(workerConfigSchema.safeParse({ deadline_sweep: { interval_ms } }).success).toBe(false);
+    }
+  });
+});
+
+// inner#2287: at the shutdown deadline, putting the running jobs back to wait is bounded so a Redis that never answers
+// cannot hold the exit.
+describe("shutdown requeue timeout", () => {
+  it("defaults to one second when the file leaves it out", () => {
+    expect(workerConfigSchema.parse({}).shutdown_requeue_timeout_ms).toBe(1_000);
+  });
+
+  it("reads the shipped value from config/worker.yaml", () => {
+    const shipped = parse(readFileSync(resolve(MONOREPO_ROOT, "config/worker.yaml"), "utf-8")) as { shutdown_requeue_timeout_ms?: unknown };
+    expect(shipped.shutdown_requeue_timeout_ms).toEqual(expect.any(Number));
+    expect(getWorkerConfig().shutdown_requeue_timeout_ms).toBe(shipped.shutdown_requeue_timeout_ms);
+  });
+
+  it("refuses a timeout that is not a positive integer", () => {
+    for (const shutdown_requeue_timeout_ms of [0, -1, 1.5]) {
+      expect(workerConfigSchema.safeParse({ shutdown_requeue_timeout_ms }).success).toBe(false);
     }
   });
 });

@@ -26,22 +26,25 @@ import {
   projectAgentRequest,
   pictureMiddleware,
 } from "@breatic/domain";
-import type { AgentGenerationStep, AgentPicture, OpenDocument, PrepareAgentPictures, ResolvedAgentConfig } from "@breatic/domain";
+import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { buildSystemPrompt } from "@server/agent/context.js";
 import { userClockNote } from "@server/agent/user-clock.js";
 import { getAgentConfig, getStorageAdapter } from "@breatic/core";
 import { assetService, creditLotService, createUsageRecorder, watchModelCalls, type ModelCallWatch } from "@breatic/domain";
+import { runAfterReply } from "@server/utils/after-reply.js";
+import { acceptedAgentUploadSchema, type AcceptedAgentUpload } from "@breatic/shared";
+import { ACCOUNT_FROZEN_STOP, guardAgentTools } from "@server/agent/account-run-access.js";
 import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
 import { projectRecordsFor } from "@server/agent/project-records.js";
 import { makePageLinks, pageLinksForTurn, type PageLinks } from "@server/agent/page-links.js";
 import { getCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
 import { readPagesFor } from "@server/agent/read-pages.js";
-import { openDocumentOf, turnToolsContext } from "@server/agent/turn-tools-context.js";
+import { turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
 import type { ChatAttachedChip, ChatSpaceContext, ConsentSnapshot, MessagePart, ToolFailure } from "@breatic/shared";
-import { toolFailureOf, wireLineOf, wordsForTitle } from "@breatic/shared";
-import { continuationMessageForModel, openSpaceKey } from "@server/agent/user-turn.js";
+import { FAILURE_LINES, toolFailureOf, wireLineOf, wordsForTitle } from "@breatic/shared";
+import { continuationMessageForModel } from "@server/agent/user-turn.js";
 import type { PreparedPicture, UserTurn } from "@server/agent/user-turn.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import { toStoredParts } from "@server/modules/conversation/message-part-mapping.js";
@@ -53,7 +56,7 @@ import { claimFirstMilestone, currentConsent, getContext, serverAnalyticsWanted,
 import { logger } from "@breatic/core";
 import { readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
 import { keyFailureFrame } from "@server/agent/key-failure-frame.js";
-import { lastFullSnapshotKey, pictureFactsOfRows, prefixHash, replayRows, stripThinking } from "@server/agent/history-replay.js";
+import { pictureFactsOfRows, prefixHash, readDocumentsOf, replayRows, stripThinking } from "@server/agent/history-replay.js";
 import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
@@ -64,7 +67,7 @@ import { askResultForModel, SECOND_QUESTION_TURNED_AWAY, turnedAwayForModel } fr
 import type { CardResult, TurnedAwayCall } from "@server/agent/ask-result.js";
 import { picturePreparerFor } from "@server/agent/prepare-pictures.js";
 import { userMessageData, type TakenMessage, type TurnHooks } from "@server/agent/taken-message.js";
-import { prepareUserMessage, type PreparedUserMessage, type PrepareUserMessageWith } from "@server/agent/prepare-user-message.js";
+import { prepareUserMessage, type PrepareUserMessageWith } from "@server/agent/prepare-user-message.js";
 import { ShutdownAbort, stoppedByShutdown } from "@server/agent/shutdown-flag.js";
 
 /**
@@ -133,7 +136,7 @@ export class MainAgent {
    *   Absent means this caller has no way to stop the turn.
    * @param attached - What the user attached to the message, in order.
    * @param timeZone - The zone the user's browser reported, if any.
-   * @param space - The project's Spaces and the one the user has open.
+   * @param space - The project's Spaces, the current one and the nodes selected on it.
    * @param modelId - The model the route resolved for this turn (#1363); the default when absent.
    * @param hooks - What the run lends the turn: the messages it takes in, its charge key, how it hears the end (inner#1717).
    * @returns The turn, as the SDK's own message chunks.
@@ -157,7 +160,7 @@ export class MainAgent {
    * @param signal - Raised when the user stops the run, the conversation is
    *   deleted or the server shuts down.
    * @param timeZone - The zone the user's browser reported, if any
-   * @param space - The project's Spaces and the one the user has open
+   * @param space - The project's Spaces, the current one and the nodes selected on it
    * @param modelId - The model the route resolved for this turn
    * @param hooks - What the run lends the turn.
    * @returns The turn, as the SDK's own message chunks.
@@ -226,7 +229,7 @@ export class MainAgent {
       closedAsks,
     };
     await hooks.beforeStream?.(turnIndex);
-    return this.runStream(opening, turnIndex, title, openDocumentOf(space), signal, modelId, undefined, hooks, await turnKeysOf(this.ctx.projectId));
+    return this.runStream(opening, turnIndex, title, signal, modelId, undefined, hooks, await turnKeysOf(this.ctx.projectId));
   }
 
   /**
@@ -243,7 +246,7 @@ export class MainAgent {
    * @param signal - Raised when the user stops the run, the conversation is
    *   deleted or the server shuts down.
    * @param timeZone - The zone the user's browser reported, if any.
-   * @param space - The project's Spaces and the one the user has open.
+   * @param space - The project's Spaces, the current one and the nodes selected on it.
    * @param modelId - The model the turn started on, as the route resolved it (#1363).
    * @param upstream - The upstream that served the paused segment, which the
    *   resumed one stays on so the turn's thinking reaches the same backend.
@@ -269,7 +272,7 @@ export class MainAgent {
       output,
     };
     await hooks.beforeStream?.(turnIndex);
-    return this.runStream(opening, turnIndex, null, openDocumentOf(space), signal, modelId, upstream, hooks, await turnKeysOf(this.ctx.projectId, { keyId: hooks.resumeKeyId }));
+    return this.runStream(opening, turnIndex, null, signal, modelId, upstream, hooks, await turnKeysOf(this.ctx.projectId, { keyId: hooks.resumeKeyId }));
   }
 
   /**
@@ -296,9 +299,8 @@ export class MainAgent {
    * user spends in front of a screen where nothing has happened, and a
    * stream that exists already has somewhere to put the name in the meantime.
    * @param opening - What opened this segment: the user's message (the
-   *   clock, Spaces, attachments and typed words, laid out with each assembly,
-   *   which knows whether the history already holds the open Space), or the
-   *   user's answer to the card the turn stopped at.
+   *   clock, Spaces, attachments and typed words, laid out with each
+   *   assembly), or the answer to the card or read the turn stopped at.
    * @param turnIndex - The turn this run answers. A parameter and not a
    *   context field: it is known one line before the call, both the reply and
    *   the charge are filed under it, and neither has anything sensible to do
@@ -309,8 +311,6 @@ export class MainAgent {
    *   null), so this is sent on every turn and the client writes down the
    *   same name again -- which is what keeps the list and the header from
    *   showing a placeholder after the turn that named it.
-   * @param openDocument - The document the user has open, which a document
-   *   proposal goes to, or null when none can be read.
    * @param signal - Raised when the user stops the run, the conversation is
    *   deleted or the server shuts down.
    * @param requestedModel - The model the route resolved for this turn (#1363).
@@ -323,7 +323,6 @@ export class MainAgent {
     opening: Opening,
     turnIndex: number,
     title: string | null,
-    openDocument: OpenDocument | null,
     signal?: AbortSignal,
     requestedModel?: string,
     resumeOn?: string,
@@ -355,6 +354,8 @@ export class MainAgent {
     // `AWAITS_USER` has no `execute`, so the SDK stops the step at it and never
     // consults `stopWhen` (`ai@7.0.68` `dist/index.js:10046-10053`).
     let awaitingCall: string | undefined;
+    // The tool of that card: a read of Spaces is answered by the page itself (inner#2258).
+    let awaitingTool: string | undefined;
     let turnedAwayCalls: TurnedAwayCall[] = [];
     // Media a questionnaire may show: what `search_images` returned in this
     // conversation, read from the history and added to as this turn searches.
@@ -456,6 +457,7 @@ export class MainAgent {
      * @returns The ending to record.
      */
     const toolEndingOf = (err: unknown): ToolFailure => {
+      if (signal?.reason === ACCOUNT_FROZEN_STOP) return { kind: "user_aborted", userKey: FAILURE_LINES.stopped, forModel: "Account access ended the Agent wait; original accepted work has its own outcome." };
       const ending = endingOf(err);
       return ending.kind === "user_aborted" && stoppedByShutdown(signal) ? endingOf(new ShutdownAbort()) : ending;
     };
@@ -480,6 +482,31 @@ export class MainAgent {
     let sent: Assembly | undefined;
     /** The reply's id, on its `start` frame and on its stored row. */
     const replyId = randomUUID();
+    const acceptedUploads = new Map<string, AcceptedAgentUpload[]>();
+    let replyPersisted = false;
+    /**
+     * Persist a delayed committed fact against its exact original stopped tool.
+     * @param toolCallId - The original SDK tool call.
+     * @param upload - The committed original grant.
+     */
+    const attachAccepted = async (toolCallId: string, upload: AcceptedAgentUpload): Promise<void> => {
+      if (!await messageRepo.attachAcceptedUpload(replyId, toolCallId, upload)) throw new Error("Original accepted-upload tool record is unavailable");
+    };
+    /**
+     * Record grant acceptance independently of the Agent wait and its wire result.
+     * @param accepted - The committed grant bound to the original SDK call.
+     */
+    const onAccepted = (accepted: AcceptedAgentUpload & { toolCallId?: string }): void => {
+      const { toolCallId } = accepted;
+      if (toolCallId === undefined) {
+        logger.error({ userId, projectId, conversationId, replyId, uploadId: accepted.uploadId }, "agent_accepted_upload_missing_tool_call");
+        return;
+      }
+      const upload = acceptedAgentUploadSchema.parse({ uploadId: accepted.uploadId, deadlineAt: accepted.deadlineAt });
+      const previous = acceptedUploads.get(toolCallId) ?? [];
+      if (!previous.some((entry) => entry.uploadId === upload.uploadId)) acceptedUploads.set(toolCallId, [...previous, upload]);
+      if (replyPersisted) runAfterReply({ task: "accepted_upload_association", userId, projectId, conversationId, replyId, toolCallId, uploadId: upload.uploadId }, () => attachAccepted(toolCallId, upload));
+    };
     // Input plus output the provider reported for the conversation's latest
     // call, the count the next call is checked against: the previous turn's
     // until this turn's first call reports. A fold voids it: it measured the
@@ -507,16 +534,13 @@ export class MainAgent {
     const takenIn: Array<{ item: TakenMessage; message: ModelMessage; pictures: readonly PreparedPicture[]; position: number }> = [];
     // Taken with the opening, read in the first step.
     let alsoTaken = hooks.alsoTaken ?? [];
-    // The history the turn was assembled from, and the open Spaces this turn
-    // has sent in full, by Space, so a message taken in sends its Space again
-    // only when it changed since the last time it was sent whole.
-    let historyRows: Parameters<typeof lastFullSnapshotKey>[0] = [];
-    const sentInFull = new Map<string, string>();
     // What the turn's tools work against: the opening's Spaces, until a
     // message taken in carries others; each later step and stream uses the
     // latest (inner#1717).
     const toolSpace = {
-      openDocument,
+      // Each document as the conversation last read it, read from the history
+      // the turn is first assembled from (inner#2258).
+      readDocuments: [] as ReadDocument[],
       spaces: (opening.kind === "message" ? opening.turn.spaces : opening.space.spaces) ?? [],
       changed: false,
     };
@@ -526,7 +550,7 @@ export class MainAgent {
      * @param agentConfig - The turn's resolved configuration.
      * @returns The turn's side of the preparation.
      */
-    const preparingWith = (agentConfig: ResolvedAgentConfig): Omit<PrepareUserMessageWith, "lastSentInFull"> => ({
+    const preparingWith = (agentConfig: ResolvedAgentConfig): PrepareUserMessageWith => ({
       seesPictures: agentConfig.seesPictures,
       preparePictures: preparePictures!,
       pageLinks: pageLinks!,
@@ -565,15 +589,9 @@ export class MainAgent {
       for (const item of items) {
         const prepared = await prepareUserMessage(
           { clockNote: userClockNote(new Date(item.sentAt), item.timeZone), turn: { ...item.space, chips: item.chips, message: item.message } },
-          // Its open Space goes whole unless this turn or the history last sent it so.
-          { ...preparingWith(sent!.agentConfig), lastSentInFull: (id) => sentInFull.get(id) ?? lastFullSnapshotKey(historyRows, id) },
+          preparingWith(sent!.agentConfig),
         );
-        if (prepared.snapshot?.full === true) sentInFull.set(prepared.snapshot.spaceId, prepared.snapshot.key);
         requestPictureFacts = [...requestPictureFacts, ...prepared.pictures];
-        if (item.space.current_space !== undefined) {
-          toolSpace.openDocument = openDocumentOf(item.space);
-          toolSpace.changed = true;
-        }
         if (item.space.spaces !== undefined) {
           toolSpace.spaces = item.space.spaces;
           toolSpace.changed = true;
@@ -669,7 +687,6 @@ export class MainAgent {
             endHash: prefixHash(sent.agentConfig, [...ahead, ...expandAgentPictures(messages)]),
           } : {}),
         },
-        ...(opening.kind === "answer" && sent.userKept.snapshot !== undefined ? { snapshot: sent.userKept.snapshot } : {}),
         ...(reportedRequest === undefined ? {} : { lastRequest: reportedRequest }),
         ...replyTokens(reported, {
           user: measureMessages(sent.userKept.messages),
@@ -696,7 +713,7 @@ export class MainAgent {
       //
       // A resumed segment is the exception: the turn it resumes is its
       // history, the paused reply with the answer appended to it included.
-      const { memoryContext, history, watermark, projectInstructions } = await buildTurnContext(
+      const { memoryContext, history, watermark, projectInstructions, role, agentName } = await buildTurnContext(
         userId,
         conversationId,
         projectId,
@@ -719,14 +736,15 @@ export class MainAgent {
 
       if (preparePictures === undefined) {
         turnStudioId = await assetService.resolveOwnerStudioId(projectId);
-        preparePictures = picturePreparerFor({ projectId, userId, studioId: turnStudioId, waits: getCompletionInbox() });
+        const pictureIdentity = { projectId, userId, studioId: turnStudioId, waits: getCompletionInbox(), accountIdentity: hooks.accountIdentity };
+        preparePictures = picturePreparerFor(pictureIdentity);
       }
 
       // One factory decides model, instructions and tools — see
       // domain/agent/agent-config.ts for why nothing else may assemble them.
       const firstAssembly = fixedAgentConfig === undefined;
       fixedAgentConfig ??= await buildAgentConfig({
-        basePrompt: buildSystemPrompt(), memoryContext, projectInstructions,
+        basePrompt: buildSystemPrompt(), memoryContext, projectInstructions, role, agentName,
         ...(requestedModel === undefined ? {} : { modelId: requestedModel }),
         ...(signal === undefined ? {} : { signal }),
         toolContext: {
@@ -752,30 +770,28 @@ export class MainAgent {
       });
       const agentConfig: ResolvedAgentConfig = firstAssembly ? fixedAgentConfig : {
         ...fixedAgentConfig,
-        instructions: instructionsForAgentMemory(fixedAgentConfig.instructions.base, memoryContext, projectInstructions),
+        instructions: instructionsForAgentMemory(fixedAgentConfig.instructions.base, memoryContext, projectInstructions, role, agentName),
       };
-      // The open Space goes as one line while it is what the history,
-      // folded as it is now, last sent of it in full. This turn's message is
-      // not in the history the set was read from.
-      historyRows = history;
+      // What a document proposal is checked against: each document as the
+      // conversation last read it. Read from the history the turn first
+      // assembles, which a resumed segment's read answer is in; a fold later
+      // in the turn takes no read away from it.
+      if (firstAssembly) {
+        toolSpace.readDocuments = readDocumentsOf(history);
+        toolSpace.changed = true;
+      }
       let userMessage: ModelMessage;
-      let snapshot: PreparedUserMessage["snapshot"];
       if (opening.kind === "message") {
         const prepared = await prepareUserMessage(
           { clockNote: opening.clockNote, turn: preparedTurn ?? opening.turn },
-          { ...preparingWith(agentConfig), lastSentInFull: (id) => lastFullSnapshotKey(history, id) },
+          preparingWith(agentConfig),
         );
         preparedTurn = prepared.turn;
         userMessage = prepared.message;
-        snapshot = prepared.snapshot;
       } else {
-        const open = openSpaceKey(opening.space.current_space);
-        const unchanged = open !== undefined && lastFullSnapshotKey(history, open.spaceId) === open.key;
-        userMessage = { role: "user", content: continuationMessageForModel(opening.clockNote, opening.space, unchanged) };
+        userMessage = { role: "user", content: continuationMessageForModel(opening.clockNote, opening.space) };
         pageLinks.addUserMessage(userMessage);
-        snapshot = open === undefined ? undefined : { ...open, full: !unchanged };
       }
-      if (snapshot?.full === true) sentInFull.set(snapshot.spaceId, snapshot.key);
       requestPictureFacts = [
         ...pictureFactsOfRows(history),
         ...(preparedTurn?.pictures ?? []),
@@ -786,7 +802,6 @@ export class MainAgent {
       const userKept: UserForModel = {
         messages: [userMessage],
         ...((preparedTurn?.pictures?.length ?? 0) === 0 ? {} : { pictures: [...preparedTurn!.pictures!] }),
-        ...(snapshot === undefined ? {} : { snapshot }),
       };
       const logical = [...replayed.flatMap((one) => one.logicalMessages ?? one.messages), userMessage];
       const projection = agentConfig.picturePolicy === undefined ? undefined : projectAgentRequest({
@@ -797,6 +812,7 @@ export class MainAgent {
         agentConfig,
         replayed,
         watermark,
+        ...(role === undefined ? {} : { role }),
         userKept,
         messages: projection?.messages ?? logical,
         logicalMessages: projection?.logicalMessages ?? logical,
@@ -1021,7 +1037,7 @@ export class MainAgent {
        * paying tools record their calls on this turn's recorder, the save
        * stores for this project and user, the canvas proposal check reads
        * material for this studio, the document proposal checks against the
-       * document the user has open, and the record tools read this user's
+       * documents this conversation read, and the record tools read this user's
        * records in this project. Cast because the tool set arrives as a
        * plain record, whose context type the SDK reads as absent; each tool's
        * `contextSchema` is what checks this at run time, before its `execute`.
@@ -1029,12 +1045,13 @@ export class MainAgent {
        */
       const toolsContextNow = (): never => {
         toolSpace.changed = false;
+        const saveIdentity = { projectId, userId, waits: getCompletionInbox(), accountIdentity: hooks.accountIdentity, onAccepted };
         return turnToolsContext(sent!.agentConfig.tools, usage, {
-          saveToStorage: saveToStorageFor({ projectId, userId, waits: getCompletionInbox() }),
+          saveToStorage: saveToStorageFor(saveIdentity),
           studioId,
           projectId,
           actorUserId: userId,
-          openDocument: toolSpace.openDocument,
+          readDocuments: toolSpace.readDocuments,
           records: projectRecordsFor({ userId, projectId, conversationId, turnIndex, spaces: toolSpace.spaces }),
           memory: agentMemoryFor({ userId, projectId, conversationId }),
           readPages: readPagesFor({ userId, waits: getCompletionInbox() }),
@@ -1047,6 +1064,8 @@ export class MainAgent {
         system: prepared.system(sent!.agentConfig.instructions),
         messages: run.messages,
         prepareStep: async ({ messages: stepMessages }) => {
+          signal?.throwIfAborted();
+          await hooks.admit?.();
           signal?.throwIfAborted();
           // The SDK carries the previous projected request plus the new step.
           // Keep its omissions for this run; raw response steps remain separate
@@ -1113,7 +1132,7 @@ export class MainAgent {
             ...(toolSpace.changed ? { toolsContext: toolsContextNow() } : {}),
           };
         },
-        tools: sent!.agentConfig.tools,
+        tools: hooks.admit ? guardAgentTools(sent!.agentConfig.tools, hooks.admit) : sent!.agentConfig.tools,
         toolsContext: toolsContextNow(),
         // One ceiling for the whole turn, every stream of it together: a
         // stream that carries on after a fold has the steps already taken
@@ -1300,8 +1319,8 @@ export class MainAgent {
           sayThoughtFor(writer);
           // The step stopped at a card when it holds a call to a tool that
           // waits for the user (`AWAITS_USER`) the schema took and nothing
-          // has answered. The first, whichever tool made it, is the card the
-          // user is shown; any later one in the step is turned away. Said on the wire here, while the writer is still open, so
+          // has answered. The first, whichever tool made it, is the one the
+          // turn waits on; any later one in the step is turned away. Said on the wire here, while the writer is still open, so
           // the panel draws the card as waiting rather than as a call that
           // came to nothing -- the rule lives on this side only. Written last,
           // so it is the last part of the segment that asked: the browser
@@ -1317,6 +1336,7 @@ export class MainAgent {
                 .map(({ toolCallId, toolName }) => ({ toolCallId, toolName }));
           if (asks[0] !== undefined) {
             awaitingCall = asks[0].toolCallId;
+            awaitingTool = asks[0].toolName;
             turnedAwayCalls = asks.slice(1);
             writer.write({ type: "data-ask-awaiting", data: { toolCallId: awaitingCall } });
           }
@@ -1417,7 +1437,7 @@ export class MainAgent {
           sayThoughtFor(writer);
           // The user's stop, said on the wire as the mark it is stored as, so
           // every attached page draws the reply as stopped (inner#1717).
-          if (signal?.aborted === true && !stoppedByShutdown(signal)) writer.write({ type: "data-interrupted", data: {} });
+          if (signal?.aborted === true && !stoppedByShutdown(signal)) writer.write({ type: "data-interrupted", data: signal?.reason === ACCOUNT_FROZEN_STOP ? { reason: "account_access" } : {} });
           // A shutdown is not the user's stop: the turn failed, and every
           // attached page is told so before the error frame (inner#1717).
           if (stoppedByShutdown(signal)) {
@@ -1471,7 +1491,7 @@ export class MainAgent {
         // them a stopped turn and a failed one read back as a turn that
         // simply had little to say, and a reload would show either as a
         // finished answer.
-        if (exit === "aborted" && !replyParts.some((p) => p.type === "interrupted")) replyParts.push({ type: "interrupted" });
+        if (exit === "aborted" && !replyParts.some((p) => p.type === "interrupted")) replyParts.push(signal?.reason === ACCOUNT_FROZEN_STOP ? { type: "interrupted", reason: "account_access" } : { type: "interrupted" });
         if (exit === "failed" && !replyParts.some((p) => p.type === "failed")) {
           replyParts.push(shutdown ? { type: "failed", reason: "shutdown" } : { type: "failed" });
         }
@@ -1531,7 +1551,9 @@ export class MainAgent {
 
         // Every call is settled now, from either source of a success, so this
         // is where what the model was given gets written down beside each.
-        const storedParts = await withModelOutputs(replyParts, turnTools, { conversationId });
+        const recordedParts = replyParts.map((part) => part.type === "tool" && acceptedUploads.has(part.toolCallId)
+          ? { ...part, acceptedUploads: acceptedUploads.get(part.toolCallId)! } : part);
+        const storedParts = await withModelOutputs(recordedParts, turnTools, { conversationId });
 
         const replyForModel = await keptOfReply({
           exit,
@@ -1555,6 +1577,13 @@ export class MainAgent {
                 replyForModel,
                 replyId,
               );
+              replyPersisted = true;
+              // A commit acknowledgement can arrive while the original reply's
+              // insert is in flight. Merge every known fact after that insert,
+              // while still allowing callbacks arriving later to attach alone.
+              for (const [toolCallId, uploads] of acceptedUploads) {
+                for (const upload of uploads) await attachAccepted(toolCallId, upload);
+              }
             },
             // Runs before `persist` (inner#1617): the charge request is
             // recorded as soon as the turn's usage rows are in, before the
@@ -1610,7 +1639,7 @@ export class MainAgent {
           exit,
           stored: !failures.some((f) => f.step === "persist"),
           recorded: [...(hooks.messageId === undefined ? [] : [hooks.messageId]), ...takenIn.map((t) => t.item.id)],
-          ...(awaitingCall === undefined ? {} : { awaitingCall }),
+          ...(awaitingCall === undefined ? {} : { awaitingCall, ...(awaitingTool === undefined ? {} : { awaitingTool }) }),
           ...(shutdown ? { shutdown: true } : {}),
         });
 

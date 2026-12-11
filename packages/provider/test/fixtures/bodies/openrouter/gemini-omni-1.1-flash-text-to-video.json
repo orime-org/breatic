@@ -1,0 +1,248 @@
+{
+  "model": "gemini-omni-1.1-flash-text-to-video",
+  "upstream": "openrouter",
+  "model_id": "google/gemini-omni-1.1-flash",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "9:16",
+        "duration": 8,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "9:16",
+        "duration": 8,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 3,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 3,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 4,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 4,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 6,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 6,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 7,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 7,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 9,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 9,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 10,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 10,
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "360p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "360p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "1080p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "1080p",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "4k"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "4K",
+        "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    }
+  ],
+  "steps": []
+}

@@ -22,13 +22,21 @@ import { getModelCatalog, resetModelCatalog } from "../model-catalog.js";
 
 let shippedConfig: ReturnType<typeof readProviderConfig> | undefined;
 
+/** A loopback address nothing listens on: the exclusive gateway's prices are read there and never answered. */
+const NO_GATEWAY = "http://127.0.0.1:9/v1";
+
 /**
  * The shipped provider configuration, parsed once per test process: the files do not change during a run, and
- * parsing every yaml again before each case made the catalog suites several times slower.
+ * parsing every yaml again before each case made the catalog suites several times slower. The exclusive gateway in it
+ * is the production one, so it is pointed at a loopback port nothing answers: a case with its key reads no price.
  * @returns The configuration `readProviderConfig` reads.
  */
 function providerConfig(): ReturnType<typeof readProviderConfig> {
-  shippedConfig ??= readProviderConfig();
+  if (shippedConfig === undefined) {
+    const read = readProviderConfig();
+    const upstreams = Object.fromEntries(Object.entries(read.upstreams).map(([name, upstream]) => [name, upstream.exclusive === true ? { ...upstream, base_url: NO_GATEWAY } : upstream]));
+    shippedConfig = { ...read, upstreams };
+  }
   return shippedConfig;
 }
 
@@ -39,6 +47,15 @@ function providerConfig(): ReturnType<typeof readProviderConfig> {
  */
 export function allProviderKeyNames(): string[] {
   return [...new Set(Object.values(providerConfig().upstreams).map((upstream) => upstream.key_env))];
+}
+
+/**
+ * The key variable of every upstream a direct deployment reaches: all of them but the exclusive gateway's, whose key
+ * sends every run to the gateway alone (inner#2339). A case about the gateway names its key itself.
+ * @returns Every non-exclusive upstream's `key_env`, once each.
+ */
+export function directProviderKeyNames(): string[] {
+  return [...new Set(Object.values(providerConfig().upstreams).filter((upstream) => upstream.exclusive !== true).map((upstream) => upstream.key_env))];
 }
 
 /**
@@ -79,7 +96,7 @@ function rebuildProvider(): void {
  * @throws {Error} 配齐 key 后目录仍为空（yaml 读取或 key 名解析出了问题）。
  */
 export function useFullCatalog(): void {
-  const keys = allProviderKeyNames();
+  const keys = directProviderKeyNames();
   useEnvWithKeys(keys);
   if (getModelCatalog().total === 0) {
     throw new Error(

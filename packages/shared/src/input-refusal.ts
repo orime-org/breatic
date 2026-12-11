@@ -6,7 +6,7 @@ import { t } from "@shared/i18n/index.js";
 /** What one input limit counts and where it stops, as `@breatic/provider` states it on a reject. */
 export interface InputLimitShape {
   readonly field: string;
-  readonly measure: "characters" | "lines" | "chinese_characters" | "seconds";
+  readonly measure: "characters" | "lines" | "chinese_characters" | "bytes" | "seconds";
   readonly max?: number;
   readonly min?: number;
   readonly per?: "line" | "item";
@@ -18,7 +18,7 @@ export type InputRefusalShape =
   | { readonly reason: string; readonly evaluationError?: string; readonly limit?: InputLimitShape };
 
 /** The params a limit can be on that have a name of their own; any other reads as the text. */
-const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics", "multi_prompt"]);
+const NAMED_FIELDS = new Set(["prompt", "negative_prompt", "lyrics"]);
 
 /**
  * The sentence for a limit, when there is one for its kind.
@@ -36,6 +36,7 @@ function sentenceOf(limit: InputLimitShape): { key: string; count: number; name:
   if (limit.max !== undefined) {
     if (limit.measure === "lines") return limit.per === undefined ? { key: `${base}.lines_max`, count: limit.max, name: "max" } : undefined;
     if (limit.measure === "chinese_characters") return limit.per === undefined ? { key: `${base}.chinese_characters_max`, count: limit.max, name: "max" } : undefined;
+    if (limit.measure === "bytes") return limit.per === undefined ? { key: `${base}.bytes_max`, count: limit.max, name: "max" } : undefined;
     const kind = limit.per === "line" ? "line_characters_max" : limit.per === "item" ? "item_characters_max" : "characters_max";
     return { key: `${base}.${kind}`, count: limit.max, name: "max" };
   }

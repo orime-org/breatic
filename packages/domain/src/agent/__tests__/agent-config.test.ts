@@ -60,6 +60,7 @@ describe("buildAgentConfig", () => {
       "delete_memory",
       "get_canvas_capabilities",
       "get_generation_template",
+      "get_model_usage",
       "get_product_guide",
       "list_generation_models",
       "list_project_activity",
@@ -107,6 +108,14 @@ describe("buildAgentConfig", () => {
 
   it("is the base prompt alone when the caller has no memory", async () => {
     expect((await buildAgentConfig({ basePrompt: "base" })).instructions).toEqual({ base: "base" });
+  });
+
+  it("tells the Agent the name it has in the rail, or that it has none yet (inner#2322 design 3)", async () => {
+    const named = await buildAgentConfig({ basePrompt: "base", agentName: "阿甘" });
+    const unnamed = await buildAgentConfig({ basePrompt: "base", agentName: null });
+
+    expect(named.instructions.role).toBe('## Agent Role\n\nYour name in the user\'s Agent column is "阿甘".');
+    expect(unnamed.instructions.role).toBe("## Agent Role\n\nYou have no name yet in the user's Agent column.");
   });
 
   it("ends the instructions with the Project Instructions the caller hands it (#1400)", async () => {

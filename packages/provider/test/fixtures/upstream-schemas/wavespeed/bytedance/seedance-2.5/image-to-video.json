@@ -25,6 +25,16 @@
         "type": "string"
       }
     ],
+    "output_format": [
+      {
+        "type": "string",
+        "enum": [
+          "mp4",
+          "mov"
+        ],
+        "default": "mp4"
+      }
+    ],
     "prompt": [
       {
         "type": "string"

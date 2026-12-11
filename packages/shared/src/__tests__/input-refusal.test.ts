@@ -40,8 +40,8 @@ describe("inputRefusalText", () => {
       .toBe("Gemini 3.8 Flash TTS needs at least 3 characters in the text.");
     expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "characters", max: 8000, per: "line" } }, model))
       .toBe("Gemini 3.8 Flash TTS takes at most 8,000 characters in each line of the text.");
-    expect(inputRefusalText({ reason: "r", limit: { field: "multi_prompt", measure: "characters", max: 512, per: "item" } }, model))
-      .toBe("Gemini 3.8 Flash TTS takes at most 512 characters in each of the shot prompts.");
+    expect(inputRefusalText({ reason: "r", limit: { field: "lyrics", measure: "characters", max: 512, per: "item" } }, model))
+      .toBe("Gemini 3.8 Flash TTS takes at most 512 characters in each of the lyrics.");
     expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "lines", max: 100 } }, model))
       .toBe("Gemini 3.8 Flash TTS takes at most 100 lines in the text.");
     expect(inputRefusalText({ reason: "r", limit: { field: "negative_prompt", measure: "characters", max: 255 } }, model))
@@ -50,6 +50,8 @@ describe("inputRefusalText", () => {
       .toBe("Gemini 3.8 Flash TTS takes at most 5,000 characters in the lyrics.");
     expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "chinese_characters", max: 2500 } }, model))
       .toBe("Gemini 3.8 Flash TTS takes at most 2,500 Chinese characters in the text.");
+    expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "bytes", max: 4000 } }, model))
+      .toBe("Gemini 3.8 Flash TTS takes at most 4,000 bytes in the text (a Chinese, Japanese or Korean character counts as 3, an English letter as 1).");
   });
 
   it("names a media param's length per call in seconds, of its video or its audio (inner#1306 §11.5)", () => {
@@ -85,9 +87,10 @@ describe("inputRefusalText", () => {
         { reason: "r", limit: { field: "prompt", measure: "characters", max: 1 } },
         { reason: "r", limit: { field: "negative_prompt", measure: "characters", min: 1 } },
         { reason: "r", limit: { field: "lyrics", measure: "characters", max: 1, per: "line" } },
-        { reason: "r", limit: { field: "multi_prompt", measure: "characters", max: 1, per: "item" } },
+        { reason: "r", limit: { field: "lyrics", measure: "characters", max: 1, per: "item" } },
         { reason: "r", limit: { field: "prompt", measure: "lines", max: 1 } },
         { reason: "r", limit: { field: "prompt", measure: "chinese_characters", max: 1 } },
+        { reason: "r", limit: { field: "prompt", measure: "bytes", max: 1 } },
         { reason: "r" },
       ] as const) {
         const text = inputRefusalText(refusal, model);

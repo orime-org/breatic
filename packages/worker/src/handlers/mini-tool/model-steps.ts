@@ -33,7 +33,6 @@ import { MediaRunFailed, runMedia, type MediaRunDeps, type MediaRunDone } from "
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { entryOf } from "@worker/handlers/model-params.js";
 import { mediaRunner, sourceOf } from "@worker/handlers/model-task.js";
-import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 export { modelStepCategory, type ModelAsyncRejection, type ModelStepCategory } from "@worker/handlers/mini-tool/run-failure.js";
@@ -321,7 +320,6 @@ function stepRunDeps(taskId: string, deadlineAt: number, upstream: string): Medi
     sourceOf,
     // A model step is never a task from before provider.
     legacy: () => Promise.resolve({}),
-    readingPlace: withUnderstandSlot,
     pollIntervalMs: getWorkerConfig().poll_interval,
   };
 }

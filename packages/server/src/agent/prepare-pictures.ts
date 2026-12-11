@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { budgetDeadlineFrom, env, getAgentConfig, getStorageAdapter, getWorkerConfig, logger } from "@breatic/core";
+import { budgetDeadlineFrom, env, getAgentConfig, getStorageAdapter, getWorkerConfig, logger, type AccountIdentity } from "@breatic/core";
 import { assetRepo, createAgentPicturePreparer, userUrlSchema, SaveRefused } from "@breatic/domain";
 import type { AgentPictureSource, CompletionWaits, PrepareAgentPictures } from "@breatic/domain";
 import {
@@ -20,6 +20,8 @@ import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 interface PictureIdentity {
   projectId: string;
   userId: string;
+  /** The original turn identity required when an external source opens a new grant. */
+  accountIdentity?: AccountIdentity;
   studioId: string;
   allowedExternal?: ReadonlySet<string>;
   /** The process inbox a read's message comes to. */
@@ -70,7 +72,7 @@ export function picturePreparerFor(who: PictureIdentity): PrepareAgentPictures {
     readPicture: async (source, spec, signal) => {
       try {
         signal?.throwIfAborted();
-        // A read request on the ingest Worker, waited for on the process inbox (inner#2072 design 4.5).
+        // A read request on the ingest Worker, waited for on the process inbox (inner#2072).
         const deadlineAt = budgetDeadlineFrom(Date.now());
         const requestId = crypto.randomUUID();
         const read = { storageKey: source.storageKey, requestId };
@@ -82,7 +84,7 @@ export function picturePreparerFor(who: PictureIdentity): PrepareAgentPictures {
             requestId,
             waiter,
             retentionMs: getWorkerConfig().request_retention_ms,
-          }, signal),
+          }),
         );
         const result = await awaitReadRequest({
           wait,

@@ -78,9 +78,7 @@ const declarationSchema = z.object({
   // A list the endpoint has no field for: each entry is written into the
   // prompt with this template.
   into_prompt: z.string().optional(),
-  // A switch that lets the model plan its own shots (Kling's auto_shots), drawn
-  // in the Shots control beside writing the shots one by one.
-  shots_auto: z.boolean().optional(),
+  first_into_prompt: z.string().optional(),
   // How a value reads on screen, when its own spelling is not that sentence
   // (`left_right` reads "Left first"): a value of a choice or a step of a
   // range. English and never localized, like the model's own description.
@@ -118,6 +116,8 @@ const declarationSchema = z.object({
   // The sentence appended to the prompt for a joining slot; `{list}` becomes
   // the pool's mention of each appended file.
   prompt_note: z.string().optional(),
+  // A switch that runs another model while on; the panel names it after the model's name.
+  switches_model: z.boolean().optional(),
 });
 
 /** How many style images every model takes (user 2026-10-02, inner#826). */
@@ -156,7 +156,7 @@ const DECLARATION_KEYS: ReadonlySet<string> = new Set([
   "remote_source",
   "absent_value",
   "into_prompt",
-  "shots_auto",
+  "first_into_prompt",
   "label",
   "value_labels",
   "value_locales",
@@ -164,6 +164,7 @@ const DECLARATION_KEYS: ReadonlySet<string> = new Set([
   "mention",
   "joins",
   "prompt_note",
+  "switches_model",
 ]);
 
 /** One parameter's declaration, as these checks read it. */
@@ -360,10 +361,23 @@ function faultsOn(
       faults.push("into_prompt has no {prompt}, so no entry's text would reach the prompt");
     }
   }
+  if (declared.first_into_prompt !== undefined) {
+    if (declared.into_prompt === undefined) {
+      faults.push("first_into_prompt writes the first entry apart, so it needs into_prompt for the rest");
+    } else if (!declared.first_into_prompt.includes("{prompt}")) {
+      faults.push("first_into_prompt has no {prompt}, so the first entry's text would not reach the prompt");
+    }
+  }
 
-  // The Shots control reads this switch as on or off.
-  if (declared.shots_auto === true && !(declared.values?.length === 2 && declared.values.includes(true) && declared.values.includes(false))) {
-    faults.push("shots_auto marks a switch, so it needs values: [true, false]");
+  // A run writes a node's shots into the prompt; a storyboard param with no
+  // template for that would reach the run as nothing.
+  if (declared.fill === "storyboard" && (declared.type !== "items" || declared.into_prompt === undefined)) {
+    faults.push("fill: storyboard writes the shots into the prompt, so it needs type: items and into_prompt");
+  }
+
+  // Only a switch is named after the model: a choice has no single on state to name.
+  if (declared.switches_model === true && !(offered.size === 2 && offered.has("true") && offered.has("false"))) {
+    faults.push("switches_model is for a switch, whose values are true and false");
   }
 
   // One tag per value: the panel pairs them by position, so a short list

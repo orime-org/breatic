@@ -100,6 +100,10 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   account_key_failed: { reason: "failed", retryable: false },
   account_key_missing: { reason: "failed", retryable: false },
   upstream_unavailable: { reason: "failed", retryable: true },
+  upstream_not_offered: { reason: "failed", retryable: true },
+  tool_not_offered: { reason: "failed", retryable: false },
+  model_retired: { reason: "failed", retryable: false },
+  track_missing: { reason: "failed", retryable: false },
   // The video tools' causes (inner#2048) come from erase, expand and tracking runs and never from an upload.
   erase_rejected: { reason: "failed", retryable: false },
   erase_mismatch: { reason: "failed", retryable: false },
@@ -110,6 +114,17 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   lipsync_no_face: { reason: "failed", retryable: false },
   lipsync_rejected: { reason: "failed", retryable: false },
   lipsync_model_failed: { reason: "failed", retryable: false },
+  // A proposal card's run step (inner#2193) ends this way and never an upload.
+  upstream_failed: { reason: "failed", retryable: false },
+  // The refusals of a run step's admission (inner#2193) come from generations and never from an upload.
+  missing_source: { reason: "failed", retryable: false },
+  prompt_not_taken: { reason: "failed", retryable: false },
+  too_many_inputs: { reason: "failed", retryable: false },
+  param_too_short: { reason: "failed", retryable: false },
+  storage_full: { reason: "failed", retryable: false },
+  spend_cap_reached: { reason: "failed", retryable: false },
+  account_inactive: { reason: "failed", retryable: false },
+  no_access: { reason: "failed", retryable: false },
 };
 
 /**

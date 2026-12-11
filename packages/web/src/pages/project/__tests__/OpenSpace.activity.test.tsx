@@ -17,6 +17,9 @@ import { OpenSpace } from '@web/pages/project/OpenSpace';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
 
 const awareness = new Awareness(new Y.Doc());
+// The Space's mention roster (inner#2342) is read from the members query; these cases are about the connection.
+vi.mock('@web/data/use-project-members', () => ({ useProjectMembers: () => ({ members: [] }) }));
+
 vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: (): { provider: { awareness: Awareness }; synced: boolean; hasEverSynced: boolean } => ({
     provider: { awareness },

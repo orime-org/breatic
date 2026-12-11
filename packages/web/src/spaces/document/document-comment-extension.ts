@@ -20,6 +20,7 @@
 import { CommentsExtension, CommentMark } from '@blocknote/core/comments';
 import type { ThreadData } from '@blocknote/core/comments';
 import type { Mark, Node as PMNode } from '@tiptap/pm/model';
+import { bodyFromMentionText } from '@breatic/shared';
 
 /**
  * The mark's name on the schema, taken from the mark itself.
@@ -140,12 +141,13 @@ export function commentsOn(editor: Extensible): CommentsApi | undefined {
  * The user's words in the shape a comment body takes.
  *
  * A comment body is a BlockNote document, so one paragraph holding one text
- * run is the whole of a plain-text comment. Written here because an opening
+ * run is the whole of a plain-text comment; each mention written as
+ * `[@name](mention:userId)` becomes an inline mention (inner#2342). Written here because an opening
  * comment and a reply are the same kind of thing and go through two different
  * modules to reach the same Y.Map.
  * @param text - What the user wrote.
  * @returns That text as a comment body.
  */
 export function asCommentBody(text: string): unknown {
-  return [{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }];
+  return bodyFromMentionText(text);
 }

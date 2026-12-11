@@ -291,7 +291,7 @@ async function refusal(f: Fixture, body: Body = f.body): Promise<unknown> {
  * @param models - The models the payer points at that upstream.
  * @returns The key row's id.
  */
-async function payerKey(f: Fixture, upstream: "wavespeed" | "fal", ...models: string[]): Promise<string> {
+async function payerKey(f: Fixture, upstream: "wavespeed", ...models: string[]): Promise<string> {
   const saved = await accountProviderKeysRepo.saveKey({ userId: f.userId, upstream, ciphertext: sealProviderKey(`${upstream}-account-key-never-stored`, RING), displayHint: `${upstream}…1234` });
   for (const model of models) await accountModelUpstreamsRepo.setModelUpstream(f.userId, model, upstream);
   return saved.id;
@@ -460,16 +460,16 @@ describe("the lip-sync quote (§13.4 受理与报价 row; §9.3)", () => {
 });
 
 describe("each model's calls go out on that model's own keys (§13.4 两个模型的付款人 key row)", () => {
-  it("LK01 freezes the payer's fal key and route for the lip-sync model and our WaveSpeed route for SAM3, holding only SAM3 and the container work", async () => {
+  it("LK01 freezes the payer's WaveSpeed key and route for the lip-sync model the payer points at it and our WaveSpeed route for SAM3, holding only SAM3 and the container work", async () => {
     const f = await seed();
     speak(f, [[0, 0, 0]]);
     const ours = await quote(f, fresh(f.body));
-    const falKey = await payerKey(f, "fal", SYNC);
+    const syncKey = await payerKey(f, "wavespeed", SYNC);
     const body = fresh(f.body);
     const quoted = await quote(f, body);
     const { held, accepted } = await admit(f, body);
     const pairs = frozenModelKeys(accepted);
-    expect(pairs?.[SYNC]).toEqual({ keyId: falKey, route: { mode: "upstream", upstream: "fal" } });
+    expect(pairs?.[SYNC]).toEqual({ keyId: syncKey, route: { mode: "upstream", upstream: "wavespeed" } });
     expect(pairs?.[SAM3]).toEqual({ keyId: null, route: { mode: "upstream", upstream: getMiniToolsConfig().model_upstream } });
     const syncOnWavespeed = await partOf(SYNC, [[0, 0, 0]]);
     expect(quoted.credits).toBe(ours.credits - syncOnWavespeed);
@@ -497,7 +497,7 @@ describe("each model's calls go out on that model's own keys (§13.4 两个模�
     expect(sync).toBeGreaterThan(0);
     const all = await seed(); speak(all, rows);
     const oursAll = (await quote(all)).credits;
-    await fc.assert(fc.asyncProperty(fc.boolean(), fc.constantFrom<"none" | "wavespeed" | "fal">("none", "wavespeed", "fal"), async (samByPayer, syncPayer) => {
+    await fc.assert(fc.asyncProperty(fc.boolean(), fc.constantFrom<"none" | "wavespeed">("none", "wavespeed"), async (samByPayer, syncPayer) => {
       deploy(["WAVESPEED_API_KEY"]);
       const f = await seed(); speak(f, rows);
       const samKey = samByPayer ? await payerKey(f, "wavespeed", SAM3) : null;

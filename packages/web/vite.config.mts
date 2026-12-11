@@ -223,7 +223,7 @@ export default defineConfig(({ command, mode }) => {
             }
             // Shared overlay code and icons stay independent of the route that opens them.
             if (/[\\/]src[\\/]lib[\\/]overlay-focus\.ts$/.test(id)
-              || /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](upload|triangle-alert|folder-open)\.m?js$/.test(id)) {
+              || /[\\/]node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](upload|triangle-alert|folder-open|lock)\.m?js$/.test(id)) {
               return 'overlay-shared';
             }
             // The switch is drawn by the project page and by the lazy 3D inspector alike.
@@ -239,6 +239,14 @@ export default defineConfig(({ command, mode }) => {
               : undefined;
             if (styles !== undefined) {
               return `template-styles-${styles}`;
+            }
+            // The Agent role templates (inner#2250) download on demand the
+            // same way, one chunk per locale, when a role dialog opens.
+            const roles = id.startsWith(LOCALES_DIR)
+              ? /^[\\/]agent-roles[\\/]([\w-]+)\.json$/.exec(id.slice(LOCALES_DIR.length))?.[1]
+              : undefined;
+            if (roles !== undefined) {
+              return `agent-roles-${roles}`;
             }
             // Each non-English catalog is its own `import()` chunk under a
             // fixed name, which `verify-chunks.mjs` reads: Vite's JSON modules

@@ -16,7 +16,7 @@ import { MONOREPO_ROOT } from "@breatic/core";
 
 /** Schema for `config/legal.yaml`. The length cap is the column's. */
 export const legalConfigSchema = z.object({
-  terms_version: z.string().min(1).max(32).default("2026-10-02"),
+  terms_version: z.string().min(1).max(32),
 });
 
 /** The validated contents of `config/legal.yaml`. */

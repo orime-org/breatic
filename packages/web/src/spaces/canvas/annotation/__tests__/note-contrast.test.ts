@@ -169,8 +169,10 @@ describe('what a sticky says, on the note it says it on', () => {
   it('gives every box on a sticky the note placeholder', () => {
     // All three boxes take their shape from one constant, so the placeholder
     // is set once rather than on each of them.
+    // A write box is an editor, whose placeholder is drawn on its empty
+    // paragraph (`.is-editor-empty::before`), not by `::placeholder`.
     expect(source('spaces/canvas/annotation/caps.ts')).toContain(
-      'placeholder:text-note-foreground-muted',
+      '[&_.is-editor-empty::before]:text-note-foreground-muted',
     );
   });
 });

@@ -64,6 +64,7 @@ export const assetsApi = {
    * @param params.projectId - Owning project, which gates the request. Absent
    *   for a studio's avatar, which names the studio instead.
    * @param params.studioId - The studio, for a studio's avatar.
+   * @param params.conversationId - The conversation, for an Agent's avatar; no project is sent with it.
    * @param params.size - Declared byte size, the authoritative cap gate input.
    * @param params.hash - Content sha256. Mandatory: an upload that cannot be
    *   fingerprinted is refused before it gets here, and the server rejects a
@@ -88,7 +89,10 @@ export const assetsApi = {
     return apiPost<UploadTicketResponse>('/assets/upload-ticket', {
       filename: params.filename,
       content_type: params.contentType,
-      ...(params.projectId !== undefined && { project_id: params.projectId }),
+      // An Agent's avatar names its conversation and no project (inner#2250).
+      ...(params.conversationId !== undefined
+        ? { conversation_id: params.conversationId }
+        : params.projectId !== undefined && { project_id: params.projectId }),
       ...(params.studioId !== undefined && { studio_id: params.studioId }),
       size: params.size,
       client_hash: params.hash,

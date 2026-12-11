@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import type { SharedSpace } from '@breatic/shared';
+import type { AgentRoleTemplateKey } from '@breatic/shared';
 
 import {
   conversationRuntime,
@@ -11,26 +10,19 @@ import {
 } from '@web/stores/conversation-runtime';
 import { chatAttachments, useTray } from '@web/stores/chat-attachments';
 import { useConsolidating } from '@web/stores/consolidating';
-import { useUIStore } from '@web/stores/ui';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
-import { chatApi } from '@web/data/api/chat';
 
 import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
+import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { PendingTray } from '@web/pages/project/chat/PendingTray';
-import type { SpaceContextChipProps } from '@web/pages/project/chat/SpaceContextChip';
 import { usePasteCanvas } from '@web/pages/project/chat/use-paste-canvas';
-import { ConversationHistorySheet } from '@web/pages/project/chat/ConversationHistorySheet';
 import { MessageList } from '@web/pages/project/chat/MessageList';
 import { useAttachFiles } from '@web/pages/project/chat/use-attach-files';
 import { useChatSession } from '@web/pages/project/chat/use-chat-session';
 import { QuestionnaireAnswerContext } from '@web/pages/project/chat/questionnaire-answer';
 import { readSpaceContext } from '@web/pages/project/chat/space-context';
 import type { ReadSpaces } from '@web/pages/project/chat/space-context';
-import { SpaceRequestAnswerContext } from '@web/pages/project/chat/space-request-answer';
-import type { SpaceRequestAnswering } from '@web/pages/project/chat/space-request-answer';
-import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
-import { useRunningConversations } from '@web/pages/project/chat/use-running-conversations';
-import type { ChatSpaceRequest } from '@web/pages/project/chat/types';
+import { pendingCall, REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
 /**
  * How long a wait goes unmentioned.
@@ -46,27 +38,21 @@ interface ChatPanelProps {
   /** Project this chat belongs to — the chat is opened against it. */
   projectId: string;
   /**
-   * Whether the conversation list is showing.
-   *
-   * Held by the column rather than here, because the button that opens it is
-   * in the header -- a sibling of this panel, not a child.
-   */
-  historyOpen: boolean;
-  onHistoryOpenChange: (open: boolean) => void;
-  /**
    * Called when the user picks a quick-action chip in the empty state.
    * Wiring loads the label into the composer draft so the user can edit
    * before sending; default behaviour just sets the draft.
    */
   onQuickAction?: (label: string) => void;
   /**
-   * The Space whose tab is active, if any. Named on the chip beside the plus
-   * sign and sent with each message while that chip is on; pasted canvas
-   * nodes it holds are handed over from it when it is a canvas.
+   * The Space whose tab is active, if any. Each message names it as the
+   * current Space (inner#2258); pasted canvas nodes it holds are handed over
+   * from it when it is a canvas.
    */
   activeSpace: ProjectSpace | undefined;
   /** Every Space in the project, listed to the Agent with each message. */
   spaces: readonly ProjectSpace[];
+  /** The template the current Agent's role came from, which picks the empty page's words (inner#2323). */
+  roleTemplate?: AgentRoleTemplateKey;
 }
 
 /**
@@ -77,34 +63,23 @@ interface ChatPanelProps {
  * history and the reply being streamed are never two different lists.
  * @param root0 - The component props.
  * @param root0.projectId - The project this chat belongs to.
- * @param root0.historyOpen - Whether the conversation list is showing.
- * @param root0.onHistoryOpenChange - Called with the next open state for that list.
  * @param root0.onQuickAction - Called with a quick-action label from the empty state.
  * @param root0.activeSpace - The Space whose tab is active, if any.
  * @param root0.spaces - Every Space in the project.
- * @returns The per-user private chat column with message list, composer, and history sheet.
+ * @param root0.roleTemplate - The template the current Agent's role came from.
+ * @returns The per-user private chat column with message list and composer.
  */
 export function ChatPanel({
   projectId,
-  historyOpen,
-  onHistoryOpenChange,
   onQuickAction,
   activeSpace,
   spaces,
+  roleTemplate,
 }: ChatPanelProps): React.JSX.Element {
-  const queryClient = useQueryClient();
-  const spaceContextEnabled = useUIStore((s) => s.spaceContextEnabled);
-  const toggleSpace = useUIStore((s) => s.toggleSpaceContext);
-  // Built from the Space's name and type, so the memoised composer is handed
-  // the same chip when the project meta is re-read with nothing changed.
-  const spaceName = activeSpace?.name;
-  const spaceType = activeSpace?.type;
-  const spaceChip = React.useMemo(
-    (): SpaceContextChipProps | undefined =>
-      spaceName === undefined || spaceType === undefined
-        ? undefined
-        : { name: spaceName, type: spaceType, enabled: spaceContextEnabled, onToggle: toggleSpace },
-    [spaceName, spaceType, spaceContextEnabled, toggleSpace],
+  // What each proposal card in the conversation offers to place on (inner#2193); the cards read it themselves.
+  const proposalSurroundings = React.useMemo(
+    () => ({ projectId, spaces, activeSpaceId: activeSpace?.id ?? null }),
+    [projectId, spaces, activeSpace?.id],
   );
   // Read through a ref at the press: the project meta hands over a fresh
   // array each time anything in it changes, someone going online included,
@@ -114,14 +89,8 @@ export function ChatPanel({
   spaceSource.current = { activeSpace, spaces };
   /** The user's Spaces as they stand; called at the press. */
   const readSpaces = React.useCallback(
-    (): ReadSpaces =>
-      readSpaceContext({
-        projectId,
-        ...spaceSource.current,
-        enabled: useUIStore.getState().spaceContextEnabled,
-        queryClient,
-      }),
-    [projectId, queryClient],
+    (): ReadSpaces => readSpaceContext({ projectId, ...spaceSource.current }),
+    [projectId],
   );
   const {
     messages,
@@ -132,24 +101,13 @@ export function ChatPanel({
     loadEarlier,
     send,
     answer,
-    shareSpaces,
     abort,
     stopping,
     waiting,
     takeBack,
-    conversations,
-    hasMoreConversations,
-    loadMoreConversations,
-    nextPageFailed,
-    loadingMore,
-    listLoading,
-    reloadList,
     currentId,
     draft,
     setDraft,
-    switchTo,
-    rename,
-    remove,
   } = useChatSession(projectId, readSpaces);
 
   // Two independent gates over one wait, because they answer different
@@ -158,38 +116,19 @@ export function ChatPanel({
   // Collapsing them into one would put the empty-conversation greeting on
   // screen during the wait, which is a whole screenful of the wrong thing.
   const ready = status === 'ready';
+  // A turn paused at a read of Spaces waits for this page, not for a card
+  // (inner#2258), so the tray says to answer the card above only while the
+  // call the reply waits on is a questionnaire.
+  const awaitsCard = React.useMemo(
+    () =>
+      waiting.awaiting &&
+      pendingCall(messages.findLast((m) => m.role === 'assistant'))?.name !== REQUEST_SPACE_TOOL,
+    [waiting.awaiting, messages],
+  );
   // Keyed on the boolean: every phase change would otherwise hand the one
   // waiting card a new value for the same answer.
   const busy = turnPhase !== 'idle';
   const answering = React.useMemo(() => ({ answer, busy }), [answer, busy]);
-  /**
-   * Read the Spaces a request card asks for (inner#1552), from the project's
-   * Spaces as they stand at the press. Rejects only once the card stopped
-   * waiting, or after saying why nothing could be read.
-   */
-  const readRequested = React.useCallback(
-    async (request: ChatSpaceRequest, url: string, signal: AbortSignal): Promise<SharedSpace[]> => {
-      const limits = await chatApi.streamConfig().catch(() => null);
-      if (limits === null) {
-        chatAttachments.say({ key: 'sendUnavailable' });
-        throw new Error('The chat limits could not be read.');
-      }
-      return readRequestedSpaces({
-        projectId,
-        spaces: spaceSource.current.spaces,
-        requested: request.spaces,
-        queryClient,
-        url,
-        limits,
-        signal,
-      });
-    },
-    [projectId, queryClient],
-  );
-  const spaceRequestAnswering = React.useMemo(
-    (): SpaceRequestAnswering => ({ spaces, busy, read: readRequested, answer: shareSpaces }),
-    [spaces, busy, readRequested, shareSpaces],
-  );
   // A long conversation folds its oldest part into memory before this turn is
   // answered, which is a second model call in front of the reply. Read here
   // rather than passed down the turn: the panel can be unmounted when the
@@ -220,7 +159,6 @@ export function ChatPanel({
     [currentId],
   );
   const attachFiles = useAttachFiles(projectId);
-  const runningConversations = useRunningConversations(projectId, historyOpen);
 
   /**
    * Send what is in the box.
@@ -244,30 +182,6 @@ export function ChatPanel({
     setSentCount((n) => n + 1);
     void send(typed);
   }, [projectId, send]);
-
-  /**
-   * Pick a conversation out of the history sheet and close it.
-   *
-   * Stable for the same reason as {@link submit}.
-   */
-  const pickConversation = React.useCallback(
-    (id: string): void => {
-      switchTo(id);
-      onHistoryOpenChange(false);
-    },
-    [switchTo, onHistoryOpenChange],
-  );
-
-  /**
-   * Fetch the list afresh every time it is opened.
-   *
-   * Where the user had paged to, and what they saw, belong to the last time
-   * they opened it -- and another tab of theirs may have started, renamed or
-   * deleted conversations since.
-   */
-  React.useEffect(() => {
-    if (historyOpen) reloadList();
-  }, [historyOpen, reloadList]);
 
   const pasteCanvas = usePasteCanvas(
     projectId,
@@ -298,14 +212,14 @@ export function ChatPanel({
       {/* A questionnaire card inside a message answers in the conversation
           this panel holds (inner#1542). */}
       <QuestionnaireAnswerContext.Provider value={answering}>
-        <SpaceRequestAnswerContext.Provider value={spaceRequestAnswering}>
+        <ProposalSurroundingsContext.Provider value={proposalSurroundings}>
           <MessageList
-          // The conversation travels as a prop rather than as a key. The list
-          // does have to notice a switch -- it is what tells it to follow the
-          // bottom again -- but keying it made React tear down the scroller and
-          // every bubble to do it, and the scroller it discarded stayed in the
-          // document: an empty half-column above the conversation, in every
-          // project, from the moment the first one opened.
+            // The conversation travels as a prop rather than as a key. The list
+            // does have to notice a switch -- it is what tells it to follow the
+            // bottom again -- but keying it made React tear down the scroller and
+            // every bubble to do it, and the scroller it discarded stayed in the
+            // document: an empty half-column above the conversation, in every
+            // project, from the moment the first one opened.
             conversationId={currentId}
             messages={messages}
             consolidating={consolidating}
@@ -316,12 +230,13 @@ export function ChatPanel({
             onLoadEarlier={loadEarlier}
             onQuickAction={quickAction}
             navigating={navigating}
+            roleTemplate={roleTemplate}
           />
-        </SpaceRequestAnswerContext.Provider>
+        </ProposalSurroundingsContext.Provider>
       </QuestionnaireAnswerContext.Provider>
       <PendingTray
         items={waiting.pending}
-        awaiting={waiting.awaiting}
+        awaiting={awaitsCard}
         blocked={waiting.blocked}
         ownKey={waiting.ownKey}
         capNote={waiting.capNote}
@@ -343,22 +258,6 @@ export function ChatPanel({
         onAttachFiles={attachFiles.attach}
         onPasteCanvas={pasteCanvas}
         onRemoveAttachment={removeAttachment}
-        space={spaceChip}
-      />
-      <ConversationHistorySheet
-        open={historyOpen}
-        onOpenChange={onHistoryOpenChange}
-        conversations={conversations}
-        activeId={currentId}
-        onPick={pickConversation}
-        onRename={rename}
-        onDelete={remove}
-        hasMore={hasMoreConversations}
-        onReachEnd={loadMoreConversations}
-        loadingMore={loadingMore}
-        nextPageFailed={nextPageFailed}
-        listLoading={listLoading}
-        running={runningConversations}
       />
     </div>
   );

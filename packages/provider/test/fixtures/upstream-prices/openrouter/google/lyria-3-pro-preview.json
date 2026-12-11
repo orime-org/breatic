@@ -1,0 +1,7 @@
+{
+  "source": "https://openrouter.ai/api/v1/models/google/lyria-3-pro-preview/endpoints",
+  "price": {
+    "provider_slug": "google-ai-studio",
+    "price_text": "Full-length songs are priced at $0.08 per song."
+  }
+}

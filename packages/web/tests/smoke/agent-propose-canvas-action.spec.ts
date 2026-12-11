@@ -19,7 +19,7 @@ import { join } from 'node:path';
 
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
-import { startNewConversation } from '../helpers/conversation';
+import { startNewConversation, waitForTurnEnd } from '../helpers/conversation';
 import { answerRuns } from '../helpers/fake-run';
 
 import { openSmokeProject } from '../helpers/project';
@@ -27,12 +27,13 @@ import { expectNodesInView, expectPanelInView } from '../helpers/canvas-chrome';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import { projectIdOf } from '../helpers/tab-restore';
+import { placeProposal } from '../helpers/proposal';
 
 let page: Page;
 let spaceId = '';
 
 /**
- * Which tools the newest stored conversation used.
+ * Which tools the Agent on screen used.
  *
  * Read off the stored parts rather than the running line: the line naming a
  * tool is gone by the time the reply lands, and what a finished turn can
@@ -42,10 +43,8 @@ let spaceId = '';
  */
 async function toolsUsed(p: Page): Promise<string[]> {
   return p.evaluate(async () => {
-    const list = await (
-      await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })
-    ).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (
       await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })
     ).json();
@@ -100,9 +99,7 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
 
   const bubbles = page.getByTestId('message-bubble');
   await expect(bubbles).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, {
-    timeout: 200_000,
-  });
+  await waitForTurnEnd(page, 200_000);
 
   const used = await toolsUsed(page);
   expect(used, `the turn proposed a group. Tools used: ${used.join(', ')}`).toContain(
@@ -135,14 +132,16 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
     promptReady.some((line) => cardText.includes(line)),
     `the card says where the prompt is found. Read: "${cardText}"`,
   ).toBe(true);
-  // Credits and run time belong to the generation panel, not the card.
+  // The card says what Run costs beside its buttons with the credits star every run button's cost carries
+  // (inner#2193); run time belongs to the generation panel.
+  await expect(card.getByTestId('proposal-total').locator('svg.lucide-star')).toBeVisible();
   expect(
-    await card.locator('svg.lucide-star, svg.lucide-clock').count(),
-    `the card shows no credits and no run time. Read: "${cardText}"`,
+    await card.locator('svg.lucide-clock').count(),
+    `the card shows no run time. Read: "${cardText}"`,
   ).toBe(0);
 
   const before = await visibleSpace(page).locator('.react-flow__node').count();
-  // The button fills the card at the narrowest column and stops at 270px
+  // The button row fills the card at the narrowest column and stops at 270px
   // once the column is wider, centred in the card (inner#1372). Measured at
   // the widest column, where the card is wider than the cap.
   const column = page.getByTestId('agent-column');
@@ -154,7 +153,7 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   await page.mouse.move(edgeX + 400, midY, { steps: 8 });
   await page.mouse.up();
   const geometry = await card.evaluate((el) => {
-    const button = el.querySelector('[data-testid="proposal-use"]') as HTMLElement;
+    const button = el.querySelector('[data-testid="proposal-actions"]') as HTMLElement;
     const style = getComputedStyle(el);
     const box = el.getBoundingClientRect();
     const inner = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
@@ -171,19 +170,19 @@ test('proposes a pair of nodes, and one press puts them on the canvas wired @nee
   await page.mouse.down();
   await page.mouse.move(edgeX - 400, midY, { steps: 8 });
   await page.mouse.up();
-  // Back at the narrowest column the cap is the card's own width, so the
-  // button fills it.
+  // Back at the narrowest column the card, beside the Agent rail
+  // (inner#2250), is narrower than the cap, so the button row fills it.
   const narrow = await card.evaluate((el) => {
-    const button = el.querySelector('[data-testid="proposal-use"]') as HTMLElement;
+    const button = el.querySelector('[data-testid="proposal-actions"]') as HTMLElement;
     const style = getComputedStyle(el);
     const inner = el.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
       - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
     return { inner, width: button.getBoundingClientRect().width };
   });
   expect(await column.boundingBox().then((b) => b?.width)).toBeCloseTo(320, 0);
-  expect(narrow.inner).toBeCloseTo(270, 0);
-  expect(narrow.width).toBeCloseTo(270, 0);
-  await card.getByTestId('proposal-use').click();
+  expect(narrow.inner).toBeLessThan(270);
+  expect(narrow.width).toBeCloseTo(narrow.inner, 0);
+  await placeProposal(page, card);
 
   // Two nodes, the group the canvas puts two or more of them into, and the
   // wire between them. Counted rather than matched by id: the ids are minted
@@ -255,12 +254,12 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
   await expect(page.getByTestId('message-bubble')).toHaveCount(0, { timeout: 20_000 });
 
   await composer.fill(
-    'Set up a 5-second multi-shot video on Kling 3.0 4K with two shots: first a paper boat on a still pond, then the boat drifting into fog. Do not ask me anything, just propose it.',
+    'Set up a 5-second multi-shot video on Kling 4.0 with two shots: first a paper boat on a still pond, then the boat drifting into fog. Do not ask me anything, just propose it.',
   );
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const used = await toolsUsed(page);
   expect(used, `the turn proposed a group. Tools used: ${used.join(', ')}`).toContain(
     'propose_canvas_action',
@@ -268,12 +267,12 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
 
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   // The node that generates is selected with its panel open.
   await expect(page.getByTestId('generate-storyboard-shots')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('generate-video-mode-trigger')).toContainText('Text to Video');
-  await expect(page.getByTestId('generate-video-shots-trigger')).toHaveText('Multi-shot');
+  await expect(page.getByTestId('generate-video-params-trigger')).toContainText('Multi-shot');
   for (const shot of [1, 2]) {
     const words = await page.getByTestId(`generate-storyboard-shot-${String(shot)}-editor`).innerText();
     expect(words.trim().length, `shot ${String(shot)} is empty`).toBeGreaterThan(0);
@@ -281,16 +280,14 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
 });
 
 /**
- * The templates the newest stored conversation's proposals named (inner#977).
+ * The templates the proposals of the Agent on screen named (inner#977).
  * @param p - The signed-in page.
  * @returns Each template id a proposed node carried.
  */
 async function templatesProposed(p: Page): Promise<string[]> {
   return p.evaluate(async () => {
-    const list = await (
-      await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })
-    ).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (
       await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })
     ).json();
@@ -306,17 +303,15 @@ async function templatesProposed(p: Page): Promise<string[]> {
 }
 
 /**
- * Whether a placed proposal in the newest stored conversation left a ✏️ mark
+ * Whether a placed proposal of the Agent on screen left a ✏️ mark
  * for the user to fill.
  * @param p - The signed-in page.
  * @returns True when one did.
  */
 async function tweaksProposed(p: Page): Promise<boolean> {
   return p.evaluate(async () => {
-    const list = await (
-      await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })
-    ).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (
       await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })
     ).json();
@@ -348,7 +343,7 @@ test('starts a storyboard from its template, and reminds the user of what is the
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const named = await templatesProposed(page);
   expect(named, `the proposal started from the storyboard template. Named: ${named.join(', ')}`).toContain(
     'storyboard-grid-25',
@@ -357,7 +352,7 @@ test('starts a storyboard from its template, and reminds the user of what is the
   const card = page.getByTestId('proposal-card').last();
   await expect(card).toBeVisible({ timeout: 20_000 });
   const toFill = await tweaksProposed(page);
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
   // A proposal lands no square brackets, so the reminder speaks of braces
   // alone, and only when one is left to fill (inner#1315).
   const reminder = page.getByText('Replace the text in braces.', { exact: false });
@@ -388,10 +383,10 @@ test('chains a generated character into a template storyboard, a ref @-ing it @n
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const refs = await page.evaluate(async () => {
-    const list = await (await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })).json();
     const messages = (read?.data?.messages ?? []) as {
       parts?: {
@@ -424,10 +419,10 @@ test('writes the proposal prompt in the language the user asked in @needs-model'
   await composer.press('Enter');
 
   await expect(page.getByTestId('message-bubble')).toHaveCount(2, { timeout: 200_000 });
-  await expect(page.getByTestId('chat-composer-abort')).toHaveCount(0, { timeout: 200_000 });
+  await waitForTurnEnd(page, 200_000);
   const words = await page.evaluate(async () => {
-    const list = await (await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })).json();
     const messages = (read?.data?.messages ?? []) as {
       parts?: { type?: string; input?: { nodes?: { prompt?: { text?: string }[] }[] } }[];
@@ -503,7 +498,7 @@ test('places a template proposal with its guide text node pointing at the anchor
   await expect(card).toBeVisible({ timeout: 20_000 });
   // The guide is drawn on the card as words already written.
   await expect(card.getByTestId('proposal-words')).toContainText('Split the result into a grid');
-  await card.getByTestId('proposal-use').click();
+  await placeProposal(page, card);
 
   const guide = visibleSpace(page).locator('.react-flow__node').filter({ hasText: 'Pick the panel you like' });
   await expect(guide).toHaveCount(1, { timeout: 20_000 });

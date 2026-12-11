@@ -15,7 +15,7 @@
 
 import { env, getNodeTaskConfig, logger } from "@breatic/core";
 import { creditsForUsd, keysById, provider } from "@breatic/domain";
-import { accountKeyFailureIn, ACCOUNT_LLM_UPSTREAM, costSchema, type Cost, type CostLookup, type KeySet, type Payer } from "@breatic/provider";
+import { accountKeyFailureIn, ACCOUNT_LLM_UPSTREAM, costSchema, type Cost, type CostLookup, type KeySet, type Payer, type RunPart } from "@breatic/provider";
 
 /** A cost not known when the run finished. */
 type PendingCost = Extract<Cost, { state: "pending" }>;
@@ -45,7 +45,7 @@ export interface RecordAs {
   model: string;
   /** The account key row the task's account-paid media calls are recorded under (inner#1953); absent on our keys. */
   keyId?: string;
-  /** The account key row its account-paid language-model calls (on `ACCOUNT_LLM_UPSTREAM`) are recorded under. */
+  /** The account key row its account-paid description-step calls (language-model calls) are recorded under. */
   llmKeyId?: string;
 }
 
@@ -55,6 +55,8 @@ export interface WaitingCost {
   cost?: Cost;
   /** The usage row the call gets once its cost is known (inner#1743). */
   recordAs?: RecordAs;
+  /** The result of a run of several that made the call (inner#2037), whose history row its cost is billed on. */
+  cell?: number;
 }
 
 /** The account key sets a task's lookups are asked with: its media keys and its language-model keys. */
@@ -83,17 +85,41 @@ export async function liveKeys(keyId: string): Promise<KeySet | undefined> {
 }
 
 /**
- * The account key row a call is recorded under: an account-paid call on `ACCOUNT_LLM_UPSTREAM` under the task's LLM
- * row, any other account-paid call under its media row, the same split its lookup is asked by; a call our keys paid
- * under none.
+ * Which part of the run a call paid for, by its part (inner#2160): a description step's language-model call, or one
+ * of the media steps; a call written before costs named their part is told by its upstream, an account-paid call on
+ * `ACCOUNT_LLM_UPSTREAM` being the description's.
+ * @param upstream - The upstream that billed it.
+ * @param part - The part its cost or lookup names, when it names one.
+ * @returns The part.
+ */
+function partBilled(upstream: string, part: RunPart | undefined): RunPart {
+  return part ?? (upstream === ACCOUNT_LLM_UPSTREAM ? "llm" : "media");
+}
+
+/**
+ * The part a cost names, else the part its lookup recorded.
+ * @param cost - The cost, when one is held.
+ * @param lookup - Its lookup.
+ * @returns The part, or undefined when neither names one.
+ */
+export function partOf(cost: Cost | undefined, lookup: CostLookup): RunPart | undefined {
+  if (cost?.part !== undefined) return cost.part;
+  return lookup["part"] === "media" || lookup["part"] === "llm" ? lookup["part"] : undefined;
+}
+
+/**
+ * The account key row a call is recorded under: an account-paid call of the description step under the task's LLM
+ * row, one of the media steps under its media row, the same split its lookup is asked by; a call our keys paid under
+ * none. The part decides, so a media model run on the account's OpenRouter key is the media row's.
  * @param recordAs - The task's rows.
  * @param payer - Whose keys paid the call.
  * @param upstream - The upstream that billed it.
+ * @param part - The part of the run its cost names; absent on a cost written before costs named it.
  * @returns The row, or undefined.
  */
-export function keyRowOf(recordAs: RecordAs, payer: Payer | undefined, upstream: string): string | undefined {
+export function keyRowOf(recordAs: RecordAs, payer: Payer | undefined, upstream: string, part?: RunPart): string | undefined {
   if (payer !== "account") return undefined;
-  return upstream === ACCOUNT_LLM_UPSTREAM ? recordAs.llmKeyId : recordAs.keyId;
+  return partBilled(upstream, part) === "llm" ? recordAs.llmKeyId : recordAs.keyId;
 }
 
 /**
@@ -215,6 +241,7 @@ export function costWaitOf(result: unknown): { wait: CostWait; pending: WaitingC
       lookup: entry.lookup,
       ...(entry.cost === undefined ? {} : { cost: costSchema.parse(entry.cost) }),
       ...(entry.recordAs === undefined ? {} : { recordAs: entry.recordAs }),
+      ...(typeof entry.cell === "number" && { cell: entry.cell }),
     });
   }
   const wait: CostWait = {
@@ -229,9 +256,9 @@ export function costWaitOf(result: unknown): { wait: CostWait; pending: WaitingC
 }
 
 /**
- * Look one cost up with the keys of whoever paid it: an account's language-model key for an OpenRouter call, its media
- * key for any other, ours for a cost our keys paid. A cost whose account key row is gone is missing, never asked with
- * ours.
+ * Look one cost up with the keys of whoever paid it: an account's language-model key for the description step's call,
+ * its media key for a media step's (on OpenRouter too), ours for a cost our keys paid. A cost whose account key row is
+ * gone is missing, never asked with ours.
  * @param entry - The cost.
  * @param lastAttempt - Whether no later lookup follows.
  * @param keys - The task's account key sets; a set its row no longer has is absent.
@@ -240,7 +267,7 @@ export function costWaitOf(result: unknown): { wait: CostWait; pending: WaitingC
  */
 async function lookUpOne(entry: WaitingCost, lastAttempt: boolean, keys: LookupKeys): Promise<Cost> {
   if (payerOf(entry.cost, entry.lookup) !== "account") return provider().cost.lookup(entry.lookup, { lastAttempt });
-  const set = entry.lookup.upstream === ACCOUNT_LLM_UPSTREAM ? keys.llm : keys.media;
+  const set = partBilled(entry.lookup.upstream, partOf(entry.cost, entry.lookup)) === "llm" ? keys.llm : keys.media;
   if (set === undefined) return KEY_GONE;
   try {
     return await provider().cost.lookup(entry.lookup, { lastAttempt, keys: set });
@@ -291,4 +318,20 @@ export function billedCredits(taskId: string, wait: CostWait, pending: readonly 
     else logger.warn({ taskId, upstream: lookup.upstream, reason: cost?.state === "missing" ? cost.reason : "never answered" }, "cost_unavailable");
   }
   return wait.credits + creditsFor(usd);
+}
+
+/**
+ * What one result of a run of several is billed once the wait is over (inner#2037): the part of its cost known when
+ * it finished and what its own calls' lookups found our keys paid, unrounded. The results' shares add up to
+ * {@link billedCredits}, before the rounding each figure takes.
+ * @param cell - The result: its place in the run and the credits known when it finished.
+ * @param cell.index - Its place in the run.
+ * @param cell.credits - The credits of what was known of its cost when it finished.
+ * @param pending - The run's costs and what their lookups found.
+ * @returns The credits.
+ */
+export function cellBilledCredits(cell: { index: number; credits: number }, pending: readonly WaitingCost[]): number {
+  let usd = 0;
+  for (const { cell: at, cost } of pending) if (at === cell.index && cost?.state === "known" && ours(cost)) usd += cost.usd;
+  return cell.credits + creditsFor(usd);
 }

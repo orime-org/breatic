@@ -7,11 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { ProjectCard } from '@web/pages/studio/container/cards/ProjectCard';
-import { CollectionCard } from '@web/pages/studio/container/cards/CollectionCard';
-import type {
-  ContainerCollection,
-  ContainerProject,
-} from '@web/pages/studio/container/container-types';
+import type { ContainerProject } from '@web/pages/studio/container/container-types';
 
 const OWNED: ContainerProject = {
   id: 'p1',
@@ -72,8 +68,7 @@ describe('ProjectCard (spec §3.3 + invariant 2 governance gating)', () => {
   });
 
   it('carries no visibility badge', () => {
-    // Projects have no visibility; CollectionCard keeps its badge, which is
-    // why the assertion is scoped to this card.
+    // Projects have no visibility.
     renderProject(SHARED_STUDIO);
     expect(screen.queryByText('Studio-visible')).toBeNull();
     expect(screen.queryByText('Private')).toBeNull();
@@ -105,55 +100,6 @@ describe('ProjectCard (spec §3.3 + invariant 2 governance gating)', () => {
     // rounded-chrome (see breatic/no-raw-design-values). Inset 7px and the default
     // rgba(0,0,0,.45) -> hover rgba(0,0,0,.7) are unchanged. The 70% black hover
     // is permitted by breatic/hover-pattern (black is a fixed color, not a mode-aware token).
-    expect(menu.className).toContain('rounded-chrome');
-    expect(menu.className).toContain('right-[7px]');
-    expect(menu.className).toContain('top-[7px]');
-    expect(menu.className).toContain('bg-black/45');
-    expect(menu.className).toContain('hover:bg-black/70');
-  });
-});
-
-const MOODBOARD: ContainerCollection = {
-  id: 'c1',
-  slug: 'moodboard',
-  name: 'Moodboard',
-  previewThumbnails: [],
-  assetCount: 24,
-  kind: 'image',
-  visibility: 'studio',
-  myRole: 'editor',
-};
-
-describe('CollectionCard (spec §3.4)', () => {
-  it('renders name + asset count (no kind tag, per定稿) and links to /collection/{slug}-{uuid}', () => {
-    render(
-      <MemoryRouter>
-        <CollectionCard collection={MOODBOARD} studioRole='guest' />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText('Moodboard')).toBeInTheDocument();
-    expect(screen.getByText(/24 assets/)).toBeInTheDocument();
-    // The media-kind tag was dropped from the card in the locked mock
-    // (2026-06-06 iteration — title row is just name + asset count).
-    expect(screen.queryByText('Image')).toBeNull();
-    expect(screen.getByText('Studio-visible')).toBeInTheDocument();
-    expect(screen.getByRole('link')).toHaveAttribute(
-      'href',
-      '/collection/moodboard-c1',
-    );
-  });
-
-  it('cardmenu overlay matches the neutral mock (chrome radius, 7px inset, 70% black hover) — peer-consistent with ProjectCard', () => {
-    // An admin can manage any item, so the governance menu renders. The
-    // collection card's overlay must match the project card's: the neutral
-    // mock `.cardmenu` is identical across project/collection peers (radius
-    // conformed to --radius-chrome by the design-system rebuild).
-    render(
-      <MemoryRouter>
-        <CollectionCard collection={MOODBOARD} studioRole='admin' />
-      </MemoryRouter>,
-    );
-    const menu = screen.getByRole('button', MORE);
     expect(menu.className).toContain('rounded-chrome');
     expect(menu.className).toContain('right-[7px]');
     expect(menu.className).toContain('top-[7px]');

@@ -31,7 +31,7 @@ import { BEAT, replyOpens, stubRunWire, type RunStream, type RunWire } from '@we
 
 const BEAT_MS = 5000;
 
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 600_000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 600_000 };
 
 /** The message that opened the run, as the history holds it. */
 const OPENING: StoredUiMessage = { id: 'u-1', role: 'user', parts: [{ type: 'text', text: 'find some references' }], metadata: { turnIndex: 1, ts: '' } };
@@ -71,7 +71,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   wire = stubRunWire();
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
-    heartbeatIntervalMs: BEAT_MS, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
+    heartbeatIntervalMs: BEAT_MS, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 600_000,
   });
   vi.spyOn(chatApi, 'readConversation').mockImplementation(async (): Promise<ConversationRead> => ({

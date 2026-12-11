@@ -63,7 +63,7 @@ const PEOPLE = [
 
 /**
  * The frozen lip-sync run: a 96-frame 25 fps source, two people anchored on frame 40 (so both tracking clips exist), one
- * preparation job, two composite chunks; SAM3 on our wavespeed key, the lip-sync model on the payer's fal key.
+ * preparation job, two composite chunks; SAM3 on our wavespeed key, the lip-sync model on the payer's OpenRouter key.
  * @returns The plan.
  */
 function lipSync(): LipSyncPlan {
@@ -71,7 +71,7 @@ function lipSync(): LipSyncPlan {
     model: LIPSYNC, trackingModel: TRACKER,
     modelKeys: {
       [TRACKER]: { keyId: null, route: { mode: "upstream", upstream: "wavespeed" } },
-      [LIPSYNC]: { keyId: "60000000-0000-4000-8000-000000000201", route: { mode: "upstream", upstream: "fal" } },
+      [LIPSYNC]: { keyId: "60000000-0000-4000-8000-000000000201", route: { mode: "upstream", upstream: "openrouter" } },
     },
     persons: PEOPLE,
     layout: { preparation: [{ start: 0, end: 96 }], persons: PEOPLE.length, tracking: { forward: [{ start: 40, end: 96 }], reverse: [{ start: 0, end: 41 }] },

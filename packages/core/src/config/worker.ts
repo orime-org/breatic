@@ -25,6 +25,10 @@ export const workerConfigSchema = z.object({
     .default({ default: 5, per_queue: {} }),
   /** BullMQ lock duration — Worker must renew within this window or the job is reclaimed. */
   lock_duration_ms: z.number().int().positive().default(600_000), // 10 min
+  /** A lock duration for a queue whose jobs need a different window, by queue name; the rest take `lock_duration_ms`. */
+  lock_duration_per_queue_ms: z.record(z.string(), z.number().int().positive()).default({}),
+  /** How long a worker at its shutdown deadline waits for Redis to put its running jobs back to wait. */
+  shutdown_requeue_timeout_ms: z.number().int().positive().default(1000),
   /** BullMQ max attempts for a job (provider retries on transport failure). */
   job_attempts: z.number().int().positive().default(3),
   /** Base backoff delay (ms) between job retries. */
@@ -58,7 +62,7 @@ export const workerConfigSchema = z.object({
   slot_wait_sweep_interval_ms: z.number().int().positive().default(60_000),
   /** How many stale waiters one round of that sweep looks at. */
   slot_wait_sweep_batch_size: z.number().int().positive().default(200),
-  /** How often the sweep runs that ends planned video tool runs whose job will not pick them up again (frames-split §7.19). */
+  /** How often the sweep runs that ends planned video tool runs whose job will not pick them up again. */
   planned_run_sweep_interval_ms: z.number().int().positive().default(60_000),
   /** How many running and how many pending planned runs one round of that sweep looks at. */
   planned_run_sweep_batch_size: z.number().int().positive().default(200),
@@ -115,14 +119,17 @@ export function getWorkerConfig(): Readonly<WorkerConfig> {
  * Refuse per-queue figures for queues this process does not run: a
  * misspelt name would leave the queue it meant at the default.
  * @param queues - The queues the worker process runs.
- * @throws {Error} When `concurrency.per_queue` names any other queue.
+ * @throws {Error} When `concurrency.per_queue` or `lock_duration_per_queue_ms` names any other queue.
  */
 export function assertKnownQueues(queues: readonly string[]): void {
-  const unknown = Object.keys(getWorkerConfig().concurrency.per_queue).filter((name) => !queues.includes(name));
-  if (unknown.length > 0) {
-    throw new Error(
-      `config/worker.yaml concurrency.per_queue names ${unknown.join(", ")}, which this worker does not run (it runs ${queues.join(", ")})`,
-    );
+  const cfg = getWorkerConfig();
+  const tables = { "concurrency.per_queue": cfg.concurrency.per_queue, lock_duration_per_queue_ms: cfg.lock_duration_per_queue_ms };
+  const wrong = Object.entries(tables).flatMap(([table, figures]) => {
+    const unknown = Object.keys(figures).filter((name) => !queues.includes(name));
+    return unknown.length === 0 ? [] : [`${table} names ${unknown.join(", ")}`];
+  });
+  if (wrong.length > 0) {
+    throw new Error(`config/worker.yaml ${wrong.join("; ")}, which this worker does not run (it runs ${queues.join(", ")})`);
   }
 }
 
@@ -134,4 +141,14 @@ export function assertKnownQueues(queues: readonly string[]): void {
 export function workerConcurrencyFor(queue: string): number {
   const { concurrency } = getWorkerConfig();
   return concurrency.per_queue[queue] ?? concurrency.default;
+}
+
+/**
+ * How long a job of one queue holds its lock before BullMQ reclaims it as stalled.
+ * @param queue - The queue's name.
+ * @returns The figure `config/worker.yaml` names for it, or `lock_duration_ms`.
+ */
+export function workerLockDurationFor(queue: string): number {
+  const cfg = getWorkerConfig();
+  return cfg.lock_duration_per_queue_ms[queue] ?? cfg.lock_duration_ms;
 }

@@ -24,8 +24,8 @@ interface MediaFile {
  * name is excused only here, by review, so a catalog cannot make a field name ours by using it.
  */
 const EXCUSED: ReadonlyMap<string, string> = new Map([
-  ["audio", "the source audio a lipsync or talking-avatar model speaks; fal's Wan sends generate_audio as its own `audio` switch"],
-  ["shot_type", "Kling's shot setting as WaveSpeed names it, the blueprint the catalog keeps (inner#1743)"],
+  ["audio", "the source audio a lipsync or talking-avatar model speaks"],
+  ["generate_audio", "our own sound switch on the video models; Seedance 2.5 Flash motion control keeps the driving video's sound by WaveSpeed's generate_audio off, so keep_original_sound is sent there inverted (inner#2037)"],
   ["reference_images", "Wan video edit's reference images as WaveSpeed names them, the blueprint the catalog keeps (inner#1743)"],
   ["reference_audios", "Wan video edit's reference audio as WaveSpeed names it, the blueprint the catalog keeps (inner#1743)"],
   ["seed", "the seed a video expansion freezes at admission (inner#2048); Tripo sends its model_seed as its own `seed` field"],

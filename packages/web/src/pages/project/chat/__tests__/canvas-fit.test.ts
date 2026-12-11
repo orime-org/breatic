@@ -9,7 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chatMessageSchema } from '@breatic/shared';
+import { spaceRequestAnswerSchema } from '@breatic/shared';
 import type { ChatCanvasDetail } from '@breatic/shared';
 
 import { cutText, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
@@ -132,8 +132,7 @@ function readOff(text: string, input: FitInput): Partial<ChatCanvasDetail> {
   const groups = new Set(input.nodes.filter((n) => n.group).map((n) => n.id));
   return {
     selected_total: input.nodes.filter((n) => n.selected).length,
-    selected_attached: input.nodes.filter((n) => n.selected && !n.last).length,
-    selected_whole: input.nodes.filter((n) => n.last && size[n.id] === 'whole').length,
+    selected_whole: input.nodes.filter((n) => n.selected && size[n.id] === 'whole').length,
     slim: Object.entries(size).some(([id, s]) => s === 'slim' || (groups.has(id) && s === 'named')),
     texts_cut: (text.match(/…\[\+\d+\]/g) ?? []).length,
     names_only: Object.entries(size).filter(([id, s]) => s === 'named' && !groups.has(id)).length,
@@ -157,12 +156,9 @@ function fit(input: FitInput, max: number): ReturnType<typeof fitCanvas> {
   const listedWholeOrSlim = parsed(out.text).nodes.filter((n) => sizes(out.text, input)[n.id] !== 'named' || input.nodes.find((x) => x.id === n.id)?.group).length;
   expect(listedWholeOrSlim + d.names_only + d.nodes_not_listed + d.groups_not_listed).toBe(input.nodes.length);
   expect(
-    chatMessageSchema.safeParse({
-      id: '33333333-3333-4333-8333-333333333333',
-      message: 'hi',
-      project_id: '11111111-1111-4111-8111-111111111111',
-      conversation_id: '22222222-2222-4222-8222-222222222222',
-      current_space: { id: 's', name: 'Cast', kind: 'canvas', state: 'loaded', content: out.text, total_chars: out.total, detail: d },
+    spaceRequestAnswerSchema.safeParse({
+      toolCallId: 'req-1',
+      spaces: [{ id: 's', name: 'Cast', kind: 'canvas', state: 'read', content: out.text, total_chars: out.total, detail: d }],
     }).success,
   ).toBe(true);
   return out;
@@ -184,7 +180,6 @@ describe('a canvas that fits', () => {
     expect(out.total).toBe(out.text.length);
     expect(out.detail).toEqual({
       selected_total: 1,
-      selected_attached: 0,
       selected_whole: 1,
       slim: false,
       texts_cut: 0,
@@ -210,16 +205,6 @@ describe('marking the selection', () => {
     expect(marked(fit(input, 100_000).text)).toEqual(['g', 'b']);
     expect(marked(fit(input, lengthAt(input, () => 'slim')).text)).toEqual(['g', 'b']);
     expect(marked(fit(input, lengthAt(input, () => 'named')).text)).toEqual(['g', 'b']);
-  });
-
-  it('marks a selected node that goes with the rest because an attachment holds it', () => {
-    const held = { ...fitNodeOf(image('a', 1), {}, true), last: false };
-    const input: FitInput = { nodes: [held, fitNodeOf(image('b', 2), {}, false)], edges: [] };
-
-    const out = fit(input, lengthAt(input, (n) => (n.id === 'a' ? 'slim' : 'whole')));
-
-    expect(marked(out.text)).toEqual(['a']);
-    expect(sizes(out.text, input)).toEqual({ a: 'slim', b: 'whole' });
   });
 });
 

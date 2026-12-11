@@ -194,7 +194,6 @@ export function MembersTab({
         count={members.length}
         createLabel={t('studio.container.members.invite')}
         onCreate={canManage ? openInvite : undefined}
-        showViewControls={false}
       />
       <table className='w-full text-left text-sm'>
         <thead className='text-xs text-muted-foreground'>
@@ -321,9 +320,7 @@ export function MembersTab({
                   </td>
                   <td className='py-2.5'>
                     <span className='inline-flex h-5 items-center rounded-content-sm border border-border bg-background px-2 text-2xs font-semibold text-muted-foreground'>
-                      {inv.awaitingSignup ? (
-                        <>{roleLabel(inv.role, t)}{' · '}<span>{t('studio.container.members.awaitingSignup')}</span></>
-                      ) : t('studio.container.members.pendingBadge', {
+                      {inv.awaitingSignup ? `${roleLabel(inv.role, t)} · ${t('studio.container.members.awaitingSignup')}` : t('studio.container.members.pendingBadge', {
                         role: roleLabel(inv.role, t),
                       })}
                     </span>

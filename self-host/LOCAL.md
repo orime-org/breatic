@@ -62,11 +62,11 @@ ENV=dev
 COOKIE_DOMAIN=
 ALLOWED_ORIGINS=http://localhost
 CHARGING_ENABLED=false
-EMAIL_BACKEND=console
+EMAIL_BACKEND=disabled
 REDIS_KEY_PREFIX=personal
 ```
 
-In the current application, `ENV=dev` permits session cookies over HTTP. **It does not start development servers**: these containers still run compiled application code. Use `ENV=prod` after switching to HTTPS. Disabling credit charging does not eliminate external AI charges. `console` writes email to logs rather than delivering it. Real email, Google sign-in and search can be configured separately using the template. Without written authorization from Orime, Inc., an instance must run in Self-Deployment Mode with `COMMERCE_API_URL` blank, selling no credits or memberships (LICENSE sections 10 and 11).
+In the current application, `ENV=dev` permits session cookies over HTTP. **It does not start development servers**: these containers still run compiled application code. Use `ENV=prod` after switching to HTTPS. Disabling credit charging does not eliminate external AI charges. `disabled` sends no email: signing up needs no code and shows a recovery code instead. Real email, Google sign-in and search can be configured separately using the template. Without written authorization from Orime, Inc., an instance must run in Self-Deployment Mode with `COMMERCE_API_URL` blank, selling no credits or memberships (LICENSE sections 10 and 11).
 
 Keep container-internal connection addresses:
 
@@ -86,7 +86,7 @@ REDIS_COLLAB_URL=redis://redis:6379/3
 
 The bundled nginx refuses request bodies over 1 MiB (`client_max_body_size 1m` in `docker/breatic-locations.conf`), the same limit as `request_body_max_bytes` in `config/limits.yaml`. Change both together.
 
-Replace sample provider keys with your own valid keys; leave unused keys empty. `OPENROUTER_API_KEY` supplies the text-model route when no direct vendor key is configured, subject to model availability and account quota. Each upstream reads the variable named by `key_env` in `config/provider/upstreams.yaml`; an image, video or other generation model needs the key of at least one of its upstreams in `config/provider/media/<type>.yaml`, for example `WAVESPEED_API_KEY` or `FAL_KEY`.
+Replace sample provider keys with your own valid keys; leave unused keys empty. `OPENROUTER_API_KEY` supplies the text-model route when no direct vendor key is configured, and runs the media models bound on OpenRouter, subject to model availability and account quota. Each upstream reads the variable named by `key_env` in `config/provider/upstreams.yaml`; an image, video or other generation model needs the key of at least one of its upstreams in `config/provider/media/<type>.yaml`, for example `WAVESPEED_API_KEY` or `OPENROUTER_API_KEY`. `ORIME_API_KEY`, the Orime model gateway's key, is optional: once it is set, every model call on the deployment's keys goes through the gateway alone, whatever other keys are set, while users' own keys (BYOK) still go to their own provider.
 
 To let users bring their own upstream keys (BYOK settings in the account menu), set `BYOK_ENABLED=true` together with `PROVIDER_KEY_SECRET_ID` and `PROVIDER_KEY_SECRETS` as `.env.docker` describes; the keys users save are stored sealed with the master keys, and `BYOK_ENABLED=true` without them refuses to start. Keep every master key listed while keys sealed with it are stored, or those keys can no longer be opened. With `BYOK_ENABLED` anything but `true`, the account menu has no BYOK settings and every call uses the keys above; keys users saved stay stored for when it is turned back on.
 
@@ -313,7 +313,7 @@ docker compose logs --tail=100 migrate
 
 Startup order is infrastructure health, migrations for both databases, application services, then web. A successful `migrate` exit (`Exited (0)`) is expected; it is not a long-running service. Other services should run, with server, collab, worker, postgres and redis healthy.
 
-Open **http://localhost**, register your own account and complete your personal Studio setup. With `EMAIL_BACKEND=console` the six-digit sign-up code is printed in `docker compose logs server` (the `[console] email` line); with `EMAIL_BACKEND=disabled` you save the recovery code shown instead. Do not bypass a failed migration to start the application.
+Open **http://localhost**, register your own account and complete your personal Studio setup. With `EMAIL_BACKEND=disabled` there is no sign-up code; save the recovery code shown after you register. Do not bypass a failed migration to start the application.
 
 For an older PostgreSQL volume missing the second database, confirm that it is absent before creating it:
 
@@ -426,7 +426,7 @@ Repeat section 6. If rollback requires database recovery, stop the application a
 | Video has no cover | Check the Cloudflare media container's deployment, runtime and logs; do not disable it |
 | Uploads or generations stay running until they time out | Check that the Worker was deployed with `COMPLETIONS` and the three Workflows, and look for `completion_pull_failed` in `docker compose logs worker` and `completion_inbox_pull_failed` in `docker compose logs server` |
 | AI errors | Check the selected provider, credentials, quota and connectivity; the credit charging switch (`CHARGING_ENABLED`) cannot fix provider access |
-| No email arrives | Console mode writes to `docker compose logs server`; real delivery needs SMTP |
+| No email arrives | `disabled` and `console` deliver nothing (`console` logs only each mail's recipient and subject); real delivery needs SMTP |
 
 On the publishing machine, inspect cloud logs with `pnpm --filter @breatic/ingest exec wrangler tail --env production`. Remove credentials, cookies and signed tokens before sharing logs.
 

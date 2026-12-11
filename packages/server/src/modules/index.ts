@@ -17,11 +17,10 @@
 export * as membershipService from "@server/modules/account/membership.service.js";
 export * as enterpriseMembershipService from "@server/modules/enterprise-membership/enterprise-membership.service.js";
 export * as assetUploadService from "@server/modules/asset/assetUpload.service.js";
-export * as assetUsageService from "@server/modules/asset/assetUsage.service.js";
 export * as pasteAssetsService from "@server/modules/asset/pasteAssets.service.js";
 export * as sceneTasksService from "@server/modules/asset/scene-tasks.service.js";
 export * as sceneGenerationService from "@server/modules/asset/scene-generation.service.js";
-export { holdRun } from "@server/modules/task/generation-task.js";
+export { admitSceneGeneration } from "@server/modules/task/generation-task.js";
 export * as transferReferenceService from "@server/modules/asset/transfer-reference.service.js";
 export * as authService from "@server/modules/auth/auth.service.js";
 export * as googleLoginService from "@server/modules/auth/google-login.service.js";
@@ -46,6 +45,7 @@ export * as recentService from "@server/modules/recent/recent.service.js";
 export * as roleUpgradeRequestService from "@server/modules/role-upgrade-request/roleUpgradeRequest.service.js";
 export * as projectJoinRequestService from "@server/modules/project-join-request/projectJoinRequest.service.js";
 export * as notificationService from "@server/modules/notification/notification.service.js";
+export * as annotationNoticeService from "@server/modules/notification/annotation-notices.service.js";
 export * as studioService from "@server/modules/studio/studio.service.js";
 export * as textToolService from "@server/modules/text-tool/text-tool.service.js";
 export * as miniToolPlannedRunService from "@server/modules/mini-tool/planned-run.js";
@@ -55,7 +55,9 @@ export * as documentVersionService from "@server/modules/document-version/docume
 export * as maintenanceService from "@server/modules/maintenance/maintenance.service.js";
 
 export * as creditGrantService from "@server/modules/credit-grant/credit-grant.service.js";
+export * as creditLotInvalidationService from "@server/modules/credit-lot-invalidation/credit-lot-invalidation.service.js";
 export * as influencerService from "@server/modules/influencer/influencer.service.js";
 
 export * as byokService from "@server/modules/byok/byok.service.js";
 export * as enterpriseCreditPurchaseService from "@server/modules/enterprise-credit-purchase/enterprise-credit-purchase.service.js";
+export * as accountManagementService from "@server/modules/account-management/account-management.service.js";

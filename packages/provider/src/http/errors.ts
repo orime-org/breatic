@@ -49,6 +49,20 @@ export class NoAnswer extends Error {
 /** How much of a failed body a message or log line carries. */
 const SNIPPET_CHARS = 500;
 
+/** Half of a UTF-16 surrogate pair standing alone: with the u flag a well-formed pair is one code point, so only a lone half matches. */
+const LONE_SURROGATE = /\p{Cs}/gu;
+
+/**
+ * The start of an upstream's answer, storable as it is in a jsonb column or a text field: every NUL, which Postgres
+ * refuses, dropped, and every lone surrogate half, one the upstream sent or one the length cut split from its pair,
+ * replaced with U+FFFD.
+ * @param body - The answer.
+ * @returns Its start.
+ */
+export function snippetOf(body: string): string {
+  return body.slice(0, SNIPPET_CHARS).replace(LONE_SURROGATE, "\uFFFD").replaceAll("\u0000", "");
+}
+
 /** A response came back with a status the caller treats as a failure. */
 export class HttpStatus extends Error {
   readonly status: number;
@@ -71,7 +85,7 @@ export class HttpStatus extends Error {
     this.name = "HttpStatus";
     this.status = status;
     this.body = body;
-    this.bodySnippet = body.slice(0, SNIPPET_CHARS);
+    this.bodySnippet = snippetOf(body);
     if (headers !== undefined) this.headers = headers;
   }
 }

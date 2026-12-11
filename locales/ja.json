@@ -36,6 +36,8 @@
       "invalid_credentials": "メールアドレスまたはパスワードが正しくありません",
       "email_taken": "このメールアドレスは既に登録されています",
       "token_expired": "セッションが期限切れです。再度ログインしてください",
+      "account_frozen": "アカウントは凍結されています。サポートにお問い合わせください。",
+      "session_ended": "セッションが終了しました。もう一度ログインしてください。",
       "logout_success": "ログアウトしました",
       "logout_others_success": "他のデバイスからログアウトしました",
       "not_authenticated": "認証されていません",
@@ -126,8 +128,8 @@
       "message_too_long": "このメッセージは長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
       "attachments_too_long": "添付した内容が長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
       "attachments_too_many": "添付が多すぎます。最大 {limit, number} 件までですが、これは {actual, number} 件あります。",
-      "current_space_too_long": "開いている Space の内容が長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
-      "shared_space_too_long": "{name} から共有した内容が長すぎます。最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
+      "shared_spaces_too_long": "Space から読み込んだ内容が長すぎます。合計で最大 {limit, number} 文字までですが、これは {actual, number} 文字あります。",
+      "selected_nodes_too_many": "選択したノードが多すぎます。最大 {limit, number} 件までですが、これは {actual, number} 件あります。",
       "spaces_too_many": "一覧の Space が多すぎます。最大 {limit, number} 件までですが、これは {actual, number} 件あります。",
       "references_too_many": "添付の参照が多すぎます。1 件のメッセージにつき最大 {limit, number} 回までです。このメッセージには {actual, number} 回あります。",
       "ask_not_found": "この会話にこの質問カードはありません。",
@@ -175,6 +177,10 @@
         "transfer": "この引き継ぎリクエストは {days, plural, other {# 日}}後に期限切れになります。心当たりがない場合は、このメールを無視してください。",
         "request": "この申請は {days, plural, other {# 日}}後に期限切れになります。心当たりがない場合は、このメールを無視してください。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "{tier} メンバーシップが終了しました",
         "lead": "<b>{tier}</b> メンバーシップが終了しました。アカウントは無料プランになっています。",
@@ -185,6 +191,16 @@
         "lead": "ストレージがいっぱいのため、<b>{studio}</b> でのアップロードと生成が拒否されました。ストレージはこの Studio だけでなく、あなたが管理するすべての Studio の合計で数えられます。",
         "footer": "メンバーシップをアップグレードすると容量が増えます。",
         "footer_enterprise": "保存容量は契約で定められています。変更はお問い合わせください。"
+      },
+      "credit_arrival": {
+        "subject": "{credits} クレジットが追加されました",
+        "lead_trial": "登録特典として <b>{credits}</b> クレジットが追加されました。",
+        "lead_compensation": "補償として <b>{credits}</b> クレジットをアカウントに追加しました。",
+        "lead_gift": "プレゼントとして <b>{credits}</b> クレジットをアカウントに追加しました。",
+        "lead_enterprise": "企業購入の <b>{credits}</b> クレジットがアカウントに追加されました。",
+        "repaid": "そのうち <b>{repaid}</b> クレジットは未払い残高に充てられ、<b>{available}</b> クレジットが使用できます。",
+        "studio": "これらのクレジットは Studio <b>{studio}</b> で使用できます。",
+        "unassigned": "これらのクレジットはまだ Studio に割り当てられていません。アバターメニュー →「クレジット」→「割り当て」で割り当ててから使用してください。"
       },
       "password_reset": {
         "subject": "パスワードのリセット",
@@ -219,7 +235,7 @@
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+      "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
       "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、つなげられません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -281,6 +297,7 @@
         "item_characters_max": "{model} の{field}は1件あたり最大 {max, number} 文字です。",
         "lines_max": "{model} の{field}は最大 {max, number} 行です。",
         "chinese_characters_max": "{model} の{field}は漢字最大 {max, number} 文字です。",
+        "bytes_max": "{model} の{field}は最大 {max, number} バイトです（漢字・かな・ハングルは1文字3バイト、英字は1文字1バイト）。",
         "seconds_max": "{model} の{field}は1回あたり最大 {max, number} 秒です。",
         "seconds_min": "{model} の{field}は1回あたり {min, number} 秒以上必要です。",
         "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。"
@@ -289,7 +306,6 @@
         "prompt": "テキスト",
         "negative_prompt": "ネガティブプロンプト",
         "lyrics": "歌詞",
-        "multi_prompt": "ショットのプロンプト",
         "video": "動画",
         "audio": "音声"
       }
@@ -328,10 +344,6 @@
       "sending": "送信中",
       "atLimit": "{limit, number} 文字の上限に達しました",
       "attach": "ファイルを添付",
-      "spaceContextOn": "Agent はこの Space を読み取ります · クリックでオフ",
-      "spaceContextOff": "Agent はこの Space を読み取りません · クリックでオン",
-      "spaceContextOnUnreadable": "Agent はこの Space が開いていることを知っていますが、内容は読み取れません · クリックでオフ",
-      "spaceContextOffUnreadable": "Agent はこの Space が開いていることを知りません · クリックでオン",
       "removeAttachment": "{name} を外す",
       "attachmentUploading": "アップロード中",
       "attachmentFailed": "{reason, select, upload {アップロード失敗} rate_limited {アップロードが多すぎます。後でお試しください} extract {読み取り失敗} too_long {長すぎます} other {失敗}}",
@@ -353,24 +365,63 @@
         "buildWorkflow": "キャラ三面図のフローを Canvas に組んで",
         "annotateDocument": "Document の修正案を出して",
         "writePrompt": "イラスト生成のプロンプトを書いて"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "物語を書きます：構成、人物、台詞、脚本の書式",
+          "quick": {
+            "q1": "このアイデアを 3 分の短編映画の脚本にして",
+            "q2": "この物語の構成を整理して",
+            "q3": "主人公の人物設定を書いて",
+            "q4": "脚本の登場人物をすべてキャラクターカードにして"
+          }
+        },
+        "director": {
+          "intro": "全体をまとめます：スタイル、テンポ、演技、各ショットの意図",
+          "quick": {
+            "q1": "この映像の全体のスタイルとテンポを決めて",
+            "q2": "脚本をシーンに分けて、それぞれの意図を説明して",
+            "q3": "このシーンは俳優にどう演じてもらう？",
+            "q4": "脚本をショットカードにして"
+          }
+        },
+        "art_director": {
+          "intro": "見た目を決めます：画風、色、場所、衣装と小道具",
+          "quick": {
+            "q1": "この物語のビジュアルの方向性をいくつか出して",
+            "q2": "スタイルシートを作って：カラーパレット、光、質感",
+            "q3": "主な場所をシーンカードにして",
+            "q4": "脚本の小道具を小道具カードにして"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "ショットに分けます：ショットリスト、サイズ、アングル、カメラワーク、尺",
+          "quick": {
+            "q1": "この脚本をショットリストにして",
+            "q2": "ショットリストをショットカードにして",
+            "q3": "シーン 1 の絵コンテを描いて",
+            "q4": "これらのショットがうまくつながるか確認して"
+          }
+        },
+        "character": {
+          "intro": "あなたの物語の一人の人物を演じます：役の解釈、私の姿、出演ショット、キャラクターカード",
+          "quick": {
+            "q1": "この人物をどう読んでいるか教えて",
+            "q2": "あなたの姿はどの Space に書かれている？",
+            "q3": "あなたのキャラクターカードを作って",
+            "q4": "シーン 1 はどう演じる？"
+          }
+        }
       }
     },
     "history": {
-      "title": "セッション一覧",
-      "description": "以前の会話に切り替えたり振り返ったりできます。",
-      "empty": "履歴の会話はまだありません",
-      "moreFailed": "以前の会話を読み込めませんでした",
-      "loadingMore": "以前の会話を読み込んでいます",
-      "loading": "会話リストを読み込んでいます"
+      "moreFailed": "以前の会話を読み込めませんでした"
     },
     "relative": {
       "justNow": "たった今",
       "minutesAgo": "{count, plural, other {# 分前}}",
       "hoursAgo": "{count, plural, other {# 時間前}}",
-      "yesterday": "昨日",
       "daysAgo": "{count, plural, other {# 日前}}",
-      "weeksAgo": "{count, plural, other {# 週間前}}",
-      "monthsAgo": "{count, plural, other {# ヶ月前}}",
       "isoDate": "{date}"
     },
     "error": {
@@ -426,6 +477,7 @@
       "savingImage": "画像を保存中",
       "checkingModels": "利用できるモデルを確認中",
       "readingGuide": "製品の使い方を確認中",
+      "readingModelUsage": "モデルの使い方を確認中",
       "readingTemplate": "テンプレートを確認中",
       "understanding": "メディアを確認中",
       "judging": "検討中",
@@ -449,6 +501,7 @@
         "listModels": "利用できるモデルの確認",
         "canvasCapabilities": "Canvas でできることの確認",
         "productGuide": "使い方の確認",
+        "modelUsage": "モデルの使い方の確認",
         "searchConversations": "会話の検索",
         "readConversation": "会話の確認",
         "readNodeHistory": "ノードの履歴の確認",
@@ -458,22 +511,17 @@
         "readMemory": "メモリの確認",
         "other": "{tool} の実行",
         "readTemplate": "テンプレートの確認",
-        "requestSpace": "Space の閲覧依頼",
+        "requestSpace": "Space の読み込み",
         "proposeScene": "3D 生成の提案を作成"
       },
-      "proposingSceneGeneration": "3D 生成の提案をまとめています"
+      "proposingSceneGeneration": "3D 生成の提案をまとめています",
+      "readGaveUp": "Space を読み取れませんでした。メッセージを送ると続けられます。"
     },
     "loadEarlier": "以前のメッセージを読み込む",
     "conversation": {
-      "untitled": "無題の会話",
-      "rename": "名前を変更",
-      "delete": "削除",
-      "renamePlaceholder": "この会話に名前を付ける",
-      "deleteTitle": "この会話を削除しますか？",
       "deleteBody": "会話の内容もすべて削除されます。元に戻せません。",
       "deleteConfirm": "削除",
       "deleteCancel": "キャンセル",
-      "rowActions": "この会話の名前を変更、または削除",
       "gone": "この会話はもう存在しません"
     },
     "load": {
@@ -503,13 +551,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使う",
-      "building": "作成中…",
       "failed": "作成できませんでした。",
       "expired": "この提案は期限切れです。Agent に新しく提案してもらってください。",
-      "needCanvas": "先に Canvas を開いてください。",
-      "promptReady": "プロンプトは作成済みです。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。",
-      "settingsReady": "設定は完了しています。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。"
+      "promptReady": "プロンプトは作成済みです。ノードの生成パネルで確認できます。",
+      "settingsReady": "設定は完了しています。ノードの生成パネルで確認できます。",
+      "place": "配置",
+      "run": "実行",
+      "pickCanvas": "配置先の Canvas",
+      "currentCanvas": "現在",
+      "newCanvas": "新しい Canvas",
+      "total": "実行で約 {credits} クレジット",
+      "totalAtLeast": "実行で {credits} クレジット以上",
+      "totalAtMost": "実行で最大 {credits} クレジット",
+      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -558,21 +612,6 @@
       "hide": "閉じる",
       "atLeastOne": "少なくとも1問に答えてください"
     },
-    "spaceRequest": {
-      "title": "Agent が次の内容の閲覧を求めています",
-      "allow": "閲覧を許可",
-      "decline": "閲覧を拒否",
-      "shared": "Agent に共有しました",
-      "declined": "Agent に共有しませんでした",
-      "partBlocks": "{to, select, end {ブロック {from} 以降} other {ブロック {from}–{to}}}",
-      "partNodes": "{count} 個のノード",
-      "state": {
-        "unreadable": "読み取れません",
-        "gone": "削除済み",
-        "timedOut": "タイムアウト",
-        "failed": "読み取りに失敗"
-      }
-    },
     "sceneProposal": {
       "title": "3D 生成",
       "open": "3D Space で開く",
@@ -600,6 +639,61 @@
       "retract": "入力欄に戻す",
       "delete": "削除",
       "listAria": "Agent の読み取りを待っているメッセージ"
+    },
+    "agent": {
+      "untitled": "名前のない Agent",
+      "new": "新しい Agent",
+      "edit": "Agent を編集",
+      "dialog": {
+        "description": "Agent ごとにチャット履歴と記憶があり、あなただけが見られます。",
+        "name": "名前",
+        "namePlaceholder": "空欄なら最初のメッセージで名前が付きます",
+        "role": "役割",
+        "create": "作成",
+        "save": "保存"
+      },
+      "role": {
+        "general": "汎用",
+        "screenwriter": "脚本家",
+        "director": "監督",
+        "art_director": "美術",
+        "storyboard_artist": "絵コンテ",
+        "character": "俳優"
+      },
+      "roleDesc": {
+        "general": "何でも手伝い、通常の制作の流れで進めます",
+        "screenwriter": "ストーリー、構成、人物、台詞、脚本の書式",
+        "director": "全体のスタイル、テンポ、演技、ショットの意図",
+        "art_director": "ビジュアル、色彩、ロケーション、衣装・小道具",
+        "storyboard_artist": "ショットリスト、サイズ、アングル、カメラワーク、尺",
+        "character": "物語の中の一人の人物：姿、出演ショット、演技"
+      },
+      "roleEditor": {
+        "content": "役割の内容",
+        "restore": "テンプレートに戻す",
+        "loadFailed": "役割テンプレートを読み込めませんでした。ページを再読み込みしてからもう一度お試しください。"
+      },
+      "status": {
+        "running": "作業中",
+        "awaiting": "返信を待っています",
+        "unread": "新しい結果あり"
+      },
+      "menu": {
+        "edit": "編集",
+        "avatar": "アバターを変更",
+        "delete": "削除"
+      },
+      "more": "その他",
+      "avatar": {
+        "pickEmoji": "絵文字を選ぶ",
+        "random": "ランダムに変える",
+        "upload": "画像をアップロード",
+        "change": "変更",
+        "reset": "デフォルトに戻す",
+        "uploadFailed": "アバターを更新できませんでした。もう一度お試しください"
+      },
+      "moveFailed": "並び順を保存できず、元に戻しました",
+      "deleteTitle": "「{name}」を削除しますか？"
     }
   },
   "canvas": {
@@ -709,6 +803,8 @@
       "reference": "参照",
       "referenceTip": "Canvas から画像を選んで参照にします",
       "referenceTipAudio": "Canvas から文字を選んで参照にします",
+      "referenceTipAudioMedia": "Canvas から文字・画像・音声を選んで参照にします",
+      "referenceTipAudioSound": "Canvas から文字・音声を選んで参照にします",
       "emptyImageReference": "まだ生成・アップロードされていません",
       "emptyTextReference": "内容がありません",
       "refuseInsertModeOff": "このモードは参照素材を使いません",
@@ -779,7 +875,7 @@
       "imageParams": "パラメータ",
       "videoParams": "パラメータ",
       "videoPromptPlaceholder": "生成したい動画を説明してください。@ で参照を追加",
-      "errorNoReferenceMention": "{kind, select, video {参考動画} audio {参考音声} image {参考画像} other {参考素材}}がまだありません —— このノードにつないでから、プロンプトで @ を入力して指定してください。",
+      "errorNoReferenceMention": "{kind, select, video {参考動画} audio {参考音声} image {参考画像} imageOrVideo {参考画像または参考動画} other {参考素材}}がまだありません —— このノードにつないでから、プロンプトで @ を入力して指定してください。",
       "firstFrame": "最初のフレーム",
       "firstFrameTip": "動画の最初のフレームにする画像を選ぶ",
       "removeFirstFrame": "最初のフレームを削除",
@@ -877,7 +973,6 @@
         "speakers": "話者",
         "emotion": "感情",
         "pronunciation_dict": "読み方",
-        "loop": "シームレスループ",
         "quality": "品質",
         "enable_image_search": "画像検索",
         "enable_web_search": "ウェブ検索",
@@ -901,11 +996,11 @@
         "duration": "長さ",
         "generate_audio": "音声を生成",
         "enable_prompt_expansion": "プロンプトを拡張",
-        "character_orientation": "向きの基準",
         "keep_original_sound": "元の音声を保持",
+        "prime": "Prime",
+        "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
-        "double_output": "2 パターン生成",
         "light_azimuth": "光の方向",
         "light_elevation": "光の高さ",
         "light_color": "光の色",
@@ -929,30 +1024,35 @@
         "texture_seed": "テクスチャシード",
         "texture_alignment": "テクスチャの合わせ方",
         "orientation": "向き",
-        "enable_image_autofix": "画像の自動補正"
+        "enable_image_autofix": "画像の自動補正",
+        "complexity": "構図の計画",
+        "background_mode": "背景",
+        "instructions": "話し方の指示",
+        "glossaries": "用語集",
+        "split": "分け方"
       },
       "paramField": {
         "speaker": "名前",
         "voice": "音声",
         "text": "テキスト",
-        "pronunciation": "読み"
+        "pronunciation": "読み",
+        "source": "原語",
+        "target": "訳語"
       },
       "storyboard": {
+        "shots": "ショット",
         "shot": "ショット {n, number}",
         "removeShot": "削除",
         "addShot": "ショットを追加",
         "shotPlaceholder": "このショットを説明してください。@ で参照を追加",
         "shotCapReached": "最大 {max, number} ショット",
         "noSecondToSpare": "ショットを追加するには動画を長くしてください",
-        "single": "シングルショット",
-        "multi": "マルチショット",
-        "multiHint": "ショットごとに自分で書く",
-        "auto": "自動マルチショット",
-        "autoHint": "モデルがショットを分割"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "ショットごとに自分で書く"
       },
       "refuseStoryboardShotEmpty": "ショット {shot, number} が空です",
       "refuseStoryboardTooMany": "最大 {limit, number} ショット",
-      "refuseStoryboardShotTooLong": "ショット {shot, number} が{limit, number}文字の上限を超えています",
       "refuseStoryboardDurationMismatch": "ショットの合計は{shots, number}秒、動画は{total, number}秒です",
       "style": "スタイル",
       "styleTip": "画像を最大3枚選んでスタイル参照にします",
@@ -981,27 +1081,31 @@
       "integerBlank": "空欄で自動",
       "ownKeyLabel": "あなたのキー",
       "studioKeyLabel": "Studio のキー",
-      "alsoCredits": "クレジット",
       "usesOwnKey": "あなたのキーを使用、クレジット消費なし",
       "usesStudioKey": "Studio のキーを使用、クレジット消費なし",
-      "usesOwnKeyDescribing": "あなたのキーを使用、要素の説明はクレジットを消費",
-      "usesStudioKeyDescribing": "Studio のキーを使用、要素の説明はクレジットを消費",
       "usesOwnKeyProcessing": "あなたのキーを使用、動画の処理はクレジットを消費",
       "usesStudioKeyProcessing": "Studio のキーを使用、動画の処理はクレジットを消費"
     },
     "nodeMenu": {
       "generate": "生成",
       "upload": "アップロード",
+      "replace": "置き換え",
       "tools": "ツール",
       "lock": "ノードをロック",
       "unlock": "ノードのロック解除",
       "resetEmpty": "空の画像にリセット",
       "history": "履歴",
+      "annotate": "注釈",
       "snapshot": "スナップショットを保存",
       "download": "ダウンロード",
       "understand": "内容を読み取る",
       "transcribe": "文字起こし",
       "openSourceAnimation": "元のアニメーションを開く"
+    },
+    "replaceContent": {
+      "pickBanner": "同じ種類のノードを選んで、その内容に置き換え",
+      "failed": "置き換えできませんでした。もう一度お試しください。",
+      "pending": "置き換え中…"
     },
     "edge": {
       "delete": "接続を削除"
@@ -1132,12 +1236,25 @@
         "tool_failed": "ツールでこのファイルを処理できませんでした。",
         "no_audio_track": "{kind, select, audio {この音声から音を読み取れません。} other {この動画には音声トラックがありません。}}",
         "cut_short": "長すぎて最後まで文字起こしできませんでした。",
+        "upstream_failed": "前のステップで結果が出なかったため、このステップは実行されませんでした。",
+        "missing_source": "このモデルにはソース素材が必要ですが、このステップには渡されなかったため実行されませんでした。",
+        "prompt_not_taken": "このモデルは現在の設定ではプロンプトを受け付けないため、実行されませんでした。",
+        "too_many_inputs": "このステップはモデルが受け付ける数を超える同じ種類の入力を渡したため、実行されませんでした。",
+        "param_too_short": "このモデルに必要な設定が空だったため、実行されませんでした。",
+        "storage_full": "Studio のストレージがいっぱいのため、実行されませんでした。",
+        "spend_cap_reached": "月間の利用上限に達したため、実行されませんでした。",
+        "account_inactive": "このステップの順番が来たとき、実行した人のアカウントで実行を開始できなかったため、実行されませんでした。",
+        "no_access": "このステップの順番が来たとき、実行した人がこの Project を編集できなくなっていたため、実行されませんでした。",
         "cancelled": "キャンセルしました。",
         "input_refused": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
         "model_not_configured": "このデプロイでは {model} がまだ設定されていません。{envVars} の設定が必要です。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} が Studio Admin のキーを無効として拒否しました。Studio Admin にキーの変更を依頼してください。} no_balance {Studio Admin の {upstream} のキーの残高が不足しています。Studio Admin に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} は Studio Admin のキーでこのモデルを提供していません。Studio Admin に別のアップストリームの選択を依頼してください。} rate_limited {{upstream} が Studio Admin のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {Studio Admin の {upstream} のキーでエラーが発生しました。Studio Admin に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使った Studio Admin のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った Studio Admin の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
+        "upstream_not_offered": "この実行で使ったアップストリームは、ここでは {model} の提供を終了しました。もう一度実行してください。",
+        "tool_not_offered": "このツールは提供を終了しました。",
+        "model_retired": "この実行で使ったモデルは提供を終了しました。",
+        "track_missing": "{track, select, speaker {この音声にはセリフがありません。} sfx {この音声には効果音がありません。} bgm {この音声には音楽がありません。} other {この音声にはこの種類のトラックがありません。}}",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
@@ -1160,6 +1277,8 @@
       "waitReasonOther": "開始した人の同時実行タスク数が上限に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonOtherLimit": "開始した人の同時実行タスクが上限（{limit} 件）に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonEach": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。}}",
+      "waitUpstream": "前のステップが終わると始まります。",
+      "waitUpstreamEach": "{count} 件のタスクが前のステップを待っています",
       "waitReasonEachLimit": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。}}"
     },
     "panel": {
@@ -1172,13 +1291,6 @@
         },
         "upscale": {
           "label": "アップスケール"
-        },
-        "digital-human": {
-          "label": "デジタルヒューマン",
-          "slot": {
-            "audio": "声に使う音声ノードを選んでください"
-          },
-          "prompt": "表情や動きを入力"
         },
         "inpaint": {
           "label": "部分修正",
@@ -1314,11 +1426,14 @@
         },
         "transitions": {
           "label": "トランジション"
+        },
+        "translate": {
+          "label": "動画を翻訳"
         }
       },
       "audio": {
         "separate": {
-          "label": "ボーカル分離"
+          "label": "トラック分離"
         },
         "denoise": {
           "label": "ノイズ除去"
@@ -1356,9 +1471,6 @@
         },
         "pitch": {
           "label": "ピッチ変更"
-        },
-        "enhance": {
-          "label": "音声補正"
         }
       },
       "param": {
@@ -1455,13 +1567,14 @@
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {minutes} 分以内の音声のみ処理できます。",
+        "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
         "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "もう1つクリップを追加すると実行できます。",
-        "joinTooMany": "最大 {n} 本まで"
+        "joinTooMany": "最大 {n} 本まで",
+        "outputsNote": "結果は {count} 個の新しいノードに入ります：{names}"
       },
       "adjust": {
         "exposure": "露出",
@@ -1646,7 +1759,10 @@
       "empty": "テンプレートはありません",
       "unavailable": "利用できません",
       "styleLoadFailed": "スタイルを読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
-      "styleRemove": "スタイルを外す",
+      "styleRemove": {
+        "film-styles": "スタイルを外す",
+        "impact-accents": "アクセントを外す"
+      },
       "styleEdited": "{name} · 編集済み",
       "goal": {
         "character": "キャラクター設定と一貫性",
@@ -2652,31 +2768,8 @@
       },
       "film-style-still": {
         "name": "名作画風の一枚",
-        "description": "あなたの主体を古典的な画風の一場面に描き直す",
-        "prompt": "[📎 主体] を下の画風の横長の一場面として描き直す。顔、形、服装はひと目でわかるまま。周りの場所はここに書いた場面で、それをこの画風で描く：{✏️ 場面、例：夕暮れの風の強い港に立っている}。透かしは入れない。文字は下の画風が求める場合にだけ入れる。",
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先にあなたの主体の画像を入れてから、生成してください"
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "画風ショット",
-        "description": "画風の一枚を作り、その画風自身のカメラで動かす",
-        "prompt": "(💡 先に画風の一枚を生成し、最初のフレームに設定してください)5秒、音ありのショット。最初のフレームから始まり、どのフレームでも下の画風の見た目を保つ：素材、色、質感が別の素材に変わらない。動くもの：{✏️ 動くもの、例：コートが風にあおられ、カモメが頭上を旋回する}。下の画風が求める文字のほかは、画面に文字は入れない。",
-        "node": {
-          "still": {
-            "name": "画風の一枚",
-            "prompt": "[📎 主体] を下の画風の横長の一場面として描き直す。顔、形、服装はひと目でわかるまま。周りの場所はここに書いた場面で、それをこの画風で描く：{✏️ 場面、例：夕暮れの風の強い港に立っている}。透かしは入れない。文字は下の画風が求める場合にだけ入れる。"
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "主体",
-            "note": "先にあなたの主体の画像を入れてから、画風の一枚を生成してください"
-          }
-        }
+        "description": "書いた内容から古典的な画風の一場面を描く",
+        "prompt": "下の画風で横長の一枚を描く：{✏️ 主体と場面、例：夕暮れの風の強い港に立つ灯台守}。透かしは入れない。文字は下の画風が求める場合にだけ入れる。"
       },
       "era-walkthrough-montage": {
         "name": "時代をめぐる",
@@ -2706,11 +2799,6 @@
             "note": "先にキャラクターの画像を入れてから、四つの時代を生成してください"
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "時代のサウンドベッド",
-        "description": "古典的な画風の時代と素材に合う歌詞のない音楽",
-        "prompt": "30秒のサウンドベッド、歌詞なし、雰囲気：{✏️ 雰囲気、例：明るく遊び心のある}。"
       },
       "vehicle-speed-cutlist": {
         "name": "車両スピード・カットリスト",
@@ -2747,8 +2835,8 @@
       },
       "ambience-sfx-bed": {
         "name": "環境音ベッドとフォーリー",
-        "description": "ループする環境音に、いくつかのフォーリー",
-        "prompt": "{✏️ 場所、例：古い街の雨の夜の通り}の、つなぎ目なくループする環境音ベッド。ずっと続く層：{✏️ 続く音、例：石畳に落ちる雨と遠くの車の流れ}。その中に二つか三つのフォーリー：{✏️ 点の音、例：遠くでドアが閉まる音、近くを通る足音}。どの音にも距離があり、フォーリーは時々鳴るだけでリズムには乗らない。音楽なし、人の声なし。"
+        "description": "続く環境音に、いくつかのフォーリー",
+        "prompt": "{✏️ 場所、例：古い街の雨の夜の通り}の環境音ベッド。ずっと続く層：{✏️ 続く音、例：石畳に落ちる雨と遠くの車の流れ}。その中に二つか三つのフォーリー：{✏️ 点の音、例：遠くでドアが閉まる音、近くを通る足音}。どの音にも距離があり、フォーリーは時々鳴るだけでリズムには乗らない。音楽なし、人の声なし。"
       },
       "voice-line": {
         "name": "ナレーション一文",
@@ -3502,8 +3590,7 @@
         "nudgeFar": "大きく移動",
         "pan": "パン",
         "zoom": "ズーム",
-        "brushSize": "ブラシ・マークのサイズ",
-        "deleteMark": "選択したマークを削除",
+        "brushSize": "ブラシのサイズ",
         "closePanel": "パネルを閉じる",
         "exitPick": "選択モードを終了",
         "cancelNote": "注釈の配置をキャンセル"
@@ -3516,7 +3603,10 @@
         "spaceDrag": "Space + ドラッグ",
         "pinch": "ピンチ",
         "wheel": "ホイール"
-      }
+      },
+      "onSelect": "ノードを選択したとき",
+      "generateBelow": "生成パネルをノードの下に表示",
+      "toolsAbove": "ツールをノードの上に表示"
     },
     "textFullscreen": {
       "edit": "全画面で編集",
@@ -3525,6 +3615,32 @@
       "exit": "全画面を終了",
       "inProgress": "全画面で編集中",
       "readOnly": "読み取り専用"
+    },
+    "resultStrip": {
+      "split": "{count} 個のノードに分割"
+    },
+    "toolsBar": {
+      "more": "その他"
+    },
+    "mediaAnnotation": {
+      "title": "注釈 · {name}",
+      "failed": "注釈を保存できませんでした。",
+      "placeholder": "変更したい点を書く",
+      "filterAll": "すべて",
+      "filterOpen": "未解決",
+      "discardTitle": "この注釈を破棄しますか？",
+      "discard": "破棄",
+      "keepWriting": "書き続ける",
+      "none": "注釈はまだありません",
+      "noneOpen": "未解決の注釈はありません",
+      "replies": "返信 {count} 件",
+      "whole": "全体",
+      "pin": "ピン",
+      "hasPin": "位置あり",
+      "hasDrawing": "図形あり",
+      "draw": "描画",
+      "audioHint": "ストリップをクリックで移動、ドラッグで範囲を指定",
+      "openCount": "未解決の注釈 {count} 件"
     }
   },
   "auth": {
@@ -3860,7 +3976,6 @@
       "description": "Space タイプを選んで名前を付ける",
       "typeLabel": "タイプ",
       "typeAria": "Space タイプ",
-      "notAvailable": "未実装",
       "nameLabel": "名前",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {残り # 文字}}",
@@ -3930,7 +4045,6 @@
         "ai_shorten": "短く",
         "ai_translate": "翻訳",
         "ai_tone": "語調を変える",
-        "ai_storyboard": "絵コンテを作る",
         "ai_custom": "カスタム指示…"
       },
       "ai": {
@@ -3976,7 +4090,8 @@
         "resolve": "解決",
         "reopen": "再開",
         "deleteThread": "削除",
-        "deleteReply": "この返信を削除"
+        "deleteReply": "この返信を削除",
+        "edit": "このコメントを編集"
       },
       "schemaOutdated": {
         "headline": "Document エディターが更新されました",
@@ -3990,14 +4105,6 @@
         "show": "アウトラインを表示",
         "hide": "アウトラインを非表示",
         "empty": "まだ見出しがありません"
-      },
-      "docMenu": {
-        "label": "Document 全体の操作",
-        "saveSnapshot": "スナップショットを保存",
-        "restoreSnapshot": "スナップショットを復元",
-        "comments": "コメント",
-        "commentsUnresolved": "未解決 {count} 件",
-        "commentsNone": "なし"
       },
       "link": {
         "placeholder": "URL を貼り付けるか入力",
@@ -4090,6 +4197,7 @@
         "ok": "OK"
       },
       "versions": {
+        "saveSnapshot": "スナップショットを保存",
         "title": "スナップショット",
         "close": "スナップショットを閉じる",
         "current": "現在の内容",
@@ -4137,6 +4245,151 @@
       },
       "slashMenu": {
         "empty": "一致する項目がありません"
+      },
+      "settings": {
+        "kind": {
+          "character": "キャラクター",
+          "scene": "シーン",
+          "prop": "小道具",
+          "shot": "ショット"
+        },
+        "field": {
+          "name": "名前",
+          "age": "年齢",
+          "gender": "性別",
+          "identity": "立場",
+          "look": "外見",
+          "outfit": "服装",
+          "personality": "性格",
+          "place": "場所",
+          "interiorExterior": "屋内/屋外",
+          "time": "時間",
+          "lightWeather": "光と天気",
+          "mood": "雰囲気",
+          "setDressing": "主な美術",
+          "shape": "形",
+          "material": "素材",
+          "color": "色",
+          "owner": "持ち主",
+          "storyRole": "物語での役割",
+          "shotSize": "ショットサイズ",
+          "angle": "カメラアングル",
+          "movement": "カメラワーク",
+          "picture": "画面の内容",
+          "sound": "台詞と音",
+          "duration": "長さ",
+          "notes": "メモ"
+        },
+        "heading": {
+          "character": "キャラクター設定",
+          "scene": "シーン設定",
+          "prop": "小道具設定",
+          "shot": "ショット設定"
+        },
+        "sourceNote": "Document「{document}」全文から抽出 · {date}",
+        "source": "{space} 第 {scenes} シーン",
+        "scenesOnly": "第 {scenes} シーン",
+        "missingCount": "{count, plural, other {# 項目不足}}",
+        "delete": "削除",
+        "missing": "不足",
+        "notFilled": "未入力",
+        "suggestion": "AI の提案：{value}",
+        "basis": "（{basis}）",
+        "adopt": "使う",
+        "noSuggestion": "脚本に書かれていません。生成時はモデルの解釈になるので、補うのがおすすめです",
+        "style": "スタイル",
+        "styleNote": "カード作成時に選び、このカードに書き込み済み",
+        "noStyle": "カード作成時にスタイルを選んでいません",
+        "prompt": "生成プロンプト",
+        "promptStyle": "スタイル「{style}」を含む",
+        "copy": "コピー",
+        "copied": "プロンプトをコピーしました",
+        "placeholder": "[{field}未入力]",
+        "separator": "、"
+      },
+      "open": {
+        "chooseTitle": "「{file}」を開く",
+        "replace": "現在の内容を置き換え",
+        "insert": "末尾に挿入",
+        "replaced": "「{file}」で置き換えました。Cmd/Ctrl+Z で元に戻せます。",
+        "unsupported": "この種類のファイルは開けません。PDF、Word（.docx）、Markdown、TXT、HTML を開けます。",
+        "empty": "「{file}」に文字が見つかりませんでした。",
+        "unreadable": "「{file}」を開けません。破損しているか、パスワードが設定されている可能性があります。"
+      },
+      "rail": {
+        "open": "ファイルを開く",
+        "comments": "コメント",
+        "snapshots": "スナップショット",
+        "extract": {
+          "character": "キャラクター抽出",
+          "scene": "シーン抽出",
+          "prop": "小道具抽出",
+          "shot": "ショット抽出"
+        },
+        "styles": "スタイル設定"
+      },
+      "extract": {
+        "read": "Document「{document}」全文を読みました",
+        "applyStyle": "スタイル",
+        "noStyle": "スタイルなし",
+        "stylesGroup": "スタイル設定のスタイル",
+        "editStyles": "スタイル設定を編集…",
+        "styleNote": "挿入するカードすべてにこのスタイルを書き込みます",
+        "stylesLoading": "スタイルを読み込み中…",
+        "stylesFailed": "スタイルを読み込めませんでした。ページを更新してください",
+        "reading": "全文を読んでいます…",
+        "scenes": "第 {scenes} シーン",
+        "empty": {
+          "character": "この Document にキャラクターは見つかりませんでした",
+          "scene": "この Document にシーンは見つかりませんでした",
+          "prop": "この Document に小道具は見つかりませんでした",
+          "shot": "この Document からショットを切り出せませんでした"
+        },
+        "close": "閉じる",
+        "stop": "停止",
+        "retry": "再生成",
+        "picked": "{count} 個選択",
+        "insert": "挿入",
+        "insertHere": "この Document の末尾",
+        "insertOther": "別の Document の末尾",
+        "noOtherDocument": "この Project にほかの Document はありません",
+        "herePaused": "この Document はいっぱいです。別の Document を選んでください",
+        "inserted": "カードを {added} 枚挿入しました",
+        "insertedOther": "Document「{document}」の末尾にカードを {count} 枚挿入しました",
+        "otherGone": "その Document はもうありません",
+        "insertFailed": "挿入できませんでした",
+        "failed": "抽出に失敗しました。もう一度お試しください",
+        "emptyDocument": "Document にまだ内容がありません",
+        "tooLong": "Document が長すぎます。抽出できるのは {limit} 文字までです"
+      },
+      "styles": {
+        "title": "スタイル設定",
+        "intro": "Project 全体で共有します。抽出時に 1 つ選んでカードに書き込みます。",
+        "done": "完了",
+        "default": "デフォルト",
+        "makeDefault": "デフォルトにする",
+        "remove": "削除",
+        "add": "+ スタイルを追加（{count}/{max}）",
+        "full": "すでに {max} 個です。1 つ削除すると追加できます",
+        "custom": "自分で書いたもの",
+        "customName": "カスタムスタイル {n}",
+        "name": "名前",
+        "text": "説明",
+        "deleted": "このスタイルは削除されました",
+        "loading": "読み込み中…",
+        "failed": "スタイルを読み込めませんでした。ページを更新してください",
+        "limit": "この Project にはすでに 4 つのスタイルがあります。1 つ削除すると追加できます",
+        "gone": "このスタイルは削除されました",
+        "added": "このスタイルはすでにスタイル設定にあります",
+        "picker": {
+          "title": "名作画風",
+          "count": "{count} 種類。Canvas テンプレートと同じセットです",
+          "all": "すべて",
+          "added": "追加済み",
+          "write": "自分で書く",
+          "writeNote": "名前と説明はあなたが書きます"
+        },
+        "changeFailed": "スタイル設定を保存できませんでした"
       }
     },
     "readOnlyReconnect": "再接続",
@@ -4548,8 +4801,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "メールで招待",
-    "invitePlaceholder": "メールアドレス",
+    "inviteSection": "招待",
+    "invitePlaceholder": "名前またはメールアドレス",
     "inviteButton": "招待を送信",
     "inviteSending": "送信中…",
     "inviteSent": "招待を送信しました。",
@@ -4565,7 +4818,14 @@
     "pendingBadge": "{role} · 回答待ち",
     "revoke": "取り消す",
     "revokeSuccess": "招待を取り消しました。",
-    "revokeFailed": "招待を取り消せませんでした。もう一度お試しください。"
+    "revokeFailed": "招待を取り消せませんでした。もう一度お試しください。",
+    "inviteButtonCount": "招待を送信（{count}）",
+    "inviteEmailRow": "{email} を招待",
+    "alreadyMember": "Project に参加中 · {role}",
+    "alreadyInvited": "招待済み",
+    "noOtherMembers": "この Studio にはほかのメンバーがいません",
+    "noMatch": "一致するメンバーがいません",
+    "invitesSent": "{count} 件の招待を送信しました。"
   },
   "notifications": {
     "title": "通知",
@@ -4573,6 +4833,27 @@
     "loading": "読み込み中…",
     "markRead": "既読にする",
     "markAllRead": "すべて既読にする",
+    "subscriptionSettled": {
+      "title": "サブスクリプション関連のメンバーシップ情報を更新しました",
+      "effective": "{asOf} 時点のメンバーシップ：{tier}。",
+      "unavailable": "通知の詳細を一時的に表示できません。",
+      "situation": {
+        "none": "有効なサブスクリプションはありません。",
+        "firstPaymentUnsettled": "初回のお支払いが完了していません。",
+        "active": "サブスクリプションは有効です。",
+        "cancelling": "サブスクリプションは現在の期間の終了時に解約されます。",
+        "upgradePending": "サブスクリプションのアップグレードはお支払い待ちです。",
+        "retrying": "サブスクリプションのお支払いを再試行中です。",
+        "unexpected": "サブスクリプションの状態を一時的に確認できません。"
+      },
+      "source": {
+        "manual": "手動で付与された {tier} の有効期限：{expiresAt}。",
+        "subscription": "サブスクリプションによる {tier} の特典が有効です。",
+        "subscriptionUntil": "サブスクリプションによる {tier} の有効期限：{expiresAt}。",
+        "enterprise": "契約による {tier} の有効期限：{expiresAt}。",
+        "self_hosted": "デプロイの特典：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} さんが {project} の Editor 権限をリクエストしました",
       "roleUpgradeApproved": "{actor} さんが {project} の Editor 権限を承認しました",
@@ -4594,7 +4875,10 @@
       "storageQuotaExceeded": "ストレージがいっぱいです",
       "creditRefundCompleted": "{credits} クレジットの返金が完了しました",
       "creditRefundRejected": "{credits} クレジットの返金リクエストは承認されませんでした",
-      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました"
+      "creditRefundRestored": "{credits} クレジットがアカウントに戻りました",
+      "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
+      "commentReply": "{actor} さんが「{space}」のコメントに返信しました",
+      "annotationReply": "{actor} さんが「{space}」の注釈に返信しました"
     },
     "actorFallback": "誰か",
     "subtitle": {
@@ -4611,7 +4895,8 @@
       "hours": "あと{count}時間で期限切れ",
       "days": "あと{count}日で期限切れ"
     },
-    "openDecision": "回答する"
+    "openDecision": "回答する",
+    "openAnnotation": "開く"
   },
   "connection": {
     "banner": {
@@ -4635,16 +4920,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近の Projects",
-      "collectionsTitle": "最近の Collections",
-      "emptyProjects": "最近の Projects はまだありません。",
-      "emptyCollections": "最近の Collections はまだありません。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "最近編集・参加した Projects と Collections —— すべての Studio を横断し、新しい順に表示。",
+      "subtitle": "最近編集・参加した Projects —— すべての Studio を横断し、新しい順に表示。",
       "emptyTitle": "最近のコンテンツはまだありません",
       "emptyHint": "まだ Project を作成・参加していません。最初の Project を作成するか、Studio を開いて始めましょう —— 編集した内容がここに表示されます。",
       "loadError": "最近の Projects を読み込めませんでした。ページを再読み込みしてください。",
@@ -4675,7 +4957,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "メンバー",
         "credits": "クレジット",
@@ -4697,8 +4978,6 @@
         "memberCount": "メンバー {count} 人"
       },
       "badge": {
-        "visibilityStudio": "Studio 内に表示",
-        "visibilityPrivate": "非公開",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4709,7 +4988,6 @@
         "kindAudio": "音声"
       },
       "card": {
-        "assetCount": "アセット {count} 個",
         "more": "その他の操作",
         "createdAt": "作成：{time}",
         "rename": "名前を変更",
@@ -4740,11 +5018,6 @@
         "createError": "Project を作成できませんでした",
         "emptyTitle": "Projects がまだありません",
         "emptyHint": "Project は無限 Canvas で創作する場所です。最初の Project を作成して始めましょう。"
-      },
-      "collections": {
-        "new": "Collection を新規作成",
-        "emptyTitle": "Collections がまだありません",
-        "emptyHint": "Collection は Projects 間で再利用する素材のまとまり(画像 / 動画 / 音声)です。バックエンド機能が公開されると、作成した Collection がここに表示されます。"
       },
       "credits": {
         "spendableLabel": "この Studio で使えるクレジット",
@@ -4855,7 +5128,7 @@
         "description": "説明",
         "dangerTitle": "危険な操作",
         "transfer": "Studio を譲渡",
-        "dangerHint": "譲渡すると Studio（Projects・Collections）が別のメンバーに移ります。先にこの Studio に割り当てたクレジットパックを解除してください。Slug を変更すると既存のリンクはすべて無効になります。Admin のみ可能です。",
+        "dangerHint": "譲渡すると Studio（Projects を含む）が別のメンバーに移ります。先にこの Studio に割り当てたクレジットパックを解除してください。Slug を変更すると既存のリンクはすべて無効になります。Admin のみ可能です。",
         "dangerHintPersonal": "Slug はあなたの @handle であり、この Studio のアドレスでもあります。変更は元に戻せません。",
         "transferTitle": "Studio の所有権を委譲",
         "transferBody": "新しい Admin になる Maintainer を選びます。相手が承認すると委譲が有効になり、あなたは Maintainer になります。",
@@ -4906,7 +5179,6 @@
       },
       "dialog": {
         "newProjectTitle": "Project を新規作成",
-        "newCollectionTitle": "Collection を新規作成",
         "newStudioTitle": "Studio を新規作成",
         "studioLabel": "Studio",
         "nameLabel": "名前",
@@ -4914,7 +5186,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "空欄なら名前から自動で作られます",
         "slugHelperProject": "Project のURLの一部です。空欄の場合は名前から自動で作られます。{min}〜{max} 文字、小文字で始め、小文字・数字・ハイフンのみ使えます。",
-        "slugHelperCollection": "Collection のURLの一部です。空欄の場合は名前から自動で作られます。{min}〜{max} 文字、小文字で始め、小文字・数字・ハイフンのみ使えます。",
         "create": "作成",
         "cancel": "キャンセル",
         "slugFormat": "小文字で始め、小文字・数字・ハイフンのみ使えます。ハイフンは連続や末尾には使えません。",
@@ -4925,9 +5196,7 @@
         "slugAvailable": "この Slug は利用できます",
         "createStudioError": "Studio を作成できませんでした",
         "namePlaceholderStudio": "マイ Studio",
-        "namePlaceholderCollection": "マイ Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "空欄なら名前から自動で作られます",
         "slugHelperStudio": "この Studio のウェブアドレスの一部です（/studio/…）。{min}〜{max} 文字、小文字で始め、小文字・数字・ハイフンのみ使えます。",
         "nameRequired": "名前を入力してください。",
         "slugRequired": "Slug を入力してください。",
@@ -4937,7 +5206,6 @@
       },
       "toolbar": {
         "sortLabel": "並び替え",
-        "sortValue": "最近開いた順",
         "sort": {
           "opened": "最近開いた順",
           "edited": "最近編集した順",
@@ -4994,9 +5262,7 @@
     "rail": {
       "navLabel": "Studio ナビゲーション",
       "createProject": "Project を新規作成",
-      "createCollection": "Collection を新規作成",
       "createStudio": "Studio を新規作成",
-      "comingSoon": "近日公開",
       "recent": "最近",
       "personalStudio": "個人 Studio",
       "personalStudioEmpty": "個人 Studio がまだありません",
@@ -5014,9 +5280,7 @@
       "newSpace": "新規 Space",
       "revealActiveTab": "現在の Space を表示",
       "agentHide": "Agent パネルを隠す",
-      "agentShow": "Agent パネルを表示",
-      "openHistory": "会話履歴",
-      "newConversation": "新規会話"
+      "agentShow": "Agent パネルを表示"
     },
     "aria": {
       "backToStudio": "Studio に戻る",
@@ -5292,25 +5556,17 @@
     "heading": "BYOK 設定",
     "tabKeys": "アップストリームのキー",
     "tabModels": "モデル",
-    "searchUpstreams": "アップストリームを検索",
-    "added": "追加済み",
-    "noneAdded": "まだ追加されていません",
-    "notAddedGroup": "未追加 · {group}",
-    "groupLanguageModel": "言語モデル",
-    "groupOfficial": "公式 API",
-    "groupReseller": "リセラー",
-    "noUpstreamMatch": "一致するアップストリームはありません",
+    "languageModel": "言語モデル",
     "connected": "接続済み",
     "notConnected": "未接続",
     "lastChecked": "前回の確認 {time}",
     "lastCheckedToday": "前回の確認 今日 {time}",
     "balance": "残高 {amount}",
     "balanceKeyLimit": "このキーの残り上限 {amount}",
+    "keyUsage": "このキーの利用額 {total}（今月 {month}）",
     "balanceForbidden": "このキーには残高を確認する権限がありません。請求の権限があるキーを使うと表示されます。",
     "balanceNoCap": "このキーには利用上限が設定されていません。",
     "balanceUnsupported": "このアップストリームは残高を確認できません。",
-    "costsUnreadable": "このキーでは実際の費用を取得できません。請求の権限があるキーを使うと表示されます。",
-    "balanceAndCostsUnreadable": "このキーでは残高も実際の費用も取得できません。請求の権限があるキーを使うと表示されます。",
     "refresh": "更新",
     "replace": "置き換え",
     "delete": "削除",
@@ -5327,12 +5583,14 @@
     "getKey": "{upstream} でキーを取得",
     "runsModels": "実行できるモデル",
     "runsNone": "このキーで実行できるモデルはありません。",
+    "runsSummary": "メディアモデル {count} 件",
+    "runsSummaryOpenRouter": "言語モデルとメディアモデル {count} 件",
     "openrouterNote": "ウェブアニメーションを含むすべての言語モデルの呼び出しにこのキーを使い、クレジットは消費しません。ウェブアニメーションのレンダリングにはクレジットを消費します。",
     "replaceTitle": "{upstream} のキーを置き換え",
     "replaceBody": "保存する前に新しいキーが接続できるか確認します。置き換えると、古いキーを使用中のタスクは中断または失敗することがあります。古いキーが漏えいした場合は、{upstream} でも無効にしてください。",
     "deleteTitle": "{upstream} のキーを削除しますか？",
     "deleteBody": "削除すると、このキーを使用中のタスクは中断または失敗することがあり、このキーに設定したモデルはプラットフォームのキーに戻ります。キーが漏えいした場合は、{upstream} でも無効にしてください。",
-    "deleteBodyLanguage": "削除すると、このキーを使用中のタスクは中断または失敗することがあり、言語モデルの呼び出しはプラットフォームのキーに戻ります。キーが漏えいした場合は、{upstream} でも無効にしてください。",
+    "deleteBodyOpenRouter": "削除すると、このキーを使用中のタスクは中断または失敗することがあり、言語モデルの呼び出しとこのキーに設定したモデルはプラットフォームのキーに戻ります。キーが漏えいした場合は、{upstream} でも無効にしてください。",
     "platformKey": "プラットフォームのキー（クレジットを消費）",
     "modelsIntro": "未設定のモデルはプラットフォームのキーを使い、クレジットを消費します。追加したアップストリームで実行できるモデルだけを表示しています。",
     "modelsEmpty": "アップストリームのキーを追加すると、ここで各モデルが使うアップストリームを選べます。未設定のモデルはプラットフォームのキーを使います。",
@@ -5823,5 +6081,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "{received} ダウンロード済み",
     "close": "閉じる"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "このコメントが付いていた内容は削除されました",
+      "earlierMedia": "この注釈は以前のバージョンにあります。履歴から復元すると表示されます",
+      "earlierMediaReadOnly": "この注釈は以前のバージョンにあります",
+      "empty": "メンバーがいません",
+      "noticeFailed": "通知を送信できませんでした",
+      "spaceGone": "この Space は削除されました",
+      "commentGone": "このコメントは削除されました",
+      "threadGone": "この注釈は削除されました"
+    }
   }
 }

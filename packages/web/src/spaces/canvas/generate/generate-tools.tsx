@@ -160,7 +160,7 @@ export function ToggleTool({
  * @param root0.children - The button the tooltip describes.
  * @returns The tooltip-wrapped button.
  */
-function ToolTip({
+export function ToolTip({
   tip,
   children,
 }: {

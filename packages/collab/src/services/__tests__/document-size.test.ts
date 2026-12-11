@@ -62,6 +62,7 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModule>()),
+  createAccountConsumerRuntime: (await import("../../__tests__/helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
   createLogger: () => h.logs,
   createRedisClient: vi.fn(() => ({ on: vi.fn(), subscribe: vi.fn(async () => 1), unsubscribe: vi.fn(async () => 1) })),
   getRedis: vi.fn(() => ({ on: vi.fn() })),

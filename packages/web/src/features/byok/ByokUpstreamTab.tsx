@@ -28,11 +28,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@web/components/ui/dialog';
-import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { PasswordInput } from '@web/components/ui/password-input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
-import { byokApi, type ByokSavedKey, type ByokUpstream, type ByokUpstreamKind, type ByokView } from '@web/data/api/byok';
+import { byokApi, type ByokSavedKey, type ByokUpstream, type ByokView } from '@web/data/api/byok';
 import { ApiException } from '@web/data/api/types';
 import { rereadByok } from '@web/features/byok/byok-query';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -42,20 +41,25 @@ import { cn } from '@web/lib/utils';
 /** The order modalities are listed in, everywhere in the dialog. */
 export const BYOK_MODALITIES: readonly ModelModality[] = ['image', 'video', 'audio', 'tts', 'three_d'];
 
-/** The not-added groups, in order. */
-const GROUPS: readonly [ByokUpstreamKind, string][] = [
-  ['llm', 'byok.groupLanguageModel'],
-  ['official', 'byok.groupOfficial'],
-  ['reseller', 'byok.groupReseller'],
-];
-
 /** Why provider's key check says a key did not connect, each with a sentence of its own; any other reads as the generic one. */
 const KNOWN_FAILURES = new Set(['invalid', 'unavailable', 'rate_limited', 'refused']);
 
 type Translate = ReturnType<typeof useTranslation>;
 
 /**
- * The upstream keys tab: the list on the left, the selected upstream on the right.
+ * The catalog models an upstream runs: those bound on it.
+ * @param entries - Every model of the catalog.
+ * @param upstream - The upstream id.
+ * @returns Them, in catalog order.
+ */
+function runsOn(entries: ModelEntry[], upstream: string): ModelEntry[] {
+  // The upstreams a model is bound to, apart from where the deployment's own keys run it (inner#2339).
+  return entries.filter((entry) => (entry.bound_upstreams ?? []).includes(upstream));
+}
+
+/**
+ * The upstream keys tab: the deployment's upstreams side by side on the left, one key each (inner#2160), the selected
+ * upstream on the right.
  * @param props - The view and the catalog.
  * @param props.view - The account's BYOK view.
  * @param props.entries - Every model of the catalog.
@@ -64,29 +68,14 @@ type Translate = ReturnType<typeof useTranslation>;
 export function ByokUpstreamTab({ view, entries }: { view: ByokView; entries: ModelEntry[] }): React.JSX.Element {
   const keyOf = React.useMemo(() => new Map(view.keys.map((key) => [key.upstream, key])), [view.keys]);
   const [selected, setSelected] = React.useState<string | null>(null);
-  const [query, setQuery] = React.useState('');
-  const needle = query.trim().toLowerCase();
-  const shown = React.useMemo(
-    () => view.upstreams.filter((u) => u.name.toLowerCase().includes(needle)),
-    [view.upstreams, needle],
-  );
-  const firstAdded = shown.find((u) => keyOf.has(u.upstream))?.upstream ?? shown[0]?.upstream ?? null;
-  // Opens on the first added upstream; a pick the list no longer shows, deleted or searched away, falls back to the
-  // first one it does show, and nothing when the search leaves none.
-  const current = selected !== null && shown.some((u) => u.upstream === selected) ? selected : firstAdded;
-  const upstream = shown.find((u) => u.upstream === current);
+  const firstAdded = view.upstreams.find((u) => keyOf.has(u.upstream))?.upstream ?? view.upstreams[0]?.upstream ?? null;
+  // Opens on the first added upstream, else the first one; a pick the deployment no longer lists falls back the same way.
+  const current = selected !== null && view.upstreams.some((u) => u.upstream === selected) ? selected : firstAdded;
+  const upstream = view.upstreams.find((u) => u.upstream === current);
 
   return (
     <>
-      <UpstreamList
-        shown={shown}
-        searching={needle !== ''}
-        query={query}
-        onQuery={setQuery}
-        keyOf={keyOf}
-        selected={current}
-        onSelect={setSelected}
-      />
+      <UpstreamList upstreams={view.upstreams} entries={entries} keyOf={keyOf} selected={current} onSelect={setSelected} />
       <ScrollArea className='min-h-0 flex-1'>
         {upstream === undefined ? null : (
           <UpstreamDetail
@@ -103,108 +92,76 @@ export function ByokUpstreamTab({ view, entries }: { view: ByokView; entries: Mo
 }
 
 /**
- * The left column: a search box, the added upstreams, then the rest by group.
+ * The left column: every upstream, each saying what its key runs and, once added, whether its key connected.
  * @param props - The list's data.
- * @param props.shown - The deployment's upstreams the search leaves.
- * @param props.searching - Whether the search box holds anything.
- * @param props.query - What the search box holds.
- * @param props.onQuery - Called as the user types in the search box.
+ * @param props.upstreams - The deployment's upstreams, in its order.
+ * @param props.entries - Every model of the catalog.
  * @param props.keyOf - The saved key of each added upstream.
  * @param props.selected - The upstream on the right.
  * @param props.onSelect - Select an upstream.
  * @returns The column.
  */
 const UpstreamList = React.memo(function UpstreamList({
-  shown,
-  searching,
-  query,
-  onQuery,
+  upstreams,
+  entries,
   keyOf,
   selected,
   onSelect,
 }: {
-  shown: ByokUpstream[];
-  searching: boolean;
-  query: string;
-  onQuery: (query: string) => void;
+  upstreams: ByokUpstream[];
+  entries: ModelEntry[];
   keyOf: Map<string, ByokSavedKey>;
   selected: string | null;
   onSelect: (upstream: string) => void;
 }): React.JSX.Element {
   const t = useTranslation();
-  const added = shown.filter((u) => keyOf.has(u.upstream));
-  const groups = GROUPS.map(([kind, label]) => [label, shown.filter((u) => u.kind === kind && !keyOf.has(u.upstream))] as const);
-  // The added group shows while it has rows, and always outside a search, where it says none are added yet.
-  const addedShown = added.length > 0 || !searching;
-
-  /**
-   * One upstream's row.
-   * @param u - The upstream.
-   * @returns The row.
-   */
-  const row = (u: ByokUpstream): React.JSX.Element => {
-    const saved = keyOf.get(u.upstream);
-    return (
-      <Button
-        key={u.upstream}
-        type='button'
-        variant={null}
-        size={null}
-        data-testid={`byok-upstream-${u.upstream}`}
-        aria-current={selected === u.upstream ? 'true' : undefined}
-        onClick={() => onSelect(u.upstream)}
-        className={cn(
-          'flex w-full items-center gap-2 rounded-chrome px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-          selected === u.upstream ? 'bg-accent-strong font-medium' : 'hover-enabled:bg-accent',
-        )}
-      >
-        <span className='min-w-0 flex-1 truncate'>{u.name}</span>
-        {saved === undefined ? null : (
-          <span
-            data-testid='byok-status-dot'
-            data-state={saved.lastConnected ? 'connected' : 'failed'}
-            className={cn('h-2 w-2 shrink-0 rounded-full', saved.lastConnected ? 'bg-status-success' : 'bg-status-error')}
-          />
-        )}
-      </Button>
-    );
-  };
-  /**
-   * A group's heading.
-   * @param text - The heading.
-   * @returns The heading.
-   */
-  const head = (text: string): React.JSX.Element => (
-    <span className='px-2 pt-2 text-2xs font-medium text-muted-foreground'>{text}</span>
-  );
-
   return (
     <div className='flex min-h-0 w-60 shrink-0 flex-col border-r border-border'>
-      <div className='shrink-0 p-3 pb-2'>
-        <Input
-          className='h-8'
-          autoComplete='off'
-          value={query}
-          placeholder={t('byok.searchUpstreams')}
-          onChange={(e) => onQuery(e.target.value)}
-        />
-      </div>
       <ScrollArea className='min-h-0 flex-1'>
-        <div className='flex flex-col gap-0.5 px-2 pb-3'>
-          {shown.length === 0 ? <p className='px-2 py-2 text-xs text-muted-foreground'>{t('byok.noUpstreamMatch')}</p> : null}
-          {addedShown ? head(t('byok.added')) : null}
-          {added.length > 0 ? added.map(row) : searching ? null : (
-            <p className='px-2 py-1 text-xs text-muted-foreground'>{t('byok.noneAdded')}</p>
-          )}
-          {addedShown && groups.some(([, list]) => list.length > 0) ? (
-            <div data-testid='byok-list-separator' className='mx-2 my-1.5 h-px bg-border' />
-          ) : null}
-          {groups.map(([label, list]) => list.length === 0 ? null : (
-            <React.Fragment key={label}>
-              {head(t('byok.notAddedGroup', { group: t(label) }))}
-              {list.map(row)}
-            </React.Fragment>
-          ))}
+        <div className='flex flex-col gap-0.5 p-2'>
+          {upstreams.map((u) => {
+            const saved = keyOf.get(u.upstream);
+            const count = runsOn(entries, u.upstream).length;
+            const failed = saved !== undefined && !saved.lastConnected;
+            const summary = failed ? t('byok.notConnected') : u.languageModels ? t('byok.runsSummaryOpenRouter', { count }) : t('byok.runsSummary', { count });
+            const chosen = selected === u.upstream;
+            return (
+              <Button
+                key={u.upstream}
+                type='button'
+                variant={null}
+                size={null}
+                data-testid={`byok-upstream-${u.upstream}`}
+                aria-current={selected === u.upstream ? 'true' : undefined}
+                onClick={() => onSelect(u.upstream)}
+                className={cn(
+                  'group/row flex w-full items-center gap-2 rounded-chrome px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  chosen ? 'bg-accent-strong' : 'hover-enabled:bg-accent',
+                )}
+              >
+                <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                  <span className={cn('truncate', chosen && 'font-medium')}>{u.name}</span>
+                  {/* The row fills drop muted text under 4.5:1, so a chosen or hovered row reads it in the row token. */}
+                  <span
+                    className={cn(
+                      'whitespace-normal text-2xs',
+                      failed ? 'text-status-error-foreground' : chosen ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted',
+                    )}
+                    data-testid='byok-runs-summary'
+                  >
+                    {summary}
+                  </span>
+                </span>
+                {saved === undefined ? null : (
+                  <span
+                    data-testid='byok-status-dot'
+                    data-state={saved.lastConnected ? 'connected' : 'failed'}
+                    className={cn('h-2 w-2 shrink-0 rounded-full', saved.lastConnected ? 'bg-status-success' : 'bg-status-error')}
+                  />
+                )}
+              </Button>
+            );
+          })}
         </div>
       </ScrollArea>
     </div>
@@ -214,15 +171,16 @@ const UpstreamList = React.memo(function UpstreamList({
 /**
  * What the last check said about a connected key's balance.
  * @param saved - The saved key.
- * @param kind - The upstream's group; an OpenRouter key's figure is what is left of its own limit.
+ * @param keyLimit - Whether the figure is what is left of the key's own limit (OpenRouter's, the language-model key's),
+ *   not an account balance.
  * @param t - The translator.
  * @returns The sentence, or null when there is nothing to say.
  */
-function balanceText(saved: ByokSavedKey, kind: ByokUpstreamKind, t: Translate): string | null {
+function balanceText(saved: ByokSavedKey, keyLimit: boolean, t: Translate): string | null {
   switch (saved.lastBalanceState) {
     case 'known':
       if (saved.lastBalanceAmount === null) return null;
-      return t(kind === 'llm' ? 'byok.balanceKeyLimit' : 'byok.balance', { amount: money(saved.lastBalanceAmount, saved.lastBalanceCurrency) });
+      return t(keyLimit ? 'byok.balanceKeyLimit' : 'byok.balance', { amount: money(saved.lastBalanceAmount, saved.lastBalanceCurrency) });
     case 'forbidden':
       return t('byok.balanceForbidden');
     case 'no_cap':
@@ -422,15 +380,13 @@ function UpstreamDetail({
 }): React.JSX.Element {
   const t = useTranslation();
   const id = upstream.upstream;
-  const runs = React.useMemo(
-    () => entries.filter((entry) => entry.availability.upstreams.some((u) => u.upstream === id)),
-    [entries, id],
-  );
+  const runs = React.useMemo(() => runsOn(entries, id), [entries, id]);
   const runsByModality = BYOK_MODALITIES.map((modality) => [modality, runs.filter((m) => m.modality === modality)] as const)
     .filter(([, list]) => list.length > 0);
-  const tag = upstream.kind === 'llm'
-    ? t('byok.groupLanguageModel')
-    : runsByModality.map(([modality]) => t(`byok.modality.${modality}`)).join(' · ');
+  const tag = [
+    ...(upstream.languageModels ? [t('byok.languageModel')] : []),
+    ...runsByModality.map(([modality]) => t(`byok.modality.${modality}`)),
+  ].join(' · ');
 
   const link = upstream.keyUrl === null ? null : (
     <a
@@ -448,53 +404,62 @@ function UpstreamDetail({
       <div className='flex flex-col gap-3'>
         <div className='flex items-center gap-2'>
           <span className='text-md font-semibold'>{upstream.name}</span>
-          {tag === '' ? null : <span className='rounded-chrome-sm bg-chip px-1.5 py-px text-2xs text-muted-foreground'>{tag}</span>}
+          {tag === '' ? null : (
+            <span className='rounded-chrome-sm bg-chip px-1.5 py-px text-2xs text-muted-foreground' data-testid='byok-tag'>{tag}</span>
+          )}
           {saved === undefined ? null : <SavedKeyActions upstream={upstream} models={models} entries={entries} />}
         </div>
-        {saved === undefined ? <AddKeyForm upstream={upstream} /> : <SavedKeyState saved={saved} kind={upstream.kind} />}
+        {saved === undefined ? <AddKeyForm upstream={upstream} /> : <SavedKeyState saved={saved} keyLimit={upstream.languageModels} />}
         {link}
       </div>
       <div className='flex flex-col gap-2 border-t border-border pt-4'>
         <span className='text-sm font-medium leading-none'>{t('byok.runsModels')}</span>
-        {upstream.kind === 'llm' ? (
-          <p className='text-xs text-muted-foreground'>{t('byok.openrouterNote')}</p>
-        ) : runsByModality.length === 0 ? (
-          <p className='text-xs text-muted-foreground'>{t('byok.runsNone')}</p>
-        ) : (
-          runsByModality.map(([modality, list]) => (
-            <div key={modality} className='flex flex-col gap-1.5'>
-              <span className='flex gap-1 text-xs text-muted-foreground'>
-                {t(`byok.modality.${modality}`)}
-                <span className='tabular-nums'>{list.length}</span>
-              </span>
-              <div className='flex flex-wrap gap-1'>
-                {list.map((m) => (
-                  <span key={m.name} className='rounded-chrome-sm bg-chip px-1.5 py-0.5 text-xs'>{modelLabel(m, list)}</span>
-                ))}
-              </div>
+        <div className='flex flex-col gap-4'>
+          {upstream.languageModels ? (
+            <div className='flex flex-col gap-1.5' data-testid='byok-runs-llm'>
+              <span className='text-xs text-muted-foreground'>{t('byok.languageModel')}</span>
+              <p className='text-xs text-foreground-secondary'>{t('byok.openrouterNote')}</p>
             </div>
-          ))
-        )}
+          ) : null}
+          {!upstream.languageModels && runsByModality.length === 0 ? (
+            <p className='text-xs text-muted-foreground'>{t('byok.runsNone')}</p>
+          ) : (
+            runsByModality.map(([modality, list]) => (
+              <div key={modality} className='flex flex-col gap-1.5' data-testid={`byok-runs-${modality}`}>
+                <span className='flex gap-1 text-xs text-muted-foreground'>
+                  {t(`byok.modality.${modality}`)}
+                  <span className='tabular-nums'>{list.length}</span>
+                </span>
+                <div className='flex flex-wrap gap-1'>
+                  {list.map((m) => (
+                    <span key={m.name} className='rounded-chrome-sm bg-chip px-1.5 py-0.5 text-xs'>{modelLabel(m, list)}</span>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
 /**
- * A saved key: its hint, whether it connected, when it was checked, its balance or why it failed, and whether it can
- * read the actual costs of its calls.
+ * A saved key: its hint, whether it connected, when it was checked, its balance or why it failed, what it has spent
+ * where its upstream says (OpenRouter).
  * @param props - The key.
  * @param props.saved - The saved key.
- * @param props.kind - The upstream's group.
+ * @param props.keyLimit - Whether its balance is what is left of the key's own limit.
  * @returns The lines.
  */
-function SavedKeyState({ saved, kind }: { saved: ByokSavedKey; kind: ByokUpstreamKind }): React.JSX.Element {
+function SavedKeyState({ saved, keyLimit }: { saved: ByokSavedKey; keyLimit: boolean }): React.JSX.Element {
   const t = useTranslation();
   const checked = checkedText(saved.lastCheckedAt, t);
-  const costsUnreadable = saved.costsReadable === false;
-  // A key that reads neither says so once, with what to do.
-  const bothUnreadable = saved.lastConnected && saved.lastBalanceState === 'forbidden' && costsUnreadable;
-  const balance = !saved.lastConnected ? null : bothUnreadable ? t('byok.balanceAndCostsUnreadable') : balanceText(saved, kind, t);
+  const balance = !saved.lastConnected ? null : balanceText(saved, keyLimit, t);
+  // The upstream states spending in US dollars (OpenRouter's GET /key).
+  const usage = !saved.lastConnected || saved.lastUsageTotal === null || saved.lastUsageMonth === null
+    ? null
+    : t('byok.keyUsage', { total: money(saved.lastUsageTotal, 'USD'), month: money(saved.lastUsageMonth, 'USD') });
   return (
     <div className='flex flex-col gap-1.5'>
       <div className='flex flex-wrap items-center gap-2 text-xs'>
@@ -511,7 +476,7 @@ function SavedKeyState({ saved, kind }: { saved: ByokSavedKey; kind: ByokUpstrea
         <span className='text-muted-foreground'>{checked}</span>
       </div>
       {balance === null ? null : <p className='text-xs text-muted-foreground'>{balance}</p>}
-      {costsUnreadable && !bothUnreadable ? <p className='text-xs text-muted-foreground'>{t('byok.costsUnreadable')}</p> : null}
+      {usage === null ? null : <p className='text-xs text-muted-foreground'>{usage}</p>}
       {saved.lastConnected ? null : <p className='text-xs text-status-error-foreground'>{failureText(saved.lastFailure, t)}</p>}
     </div>
   );
@@ -645,7 +610,7 @@ function SavedKeyActions({
           <AlertDialogHeader>
             <AlertDialogTitle>{t('byok.deleteTitle', { upstream: upstream.name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {upstream.kind === 'llm' ? t('byok.deleteBodyLanguage', { upstream: upstream.name }) : t('byok.deleteBody', { upstream: upstream.name })}
+              {t(upstream.languageModels ? 'byok.deleteBodyOpenRouter' : 'byok.deleteBody', { upstream: upstream.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {affected.length > 0 ? (

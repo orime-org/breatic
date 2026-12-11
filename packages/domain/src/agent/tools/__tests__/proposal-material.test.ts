@@ -367,7 +367,7 @@ describe("a ref to material a slot takes through fills (inner#1315)", () => {
       type: "video",
       name: "Clip",
       mode: "i2v",
-      model: "kling-video-o3-4k-image-to-video",
+      model: "seedance-2.5-image-to-video",
       fills: { image: [0] },
       prompt: [{ text: "Animate " }, { ref: 0 }],
     };
@@ -378,12 +378,13 @@ describe("a ref to material a slot takes through fills (inner#1315)", () => {
   });
 });
 
-describe("where the description sends the model to learn what material is on the canvas (inner#1413)", () => {
-  it("looks first at the open canvas a message carries and asks only when it is not there", () => {
+describe("where the description sends the model to learn what material is on the canvas (inner#1413, inner#2258)", () => {
+  it("sends the model to read the canvas, since a message carries none of its content", () => {
     const description = String(makeProposeCanvasAction().description);
 
     expect(description).not.toContain("you cannot see their canvas");
-    expect(description).toContain("The Space the user has open");
+    expect(description).not.toContain("The Space the user has open");
+    expect(description).toMatch(/read it with request_space_content/);
   });
 });
 

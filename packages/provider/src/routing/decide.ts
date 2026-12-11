@@ -10,6 +10,8 @@ export type Failure =
   | { kind: "http_status"; status: number }
   | { kind: "model_not_found" }
   | { kind: "insufficient_balance" }
+  /** A router answered that the provider behind it failed the call (its balance there, its outage), not the account. */
+  | { kind: "provider_unavailable" }
   | { kind: "aborted" };
 
 /** Where the call was when it failed. */
@@ -40,7 +42,7 @@ export function passingStatus(status: number, phase: Phase): boolean {
 export function decide(failure: Failure, phase: Phase, retriesUsed: number, maxRetries: number): Decision {
   // Retrying the same upstream cannot help, because the upstream lacks the model or the account its
   // balance; a request that never left also goes to the next upstream at once.
-  if (failure.kind === "not_sent" || failure.kind === "model_not_found" || failure.kind === "insufficient_balance") return "switch";
+  if (failure.kind === "not_sent" || failure.kind === "model_not_found" || failure.kind === "insufficient_balance" || failure.kind === "provider_unavailable") return "switch";
   if (failure.kind !== "http_status") return "stop";
   if (!passingStatus(failure.status, phase)) return "stop";
   return phase === "llm_before_content" && retriesUsed < maxRetries ? "retry" : "switch";
@@ -71,7 +73,7 @@ export function accountFailureOf(failure: Failure | null, phase: Phase): Turned 
   if (failure === null) return undefined;
   if (failure.kind === "model_not_found") return { kind: "account_key_failed", reason: "model_not_found", lasting: true };
   if (failure.kind === "insufficient_balance") return { kind: "account_key_failed", reason: "no_balance", lasting: true };
-  if (failure.kind === "not_sent") return { kind: "upstream_unavailable", lasting: false };
+  if (failure.kind === "not_sent" || failure.kind === "provider_unavailable") return { kind: "upstream_unavailable", lasting: false };
   if (failure.kind !== "http_status") return undefined;
   if (failure.status === 401) return { kind: "account_key_failed", reason: "invalid", lasting: true };
   if (failure.status === 429) return { kind: "account_key_failed", reason: "rate_limited", lasting: false };

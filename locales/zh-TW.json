@@ -36,6 +36,8 @@
       "invalid_credentials": "電子郵件或密碼錯誤",
       "email_taken": "該電子郵件已註冊",
       "token_expired": "登入已過期，請重新登入",
+      "account_frozen": "帳號已被凍結，請聯絡營運人員。",
+      "session_ended": "工作階段已結束，請重新登入。",
       "logout_success": "已登出",
       "logout_others_success": "已登出其他裝置",
       "not_authenticated": "未登入",
@@ -126,8 +128,8 @@
       "message_too_long": "這則訊息太長了。最多 {limit, number} 個字元，這則有 {actual, number} 個。",
       "attachments_too_long": "附帶的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
       "attachments_too_many": "附帶的內容太多了。最多 {limit, number} 項，這則有 {actual, number} 項。",
-      "current_space_too_long": "目前 Space 的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
-      "shared_space_too_long": "從 {name} 共享的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
+      "shared_spaces_too_long": "從 Space 讀到的內容太長了。合計最多 {limit, number} 個字元，現在有 {actual, number} 個。",
+      "selected_nodes_too_many": "列出的選取節點太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
       "spaces_too_many": "列出的 Space 太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
       "references_too_many": "引用附件的次數太多。一則訊息最多 {limit, number} 次，這則有 {actual, number} 次。",
       "ask_not_found": "這段對話裡沒有這張問題卡片。",
@@ -175,6 +177,10 @@
         "transfer": "這則轉讓請求將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。",
         "request": "這則申請將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "你的 {tier} 會員已結束",
         "lead": "你的 <b>{tier}</b> 會員已結束，帳號已回到免費方案。",
@@ -185,6 +191,16 @@
         "lead": "你的儲存空間已滿，<b>{studio}</b> 中的上傳和生成被拒絕了。儲存空間按你管理的所有 Studio 合計，不只是這一個。",
         "footer": "升級會員可以取得更多空間。",
         "footer_enterprise": "你的儲存額度由協議約定，聯絡我們調整。"
+      },
+      "credit_arrival": {
+        "subject": "{credits} 點數已到帳",
+        "lead_trial": "註冊贈送的 <b>{credits}</b> 點數已到帳。",
+        "lead_compensation": "我們給你的帳號補償了 <b>{credits}</b> 點數。",
+        "lead_gift": "我們給你的帳號贈送了 <b>{credits}</b> 點數。",
+        "lead_enterprise": "企業購買的 <b>{credits}</b> 點數已到帳。",
+        "repaid": "其中 <b>{repaid}</b> 點數已抵扣欠款，可用 <b>{available}</b> 點數。",
+        "studio": "這些點數可以在 Studio <b>{studio}</b> 裡使用。",
+        "unassigned": "這些點數還沒有指定給 Studio。請在頭像選單 →「點數」→「指定」裡指定後再使用。"
       },
       "password_reset": {
         "subject": "重設密碼",
@@ -219,7 +235,7 @@
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的音訊。",
+      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
       "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
@@ -281,6 +297,7 @@
         "item_characters_max": "{model} 的{field}每條最多 {max, number} 個字元。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 個漢字。",
+        "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓文字算 3 位元組，一個英文字母算 1 位元組）。",
         "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
         "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 無法使用目前的設定，請修改設定或換個模型。"
@@ -289,7 +306,6 @@
         "prompt": "文字",
         "negative_prompt": "反向提示詞",
         "lyrics": "歌詞",
-        "multi_prompt": "分鏡提示詞",
         "video": "影片",
         "audio": "音訊"
       }
@@ -328,10 +344,6 @@
       "sending": "傳送中",
       "atLimit": "已達 {limit, number} 字上限",
       "attach": "新增檔案",
-      "spaceContextOn": "Agent 會讀到這個 Space · 點擊禁止",
-      "spaceContextOff": "Agent 不會讀到這個 Space · 點擊允許",
-      "spaceContextOnUnreadable": "Agent 知道你開著這個 Space，但讀不了它的內容 · 點擊禁止",
-      "spaceContextOffUnreadable": "Agent 不知道你開著這個 Space · 點擊允許",
       "removeAttachment": "移除 {name}",
       "attachmentUploading": "上傳中",
       "attachmentFailed": "{reason, select, upload {上傳失敗} rate_limited {上傳太頻繁，請稍後再試} extract {讀取失敗} too_long {太長} other {失敗}}",
@@ -353,24 +365,63 @@
         "buildWorkflow": "幫我在 Canvas 上搭一個生成角色三視圖的流程",
         "annotateDocument": "幫我給 Document 提修改意見",
         "writePrompt": "幫我寫一個生成插畫的提示詞"
+      },
+      "role": {
+        "screenwriter": {
+          "intro": "我來寫故事：結構、人物、對白和劇本格式",
+          "quick": {
+            "q1": "幫我把這個點子寫成三分鐘短片劇本",
+            "q2": "幫我梳理這個故事的結構",
+            "q3": "幫我給主角寫一份人物小傳",
+            "q4": "幫我把劇本裡的人物都建成角色卡"
+          }
+        },
+        "director": {
+          "intro": "我來把握整體：風格、節奏、表演和每個鏡頭的意圖",
+          "quick": {
+            "q1": "幫我定這支片子的整體風格和節奏",
+            "q2": "幫我把劇本拆成場次並說明每場的意圖",
+            "q3": "這場戲演員該怎麼演",
+            "q4": "幫我把劇本拆成分鏡卡"
+          }
+        },
+        "art_director": {
+          "intro": "我來定視覺：畫風、色彩、場景和服化道",
+          "quick": {
+            "q1": "幫我給這個故事出幾個視覺方向",
+            "q2": "幫我做一份風格表：色板、光線、材質",
+            "q3": "幫我把主要場景建成場景卡",
+            "q4": "幫我把劇本裡的道具建成道具卡"
+          }
+        },
+        "storyboard_artist": {
+          "intro": "我來拆鏡頭：分鏡表、景別、機位、運鏡和時長",
+          "quick": {
+            "q1": "幫我把這段劇本拆成分鏡表",
+            "q2": "幫我把分鏡建成分鏡卡",
+            "q3": "幫我畫出第 1 場的分鏡",
+            "q4": "幫我檢查這幾個鏡頭接得順不順"
+          }
+        },
+        "character": {
+          "intro": "我演你故事裡的一個人物：怎麼理解角色、我的形象、出場鏡頭和角色卡",
+          "quick": {
+            "q1": "說說你對這個人物的理解",
+            "q2": "你的形象描述在哪個 Space 裡",
+            "q3": "幫我建你的角色卡",
+            "q4": "第 1 場你打算怎麼演"
+          }
+        }
       }
     },
     "history": {
-      "title": "Session 列表",
-      "description": "切換或回顧之前的對話。",
-      "empty": "尚無歷史對話",
-      "moreFailed": "沒能載入更早的對話",
-      "loadingMore": "正在載入更早的對話",
-      "loading": "正在載入對話列表"
+      "moreFailed": "沒能載入更早的對話"
     },
     "relative": {
       "justNow": "剛剛",
       "minutesAgo": "{count, plural, other {# 分鐘前}}",
       "hoursAgo": "{count, plural, other {# 小時前}}",
-      "yesterday": "昨天",
       "daysAgo": "{count, plural, other {# 天前}}",
-      "weeksAgo": "{count, plural, other {# 週前}}",
-      "monthsAgo": "{count, plural, other {# 月前}}",
       "isoDate": "{date}"
     },
     "error": {
@@ -426,6 +477,7 @@
       "savingImage": "正在儲存圖片",
       "checkingModels": "正在查可用的模型",
       "readingGuide": "正在查產品怎麼用",
+      "readingModelUsage": "正在查模型的用法",
       "readingTemplate": "正在讀範本",
       "understanding": "正在檢視媒體",
       "judging": "正在權衡",
@@ -449,6 +501,7 @@
         "listModels": "查可用的模型",
         "canvasCapabilities": "查 Canvas 能做什麼",
         "productGuide": "查產品怎麼用",
+        "modelUsage": "查模型的用法",
         "searchConversations": "查找你的對話",
         "readConversation": "讀對話紀錄",
         "readNodeHistory": "查節點的歷史",
@@ -458,22 +511,17 @@
         "readMemory": "查記憶",
         "other": "呼叫 {tool}",
         "readTemplate": "讀範本",
-        "requestSpace": "請求查看 Space",
+        "requestSpace": "讀取 Space",
         "proposeScene": "擬 3D 生成建議"
       },
-      "proposingSceneGeneration": "正在擬一份 3D 生成建議"
+      "proposingSceneGeneration": "正在擬一份 3D 生成建議",
+      "readGaveUp": "沒能讀取 Space。傳一則訊息即可繼續。"
     },
     "loadEarlier": "載入更早的訊息",
     "conversation": {
-      "untitled": "未命名對話",
-      "rename": "重新命名",
-      "delete": "刪除",
-      "renamePlaceholder": "為這個對話命名",
-      "deleteTitle": "刪除這個對話？",
       "deleteBody": "對話裡說過的內容會一起刪除，無法復原。",
       "deleteConfirm": "刪除",
       "deleteCancel": "取消",
-      "rowActions": "重新命名或刪除這條對話",
       "gone": "這條對話已經不存在了"
     },
     "load": {
@@ -503,13 +551,19 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使用",
-      "building": "正在建…",
       "failed": "沒建成，可以再試一次。",
       "expired": "這張提議已過期，請讓 Agent 重新提議。",
-      "needCanvas": "先開啟一個 Canvas。",
-      "promptReady": "提示詞已寫好，右鍵節點選「生成」，在開啟的生成面板裡查看",
-      "settingsReady": "設定已配好，右鍵節點選「生成」，在開啟的生成面板裡查看"
+      "promptReady": "提示詞已寫好，可在節點的生成面板裡查看",
+      "settingsReady": "設定已配好，可在節點的生成面板裡查看",
+      "place": "放置",
+      "run": "執行",
+      "pickCanvas": "放到哪個 Canvas",
+      "currentCanvas": "目前",
+      "newCanvas": "新建 Canvas",
+      "total": "執行約 {credits} 積分",
+      "totalAtLeast": "執行至少 {credits} 積分",
+      "totalAtMost": "執行最多 {credits} 積分",
+      "totalLeftOut": "執行約 {credits} 積分，另有 {count} 個未定價"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -558,21 +612,6 @@
       "hide": "收起",
       "atLeastOne": "至少回答一題"
     },
-    "spaceRequest": {
-      "title": "Agent 想查看這些內容",
-      "allow": "同意查看",
-      "decline": "拒絕查看",
-      "shared": "已給 Agent 查看",
-      "declined": "沒有給 Agent 查看",
-      "partBlocks": "{to, select, end {第 {from} 塊起} other {第 {from}–{to} 塊}}",
-      "partNodes": "{count} 個節點",
-      "state": {
-        "unreadable": "無法讀取",
-        "gone": "已刪除",
-        "timedOut": "讀取逾時",
-        "failed": "讀取失敗"
-      }
-    },
     "sceneProposal": {
       "title": "3D 生成",
       "open": "在 3D Space 中開啟",
@@ -600,6 +639,61 @@
       "retract": "撤回到輸入框",
       "delete": "刪除",
       "listAria": "等待 Agent 讀取的訊息"
+    },
+    "agent": {
+      "untitled": "未命名 Agent",
+      "new": "新增 Agent",
+      "edit": "編輯 Agent",
+      "dialog": {
+        "description": "每個 Agent 有自己的聊天紀錄和記憶，只有你自己看得到。",
+        "name": "名字",
+        "namePlaceholder": "可以先留空，傳送第一則訊息後自動命名",
+        "role": "角色",
+        "create": "建立",
+        "save": "儲存"
+      },
+      "role": {
+        "general": "通用",
+        "screenwriter": "編劇",
+        "director": "導演",
+        "art_director": "美術",
+        "storyboard_artist": "分鏡師",
+        "character": "演員"
+      },
+      "roleDesc": {
+        "general": "什麼都能幫，照常規出片流程推進",
+        "screenwriter": "故事、結構、人物、對白、劇本格式",
+        "director": "整體風格、節奏、表演、鏡頭意圖",
+        "art_director": "視覺風格、色彩、場景、服化道",
+        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長",
+        "character": "故事裡的一個人物：形象、出場鏡頭、表演"
+      },
+      "roleEditor": {
+        "content": "角色內容",
+        "restore": "恢復範本",
+        "loadFailed": "角色範本沒有載入，請重新整理頁面後再試。"
+      },
+      "status": {
+        "running": "執行任務中",
+        "awaiting": "等你回覆",
+        "unread": "有新結果"
+      },
+      "menu": {
+        "edit": "編輯",
+        "avatar": "更換頭像",
+        "delete": "刪除"
+      },
+      "more": "更多",
+      "avatar": {
+        "pickEmoji": "選一個表情",
+        "random": "隨機換一個",
+        "upload": "上傳圖片",
+        "change": "更換",
+        "reset": "恢復預設",
+        "uploadFailed": "頭像沒有更新，請重試"
+      },
+      "moveFailed": "順序沒有儲存，已恢復原來的順序",
+      "deleteTitle": "刪除「{name}」？"
     }
   },
   "canvas": {
@@ -709,6 +803,8 @@
       "reference": "參考",
       "referenceTip": "從 Canvas 選圖作為參考",
       "referenceTipAudio": "從 Canvas 選文字作為參考",
+      "referenceTipAudioMedia": "從 Canvas 選文字、圖片或音訊作為參考",
+      "referenceTipAudioSound": "從 Canvas 選文字或音訊作為參考",
       "emptyImageReference": "尚未生成或上傳",
       "emptyTextReference": "暫無內容",
       "refuseInsertModeOff": "這一檔不使用參考素材",
@@ -779,7 +875,7 @@
       "imageParams": "參數",
       "videoParams": "參數",
       "videoPromptPlaceholder": "描述你想生成的影片，@ 引用參考",
-      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} other {參考素材}} —— 先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
+      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} imageOrVideo {一張參考圖或一段參考影片} other {參考素材}} —— 先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
       "firstFrame": "首幀",
       "firstFrameTip": "挑一張圖作為影片的第一幀",
       "removeFirstFrame": "移除首幀",
@@ -877,7 +973,6 @@
         "speakers": "說話人",
         "emotion": "情緒",
         "pronunciation_dict": "讀音",
-        "loop": "無縫循環",
         "quality": "品質",
         "enable_image_search": "圖片搜尋",
         "enable_web_search": "網路搜尋",
@@ -901,11 +996,11 @@
         "duration": "時長",
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
-        "character_orientation": "朝向依據",
         "keep_original_sound": "保留原聲",
+        "prime": "Prime",
+        "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
-        "double_output": "生成兩版",
         "light_azimuth": "光源方向",
         "light_elevation": "光源高度",
         "light_color": "光的顏色",
@@ -929,30 +1024,35 @@
         "texture_seed": "貼圖種子",
         "texture_alignment": "貼圖對齊",
         "orientation": "朝向",
-        "enable_image_autofix": "圖片自動修正"
+        "enable_image_autofix": "圖片自動修正",
+        "complexity": "構圖規劃",
+        "background_mode": "背景",
+        "instructions": "表達指示",
+        "glossaries": "術語表",
+        "split": "拆成"
       },
       "paramField": {
         "speaker": "名字",
         "voice": "音色",
         "text": "文字",
-        "pronunciation": "讀作"
+        "pronunciation": "讀作",
+        "source": "原詞",
+        "target": "譯為"
       },
       "storyboard": {
+        "shots": "鏡頭",
         "shot": "鏡頭 {n, number}",
         "removeShot": "刪除",
         "addShot": "新增鏡頭",
         "shotPlaceholder": "描述這個鏡頭，@ 引用參考",
         "shotCapReached": "最多 {max, number} 個鏡頭",
         "noSecondToSpare": "加長總時長才能再加鏡頭",
-        "single": "單鏡頭",
-        "multi": "多鏡頭",
-        "multiHint": "逐個鏡頭自己寫",
-        "auto": "自動多鏡頭",
-        "autoHint": "由模型自行拆分鏡頭"
+        "single": "Single shot",
+        "multi": "Multi-shot",
+        "multiHint": "逐個鏡頭自己寫"
       },
       "refuseStoryboardShotEmpty": "鏡頭 {shot, number} 沒有內容",
       "refuseStoryboardTooMany": "最多 {limit, number} 個鏡頭",
-      "refuseStoryboardShotTooLong": "鏡頭 {shot, number} 超過 {limit, number} 字上限",
       "refuseStoryboardDurationMismatch": "鏡頭時長合計 {shots, number} 秒，影片時長 {total, number} 秒",
       "style": "風格",
       "styleTip": "從 Canvas 選最多 3 張圖作為風格參考",
@@ -981,27 +1081,31 @@
       "integerBlank": "留空為自動",
       "ownKeyLabel": "你的 key",
       "studioKeyLabel": "Studio 的 key",
-      "alsoCredits": "點數",
       "usesOwnKey": "用你的 key，不扣點數",
       "usesStudioKey": "用 Studio 的 key，不扣點數",
-      "usesOwnKeyDescribing": "用你的 key；描述元素用點數",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用點數",
       "usesOwnKeyProcessing": "用你的 key；處理影片用點數",
       "usesStudioKeyProcessing": "用 Studio 的 key；處理影片用點數"
     },
     "nodeMenu": {
       "generate": "生成",
       "upload": "上傳",
+      "replace": "替換",
       "tools": "工具",
       "lock": "鎖定節點",
       "unlock": "解鎖節點",
       "resetEmpty": "重設為空白圖片",
       "history": "歷史記錄",
+      "annotate": "註解",
       "snapshot": "儲存快照",
       "download": "下載",
       "understand": "理解",
       "transcribe": "轉寫",
       "openSourceAnimation": "開啟來源動畫"
+    },
+    "replaceContent": {
+      "pickBanner": "點選一個同類節點，用它的內容替換",
+      "failed": "替換沒有完成，請重試",
+      "pending": "替換中…"
     },
     "edge": {
       "delete": "刪除連線"
@@ -1132,12 +1236,25 @@
         "tool_failed": "工具沒能處理這個檔案。",
         "no_audio_track": "{kind, select, audio {這段音訊讀不出聲音。} other {這個影片沒有音軌。}}",
         "cut_short": "內容太長，沒能轉寫完。",
+        "upstream_failed": "上一步沒有生成出來，這一步沒有執行。",
+        "missing_source": "這個模型需要來源素材，這一步沒有給，沒有執行。",
+        "prompt_not_taken": "這個模型在目前設定下不接受提示詞，沒有執行。",
+        "too_many_inputs": "這一步給模型的同類輸入超過了它能接受的個數，沒有執行。",
+        "param_too_short": "這個模型需要的一項設定是空的，沒有執行。",
+        "storage_full": "Studio 儲存空間已滿，沒有執行。",
+        "spend_cap_reached": "已達到每月消耗上限，沒有執行。",
+        "account_inactive": "輪到這一步時，執行它的帳號無法開始執行，沒有執行。",
+        "no_access": "輪到這一步時，執行它的人已不能編輯這個 Project，沒有執行。",
         "cancelled": "已取消。",
         "input_refused": "{model} 無法使用目前的設定，請修改設定或換個模型。",
         "model_not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的 key：key 無效。到 BYOK 設定換 key。} no_balance {你的 {upstream} key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用你的 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制你這把 key 的請求，稍後再試。} other {你的 {upstream} key 出錯了。到 BYOK 設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了 Studio Admin 的 key：key 無效。請 Studio Admin 換 key。} no_balance {Studio Admin 的 {upstream} key 餘額不足。請 Studio Admin 去 {upstream} 儲值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了這個模型。請 Studio Admin 換一家上游。} rate_limited {{upstream} 在限制 Studio Admin 這把 key 的請求，稍後再試。} other {Studio Admin 的 {upstream} key 出錯了。請 Studio Admin 檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把 key：key 無效。到 BYOK 設定換 key。} no_balance {{upstream} 的 key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用這把 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制這把 key 的請求，稍後再試。} other {{upstream} 的 key 出錯了。到 BYOK 設定檢查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的 key 已被替換或刪除，請重新執行。} other {你這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的 Studio Admin 的 key 已被替換或刪除，請重新執行。} other {這次執行用的 Studio Admin 的 {upstream} key 已被替換或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的 key 已被替換或刪除，請重新執行。} other {這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}}}",
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
+        "upstream_not_offered": "這次執行用的上游在這裡已不再提供 {model}，請重新執行。",
+        "tool_not_offered": "這個工具已不再提供。",
+        "model_retired": "這次執行用的模型已下架。",
+        "track_missing": "{track, select, speaker {這段音訊裡沒有對白。} sfx {這段音訊裡沒有音效。} bgm {這段音訊裡沒有音樂。} other {這段音訊裡沒有這類音軌。}}",
         "erase_rejected": "模型不接受這段區間或選區。換一個區間或選區後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",
@@ -1160,6 +1277,8 @@
       "waitReasonOther": "發起人同時執行的任務已達上限，等發起人前面的任務結束後自動開始。",
       "waitReasonOtherLimit": "發起人同時執行的任務已達上限（{limit} 個），等發起人前面的任務結束後自動開始。",
       "waitReasonEach": "{count, plural, =1 {這條排隊任務會在它的發起人同時執行的任務少於上限後自動開始。} other {每條排隊任務會在它的發起人同時執行的任務少於上限後自動開始。}}",
+      "waitUpstream": "等上一步完成後開始。",
+      "waitUpstreamEach": "{count} 個任務在等上一步完成",
       "waitReasonEachLimit": "{count, plural, =1 {這條排隊任務會在它的發起人同時執行的任務少於上限（{limit} 個）後自動開始。} other {每條排隊任務會在它的發起人同時執行的任務少於上限（{limit} 個）後自動開始。}}"
     },
     "panel": {
@@ -1172,13 +1291,6 @@
         },
         "upscale": {
           "label": "放大"
-        },
-        "digital-human": {
-          "label": "數位人",
-          "slot": {
-            "audio": "選一個音訊節點作為聲音"
-          },
-          "prompt": "描述表情和動作"
         },
         "inpaint": {
           "label": "局部修改",
@@ -1314,11 +1426,14 @@
         },
         "transitions": {
           "label": "轉場"
+        },
+        "translate": {
+          "label": "影片翻譯"
         }
       },
       "audio": {
         "separate": {
-          "label": "人聲分離"
+          "label": "音軌分離"
         },
         "denoise": {
           "label": "降噪"
@@ -1356,9 +1471,6 @@
         },
         "pitch": {
           "label": "變調"
-        },
-        "enhance": {
-          "label": "增強"
         }
       },
       "param": {
@@ -1455,13 +1567,14 @@
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能做的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的音訊。",
+        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
         "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再加一段才能執行。",
-        "joinTooMany": "最多 {n} 段"
+        "joinTooMany": "最多 {n} 段",
+        "outputsNote": "結果放進 {count} 個新節點：{names}"
       },
       "adjust": {
         "exposure": "曝光",
@@ -1646,7 +1759,10 @@
       "empty": "暫無範本",
       "unavailable": "目前無法使用",
       "styleLoadFailed": "風格沒有載入，請重新整理頁面後再試。",
-      "styleRemove": "移除畫風",
+      "styleRemove": {
+        "film-styles": "移除畫風",
+        "impact-accents": "移除視覺重音"
+      },
       "styleEdited": "{name} · 已修改",
       "goal": {
         "character": "角色設定與一致性",
@@ -2652,31 +2768,8 @@
       },
       "film-style-still": {
         "name": "名作畫風定幀",
-        "description": "把你的主體畫成一種經典畫風裡的一幕",
-        "prompt": "把 [📎 主體] 重畫成下面這種畫風裡的一幕橫幅畫面。它的臉、外形和衣著一眼就能認出來；周圍的場景就是這裡寫的，用這種畫風畫出來：{✏️ 場景，例如黃昏時站在起風的港口}。不加水印；只有下面的畫風本身要求時才出現文字。",
-        "input": {
-          "subject": {
-            "name": "主體",
-            "note": "先放入一張你的主體圖，再生成"
-          }
-        }
-      },
-      "film-style-shot": {
-        "name": "畫風鏡頭",
-        "description": "先出畫風定幀，再按這種畫風自己的運鏡動起來",
-        "prompt": "(💡 先生成畫風定幀，再把它設為首幀)一段 5 秒、有聲音的鏡頭，從首幀開始，每一幀都保持下面這種畫風的樣子：媒材、顏色和肌理不變成別的媒材。動的東西：{✏️ 動的東西，例如外套被風掀起、海鷗在頭頂盤旋}。除了下面的畫風本身要求的文字，畫面裡不出現文字。",
-        "node": {
-          "still": {
-            "name": "畫風定幀",
-            "prompt": "把 [📎 主體] 重畫成下面這種畫風裡的一幕橫幅畫面。它的臉、外形和衣著一眼就能認出來；周圍的場景就是這裡寫的，用這種畫風畫出來：{✏️ 場景，例如黃昏時站在起風的港口}。不加水印；只有下面的畫風本身要求時才出現文字。"
-          }
-        },
-        "input": {
-          "subject": {
-            "name": "主體",
-            "note": "先放入一張你的主體圖，再生成畫風定幀"
-          }
-        }
+        "description": "按你寫的內容畫一幕經典畫風的畫面",
+        "prompt": "用下面這種畫風畫一幅橫幅畫面：{✏️ 主體和場景，例如黃昏時站在起風港口的守燈人}。不加水印；只有下面的畫風本身要求時才出現文字。"
       },
       "era-walkthrough-montage": {
         "name": "穿越年代",
@@ -2706,11 +2799,6 @@
             "note": "先放入一張你的角色圖，再生成四個年代"
           }
         }
-      },
-      "style-sound-bed": {
-        "name": "年代聲床",
-        "description": "按一種經典畫風的年代和媒材配沒有歌詞的音樂",
-        "prompt": "一段 30 秒的聲床音樂，沒有歌詞，情緒：{✏️ 情緒，例如明快俏皮}。"
       },
       "vehicle-speed-cutlist": {
         "name": "車輛高速快切",
@@ -2747,8 +2835,8 @@
       },
       "ambience-sfx-bed": {
         "name": "環境聲床加擬音",
-        "description": "循環的環境聲，加幾個擬音點",
-        "prompt": "一段可以無縫循環的環境聲床，地點是{✏️ 地點，例如老城區下雨的夜晚街道}。持續的那一層：{✏️ 持續的聲音，例如雨打在石板路上、遠處的車流}。裡面有兩三個擬音點：{✏️ 點狀的聲音，例如遠處一扇門關上、近處有人走過}。每個聲音都有遠近，擬音點隔一陣出現一次，不踩節拍。沒有音樂，沒有人聲。"
+        "description": "持續的環境聲，加幾個擬音點",
+        "prompt": "一段環境聲床，地點是{✏️ 地點，例如老城區下雨的夜晚街道}。持續的那一層：{✏️ 持續的聲音，例如雨打在石板路上、遠處的車流}。裡面有兩三個擬音點：{✏️ 點狀的聲音，例如遠處一扇門關上、近處有人走過}。每個聲音都有遠近，擬音點隔一陣出現一次，不踩節拍。沒有音樂，沒有人聲。"
       },
       "voice-line": {
         "name": "配音台詞",
@@ -3502,8 +3590,7 @@
         "nudgeFar": "移得更遠",
         "pan": "平移",
         "zoom": "縮放",
-        "brushSize": "畫筆或備註大小",
-        "deleteMark": "刪除選取的備註",
+        "brushSize": "畫筆大小",
         "closePanel": "關閉面板",
         "exitPick": "退出選取",
         "cancelNote": "取消放置註解"
@@ -3516,7 +3603,10 @@
         "spaceDrag": "空白鍵 + 拖曳",
         "pinch": "雙指捏合",
         "wheel": "滾輪"
-      }
+      },
+      "onSelect": "選取節點時",
+      "generateBelow": "生成面板顯示在節點下方",
+      "toolsAbove": "工具顯示在節點上方"
     },
     "textFullscreen": {
       "edit": "全螢幕編輯",
@@ -3525,6 +3615,32 @@
       "exit": "結束全螢幕",
       "inProgress": "正在全螢幕編輯",
       "readOnly": "唯讀"
+    },
+    "resultStrip": {
+      "split": "拆成 {count} 個獨立節點"
+    },
+    "toolsBar": {
+      "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "註解 · {name}",
+      "failed": "註解未能儲存。",
+      "placeholder": "寫下要修改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解決",
+      "discardTitle": "捨棄這則註解？",
+      "discard": "捨棄",
+      "keepWriting": "繼續寫",
+      "none": "還沒有註解",
+      "noneOpen": "沒有未解決的註解",
+      "replies": "{count} 則回覆",
+      "whole": "整體",
+      "pin": "釘",
+      "hasPin": "有位置",
+      "hasDrawing": "有圖形",
+      "draw": "畫圖",
+      "audioHint": "點時間條跳轉，在上面拖動標出時間段",
+      "openCount": "{count} 則未解決的註解"
     }
   },
   "auth": {
@@ -3860,7 +3976,6 @@
       "description": "選 Space 類型 + 命名",
       "typeLabel": "類型",
       "typeAria": "Space 類型",
-      "notAvailable": "未實作",
       "nameLabel": "名稱",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {還可輸入 # 個字元}}",
@@ -3930,7 +4045,6 @@
         "ai_shorten": "縮寫",
         "ai_translate": "翻譯",
         "ai_tone": "改語氣",
-        "ai_storyboard": "產生分鏡表",
         "ai_custom": "自訂要求…"
       },
       "ai": {
@@ -3976,7 +4090,8 @@
         "resolve": "解決",
         "reopen": "重新開啟",
         "deleteThread": "刪除",
-        "deleteReply": "刪除這條回覆"
+        "deleteReply": "刪除這條回覆",
+        "edit": "編輯這條評論"
       },
       "schemaOutdated": {
         "headline": "Document 編輯器已更新",
@@ -3990,14 +4105,6 @@
         "show": "顯示大綱",
         "hide": "隱藏大綱",
         "empty": "還沒有標題"
-      },
-      "docMenu": {
-        "label": "整個 Document 的命令",
-        "saveSnapshot": "儲存快照",
-        "restoreSnapshot": "還原快照",
-        "comments": "批註",
-        "commentsUnresolved": "{count} 條未解決",
-        "commentsNone": "無"
       },
       "link": {
         "placeholder": "貼上或輸入網址",
@@ -4090,6 +4197,7 @@
         "ok": "確定"
       },
       "versions": {
+        "saveSnapshot": "儲存快照",
         "title": "快照",
         "close": "關閉快照",
         "current": "目前內容",
@@ -4137,6 +4245,151 @@
       },
       "slashMenu": {
         "empty": "沒有符合的項目"
+      },
+      "settings": {
+        "kind": {
+          "character": "角色",
+          "scene": "場景",
+          "prop": "道具",
+          "shot": "分鏡"
+        },
+        "field": {
+          "name": "名字",
+          "age": "年齡",
+          "gender": "性別",
+          "identity": "身分",
+          "look": "外貌",
+          "outfit": "服裝",
+          "personality": "性格",
+          "place": "地點",
+          "interiorExterior": "內/外景",
+          "time": "時間",
+          "lightWeather": "光線天氣",
+          "mood": "氛圍",
+          "setDressing": "關鍵陳設",
+          "shape": "外形",
+          "material": "材質",
+          "color": "顏色",
+          "owner": "歸屬角色",
+          "storyRole": "劇情作用",
+          "shotSize": "景別",
+          "angle": "機位",
+          "movement": "運鏡",
+          "picture": "畫面內容",
+          "sound": "對白和聲音",
+          "duration": "時長",
+          "notes": "備註"
+        },
+        "heading": {
+          "character": "角色設定",
+          "scene": "場景設定",
+          "prop": "道具設定",
+          "shot": "分鏡設定"
+        },
+        "sourceNote": "從 Document「{document}」全文擷取 · {date}",
+        "source": "{space} 第 {scenes} 場",
+        "scenesOnly": "第 {scenes} 場",
+        "missingCount": "{count, plural, other {缺 # 項}}",
+        "delete": "刪除",
+        "missing": "缺",
+        "notFilled": "未填",
+        "suggestion": "AI 建議：{value}",
+        "basis": "（{basis}）",
+        "adopt": "採用",
+        "noSuggestion": "劇本裡沒寫到，生成時會依模型的理解來，建議補上",
+        "style": "風格",
+        "styleNote": "建卡時選的，已經寫進這張卡",
+        "noStyle": "建卡時沒有選風格",
+        "prompt": "生成提示詞",
+        "promptStyle": "含風格「{style}」",
+        "copy": "複製",
+        "copied": "提示詞已複製",
+        "placeholder": "[{field}待補]",
+        "separator": "，"
+      },
+      "open": {
+        "chooseTitle": "開啟「{file}」",
+        "replace": "覆蓋目前內容",
+        "insert": "插入到結尾",
+        "replaced": "已用「{file}」覆蓋。按 Cmd/Ctrl+Z 可以復原。",
+        "unsupported": "不支援這種檔案，可以開啟 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」裡沒有讀到文字。",
+        "unreadable": "「{file}」打不開，可能已損壞或設了密碼。"
+      },
+      "rail": {
+        "open": "開啟檔案",
+        "comments": "批註",
+        "snapshots": "快照",
+        "extract": {
+          "character": "角色擷取",
+          "scene": "場景擷取",
+          "prop": "道具擷取",
+          "shot": "分鏡擷取"
+        },
+        "styles": "風格設定"
+      },
+      "extract": {
+        "read": "讀了 Document「{document}」全文",
+        "applyStyle": "套用風格",
+        "noStyle": "不用風格",
+        "stylesGroup": "風格設定裡的風格",
+        "editStyles": "編輯風格設定…",
+        "styleNote": "插入的每張卡都寫上這個風格",
+        "stylesLoading": "風格載入中…",
+        "stylesFailed": "風格沒有載入，請重新整理頁面",
+        "reading": "正在讀全文…",
+        "scenes": "第 {scenes} 場",
+        "empty": {
+          "character": "這個 Document 裡沒有找到角色",
+          "scene": "這個 Document 裡沒有找到場景",
+          "prop": "這個 Document 裡沒有找到道具",
+          "shot": "這個 Document 裡沒有拆出鏡頭"
+        },
+        "close": "關閉",
+        "stop": "停止",
+        "retry": "重新生成",
+        "picked": "選了 {count} 個",
+        "insert": "插入",
+        "insertHere": "這個 Document 末尾",
+        "insertOther": "另一個 Document 末尾",
+        "noOtherDocument": "這個 Project 裡沒有別的 Document",
+        "herePaused": "這個 Document 已滿，請選另一個 Document",
+        "inserted": "插入 {added} 張卡",
+        "insertedOther": "在 Document「{document}」末尾插入 {count} 張卡",
+        "otherGone": "那個 Document 已經不在了",
+        "insertFailed": "插入失敗",
+        "failed": "擷取失敗，請重試",
+        "emptyDocument": "Document 裡還沒有內容",
+        "tooLong": "Document 太長，擷取最多 {limit} 字"
+      },
+      "styles": {
+        "title": "風格設定",
+        "intro": "整個 Project 共用。擷取時選一個，寫進卡片。",
+        "done": "完成",
+        "default": "預設",
+        "makeDefault": "設為預設",
+        "remove": "刪除",
+        "add": "+ 加一個風格（{count}/{max}）",
+        "full": "已經 {max} 個，刪掉一個才能再加",
+        "custom": "自己寫的",
+        "customName": "自訂風格 {n}",
+        "name": "名字",
+        "text": "描述",
+        "deleted": "這個風格已被刪除",
+        "loading": "載入中…",
+        "failed": "風格沒有載入，請重新整理頁面",
+        "limit": "這個 Project 已經有 4 個風格，刪掉一個才能再加",
+        "gone": "這個風格已被刪除",
+        "added": "風格設定裡已經有這個風格",
+        "picker": {
+          "title": "名作畫風",
+          "count": "{count} 個，和 Canvas 範本裡的是同一套",
+          "all": "全部",
+          "added": "已加入",
+          "write": "自己寫一個",
+          "writeNote": "名字和描述都由你寫"
+        },
+        "changeFailed": "風格設定沒有儲存"
       }
     },
     "readOnlyReconnect": "重新連線",
@@ -4548,8 +4801,8 @@
     "viewer": "Viewer"
   },
   "share": {
-    "inviteSection": "透過電子郵件邀請",
-    "invitePlaceholder": "電子郵件地址",
+    "inviteSection": "邀請",
+    "invitePlaceholder": "輸入名字或電子郵件",
     "inviteButton": "傳送邀請",
     "inviteSending": "傳送中…",
     "inviteSent": "邀請已傳送。",
@@ -4565,7 +4818,14 @@
     "pendingBadge": "{role} · 待確認",
     "revoke": "撤銷",
     "revokeSuccess": "邀請已撤銷。",
-    "revokeFailed": "無法撤銷邀請，請重試。"
+    "revokeFailed": "無法撤銷邀請，請重試。",
+    "inviteButtonCount": "傳送邀請（{count}）",
+    "inviteEmailRow": "邀請 {email}",
+    "alreadyMember": "已在 Project · {role}",
+    "alreadyInvited": "已邀請",
+    "noOtherMembers": "Studio 裡沒有其他成員",
+    "noMatch": "沒有符合的成員",
+    "invitesSent": "已傳送 {count} 份邀請。"
   },
   "notifications": {
     "title": "通知",
@@ -4573,6 +4833,27 @@
     "loading": "載入中…",
     "markRead": "標為已讀",
     "markAllRead": "全部已讀",
+    "subscriptionSettled": {
+      "title": "訂閱相關會員狀態已更新",
+      "effective": "截至 {asOf}，實際會員為 {tier}。",
+      "unavailable": "通知詳情暫不可用。",
+      "situation": {
+        "none": "目前沒有有效訂閱。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "訂閱有效。",
+        "cancelling": "訂閱將於目前週期結束。",
+        "upgradePending": "訂閱升級待付款。",
+        "retrying": "訂閱付款正在重試。",
+        "unexpected": "訂閱狀態暫不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授權有效至 {expiresAt}。",
+        "subscription": "訂閱提供 {tier} 權益。",
+        "subscriptionUntil": "訂閱 {tier} 權益有效至 {expiresAt}。",
+        "enterprise": "合約 {tier} 權益有效至 {expiresAt}。",
+        "self_hosted": "部署權益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申請 {project} 的 Editor 權限",
       "roleUpgradeApproved": "{actor} 通過了你在 {project} 的 Editor 權限",
@@ -4594,7 +4875,10 @@
       "storageQuotaExceeded": "儲存空間已滿",
       "creditRefundCompleted": "{credits} 點的退款已完成",
       "creditRefundRejected": "{credits} 點的退款申請未通過",
-      "creditRefundRestored": "{credits} 點已恢復到你的帳號"
+      "creditRefundRestored": "{credits} 點已恢復到你的帳號",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回覆了「{space}」裡的註解",
+      "annotationReply": "{actor} 回覆了「{space}」裡的註解"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4611,7 +4895,8 @@
       "hours": "{count} 小時後過期",
       "days": "{count} 天後過期"
     },
-    "openDecision": "去答覆"
+    "openDecision": "去答覆",
+    "openAnnotation": "開啟"
   },
   "connection": {
     "banner": {
@@ -4635,16 +4920,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近參與的 Projects",
-      "collectionsTitle": "最近的 Collections",
-      "emptyProjects": "還沒有最近的 Projects。",
-      "emptyCollections": "還沒有最近的 Collections。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "你最近編輯、參與過的 Projects 和 Collections —— 跨你所有的 Studio,按最近時間排序。",
+      "subtitle": "你最近編輯、參與過的 Projects —— 跨你所有的 Studio,按最近時間排序。",
       "emptyTitle": "還沒有最近的內容",
       "emptyHint": "你還沒有建立或參與任何 Project。建立第一個 Project,或進入一個 Studio 開始創作 —— 之後你最近編輯的內容會顯示在這裡。",
       "loadError": "無法載入最近的 Projects，請重新整理頁面再試。",
@@ -4675,7 +4957,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "成員",
         "credits": "點數",
@@ -4697,8 +4978,6 @@
         "memberCount": "{count} 位成員"
       },
       "badge": {
-        "visibilityStudio": "Studio 內可見",
-        "visibilityPrivate": "私有",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4709,7 +4988,6 @@
         "kindAudio": "音訊"
       },
       "card": {
-        "assetCount": "{count} 個素材",
         "more": "更多操作",
         "createdAt": "建立於 {time}",
         "rename": "重新命名",
@@ -4740,11 +5018,6 @@
         "createError": "建立 Project 失敗",
         "emptyTitle": "還沒有 Projects",
         "emptyHint": "Project 是你在無限 Canvas 上創作的地方。建立第一個 Project,開始你的創作。"
-      },
-      "collections": {
-        "new": "新增 Collection",
-        "emptyTitle": "還沒有 Collections",
-        "emptyHint": "Collection 是跨 Projects 複用的素材集合(圖 / 影片 / 音訊)。後端能力上線後,這裡會列出你建立的 Collection。"
       },
       "credits": {
         "spendableLabel": "這個 Studio 可用",
@@ -4855,7 +5128,7 @@
         "description": "簡介",
         "dangerTitle": "危險操作",
         "transfer": "轉讓 Studio",
-        "dangerHint": "轉讓會把 Studio（含 Projects、Collections）交給另一位成員，發起前需先取消指定給它的點數包。修改 Slug 會讓所有現有連結失效。僅 Admin 可操作。",
+        "dangerHint": "轉讓會把 Studio（含 Projects）交給另一位成員，發起前需先取消指定給它的點數包。修改 Slug 會讓所有現有連結失效。僅 Admin 可操作。",
         "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是這個 Studio 的網址。修改無法復原。",
         "transferTitle": "轉讓 Studio 所有權",
         "transferBody": "選擇一位 Maintainer 成為新的 Admin。對方接受後轉讓才生效,你會變成 Maintainer。",
@@ -4906,7 +5179,6 @@
       },
       "dialog": {
         "newProjectTitle": "新增 Project",
-        "newCollectionTitle": "新增 Collection",
         "newStudioTitle": "新增 Studio",
         "studioLabel": "Studio",
         "nameLabel": "名稱",
@@ -4914,7 +5186,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "不填會依名稱自動產生",
         "slugHelperProject": "Project 網址的一部分，不填會依名稱自動產生。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
-        "slugHelperCollection": "Collection 網址的一部分，不填會依名稱自動產生。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
         "create": "建立",
         "cancel": "取消",
         "slugFormat": "要以小寫字母開頭，只能使用小寫字母、數字和連字號，連字號不能連用或放在結尾。",
@@ -4925,9 +5196,7 @@
         "slugAvailable": "該 Slug 可用",
         "createStudioError": "無法建立 Studio",
         "namePlaceholderStudio": "我的 Studio",
-        "namePlaceholderCollection": "我的 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "不填會依名稱自動產生",
         "slugHelperStudio": "Studio 網址的一部分（/studio/…）。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
         "nameRequired": "請填寫名稱。",
         "slugRequired": "請填寫 Slug。",
@@ -4937,7 +5206,6 @@
       },
       "toolbar": {
         "sortLabel": "排序",
-        "sortValue": "最近開啟",
         "sort": {
           "opened": "最近開啟",
           "edited": "最近修改",
@@ -4994,9 +5262,7 @@
     "rail": {
       "navLabel": "Studio 導覽",
       "createProject": "新增 Project",
-      "createCollection": "新增 Collection",
       "createStudio": "新增 Studio",
-      "comingSoon": "即將推出",
       "recent": "最近",
       "personalStudio": "個人 Studio",
       "personalStudioEmpty": "還沒有個人 Studio",
@@ -5014,9 +5280,7 @@
       "newSpace": "新增 Space",
       "revealActiveTab": "顯示目前 Space",
       "agentHide": "收合 Agent 面板",
-      "agentShow": "展開 Agent 面板",
-      "openHistory": "對話歷史",
-      "newConversation": "新增對話"
+      "agentShow": "展開 Agent 面板"
     },
     "aria": {
       "backToStudio": "返回 Studio",
@@ -5292,25 +5556,17 @@
     "heading": "BYOK 設定",
     "tabKeys": "上游 key",
     "tabModels": "模型",
-    "searchUpstreams": "搜尋上游",
-    "added": "已新增",
-    "noneAdded": "還沒有新增",
-    "notAddedGroup": "未新增 · {group}",
-    "groupLanguageModel": "語言模型",
-    "groupOfficial": "官方 API",
-    "groupReseller": "中轉",
-    "noUpstreamMatch": "沒有符合的上游",
+    "languageModel": "語言模型",
     "connected": "已連通",
     "notConnected": "未連通",
     "lastChecked": "上次檢測 {time}",
     "lastCheckedToday": "上次檢測 今天 {time}",
     "balance": "餘額 {amount}",
     "balanceKeyLimit": "這把 key 剩餘額度 {amount}",
+    "keyUsage": "這把 key 已用 {total}，本月 {month}",
     "balanceForbidden": "這把 key 沒有查詢餘額的權限，換一把有帳單權限的 key 就能看到。",
     "balanceNoCap": "這把 key 沒設額度上限。",
     "balanceUnsupported": "這家查不到餘額。",
-    "costsUnreadable": "這把 key 記不到實際花費，換一把有帳單權限的 key 就能看到。",
-    "balanceAndCostsUnreadable": "這把 key 查不到餘額和實際花費，換一把有帳單權限的 key 就能看到。",
     "refresh": "重新整理",
     "replace": "替換",
     "delete": "刪除",
@@ -5327,12 +5583,14 @@
     "getKey": "到 {upstream} 取得 key",
     "runsModels": "這家能跑的模型",
     "runsNone": "這裡沒有能用它跑的模型。",
+    "runsSummary": "{count} 個媒體模型",
+    "runsSummaryOpenRouter": "語言模型和 {count} 個媒體模型",
     "openrouterNote": "所有語言模型呼叫（含網頁動畫）都用這把 key，不扣點數；網頁動畫的渲染仍扣點數。",
     "replaceTitle": "替換 {upstream} 的 key",
     "replaceBody": "儲存前會先檢測新 key 能不能連通。替換後，正在用舊 key 的任務可能會中斷或失敗。舊 key 若已洩露，請同時到 {upstream} 作廢它。",
     "deleteTitle": "要刪除 {upstream} 的 key 嗎？",
     "deleteBody": "刪除後，正在用這把 key 的任務可能會中斷或失敗，設為用它的模型改回平台的 key。key 若已洩露，請同時到 {upstream} 作廢它。",
-    "deleteBodyLanguage": "刪除後，正在用這把 key 的任務可能會中斷或失敗，語言模型呼叫改回平台的 key。key 若已洩露，請同時到 {upstream} 作廢它。",
+    "deleteBodyOpenRouter": "刪除後，正在用這把 key 的任務可能會中斷或失敗，語言模型呼叫和設為用它的模型改回平台的 key。key 若已洩露，請同時到 {upstream} 作廢它。",
     "platformKey": "平台的 key（扣點數）",
     "modelsIntro": "沒選的模型用平台的 key，扣點數。只列出你已填 key 的上游能跑的模型。",
     "modelsEmpty": "新增上游的 key 後，在這裡選模型用哪家；沒選的都用平台的 key。",
@@ -5823,5 +6081,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下載 {received}",
     "close": "關閉"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "這則註解所在的內容已被刪除",
+      "earlierMedia": "這則註解在先前的版本上，從歷史記錄恢復後即可看到",
+      "earlierMediaReadOnly": "這則註解在先前的版本上",
+      "empty": "沒有成員",
+      "noticeFailed": "通知沒有送出",
+      "spaceGone": "這個 Space 已刪除",
+      "commentGone": "這則註解已刪除",
+      "threadGone": "這則註解已刪除"
+    }
   }
 }

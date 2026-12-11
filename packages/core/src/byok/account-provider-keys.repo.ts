@@ -25,8 +25,8 @@ export interface ProviderKeyCheckRecord {
   balanceCurrency: string | null;
   /** Why it did not connect; null when it did. */
   failure: string | null;
-  /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
-  costsReadable?: boolean | null;
+  /** What the key has spent in USD, in all and this month; null where its upstream states none. */
+  usage?: { total: number; month: number } | null;
 }
 
 /** A key to save: already checked by the caller and sealed. */
@@ -58,19 +58,41 @@ const entityColumns = {
   lastBalanceCurrency: accountProviderKeys.lastBalanceCurrency,
   lastBalanceState: accountProviderKeys.lastBalanceState,
   lastFailure: accountProviderKeys.lastFailure,
-  lastCostsReadable: accountProviderKeys.lastCostsReadable,
+  lastUsageTotal: accountProviderKeys.lastUsageTotal,
+  lastUsageMonth: accountProviderKeys.lastUsageMonth,
   createdAt: accountProviderKeys.createdAt,
   updatedAt: accountProviderKeys.updatedAt,
 };
 
+/** The entity's amounts, which Postgres numeric columns hand back as text. */
+type NumericFields = "lastBalanceAmount" | "lastUsageTotal" | "lastUsageMonth";
+
+/**
+ * A stored numeric amount as a number.
+ * @param text - Postgres numeric text, or null.
+ * @returns The number, or null.
+ */
+const amountOf = (text: string | null): number | null => (text === null ? null : Number(text));
+
+/**
+ * A number to store in a numeric column.
+ * @param amount - The number, or null.
+ * @returns Its text, or null.
+ */
+const numericOf = (amount: number | null | undefined): string | null => (amount === null || amount === undefined ? null : String(amount));
+
 /**
  * Map a selected row to the entity.
- * @param row - The row, selected with `entityColumns`.
- * @param row.lastBalanceAmount - The stored balance, as Postgres numeric text.
+ * @param row - The row, selected with `entityColumns`, its amounts as Postgres numeric text.
  * @returns The entity.
  */
-function toEntity(row: Omit<AccountProviderKey, "lastBalanceAmount"> & { lastBalanceAmount: string | null }): AccountProviderKey {
-  return { ...row, lastBalanceAmount: row.lastBalanceAmount === null ? null : Number(row.lastBalanceAmount) };
+function toEntity(row: Omit<AccountProviderKey, NumericFields> & Record<NumericFields, string | null>): AccountProviderKey {
+  return {
+    ...row,
+    lastBalanceAmount: amountOf(row.lastBalanceAmount),
+    lastUsageTotal: amountOf(row.lastUsageTotal),
+    lastUsageMonth: amountOf(row.lastUsageMonth),
+  };
 }
 
 /**
@@ -83,10 +105,11 @@ function checkColumns(check: ProviderKeyCheckRecord): Partial<typeof accountProv
     lastCheckedAt: new Date(),
     lastConnected: check.connected,
     lastBalanceState: check.balanceState,
-    lastBalanceAmount: check.balanceAmount === null ? null : String(check.balanceAmount),
+    lastBalanceAmount: numericOf(check.balanceAmount),
     lastBalanceCurrency: check.balanceCurrency,
     lastFailure: check.failure,
-    lastCostsReadable: check.costsReadable ?? null,
+    lastUsageTotal: numericOf(check.usage?.total),
+    lastUsageMonth: numericOf(check.usage?.month),
   };
 }
 

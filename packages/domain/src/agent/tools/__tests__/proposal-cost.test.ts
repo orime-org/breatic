@@ -12,18 +12,15 @@
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Whether a run describes an input first is provider's answer from the catalog and the run's params; these tests pick it.
-const { describes } = vi.hoisted(() => ({ describes: vi.fn<(model: string, params: Readonly<Record<string, unknown>>) => boolean>() }));
-vi.mock("../../../provider/provider-keys.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  runDescribesInput: (model: string, params: Readonly<Record<string, unknown>>) => describes(model, params),
-}));
 // The params each refusal check was asked about; the real check still answers.
 const { refusalAsked } = vi.hoisted(() => ({ refusalAsked: [] as { model: string; params: Readonly<Record<string, unknown>> }[] }));
+// Models a case says this deployment has no price for; every other model is priced as it is.
+const { unpriced } = vi.hoisted(() => ({ unpriced: new Set<string>() }));
 vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => {
   const original = await importOriginal<typeof Catalog>();
   return {
     ...original,
+    estimateModelCredits: async (...args: Parameters<typeof original.estimateModelCredits>) => (unpriced.has(args[0]) ? undefined : original.estimateModelCredits(...args)),
     inputRefusalFor: async (...args: Parameters<typeof original.inputRefusalFor>) => {
       refusalAsked.push({ model: args[0], params: args[1].params });
       return original.inputRefusalFor(...args);
@@ -36,6 +33,7 @@ import { formatCredits, setLocale, type ProposalAnswer, type ProposalNode } from
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
+import { estimateForResults } from "@breatic/shared/pricing";
 import type * as Catalog from "@domain/model-catalog/model-catalog.js";
 
 import { answerFor, checkedAnswerFor, makeProposeCanvasAction, renderProposalForModel, sentParams, type MaterialFacts, type MaterialTable } from "../propose-canvas-action.js";
@@ -56,7 +54,7 @@ afterAll(() => {
 const TAKES = {
   nodes: [
     { role: "generate", type: "image", name: "Ink wash", mode: "t2i", model: "nano-banana-2", params: { resolution: "0.5k" }, prompt: [{ text: "A herbalist girl in ink wash." }] },
-    { role: "generate", type: "image", name: "Cel shaded", mode: "t2i", model: "gpt-image-2.5-sunburst-text-to-image", params: { quality: "low", resolution: "1k" }, prompt: [{ text: "A herbalist girl, cel shaded." }] },
+    { role: "generate", type: "image", name: "Cel shaded", mode: "t2i", model: "gpt-image-2.6-sunburst-text-to-image", params: { quality: "low", resolution: "1k" }, prompt: [{ text: "A herbalist girl, cel shaded." }] },
   ],
   edges: [],
   rationale: "Two looks to choose from.",
@@ -75,14 +73,15 @@ function placed(): ProposalAnswer {
 }
 
 /**
- * Each generate node's estimate at the params it was sent with.
+ * Each generate node's estimate at the params and prompt it was sent with: the default route takes the cheapest
+ * upstream for the run (inner#2160), which its prompt can decide.
  * @returns The credits of each, in node order.
  * @throws {Error} When the catalog does not price one.
  */
 async function sentPrices(): Promise<number[]> {
   return Promise.all(
     TAKES.nodes.map(async (node) => {
-      const price = await estimateModelCredits(node.model, { params: node.params });
+      const price = await estimateModelCredits(node.model, { params: node.params, prompt: node.prompt.map((part) => part.text).join("") });
       if (price === undefined) throw new Error(`${node.model} has no price`);
       return price.credits;
     }),
@@ -138,11 +137,6 @@ describe("the cost of a placed proposal, read back to the model", () => {
 });
 
 describe("a generation the Studio's payer runs on their own key (inner#1953)", () => {
-  beforeEach(() => {
-    describes.mockReset();
-    describes.mockReturnValue(false);
-  });
-
   /**
    * The keys of each model as the payer's key plan gives them: nano-banana-2 on the payer's WaveSpeed key, the rest
    * on ours.
@@ -157,27 +151,6 @@ describe("a generation the Studio's payer runs on their own key (inner#1953)", (
   it("marks the models the payer runs on their own key in the placed answer", async () => {
     const answer = await checkedAnswerFor(inputSchema.parse(TAKES), undefined, undefined, keysFor);
     expect(answer.placed && answer.onPayerKey).toEqual(["nano-banana-2"]);
-    expect(answer.placed && answer.describedOnCredits).toBeUndefined();
-  });
-
-  it("marks each run on the payer's key whose description step runs on our keys, node by node, and only while it does", async () => {
-    // Two runs of one model: only the one whose params ask for the description pays for it.
-    describes.mockImplementation((model, params) => model === "nano-banana-2" && params.resolution === "0.5k");
-    const twoRuns = { ...TAKES, nodes: [...TAKES.nodes, { ...TAKES.nodes[0]!, name: "Ink wash, larger", params: { resolution: "1k" } }] };
-    const onOurLlm = await checkedAnswerFor(inputSchema.parse(twoRuns), undefined, undefined, keysFor);
-    expect(onOurLlm.placed && onOurLlm.describedOnCredits).toEqual([0]);
-
-    const onPayerLlm = await checkedAnswerFor(inputSchema.parse(TAKES), undefined, undefined, async (purpose) =>
-      purpose.kind === "llm" ? { keyId: "or-row", route: { mode: "default" } } : keysFor(purpose));
-    expect(onPayerLlm.placed && onPayerLlm.describedOnCredits).toBeUndefined();
-  });
-
-  it("says such a run takes credits for its description, and still leaves it out of the total", async () => {
-    const said = await renderProposalForModel({ ...placed(), onPayerKey: ["nano-banana-2"], describedOnCredits: [0] } as ProposalAnswer);
-    const ink = said.split("\n").find((line) => line.includes('"Ink wash"')) ?? "";
-    expect(ink).toContain("payer's own key");
-    expect(ink).toContain("describing its inputs takes credits");
-    expect(ink).not.toContain("no credits");
   });
 
   it("says such a generation costs no credits and leaves it out of the total", async () => {
@@ -256,7 +229,7 @@ describe("the cost read back when a price turns on the words", () => {
 
 describe("how the total bounds the charge", () => {
   /** A model that needs a source the read-back cannot measure, so its price is a floor. */
-  const EDIT = "gpt-image-2.5-sunburst-edit";
+  const EDIT = "gpt-image-2.6-sunburst-edit";
 
   it("says at least when one generation's price is a floor", async () => {
     const answer = placedOf(TAKES);
@@ -269,7 +242,7 @@ describe("how the total bounds the charge", () => {
   });
 
   it("says neither about nor at least when every price is exact", async () => {
-    for (const node of TAKES.nodes) expect((await estimateModelCredits(node.model, { params: node.params }))?.bound, node.model).toBe("exact");
+    for (const node of TAKES.nodes) expect((await estimateModelCredits(node.model, { params: node.params, prompt: node.prompt.map((segment) => segment.text).join("") }))?.bound, node.model).toBe("exact");
     const total = totalLine(await readBack());
     expect(total).not.toBe("");
     expect(total).not.toMatch(/about|at least/i);
@@ -288,10 +261,10 @@ async function priceOf(node: ProposalNode): Promise<Awaited<ReturnType<typeof es
 }
 
 describe("how the total bounds the charge when the lines bound it both ways (breatic#1361)", () => {
-  /** A model priced as a ceiling once its words are written: less when a source was used before. */
+  /** A model priced as a ceiling once its words are written: the charge may be less. */
   const CLONE = "minimax-voice-clone";
   /** A model priced as a floor: more with more or longer sources. */
-  const EDIT = "gpt-image-2.5-sunburst-edit";
+  const EDIT = "gpt-image-2.6-sunburst-edit";
   /** The sentence a total ends with when some lines may cost more and others less. */
   const BOTH = "the lines above say which may cost more and which less.";
 
@@ -414,13 +387,11 @@ describe("the cost read back when sources are wired into a slot the price reads 
 
 describe("the params a proposed run is judged on (inner#1953)", () => {
   it("judges a run on the payer's key on what the reference pool wires in, through the whole check", async () => {
-    describes.mockReset();
-    describes.mockImplementation((_model, params) => params.elements !== undefined);
     refusalAsked.length = 0;
     const proposal = inputSchema.parse({
       nodes: [
         { role: "source", type: "image", name: "Photo" },
-        { role: "generate", type: "video", name: "Clip", mode: "i2v", model: "kling-video-o3-4k-image-to-video", params: { duration: 5 }, prompt: [{ ref: 0 }, { slot: { kind: "note", label: "Put the photo in first" } }, { text: " comes alive." }] },
+        { role: "generate", type: "video", name: "Clip", mode: "ref", model: "happyhorse-1.1-reference-to-video", params: { duration: 5 }, prompt: [{ ref: 0 }, { slot: { kind: "note", label: "Put the photo in first" } }, { text: " comes alive." }] },
       ],
       edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }],
       rationale: "One clip from the photo.",
@@ -431,16 +402,15 @@ describe("the params a proposed run is judged on (inner#1953)", () => {
 
     const answer = await checkedAnswerFor(proposal, undefined, undefined, keysFor);
     if (!answer.placed) throw new Error(answer.reason);
-    expect(answer.describedOnCredits).toEqual([1]);
-    expect(refusalAsked.find((asked) => asked.model === "kling-video-o3-4k-image-to-video")?.params).toHaveProperty("elements");
+    expect(refusalAsked.find((asked) => asked.model === "happyhorse-1.1-reference-to-video")?.params).toHaveProperty("images");
   });
 
   it("carries what an edge wires into the reference pool, as the run will send it", () => {
-    const clip = { role: "generate", type: "video", name: "Clip", mode: "i2v", model: "kling-video-o3-4k-image-to-video", params: { duration: 5 } } as unknown as ProposalNode;
+    const clip = { role: "generate", type: "video", name: "Clip", mode: "ref", model: "happyhorse-1.1-reference-to-video", params: { duration: 5 } } as unknown as ProposalNode;
     const photo = { role: "reference", type: "image", name: "Photo" } as unknown as ProposalNode;
     const proposal = { nodes: [photo, clip], edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }], rationale: "" } as never;
 
-    expect(sentParams(proposal, clip, 1, { duration: 5 })).toMatchObject({ duration: 5, elements: ["wired 1"] });
+    expect(sentParams(proposal, clip, 1, { duration: 5 })).toMatchObject({ duration: 5, images: ["wired 1"] });
   });
 
   it("puts each pooled source under the pool param of its own kind, so a pooled picture is no audio", async () => {
@@ -471,3 +441,90 @@ describe("the params a proposed run is judged on (inner#1953)", () => {
   });
 });
 
+
+// inner#2193: the card shows the total next to Run, so the answer carries each generation's estimate and the model's
+// line is read from those same estimates.
+describe("the estimates a placed answer carries for the card", () => {
+  it("carries each priced generate node's estimate by its index, at the params it was sent with", async () => {
+    const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
+    const prices = await sentPrices();
+    expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, credits: one.estimate?.credits }))).toEqual([
+      { index: 0, credits: prices[0] },
+      { index: 1, credits: prices[1] },
+    ]);
+  });
+
+  it("keeps a generation this deployment has no price for, with no estimate, so the card says at least as the model does", async () => {
+    unpriced.add("nano-banana-2");
+    try {
+      const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
+      expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, priced: one.estimate !== undefined }))).toEqual([
+        { index: 0, priced: false },
+        { index: 1, priced: true },
+      ]);
+    } finally {
+      unpriced.clear();
+    }
+  });
+
+  it("leaves out a generation the payer runs on their own key", async () => {
+    const keysFor = async (purpose: KeyPurpose): Promise<{ keyId: string | null; route: { mode: "default" } | { mode: "upstream"; upstream: string } }> =>
+      purpose.kind === "media" && purpose.model === "nano-banana-2"
+        ? { keyId: "key-row-1", route: { mode: "upstream", upstream: "wavespeed" } }
+        : { keyId: null, route: { mode: "default" } };
+    const answer = await checkedAnswerFor(inputSchema.parse(TAKES), undefined, undefined, keysFor);
+    expect(answer.placed && answer.prices?.map((one) => one.index)).toEqual([1]);
+  });
+
+  it("prices a generation for the results it asks for, as the panel does (inner#2037)", async () => {
+    const one = await checkedAnswerFor(inputSchema.parse(TAKES));
+    const two = await checkedAnswerFor(inputSchema.parse({ ...TAKES, nodes: [{ ...TAKES.nodes[0], outputCount: 2 }, TAKES.nodes[1]] }));
+    if (!one.placed || !two.placed) throw new Error("refused");
+    const single = one.prices?.find((price) => price.index === 0)?.estimate;
+    expect(single).toBeDefined();
+    expect(two.prices?.find((price) => price.index === 0)?.estimate).toEqual(estimateForResults(single, 2));
+    expect(two.prices?.find((price) => price.index === 1)).toEqual(one.prices?.find((price) => price.index === 1));
+  });
+
+  it("reads the model's lines from the estimates the answer carries", async () => {
+    const answer = placed();
+    if (!answer.placed) throw new Error("refused");
+    const carried: ProposalAnswer = { ...answer, prices: [{ index: 0, estimate: { credits: 7.5, bound: "exact" } }, { index: 1, estimate: { credits: 2.5, bound: "exact" } }] };
+    const said = await renderProposalForModel(carried);
+    expect(said).toContain(formatCredits(7.5, "en-US"));
+    expect(said).toContain(formatCredits(10, "en-US"));
+  });
+});
+
+describe("what the proposal tool tells the model about the card (inner#2193)", () => {
+  /**
+   * The tool's description.
+   * @returns The text.
+   */
+  function description(): string {
+    return String((makeProposeCanvasAction() as unknown as { description?: string }).description);
+  }
+
+  it("says the card has a Place button and a Run button, and what each does", () => {
+    const text = description();
+    expect(text).toContain(
+      "The card has two buttons: Place puts the nodes on a canvas the user picks, and Run puts them there and then generates every generation on it in upstream-to-downstream order.",
+    );
+    expect(text).not.toContain("as a card they place with one press");
+  });
+
+  it("asks the agent to say the total and that the user can run it straight away when nothing is missing", () => {
+    expect(description()).toContain(
+      "say it in your reply, and when every input has its material, say they can press Run to have it all generated: " +
+        "Run feeds each result into the nodes that take it, so after Run there is nothing for them to pick or press",
+    );
+  });
+
+  it("asks for a required input with no material before proposing, also when the user has it but has not sent it", () => {
+    expect(description()).toContain("or the user says they have it but has not sent it) is asked for before you propose");
+  });
+
+  it("names, when it asks, the inputs the work can go ahead without", () => {
+    expect(description()).toContain("also name the inputs the work can go ahead without and say they are not needed");
+  });
+});

@@ -16,7 +16,7 @@
  */
 import { getToolName, isToolUIPart } from 'ai';
 import type { UIMessage } from 'ai';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   attachmentPart,
   canvasProposalSchema,
@@ -28,20 +28,19 @@ import {
   NEVER_RAN,
   pageLinkKey,
   readQuestionnaire,
+  proposalPriceSchema,
   sceneGenerationProposalSchema,
-  spaceRequestInputSchema,
   stripDsml,
   TURNED_AWAY,
 } from '@breatic/shared';
-import type { CanvasProposal, ChatAttachedChip, DocumentProposal, SceneGenerationProposal } from '@breatic/shared';
+import type { ChatAttachedChip, DocumentProposal, ProposalPrice, SceneGenerationProposal } from '@breatic/shared';
 import type {
   ChatAsset,
   ChatFailureLine,
   ChatMessage,
+  ChatProposal,
   ChatQuestionnaire,
-  ChatSharedSpaceSummary,
   ChatSource,
-  ChatSpaceRequest,
   ToolCall,
 } from '@web/pages/project/chat/types';
 import { readKeyFailure } from '@web/data/api/key-failure';
@@ -86,12 +85,26 @@ function takenMessageOf(reply: UIMessage, part: UIMessage['parts'][number]): UIM
 /** The tool that puts a questionnaire to the user. */
 const ASK_TOOL = 'ask_user';
 
-/** The tool that asks the user to let the Agent look at Spaces (inner#1552). */
-const REQUEST_SPACE_TOOL = 'request_space_content';
+/** The tool that reads Spaces, the page answering it by itself (inner#1552, inner#2258). */
+export const REQUEST_SPACE_TOOL = 'request_space_content';
 
 /**
- * The tools whose card stops the turn until the user answers; a step keeps
- * only the first card of either and the server names it with one mark.
+ * The newest call of a message still running: the one the tool line names
+ * and the one a paused turn waits on.
+ * @param message - The message as drawn.
+ * @returns The call, or undefined when none runs.
+ */
+export function pendingCall(message: Pick<ChatMessage, 'toolCalls'> | undefined): ToolCall | undefined {
+  return message?.toolCalls?.filter((c) => c.status === 'pending').at(-1);
+}
+
+/** The line a read of Spaces is drawn with while it waits for the page. */
+const READING_SPACES = 'chat.tool.step.requestSpace';
+
+/**
+ * The tools that stop the turn until they are answered, by the user on a
+ * card or by the page reading Spaces; a step keeps only the first of either
+ * and the server names it with one mark.
  */
 const AWAITS_USER: ReadonlySet<string> = new Set([ASK_TOOL, REQUEST_SPACE_TOOL]);
 
@@ -115,6 +128,19 @@ const PROPOSE_DOCUMENT_TOOL = 'propose_document_edit';
 
 /** The tool that proposes a 3D generation for the 3D Space in front (inner#1691). */
 const PROPOSE_SCENE_TOOL = 'propose_scene_generation';
+
+/** The estimates a placed canvas proposal's answer carries (inner#2193); one stored before them carries none. */
+const proposalPricesSchema = z.array(proposalPriceSchema);
+
+/**
+ * A placed canvas proposal's estimates, read defensively.
+ * @param output - What the call answered with.
+ * @returns The estimates, or none.
+ */
+function pricesOf(output: unknown): ProposalPrice[] | undefined {
+  const parsed = proposalPricesSchema.safeParse((output as Record<string, unknown> | null)?.['prices']);
+  return parsed.success ? parsed.data : undefined;
+}
 
 /**
  * The proposal one finished `propose_canvas_action`, `propose_document_edit` or
@@ -228,6 +254,7 @@ const STEP_KEYS: Readonly<Record<string, string>> = {
   list_generation_models: 'chat.tool.step.listModels',
   get_canvas_capabilities: 'chat.tool.step.canvasCapabilities',
   get_product_guide: 'chat.tool.step.productGuide',
+  get_model_usage: 'chat.tool.step.modelUsage',
   get_generation_template: 'chat.tool.step.readTemplate',
   search_conversations: 'chat.tool.step.searchConversations',
   read_conversation: 'chat.tool.step.readConversation',
@@ -363,51 +390,6 @@ function questionnaireOf(
 }
 
 /**
- * The Spaces a stored summary of a shared request lists, read defensively:
- * entries without an id or a state are left out.
- * @param list - What the call's output carries as `spaces`.
- * @returns The entries.
- */
-function summariesOf(list: unknown[]): ChatSharedSpaceSummary[] {
-  return list.filter(
-    (entry): entry is ChatSharedSpaceSummary =>
-      entry !== null &&
-      typeof entry === 'object' &&
-      typeof (entry as { id?: unknown }).id === 'string' &&
-      typeof (entry as { state?: unknown }).state === 'string',
-  );
-}
-
-/**
- * The request to look at Spaces one `request_space_content` part carries,
- * with where it stands, or null when it carries none to draw: a call still
- * arriving, one turned away, or one the model sent wrong.
- * @param part - The tool part.
- * @param part.toolCallId - Its call.
- * @param part.state - Where it stands.
- * @param part.input - What the model sent.
- * @param part.output - What it ended with, once it has.
- * @param awaited - The calls named as the card the user is shown.
- * @returns The request, or null.
- */
-function spaceRequestOf(
-  part: { toolCallId: string; state: string; input?: unknown; output?: unknown },
-  awaited: ReadonlySet<string>,
-): ChatSpaceRequest | null {
-  const asked = spaceRequestInputSchema.safeParse(part.input);
-  if (!asked.success) return null;
-  const base = { toolCallId: part.toolCallId, reason: asked.data.reason, spaces: asked.data.spaces };
-  if (part.state === 'output-available') {
-    const output = part.output as { spaces?: unknown; declined?: unknown; repliedInChat?: unknown } | null | undefined;
-    if (output?.repliedInChat === true) return { ...base, state: 'replied' };
-    if (output?.declined === true) return { ...base, state: 'declined' };
-    if (Array.isArray(output?.spaces)) return { ...base, state: 'shared', results: summariesOf(output.spaces) };
-    return null;
-  }
-  return part.state === 'input-available' && awaited.has(part.toolCallId) ? { ...base, state: 'awaiting' } : null;
-}
-
-/**
  * A reply as the panel lays it out: whole, or split where each segment that
  * asked a questionnaire ended, once the user answered on the card and the
  * turn went on in the same message (inner#1542), and around each message the
@@ -520,11 +502,10 @@ export function toChatMessage(
   // the searches handed them over.
   const found: Array<[number, ChatSource]> = [];
   const assets: ChatAsset[] = [];
-  const proposals: CanvasProposal[] = [];
+  const proposals: ChatProposal[] = [];
   const documentProposals: DocumentProposal[] = [];
   const sceneProposals: SceneGenerationProposal[] = [];
   const questionnaires: ChatQuestionnaire[] = [];
-  const spaceRequests: ChatSpaceRequest[] = [];
   // Read before the loop, because the mark comes after the call it names.
   const awaited = awaitedCalls(message.parts);
   let hasExpiredProposal = false;
@@ -570,8 +551,10 @@ export function toChatMessage(
           : {}),
         // Declared by the tool, carried by the SDK. Read off whatever the
         // part has: a replayed call has no metadata at all, and the line it
-        // would name is not drawn on one anyway.
-        ...runningLineOf(part),
+        // would name is not drawn on one anyway. A read of Spaces waits with
+        // no turn running, the page reading by itself (inner#2258), so it is
+        // named whether or not the part carries its line.
+        ...(getToolName(part) === REQUEST_SPACE_TOOL ? { runningLine: READING_SPACES } : runningLineOf(part)),
         // What the message itself says the ending was. A replayed one always
         // carries it; a live one never does -- the wire has a single field for
         // a failure and it is carrying the line. The live answer is the one
@@ -591,7 +574,10 @@ export function toChatMessage(
       if (status === 'success' && getToolName(part) === PROPOSE_TOOL) {
         const proposal = placedOf(part.output, canvasProposalSchema);
         if (proposal === 'expired') hasExpiredProposal = true;
-        else if (proposal !== null) proposals.push(proposal);
+        else if (proposal !== null) {
+          const prices = pricesOf(part.output);
+          proposals.push({ proposal: prices === undefined ? proposal : { ...proposal, prices }, toolCallId: part.toolCallId });
+        }
       }
       if (status === 'success' && getToolName(part) === PROPOSE_DOCUMENT_TOOL) {
         const proposal = placedOf(part.output, documentProposalSchema);
@@ -609,10 +595,6 @@ export function toChatMessage(
       if (getToolName(part) === ASK_TOOL) {
         const questionnaire = questionnaireOf(part, awaited);
         if (questionnaire !== null) questionnaires.push(questionnaire);
-      }
-      if (getToolName(part) === REQUEST_SPACE_TOOL) {
-        const request = spaceRequestOf(part, awaited);
-        if (request !== null) spaceRequests.push(request);
       }
       continue;
     }
@@ -705,7 +687,6 @@ export function toChatMessage(
     ...(documentProposals.length > 0 ? { documentProposals } : {}),
     ...(sceneProposals.length > 0 ? { sceneProposals } : {}),
     ...(questionnaires.length > 0 ? { questionnaires } : {}),
-    ...(spaceRequests.length > 0 ? { spaceRequests } : {}),
     ...(hasExpiredProposal ? { hasExpiredProposal: true as const } : {}),
     ...(attachments.length > 0 ? { attachments } : {}),
     ...(options.failedJustNow === true ? { failedJustNow: true as const } : {}),

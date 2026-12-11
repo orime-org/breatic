@@ -43,8 +43,8 @@ function styleWordsProblems(template: GenerationTemplate): string[] {
   return problems;
 }
 
-/** The fixture's video anchor, taking the shot part. */
-const SHOT_NODE: TemplateGenerateNode = { key: 'shot', role: 'generate', type: 'video', mode: 'i2v', model: 'fixture-video', params: {}, styleWords: 'shot' };
+/** The fixture's video anchor, taking no style words: film styles write only a picture's words (inner#2274). */
+const SHOT_NODE: TemplateGenerateNode = { key: 'shot', role: 'generate', type: 'video', mode: 'i2v', model: 'fixture-video', params: {} };
 
 /** The fixture's still, taking the still part. */
 const STILL_NODE: TemplateGenerateNode = { key: 'still', role: 'generate', type: 'image', mode: 'i2i', model: 'fixture-image', params: {}, styleWords: 'still' };
@@ -52,7 +52,7 @@ const STILL_NODE: TemplateGenerateNode = { key: 'still', role: 'generate', type:
 /** The fixture's node that takes no style words. */
 const PLAIN_NODE: TemplateGenerateNode = { key: 'plain', role: 'generate', type: 'image', mode: 't2i', model: 'fixture-image', params: {} };
 
-/** A two-node template: a still the anchor's first frame comes from, both taking film styles. */
+/** A three-node template: a still taking film styles that the anchor's first frame comes from, and a plain picture. */
 const STYLED: GenerationTemplate = {
   id: 'styled-fixture',
   anchor: 'shot',
@@ -76,7 +76,7 @@ beforeEach(() => {
           node: { still: { name: 'Still', prompt: 'Redraw [📎 Subject].' }, plain: { name: 'Plain', prompt: 'A plain picture.' } },
           input: { subject: { name: 'Subject', note: 'Add a subject.' } },
         },
-        styleSet: { 'film-styles': { style: { [STYLE]: { name: 'Style A', still: 'Still words.', shot: 'Shot words.' } } } },
+        styleSet: { 'film-styles': { style: { [STYLE]: { name: 'Style A', still: 'Still words.' } } } },
       },
     },
   });
@@ -103,7 +103,8 @@ describe('template style sets', () => {
   it('holds 68 film styles in six categories', () => {
     expect(FILM.styles).toHaveLength(68);
     expect(FILM.categories).toHaveLength(6);
-    expect(FILM.parts).toEqual(['still', 'shot', 'sound']);
+    // `subject` is what a document setting card's style takes (inner#2142 design 9.5).
+    expect(FILM.parts).toEqual(['still', 'subject']);
     expect(FILM.thumbnails).toBe(true);
   });
 
@@ -121,9 +122,9 @@ describe('template style sets', () => {
   });
 
   it('reports a part the set lacks, a part on a shot list, and style words with no set or no node to take them', () => {
-    expect(styleWordsProblems({ ...STYLED, nodes: [{ ...SHOT_NODE, styleWords: 'hit' }, STILL_NODE, PLAIN_NODE] })).toHaveLength(1);
-    expect(styleWordsProblems({ ...STYLED, nodes: [{ ...SHOT_NODE, shots: [{ seconds: 5 }] }, STILL_NODE, PLAIN_NODE] })).toHaveLength(1);
-    expect(styleWordsProblems({ ...STYLED, styles: undefined })).toHaveLength(2);
+    expect(styleWordsProblems({ ...STYLED, nodes: [{ ...SHOT_NODE, styleWords: 'shot' }, STILL_NODE, PLAIN_NODE] })).toHaveLength(1);
+    expect(styleWordsProblems({ ...STYLED, nodes: [SHOT_NODE, { ...STILL_NODE, shots: [{ seconds: 5 }] }, PLAIN_NODE] })).toHaveLength(1);
+    expect(styleWordsProblems({ ...STYLED, styles: undefined })).toHaveLength(1);
     expect(styleWordsProblems({ ...STYLED, nodes: [PLAIN_NODE] })).toHaveLength(1);
   });
 });
@@ -134,10 +135,7 @@ describe('templateNodeWords with a style', () => {
       prompt: 'node.still.prompt',
       style: { template: STYLED.id, set: 'film-styles', style: STYLE, part: 'still' },
     });
-    expect(templateNodeWords(STYLED, 'shot', STYLE)).toEqual({
-      prompt: 'prompt',
-      style: { template: STYLED.id, set: 'film-styles', style: STYLE, part: 'shot' },
-    });
+    expect(templateNodeWords(STYLED, 'shot', STYLE)).toEqual({ prompt: 'prompt' });
     expect(templateNodeWords(STYLED, 'still')).toEqual({ prompt: 'node.still.prompt' });
     expect(templateNodeWords(STYLED, 'plain', STYLE)).toEqual({ prompt: 'node.plain.prompt' });
   });
@@ -152,13 +150,13 @@ describe('expandTemplate with a style', () => {
 
   it('writes the style paragraph after each styled node\'s own words, carrying its identity (inner#2196)', () => {
     const result = expandTemplate(STYLED, { ...input, style: STYLE });
-    expect(result.rewritten.get(0)?.prompt?.at(-1)).toEqual({ style: { template: 'styled-fixture', set: 'film-styles', style: STYLE, part: 'shot' }, text: '\nShot words.' });
+    expect(result.rewritten.get(0)?.prompt?.some((segment) => 'style' in segment)).toBe(false);
     expect(result.appended.find((node) => node.name === 'Still')?.prompt?.at(-1)).toEqual({ style: { template: 'styled-fixture', set: 'film-styles', style: STYLE, part: 'still' }, text: '\nStill words.' });
     expect(result.appended.find((node) => node.name === 'Plain')?.prompt).toEqual([{ text: 'A plain picture.' }]);
   });
 
   it('writes only the node\'s own words when no style is picked', () => {
-    const prompt = expandTemplate(STYLED, input).rewritten.get(0)?.prompt ?? [];
-    expect(prompt.some((segment) => segment.text?.includes('Shot words.') === true)).toBe(false);
+    const prompt = expandTemplate(STYLED, input).appended.find((node) => node.name === 'Still')?.prompt ?? [];
+    expect(prompt.some((segment) => segment.text?.includes('Still words.') === true)).toBe(false);
   });
 });

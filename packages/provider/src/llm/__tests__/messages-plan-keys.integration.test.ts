@@ -39,7 +39,7 @@ describe("messagesPlan on an account's keys", () => {
   it("fails as account_key_missing when the account holds a key for no upstream that takes Messages", () => {
     const thrown = (() => {
       try {
-        llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017", undefined, account({ fal: "fal-acct" }));
+        llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017", undefined, account({ reseller: "reseller-acct" }));
       } catch (err) {
         return err;
       }

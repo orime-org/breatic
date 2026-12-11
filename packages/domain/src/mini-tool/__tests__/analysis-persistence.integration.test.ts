@@ -7,6 +7,7 @@ import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import { ConflictError, NotFoundError, createPgClient, db, getMiniToolsConfig, getNodeTaskConfig, getStorageAdapter, initCore } from "@breatic/core";
 import { fingerprintMiniToolAnalysisInput, miniToolAnalysisRecordSchema, miniToolAnalysisRequestSchema, miniToolAnalysisResultSchema, miniToolConsumptionKey, projectMiniToolAnalysisInput, selectMiniToolAnalyses, type MiniToolAnalysisArtifact, type MiniToolAnalysisKind, type MiniToolAnalysisRecord, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
+import { clearRegisteredSecrets, registerSecret } from "@breatic/shared";
 import * as domain from "@domain/index.js";
 import { miniToolSettlementSchema } from "@domain/mini-tool/consumption.types.js";
 import { waitUntilBlockedOn } from "../../../../server/src/__tests__/integration/lock-probe.js";
@@ -323,6 +324,25 @@ describe("atomic analysis computation completion", () => {
     expect(after.task.result.settlement).toMatchObject({ version: 8, consumptionSetComplete: true, pendingConsumptionKeys: [f.consumptionKey] });
     expect({ holds: after.holds, usage: after.usage, ledger: after.ledger, step: after.step }).toEqual({ holds: before.holds, usage: 0, ledger: 0, step: before.step });
     expect(after.task.billed_at).toBeNull();
+  });
+
+  it("stores and returns a failure's words with no secret in them (inner#2244)", async () => {
+    const key = "sk-or-v1-0123456789abcdef0123456789abcdef";
+    const token = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+    registerSecret(key);
+    try {
+      const f = await seed("scene_cuts", "running");
+      const error = { code: "analysis_failed", message: `upstream 401 for ${key}; Authorization: Bearer ${token}` };
+      const finished = await domain.miniToolAnalysisService.finishMiniToolAnalysis(f.taskId, { kind: "error", error });
+      const after = await snapshot(f);
+      for (const text of [JSON.stringify(finished.record), JSON.stringify(after.task.result)]) {
+        expect(text).not.toContain(key);
+        expect(text).not.toContain(token);
+        expect(text).toContain("upstream 401");
+      }
+    } finally {
+      clearRegisteredSecrets();
+    }
   });
 
   it.each(["result", "error"] as const)("keeps the set open after a %s outcome while a submit attempt is unresolved", async (kind) => {

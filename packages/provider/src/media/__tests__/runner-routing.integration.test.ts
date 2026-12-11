@@ -15,17 +15,17 @@ import { accepted, fakeUpstream, type FakeUpstream, type Reply } from "./fake-up
 // Which upstream a run is sent to: one that can take its input, in the route's order, and a lasting refusal
 // from the last one ends the run.
 
-const NAMES = ["ws", "fal", "sandbase"] as const;
+const NAMES = ["ws", "ws2", "ws3"] as const;
 type Name = (typeof NAMES)[number];
-const KINDS: Record<Name, string> = { ws: "wavespeed", fal: "fal", sandbase: "sandbase" };
-const ENVS: Record<Name, string> = { ws: "WS_KEY", fal: "FAL_KEY", sandbase: "SANDBASE_API_KEY" };
+const KINDS: Record<Name, string> = { ws: "wavespeed", ws2: "wavespeed", ws3: "wavespeed" };
+const ENVS: Record<Name, string> = { ws: "WS_KEY", ws2: "WS2_KEY", ws3: "WS3_KEY" };
 const DURATIONS = [5, 10, 15] as const;
 const VOICES = ["Alicia", "Adam", "Warren"] as const;
 
 let fakes: Record<Name, FakeUpstream>;
 
 beforeEach(async () => {
-  fakes = { ws: await fakeUpstream(), fal: await fakeUpstream(), sandbase: await fakeUpstream() };
+  fakes = { ws: await fakeUpstream(), ws2: await fakeUpstream(), ws3: await fakeUpstream() };
 });
 
 afterEach(async () => {
@@ -70,28 +70,21 @@ function binding(name: Name, weight: number, limits: Limits, price: number): Med
     ...(limits.maxAudio === null ? {} : { rejects: [{ when: `get_duration(audio) > ${limits.maxAudio}`, reason: `audio up to ${limits.maxAudio} s` }] }),
     ...(limits.webDrop === null ? {} : { drops: { web: limits.webDrop } }),
     ...(limits.voices === null ? {} : { voice_map: { voice_id: Object.fromEntries(limits.voices.map((v) => [v, v.toLowerCase()])) } }),
-    ...(name === "fal" ? { output_field: "video" } : {}),
     pricing: { kind: "formula", base_price: price, formula: "", discount_rate: 100 },
   };
 }
 
 /**
- * The fake's answer to a submit, in its upstream's own words.
- * @param name - The upstream.
+ * The fake's answer to a submit, in WaveSpeed's words.
  * @param answer - How it answers.
  * @returns The reply.
  */
-function submitReply(name: Name, answer: Answer): Reply {
+function submitReply(answer: Answer): Reply {
   if (answer === "busy") return { status: 503, body: {} };
-  if (name === "ws") return answer === "accept" ? accepted("w1") : { status: 400, body: { code: 400, message: "Model not found." } };
-  if (name === "fal") {
-    if (answer === "accept") return { status: 200, body: { request_id: "f1", status_url: `${fakes.fal.url}/m/requests/f1/status`, response_url: `${fakes.fal.url}/m/requests/f1` } };
-    if (answer === "balance") return { status: 403, body: { detail: "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." } };
-    return { status: 404, body: { detail: 'Application "m" not found' } };
-  }
-  if (answer === "accept") return { status: 202, body: { id: "s1", status: "pending" } };
-  if (answer === "balance") return { status: 402, body: { error: "insufficient balance" } };
-  return { status: 404, body: { error: "model not found: m" } };
+  if (answer === "accept") return accepted("w1");
+  // WaveSpeed's insufficient_credits code.
+  if (answer === "balance") return { status: 402, body: { code: 1407, message: "insufficient credits" } };
+  return { status: 400, body: { code: 400, message: "Model not found." } };
 }
 
 const limitsArb: fc.Arbitrary<Limits> = fc.record({
@@ -120,7 +113,7 @@ describe("a run is sent only where its input can go (critical path)", () => {
         fc.tuple(fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 1000 })),
         fc.record({ duration: fc.constantFrom(5, 10, 15, null, null), web: fc.constantFrom(true, false, null, null), voice_id: fc.constantFrom("Alicia", "Adam", "Warren", null, null), audio: fc.constantFrom("https://cdn.example/a.mp3", null) }),
         fc.constantFrom(5, 20, 45),
-        fc.tuple(fc.constantFrom<Answer>("accept", "busy", "noModel"), fc.constantFrom<Answer>("accept", "busy", "balance", "noModel"), fc.constantFrom<Answer>("accept", "busy", "balance", "noModel")),
+        fc.tuple(fc.constantFrom<Answer>("accept", "busy", "noModel"), fc.constantFrom<Answer>("accept", "busy", "noModel"), fc.constantFrom<Answer>("accept", "busy", "balance", "noModel")),
         fc.oneof(
           { arbitrary: fc.constant<Route>({ mode: "default" }), weight: 3 },
           { arbitrary: fc.constant<Route>({ mode: "cheapest" }), weight: 2 },
@@ -136,7 +129,7 @@ describe("a run is sent only where its input can go (critical path)", () => {
           const weights = NAMES.map((_, i) => overrides[i] ?? shipped[i]!);
           const overridden = Object.fromEntries(NAMES.flatMap((n, i) => (overrides[i] === undefined ? [] : [[n, overrides[i]]])));
           const config: ProviderConfigInput = {
-            upstreams: Object.fromEntries(NAMES.map((n) => [n, { kind: KINDS[n], base_url: fakes[n].url, key_env: ENVS[n], ...(n === "fal" ? { billing_url: `${fakes[n].url}/v1` } : {}) }])),
+            upstreams: Object.fromEntries(NAMES.map((n) => [n, { kind: KINDS[n], base_url: fakes[n].url, key_env: ENVS[n] }])),
             media: {
               models: {
                 m: {
@@ -163,7 +156,7 @@ describe("a run is sent only where its input can go (critical path)", () => {
             fakes[name].answer(({ method }) => {
               if (method !== "POST") return undefined;
               submitted.push(name);
-              return submitReply(name, answers[i]!);
+              return submitReply(answers[i]!);
             });
           }
           const rules = provider.pricingRules("m");
@@ -173,12 +166,17 @@ describe("a run is sent only where its input can go (critical path)", () => {
           const prepared = { ...input, durations, placeholders: [], durationsMissing: [] };
           const refusal = new Map(await Promise.all(NAMES.map(async (n) => [n, await rejectedInput(rules, n, prepared)] as const)));
           const takes = (name: Name): boolean => keyed[NAMES.indexOf(name)]! && refusal.get(name) === undefined;
-          // The order the route tries: configured upstreams that can take the input.
+          // The order the route tries: configured upstreams that can take the input; a media run's default route is the
+          // cheapest one (inner#2160), equal prices by weight.
+          const byPrice = await orderByPrice(rules, provider.availability("m"), prepared);
           const expected: Name[] = route.mode === "upstream"
             ? NAMES.filter((n) => n === route.upstream && takes(n))
-            : route.mode === "cheapest"
-              ? (await orderByPrice(rules, provider.availability("m"), prepared)).map((e) => e.upstream as Name)
-              : NAMES.filter(takes).sort((x, y) => weights[NAMES.indexOf(x)]! - weights[NAMES.indexOf(y)]!);
+            : byPrice.map((e) => e.upstream as Name);
+          // Equal prices go by the weights the deployment's overrides leave.
+          for (let i = 1; i < byPrice.length; i++) {
+            const [a, b] = [byPrice[i - 1]!, byPrice[i]!];
+            if (a.usd === b.usd && a.bound === b.bound) expect(weights[NAMES.indexOf(a.upstream as Name)]!).toBeLessThan(weights[NAMES.indexOf(b.upstream as Name)]!);
+          }
 
           let answer: MediaAnswer = await runner.plan("m", input, route, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations });
           let notAccepted = false;

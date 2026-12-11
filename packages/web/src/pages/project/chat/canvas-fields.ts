@@ -43,12 +43,13 @@ type ViewKey = KeysOf<NodeView>;
 /**
  * A node's `data` keys as a snapshot carries them: what the document stores,
  * what the canvas view carries, what lives only in the shared map (`body`,
- * and the single `prompt` of nodes older than one prompt per mode), and what
- * the snapshot reads off the prompts (`templateStyles`).
+ * and the single `prompt` of nodes older than one prompt per mode), what
+ * the snapshot reads off the prompts (`templateStyles`), and a media node's
+ * thread map with the `annotations` the snapshot reads off it.
  */
 // Accepted-run metadata uses dynamic UUID keys. Like other task metadata it
 // follows the `other` fallback; it is never an Agent content/reference field.
-type FieldKey = Exclude<keyof CanvasNodeFields['data'] | ViewKey | 'body' | 'prompt' | 'templateStyles', `miniToolAnalysis:${string}`>;
+type FieldKey = Exclude<keyof CanvasNodeFields['data'] | ViewKey | 'body' | 'prompt' | 'templateStyles' | 'annotationThreads' | 'annotations', `miniToolAnalysis:${string}`>;
 
 /** Every field a node is handed over with. A key added to a node and not named here fails the typecheck. */
 export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
@@ -68,6 +69,11 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   multiShot: 'other',
   mode: 'idle',
   model: 'idle',
+  // How many results the next run asks for (inner#2037), picked in the panel like the model.
+  outputCount: 'idle',
+  // The last run's results point at its pictures and clips; which one the node shows says nothing of its own.
+  results: 'reference',
+  selectedResult: 'other',
   coverUrl: 'reference',
   styleImageUrls: 'reference',
   firstFrameUrl: 'reference',
@@ -95,6 +101,9 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   'miniToolDraft:video.transitions': 'other',
   replies: 'each',
   attachments: 'each',
+  // A media node's threads as stored, handed over as `annotations` instead (inner#2222).
+  annotationThreads: 'other',
+  annotations: 'each',
   createdAt: 'other',
   createdBy: 'other',
   editedAt: 'other',
@@ -122,10 +131,22 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
 };
 
 /** The fields of one element of each array field. */
-export const ARRAY_FIELD_RULES: Readonly<Record<'shots' | 'replies' | 'attachments', Readonly<Record<string, FieldClass>>>> = {
+export const ARRAY_FIELD_RULES: Readonly<Record<'shots' | 'replies' | 'attachments' | 'annotations', Readonly<Record<string, FieldClass>>>> = {
   shots: { id: 'identity', prompt: 'content', duration: 'reference' },
   replies: { id: 'identity', content: 'content', createdBy: 'reference', createdAt: 'other', editedAt: 'other' },
   attachments: { id: 'identity', url: 'reference', name: 'content', mimeType: 'other', size: 'other', uploadedAt: 'other' },
+  annotations: {
+    id: 'identity',
+    current: 'identity',
+    resolved: 'identity',
+    time: 'reference',
+    frame: 'reference',
+    pin: 'reference',
+    marks: 'reference',
+    author: 'reference',
+    text: 'content',
+    replies: 'content',
+  },
 };
 
 /** A text the user wrote, and where it sits in a slim entry. */
@@ -176,7 +197,14 @@ function keepByClass(
     const rule = rules[key];
     if (rule === undefined || rule === 'other') continue;
     kept[key] = inner;
-    if (rule === 'content' && typeof inner === 'string') texts.push({ path: [...at, key], text: inner });
+    if (rule !== 'content') continue;
+    if (typeof inner === 'string') texts.push({ path: [...at, key], text: inner });
+    // A list of things said, such as an annotation's replies: each one's words may be cut.
+    else if (Array.isArray(inner)) {
+      inner.forEach((item: unknown, i) => {
+        if (isRecord(item) && typeof item.text === 'string') texts.push({ path: [...at, key, i, 'text'], text: item.text });
+      });
+    }
   }
   return kept;
 }
@@ -268,7 +296,7 @@ export function fitPartsOf(entry: Entry, descriptors: Readonly<Record<string, Pa
     } else if (rule === 'shots') {
       // Sent only on Multi-shot (inner#2192), where the model takes shots in the mode.
       const board = mode === undefined ? undefined : storyboardSpec(descriptors ?? {}, mode);
-      if (effectiveShots(board, data.multiShot, {}) === 'multi') kept[key] = keepEach(value, ARRAY_FIELD_RULES.shots, at, texts);
+      if (effectiveShots(board, data.multiShot) === 'multi') kept[key] = keepEach(value, ARRAY_FIELD_RULES.shots, at, texts);
     } else if (rule === 'each') {
       kept[key] = keepEach(value, ARRAY_FIELD_RULES[key as keyof typeof ARRAY_FIELD_RULES], at, texts);
     } else if (rule === 'idle') {

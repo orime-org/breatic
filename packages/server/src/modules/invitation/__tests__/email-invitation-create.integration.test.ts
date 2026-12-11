@@ -23,6 +23,11 @@ import {
   type Sql,
 } from "./email-invitation.fixture.js";
 
+import { OWN_TOKEN_PREFIXES } from "@breatic/shared";
+
+/** A share token as `mintShareToken` issues it. */
+const SHARE_TOKEN_SHAPE = new RegExp(`^${OWN_TOKEN_PREFIXES.share}[A-Za-z0-9_-]{43}$`);
+
 let sql: Sql;
 
 beforeAll(() => {
@@ -56,7 +61,7 @@ for (const scope of ["project", "studio"] satisfies Scope[]) {
         claimed_at: null,
         status: "pending",
       });
-      expect(rows[0]!.share_token).toMatch(/^[a-f0-9]{64}$/);
+      expect(rows[0]!.share_token).toMatch(SHARE_TOKEN_SHAPE);
       expect(vi.mocked(enqueueMail)).toHaveBeenCalledTimes(1);
       const job = vi.mocked(enqueueMail).mock.calls[0]![0];
       expect(job.mail.to).toBe(fixture.email);

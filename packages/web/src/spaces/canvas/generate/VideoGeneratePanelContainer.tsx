@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { useQuery } from '@tanstack/react-query';
+import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
 
 import {
@@ -12,6 +13,7 @@ import {
   setNodeMode,
   setNodeModel,
   runCanvasUndoBatch,
+  setNodeOutputCount,
   setNodeParams,
   setNodeShots,
   type CanvasEdge,
@@ -74,7 +76,7 @@ import {
 import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
 import { AddShotRow, ShotList, addBlockedKey, nextOpenShot } from '@web/spaces/canvas/generate/storyboard-controls';
 import { mentionedSourceIds } from '@web/spaces/canvas/generate/fragment-prompt';
-import { storyboardRun } from '@web/spaces/canvas/generate/storyboard-run';
+import { shotsOn, storyboardRun, totalOf } from '@web/spaces/canvas/generate/storyboard-run';
 import { VideoGeneratePanel } from '@web/spaces/canvas/generate/VideoGeneratePanel';
 import {
   VIDEO_MODE_OPTIONS,
@@ -84,7 +86,7 @@ import { slotForPurpose, slotRefusalKey } from '@web/spaces/canvas/generate/slot
 import { useEndPickWhenSlotGone } from '@web/spaces/canvas/generate/use-end-pick-when-slot-gone';
 import { useStyleSlot } from '@web/spaces/canvas/generate/use-style-slot';
 import { styleSlotsFor } from '@web/spaces/canvas/generate/style-slot';
-import { mentionedReferenceUrls, poolCounts, poolKindOf, poolParams } from '@web/spaces/canvas/generate/reference-urls';
+import { mentionedReferenceUrls, missingReferenceKind, poolCounts, poolKindOf } from '@web/spaces/canvas/generate/reference-urls';
 import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
 import {
   videoMissing,
@@ -92,13 +94,13 @@ import {
 } from '@web/spaces/canvas/generate/video-slots';
 import type { VideoSlot } from '@web/spaces/canvas/generate/video-slots';
 import { clearSlot } from '@web/spaces/canvas/generate/slot-write';
-import { buildVideoTaskPayload, videoEstimateInput } from '@web/spaces/canvas/generate/video-task-payload';
+import { videoEstimateInput } from '@web/spaces/canvas/generate/video-task-payload';
+import { videoPromptText, videoTaskRequest } from '@web/spaces/canvas/generate/node-task-request';
 import {
   buildVideoPanelViewModel,
   nodeVideoMode,
   selectVideoModeModels,
   type VideoGenMode,
-  type VideoPanelViewModel,
 } from '@web/spaces/canvas/generate/video-panel-view-model';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
@@ -137,26 +139,6 @@ function IGNORE(): void {
  */
 function specOf(entry: ModelEntry | undefined, mode: string): StoryboardSpec | undefined {
   return entry ? storyboardSpec(entry.params, mode) : undefined;
-}
-
-/**
- * The storyboard a run writes its shots out by: defined only on Multi-shot (inner#2192).
- * @param vm - The panel's view model.
- * @returns The model's storyboard spec on Multi-shot, else undefined.
- */
-function shotsOn(vm: VideoPanelViewModel): StoryboardSpec | undefined {
-  return vm.shots === 'multi' ? vm.storyboard : undefined;
-}
-
-/**
- * The total seconds a run's shots have to add up to.
- * @param spec - The model's storyboard.
- * @param params - The run's params.
- * @returns The total, 0 when the model names none.
- */
-function totalOf(spec: StoryboardSpec | undefined, params: Readonly<Record<string, unknown>>): number {
-  const raw = spec?.totalParam === undefined ? undefined : params[spec.totalParam];
-  return typeof raw === 'number' ? raw : 0;
 }
 
 interface VideoGeneratePanelContainerProps {
@@ -422,8 +404,8 @@ function VideoGeneratePanelBody({
   // A media chip's words follow the pool, and a new record on every derive
   // would rebuild the prompt slot each time the canvas moves.
   const stableMentionTokens = useContentStable(vm.mentionTokens);
-  // What Multi-shot sends, read as the click reads it: the shots in Kling's field, or written into the prompt
-  // for a model with no field for them. Words typed in a shot change it (`useShotWords`).
+  // What Multi-shot sends, read as the click reads it: the shots written into the prompt. Words typed in a shot
+  // change it (`useShotWords`).
   const shotWords = useShotWords(projectId, spaceId, nodeId);
   const shotRun = React.useMemo(
     () => (spec && shots ? storyboardRun(spec, shots, total, stableReferences, stableMentionTokens) : undefined),
@@ -432,13 +414,13 @@ function VideoGeneratePanelBody({
   );
   // The run as the click sends it: no prompt for a model taking none, the shots on Multi-shot, else the main
   // prompt. Priced, and asked why no upstream here takes it (#1521), for the button and the click.
-  const sentPrompt = !vm.promptRequired ? '' : shotRun ? (shotRun.writtenPrompt ?? '') : promptText;
+  const sentPrompt = !vm.promptRequired ? '' : (shotRun?.writtenPrompt ?? promptText);
   // Priced with the images the run sends, read as the submit reads them: the main prompt's `@` off Multi-shot, every
   // shot's on it.
   const estimateMentioned = spec ? (shots ?? []).flatMap((shot) => mentionedSourceIds(shot.prompt, vm.references)) : atMentioned;
   const estimateUrls = mentionedReferenceUrls({ references: vm.references, atMentioned: new Set(estimateMentioned), nodes });
-  const estimateInput = videoEstimateInput({ ...vm, referenceUrls: estimateUrls }, extractPromptText(sentPrompt), shotRun?.params);
-  const { creditText, creditDetail, creditAlso, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const estimateInput = videoEstimateInput({ ...vm, referenceUrls: estimateUrls }, extractPromptText(sentPrompt));
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   // The picked slot URLs are a fresh object per view-model build, on the same
   // terms as the references above — at most one short string per slot, so a
   // stringify key is cheap and exact. Before the slots were collected into one
@@ -546,6 +528,11 @@ function VideoGeneratePanelBody({
     [projectId, spaceId, nodeId, freshVm, freshContent],
   );
 
+  const onChangeOutputCount = React.useCallback(
+    (count: OutputCount): void => setNodeOutputCount(projectId, spaceId, nodeId, count),
+    [projectId, spaceId, nodeId],
+  );
+
   // Shot writes. Each reads the model and the total off live Yjs at click
   // time, for the reason the other writes do: a collaborator may have
   // switched either since this render.
@@ -574,26 +561,21 @@ function VideoGeneratePanelBody({
   );
 
   // The Shots control (inner#2192): Multi-shot writes the shots out, laying out
-  // two when there are none; Auto multi-shot turns the model's own planning
-  // on; Single shot turns both off. One undo takes back the pick and the shots
-  // it laid out.
+  // two when there are none; Single shot turns it off. One undo takes back the
+  // pick and the shots it laid out.
   const onSelectShots = React.useCallback(
     (choice: ShotsChoice) => {
       const live = freshVm();
       const board = live.storyboard;
       if (!board) return;
-      const content = freshContent();
-      const paramsByModel = board.autoParam === undefined
-        ? undefined
-        : resolveParamsEdit(content, { [board.autoParam]: choice === 'auto' }, live.model);
       const multi = choice === 'multi';
       const kind = multi ? strongestKind('edit', storyboardEntryKind(projectId, spaceId, nodeId)) : 'edit';
       runCanvasUndoBatch(projectId, spaceId, { kind }, () => {
-        setNodeShots(projectId, spaceId, nodeId, multi, paramsByModel);
+        setNodeShots(projectId, spaceId, nodeId, multi);
         if (multi) enterStoryboardShots(projectId, spaceId, nodeId, totalOf(board, live.params));
       });
     },
-    [projectId, spaceId, nodeId, freshVm, freshContent],
+    [projectId, spaceId, nodeId, freshVm],
   );
 
   // Reference and first frame are TOGGLES: start the pick when this node is not
@@ -761,13 +743,12 @@ function VideoGeneratePanelBody({
     // clears it, and the editor does not call back on unmount — so without
     // this line a talking-head task would carry the last mode's words.
     //
-    // On Multi-shot the prompt is the shots written out, for a model
-    // with no field for them, and nothing for Kling.
-    const freshPrompt = !fresh.promptRequired
-      ? ''
-      : run.sendsPrompt
-        ? (promptEditorRef.current?.serializePrompt(fresh.mentionTokens) ?? promptTextRef.current)
-        : (run.writtenPrompt ?? '');
+    // On Multi-shot the prompt is the shots written out.
+    const freshPrompt = videoPromptText(
+      fresh,
+      run,
+      () => promptEditorRef.current?.serializePrompt(fresh.mentionTokens) ?? promptTextRef.current,
+    );
     // One evaluation, its own inputs: the button asked the same question of
     // the RENDER-time view model, this asks it of live Yjs. Never reuse the
     // button's answer — React batching and live collaboration make a render
@@ -785,6 +766,14 @@ function VideoGeneratePanelBody({
     // What the model says it takes in one request, so the panel refuses the
     // same text the proposal tool already refuses (#1960).
     const maxInputChars = fresh.modelEntry?.max_input_chars;
+    const missing = videoMissing(
+      fresh.modelEntry,
+      fresh.mode,
+      fresh.slots,
+      fresh.slotUrls,
+      fresh.referenceUrls,
+      fresh.params,
+    );
     const verdict = evaluateExecute({
       promptText: freshPrompt,
       model: fresh.model,
@@ -792,14 +781,7 @@ function VideoGeneratePanelBody({
       isSubmitting: false,
       promptRequired: fresh.promptRequired,
       maxInputChars,
-      missing: videoMissing(
-        fresh.modelEntry,
-        fresh.mode,
-        fresh.slots,
-        fresh.slotUrls,
-        fresh.referenceUrls,
-        fresh.params,
-      ),
+      missing,
       pools: poolCounts(fresh.pool, fresh.referenceUrls),
       storyboard: run.gate,
       inputRefusal: latestRefusal.current,
@@ -818,11 +800,11 @@ function VideoGeneratePanelBody({
       const key = videoRefusalKey(verdict, fresh.slots, fresh.pool);
       // `max` comes from the same value the gate judged by, so the sentence
       // can never name a limit other than the one that refused; `kind` names
-      // the reference that is missing.
+      // the reference the first unmet requirement draws from the pool.
       if (key) {
         toast.warning(t(key, {
           max: maxInputChars ?? 0,
-          kind: poolKindOf(fresh.pool, verdict.slot) ?? 'other',
+          kind: missingReferenceKind(fresh.pool, missing[0] ?? []),
           // The storyboard refusals name the shot, the cap or the seconds.
           shot: verdict.shot ?? 0,
           limit: verdict.limit ?? 0,
@@ -839,22 +821,8 @@ function VideoGeneratePanelBody({
       spaceId,
       nodeId,
       panelKind: 'generateVideo',
-      buildPayload: () =>
-        buildVideoTaskPayload({
-          nodeId,
-          projectId,
-          spaceId,
-          model: fresh.model,
-          params: fresh.params,
-          generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
-          promptText: run.sendsPrompt || run.writtenPrompt !== undefined ? freshPrompt : undefined,
-          storyboardParams: run.params,
-          // The payload's source fields are built FROM the drawn slots, so a
-          // pick left behind by a mode or model switch has no way in.
-          slots: fresh.slots,
-          slotUrls: fresh.slotUrls,
-          poolParams: poolParams(fresh.pool, fresh.referenceUrls),
-        }),
+      // The same build a proposal card's run makes for this node (inner#2193).
+      buildPayload: () => videoTaskRequest({ projectId, spaceId, nodeId }, fresh, freshPrompt),
     });
   }, [
     nodeId,
@@ -1059,7 +1027,6 @@ function VideoGeneratePanelBody({
       params={stableParams}
       creditText={creditText}
       creditDetail={creditDetail}
-      creditAlso={creditAlso}
       mode={mode}
       referenceKinds={referenceKinds}
       onToggleMode={onToggleMode}
@@ -1107,12 +1074,13 @@ function VideoGeneratePanelBody({
       promptSlot={promptSlot}
       durationFloor={spec ? shots?.length : undefined}
       shots={vm.storyboard ? vm.shots : undefined}
-      shotsAuto={vm.storyboard?.autoParam !== undefined}
       onSelectShots={onSelectShots}
       onExit={closeActivePanel}
       onOpenPromptFullscreen={vm.promptRequired && (fragment || (spec && shots)) ? openPromptFullscreen : undefined}
       onSelectModel={onSelectModel}
       onChangeParams={onChangeParams}
+      outputCount={vm.outputCount}
+      onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />
   );
@@ -1134,8 +1102,8 @@ function videoRefusalKey(
   slots: readonly VideoSlot[],
   pool: ReferencePool,
 ): string | null {
-  // An empty pool param, or a group any member of which would do — every video
-  // model's group is the kinds its pool takes (the Reference to Video ones).
+  // An empty pool param, or a group any member of which would do; the toast
+  // names the kinds the unmet group draws from the pool.
   if (poolKindOf(pool, verdict.slot) !== undefined || verdict.refusal === 'sources-missing') {
     return 'canvas.generatePanel.errorNoReferenceMention';
   }

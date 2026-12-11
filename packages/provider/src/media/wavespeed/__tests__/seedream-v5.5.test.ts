@@ -9,24 +9,9 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { catalog, resolvedParams, shipped } from "../../../config/__tests__/shipped.js";
-import { buildBody } from "../../body.js";
+import { bodyOf } from "./wavespeed-run.js";
 
 const IMAGE = "https://cdn.example/image/pet.png";
-
-/**
- * The WaveSpeed body a run of this model sends, its params resolved as the application resolves them.
- * @param model - The model.
- * @param given - The run's params.
- * @returns The body.
- * @throws {Error} When the model is not in the catalog or has no WaveSpeed binding.
- */
-function bodyOf(model: string, given: Record<string, unknown>, prompt = "a cat"): Record<string, unknown> {
-  const entry = catalog().models.find((m) => m.name === model);
-  const binding = shipped().media.models[model]?.upstreams.find((b) => b.upstream === "wavespeed");
-  if (!entry || !binding) throw new Error(`${model} has no catalog entry or WaveSpeed binding`);
-  return buildBody(binding, { params: resolvedParams(entry, given), prompt });
-}
 
 describe("Seedream 5.5 edit", () => {
   it("sends the images and writes a reference to one as the upstream's image n", () => {

@@ -16,6 +16,8 @@
  */
 
 import { vi } from "vitest";
+import type * as CoreModule from "@breatic/core";
+import { ceilToCreditCent } from "@breatic/shared";
 // The real names, read from the one file that holds them. A relative path
 // because this stub must not pull the domain barrel (and the `ai` SDK behind
 // it); test code is exempt from the alias rule.
@@ -35,6 +37,8 @@ import {
   WEB_FETCH as REAL_WEB_FETCH,
 } from "../../../../domain/src/agent/tools/tool-names.js";
 import { STOPPED_BY_USER as REAL_STOPPED_BY_USER } from "../../../../domain/src/agent/tools/failure.js";
+// The shape a stored reply keeps a read document in, which the history replay parses with.
+import { readDocumentSchema as REAL_READ_DOCUMENT_SCHEMA } from "../../../../domain/src/agent/tools/read-document.js";
 // Pure rules about an address a caller hands over, which the routes read off
 // the barrel since they moved there (inner#1315); real, so a route checks an
 // address the way it does in production.
@@ -175,7 +179,9 @@ export const mocks = {
     getWithMessages: vi.fn(),
     deleteConversation: vi.fn(),
     createConversation: vi.fn(),
-    rename: vi.fn(),
+    update: vi.fn(),
+    move: vi.fn(),
+    agentStatuses: vi.fn(),
     // Read by the turn for the links web_fetch may read (inner#1664).
     getMessagesForLlm: vi.fn().mockResolvedValue([]),
   },
@@ -183,6 +189,14 @@ export const mocks = {
     getConversation: vi.fn().mockResolvedValue({ id: "conv-1", lastConsolidatedTurn: 0 }),
     getMessagesForLlm: vi.fn().mockResolvedValue([]),
   },
+  /**
+   * The one admission of a generation request (inner#2193 design 4.5.1), whose gates, hold, storage check and rows are
+   * pinned by its own suite in domain; a route suite drives what it answers.
+   */
+  admitGenerationRequest: vi.fn(),
+  reportRefusal: vi.fn(async (): Promise<unknown[]> => []),
+  /** A proposal card's run steps (inner#2193); pinned against Postgres by the canvas-run suite. */
+  runStepService: { startRun: vi.fn(), releaseDependentsOf: vi.fn(), takeRunStep: vi.fn(), sweepRunSteps: vi.fn() },
   taskService: {
     create: vi.fn().mockResolvedValue({ id: "task-1", taskType: "image" }),
     setJobId: vi.fn(),
@@ -487,9 +501,12 @@ mocks.notificationService.getById = mocks.notificationRepo.findById;
 /** The one frontend origin the mocked `env` allows. */
 const MOCK_FRONTEND_ORIGIN = "http://localhost:8000";
 
+/** What `coreMock` built, once a suite's `@breatic/core` factory ran; the domain doubles below write through it. */
+let mockedCore: Record<string, unknown> | undefined;
+
 export const coreMock = async (importOriginal: () => Promise<Record<string, unknown>>) => {
   const actual = await importOriginal();
-  return {
+  return (mockedCore = {
     ...actual,
     // Infra
     rawPg: Object.assign(
@@ -522,6 +539,11 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     sendMail: mocks.sendMail,
     setSession: vi.fn(),
     getSession: vi.fn(),
+    // Unit route fixtures share one admitted identity; real PG suites verify
+    // its account version, actor lock and consumer registry independently.
+    readSessionIdentity: vi.fn(async () => ({ userId: "user-1", accessVersion: 0 })),
+    registerAccountConsumer: vi.fn(async () => ({ isActive: () => true, release: async () => {} })),
+    withActorAdmission: vi.fn(async <T>(userId: string, callback: (tx: typeof mocks.activityTransaction, identity: { userId: string; accessVersion: number }) => Promise<T>, expectedVersion = 0): Promise<T> => callback(mocks.activityTransaction, { userId, accessVersion: expectedVersion })),
     // Fixtures across this suite build cookie headers with the bare name;
     // the per-deployment suffix is covered by session-store's own test.
     sessionCookieName: () => "breatic_session",
@@ -567,7 +589,7 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     frontendOriginFor: async () => MOCK_FRONTEND_ORIGIN,
     isTrustedFrontendOrigin: async (origin: string) => origin === MOCK_FRONTEND_ORIGIN,
     UnauthorizedError: actual.UnauthorizedError,
-  };
+  });
 };
 
 /**
@@ -620,7 +642,140 @@ function usageRecorderDouble(options: {
   };
 }
 
+/** Which keys a call runs on (inner#1953): the deployment's, unless a suite says otherwise. */
+const DEPLOYMENT_KEYS = async (): Promise<Record<string, unknown>> => ({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null });
+
+/** The running-slot double every route suite shares: a pending task's writes run as asked. */
+const RUNNING_SLOT = { withPendingTask: vi.fn(async <T>(_taskId: string, callback: () => Promise<T>): Promise<T | null> => callback()) };
+
+/**
+ * Doubles of the domain modules a route reaches for a run's task row, node rows and queue (inner#2193 design 4.5.1),
+ * written through this file's shared doubles so the suites keep observing `mocks.taskService`, `mocks.nodeTaskService`,
+ * `mocks.creditHoldService` and `mockQueueAdd`. Their own rules are pinned by domain's suites; domain source cannot be
+ * loaded here, because its own `@breatic/core` import does not reach `coreMock`. The key and refusal helpers that only
+ * read are loaded from source over doubled collaborators.
+ * @returns Their exports.
+ */
+async function domainWithDoubles(): Promise<Record<string, unknown>> {
+  vi.doMock("@domain/credit/creditHold.service.js", () => mocks.creditHoldService);
+  vi.doMock("@domain/provider/provider-keys.js", () => ({ resolveKeys: DEPLOYMENT_KEYS, runCallsLlm: () => false }));
+  /**
+   * The core the suite mocked, read when called: an import of `@breatic/core` from inside a mock factory reaches the
+   * unmocked module.
+   * @returns Its doubles.
+   * @throws {Error} When the suite did not mock core with `coreMock`.
+   */
+  const core = async (): Promise<typeof CoreModule> => {
+    if (mockedCore === undefined) throw new Error("domainMock's run doubles need coreMock");
+    return mockedCore as unknown as typeof CoreModule;
+  };
+  const { RowOpenFailed } = await import("../../../../domain/src/task/generation-rows.js");
+  /**
+   * Publish a node's counts through the shared emitter double, keeping a failure.
+   * @param docName - The canvas document.
+   * @param nodeId - The node.
+   * @param counts - Its counts.
+   * @param failures - Where a failure goes.
+   */
+  const publish = async (docName: string, nodeId: string, counts: unknown, failures: unknown[]): Promise<void> => {
+    try {
+      await mocks.emitNodeTaskCounts(mockRedis, docName, nodeId, counts, undefined);
+    } catch (err) {
+      failures.push(err);
+    }
+  };
+  return {
+    // The hold every run takes, over the shared `reserveCredits` double so a suite's hold figures still decide it, and
+    // the real cause a refusal is told as (it reads no config).
+    runHoldService: {
+      holdRefusalCause: (await import("../../../../domain/src/credit/run-hold.service.js")).holdRefusalCause,
+      holdRun: async (request: { projectId: string; userId: string; referenceId: string; required: number }, outer?: unknown): Promise<void> => {
+        const { env, getNodeTaskConfig, HoldRefused, SpendCapReachedError } = await core();
+        if (!env.CHARGING_ENABLED) return;
+        const amount = ceilToCreditCent(request.required);
+        const outcome = await mocks.creditHoldService.reserveCredits({
+          projectId: request.projectId, actorUserId: request.userId, referenceId: request.referenceId, amount, ttlMs: getNodeTaskConfig().default_budget_ms,
+        }, outer) as { ok: boolean; cap?: unknown; studioId: string; spendable: string; held: string; available: string };
+        if (outcome.ok) return;
+        if (outcome.cap !== undefined) throw new SpendCapReachedError(outcome.cap as never);
+        throw new HoldRefused(request.userId, amount, outcome as never);
+      },
+    },
+    ...(await import("../../../../domain/src/provider/media-run-keys.js")),
+    ...(await import("../../../../domain/src/model-catalog/run-refusals.js")),
+    ...(await import("../../../../domain/src/log-line.js")),
+    RowOpenFailed,
+    tasksQueue: () => {
+      mockCreateQueue("tasks");
+      return { add: mockQueueAdd };
+    },
+    admitGeneration: async (...args: unknown[]) => {
+      const [userId, projectId, spaceId, taskType, mode, params, model, source, id, keys, accessVersion = 0] = args as [string, string | undefined, ...unknown[]];
+      const { withActorAdmission, accountActivityRepo } = await core();
+      return withActorAdmission(userId, async (tx, identity) => {
+        const task = await mocks.taskService.create(userId, projectId, spaceId, taskType, mode, params, model, source, id, tx, keys, identity.accessVersion);
+        await accountActivityRepo.recordActivity({ userId, projectId: projectId ?? null, kind: "generation_started" }, tx);
+        return task;
+      }, accessVersion as number);
+    },
+    openGenerationRows: async (opts: { projectId: string; spaceId: string; nodeIds: string[]; startedByUserId: string; taskId: string; action: string; label: string }) => {
+      const docName = `project-${opts.projectId}/canvas-${opts.spaceId}`;
+      type Opened = Array<{ nodeId: string; rowId: string; counts: unknown }>;
+      const budgetMs = (await core()).getNodeTaskConfig().default_budget_ms;
+      const opened = (await RUNNING_SLOT.withPendingTask(opts.taskId, async () => {
+        const rows: Opened = [];
+        for (const nodeId of opts.nodeIds) {
+          try {
+            const row = await mocks.nodeTaskService.open({
+              projectId: opts.projectId, spaceId: opts.spaceId, nodeId, kind: "generation", action: opts.action,
+              startedByUserId: opts.startedByUserId, budgetMs, label: opts.label, taskId: opts.taskId,
+            }) as { id: string; counts: unknown };
+            rows.push({ nodeId, rowId: row.id, counts: row.counts });
+          } catch (err) {
+            throw new RowOpenFailed(nodeId, err);
+          }
+        }
+        return rows;
+      })) as Opened | null;
+      const publishFailures: unknown[] = [];
+      for (const row of opened ?? []) await publish(docName, row.nodeId, row.counts, publishFailures);
+      return { rows: (opened ?? []).map(({ nodeId, rowId }) => ({ nodeId, rowId })), publishFailures };
+    },
+    failOpenedRows: async (projectId: string, spaceId: string, rows: Array<{ nodeId: string; rowId: string }>, reason: string) => {
+      const failures: unknown[] = [];
+      for (const row of rows) {
+        const settled = await mocks.nodeTaskService.settle({ taskId: row.rowId, outcome: "failed", errorMessage: reason }) as { counts: unknown };
+        await publish(`project-${projectId}/canvas-${spaceId}`, row.nodeId, settled.counts, failures);
+      }
+      return failures;
+    },
+    recordJobId: async (taskId: string, jobId: string | undefined, event: string): Promise<unknown[]> => {
+      try {
+        await mocks.taskService.setJobId(taskId, jobId ?? "");
+        return [];
+      } catch (err) {
+        return [{ level: "error", event, fields: { err } }];
+      }
+    },
+    settleUnqueuedRun: async (taskId: string, reason: string, settleRows: () => Promise<void>) => {
+      const failures: unknown[] = [];
+      for (const settle of [() => mocks.creditHoldService.releaseHold(taskId), () => mocks.taskService.markFailed(taskId, reason), settleRows]) {
+        try {
+          await settle();
+        } catch (err) {
+          failures.push(err);
+        }
+      }
+      return failures;
+    },
+  };
+}
+
 export const domainMock = async () => ({
+  ...(await domainWithDoubles()),
+  admitGenerationRequest: mocks.admitGenerationRequest,
+  reportRefusal: mocks.reportRefusal,
+  runStepService: mocks.runStepService,
   // The real entry schemas and MemoryRefused. Loaded here: that file imports
   // @breatic/core, whose mock factory lives in this file, so a top-level
   // import waits on itself and the suite hangs.
@@ -631,12 +786,11 @@ export const domainMock = async () => ({
   watchModelCalls: (await import("../../../../domain/src/credit/model-call-watch.js")).watchModelCalls,
   // Which keys a call runs on (inner#1953): the deployment's, unless a suite says otherwise.
   // Plain functions, so a suite's `vi.resetAllMocks` leaves them answering.
-  resolveKeys: async () => ({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null }),
+  resolveKeys: DEPLOYMENT_KEYS,
   keysById: async () => null,
   // The real key helpers a run's admission reads (moved to domain, inner#2048 §12.4); they import types only.
   ...(await import("../../../../domain/src/provider/run-keys.js")),
   runCallsLlm: () => false,
-  runDescribesInput: () => false,
   // The same shape as the real one: every tool in the set gets the recorder.
   usageContextFor: (tools: Record<string, unknown>, usage: unknown) =>
     Object.fromEntries(Object.keys(tools).map((name) => [name, { usage }])),
@@ -660,13 +814,17 @@ export const domainMock = async () => ({
   emitNodeTaskCounts: mocks.emitNodeTaskCounts,
   nodeTaskService: mocks.nodeTaskService,
   taskService: mocks.taskService,
+  runningSlotService: RUNNING_SLOT,
   taskRepo: mocks.taskRepo,
   UNDERSTAND_PINS: REAL_UNDERSTAND_PINS,
   creditLotService: mocks.creditLotService,
   creditHoldService: mocks.creditHoldService,
   nodeHistoryService: mocks.nodeHistoryService,
   nodeHistoryRepo: mocks.nodeHistoryRepo,
-  modelCatalog: { getModelCatalog: vi.fn().mockReturnValue({ image: [], video: [], audio: [], tts: [], three_d: [], total: 0 }) },
+  modelCatalog: {
+    getModelCatalog: vi.fn().mockReturnValue({ image: [], video: [], audio: [], tts: [], three_d: [], total: 0 }),
+    getPricedModelCatalog: vi.fn().mockReturnValue({ image: [], video: [], audio: [], tts: [], three_d: [], total: 0 }),
+  },
   // #1580 #7 credit pre-check inputs (canvas + mini-tools routes).
   MIN_TASK_CREDIT_COST: 5,
   // Arithmetic, so the real one: a double would be a second copy of the rate.
@@ -711,6 +869,7 @@ export const domainMock = async () => ({
   GET_GENERATION_TEMPLATE: REAL_GET_GENERATION_TEMPLATE,
   // Read by the turn when it hands the document proposal the open document (inner#1509).
   PROPOSE_DOCUMENT_EDIT: REAL_PROPOSE_DOCUMENT_EDIT,
+  readDocumentSchema: REAL_READ_DOCUMENT_SCHEMA,
   // Read by the turn when it hands the 3D generation proposal the project (inner#1691).
   PROPOSE_SCENE_GENERATION: REAL_PROPOSE_SCENE_GENERATION,
   // Read by the turn when it hands the save its context (inner#1315).

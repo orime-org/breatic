@@ -79,7 +79,7 @@ let asked: { model: string; itemIndex: number; input: () => Promise<{ params: Re
 
 /**
  * The frozen lip-sync run of run-model-tools.lip-sync.test.ts: a 96-frame 25 fps source, two people (detection numbers 1
- * and 3) on one anchor, SAM3 on our wavespeed key, the lip-sync model on the payer's fal key.
+ * and 3) on one anchor, SAM3 on our wavespeed key, the lip-sync model on the payer's OpenRouter key.
  * @param anchorFrame - The people analysis's anchor, a grid frame.
  * @returns The plan.
  */
@@ -91,7 +91,7 @@ function lipSync(anchorFrame = 40): LipSyncPlan {
   return lipSyncPlan({ taskId: TASK, projectId: PROJECT, spaceId: "40000000-0000-4000-8000-000000000301", nodeId: NODE, model: LIPSYNC, trackingModel: TRACKER,
     modelKeys: {
       [TRACKER]: { keyId: null, route: { mode: "upstream", upstream: "wavespeed" } },
-      [LIPSYNC]: { keyId: "60000000-0000-4000-8000-000000000301", route: { mode: "upstream", upstream: "fal" } },
+      [LIPSYNC]: { keyId: "60000000-0000-4000-8000-000000000301", route: { mode: "upstream", upstream: "openrouter" } },
     },
     persons: people,
     layout: { preparation: [{ start: 0, end: 96 }], persons: people.length,

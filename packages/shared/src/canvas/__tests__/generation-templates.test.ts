@@ -21,6 +21,7 @@ import {
   type TemplateTextNode,
 } from '@shared/canvas/generation-templates.js';
 import { templateMarkTargets, templateSkeleton } from '@shared/canvas/template-expansion.js';
+import { templateStyleSet } from '@shared/canvas/template-styles.js';
 import { storyboardSpec } from '@shared/storyboard.js';
 import type { ParamDescriptor } from '@shared/types/model-catalog.js';
 import { PANEL_EDITOR_PARAM } from '@shared/types/generate-panel.js';
@@ -257,7 +258,7 @@ const FASHION_VIDEOS = FASHION.filter((id) => id !== 'try-on-still');
 const CINEMATIC = ['cinematic-15s-arc', 'landscape-3-shot', 'epic-fantasy-scifi', 'trailer-beat-3-shot', 'transformation-6-shot', 'long-form-acts'];
 
 /** The film style templates (inner#1817), in registry order. */
-const FILM_STYLES = ['film-style-still', 'film-style-shot', 'era-walkthrough-montage', 'style-sound-bed'];
+const FILM_STYLES = ['film-style-still'];
 
 /** The animated short templates (inner#1814), in registry order. */
 const ANIMATION = ['cartoon-gag', '3d-cartoon-short', 'stop-motion-short', 'anime-scene', 'anime-action-climax', 'anime-opening-15s'];
@@ -451,7 +452,6 @@ describe('generation templates', () => {
       ...FASHION_VIDEOS,
       ...SOCIAL_HOOK_VIDEOS,
       ...TALKING,
-      'film-style-shot',
       'era-walkthrough-montage',
       ...CINEMATIC,
       ...SPEED,
@@ -460,7 +460,7 @@ describe('generation templates', () => {
       ...COMIC_DRAMA_VIDEOS,
     ]);
     // inner#1825 changes this contract: audio had no template until the sound goal.
-    expect(templatesFor('audio').map((t) => t.id)).toEqual(['song-with-lyrics', 'style-sound-bed', ...SOUND_AUDIO]);
+    expect(templatesFor('audio').map((t) => t.id)).toEqual(['song-with-lyrics', ...SOUND_AUDIO]);
   });
 
   it('fixes the mode, model and the params the real runs settled on', () => {
@@ -469,7 +469,7 @@ describe('generation templates', () => {
     const QWEN = 'qwen-image-edit-multiple-angles';
     const T2V = 'seedance-2.5-text-to-video';
     const I2V = 'seedance-2.5-image-to-video';
-    const GPT_T2I = 'gpt-image-2.5-sunburst-text-to-image';
+    const GPT_T2I = 'gpt-image-2.6-sunburst-text-to-image';
     /** A 15-second widescreen H3 reference video, the music video's clip that plays the music it is given. */
     const H3_15: Pick<TemplateGenerateNode, 'type' | 'mode' | 'model' | 'params'> = { type: 'video', mode: 'ref', model: MINIMAX, params: { aspect_ratio: '16:9', duration: 15 } };
     /**
@@ -497,7 +497,7 @@ describe('generation templates', () => {
       'character-bible': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '4:3', resolution: '4k' } } },
       'expression-sheet': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9', resolution: '4k' } } },
       'character-design-from-text': {
-        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '3:4' } },
+        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '3:4' } },
         result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '4:3', resolution: '4k' } },
       },
       'single-view-refs-scene': {
@@ -515,7 +515,7 @@ describe('generation templates', () => {
       'character-showcase-orbit': { result: { type: 'video', mode: 'ref', model: MINIMAX, params: { aspect_ratio: '16:9', duration: 6 } } },
       'food-money-shot': ref(8),
       'recipe-process-montage': ref(15),
-      'dish-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '4:5' } } },
+      'dish-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '4:5' } } },
       'app-launch-promo': ref(15),
       'brand-origin-film': {
         result: { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '16:9', duration: 20, generate_audio: true }, shots: [{ seconds: 4 }, { seconds: 4 }, { seconds: 4 }, { seconds: 4 }, { seconds: 4 }] },
@@ -579,9 +579,9 @@ describe('generation templates', () => {
       'game-ui-livestream': ref(12, '9:16'),
       'travel-city-walk': ref(24),
       'twist-comedy-skit': ref(15),
-      'name-as-world-typography': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '3:4' } } },
+      'name-as-world-typography': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '3:4' } } },
       'destination-festival-poster': { result: { type: 'image', mode: 't2i', model: 'seedream-v5.5-text-to-image', params: { aspect_ratio: '3:4' } } },
-      'photo-paper-diorama': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '3:4' } } },
+      'photo-paper-diorama': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '3:4' } } },
       'product-ad-15s': {
         still: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '9:16' } },
         ...ref(15),
@@ -595,12 +595,12 @@ describe('generation templates', () => {
       'cartoon-gag': ref(5),
       '3d-cartoon-short': {
         result: { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '16:9', duration: 10, generate_audio: true } },
-        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '1:1' } },
+        design: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '1:1' } },
       },
       'stop-motion-short': ref(8, '1:1'),
       'anime-scene': {
         result: { type: 'video', mode: 'i2v', model: I2V, params: { duration: 6, generate_audio: true } },
-        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
+        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
       },
       'storyboard-sheet-9': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9', resolution: '4k' } } },
       'comic-page': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3', resolution: '4k' } } },
@@ -619,11 +619,7 @@ describe('generation templates', () => {
           shots: [{ seconds: 3 }, { seconds: 3 }, { seconds: 3 }, { seconds: 3 }],
         },
       },
-      'film-style-still': { result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } } },
-      'film-style-shot': {
-        result: { type: 'video', mode: 'i2v', model: I2V, params: { duration: 5, generate_audio: true } },
-        still: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
-      },
+      'film-style-still': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
       'era-walkthrough-montage': {
         result: { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '16:9', duration: 12, generate_audio: true } },
         silent: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
@@ -631,7 +627,6 @@ describe('generation templates', () => {
         nineties: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
         today: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
       },
-      'style-sound-bed': { result: { type: 'audio', mode: 't2m', model: 'lyria-3-pro-music', params: {} } },
       'anime-action-climax': ref(10, '16:9'),
       'anime-opening-15s': {
         result: {
@@ -655,10 +650,10 @@ describe('generation templates', () => {
         'right-voice': { type: 'audio', mode: 'tts', model: 'minimax-speech-2.8-hd', params: { emotion: 'neutral' } },
       },
       'talking-own-voice': { result: { type: 'video', mode: 'talking_head', model: 'omnihuman-1.5', params: {} } },
-      'product-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '1:1', resolution: '4k' } } },
+      'product-hero-still': { result: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '1:1', resolution: '4k' } } },
       'product-hero-motion': {
         result: { type: 'video', mode: 'i2v', model: I2V, params: { duration: 5, generate_audio: false } },
-        still: { type: 'image', mode: 'i2i', model: 'gpt-image-2.5-sunburst-edit', params: { aspect_ratio: '1:1' } },
+        still: { type: 'image', mode: 'i2i', model: 'gpt-image-2.6-sunburst-edit', params: { aspect_ratio: '1:1' } },
       },
       'product-turntable-360': ref(10, '1:1'),
       'product-particle-reveal': {
@@ -748,10 +743,10 @@ describe('generation templates', () => {
           shots: [{ seconds: 3 }, { seconds: 3 }, { seconds: 3 }, { seconds: 3 }, { seconds: 3 }],
         },
       },
-      'scene-plate': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
+      'scene-plate': { result: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } } },
       'drama-single-scene': {
         ...ref(15, '16:9'),
-        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.5-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
+        scene: { type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' } },
       },
       'short-drama-reversal': ref(15),
       'emotional-dialogue-timeline': {
@@ -897,7 +892,7 @@ describe('creative goals and triggers', () => {
       ...Object.fromEntries(SOCIAL_HOOKS.map((id) => [id, 'social-hooks'])),
       ...Object.fromEntries(POSTERS.map((id) => [id, 'posters'])),
       ...Object.fromEntries(FILM_STYLES.map((id) => [id, 'film-styles'])),
-      ...Object.fromEntries(CINEMATIC.map((id) => [id, 'cinematic'])),
+      ...Object.fromEntries(['era-walkthrough-montage', ...CINEMATIC].map((id) => [id, 'cinematic'])),
       ...Object.fromEntries(SPEED.map((id) => [id, 'speed'])),
       ...Object.fromEntries(SOUND.map((id) => [id, 'sound'])),
       ...Object.fromEntries(VIDEO_REMIX.map((id) => [id, 'video-remix'])),
@@ -973,8 +968,7 @@ describe('creative goals and triggers', () => {
       ['fashion', FASHION_VIDEOS],
       ['social-hooks', SOCIAL_HOOK_VIDEOS],
       ['talking', TALKING],
-      ['film-styles', ['film-style-shot', 'era-walkthrough-montage']],
-      ['cinematic', CINEMATIC],
+      ['cinematic', ['era-walkthrough-montage', ...CINEMATIC]],
       ['speed', SPEED],
       ['sound', ['clip-ambience-foley']],
       ['video-remix', VIDEO_REMIX],
@@ -982,7 +976,6 @@ describe('creative goals and triggers', () => {
     ]);
     expect(templateGoalsFor('audio').map(({ goal, templates }) => [goal, templates.map((one) => one.id)])).toEqual([
       ['music-video', ['song-with-lyrics']],
-      ['film-styles', ['style-sound-bed']],
       ['sound', SOUND_AUDIO],
     ]);
   });
@@ -1161,7 +1154,7 @@ describe('e-commerce ad templates (inner#1811)', () => {
     const still = byId('product-ad-15s')?.nodes.find((node) => node.key === 'still');
     expect(still?.role === 'generate' ? still.model : undefined).toBe('nano-banana-pro-edit-ultra');
     expect(note).toMatch(/still runs on nano-banana-pro-edit-ultra, which kept the product's proportions/);
-    expect(note).toContain('gpt-image-2.5-sunburst-edit changed them');
+    expect(note).toContain('GPT Image 2.5 Sunburst, since retired, changed them');
   });
 });
 
@@ -1539,7 +1532,7 @@ describe('sound, music and voice templates (inner#1825)', () => {
   const MUREKA_BGM = 'mureka-v9.5-generate-bgm';
   /** Each template's anchor, as the design's section 9 gives it. */
   const ANCHORS: Record<string, Settings> = {
-    'ambience-sfx-bed': { type: 'audio', mode: 'sfx', model: 'sfx-1.6-text-to-audio', params: { loop: true, duration: 30 } },
+    'ambience-sfx-bed': { type: 'audio', mode: 'sfx', model: 'sfx-1.6-text-to-audio', params: { duration: 30 } },
     'voice-line': { type: 'audio', mode: 'tts', model: 'minimax-speech-2.8-hd' },
     'two-voice-dialogue': { type: 'audio', mode: 'tts', model: 'gemini-3.8-flash-text-to-speech' },
     'underscore-bgm': { type: 'audio', mode: 't2m', model: MUREKA_BGM },
@@ -1548,7 +1541,7 @@ describe('sound, music and voice templates (inner#1825)', () => {
     'voice-clone-line': { type: 'audio', mode: 'voice_clone', model: 'minimax-voice-clone' },
     'score-for-my-video': { type: 'audio', mode: 'a2m', model: 'sonilo-video-to-music' },
     'music-mood-from-image': { type: 'audio', mode: 't2m', model: LYRIA },
-    'clip-ambience-foley': { type: 'video', mode: 't2v', model: 'kling-v3.0-4k-text-to-video', params: { generate_audio: false } },
+    'clip-ambience-foley': { type: 'video', mode: 't2v', model: 'seedance-2.5-text-to-video', params: { generate_audio: false } },
     'section-mapped-score': { type: 'audio', mode: 't2m', model: MUREKA_BGM },
   };
   /** Each template's inputs, as the design's section 9 gives them. */
@@ -1951,5 +1944,28 @@ describe('comic drama templates (inner#2090)', () => {
       { from: 'line', to: 'result', into: 'audio' },
     ]);
     expect(voice.inputs).toEqual([{ key: 'character', type: 'image', into: 'image' }]);
+  });
+});
+
+describe('film styles are for text to image only (inner#2274)', () => {
+  it('makes the film style still from the prompt alone, with no picture of the user to redraw', () => {
+    const still = byId('film-style-still');
+    expect(still?.inputs).toEqual([]);
+    expect(still?.edges).toEqual([]);
+    expect(still?.nodes).toEqual([
+      { key: 'result', role: 'generate', type: 'image', mode: 't2i', model: 'gpt-image-2.6-sunburst-text-to-image', params: { aspect_ratio: '16:9' }, styleWords: 'still' },
+    ]);
+  });
+
+  it('gives every film style a picture\'s words and a setting card\'s subject, and no shot or sound words', () => {
+    // `subject` is a document setting card's words (inner#2142), which no template node takes.
+    expect(templateStyleSet('film-styles').parts).toEqual(['still', 'subject']);
+  });
+
+  it('lets only text-to-image nodes take film style words', () => {
+    const takers = GENERATION_TEMPLATES.flatMap((template) =>
+      template.nodes.flatMap((node) => (node.role === 'generate' && node.styleWords !== undefined && template.styles === 'film-styles' ? [`${template.id}.${node.key} ${node.type} ${node.mode}`] : [])),
+    );
+    expect(takers).toEqual(['film-style-still.result image t2i']);
   });
 });

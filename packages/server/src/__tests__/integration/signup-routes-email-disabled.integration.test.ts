@@ -72,6 +72,12 @@ describe("sign-up without an email backend", () => {
     const body = (await res.json()) as { data: { status: string; recoveryCode: string; user: { email: string } } };
     expect(body.data.status).toBe("created");
     expect(body.data.user.email).toBe(email);
+    const terms = await app.request("/api/v1/auth/terms-version");
+    expect(terms.status).toBe(200);
+    expect(terms.headers.get("Cache-Control")).toBe("no-store");
+    expect(await terms.json()).toEqual({ data: { termsVersion: "2026-11-23" } });
+    const [row] = await sql`SELECT terms_version, terms_accepted_at FROM users WHERE email = ${email}`;
+    expect(row).toMatchObject({ terms_version: "2026-11-23", terms_accepted_at: expect.any(Date) });
     expect(body.data.recoveryCode).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/);
   });
 

@@ -71,11 +71,11 @@ describe("studio_upstream_clones.key_owner", () => {
   it("keeps one live clone of a source per key owner: the deployment's and an account's side by side", async () => {
     const { userId, studioId } = await seedStudio();
 
-    expect(await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "dep-voice", "deployment")).toBe(true);
-    expect(await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "acct-voice", userId)).toBe(true);
+    expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "dep-voice", "deployment")).toBe(true);
+    expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "acct-voice", userId)).toBe(true);
     // A second clone for an owner that already has one keeps the first.
-    expect(await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "dep-again", "deployment")).toBe(false);
-    expect(await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "acct-again", userId)).toBe(false);
+    expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "dep-again", "deployment")).toBe(false);
+    expect(await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "acct-again", userId)).toBe(false);
 
     const rows = await sql<{ upstream_id: string; key_owner: string }[]>`
       SELECT upstream_id, key_owner FROM studio_upstream_clones WHERE studio_id = ${studioId} AND deleted_at IS NULL ORDER BY upstream_id
@@ -85,8 +85,8 @@ describe("studio_upstream_clones.key_owner", () => {
 
   it("answers each key owner only its own clones", async () => {
     const { userId, studioId } = await seedStudio();
-    await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "dep-voice", "deployment");
-    await upstreamCloneRepo.recordClone(studioId, "fal", "voice", "sha-a", "acct-voice", userId);
+    await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "dep-voice", "deployment");
+    await upstreamCloneRepo.recordClone(studioId, "wavespeed", "voice", "sha-a", "acct-voice", userId);
 
     expect((await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], "deployment")).map((c) => c.upstreamId)).toEqual(["dep-voice"]);
     expect((await upstreamCloneRepo.liveClonesFor(studioId, ["sha-a"], userId)).map((c) => c.upstreamId)).toEqual(["acct-voice"]);
@@ -97,11 +97,11 @@ describe("studio_upstream_clones.key_owner", () => {
     const { studioId } = await seedStudio();
     await sql`
       INSERT INTO studio_upstream_clones (studio_id, upstream, kind, source_key, upstream_id, key_owner)
-      VALUES (${studioId}, 'fal', 'voice', 'sha-a', 'first', 'deployment')
+      VALUES (${studioId}, 'wavespeed', 'voice', 'sha-a', 'first', 'deployment')
     `;
     await expect(sql`
       INSERT INTO studio_upstream_clones (studio_id, upstream, kind, source_key, upstream_id, key_owner)
-      VALUES (${studioId}, 'fal', 'voice', 'sha-a', 'second', 'deployment')
+      VALUES (${studioId}, 'wavespeed', 'voice', 'sha-a', 'second', 'deployment')
     `).rejects.toMatchObject({ code: "23505" });
   });
 });

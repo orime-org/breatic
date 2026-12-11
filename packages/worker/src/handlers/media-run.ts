@@ -13,7 +13,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure, redactErrorText, redactText } from "@breatic/shared";
 import {
   accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
@@ -32,6 +32,8 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 /** The run a task asks for. */
 export interface MediaRun {
   taskId: string;
+  /** The key provider derives the upstream's client keys from; the task id when absent (inner#2037: one per cell). */
+  idempotencyKey?: string;
   /** The studio whose clone cache the run reads and writes; null leaves the cache alone. */
   studioId: string | null;
   model: string;
@@ -46,17 +48,21 @@ export interface MediaRun {
   displayName: string;
   /** The task's deadline, in epoch milliseconds. */
   deadlineAt: number;
-  /** How many outputs the task writes: 1 for a canvas generation, the tool's outputs for a mini-tool. */
-  outputCount: number;
+  /** How many outputs the task writes: 1 for a canvas generation; absent for a mini-tool, which gets every output back. */
+  outputCount?: number;
   /** Whether this pickup is the queue's last try, so provider gives an optional step up on any failure. */
   lastAttempt: boolean;
   /** The account's keys the media steps run on (inner#1953); absent on our keys. */
   keys?: KeySet;
-  /** The account's keys a language-model step inside the run runs on; absent on our keys. */
-  llmKeys?: KeySet;
   /** Whose keys make and reuse the run's clones: the account key row the media goes out on, or `deployment` for ours. */
   cloneOwner: upstreamCloneRepo.CloneKeyOwner;
 }
+
+/** What a send made by its own job needs of the run (inner#2160). */
+export type SyncRun = Pick<MediaRun, "taskId" | "studioId" | "cloneOwner" | "deadlineAt" | "lastAttempt" | "outputCount" | "keys">;
+
+/** What a send made by its own job reads and writes besides provider. */
+export type SyncDeps = Pick<MediaRunDeps, "runner" | "tickets" | "clones">;
 
 /** What the run reads and writes besides provider. */
 export interface MediaRunDeps {
@@ -75,10 +81,12 @@ export interface MediaRunDeps {
    */
   legacy(taskId: string): Promise<LegacyRows>;
   /**
-   * Run a description inside one of this process's reading places; throws `StillRunning` when none is free.
-   * @param work - The send.
+   * Make a send that is one synchronous upstream call outside this pickup (inner#2160): the queue's provider-sync job
+   * sends it while this job waits, holding no place. Absent, the send is made here. It checks the deadline itself
+   * before it adds a job, since only it knows whether a job already answered for this ticket.
+   * @param ticket - The stored send ticket.
    */
-  readingPlace<T>(work: () => Promise<T>): Promise<T>;
+  syncPlace?(ticket: MediaTicket): Promise<MediaAnswer>;
   /** How long a run that cannot store its ticket waits before its next pickup. */
   pollIntervalMs: number;
 }
@@ -111,7 +119,15 @@ function failureMessage(reason: Error, displayName: string): string {
   // An account's own key failed or is gone (inner#1953): the row names the key's code, the model, the upstream and why.
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
-  if (reason instanceof UpstreamTaskFailed) return `${reason.upstream} task failed: ${reason.upstreamError}`;
+  if (reason instanceof UpstreamTaskFailed) return redactText(`${reason.upstream} task failed: ${reason.upstreamError}`);
+  if (reason instanceof ToolNotOffered) return encodeTaskFailure("tool_not_offered");
+  // The run ended because its upstream is no longer offered here (inner#2312): running it again picks another. Only the
+  // last reason ended it; a withdrawn upstream the run moved off earlier stays before it in the list.
+  const last = reason instanceof NoUpstreamAvailable ? reason.reasons.at(-1) : undefined;
+  if (last?.kind === "not_offered") return encodeTaskFailure("upstream_not_offered", { model: displayName, upstream: last.upstream });
+  // The run's model left the catalog (inner#2082). Its display name has already been read off the replacement model, so
+  // the sentence names none.
+  if (last?.kind === "model_withdrawn") return encodeTaskFailure("model_retired");
   if (reason instanceof NoUpstreamAvailable && reason.reasons.length > 0 && reason.reasons.every((r) => r.kind === "missing_key")) {
     const envVars = reason.reasons.map((r) => (r.kind === "missing_key" ? r.envVar : ""));
     return encodeTaskFailure("model_not_configured", { model: displayName, envVars });
@@ -123,7 +139,7 @@ function failureMessage(reason: Error, displayName: string): string {
       return encodeTaskFailure("input_refused", { model: displayName, ...(limit === undefined ? {} : { limit }) });
     }
   }
-  return reason.message;
+  return redactErrorText(reason);
 }
 
 /**
@@ -135,6 +151,18 @@ function failureMessage(reason: Error, displayName: string): string {
  */
 export function keyFailureStored(keyFailure: NonNullable<ReturnType<typeof accountKeyFailureIn>>, about: Parameters<typeof encodeTaskFailure>[1] = {}): string {
   return encodeTaskFailure(keyFailure.kind, { ...about, upstream: keyFailure.upstream, keyReason: keyFailure.reason });
+}
+
+/** A mini-tool run queued for a tool the registry no longer holds (inner#2312). */
+export class ToolNotOffered extends Error {
+  /**
+   * Name the tool.
+   * @param toolId - The tool's registry id.
+   */
+  constructor(readonly toolId: string) {
+    super(`mini-tool ${toolId} is no longer offered`);
+    this.name = "ToolNotOffered";
+  }
 }
 
 /** A run provider answered failed: an upstream refused or failed it, or no upstream can take it. */
@@ -188,12 +216,12 @@ function durationsOf(params: Readonly<Record<string, unknown>>, lengths: Readonl
 }
 
 /**
- * The account key sets a run hands every call to provider, each left out on our keys.
+ * The account key set a run hands every call to provider, left out on our keys.
  * @param run - The run.
- * @returns The fields.
+ * @returns The field.
  */
-function keyBounds(run: MediaRun): { keys?: KeySet; llmKeys?: KeySet } {
-  return { ...(run.keys !== undefined && { keys: run.keys }), ...(run.llmKeys !== undefined && { llmKeys: run.llmKeys }) };
+function keyBounds(run: SyncRun): { keys?: KeySet } {
+  return run.keys === undefined ? {} : { keys: run.keys };
 }
 
 /**
@@ -215,7 +243,7 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
   }
   const shas = [...new Set(Object.values(sourceKeys))];
   const clones = run.studioId === null ? [] : await deps.clones.liveClonesFor(run.studioId, shas, run.cloneOwner);
-  const options = { idempotencyKey: run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
+  const options = { idempotencyKey: run.idempotencyKey ?? run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
   const left = (legacy.providerTaskId ?? null) !== null || (legacy.steps ?? []).length > 0;
   return left
     ? deps.runner.ticketFromLegacy(run.model, input, run.route, options, legacy)
@@ -234,8 +262,10 @@ async function resume(run: MediaRun, deps: MediaRunDeps, held: taskRepo.StoredTi
   const ticket = held.ticket as MediaTicket;
   const state = ticketState(ticket);
   if (state.phase === "running") return deps.runner.poll(ticket, { deadlineAt: run.deadlineAt, finalAsk: Date.now() >= run.deadlineAt, ...keyBounds(run) });
-  if (held.sendingAt !== null) return deps.runner.recover(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
-  return { state: "send", ticket, step: { kind: state.step }, clones: [], retiredClones: [], warnings: [] };
+  // A synchronous send is made by its own job, which writes the sending mark and recovers a send it cut itself.
+  const sync = state.sync === true && deps.syncPlace !== undefined;
+  if (held.sendingAt !== null && !sync) return deps.runner.recover(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
+  return { state: "send", ticket, step: { kind: state.step, ...(state.sync && { sync: true as const }) }, clones: [], retiredClones: [], warnings: [] };
 }
 
 /**
@@ -244,7 +274,7 @@ async function resume(run: MediaRun, deps: MediaRunDeps, held: taskRepo.StoredTi
  * @param deps - Its dependencies.
  * @param answer - The answer.
  */
-async function absorb(run: MediaRun, deps: MediaRunDeps, answer: MediaAnswer): Promise<void> {
+export async function absorb(run: SyncRun, deps: SyncDeps, answer: MediaAnswer): Promise<void> {
   for (const warning of answer.warnings) logger.warn({ taskId: run.taskId, ...warning.detail }, warning.code);
   if (run.studioId === null) return;
   for (const clone of answer.clones) await deps.clones.recordClone(run.studioId, clone.upstream, clone.kind, clone.sourceKey, clone.upstreamId, run.cloneOwner);
@@ -274,9 +304,44 @@ async function store(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket, sto
  * @param ticket - The ticket, stored.
  * @returns provider's answer.
  */
-async function sendOnce(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket): Promise<MediaAnswer> {
+async function sendOnce(run: SyncRun, deps: SyncDeps, ticket: MediaTicket): Promise<MediaAnswer> {
   await deps.tickets.markSending(run.taskId);
   return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, final: run.lastAttempt, ...keyBounds(run) });
+}
+
+/**
+ * Make a synchronous send in its own job (inner#2160): a send of this ticket that an earlier delivery of the job cut,
+ * its mark still on the row, is recovered first, as a pickup recovers one; then the ticket is sent with the mark set.
+ * @param run - What the send needs of the run.
+ * @param deps - Its dependencies.
+ * @param ticket - The stored send ticket.
+ * @returns provider's answer; the recovery's own when it found the step running upstream.
+ */
+export async function sendSyncStep(run: SyncRun, deps: SyncDeps, ticket: MediaTicket): Promise<MediaAnswer> {
+  const held = await deps.tickets.getProviderTicket(run.taskId);
+  if (held.sendingAt === null) return sendOnce(run, deps, ticket);
+  const recovered = await deps.runner.recover(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
+  if (recovered.state !== "send") return recovered;
+  // The recovery's warnings (a possible duplicate cost) are logged here; the send's answer goes back to the run.
+  await absorb(run, deps, { ...recovered, clones: [], retiredClones: [] });
+  return sendOnce(run, deps, recovered.ticket);
+}
+
+/**
+ * What a finished run hands back: its outputs up to those the task writes (every one when it names no count), and
+ * what it cost.
+ * @param run - The run.
+ * @param answer - provider's done answer.
+ * @returns The finished run.
+ */
+export function doneOf(run: Pick<MediaRun, "outputCount">, answer: Extract<MediaAnswer, { state: "done" }>): MediaRunDone {
+  return {
+    outputs: answer.outputs.slice(0, run.outputCount),
+    costs: answer.costs,
+    servedBy: answer.servedBy,
+    passedOverCosts: answer.passedOverCosts,
+    ...(answer.notice && { notice: answer.notice }),
+  };
 }
 
 /**
@@ -284,7 +349,7 @@ async function sendOnce(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket):
  * @param run - The run.
  * @param deps - Its dependencies.
  * @returns What the run made, its costs and the upstream that served it.
- * @throws {StillRunning} When the run is running upstream, or no reading place is free for its description.
+ * @throws {StillRunning} When the run is running upstream.
  * @throws {MediaRunFailed} When provider answered the run failed.
  * @throws {DeadlinePassed} When the deadline passed before a step could be sent, or cut a call.
  * @throws {SendNotAccepted} When the upstream did not take a step; the queue retries it.
@@ -309,13 +374,7 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
       switch (answer.state) {
         case "done":
           // The mark of a send that finished the run stays until the caller records the result (design §12.2).
-          return {
-            outputs: answer.outputs.slice(0, run.outputCount),
-            costs: answer.costs,
-            servedBy: answer.servedBy,
-            passedOverCosts: answer.passedOverCosts,
-            ...(answer.notice && { notice: answer.notice }),
-          };
+          return doneOf(run, answer);
         case "failed":
           await unmark();
           throw new MediaRunFailed(answer.reason, answer.costs, run.displayName);
@@ -324,21 +383,25 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
           await unmark();
           throw new StillRunning(answer.askAgainAt);
         case "send": {
+          const { syncPlace } = deps;
+          const viaSync = answer.step.sync === true && syncPlace !== undefined;
+          const newer = answer.ticket.version !== storedVersion;
           await store(run, deps, answer.ticket, storedVersion);
           storedVersion = answer.ticket.version;
-          await unmark();
+          // A mark belongs to the send of the ticket stored before; one a sync job wrote for this ticket stays its own.
+          if (newer || !viaSync) await unmark();
+          const ticket = answer.ticket;
+          if (viaSync) {
+            // The sync job writes the mark; it stays on the row until the answer it gave is stored.
+            marked = true;
+            answer = await syncPlace(ticket);
+            break;
+          }
           // Nothing new goes out past the deadline; a step already sent is still asked about.
           assertBeforeDeadline(run.deadlineAt);
-          const ticket = answer.ticket;
-          /**
-           * Send the ticket, the mark written first.
-           * @returns provider's answer.
-           */
-          const sent = async (): Promise<MediaAnswer> => {
-            marked = true;
-            return sendOnce(run, deps, ticket);
-          };
-          answer = answer.step.kind === "describe" ? await deps.readingPlace(sent) : await sent();
+          // sendOnce writes the sending mark before it sends.
+          marked = true;
+          answer = await sendOnce(run, deps, ticket);
           break;
         }
       }
@@ -348,7 +411,6 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
     // unanswered keeps its mark, so the next pickup recovers it.
     if (error instanceof SendNotAccepted) await deps.tickets.clearSending(run.taskId);
     // provider's deadline is the task's: the run ends the way every call on the task's chain ends there.
-    // Its cause is kept: a billed answer the deadline cut still reaches the failed run's costs.
     if (error instanceof ProviderDeadlinePassed) throw new DeadlinePassed(error);
     throw error;
   }

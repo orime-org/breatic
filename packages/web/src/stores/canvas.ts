@@ -9,38 +9,25 @@ import type { SpaceRefusal } from '@web/data/yjs/space-write';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
 
 /**
- * A create intent posted by chrome for the canvas to fulfil.
- *
- * The mailbox exists because whoever asks has no viewport of its own: the
- * node-library button sits in chrome, and a proposal card sits in the chat
- * column. Both post what they want built and let the canvas decide where it
- * goes, so both travel this way -- one node type, or a whole wired group.
+ * A create intent posted by chrome for the canvas to fulfil: the node-library
+ * button sits in chrome with no viewport of its own, so it posts the type and
+ * the canvas decides where the node goes.
  */
-export type CreateIntent = CanvasNodeFields['type'] | ProposalIntent;
+export type CreateIntent = CanvasNodeFields['type'];
 
 /**
- * A press of a proposal card: the group, and the press's own reply. The canvas answers on `settle` once the group
- * is placed or could not be, which can come after its paste request answers (inner#2171), so the answer reaches the
- * press that asked whatever happened to the card or the chat meanwhile.
+ * A press of a proposal card (inner#2193): the group, the canvas it goes to, and the press's own reply. The canvas
+ * answers on `settle` once the group is placed or could not be, which can come after its paste request answers
+ * (inner#2171), so the answer reaches the press that asked whatever happened to the card or the chat meanwhile.
  */
-export interface ProposalIntent {
+export interface ProposalPlacement {
+  /** The canvas that takes it; null while the canvas the card asked to be made does not exist yet. */
+  spaceId: string | null;
   proposal: CanvasProposal;
+  /** Which of the card's buttons posted it: after Run the server generates, so no generation panel opens. */
+  kind: 'place' | 'run';
+  /** The card's answer, called once; it also tells one placement from another, as the store copies the rest. */
   settle: (outcome: ProposalOutcome) => void;
-}
-
-/**
- * Whether this intent is a group rather than a single node.
- *
- * The single-node path reads the intent as the node's type, so a proposal
- * arriving there would be read as a type string and silently dropped.
- * @param intent - What the mailbox holds.
- * @returns True when it carries a proposal.
- * @throws {never} Never.
- */
-export function isProposalIntent(
-  intent: CreateIntent,
-): intent is ProposalIntent {
-  return typeof intent !== 'string';
 }
 
 /**
@@ -63,10 +50,10 @@ export type ViewportCommand =
 export type HistoryCommand = 'undo' | 'redo';
 
 /**
- * What became of a posted proposal: placed, failed, or refused by the size
+ * What became of a posted proposal: placed (with its nodes' ids in proposal order), failed, or refused by the size
  * cap because the Space is full, over its ceiling or resyncing (inner#1790).
  */
-export type ProposalOutcome = 'placed' | 'failed' | SpaceRefusal;
+export type ProposalOutcome = { placed: readonly string[] } | 'failed' | SpaceRefusal;
 
 /**
  * Canvas UI store — non-Yjs UI state for the canvas viewport.
@@ -94,22 +81,17 @@ interface CanvasState {
    * `restoreViewPreferences`.
    */
   snapToGrid: boolean;
-  /** The account minimap and snap changes are stored under; unset before a project opens. */
+  /** Clicking a node opens its generation panel below it. Remembered per account (inner#2253). */
+  generatePanelOnSelect: boolean;
+  /** Clicking a node shows its tools above it. Remembered per account (inner#2253). */
+  toolsOnSelect: boolean;
+  /** The account view preference changes are stored under; unset before a project opens. */
   viewPreferencesOwner: string | undefined;
   showLockedOverlay: boolean;
   /** Chrome → canvas mailbox: what to create at the viewport centre. */
   pendingNodeCreate: CreateIntent | null;
-  /**
-   * Whether a canvas is mounted and reading the mailbox.
-   *
-   * A proposal card sits in the chat column, which is beside the canvas, not
-   * inside it: without this it would post into a mailbox nobody is holding and
-   * the user would press a button that silently did nothing. Asking the
-   * canvas rather than reading which space is open keeps the chat column out
-   * of the space state entirely -- what it needs to know is whether anyone is
-   * listening, and only the listener can answer that.
-   */
-  canvasListening: boolean;
+  /** Chat → canvas mailbox: a proposal card's group, for the canvas it names (inner#2193). */
+  pendingProposalPlacement: ProposalPlacement | null;
   /**
    * Chrome → canvas mailbox: files picked from the left "upload assets" button
    * for the canvas to turn into nodes at the viewport centre. The picker lives
@@ -134,7 +116,7 @@ interface CanvasState {
   setHoverNodeId: (id: string | null) => void;
   setZoom: (zoom: number) => void;
   /**
-   * Load this account's minimap and snap, defaults when nothing is stored, and
+   * Load this account's minimap, snap and on-select panels, defaults when nothing is stored, and
    * store later changes under the same account.
    */
   restoreViewPreferences: (userId: string | undefined) => void;
@@ -142,11 +124,22 @@ interface CanvasState {
   toggleMinimap: () => void;
   setSnapToGrid: (enabled: boolean) => void;
   toggleSnapToGrid: () => void;
+  setGeneratePanelOnSelect: (enabled: boolean) => void;
+  setToolsOnSelect: (enabled: boolean) => void;
   setShowLockedOverlay: (show: boolean) => void;
-  /** Post a create intent (node-library pick, or an accepted proposal). */
+  /** Post a create intent (node-library pick). */
   requestNodeCreate: (intent: CreateIntent) => void;
-  /** Say whether a canvas is holding the mailbox (the canvas, on mount / unmount). */
-  setCanvasListening: (listening: boolean) => void;
+  /** Post a proposal card's group for a canvas; a later press replaces one not yet taken, answering it as failed. */
+  requestProposalPlacement: (placement: ProposalPlacement) => void;
+  /** Hand this group, while it waits for the canvas being made, to that canvas once it exists. */
+  bindProposalPlacement: (placement: ProposalPlacement, spaceId: string) => void;
+  /**
+   * Take the group posted for this canvas, if any.
+   * @returns The placement, or null.
+   */
+  takeProposalPlacement: (spaceId: string) => ProposalPlacement | null;
+  /** Drop this group, while it waits, when its canvas could not be made or opened, telling its card it failed. */
+  dropProposalPlacement: (placement: ProposalPlacement) => void;
   /** Clear the mailbox once the canvas has fulfilled the intent. */
   consumePendingNodeCreate: () => void;
   /** Post picked upload files from chrome (left "upload assets" button). */
@@ -171,9 +164,10 @@ interface CanvasState {
    * Reset the per-project canvas SESSION state to fresh (leaving a project must
    * not carry its selection or a pending request into the next entry, #1771;
    * each canvas's panel and pick go with `canvasSessions.clear()`).
-   * Viewport PREFERENCES (`minimapVisible`, `snapToGrid`, `zoom`) are kept — they
-   * are "how I like my canvas", not "what I was doing in this project";
-   * `restoreViewPreferences` loads the first two for the next project's
+   * Viewport PREFERENCES (`minimapVisible`, `snapToGrid`, `generatePanelOnSelect`,
+   * `toolsOnSelect`, `zoom`) are kept — they are "how I like my canvas", not
+   * "what I was doing in this project"; `restoreViewPreferences` loads all but
+   * `zoom` for the next project's
    * account, and `zoom` re-syncs from the mounting canvas.
    */
   reset: () => void;
@@ -188,10 +182,12 @@ export const useCanvasStore = create<CanvasState>()(
     minimapVisible: true,
     // Snap-to-grid ships OFF — free placement is the default, snapping is opt-in.
     snapToGrid: false,
+    generatePanelOnSelect: true,
+    toolsOnSelect: true,
     viewPreferencesOwner: undefined,
     showLockedOverlay: false,
     pendingNodeCreate: null,
-    canvasListening: false,
+    pendingProposalPlacement: null,
     pendingUploadFiles: null,
     pendingViewportCommand: null,
     pendingHistoryCommand: null,
@@ -219,10 +215,12 @@ export const useCanvasStore = create<CanvasState>()(
         s.zoom = zoom;
       }),
     restoreViewPreferences: (userId) => {
-      const { minimapVisible, snapToGrid } = readUserPreferences(userId);
+      const { minimapVisible, snapToGrid, generatePanelOnSelect, toolsOnSelect } = readUserPreferences(userId);
       set((s) => {
         s.minimapVisible = minimapVisible;
         s.snapToGrid = snapToGrid;
+        s.generatePanelOnSelect = generatePanelOnSelect;
+        s.toolsOnSelect = toolsOnSelect;
         s.viewPreferencesOwner = userId;
       });
     },
@@ -240,6 +238,18 @@ export const useCanvasStore = create<CanvasState>()(
       writeUserPreference(get().viewPreferencesOwner, { snapToGrid: enabled });
     },
     toggleSnapToGrid: () => get().setSnapToGrid(!get().snapToGrid),
+    setGeneratePanelOnSelect: (enabled) => {
+      set((s) => {
+        s.generatePanelOnSelect = enabled;
+      });
+      writeUserPreference(get().viewPreferencesOwner, { generatePanelOnSelect: enabled });
+    },
+    setToolsOnSelect: (enabled) => {
+      set((s) => {
+        s.toolsOnSelect = enabled;
+      });
+      writeUserPreference(get().viewPreferencesOwner, { toolsOnSelect: enabled });
+    },
     setShowLockedOverlay: (show) =>
       set((s) => {
         s.showLockedOverlay = show;
@@ -248,10 +258,38 @@ export const useCanvasStore = create<CanvasState>()(
       set((s) => {
         s.pendingNodeCreate = intent;
       }),
-    setCanvasListening: (listening) =>
+    requestProposalPlacement: (placement) => {
+      const replaced = get().pendingProposalPlacement;
       set((s) => {
-        s.canvasListening = listening;
-      }),
+        s.pendingProposalPlacement = placement;
+      });
+      // Its card waits on an answer, and its buttons stay busy until one comes.
+      replaced?.settle('failed');
+    },
+    bindProposalPlacement: (placement, spaceId) => {
+      if (get().pendingProposalPlacement?.settle !== placement.settle) return;
+      set((s) => {
+        if (s.pendingProposalPlacement !== null && s.pendingProposalPlacement.spaceId === null) {
+          s.pendingProposalPlacement.spaceId = spaceId;
+        }
+      });
+    },
+    takeProposalPlacement: (spaceId) => {
+      const placement = get().pendingProposalPlacement;
+      if (placement === null || placement.spaceId !== spaceId) return null;
+      set((s) => {
+        s.pendingProposalPlacement = null;
+      });
+      return placement;
+    },
+    dropProposalPlacement: (dropped) => {
+      const placement = get().pendingProposalPlacement;
+      if (placement === null || placement.settle !== dropped.settle) return;
+      set((s) => {
+        s.pendingProposalPlacement = null;
+      });
+      placement.settle('failed');
+    },
     consumePendingNodeCreate: () =>
       set((s) => {
         s.pendingNodeCreate = null;
@@ -293,20 +331,25 @@ export const useCanvasStore = create<CanvasState>()(
         s.canUndo = canUndo;
         s.canRedo = canRedo;
       }),
-    reset: () =>
+    reset: () => {
+      // A placement still waiting is answered, as a replaced one is: the press waiting on it ends on its card.
+      const waiting = get().pendingProposalPlacement;
       set((s) => {
         s.selectedNodeIds = [];
         s.hoverNodeId = null;
         s.showLockedOverlay = false;
         s.pendingNodeCreate = null;
+        s.pendingProposalPlacement = null;
         s.pendingUploadFiles = null;
         s.pendingViewportCommand = null;
         s.pendingHistoryCommand = null;
         s.pendingRename = null;
         s.canUndo = false;
         s.canRedo = false;
-        // `minimapVisible` / `snapToGrid` / `zoom` are viewport preferences, not
+        // `minimapVisible` / `snapToGrid` / the on-select switches / `zoom` are viewport preferences, not
         // session state — deliberately NOT reset here (see the interface doc).
-      }),
+      });
+      waiting?.settle('failed');
+    },
   })),
 );

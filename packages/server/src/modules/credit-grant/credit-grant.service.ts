@@ -8,6 +8,7 @@ import { serializeCreditMicro, parseCreditDecimal } from "@breatic/shared";
 import { creditLotService, creditLotRepo, studioMembersRepo } from "@breatic/domain";
 import * as operationRepo from "@server/modules/credit-grant/credit-grant.repo.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
+import { sendCreditArrivalMail } from "@server/modules/credit/credit-arrival-mail.js";
 
 /** The signed original request identity and normalized intent. */
 export interface GrantRequest { userId: string; key: string; hash: string; adminId: string; body: CreditGrantWrite }
@@ -66,31 +67,41 @@ export async function operation(key: string): Promise<GrantAnswer<CreditGrantRes
 }
 
 /**
- * Commit one original decision together with every funding and repayment fact.
+ * Commit one original decision together with every funding and repayment fact,
+ * then tell the account by mail when this call applied it.
  * @param request - The signed identity and normalized original intent.
  * @returns Its original result, or a conflict when another intent owns the key.
  * @throws {Error} When any write fails; the enclosing transaction rolls back.
  */
 export async function grant(request: GrantRequest): Promise<GrantAnswer<CreditGrantResult>> {
-  return db.transaction(async (tx): Promise<GrantAnswer<CreditGrantResult>> => {
+  const { answer, arrival } = await db.transaction(async (tx): Promise<{ answer: GrantAnswer<CreditGrantResult>; arrival: Parameters<typeof sendCreditArrivalMail>[0] | null }> => {
     await operationRepo.lockOperationKey(request.key, tx);
     const previous = await operationRepo.findOperation(request.key, tx);
-    if (previous !== null) return previous.requestHash === request.hash
-      ? { status: 200, body: previous.result } : { status: 409, body: { code: "idempotency_conflict" } };
+    if (previous !== null) return { arrival: null, answer: previous.requestHash === request.hash
+      ? { status: 200, body: previous.result } : { status: 409, body: { code: "idempotency_conflict" } } };
     const operation = { key: request.key, accountId: request.userId, adminId: request.adminId, requestHash: request.hash, recordedAt: new Date().toISOString() };
     let result: CreditGrantResult;
+    let studioName: string | null = null;
     if (!env.CHARGING_ENABLED) result = { status: "refused", operation, code: "payments_disabled" };
     else {
       const identity = await lockIdentity(request.userId, tx);
       if (identity.code !== null) result = { status: "refused", operation, code: identity.code };
       else if (identity.studio!.id !== request.body.expectedPersonalStudioId) result = { status: "refused", operation, code: "personal_studio_changed" };
-      else result = { status: "applied", operation, ...await creditLotService.grantOperatorCredits({
-        userId: request.userId, studioId: identity.studio!.id, kind: request.body.kind, credits: request.body.credits,
-        reason: request.body.reason, operationKey: request.key, adminId: request.adminId,
-      }, tx) };
+      else {
+        studioName = identity.studio!.name;
+        result = { status: "applied", operation, ...await creditLotService.grantOperatorCredits({
+          userId: request.userId, studioId: identity.studio!.id, kind: request.body.kind, credits: request.body.credits,
+          reason: request.body.reason, operationKey: request.key, adminId: request.adminId,
+        }, tx) };
+      }
     }
     result = creditGrantResultSchema.parse(result);
     await operationRepo.insertOperation({ ...request, result }, tx);
-    return { status: 200, body: result };
+    return { answer: { status: 200, body: result }, arrival: result.status !== "applied" ? null : {
+      userId: request.userId, source: result.sourceKind, credits: result.grantedCredits, repaidCredits: result.repaidCredits,
+      availableCredits: result.remainingCredits, studioName: studioName!,
+    } };
   });
+  if (arrival !== null) await sendCreditArrivalMail(arrival);
+  return answer;
 }

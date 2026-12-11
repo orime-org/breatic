@@ -81,8 +81,7 @@ describe('what carries the body to the bottom of the scroller', () => {
 
   it('still names it once the panel is beside the text', async () => {
     show();
-    await userEvent.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await userEvent.click(await screen.findByTestId('doc-doc-menu-comments'));
+    await userEvent.click(screen.getByTestId('doc-rail-comments'));
     await screen.findByTestId('doc-comment-rail');
 
     expect(document.querySelectorAll(GROWN)).toHaveLength(1);

@@ -3,11 +3,12 @@
 
 export { priceUsd, type PriceContract } from "@provider/pricing/evaluate.js";
 export {
-  describesInput,
   estimateCost,
   inputRefusal,
   orderByPrice,
   parsePricingRules,
+  routeOn,
+  vendorRefusal,
   type Availability,
   type CloneKind,
   type Estimate,

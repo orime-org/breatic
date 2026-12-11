@@ -95,7 +95,9 @@ describe("get_generation_template", () => {
       }
     }
     setLocale("en");
-  });
+  // Every template is read in both locales and each generate node priced on every configured upstream, so the whole
+  // run takes several seconds alone and more under the parallel suite.
+  }, 60_000);
 
   it("says how to send a template's nodes", async () => {
     const said = await read("storyboard-grid-25");
@@ -165,7 +167,7 @@ describe("a multi-node template's full text", () => {
     expect(said).toContain('"design" into "result" by "pool"');
     expect(said).toContain('{"ref": <index of the node wired in for node "design">}');
     expect(said).toContain('"kind":"note"');
-    expect(said).toContain('"design": generate image, t2i, gpt-image-2.5-sunburst-text-to-image');
+    expect(said).toContain('"design": generate image, t2i, gpt-image-2.6-sunburst-text-to-image');
   });
 });
 
@@ -205,7 +207,7 @@ describe("a template with a shot list (inner#1816)", () => {
       "A template node with shots is written out shot by shot: send it shots and no prompt, their durations adding up to the node's duration: " +
         "the one you write in its params, else the template's while the node keeps the template's mode and model; " +
         "on another mode or model, write one. " +
-        "On a mode or model that takes no shots, or with params letting the model plan its own shots, send a prompt instead, the template's shots written as one.",
+        "On a mode or model that takes no shots, send a prompt instead, the template's shots written as one.",
     );
     expect(said).not.toContain("multi_shot");
     expect(said).not.toContain("the template's while the node keeps the template's mode and model, otherwise one you set in its params");
@@ -233,7 +235,29 @@ describe("what one apply of a template costs (inner#1816)", () => {
     return Promise.all(generates.map((node) => estimateModelCredits(node.model, { params: node.params })));
   }
 
-  for (const [id, count] of [["carried-object-transition", 3], ["vertical-15s-quick-tip", 1]] as const) {
+  it("gives the sum as a ceiling when a node is priced up to, as carried-object-transition's image-to-video is on OpenRouter (inner#2160)", async () => {
+    const each = await estimates("carried-object-transition");
+    expect(each.map((one) => one?.bound)).toContain("at_most");
+    expect(each.map((one) => one?.bound)).not.toContain("at_least");
+    const sum = each.reduce((total, one) => total + (one?.credits ?? 0), 0);
+    expect(await read("carried-object-transition")).toContain(`At its settings this template costs up to ${formatCredits(sum, "en-US")} credits.`);
+  });
+
+  it("leaves a per-1000-characters rate out of the sum, as a proposal's total does, so voice-line has no total built from it (inner#2160)", async () => {
+    const each = await estimates("voice-line");
+    expect(each.map((one) => one?.bound)).toEqual(["per_thousand_chars"]);
+    const said = await read("voice-line");
+    expect(said).not.toMatch(/this template costs/);
+    expect(said).toContain(`"result" (minimax-speech-2.8-hd): ${formatCredits(each[0]?.credits ?? 0, "en-US")} credits per 1000 characters of prompt.`);
+  });
+
+  for (const id of ["voice-line", "voice-clone-line"]) {
+    it(`still tells that a take of ${id} is already its final when no price can be summed (inner#2160)`, async () => {
+      expect(await read(id)).toContain("A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.");
+    });
+  }
+
+  for (const [id, count] of [["vertical-15s-quick-tip", 1]] as const) {
     it(`gives the sum of every generate node's estimate as the exact cost of ${id}`, async () => {
       const each = await estimates(id);
       expect(each).toHaveLength(count);
@@ -365,9 +389,16 @@ describe("get_generation_template, optional inputs (inner#1811, CAP-9)", () => {
     expect(describeTemplate(byId("food-money-shot"))).not.toContain("optional");
   });
 
-  it("tells the agent an optional input's node is placed empty when the user has none for it, without asking them", async () => {
-    expect(await read("product-ad-15s")).toContain(
-      "An optional input's node is placed empty when the user has no material for it; do not ask them for it.",
+  // inner#2193: a required input the user has not given yet is asked for before anything is proposed; an optional one
+  // is named in the same question as one the work goes ahead without.
+  it("tells the agent to ask for a required input's material before proposing, and to name the optional ones as not needed", async () => {
+    const text = await read("product-ad-15s");
+    expect(text).toContain(
+      "A required input with no material for it (nothing attached in the chat, nothing on the canvas) is asked for before you propose: say what you need and which step uses it, and propose once the user has given it.",
     );
+    expect(text).toContain(
+      "When you ask, name the optional inputs too and say the work goes ahead without them; an optional input the user has no material for is placed as an empty node.",
+    );
+    expect(text).not.toContain("do not ask them for it");
   });
 });

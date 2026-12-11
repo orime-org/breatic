@@ -7,8 +7,8 @@
  *
  * A key is checked with its upstream before it is saved, sealed with this deployment's master keys and kept only in
  * `account_provider_keys`; nothing answered here carries a key or its sealed text, only the hint the user is shown.
- * A language-model key goes only to OpenRouter (every language-model call runs on it); a media model may be pointed
- * only at an upstream it is bound on that holds a live key of the account.
+ * One key per upstream: OpenRouter's also runs every language-model call (`ACCOUNT_LLM_UPSTREAM`), and a media model
+ * may be pointed at any upstream it is bound on that holds a live key of the account, OpenRouter included.
  */
 
 import {
@@ -32,14 +32,12 @@ import { ACCOUNT_LLM_UPSTREAM, type KeyCheck, type KeySet } from "@breatic/provi
 import { t, type AccountProviderKey, type ModelAvailability, type ProviderKeyBalanceState } from "@breatic/shared";
 import { assertAccess } from "@server/modules/project/project.service.js";
 
-/** Which group the dialog lists an upstream under. */
-export type ByokUpstreamKind = "llm" | "official" | "reseller";
-
-/** An upstream a key can be added for. */
+/** An upstream a key can be added for: the media models it runs are the catalog's bindings on it. */
 export interface ByokUpstream {
   upstream: string;
   name: string;
-  kind: ByokUpstreamKind;
+  /** Whether its key also runs every language-model call (OpenRouter's, `ACCOUNT_LLM_UPSTREAM`). */
+  languageModels: boolean;
   /** Where the upstream hands out keys; null when it publishes no such page. */
   keyUrl: string | null;
 }
@@ -56,11 +54,9 @@ export interface ByokSavedKey {
   lastBalanceCurrency: string | null;
   /** Why the last check did not connect, as a reason code the web translates. */
   lastFailure: string | null;
-  /**
-   * Whether the key can read the actual costs of its calls (fal's billing events); false is said as "this key cannot
-   * read actual costs", null where the upstream has no such probe.
-   */
-  costsReadable: boolean | null;
+  /** What the key has spent in USD, as decimal text, in all and this month; null where its upstream states none. */
+  lastUsageTotal: string | null;
+  lastUsageMonth: string | null;
 }
 
 /** The account's BYOK settings. */
@@ -88,8 +84,8 @@ export interface KeyPlan {
 }
 
 /**
- * How the dialog lists an upstream: as the provider configuration names and groups it. OpenRouter is listed alone as
- * the language-model key; a media upstream the configuration does not group is a model vendor's own API.
+ * How the dialog lists an upstream, one key each, side by side (inner#2160): as the provider configuration names it,
+ * and whether its key runs the language models besides the media models bound on it.
  * @param upstream - The upstream.
  * @returns Its listing.
  */
@@ -98,7 +94,7 @@ function listingOf(upstream: string): ByokUpstream {
   return {
     upstream,
     name: decl?.display_name ?? upstream,
-    kind: upstream === ACCOUNT_LLM_UPSTREAM ? "llm" : (decl?.group ?? "official"),
+    languageModels: upstream === ACCOUNT_LLM_UPSTREAM,
     keyUrl: decl?.key_url ?? null,
   };
 }
@@ -162,7 +158,8 @@ function savedKeyView(key: AccountProviderKey): ByokSavedKey {
     lastBalanceAmount: key.lastBalanceAmount === null ? null : String(key.lastBalanceAmount),
     lastBalanceCurrency: key.lastBalanceCurrency,
     lastFailure: key.lastFailure,
-    costsReadable: key.lastCostsReadable,
+    lastUsageTotal: key.lastUsageTotal === null ? null : String(key.lastUsageTotal),
+    lastUsageMonth: key.lastUsageMonth === null ? null : String(key.lastUsageMonth),
   };
 }
 
@@ -180,7 +177,7 @@ function checkRecord(check: KeyCheck): ProviderKeyCheckRecord {
     balanceAmount: known ? balance.amount : null,
     balanceCurrency: known ? balance.currency : null,
     failure: check.connected ? null : (check.reason ?? "invalid"),
-    costsReadable: check.costsReadable ?? null,
+    usage: check.usage ?? null,
   };
 }
 
@@ -190,16 +187,19 @@ function checkRecord(check: KeyCheck): ProviderKeyCheckRecord {
  * @returns The settings, with no key or sealed text.
  */
 export async function readSettings(userId: string): Promise<ByokSettings> {
-  const [keys, chosen] = await Promise.all([accountProviderKeysRepo.liveKeysFor(userId), accountModelUpstreamsRepo.liveModelUpstreamsFor(userId)]);
+  const [saved, chosen] = await Promise.all([accountProviderKeysRepo.liveKeysFor(userId), accountModelUpstreamsRepo.liveModelUpstreamsFor(userId)]);
+  // A key saved for an upstream this deployment no longer offers stays on its row, unused and unlisted (inner#2312).
+  const offered = offeredUpstreams();
+  const keys = saved.filter((k) => offered.includes(k.upstream));
   const held = new Set(keys.map((k) => k.upstream));
   const choices: Record<string, string[]> = {};
   for (const [model, upstreams] of mediaBindings()) {
-    const usable = upstreams.filter((u) => u !== ACCOUNT_LLM_UPSTREAM && held.has(u));
+    const usable = upstreams.filter((u) => held.has(u));
     if (usable.length > 0) choices[model] = usable;
   }
   return {
     enabled: ring() !== null,
-    upstreams: offeredUpstreams().map(listingOf),
+    upstreams: offered.map(listingOf),
     keys: keys.map(savedKeyView),
     models: chosen.filter((c) => held.has(c.upstream) && choiceHolds(c.model, c.upstream)).map((c) => ({ model: c.model, upstream: c.upstream })),
     choices,
@@ -244,12 +244,13 @@ export async function saveKey(userId: string, upstream: string, raw: string): Pr
  * @param userId - The account.
  * @param upstream - The upstream.
  * @returns The key as now recorded.
- * @throws {AppError} 503 when bring-your-own-key is off here.
+ * @throws {AppError} 503 when bring-your-own-key is off here; 422 for an upstream no key is taken for.
  * @throws {NotFoundError} When the account holds no live key for the upstream.
  * @throws {ProviderKeySealBroken} When the sealed key cannot be opened with this deployment's ring.
  */
 export async function recheckKey(userId: string, upstream: string): Promise<ByokSavedKey> {
   const masterKeys = ringOrRefuse();
+  assertOffered(upstream);
   const sealed = await accountProviderKeysRepo.sealedLiveKeyFor(userId, upstream);
   if (sealed === null) throw new NotFoundError(t("server.error.not_found"));
   const check = await provider().checkKey(upstream, openProviderKey(sealed.ciphertext, masterKeys));
@@ -283,7 +284,7 @@ export async function setModelUpstream(userId: string, model: string, upstream: 
   const bound = mediaBindings().get(model);
   const refused = new AppError(422, t("server.byok.model_choice_refused"), "model_choice_refused");
   if (bound === undefined) throw refused;
-  if (upstream !== null && (upstream === ACCOUNT_LLM_UPSTREAM || !bound.includes(upstream))) throw refused;
+  if (upstream !== null && !bound.includes(upstream)) throw refused;
   // The repository checks the account still holds a live key for the upstream, under the lock a delete takes.
   if (!(await accountModelUpstreamsRepo.setModelUpstream(userId, model, upstream))) throw refused;
 }

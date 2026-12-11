@@ -4,8 +4,7 @@
 /**
  * Usage of a call an account's own key paid for (inner#1953): the row is still written with what the upstream
  * charged, so the account sees its usage, but it carries 0 credits and the id of the key row that paid, and the
- * recorder's charge leaves it out. A call our key paid for in the same operation (a Kling element description on
- * the deployment's OpenRouter key beside a generation on the account's WaveSpeed key) is charged as before.
+ * recorder's charge leaves it out. A call our key paid for in the same operation is charged as before.
  */
 
 import { describe, expect, it } from "vitest";
@@ -117,7 +116,7 @@ describe("the canvas generation feature", () => {
       onMissingCost: () => undefined,
       keyId: KEY_ID,
     });
-    recorder.recordModelCall({ source: "model", model: "seedream-5", upstream: "fal", cost: { state: "known", usd: 0.03, source: "billing", payer: "account" } as never });
+    recorder.recordModelCall({ source: "model", model: "seedream-5", upstream: "wavespeed", cost: { state: "known", usd: 0.03, source: "billing", payer: "account" } as never });
 
     expect((await recorder.settleForCharge()).credits).toBe(0);
     expect(rows[0]).toMatchObject({ feature: "canvas_generation", credits: 0, keyId: KEY_ID });
@@ -142,7 +141,7 @@ describe("a missing cost and the undercharge it reports (inner#1953)", () => {
 
   it("writes the account's missing cost at 0 and reports nothing, since nothing was owed", async () => {
     const { recorder, rows, missing } = reporting(KEY_ID);
-    recorder.recordModelCall({ source: "model", model: "m", upstream: "fal", cost: { state: "missing", reason: "no billing permission", payer: "account" } as never });
+    recorder.recordModelCall({ source: "model", model: "m", upstream: "wavespeed", cost: { state: "missing", reason: "no billing permission", payer: "account" } as never });
     await recorder.settleForCharge();
     expect(rows[0]).toMatchObject({ costSource: "missing", credits: 0, keyId: KEY_ID });
     expect(missing).toEqual([]);

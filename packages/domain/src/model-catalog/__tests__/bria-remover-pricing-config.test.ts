@@ -15,7 +15,7 @@ import { catalogEntryOf } from "@breatic/shared/mini-tools";
 import { getCanvasCapabilities, modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits, getFullModelConfig, getModelCatalog, inputRefusalFor, MODALITIES, servability } from "@domain/model-catalog/model-catalog.js";
 import { provider } from "@domain/provider/instance.js";
-import { allProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
+import { directProviderKeyNames, restoreProcessEnv, useEnvWithKeys } from "./catalog-env.js";
 
 const NAME = "bria-fibo-video-background-remover";
 const ENDPOINT = "bria/fibo/video-background-remover";
@@ -31,7 +31,7 @@ const ON_WAVESPEED = { mode: "upstream", upstream: "wavespeed" } as const;
  * @throws {Error} When the existing injected configuration or real catalog declarations are invalid.
  */
 function configure(multiplier: number, availability: "dummy" | "empty" | "absent" = "dummy"): void {
-  const keys = allProviderKeyNames().filter((name) => availability === "dummy" || name !== "WAVESPEED_API_KEY");
+  const keys = directProviderKeyNames().filter((name) => availability === "dummy" || name !== "WAVESPEED_API_KEY");
   useEnvWithKeys(keys, { CREDIT_MULTIPLIER: String(multiplier) });
 }
 

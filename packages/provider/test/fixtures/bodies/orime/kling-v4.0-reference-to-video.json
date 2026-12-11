@@ -1,0 +1,35 @@
+{
+  "model": "kling-v4.0-reference-to-video",
+  "upstream": "orime",
+  "model_id": "kling-v4.0-reference-to-video",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "duration": 5,
+        "resolution": "720p",
+        "dynamic_range": "sdr",
+        "keep_original_sound": false,
+        "images": [
+          "https://example.com/images.png"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "kling-v4.0-reference-to-video",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "auto",
+          "duration": 5,
+          "resolution": "720p",
+          "dynamic_range": "sdr",
+          "keep_original_sound": false,
+          "images": [
+            "https://example.com/images.png"
+          ]
+        }
+      }
+    }
+  ],
+  "steps": []
+}

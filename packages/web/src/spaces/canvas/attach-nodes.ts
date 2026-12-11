@@ -7,7 +7,10 @@ import {
   dialogueSpeakers,
   dialogueText,
   isGenerationNodeType,
+  isMediaAnnotationNodeType,
+  MEDIA_ANNOTATION_THREADS_KEY,
   RETIRED_NODE_FIELDS,
+  mentionPlainText,
   type ModelCatalog,
   storedParagraphWords,
   templateStyleEdited,
@@ -25,6 +28,7 @@ import { clipAttachmentName, hashOf } from '@web/lib/attachment-naming';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
 import { toAbsolutePosition } from '@web/spaces/canvas/group-geometry';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
+import { annotationsForAgent } from '@web/spaces/canvas/media-annotation/media-annotation-agent';
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import {
   chipDisplayText,
@@ -191,7 +195,7 @@ export function nodeNameOf(type: string, data: { name?: unknown; content?: unkno
   const named = typeof data.name === 'string' ? data.name.trim() : '';
   if (named) return named;
   if (type === 'annotation' && typeof data.content === 'string') {
-    return clipAttachmentName(data.content.trim());
+    return clipAttachmentName(mentionPlainText(data.content).trim());
   }
   return type;
 }
@@ -265,6 +269,23 @@ export function snapshotOfPick(
     });
     // A retired feature's fields stay in old documents but are never sent to a model.
     for (const key of RETIRED_NODE_FIELDS) delete data[key];
+    // A sticky's mentions go over as the "@name" a person reads, in its words and every reply (inner#2342).
+    if (node.type === 'annotation') {
+      if (typeof data.content === 'string') data.content = mentionPlainText(data.content);
+      if (Array.isArray(data.replies)) {
+        data.replies = data.replies.map((reply: unknown) => {
+          const said = (reply as { content?: unknown } | null)?.content;
+          return typeof said === 'string' ? { ...(reply as object), content: mentionPlainText(said) } : reply;
+        });
+      }
+    }
+    // A media node's threads go over as its annotations, read and marked
+    // against the picture it shows now (inner#2222 design §4.2).
+    if (isMediaAnnotationNodeType(node.type)) {
+      const content = typeof data.content === 'string' ? data.content : undefined;
+      data.annotations = annotationsForAgent(data[MEDIA_ANNOTATION_THREADS_KEY], { kind: node.type, content });
+      delete data[MEDIA_ANNOTATION_THREADS_KEY];
+    }
     const current = isGenerationNodeType(node.type)
       ? currentGeneration(
         node.type,

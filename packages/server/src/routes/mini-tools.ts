@@ -12,8 +12,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
-import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
+import { tasksQueue } from "@breatic/domain";
+import { admitGeneration } from "@breatic/domain";
 import { ConflictError, currentConsent, defaultJobOpts, logger, validate } from "@breatic/core";
 import { Hono } from "hono";
 import { acceptMiniToolExecution, quoteMiniToolExecution } from "@breatic/domain";
@@ -77,7 +77,7 @@ miniTools.post(
     try {
       // Its estimate is held with its task row's claim, so a refusal leaves nothing on the nodes (inner#1968).
       const record = await acceptMiniToolExecution(body, user.id, (accepted) => miniToolPlannedRunService.startPlannedMiniToolRun(accepted, user.id),
-        (taskId, credits, tx) => reserveForRunIn(tx, body.project_id, user.id, taskId, credits));
+        (taskId, credits, tx) => reserveForRunIn(tx, body.project_id, user.id, taskId, credits), c.get("accountIdentity").accessVersion);
       return c.json({ data: { task_id: record.taskId, status: record.status } }, 201);
     } catch (thrown) {
       const err = await explainHoldRefusal(thrown);
@@ -99,10 +99,12 @@ miniTools.post(
     taskId,
     projectId: body.project_id,
     userId: user.id,
-    credits: () => creditsToHold(run.keys, body.project_id, user.id, () => Promise.resolve(run.credits)),
+    accessVersion: c.get("accountIdentity").accessVersion,
+    credits: () => creditsToHold(run.keys, () => Promise.resolve(run.credits)),
     create: () => admitGeneration(
       user.id, body.project_id, body.space_id, taskType, "append", run.params, run.model, "mini_tool", taskId,
       run.keys === undefined ? undefined : taskKeyRows(run.keys),
+      c.get("accountIdentity").accessVersion,
     ),
   });
 

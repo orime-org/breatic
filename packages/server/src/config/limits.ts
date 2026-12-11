@@ -11,8 +11,6 @@
  *   - the canvas reference-pool cap.
  *   - the decision window — how long someone has to answer an invitation, a
  *     transfer, or a role-upgrade request.
- *   - the storage-full notice window — how long one account's "out of
- *     storage" notice silences the next.
  *   - how long a vendor's voice list is reused before asking again.
  *   - the largest request body a public API route reads, and how long a
  *     connection keeps reading after a body over a limit is refused.
@@ -42,8 +40,10 @@ export const limitsConfigSchema = z.object({
   enterprise_account_page_default: z.number().int().positive().default(25),
   enterprise_account_page_max: z.number().int().positive().default(100),
   enterprise_account_scan_batch: z.number().int().positive().default(100),
+  account_management_page_size: z.number().int().positive().default(25),
+  account_management_scan_batch: z.number().int().positive().default(100),
   decision_window_days: z.number().int().positive().default(7),
-  storage_notice_window_seconds: z.number().int().positive().default(86400),
+  annotation_notice_max_recipients: z.number().int().positive().default(100),
   request_body_max_bytes: z.number().int().positive().default(1048576),
   // At most Node's own requestTimeout default; a timer cannot hold more than 2^31-1 ms.
   request_body_linger_seconds: z.number().int().positive().max(300).default(30),
@@ -115,6 +115,16 @@ export function getEnterpriseAccountPageLimits(): { default: number; max: number
 }
 
 /**
+ * Read the common account management and history page size.
+ * @returns The configured page size and candidate scan batch.
+ * @throws {Error} When the deployment limits are invalid.
+ */
+export function getAccountManagementPageLimits(): { pageSize: number; scanBatch: number } {
+  const config = loadConfig();
+  return { pageSize: config.account_management_page_size, scanBatch: config.account_management_scan_batch };
+}
+
+/**
  * Max entries in one canvas node's reference pool — incoming reference
  * edges (#1782). Served to the frontend via
  * `GET /canvas/limits`; the frontend enforces it at add time (the pool
@@ -181,6 +191,14 @@ export function getDecisionWindowDays(): number {
 }
 
 /**
+ * The most people one annotation write may ask to notify in each of its two groups (inner#2342).
+ * @returns The cap.
+ */
+export function getAnnotationNoticeMaxRecipients(): number {
+  return loadConfig().annotation_notice_max_recipients;
+}
+
+/**
  * The same window in milliseconds, for `Date.now() + window`.
  *
  * The conversion lives here rather than at each deadline write: spelled out
@@ -204,17 +222,6 @@ export function getDecisionWindowMs(): number {
  */
 export function getDecisionWindowSeconds(): number {
   return getDecisionWindowDays() * SECONDS_PER_DAY;
-}
-
-/**
- * How long one account's "storage is full" notice silences the next, in
- * seconds (#89). Keyed by the admin's ACCOUNT because the ceiling is an
- * account-wide sum: a team account administering four studios would otherwise
- * get four notices for one event.
- * @returns The notice window in seconds.
- */
-export function getStorageNoticeWindowSeconds(): number {
-  return loadConfig().storage_notice_window_seconds;
 }
 
 /**

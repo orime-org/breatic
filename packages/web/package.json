@@ -176,6 +176,7 @@
     "@commitlint/cli": "^20.5.3",
     "@commitlint/config-conventional": "^20.5.3",
     "@eslint/js": "catalog:",
+    "@hocuspocus/server": "catalog:",
     "@sentry/vite-plugin": "^4.9.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/vite": "^4.3.3",
@@ -185,6 +186,7 @@
     "@types/react-dom": "^19.2.4",
     "@types/redux-logger": "^3.0.13",
     "@types/three": "^0.173.0",
+    "@types/ws": "catalog:",
     "@vitejs/plugin-react": "^4.7.0",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/ui": "catalog:",
@@ -212,6 +214,7 @@
     "vite-plugin-svg-icons": "^2.0.1",
     "vitest": "catalog:",
     "vitest-axe": "^0.1.0",
+    "ws": "catalog:",
     "yaml": "catalog:"
   },
   "overrides": {

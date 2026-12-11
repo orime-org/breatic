@@ -4,8 +4,8 @@
 /**
  * Storage YAML configuration loader.
  *
- * Reads `config/storage.yaml`: the browser-side upload knobs and the figures
- * the ingest Worker runs on.
+ * Reads `config/storage.yaml`: the browser-side upload knobs, the figures
+ * the ingest Worker runs on, and the storage-full notice window (`quota`).
  */
 
 import { readFileSync } from "node:fs";
@@ -126,6 +126,16 @@ export const storageConfigSchema = z
       read_lock_wait_seconds: z.number().int().positive().default(10),
       /** How long, in milliseconds, a waiting reference sleeps between tries for the lock. */
       read_lock_retry_ms: z.number().int().positive().default(100),
+    })
+    .prefault({}),
+
+  quota: z
+    .object({
+      /**
+       * How long one account's "storage is full" notice silences the next, in seconds (#89). Keyed by the admin's
+       * account: the ceiling is an account-wide sum.
+       */
+      notice_window_seconds: z.number().int().positive().default(86400),
     })
     .prefault({}),
   });

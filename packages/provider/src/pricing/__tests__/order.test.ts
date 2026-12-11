@@ -59,19 +59,19 @@ describe("orderByPrice and estimateCost", () => {
     }));
   });
 
-  it("property: cheapest is the head of the order, default the configured one of smallest weight", async () => {
+  it("property: cheapest is the head of the order, and a media run's default is the cheapest too", async () => {
     await fc.assert(fc.asyncProperty(pricesArb, configuredArb, async (prices, configured) => {
       const p = priced(prices, configured);
       const order = await orderByPrice(p.pricingRules("m"), p.availability("m"), input);
       const cheapest = await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "cheapest" });
-      const byWeight = await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" });
+      const byDefault = await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" });
       if (order.length === 0) {
         expect(cheapest).toBeNull();
-        expect(byWeight).toBeNull();
+        expect(byDefault).toBeNull();
         return;
       }
       expect(cheapest?.upstream).toBe(order[0]!.upstream);
-      expect(byWeight?.upstream).toBe(NAMES.find((_, i) => configured[i]));
+      expect(byDefault).toEqual(cheapest);
     }));
   });
 
@@ -88,6 +88,51 @@ describe("orderByPrice and estimateCost", () => {
     }));
   });
 
+  it("quotes a run with no prompt yet at least what an upstream priced by the prompt charges, when that is below the known price the run would otherwise go to", async () => {
+    const p = createProvider({
+      config: {
+        upstreams: { up_a: { kind: "wavespeed", base_url: "https://x.example", key_env: "UP_A_KEY" }, up_b: { kind: "wavespeed", base_url: "https://x.example", key_env: "UP_B_KEY" } },
+        media: {
+          models: {
+            m: {
+              upstreams: [
+                { upstream: "up_a", weight: 1, model_id: "m", pricing: { kind: "formula", base_price: 300_000, formula: "", discount_rate: 100 } },
+                {
+                  upstream: "up_b", weight: 2, model_id: "m", prompt_field: "prompt",
+                  pricing: { kind: "formula", base_price: 1_000_000, formula: '{"total_price": base_price * (0.1 + 0.001 * $length(prompt))}', discount_rate: 100 },
+                },
+              ],
+            },
+          },
+        },
+      },
+      keyOf: () => "k",
+      llmMaxRetries: 0,
+      cleanText: (t) => t,
+    });
+    const rules = p.pricingRules("m");
+    const unwritten = { ...input, prompt: "" };
+    for (const route of [{ mode: "default" as const }, { mode: "cheapest" as const }]) {
+      expect(await estimateCost(rules, p.availability("m"), unwritten, route)).toEqual({ usd: 0.1, bound: "at_least", upstream: "up_b" });
+      expect(await estimateCost(rules, p.availability("m"), input, route)).toMatchObject({ bound: "exact", upstream: "up_b" });
+    }
+  });
+
+  it("quotes a price its rule declares the dearest case of as an upper bound (inner#2160)", async () => {
+    const p = createProvider({
+      config: {
+        upstreams: { up_a: { kind: "wavespeed", base_url: "https://x.example", key_env: "UP_A_KEY" } },
+        media: { models: { m: { upstreams: [{ upstream: "up_a", weight: 1, model_id: "m", pricing: { kind: "formula", base_price: 300_000, formula: "", discount_rate: 100, bound: "at_most" } }] } } },
+      },
+      keyOf: () => "k",
+      llmMaxRetries: 0,
+      cleanText: (t) => t,
+    });
+    expect(await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" })).toEqual({ usd: 0.3, bound: "at_most", upstream: "up_a" });
+    const wire = parsePricingRules(JSON.parse(JSON.stringify(p.pricingRules("m"))) as unknown);
+    expect(await estimateCost(wire, p.availability("m"), input, { mode: "default" })).toMatchObject({ bound: "at_most" });
+  });
+
   it("answers the named upstream's estimate in upstream mode, and null when that one has no key", async () => {
     const p = priced([300_000, 100_000, 200_000], [true, false, true]);
     expect(await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "upstream", upstream: "up_c" })).toMatchObject({ upstream: "up_c", usd: 0.2 });
@@ -102,7 +147,6 @@ describe("orderByPrice and estimateCost", () => {
 
   it.each([
     ["for_param", { for_param: 7 }],
-    ["per_item", { per_item: "yes" }],
     ["kind", { kind: 7 }],
   ])("refuses a step whose %s is of the wrong type, which estimateCost would misread", (_field, step) => {
     const wire = JSON.parse(JSON.stringify(priced([1, 2, 3]).pricingRules("m"))) as { upstreams: { steps: unknown[] }[] };
@@ -139,10 +183,12 @@ describe("the order of estimates at its edges", () => {
     }
   });
 
-  it("estimates the configured upstream of smallest weight by default, whatever order the availability lists them in", async () => {
-    const p = priced([300_000, 100_000, 200_000]);
-    const availability = { ...p.availability("m"), upstreams: [...p.availability("m").upstreams].reverse() };
-    expect(await estimateCost(p.pricingRules("m"), availability, input, { mode: "default" })).toMatchObject({ upstream: "up_a" });
+  it("estimates the cheapest configured upstream by default, equal prices by weight, whatever order the availability lists them in", async () => {
+    for (const [prices, first] of [[[300_000, 100_000, 200_000], "up_b"], [[5, 5, 5], "up_a"]] as const) {
+      const p = priced(prices);
+      const availability = { ...p.availability("m"), upstreams: [...p.availability("m").upstreams].reverse() };
+      expect(await estimateCost(p.pricingRules("m"), availability, input, { mode: "default" })).toMatchObject({ upstream: first });
+    }
   });
 
   it("is exact for a run of a model that clones nothing, though the caller does not know its clones", async () => {
@@ -170,6 +216,23 @@ describe("the order of estimates at its edges", () => {
     }]);
     const run = { ...input, params: { song: "https://a/s.mp3" }, placeholders: ["song"] };
     expect(await estimateCost(p.pricingRules("m"), p.availability("m"), run, { mode: "default" })).toMatchObject({ bound: "at_least" });
+  });
+
+  it("is an upper bound when only an extra step's price is declared one, here and over the wire (inner#2160)", async () => {
+    const p = bound([{
+      upstream: "up_a",
+      weight: 1,
+      model_id: "m",
+      params: { song: { field: "song" } },
+      extra_steps: [{ kind: "upload_reference", endpoint: "u", at: "before", for_param: "song", pricing: { kind: "formula", base_price: 1, formula: "", discount_rate: 100, bound: "at_most" } }],
+      pricing: formula(100_000),
+    }]);
+    const run = { ...input, params: { song: "https://a/s.mp3" } };
+    expect(await estimateCost(p.pricingRules("m"), p.availability("m"), run, { mode: "default" })).toMatchObject({ bound: "at_most" });
+    const wire = parsePricingRules(JSON.parse(JSON.stringify(p.pricingRules("m"))) as unknown);
+    expect(await estimateCost(wire, p.availability("m"), run, { mode: "default" })).toMatchObject({ bound: "at_most" });
+    // A run that skips the step pays no part of its bound.
+    expect(await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" })).toMatchObject({ bound: "exact" });
   });
 
   it("are empty for a model the configuration does not bind", () => {

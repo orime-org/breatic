@@ -194,10 +194,12 @@ describe("what each route sends for thinking", () => {
     expect(req.headers[spelling.authHeader]).toBe(`${spelling.authPrefix}REAL-${spelling.name}`);
   });
 
-  // inner#1650 measured DeepSeek Flash 1017 at `max` and Claude at `high`.
+  // inner#1650 measured DeepSeek Flash 1017 at `max` and Claude at `high`;
+  // MiniMax M4 thinks at `high` for its comparison with DeepSeek (inner#2335).
   it.each([
     ["deepseek/deepseek-v4.1-flash-1017", "max"],
     ["anthropic/claude-opus-5.5", "high"],
+    ["minimax/minimax-m4", "high"],
   ])("asks OpenRouter for %s to think at %s", async (model, effort) => {
     expect((await call({ OPENROUTER_API_KEY: "or" }, model, { thinking: true, cache: false })).body.reasoning).toEqual({ effort });
   });
@@ -283,6 +285,27 @@ describe("the system prompt in parts", () => {
 
   it("sends the prompt whole, as one block, when the caller does not ask for caching", async () => {
     expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", OFF, PARTS)).body.system).toEqual([{ type: "text", text: WHOLE }]);
+  });
+});
+
+describe("an Agent's role in the system prompt", () => {
+  const PARTS = { base: "persona", project: "project memory", role: "the Agent's role", conversation: "this conversation's memory", projectInstructions: "the Project's instructions" };
+  const ONE_HOUR = { type: "ephemeral", ttl: "1h" };
+
+  it("sends the role after the project's memory and before the conversation's when the prompt goes in parts", async () => {
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", { thinking: true, cache: "1h" }, PARTS)).body.system).toEqual([
+      { type: "text", text: PARTS.base, cache_control: ONE_HOUR },
+      { type: "text", text: PARTS.project, cache_control: ONE_HOUR },
+      { type: "text", text: PARTS.role },
+      { type: "text", text: PARTS.conversation },
+      { type: "text", text: PARTS.projectInstructions },
+    ]);
+  });
+
+  it("sends the role in the same place when the prompt goes whole", async () => {
+    expect((await call({ ANTHROPIC_API_KEY: "k" }, "anthropic/claude-opus-5.5", OFF, PARTS)).body.system).toEqual([
+      { type: "text", text: [PARTS.base, PARTS.project, PARTS.role, PARTS.conversation, PARTS.projectInstructions].join("\n\n") },
+    ]);
   });
 });
 

@@ -106,7 +106,7 @@ describe('VideoNode while a crop tool is open on it', () => {
         pickSession: null,
         miniTool: {
           toolId, sourceContent: content, prompt: '', params: {}, slots: {}, sourceSize: null,
-          drawing: null, expand: null, mark: null, exporting: false,
+          drawing: null, expand: null, exporting: false,
         } satisfies MiniToolDraft,
       });
     });

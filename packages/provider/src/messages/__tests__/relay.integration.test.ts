@@ -8,7 +8,9 @@
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { feeArb, rawCharged } from "../../__tests__/rated-harness.js";
 import { relayMessages, type AccountKeyRefusal, type MessagesCallEnd, type MessagesCandidate, type MessagesPlan } from "../relay.js";
 import { startFakes, stopFakes, type LlmFakes } from "../../llm/__tests__/llm-harness.js";
 
@@ -389,7 +391,7 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
       outcome: "completed",
       upstream: "openrouter",
       tokens: { input: 41, output: 6, reasoning: 3, cacheRead: 128 },
-      cost: { state: "known", usd: 0.000005838, source: "reported", tokens: { input: 169, cachedInput: 128, output: 6, reasoning: 3 } },
+      cost: { state: "known", usd: 0.000005838, source: "reported", tokens: { input: 169, cachedInput: 128, output: 6, reasoning: 3 }, upstream: "openrouter" },
     }]);
     expect(order).toEqual(["started", "ended", "closed"]);
   });
@@ -434,7 +436,7 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
     fakes.deepseek.answer(() => stream(COMPLETE));
     const { ended } = await relay({ model: "m", candidates: [candidates().deepseek] });
     const usd = (41 * 1.32 + 128 * 0.044 + 6 * 3.96) / 1_000_000;
-    expect(ended[0]!.cost).toEqual({ state: "known", usd, source: "price_table", tokens: { input: 169, cachedInput: 128, output: 6, reasoning: 3 } });
+    expect(ended[0]!.cost).toEqual({ state: "known", usd, source: "price_table", tokens: { input: 169, cachedInput: 128, output: 6, reasoning: 3 }, upstream: "deepseek" });
   });
 
   // Anthropic's own stream states the input and cache counts on message_start and only the output on message_delta,
@@ -448,7 +450,7 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
       outcome: "completed",
       upstream: "deepseek",
       tokens: { input: 25, output: 15, reasoning: 0, cacheRead: 100 },
-      cost: { state: "known", usd, source: "price_table", tokens: { input: 125, cachedInput: 100, output: 15, reasoning: 0 } },
+      cost: { state: "known", usd, source: "price_table", tokens: { input: 125, cachedInput: 100, output: 15, reasoning: 0 }, upstream: "deepseek" },
     }]);
   });
 
@@ -468,7 +470,7 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
       outcome: "completed",
       upstream: "deepseek",
       tokens: { input: 10, output: 2, reasoning: 0, cacheRead: 0 },
-      cost: { state: "known", usd: (10 * 1.32 + 2 * 3.96) / 1_000_000, source: "price_table", tokens: { input: 10, cachedInput: 0, output: 2, reasoning: 0 } },
+      cost: { state: "known", usd: (10 * 1.32 + 2 * 3.96) / 1_000_000, source: "price_table", tokens: { input: 10, cachedInput: 0, output: 2, reasoning: 0 }, upstream: "deepseek" },
     }]);
   });
 
@@ -477,7 +479,7 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
     fakes.openrouter.answer(() => stream([{ ...MESSAGE_START, message: anonymous }, CONTENT_DELTA, { ...MESSAGE_DELTA, usage: { input_tokens: 1, output_tokens: 1 } }, MESSAGE_STOP]));
     const { started, ended } = await relay({ model: "m", candidates: [candidates().openrouter] });
     expect(started).toEqual([]);
-    expect(ended).toEqual([{ outcome: "completed", upstream: "openrouter", tokens: { input: 1, output: 1, reasoning: 0, cacheRead: 0 }, cost: { state: "missing", reason: expect.any(String) } }]);
+    expect(ended).toEqual([{ outcome: "completed", upstream: "openrouter", tokens: { input: 1, output: 1, reasoning: 0, cacheRead: 0 }, cost: { state: "missing", reason: expect.any(String), upstream: "openrouter" } }]);
   });
 
   it("costs a direct upstream's call as missing when the plan carries no price", async () => {
@@ -626,12 +628,79 @@ describe("relayMessages: the stream's edges", () => {
     const start = { ...MESSAGE_START, message: { ...MESSAGE_START.message, id: "msg_1" } };
     fakes.openrouter.answer(() => stream([start, { ...MESSAGE_DELTA, usage: { input_tokens: 1, output_tokens: 1 } }, MESSAGE_STOP]));
     const { ended } = await relay({ model: "m", candidates: [candidates().openrouter] });
-    expect(ended[0]!.cost).toEqual({ state: "missing", reason: expect.any(String) });
+    expect(ended[0]!.cost).toEqual({ state: "missing", reason: expect.any(String), upstream: "openrouter" });
   });
 
   it("prices a direct call whose usage names no thinking, counting none", async () => {
     fakes.deepseek.answer(() => stream([MESSAGE_START, { ...MESSAGE_DELTA, usage: { input_tokens: 10, output_tokens: 2 } }, MESSAGE_STOP]));
     const { ended } = await relay({ model: "m", candidates: [candidates().deepseek] });
-    expect(ended[0]!.cost).toEqual({ state: "known", usd: (10 * 1.32 + 2 * 3.96) / 1_000_000, source: "price_table", tokens: { input: 10, cachedInput: 0, output: 2, reasoning: 0 } });
+    expect(ended[0]!.cost).toEqual({ state: "known", usd: (10 * 1.32 + 2 * 3.96) / 1_000_000, source: "price_table", tokens: { input: 10, cachedInput: 0, output: 2, reasoning: 0 }, upstream: "deepseek" });
+  });
+});
+
+describe("relayMessages: every billed call reaches the caller once, rated once (critical path)", () => {
+  const ENDINGS = ["complete", "costless", "cut", "beforeStart", "refused", "busyThenServed"] as const;
+
+  it("property: whatever the upstream answers and however the stream ends, on whoever's keys, with or without a fee", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.constantFrom<"openrouter" | "deepseek">("openrouter", "deepseek"), fc.constantFrom(...ENDINGS), fc.integer({ min: 8, max: 30 }), feeArb, fc.boolean(), async (kind, ending, k, fee, onAccount) => {
+        const raw = 2 ** -k;
+        const delta = { ...MESSAGE_DELTA, usage: { ...MESSAGE_DELTA.usage, cost: raw } };
+        const events = ending === "costless" ? [MESSAGE_START, CONTENT_DELTA, { ...MESSAGE_DELTA, usage: { input_tokens: 10, output_tokens: 2 } }, MESSAGE_STOP] : [MESSAGE_START, CONTENT_DELTA, delta, MESSAGE_STOP];
+        let asked = 0;
+        fakes[kind].answer(() => {
+          asked++;
+          if (ending === "refused") return { status: 400, body: { error: { message: "bad" } } };
+          if (ending === "busyThenServed" && asked === 1) return { status: 503, body: { error: { message: "busy" } } };
+          if (ending === "beforeStart") return stream([CONTENT_DELTA], "cut");
+          return stream(ending === "cut" ? [MESSAGE_START, CONTENT_DELTA] : events, ending === "cut" ? "cut" : "whole");
+        });
+        const candidate = { ...candidates()[kind], ...(fee === 0 ? {} : { fee }) };
+        // A busy first upstream moves the call on to the same kind once more, as a second candidate.
+        const list = ending === "busyThenServed" ? [candidate, candidate] : [candidate];
+        const { ended } = await relay({ model: "m", ...(onAccount ? { keysOwner: "account" as const } : {}), candidates: list });
+        expect(ended).toHaveLength(1);
+        const cost = ended[0]!.cost;
+        const billed = !["refused", "beforeStart"].includes(ending);
+        expect(cost === null).toBe(!billed);
+        if (cost === null) return;
+        if (onAccount) expect(cost.payer).toBe("account");
+        const charged = rawCharged(cost, { [kind]: fee });
+        if (kind === "openrouter") {
+          expect(charged).toBe(["complete", "busyThenServed"].includes(ending) ? raw : undefined);
+          expect(cost.state).toBe(["complete", "busyThenServed"].includes(ending) ? "known" : "pending");
+        } else {
+          expect(cost.state).toBe(ending === "cut" ? "missing" : "known");
+          if (cost.state !== "pending") expect(cost.upstream).toBe("deepseek");
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+});
+
+describe("relayMessages: the gateway as an upstream (inner#2339)", () => {
+  /**
+   * The gateway's candidate, served here by the OpenRouter fake under the gateway's path.
+   * @returns The candidate.
+   */
+  const gateway = (): MessagesCandidate => ({ upstream: "orime", kind: "orime", baseUrl: `${fakes.openrouter.url}/v1`, vendorModel: "deepseek/deepseek-v4-pro", keyEnv: "ORIME_API_KEY" });
+
+  it("sends the gateway's Messages endpoint the gateway's key", async () => {
+    fakes.openrouter.answer(() => stream(COMPLETE));
+    const { response, started } = await relay({ model: "deepseek/deepseek-v4-pro", candidates: [gateway()] }, BODY, { keys: { orime: "og-key" } });
+    expect(response.status).toBe(200);
+    expect(started.map((s) => s.upstream)).toEqual(["orime"]);
+    const seen = fakes.openrouter.seen.filter((s) => s.method === "POST");
+    expect(seen.map((s) => s.path)).toEqual(["/v1/messages"]);
+    expect(seen[0]!.headers["authorization"]).toBe("Bearer og-key");
+  });
+
+  it("reads the gateway's answer that it has no such model as the model not found, and moves on", async () => {
+    fakes.openrouter.answer(() => ({ status: 404, body: { error: { code: 404, message: "Model `deepseek/deepseek-v4-pro` does not exist" } } }));
+    fakes.anthropic.answer(() => stream(COMPLETE));
+    const { started } = await relay({ model: "m", candidates: [gateway(), candidates().anthropic] }, BODY, { keys: { orime: "og-key", anthropic: "an-key" } });
+    expect(fakes.openrouter.seen.filter((s) => s.method === "POST").map((s) => s.path)).toEqual(["/v1/messages"]);
+    expect(started[0]!.upstream).toBe("anthropic");
   });
 });

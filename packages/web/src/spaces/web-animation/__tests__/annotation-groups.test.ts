@@ -9,7 +9,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { annotationGroups, threadSummary, type AnnotationThread } from '@web/spaces/web-animation/annotation-groups';
+import { annotationGroups, type AnnotationThread } from '@web/spaces/web-animation/annotation-groups';
+import { threadSummary } from '@web/lib/comment-body-text';
 
 const A = 'e0000000-0000-4000-8000-00000000000a';
 const B = 'e0000000-0000-4000-8000-00000000000b';

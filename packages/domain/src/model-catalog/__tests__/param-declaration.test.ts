@@ -13,6 +13,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { assertParamDeclarations } from "../param-declaration.js";
+import { fixtureUsage, slotsOf } from "./fixture-catalog.js";
 
 /**
  * One model with the parameters a case wants to hold up.
@@ -52,6 +53,15 @@ describe("a parameter declaration", () => {
         modelWith({ audio: { fill: "tool", accepts: "audio", max_total_duration: 1800, max_bytes: 536_870_912 } }, "enhance"),
       ),
     ).not.toThrow();
+  });
+
+  it("lets only a switch say that it runs another model", () => {
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ prime: { fill: "panel", values: [true, false], default: false, label: "Prime", switches_model: true } })),
+    ).not.toThrow();
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ quality: { fill: "panel", values: ["low", "high"], default: "low", switches_model: true } })),
+    ).toThrow(/a-model.*quality.*switches_model/s);
   });
 
   it("is refused when a slot does not say which kind of node it takes", () => {
@@ -337,21 +347,20 @@ describe("a parameter declaration", () => {
     ).toThrow(/a-model.*image/s);
   });
 
-  it("lets a storyboard declare its shots and its tier (#2218)", () => {
+  it("lets a storyboard declare its shots written into the prompt, and nothing else (#2218)", () => {
+    const shots = {
+      fill: "storyboard",
+      type: "items",
+      max_items: 6,
+      fields: { prompt: { type: "text" }, duration: { values: [1, 2, 3] } },
+    };
     expect(() =>
-      assertParamDeclarations(
-        "video",
-        modelWith({
-          multi_prompt: {
-            fill: "storyboard",
-            type: "items",
-            max_items: 6,
-            fields: { prompt: { type: "text", max_chars: 512 }, duration: { values: [1, 2, 3] } },
-          },
-          shot_type: { fill: "storyboard", values: ["intelligence", "customize"] },
-        }),
-      ),
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, into_prompt: "Shot {n}: {prompt}" } })),
     ).not.toThrow();
+    expect(() => assertParamDeclarations("video", modelWith({ shots }))).toThrow(/a-model\.shots.*into_prompt/s);
+    expect(() =>
+      assertParamDeclarations("video", modelWith({ tier: { fill: "storyboard", values: ["customize"] } })),
+    ).toThrow(/a-model\.tier.*type: items/s);
   });
 
   it("lets a list editor state a floor and name the param it stands in for", () => {
@@ -554,7 +563,7 @@ describe("a panel parameter's default", () => {
 
   it("lets a switch name false as the value that is sent as nothing", () => {
     const toggle = { fill: "panel", values: [true, false], default: false, absent_value: false };
-    expect(() => assertParamDeclarations("video", modelWith({ auto_shots: toggle }, "t2v"))).not.toThrow();
+    expect(() => assertParamDeclarations("video", modelWith({ camera_fixed: toggle }, "t2v"))).not.toThrow();
   });
 
   it("lets only a list of entries write them into the prompt, and only with a place for each one's text", () => {
@@ -582,13 +591,27 @@ describe("a panel parameter's default", () => {
     ).toThrow(/a-model\.tone.*into_prompt/s);
   });
 
-  it("lets only a true/false switch be the model's own auto multi-shot", () => {
+  it("lets a first entry be written apart only beside into_prompt, and only with a place for its text", () => {
+    const shots = {
+      fill: "storyboard",
+      type: "items",
+      default: null,
+      modes: ["t2v"],
+      into_prompt: "[Shot {n}] At {at}, {prompt}",
+      fields: { prompt: { type: "text" }, duration: { values: [1, 2] } },
+    };
     expect(() =>
-      assertParamDeclarations("video", modelWith({ auto_shots: { fill: "panel", values: [true, false], default: false, label: "Auto multi-shot", shots_auto: true } }, "t2v")),
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, first_into_prompt: "[Shot 1] {prompt}" } }, "t2v")),
     ).not.toThrow();
     expect(() =>
-      assertParamDeclarations("video", modelWith({ tone: { fill: "panel", values: ["a", "b"], default: "a", label: "Tone", shots_auto: true } }, "t2v")),
-    ).toThrow(/a-model\.tone.*shots_auto/s);
+      assertParamDeclarations("video", modelWith({ shots: { ...shots, first_into_prompt: "[Shot 1]" } }, "t2v")),
+    ).toThrow(/a-model\.shots.*first_into_prompt/s);
+    expect(() =>
+      assertParamDeclarations(
+        "video",
+        modelWith({ tone: { fill: "panel", values: ["a"], default: "a", first_into_prompt: "{prompt}" } }, "t2v"),
+      ),
+    ).toThrow(/a-model\.tone.*first_into_prompt/s);
   });
 });
 
@@ -611,6 +634,15 @@ describe("the loader refuses what these checks refuse", () => {
       readFileSync: (path: string) => (String(path).endsWith("modes.yaml") ? modes : fixture),
     };
   }
+
+  it("throws on a model without usage notes (inner#2040)", async () => {
+    vi.resetModules();
+    vi.doMock("node:fs", () =>
+      fsWith(["models:", '  - name: "unnoted"', '    mode: "t2v"', "    takes_prompt: true"].join("\n")),
+    );
+    const mod = await import("../model-catalog.js");
+    expect(() => mod.getFullModelConfig("video")).toThrow(/unnoted declares no usage notes/);
+  });
 
   it("throws on a slot that does not say which kind of node it takes", async () => {
     vi.resetModules();
@@ -644,6 +676,7 @@ describe("the loader refuses what these checks refuse", () => {
       `  - name: "${name}"`,
       '    mode: "t2v"',
       "    takes_prompt: true",
+      ...fixtureUsage(slotsOf(params)),
       "    params:",
       ...params,
       "    forces:",

@@ -14,6 +14,8 @@
  * No real Redis / DB — everything is mocked.
  */
 
+import { isDeepStrictEqual } from "node:util";
+
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { StoredAsset } from "@breatic/domain";
 
@@ -39,6 +41,8 @@ const h = vi.hoisted(() => {
     recordProviderResult: vi.fn(),
     resolveRegisteredProjectMedia: vi.fn<(_projectId: string, url: string) => Promise<StoredAsset>>(),
     mergeResult: vi.fn(),
+    promotePendingRun: vi.fn(async (_taskId: string, _pendingRun: Record<string, unknown>) => true),
+    holdsPendingRun: vi.fn(async (_taskId: string, _pendingRun: Record<string, unknown>) => true),
     markCompletedAndBill: vi.fn(),
     markRunning: vi.fn(),
     settleTaskForNode: vi.fn(),
@@ -106,6 +110,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real job name the worker routes run steps by.
+  RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   // The real judgement: the case below is about the ending it gives.
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   buildAgentConfig: vi.fn(),
@@ -118,7 +124,14 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, mergeResult: h.mergeResult },
+  taskRepo: {
+    clearSending: vi.fn(),
+    updateCostWait: h.updateCostWait,
+    mergeResult: h.mergeResult,
+    promotePendingRun: h.promotePendingRun,
+    holdsPendingRun: h.holdsPendingRun,
+    getProviderTicket: vi.fn(async () => ({ ticket: null, sendingAt: null })),
+  },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {
@@ -187,7 +200,7 @@ const LANES: Lane[] = [
     name: "a model generation",
     job: () => jobOf({}),
     costs: (credits) =>
-      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "fal" }),
+      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "reseller" }),
   },
   {
     name: "a reading",
@@ -243,6 +256,9 @@ function charged(): number {
 beforeEach(() => {
   vi.clearAllMocks();
   h.mergeResult.mockReset();
+  // A row that keeps no result always still holds the handover this pickup wrote.
+  h.promotePendingRun.mockReset().mockResolvedValue(true);
+  h.holdsPendingRun.mockReset().mockResolvedValue(true);
   h.readingLookups.value = [];
   h.markFailed.mockResolvedValue(true);
   h.getByIdInternal.mockResolvedValue({ status: "running", startedAt: new Date(), billedAt: null, providerResultUrl: null, providerTaskId: null });
@@ -311,12 +327,12 @@ describe("who a charge names", () => {
     h.runModelTask.mockResolvedValue({
       outputs: [{ kind: "url", url: "https://cdn/out.png" }],
       costs: [{ state: "known", usd: 1, source: "billing" }, { state: "known", usd: 0.5, source: "reported" }, { state: "missing", reason: "no billing" }],
-      servedBy: "sandbase",
+      servedBy: "wavespeed",
     });
 
     await runTask(jobOf({}), "lock-token");
 
-    expect(chargeArg()).toEqual(expect.objectContaining({ provider: "sandbase", amount: 1.5, model: "nano-banana-2" }));
+    expect(chargeArg()).toEqual(expect.objectContaining({ provider: "wavespeed", amount: 1.5, model: "nano-banana-2" }));
     expect(h.warn).toHaveBeenCalledWith({ taskId: "task-1", reason: "no billing" }, "cost_unavailable");
   });
 
@@ -350,7 +366,7 @@ describe("a reading whose call's cost is still pending (inner#1743)", () => {
 describe("accepting registered media after the vendor has returned", () => {
   it("fails without billing or vendor replay when accepting the Project relationship fails", async () => {
     const fileUrl = "https://cdn/out.png";
-    const providerFactsAtAcceptance: Array<string | null> = [];
+    const factsAtAcceptance: Array<string[] | null> = [];
     const row = {
       status: "running",
       startedAt: new Date(),
@@ -360,43 +376,55 @@ describe("accepting registered media after the vendor has returned", () => {
       result: null as Record<string, unknown> | null,
     };
     h.getByIdInternal.mockResolvedValue(row);
-    // The vendor-returned fact and the output grants merge into the result (inner#2072 design F7).
+    // The handover (the vendor's answer with its grants) merges into the result (inner#2287), and turns into the
+    // vendor-returned fact only while the row still holds the one this pickup saw.
     h.mergeResult.mockImplementation(async (_taskId: string, fields: Record<string, unknown>) => {
       row.result = { ...(row.result ?? {}), ...fields };
     });
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "fal" });
+    h.holdsPendingRun.mockImplementation(async (_taskId, pendingRun) => isDeepStrictEqual(row.result?.pendingRun, pendingRun));
+    h.promotePendingRun.mockImplementation(async (_taskId, pendingRun) => {
+      const { pendingRun: held, ...rest } = row.result ?? {};
+      if (!isDeepStrictEqual(held, pendingRun)) return false;
+      const { runDone, outputGrants } = held as { runDone: unknown; outputGrants: unknown };
+      row.result = { ...rest, runDone, outputGrants };
+      return true;
+    });
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "reseller" });
     h.recordProviderResult.mockImplementation(async (_taskId: string, url: string) => {
-      // The later boundary may run only after the provider fact's write resolves.
       await Promise.resolve();
       row.providerResultUrl = url;
     });
     h.resolveRegisteredProjectMedia.mockImplementation(async () => {
-      providerFactsAtAcceptance.push(row.providerResultUrl);
+      factsAtAcceptance.push(row.result === null ? null : Object.keys(row.result));
       throw new Error("Project asset association SQL failed");
     });
 
     await expect(runTask(jobOf({}), "lock-token")).resolves.toEqual({ failed: true, reason: "persist_failed" });
 
-    expect(h.recordProviderResult).toHaveBeenCalledExactlyOnceWith("task-1", fileUrl);
+    // The answer was held before acceptance ran; its provider result is recorded only once the outputs stand.
+    expect(h.recordProviderResult).not.toHaveBeenCalled();
     expect(h.resolveRegisteredProjectMedia).toHaveBeenCalledExactlyOnceWith("proj-1", fileUrl);
-    expect(providerFactsAtAcceptance).toEqual([fileUrl]);
+    expect(factsAtAcceptance).toEqual([["pendingRun"]]);
     expect(h.markFailed).toHaveBeenCalledExactlyOnceWith("task-1", "internal", { settles: true });
     expect(h.runModelTask).toHaveBeenCalledTimes(1);
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
     expect(h.settleCharge).not.toHaveBeenCalled();
     expect(h.recordGenerationSuccess).not.toHaveBeenCalled();
     expect(h.upsertGenerationSucceeded).not.toHaveBeenCalled();
-    expect(row.providerResultUrl).toBe(fileUrl);
+    expect(row.providerResultUrl).toBeNull();
 
-    // This is another real dispatcher call reading the same written fact: the vendor-returned fact sends it on to
-    // storing its outputs (inner#2072 design 4.7 re-entry order), never back to the vendor.
+    // This is another real dispatcher call reading the same held answer: every output can still reach storage, so the
+    // handover turns into the vendor-returned fact and goes on to storing its outputs (inner#2287), never back to the
+    // vendor.
     await expect(runTask(jobOf({}, 1), "lock-token")).resolves.toEqual({ failed: true, reason: "persist_failed" });
 
     expect(h.getByIdInternal).toHaveBeenCalledTimes(2);
     expect(h.getByIdInternal).toHaveBeenNthCalledWith(1, "task-1");
     expect(h.getByIdInternal).toHaveBeenNthCalledWith(2, "task-1");
     expect(h.runModelTask).toHaveBeenCalledTimes(1);
-    expect(h.recordProviderResult).toHaveBeenCalledTimes(1);
+    expect(h.recordProviderResult).toHaveBeenCalledExactlyOnceWith("task-1", fileUrl);
+    expect(row.result).toMatchObject({ runDone: expect.any(Object), outputGrants: [null] });
+    expect(row.result).not.toHaveProperty("pendingRun");
     expect(h.resolveRegisteredProjectMedia).toHaveBeenCalledTimes(2);
     expect(h.resolveRegisteredProjectMedia).toHaveBeenNthCalledWith(2, "proj-1", fileUrl);
     expect(h.markFailed).toHaveBeenCalledTimes(2);

@@ -4,7 +4,7 @@
 /**
  * Generation models tool — which models back one mode of one node, and how.
  */
-import { ACCOUNT_LLM_UPSTREAM } from "@breatic/provider";
+import type { InputLimit } from "@breatic/provider";
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
@@ -30,13 +30,14 @@ import {
   type WayKind,
 } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
-import { payerKeyPlan, runDescribesInput } from "@domain/provider/provider-keys.js";
+import { payerKeyPlan } from "@domain/provider/provider-keys.js";
 import type { StudioKeyPlan } from "@domain/provider/account-keys.service.js";
 import { checkParams } from "@domain/agent/tools/proposal-params-check.js";
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { gateWords, nodeLabel } from "@domain/agent/tools/proposal-refusals.js";
 import { entriesFor, entryPhrase, holdingsOf, holdingSubject, type Entry } from "@domain/agent/tools/proposal-routing.js";
-import { GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
+import { GET_MODEL_USAGE, GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
+import { limitWords } from "@domain/agent/tools/upstream-refusal.js";
 
 /**
  * A model with its price: at the params a call gave (`atParams`) or its
@@ -50,8 +51,6 @@ export type PricedModelInfo = ModelInfo & {
   lowestAt?: Record<string, unknown>;
   /** It runs on the Studio payer's own key (inner#1953), so a run of it costs no credits and carries no price. */
   onPayerKey?: true;
-  /** On the payer's key, describing its inputs still runs on our language model and takes credits. */
-  describedOnCredits?: true;
 };
 
 /**
@@ -66,26 +65,17 @@ export interface StudioToolContext extends Record<string, unknown> {
 export const studioToolContextSchema: z.ZodType<StudioToolContext> = z.object({ studioId: z.string().min(1) });
 
 /**
- * Whether a model runs on the Studio payer's own key (inner#1953), and if so whether describing its inputs takes
- * credits because the language model runs on ours.
+ * Whether a model runs on the Studio payer's own key (inner#1953).
  * @param plan - The payer's plan (`payerKeyPlan`), read once per tool call; null on our keys.
  * @param model - The model.
- * @param params - The params a run sends.
- * @returns Undefined on our keys, else whether describing takes credits.
+ * @returns True when it does.
  */
-export function payerKeyRun(plan: StudioKeyPlan | null, model: string, params: Readonly<Record<string, unknown>>): { describedOnCredits: boolean } | undefined {
-  if (plan === null || !Object.hasOwn(plan.models, model)) return undefined;
-  return { describedOnCredits: runDescribesInput(model, params) && !plan.upstreams.includes(ACCOUNT_LLM_UPSTREAM) };
+export function runsOnPayerKey(plan: StudioKeyPlan | null, model: string): boolean {
+  return plan !== null && Object.hasOwn(plan.models, model);
 }
 
-/**
- * What a run on the Studio payer's own key costs, in words.
- * @param describedOnCredits - Whether describing its inputs takes credits.
- * @returns The words.
- */
-export function payerKeyWords(describedOnCredits: boolean): string {
-  return describedOnCredits ? "it runs on the Studio payer's own key, but describing its inputs takes credits" : "no credits; it runs on the Studio payer's own key";
-}
+/** What a run on the Studio payer's own key costs, in words. */
+export const PAYER_KEY_WORDS = "no credits; it runs on the Studio payer's own key";
 
 /** The tool's answer: the mode's models, each priced. */
 export type PricedModelsForMode = ModelsForMode<PricedModelInfo>;
@@ -135,7 +125,7 @@ export function renderPrice(price: CreditEstimate, at = "at its defaults"): stri
     case "at_least":
       return `at least ${credits} credits ${at}, more with more or longer sources or more text`;
     case "at_most":
-      return `up to ${credits} credits ${at}, less when a source was used before`;
+      return `up to ${credits} credits ${at}; the charge may be less`;
     case "per_thousand_chars":
       return `${credits} credits per 1000 characters of prompt`;
   }
@@ -163,10 +153,8 @@ function renderDialogue(model: PricedModelInfo): string {
 function renderStoryboard(model: PricedModelInfo): string {
   const board = model.storyboard;
   if (!board) return "";
-  const chars = board.maxChars !== undefined ? `, each at most ${board.maxChars} characters` : "";
   const total = board.totalParam !== undefined ? `, whole seconds adding up to ${board.totalParam}` : "";
-  const auto = board.autoParam === undefined ? "" : ` Or set params ${board.autoParam}: true with a prompt and no shots to let it plan the shots itself.`;
-  return ` Takes shots here: to write the video shot by shot, give shots (at most ${board.maxShots} shots${chars}${total}), each written out, and leave prompt out; with no shots it is one shot from the prompt.${auto}`;
+  return ` Takes shots here: to write the video shot by shot, give shots (at most ${board.maxShots} shots${total}), each written out, and leave prompt out; with no shots it is one shot from the prompt.`;
 }
 
 /**
@@ -227,6 +215,37 @@ function entryWords(kind: WayKind, entry: Entry, box: string): string {
 }
 
 /**
+ * The vendor limits a model's line states: one per field, measure, `per` and bound, the tightest, which holds whatever else
+ * the run sets (Mureka's 1,024 characters with lyrics and 2,000 without read as 1,024); none on a param this mode does
+ * not take or the shots fill, whose cap the shots sentence states; none the catalog's own character cap already states.
+ * @param model - The model.
+ * @returns The limits to state.
+ * @throws {never} Never.
+ */
+export function listedLimits(model: Pick<PricedModelInfo, "params" | "inputLimits" | "maxInputChars">): InputLimit[] {
+  const tightest = new Map<string, InputLimit>();
+  for (const limit of model.inputLimits ?? []) {
+    const param = model.params[limit.field];
+    if (limit.field !== "prompt" && (param === undefined || param.fromStoryboard === true)) continue;
+    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max !== undefined && limit.max === model.maxInputChars) continue;
+    const key = `${limit.field} ${limit.measure} ${limit.per ?? ""} ${limit.max === undefined ? "min" : "max"}`;
+    const held = tightest.get(key);
+    if (held === undefined || strictness(limit) < strictness(held)) tightest.set(key, limit);
+  }
+  return [...tightest.values()];
+}
+
+/**
+ * How tight a limit is among those on the same field, measure and bound: smaller is tighter.
+ * @param limit - The limit.
+ * @returns Its maximum, or its minimum negated.
+ * @throws {never} Never.
+ */
+function strictness(limit: InputLimit): number {
+  return limit.max ?? -(limit.min ?? 0);
+}
+
+/**
  * One model rendered for the model to read.
  * @param model - The model to describe.
  * @returns Its name, what it is for, what it costs, and its parameters.
@@ -236,15 +255,15 @@ function renderModel(model: PricedModelInfo): string {
   const refused = model.rejected === undefined ? "" : ` (${model.rejected.map((name) => `"${name}"`).join(", ")} not priced: not a setting or value it takes)`;
   const notTaken = model.rejected === undefined ? "" : ` (${model.rejected.map((name) => `"${name}"`).join(", ")} not taken: not a setting or value it takes)`;
   const price = model.onPayerKey
-    ? `${payerKeyWords(model.describedOnCredits === true)}${notTaken}, `
+    ? `${PAYER_KEY_WORDS}${notTaken}, `
     : model.price ? `${renderPrice(model.price, at)}${refused}, ` : "";
   const prompt = !model.takesPrompt
     ? " Takes no prompt: its words come from its sources."
     : model.promptWhen === undefined ? "" : ` Takes a prompt only while ${gateWords(model.promptWhen, false)}.`;
   const cap =
-    model.maxInputChars !== undefined
+    (model.maxInputChars !== undefined
       ? `, takes at most ${model.maxInputChars} characters of prompt`
-      : "";
+      : "") + listedLimits(model).map((limit) => `, takes ${limitWords(limit)}`).join("");
   // What the model is good at is written once for the whole catalog entry, so
   // an entry serving two of this node's modes says things about the other one.
   // Ten of the catalog files head generation_time as a max (worst case) and
@@ -412,12 +431,15 @@ function takenParams(model: ModelInfo, nodeType: GenerationNodeType, mode: strin
 
 /**
  * For each setting whose value moves the model's price, the value it is
- * lowest at, every other setting at its default; ties go to the value listed
- * first. A setting given as a range is probed at its two ends.
+ * lowest at, every other setting at its default; a tie goes to the value the
+ * caller keeps (a template's, else the model's default), so a setting already
+ * at the lowest price is not changed, then to the value listed first. A
+ * setting given as a range is probed at its two ends.
  * @param model - The model.
+ * @param kept - The values the caller has set, which win a tie.
  * @returns The settings that move the price, each with its cheapest value.
  */
-export async function lowestValues(model: ModelInfo): Promise<Record<string, unknown>> {
+export async function lowestValues(model: ModelInfo, kept: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const settable = Object.entries(model.params).filter(([, spec]) => spec.filledBySource !== true && spec.noControl !== true);
   const found = await Promise.all(
     settable.map(async ([name, spec]) => {
@@ -427,7 +449,9 @@ export async function lowestValues(model: ModelInfo): Promise<Record<string, unk
       const credits = await Promise.all(options.map(async (value) => (await estimateModelCredits(model.name, { params: { [name]: value } }))?.credits));
       const known = credits.filter((one): one is number => one !== undefined);
       if (new Set(known).size <= 1) return [];
-      return [[name, options[credits.indexOf(Math.min(...known))]] as const];
+      const lowest = Math.min(...known);
+      const keptAt = options.findIndex((value, i) => credits[i] === lowest && value === (kept[name] ?? spec.default));
+      return [[name, options[keptAt === -1 ? credits.indexOf(lowest) : keptAt]] as const];
     }),
   );
   return Object.fromEntries(found.flat());
@@ -441,7 +465,7 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
     "and mode to pass here. Propose only a model this returns, and only " +
     `parameters it names. How the user fills a source parameter on screen is in ${GET_PRODUCT_GUIDE}, section "Source slots". ` +
     "To price a step at the settings it will run at, pass them as params. " +
-    "What a model is good at is what its line here says; a strength its line does not name, such as lettering, is not one of its strengths. " +
+    `Each line tells the models apart in a sentence; ${GET_MODEL_USAGE} has each model's fuller usage notes. ` +
     "With target 3d it lists the 3D Space's models for t23d or i23d instead, with no nodeType, each with " +
     "the values it forces and why; propose those with propose_scene_generation.",
   inputSchema,
@@ -472,14 +496,12 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
     const models = await Promise.all(
       answer.models.map(async (model): Promise<PricedModelInfo> => {
         const taken = params === undefined || nodeType === undefined ? undefined : takenParams(model, nodeType, mode, params);
-        const payer = payerKeyRun(plan, model.name, taken?.kept ?? {});
-        if (payer === undefined) return priceModel(model, await lowestValues(model), taken);
+        if (!runsOnPayerKey(plan, model.name)) return priceModel(model, await lowestValues(model, taken?.kept), taken);
         // Runnable on the payer's key wherever the deployment holds none of its keys.
         const { missingKeys: _deploymentKeys, ...runnable } = model;
         return {
           ...runnable,
           onPayerKey: true,
-          ...(payer.describedOnCredits && { describedOnCredits: true }),
           ...(taken !== undefined && taken.rejected.length > 0 && { rejected: taken.rejected }),
         };
       }),

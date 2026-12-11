@@ -1,0 +1,25 @@
+{
+  "model": "sam3-video-rle",
+  "upstream": "orime",
+  "model_id": "sam3-video-rle",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4",
+        "apply_mask": false,
+        "box_prompts": [],
+        "point_prompts": []
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "sam3-video-rle",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4",
+          "apply_mask": false
+        }
+      }
+    }
+  ],
+  "steps": []
+}

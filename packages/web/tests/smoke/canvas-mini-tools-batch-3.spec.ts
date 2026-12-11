@@ -3,7 +3,7 @@
 
 /**
  * The third batch of image mini-tools on a real node (inner#1303): the picture
- * adjust, markup, the grid cut and the expand.
+ * adjust, the grid cut and the expand.
  *
  * What the unit suite cannot reach: Fabric drawing on a real canvas inside a
  * real node, the pointer reaching it through the canvas's transform, and a
@@ -70,32 +70,6 @@ async function resultSizes(): Promise<{ width: number; height: number }[]> {
 }
 
 /**
- * Drag with the left button between two fractions of an element.
- * @param target - The element.
- * @param from - Start, as fractions of it.
- * @param to - End, as fractions of it.
- */
-async function dragAcross(target: Locator, from: [number, number], to: [number, number]): Promise<void> {
-  const box = await target.boundingBox();
-  if (box === null) throw new Error('nothing to drag across');
-  await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 });
-  await page.mouse.up();
-}
-
-/**
- * Click at a fraction of an element.
- * @param target - The element.
- * @param at - Where, as fractions of it.
- */
-async function clickAt(target: Locator, at: [number, number]): Promise<void> {
-  const box = await target.boundingBox();
-  if (box === null) throw new Error('nothing to click');
-  await page.mouse.click(box.x + box.width * at[0], box.y + box.height * at[1]);
-}
-
-/**
  * Step a panel slider with the keyboard.
  * @param testId - The slider's test id.
  * @param key - The key.
@@ -104,62 +78,6 @@ async function clickAt(target: Locator, at: [number, number]): Promise<void> {
 async function stepSlider(testId: string, key: 'ArrowRight' | 'ArrowLeft', times: number): Promise<void> {
   await page.getByTestId(testId).getByRole('slider').focus();
   for (let i = 0; i < times; i += 1) await page.keyboard.press(key);
-}
-
-/**
- * The alpha of one pixel of a stored picture. The bytes are fetched outside the
- * page, since the store answers a page's fetch without CORS headers, and drawn
- * from a data URL.
- * @param url - The picture.
- * @param x - Across, in its pixels.
- * @param y - Down, in its pixels.
- * @returns The alpha, 0 to 255.
- */
-async function pixelAlpha(url: string, x: number, y: number): Promise<number> {
-  const response = await page.request.get(url);
-  const dataUrl = `data:${response.headers()['content-type'] ?? 'image/png'};base64,${(await response.body()).toString('base64')}`;
-  return page.evaluate(
-    async ({ src, px, py }) => {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const context = canvas.getContext('2d');
-      if (context === null) throw new Error('no 2d context');
-      context.drawImage(img, 0, 0);
-      return context.getImageData(px, py, 1, 1).data[3] ?? 0;
-    },
-    { src: dataUrl, px: x, py: y },
-  );
-}
-
-/**
- * One pixel of a stored picture, as red, green, blue and alpha.
- * @param url - The picture.
- * @param x - Across, in its pixels.
- * @param y - Down, in its pixels.
- * @returns The four channels.
- */
-async function pixelAt(url: string, x: number, y: number): Promise<number[]> {
-  const response = await page.request.get(url);
-  const dataUrl = `data:${response.headers()['content-type'] ?? 'image/png'};base64,${(await response.body()).toString('base64')}`;
-  return page.evaluate(
-    async ({ src, px, py }) => {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const context = canvas.getContext('2d');
-      if (context === null) throw new Error('no 2d context');
-      context.drawImage(img, 0, 0);
-      return [...context.getImageData(px, py, 1, 1).data];
-    },
-    { src: dataUrl, px: x, py: y },
-  );
 }
 
 /**
@@ -268,80 +186,6 @@ test('the picture adjust previews on the node, resets, and Run fills a picture o
   await storedResults(1);
   await expect(results()).toContainText('ADJUST-');
   expect(await resultSizes()).toEqual([{ width: 400, height: 300 }]);
-});
-
-test('markup draws, goes back to select, keeps Escape for itself, and Run fills a picture of the source size @needs-ingest @needs-internet @needs-storage', async () => {
-  await openTool(page, imageNode, 'image.mark');
-  const layer = nodeOf(imageNode).getByTestId('mini-tool-mark-layer');
-  await expect(layer).toBeVisible({ timeout: 15_000 });
-  const run = page.getByTestId('mini-tool-run');
-  await expect(run).toBeDisabled();
-  await expect(page.getByTestId('mini-tool-mark-select')).toHaveAttribute('aria-pressed', 'true');
-  const placed = await nodeOf(imageNode).boundingBox();
-
-  // A rectangle: one object, selected, and the tool back on select.
-  await page.getByTestId('mini-tool-mark-rect').click();
-  await dragAcross(layer, [0.2, 0.2], [0.5, 0.5]);
-  await expect(layer).toHaveAttribute('data-objects', '1');
-  await expect(page.getByTestId('mini-tool-mark-select')).toHaveAttribute('aria-pressed', 'true');
-  await expect(run).toBeEnabled();
-
-  // A4: `]` and `[` step the size of the selected object.
-  const size = page.getByTestId('mini-tool-mark-size-value');
-  const sizeBefore = Number(await size.textContent());
-  await page.keyboard.press(']');
-  await expect(size).toHaveText(String(sizeBefore + 1));
-  await page.keyboard.press('[');
-  await expect(size).toHaveText(String(sizeBefore));
-
-  // Delete takes the selected object, not the node.
-  await page.keyboard.press('Delete');
-  await expect(layer).toHaveAttribute('data-objects', '0');
-  await expect(nodeOf(imageNode)).toHaveCount(1);
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(layer).toHaveAttribute('data-objects', '1');
-
-  // A text typed in place; Escape leaves the edit and then the selection, and the panel stays.
-  await page.getByTestId('mini-tool-mark-text').click();
-  await clickAt(layer, [0.6, 0.7]);
-  await page.keyboard.type('look');
-  // A4: changing the colour or the size while typing restyles the text and
-  // the typing goes on into it.
-  const typed = (): Promise<string | null> =>
-    page.evaluate(() => (document.querySelector('textarea[data-fabric="textarea"]') as HTMLTextAreaElement | null)?.value ?? null);
-  await page.locator('[data-testid^="mini-tool-mark-ink-"][aria-pressed="false"]').first().click();
-  await page.keyboard.type(' here');
-  expect(await typed()).toBe('look here');
-  const thumb = (await page.getByTestId('mini-tool-mark-size-slider').getByRole('slider').boundingBox())!;
-  await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(thumb.x + thumb.width / 2 + 30, thumb.y + thumb.height / 2, { steps: 5 });
-  await page.mouse.up();
-  await page.keyboard.type('!');
-  expect(await typed()).toBe('look here!');
-  await page.keyboard.press('Escape');
-  await expect(layer).toHaveAttribute('data-objects', '2');
-  await expect(run).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(run).toBeVisible();
-
-  // The node did not move under the drags.
-  expect(await nodeOf(imageNode).boundingBox()).toEqual(placed);
-  await run.click();
-  const [marked] = await storedResults(1);
-  await expect(results()).toContainText('MARK-');
-  expect(await resultSizes()).toEqual([{ width: 400, height: 300 }]);
-  // The picture fills the whole result, its far corner included. The node
-  // shows the thumbnail; the stored picture is the address without its suffix.
-  const original = marked!.replace(/\.preview\.webp$/, '');
-  await expect
-    .poll(() => pixelAlpha(original, 390, 290).catch(() => -1), { timeout: 30_000 })
-    .toBe(255);
-  // The rectangle is drawn into it: its left edge at a fifth of the width, a
-  // third of the way down, differs from the source there.
-  const drawn = await pixelAt(original, 80, 105);
-  const plain = await pixelAt(image, 80, 105);
-  expect(Math.max(...drawn.slice(0, 3).map((value, i) => Math.abs(value - plain[i]!)))).toBeGreaterThan(40);
 });
 
 test('a 2×2 grid cuts four tiles of the source into a group @needs-ingest @needs-internet @needs-storage', async () => {

@@ -1,0 +1,63 @@
+{
+  "model": "seed-audio-1.5-video-to-audio",
+  "upstream": "openrouter",
+  "model_id": "bytedance-seed/seed-audio-1-5",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "output_delivery": "url",
+        "input_references": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          }
+        ],
+        "input": "a red fox running through fresh snow at dawn",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    },
+    {
+      "params": {
+        "video": "https://example.com/video.mp4",
+        "audios": [
+          "https://example.com/audios.mp3"
+        ]
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:audios:1}}",
+      "body": {
+        "output_delivery": "url",
+        "input_references": [
+          {
+            "type": "video_url",
+            "video_url": {
+              "url": "https://example.com/video.mp4"
+            }
+          },
+          {
+            "type": "input_audio",
+            "input_audio": {
+              "url": "https://example.com/audios.mp3"
+            }
+          }
+        ],
+        "input": "a red fox running through fresh snow at dawn @Audio 1",
+        "response_format": "mp3",
+        "provider": {
+          "sort": "price"
+        },
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    }
+  ],
+  "steps": []
+}

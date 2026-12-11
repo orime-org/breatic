@@ -137,9 +137,11 @@ export type {
   CanvasProposal,
   ProposalRefused,
   ProposalAnswer,
+  ProposalPrice,
 } from "@shared/types/canvas-proposal.js";
 export {
   canvasProposalSchema,
+  proposalPriceSchema,
   feedsOf,
   layersOf,
   layoutFeedsOf,
@@ -157,7 +159,7 @@ export {
   promptTextOf,
 } from "@shared/types/canvas-proposal.js";
 
-export type { DocumentProposal } from "@shared/types/document-proposal.js";
+export type { DocumentProposal, ProposedSettingCard } from "@shared/types/document-proposal.js";
 export { documentProposalSchema, hasWords, occurrences } from "@shared/types/document-proposal.js";
 export type { SceneGenerationOrigin, SceneGenerationProposal, SceneTaskNotice } from "@shared/types/scene-generation-proposal.js";
 export { SCENE_GENERATION_ORIGINS, SCENE_TASK_NOTICES, sceneGenerationProposalSchema } from "@shared/types/scene-generation-proposal.js";
@@ -238,7 +240,7 @@ export type {
 } from "@shared/types/project-invite.js";
 
 export type { SpaceType, Space } from "@shared/types/space.js";
-export { SpaceTypeSchema } from "@shared/types/space.js";
+export { SpaceTypeSchema, spaceContentReadable } from "@shared/types/space.js";
 
 export {
   PROJECT_ACTIVITY_TYPES,
@@ -249,6 +251,7 @@ export {
   NOTIFICATIONS_CHANGED_SIGNAL,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
+  CHAT_AWAITING_READ_SIGNAL,
   SCENE_LOOK_SETTLED_SIGNAL,
   AssetActivityPayloadSchema,
   GENERATION_SOURCES,
@@ -270,6 +273,7 @@ export type {
   NotificationsChangedSignal,
   ProjectTransferChangedSignal,
   UploadEndedSignal,
+  ChatAwaitingReadSignal,
   SceneLookSettledSignal,
 } from "@shared/types/project-activity.js";
 
@@ -283,6 +287,9 @@ export {
   SpaceDeletePayloadSchema,
   SpaceLockPayloadSchema,
   SpaceRenamePayloadSchema,
+  DocumentStyleAddPayloadSchema,
+  DocumentStyleUpdatePayloadSchema,
+  DocumentStyleIdPayloadSchema,
   SpaceRestorePayloadSchema,
 } from "@shared/types/space-rpc.js";
 export type {
@@ -293,12 +300,17 @@ export type {
   SpaceDeletePayload,
   SpaceLockPayload,
   SpaceRenamePayload,
+  DocumentStyleAddPayload,
+  DocumentStyleUpdatePayload,
+  DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/space-rpc.js";
 
 export {
   activityNewChannel,
   uploadEndedChannel,
+  chatAwaitingReadChannel,
+  chatAwaitingReadEventSchema,
   assetPeaksReadyChannel,
   videoPresentationChangedChannel,
   sceneLookSettledChannel,
@@ -309,6 +321,7 @@ export {
 export type {
   ActivityNewControlEvent,
   UploadEndedEvent,
+  ChatAwaitingReadEvent,
   AssetPeaksReadyControlEvent,
   VideoPresentationChangedControlEvent,
   SceneLookSettledControlEvent,

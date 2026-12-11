@@ -3,6 +3,7 @@
 
 import { ArrowDown } from 'lucide-react';
 import * as React from 'react';
+import type { AgentRoleTemplateKey } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -63,6 +64,8 @@ interface MessageListProps {
   onQuickAction?: (label: string) => void;
   /** The panel is on its way to another conversation. */
   navigating?: boolean;
+  /** The template the current Agent's role came from, which picks the empty page's words (inner#2323). */
+  roleTemplate?: AgentRoleTemplateKey;
 }
 
 /**
@@ -122,6 +125,7 @@ function MessageSkeleton(): React.JSX.Element {
  * @param root0.onLoadEarlier - Called to load what comes before these.
  * @param root0.onQuickAction - Called with a quick-action label from the empty state.
  * @param root0.navigating - The panel is on its way to another conversation.
+ * @param root0.roleTemplate - The template the current Agent's role came from.
  * @returns The scrollable message column, or the empty-conversation state.
  */
 function MessageListInner({
@@ -135,6 +139,7 @@ function MessageListInner({
   onLoadEarlier,
   onQuickAction,
   navigating = false,
+  roleTemplate,
 }: MessageListProps): React.JSX.Element {
   const t = useTranslation();
   // Who the column belongs to, and everything that follows from it. The
@@ -193,7 +198,7 @@ function MessageListInner({
   if (empty) {
     return (
       <div className='relative flex min-h-0 flex-1 flex-col'>
-        <ChatEmpty onQuickAction={onQuickAction} frozen={navigating} />
+        <ChatEmpty onQuickAction={onQuickAction} frozen={navigating} template={roleTemplate} />
       </div>
     );
   }
@@ -229,6 +234,7 @@ function MessageListInner({
               <MessageBubble
                 key={m.id}
                 message={m}
+                conversationId={conversationId}
                 afterReply={m.takenIn === true && messages[i - 1]?.role === 'assistant'}
                 // Only the bubble that is still waiting has anywhere to put it,
                 // and handing the same value to every bubble takes the whole

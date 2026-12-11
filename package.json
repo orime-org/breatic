@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "dev:mailpit": "tsx scripts/dev-mailpit.ts",
+    "secret-rules:generate": "tsx scripts/generate-secret-rules.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "dev:server": "pnpm --filter @breatic/server dev",
     "dev:collab": "pnpm --filter @breatic/collab dev",
@@ -49,8 +50,10 @@
     "eslint": "catalog:",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-playwright": "catalog:",
+    "fast-check": "catalog:",
     "globals": "catalog:",
     "secretlint": "^13.0.4",
+    "smol-toml": "catalog:",
     "tsx": "catalog:",
     "turbo": "^2.10.9",
     "typedoc": "^0.28.20",
@@ -94,7 +97,8 @@
       "@blocknote/core@0.56.0": "patches/@blocknote__core@0.56.0.patch",
       "@tiptap/extension-collaboration-caret@3.31.4": "patches/@tiptap__extension-collaboration-caret@3.31.4.patch",
       "use-smooth-text@0.1.1": "patches/use-smooth-text@0.1.1.patch",
-      "resumable-stream@2.2.13": "patches/resumable-stream@2.2.13.patch"
+      "resumable-stream@2.2.13": "patches/resumable-stream@2.2.13.patch",
+      "yjs@13.6.33": "patches/yjs@13.6.33.patch"
     }
   }
 }

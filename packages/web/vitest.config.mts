@@ -3,12 +3,11 @@ import path from 'path';
 import { everyLocaleMessages } from './every-locale-messages.mjs';
 
 const LOCALES_DIR = path.resolve(__dirname, '../../locales');
-const SIZE_PERF_TESTS = ['src/features/collab-editor/__tests__/space-size-perf.test.ts'];
 
 export default defineConfig({
   test: {
     environment: 'jsdom',
-    setupFiles: ['../../scripts/vitest-file-isolation.mjs', './vitest.setup.ts'],
+    setupFiles: ['../../scripts/vitest-fast-check.mjs', './vitest.setup.ts'],
     globals: true,
     css: true,
     // tests/smoke/, tests/visual/ and tests/consent/ are Playwright suites
@@ -22,44 +21,22 @@ export default defineConfig({
     // decide another's limit.
     testTimeout: 15_000,
     // Undo `vi.stubGlobal` before every test (vitest runs it from
-    // `onBeforeTryTask`). A stubbed global is a process-wide singleton, and
-    // every file here runs in one process, so the stubs the last test of a
-    // file leaves are undone by vitest.setup.ts as that file ends: a
-    // crop-dialog test replaced `URL` with an object that cannot be
-    // constructed, and the next file's `new URL(...)` at import time threw.
-    // Safe here because no suite stubs in `beforeAll` and expects the stub to
-    // outlive a test.
+    // `onBeforeTryTask`). A stubbed global otherwise stays for the rest of
+    // the file: a crop-dialog test replaced `URL` with an object that cannot be
+    // constructed, and the file's next test threw. Safe here because no
+    // suite stubs in `beforeAll` and expects the stub to outlive a test.
     unstubGlobals: true,
-    // `pool: 'forks'` + `maxWorkers: 1` + `isolate: false` — one process for
-    // the whole package instead of one per file. Measured on a 12-core
-    // machine: turbo runs the nine packages that have tests at once and each
-    // package's vitest then opened its own batch, which peaked at 37
-    // processes and a load average of 26, saturating the machine. The
-    // per-file processes were also paying the same fixed cost over and over:
-    // setup 110s → 2.0s, building the jsdom environment 260s → 0.4s,
-    // collecting files 63s → 3.9s. Wall clock for this package went 56s →
-    // 30s (two runs each), so this is faster as well as cheaper.
-    //
-    // vitest builds the jsdom environment once for the process, so files
-    // share one document — see vitest.setup.ts for what that costs. Modules
-    // are still isolated, and that matters: the first setup file,
-    // scripts/vitest-file-isolation.mjs, resets the module registry after
-    // every file. The control run without any reset (vitest 3's
-    // `--no-isolate`) was 59s with 104 failures, both slower and wrong.
+    // A fresh fork per file: one shared fork kept every earlier file's module
+    // copies and its one jsdom document, so the heap ran out on a full run and
+    // a file could see what an earlier file left in the document (inner#2293).
+    // Half the machine's cores run files side by side; CI also splits the
+    // files into shards.
     pool: 'forks',
-    maxWorkers: 1,
-    isolate: false,
+    maxWorkers: '50%',
+    isolate: true,
     // Node's default heap is about 4 GB. The 10 MiB body timing cases alone
-    // need close to that (measured: pass at 4096, fail at 3584). Set here at
-    // the root so both projects' forks get the larger heap.
+    // need close to that (measured: pass at 4096, fail at 3584).
     execArgv: ['--max-old-space-size=8192'],
-    // The 10 MiB body timing cases are a project of their own: vitest starts
-    // a fresh fork for each project, so they do not run on top of what the
-    // other files leave in the shared fork and its one jsdom document.
-    projects: [
-      { extends: true, test: { name: 'unit', exclude: SIZE_PERF_TESTS } },
-      { extends: true, test: { name: 'size-perf', include: SIZE_PERF_TESTS } },
-    ],
   },
   resolve: {
     alias: {

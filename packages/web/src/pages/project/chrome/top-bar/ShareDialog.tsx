@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Send, UserPlus } from 'lucide-react';
+import { Mail, Send, UserPlus } from 'lucide-react';
 import * as React from 'react';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@web/lib/toast';
@@ -9,6 +9,8 @@ import { toast } from '@web/lib/toast';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Badge } from '@web/components/ui/badge';
+import { Checkbox } from '@web/components/ui/checkbox';
+import { Command, CommandItem, CommandList } from '@web/components/ui/command';
 import { Separator } from '@web/components/ui/separator';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
@@ -25,31 +27,49 @@ import {
   SelectValue,
 } from '@web/components/ui/select';
 import { projectInvitationsApi } from '@web/data/api/project-invitations';
+import { studiosApi } from '@web/data/api/studios';
+import type { Member } from '@web/data/api/members';
 import { ApiException } from '@web/data/api/types';
+import { refetchProjectRoster } from '@web/data/use-project-members';
 import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
-import { looksLikeEmail } from '@web/lib/looks-like-email';
-import type { InvitableProjectRole, PendingProjectInvitationSummary, ProjectRole } from '@breatic/shared';
+import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
+import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
+import {
+  buildInviteCandidates,
+  emailsToSend,
+  type InviteCandidate,
+} from '@web/pages/project/chrome/top-bar/invite-candidates';
 
 interface ShareDialogProps {
   projectId: string;
   currentUserRole: ProjectRole;
+  /** The URL handle of the Studio that houses the Project; its members are offered for picking. */
+  studioSlug: string;
+  /** The Project's current members, as the top bar shows them. */
+  members: readonly Member[];
 }
 
 /**
- * Project invitation popover. Registered accounts receive a notification;
- * unregistered recipients receive a registration email and claim the invitation
- * after verifying that address. The Owner can inspect and revoke live pending
- * invitations. Membership starts when the recipient confirms.
+ * Project invitation popover. The Owner picks members of the Project's Studio,
+ * several at once, or types an address for someone outside it. Registered
+ * accounts receive a notification; unregistered recipients receive a
+ * registration email and claim the invitation after verifying that address.
+ * The Owner can inspect and revoke live pending invitations. Membership starts
+ * when the recipient confirms.
  * @param root0 - Share dialog props.
  * @param root0.projectId - Id of the project being shared; the invite call targets it.
  * @param root0.currentUserRole - The acting role read from this Project.
- * @returns the share trigger button and its email-only invite popover.
+ * @param root0.studioSlug - The housing Studio's URL handle.
+ * @param root0.members - The Project's current members.
+ * @returns the share trigger button and its invite popover.
  */
 export function ShareDialog({
   projectId,
   currentUserRole,
+  studioSlug,
+  members,
 }: ShareDialogProps): React.JSX.Element {
   const t = useTranslation();
   const queryClient = useQueryClient();
@@ -60,6 +80,11 @@ export function ShareDialog({
   const invitations = useQuery({
     queryKey: invitationsKey,
     queryFn: () => projectInvitationsApi.listPending(projectId),
+    enabled: open && isOwner,
+  });
+  const studioMembers = useQuery({
+    queryKey: ['studio', studioSlug, 'members'],
+    queryFn: () => studiosApi.listMembers(studioSlug),
     enabled: open && isOwner,
   });
   const revokeKey = React.useMemo(() => ['project', projectId, 'revoke-invitation'], [projectId]);
@@ -78,62 +103,120 @@ export function ShareDialog({
   });
   const { mutate: revoke } = revokeMutation;
   const { refetch } = invitations;
+  const { refetch: refetchStudioMembers } = studioMembers;
 
   /** Re-read the Owner's pending invitations after a loading failure. */
   const retryInvitations = React.useCallback((): void => {
     void refetch();
   }, [refetch]);
 
+  /**
+   * Re-read the Studio's members after a loading failure, and the Project with
+   * them: the Studio's slug may have changed since the page opened, and the
+   * member list follows the slug the Project reports.
+   */
+  const retryStudioMembers = React.useCallback((): void => {
+    void queryClient.invalidateQueries({ queryKey: ['project', projectId] });
+    void refetchStudioMembers();
+  }, [queryClient, projectId, refetchStudioMembers]);
+
   const [invite, setInvite] = React.useState('');
   const [inviteRole, setInviteRole] =
     React.useState<InvitableProjectRole>('viewer');
   const [inviteSubmitting, setInviteSubmitting] = React.useState(false);
   const [inviteError, setInviteError] = React.useState<string | null>(null);
+  const [picked, setPicked] = React.useState<readonly string[]>([]);
+  const [rowErrors, setRowErrors] = React.useState<Readonly<Record<string, string>>>({});
   // Reset the transient invite state every time the popover opens, so reopening
-  // never shows an email / error left over from a prior session. The role keeps
-  // its last value — it is a harmless preference.
+  // never shows an address, a pick or an error left over from a prior session.
+  // The role keeps its last value — it is a harmless preference. The roster and
+  // the pending list are read again: a member who left does not tell this page.
   React.useEffect(() => {
     if (!open) return;
     setInvite('');
     setInviteError(null);
-  }, [open]);
+    setPicked([]);
+    setRowErrors({});
+    if (!isOwner) return;
+    refetchProjectRoster(queryClient, projectId);
+    void queryClient.invalidateQueries({ queryKey: invitationsKey });
+  }, [open, isOwner, queryClient, projectId, invitationsKey]);
+
+  const candidates = React.useMemo(() => buildInviteCandidates({
+    studioMembers: studioMembers.data?.members ?? [],
+    projectMembers: members,
+    pending: invitations.data ?? [],
+    query: invite,
+    picked,
+  }), [studioMembers.data, members, invitations.data, invite, picked]);
+  const recipients = React.useMemo(() => emailsToSend(candidates, picked, invite), [candidates, picked, invite]);
+  const ownerId = members.find((m) => m.role === 'owner')?.userId;
+  const nobodyElse = (studioMembers.data?.members ?? []).every((m) => m.userId === ownerId);
 
   /**
-   * Validates the address and creates a pending project invite, surfacing
-   * errors inline and keeping the popover open on failure. Success refreshes
-   * the pending list, reports the delivery path and closes the popover.
-   * @returns once the invite has been created (or the error surfaced inline).
+   * Pick or unpick one invitable candidate.
+   * @param email - The candidate's normalised address.
+   */
+  const togglePick = React.useCallback((email: string): void => {
+    setPicked((current) => (current.includes(email)
+      ? current.filter((picked) => picked !== email)
+      : [...current, email]));
+    setRowErrors((current) => {
+      if (!(email in current)) return current;
+      const next = { ...current };
+      delete next[email];
+      return next;
+    });
+  }, []);
+
+  /**
+   * Invites every recipient (the picks, plus a complete address left in the
+   * box) with the chosen role, one request each. All sent closes the popover;
+   * any refusal keeps it open with each refused recipient still picked and its
+   * reason under its row.
+   * @returns once every invite has settled (or the error surfaced inline).
    */
   async function handleSendInvite(): Promise<void> {
     if (inviteSubmitting) return;
-    const trimmed = invite.trim();
-    if (!looksLikeEmail(trimmed)) {
-      setInviteError(t('share.invalidEmail'));
+    if (recipients.length === 0) {
+      // A complete address of someone who cannot be invited gets the sentence the server gives for it.
+      const typed = candidates.find((c) => c.email === normalizeEmail(invite))?.state.kind;
+      setInviteError(typed === 'member'
+        ? t('server.project.already_member')
+        : typed === 'invited' ? t('server.project.already_invited') : t('share.invalidEmail'));
       return;
     }
     setInviteError(null);
     setInviteSubmitting(true);
     try {
-      const result = await projectInvitationsApi.inviteMember(projectId, {
-        email: trimmed,
-        role: inviteRole,
-      });
+      const results = await Promise.allSettled(recipients.map((email) =>
+        projectInvitationsApi.inviteMember(projectId, { email, role: inviteRole })));
       await queryClient.invalidateQueries({ queryKey: invitationsKey });
-      toast.success(result?.pendingSignup
-        ? t('share.inviteSentPendingSignup', { email: trimmed })
-        : t('share.inviteSent'));
-      setOpen(false);
-    } catch (err) {
-      const msg =
-        err instanceof ApiException ? err.message : t('share.inviteFailed');
-      setInviteError(msg);
+      const sent = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+      const refused = results.flatMap((r, i) => (r.status === 'rejected'
+        ? [[recipients[i] ?? '', r.reason instanceof ApiException ? r.reason.message : t('share.inviteFailed')] as const]
+        : []));
+      if (refused.length === 0) {
+        const only = recipients.length === 1 ? recipients[0] : undefined;
+        toast.success(only === undefined
+          ? t('share.invitesSent', { count: sent.length })
+          : sent[0]?.pendingSignup
+            ? t('share.inviteSentPendingSignup', { email: only })
+            : t('share.inviteSent'));
+        setOpen(false);
+        return;
+      }
+      if (sent.length > 0) toast.success(t('share.invitesSent', { count: sent.length }));
+      setPicked(refused.map(([email]) => email));
+      setRowErrors(Object.fromEntries(refused));
     } finally {
       setInviteSubmitting(false);
     }
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // It stays open while invites are on their way, so every refusal still lands under its row.
+    <Popover open={open} onOpenChange={(next) => { if (!inviteSubmitting) setOpen(next); }}>
       <PopoverTrigger asChild>
         <Button
           variant='chrome-ghost'
@@ -143,77 +226,92 @@ export function ShareDialog({
           <UserPlus className='h-[18px] w-[18px]' />
         </Button>
       </PopoverTrigger>
+      {/* As tall as its content, up to the room left under the trigger; the
+          title and the invite box stay put and everything below scrolls. */}
       <PopoverContent
         align='end'
-        className='w-max min-w-80 max-w-[calc(100vw-1rem)] p-1'
+        collisionPadding={8}
+        className='grid max-h-[var(--radix-popover-content-available-height)] w-max min-w-80 max-w-[calc(100vw-1rem)] grid-rows-[auto_minmax(0,1fr)] p-1'
         data-testid='share-popover'
       >
-        <SectionTitle>{t('share.inviteSection')}</SectionTitle>
-        <div className='flex items-center gap-2 px-2 pb-2'>
-          <Input
-            type='email'
-            autoComplete='email'
-            value={invite}
-            onChange={(e) => {
-              setInvite(e.target.value);
-              if (inviteError) setInviteError(null);
-            }}
-            placeholder={t('share.invitePlaceholder')}
-            className='h-8 flex-1 text-sm'
-            data-testid='share-invite-input'
-            disabled={inviteSubmitting}
-            aria-invalid={!!inviteError || undefined}
-          />
-          <RoleSelect
-            value={inviteRole}
-            onChange={setInviteRole}
-            disabled={inviteSubmitting}
-            testId='share-invite-role'
-          />
-        </div>
-        {inviteError ? (
-          <p
-            className='px-2 pb-1 text-xs text-status-error-foreground'
-            role='alert'
-          >
-            {inviteError}
-          </p>
-        ) : null}
-        <div className='px-2 pb-2'>
-          <Button
-            size='form'
-            className='w-full'
-            disabled={invite.trim().length === 0 || inviteSubmitting}
-            loading={inviteSubmitting}
-            icon={<Send className='mr-2 h-4 w-4' />}
-            onClick={handleSendInvite}
-            data-testid='share-send-invite'
-          >
-            {inviteSubmitting
-              ? t('share.inviteSending')
-              : t('share.inviteButton')}
-          </Button>
-        </div>
-        {isOwner && invitations.isPending ? (
-          <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>
-        ) : null}
-        {isOwner && invitations.isError ? (
+        <div>
+          <SectionTitle>{t('share.inviteSection')}</SectionTitle>
           <div className='flex items-center gap-2 px-2 pb-2'>
-            <p role='alert' className='text-xs text-status-error-foreground'>
-              {invitations.error instanceof ApiException
-                ? invitations.error.message
-                : t('common.pageUnavailable.message')}
+            <Input
+            // The box also takes names typed with an input method, which an email field switches off in some browsers.
+              type='text'
+              autoComplete='off'
+              value={invite}
+              onChange={(e) => {
+                setInvite(e.target.value);
+                if (inviteError) setInviteError(null);
+              }}
+              placeholder={t('share.invitePlaceholder')}
+              className='flex-1 text-sm'
+              data-testid='share-invite-input'
+              disabled={inviteSubmitting}
+              aria-invalid={!!inviteError || undefined}
+            />
+            <RoleSelect
+              value={inviteRole}
+              onChange={setInviteRole}
+              disabled={inviteSubmitting}
+              testId='share-invite-role'
+            />
+          </div>
+          {inviteError ? (
+            <p
+              className='px-2 pb-1 text-xs text-status-error-foreground'
+              role='alert'
+            >
+              {inviteError}
             </p>
-            <Button variant='outline' size='sm' loading={invitations.isFetching} onClick={retryInvitations}>
-              {t('common.pageUnavailable.action')}
+          ) : null}
+        </div>
+        <ScrollArea scrollbars='vertical' className='min-h-0'>
+          <StudioMemberList
+            status={studioMembers.isPending ? 'loading' : studioMembers.isError ? 'error' : 'ready'}
+            error={studioMembers.error}
+            retrying={studioMembers.isFetching}
+            onRetry={retryStudioMembers}
+            candidates={candidates}
+            picked={picked}
+            rowErrors={rowErrors}
+            disabled={inviteSubmitting}
+            nobodyElse={nobodyElse}
+            searching={invite.trim() !== ''}
+            onToggle={togglePick}
+          />
+          {/* Stays at the popover's bottom edge while a long member list scrolls under it. */}
+          <div className='sticky bottom-0 z-10 bg-popover px-2 pb-2 pt-1'>
+            <Button
+              size='form'
+              className='w-full'
+              disabled={(recipients.length === 0 && invite.trim().length === 0) || inviteSubmitting}
+              loading={inviteSubmitting}
+              icon={<Send className='mr-2 h-4 w-4' />}
+              onClick={handleSendInvite}
+              data-testid='share-send-invite'
+            >
+              {inviteSubmitting
+                ? t('share.inviteSending')
+                : recipients.length > 0
+                  ? t('share.inviteButtonCount', { count: recipients.length })
+                  : t('share.inviteButton')}
             </Button>
           </div>
-        ) : null}
-        {isOwner && invitations.data && invitations.data.length > 0 ? (
-          <>
-            <Separator />
-            <SectionTitle>{t('share.pendingTitle')}</SectionTitle>
-            <ScrollArea viewportClassName='max-h-80'>
+          {isOwner ? (
+            <ReadState
+              status={invitations.isPending ? 'loading' : invitations.isError ? 'error' : 'ready'}
+              error={invitations.error}
+              retrying={invitations.isFetching}
+              onRetry={retryInvitations}
+            />
+          ) : null}
+          {isOwner && invitations.data && invitations.data.length > 0 ? (
+            <>
+              <Separator />
+              <SectionTitle>{t('share.pendingTitle')}</SectionTitle>
               <ul>
                 {invitations.data.map((invitation) => (
                   <ProjectInvitationRow
@@ -224,13 +322,233 @@ export function ShareDialog({
                   />
                 ))}
               </ul>
-            </ScrollArea>
-          </>
-        ) : null}
+            </>
+          ) : null}
+        </ScrollArea>
       </PopoverContent>
     </Popover>
   );
 }
+
+/** The Studio member list and the states it can be in. */
+interface StudioMemberListProps {
+  status: 'loading' | 'error' | 'ready';
+  error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
+  candidates: readonly InviteCandidate[];
+  picked: readonly string[];
+  rowErrors: Readonly<Record<string, string>>;
+  disabled: boolean;
+  /** No Studio member besides the Owner. */
+  nobodyElse: boolean;
+  /** The box holds text, so an empty list means nothing matched. */
+  searching: boolean;
+  onToggle: (email: string) => void;
+}
+
+/**
+ * The pickable list under the invite box. Loading and a read error with retry
+ * sit above it; the rows always render, so a typed address and its refusal
+ * show even while the Studio's members are missing. Only the rows take part in
+ * the list's key handling.
+ * @param props - The list's data, state and handlers.
+ * @returns The list section of the popover.
+ */
+function StudioMemberList(props: StudioMemberListProps): React.JSX.Element {
+  const t = useTranslation();
+  const { status, candidates, onToggle, picked, rowErrors, disabled } = props;
+  const noMatch = props.searching && !candidates.some((c) => c.matchesQuery);
+  return (
+    <>
+      <ReadState status={status} error={props.error} retrying={props.retrying} onRetry={props.onRetry} retryTestId='share-candidates-retry' />
+      <Command shouldFilter={false} className='h-auto rounded-none bg-transparent'>
+        <CommandList className='px-1' viewportClassName=''>
+          {candidates.map((candidate) => {
+            const open = candidate.state.kind === 'open';
+            return (
+              <InviteCandidateRow
+                key={candidate.key}
+                rowKey={candidate.key}
+                email={candidate.email}
+                name={candidate.name}
+                avatarUrl={candidate.avatarUrl}
+                external={candidate.external}
+                state={candidate.state.kind}
+                memberRole={candidate.state.kind === 'member' ? candidate.state.role : null}
+                picked={open && picked.includes(candidate.email)}
+                error={rowErrors[candidate.email]}
+                disabled={disabled}
+                onToggle={onToggle}
+              />
+            );
+          })}
+        </CommandList>
+      </Command>
+      {status === 'ready' && noMatch ? (
+        <p className='px-2 pb-2 text-xs text-muted-foreground' data-testid='share-candidates-no-match'>{t('share.noMatch')}</p>
+      ) : null}
+      {status === 'ready' && props.nobodyElse && !props.searching ? (
+        <p className='px-2 pb-2 text-xs text-muted-foreground' data-testid='share-candidates-empty'>{t('share.noOtherMembers')}</p>
+      ) : null}
+    </>
+  );
+}
+
+/** How a read the popover waits on stands. */
+interface ReadStateProps {
+  status: 'loading' | 'error' | 'ready';
+  error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
+  retryTestId?: string;
+}
+
+/**
+ * The loading line, or the read error with a retry button; nothing once the data is in.
+ * @param props - The read's status, its error and the retry.
+ * @param props.status - Whether the read is loading, failed or done.
+ * @param props.error - The failure, when it failed.
+ * @param props.retrying - Whether a retry is running.
+ * @param props.onRetry - Reads again.
+ * @param props.retryTestId - Test id of the retry button.
+ * @returns The status line, or null when ready.
+ */
+function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateProps): React.JSX.Element | null {
+  const t = useTranslation();
+  if (status === 'loading') return <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>;
+  if (status === 'ready') return null;
+  return (
+    <div className='flex items-center gap-2 px-2 pb-2'>
+      <p role='alert' className='text-xs text-status-error-foreground'>
+        {error instanceof ApiException ? error.message : t('common.pageUnavailable.message')}
+      </p>
+      <Button variant='outline' size='sm' loading={retrying} onClick={onRetry} data-testid={retryTestId}>
+        {t('common.pageUnavailable.action')}
+      </Button>
+    </div>
+  );
+}
+
+/** The never-translated role names a Project member's row shows. */
+const ROLE_NAME_KEY = { owner: 'role.owner', editor: 'role.editor', viewer: 'role.viewer' } as const;
+
+/**
+ * The avatar of an address with no account behind it: an envelope in the
+ * colours of a Studio member's initial, so the column tells people from addresses.
+ * @returns The envelope avatar.
+ */
+function AddressAvatar(): React.JSX.Element {
+  return (
+    <span
+      className='flex size-[var(--avatar-sm)] shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'
+      data-testid='share-address-avatar'
+    >
+      <Mail className='size-3.5' />
+    </span>
+  );
+}
+
+/**
+ * Keep focus where it is when a row is pressed.
+ * @param event - The row's mouse down.
+ */
+function keepFocus(event: React.MouseEvent): void {
+  event.preventDefault();
+}
+
+/** One candidate, as plain values so the memo can skip unchanged rows. */
+interface InviteCandidateRowProps {
+  rowKey: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  external: boolean;
+  state: InviteCandidate['state']['kind'];
+  /** The Project role of a member row; null otherwise. */
+  memberRole: ProjectRole | null;
+  picked: boolean;
+  error: string | undefined;
+  disabled: boolean;
+  onToggle: (email: string) => void;
+}
+
+/**
+ * One pickable person: a check, their avatar, name and address, and their
+ * state when they cannot be picked; a refused invite's reason sits under it.
+ * @param props - The candidate's fields, whether it is picked, its error and the toggle.
+ * @returns The list row.
+ */
+const InviteCandidateRow = React.memo(function InviteCandidateRow({
+  rowKey,
+  email,
+  name,
+  avatarUrl,
+  external,
+  state,
+  memberRole,
+  picked,
+  error,
+  disabled,
+  onToggle,
+}: InviteCandidateRowProps): React.JSX.Element {
+  const t = useTranslation();
+  const open = state === 'open';
+  /** Pick or unpick this row. */
+  const handleSelect = React.useCallback((): void => onToggle(email), [onToggle, email]);
+  const stateLabel = memberRole !== null
+    ? t('share.alreadyMember', { role: t(ROLE_NAME_KEY[memberRole]) })
+    : state === 'invited' ? t('share.alreadyInvited') : null;
+  return (
+    <CommandItem
+      value={rowKey}
+      disabled={!open || disabled}
+      onSelect={handleSelect}
+      // The click picks the row while the caret stays in the invite box.
+      onMouseDown={keepFocus}
+      data-testid={`share-candidate-${rowKey}`}
+      data-state={state}
+      data-picked={picked || undefined}
+      // Keys never reach the list, so cmdk's current row is not shown; the pointer's row is.
+      className={open
+        ? 'group/row flex-col items-stretch gap-1 cursor-pointer data-[selected=true]:bg-transparent hover:bg-accent data-[selected=true]:hover:bg-accent'
+        : 'flex-col items-stretch gap-1 data-[disabled=true]:opacity-100'}
+    >
+      <div className='flex items-center gap-2'>
+        {/* A row that cannot be picked starts at its avatar; the people who can be picked are listed above it. */}
+        {open ? <Checkbox checked={picked} tabIndex={-1} aria-hidden className='pointer-events-none' /> : null}
+        {external ? <AddressAvatar /> : <StudioAvatar name={name ?? email} type='personal' avatarUrl={avatarUrl} size='sm' />}
+        {/* An outside address fills the row without widening the popover; a member's text stops at 224px. */}
+        <div className={external ? 'w-0 min-w-0 flex-1' : 'min-w-0 max-w-56 flex-1'}>
+          {external ? (
+            <div className='truncate text-sm'>
+              {renderSlottedText(t('share.inviteEmailRow', { email: slotMarker('email') }), {
+                email: <span className='font-semibold'>{email}</span>,
+              })}
+            </div>
+          ) : (
+            <>
+              <div className='truncate text-sm font-semibold'>{name}</div>
+              <div className='truncate text-xs text-muted-foreground group-hover/row:text-row-foreground-muted'>{email}</div>
+            </>
+          )}
+        </div>
+        {stateLabel === null ? null : (
+          <Badge
+            variant='outline'
+            className='ml-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'
+            data-testid='share-row-state'
+          >
+            {stateLabel}
+          </Badge>
+        )}
+      </div>
+      {error === undefined ? null : (
+        <p role='alert' className='pl-6 text-xs text-status-error-foreground'>{error}</p>
+      )}
+    </CommandItem>
+  );
+});
 
 /** A pending recipient and the revoke action tied to that invitation. */
 interface ProjectInvitationRowProps {
@@ -261,7 +579,9 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
   }, [onRevoke, invitation.invitationId]);
   return (
     <li className='flex items-center gap-2 px-2 py-2' data-testid={`share-invitation-${invitation.invitationId}`}>
-      <StudioAvatar name={name} type='personal' avatarUrl={invitation.avatarUrl} size='sm' />
+      {invitation.awaitingSignup
+        ? <AddressAvatar />
+        : <StudioAvatar name={name} type='personal' avatarUrl={invitation.avatarUrl} size='sm' />}
       <Tooltip>
         <TooltipTrigger asChild>
           <div
@@ -279,9 +599,7 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
         <TooltipContent portal className='max-w-sm break-all'>{invitation.email}</TooltipContent>
       </Tooltip>
       <Badge variant='outline' className='shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
-        {invitation.awaitingSignup ? (
-          <>{role}{' · '}<span>{t('share.awaitingSignup')}</span></>
-        ) : t('share.pendingBadge', { role })}
+        {invitation.awaitingSignup ? `${role} · ${t('share.awaitingSignup')}` : t('share.pendingBadge', { role })}
       </Badge>
       <Button variant='outline' size='sm' loading={revoking} onClick={handleRevoke}>
         {t('share.revoke')}
@@ -337,7 +655,7 @@ function RoleSelect({
       onValueChange={(v) => onChange(v as InvitableProjectRole)}
       disabled={disabled}
     >
-      <SelectTrigger className='h-8 w-[88px] text-xs' data-testid={testId}>
+      <SelectTrigger className='w-[88px] text-xs' data-testid={testId}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -13,6 +13,8 @@ max_tool_iterations: 40
 chat_models:
   - id: deepseek/deepseek-v4.1-flash-1017
     name: DeepSeek V4.1 Flash
+  - id: minimax/minimax-m4
+    name: MiniMax M4
   - id: anthropic/claude-sonnet-5.5
     name: Claude Sonnet 5.5
   - id: anthropic/claude-opus-5.5
@@ -82,7 +84,9 @@ sse_heartbeat_interval_ms: 5000
 running_poll_interval_ms: 5000
 
 # How many messages one conversation may hold waiting for the Agent to read
-# them while a turn runs; the next send past this is refused.
+# them while a turn runs; the next send past this is refused. A message a turn
+# took but its stored reply did not record goes back to the head of the queue
+# even past this, since it was already accepted.
 chat_queue_max: 10
 
 # How long a conversation remembers the ids of messages it queued, in
@@ -149,18 +153,22 @@ attachment_max_items: 10
 # asked for, and the Agent asks for fewer sections.
 product_guide_max_chars_per_call: 48000
 
-# How long the open Space's content one message carries may be, in characters.
-# The browser cuts it to this before sending and tells the model how long it
-# was.
-current_space_max_chars: 100000
+# How long everything one request to read Spaces reads may be, in characters,
+# all its Spaces together (inner#2258). The browser cuts what it read to this
+# before sending and tells the model where each Space was cut.
+space_read_max_chars: 100000
 
 # How many of the project's Spaces one message may list. The browser lists the
-# newest this many and tells the model how many it left off.
+# current Space and the newest others up to this many, and tells the model how
+# many it left off.
 space_list_max_items: 200
 
-# How many Spaces one request to read Spaces may name, and how many canvas
-# nodes one requested Space may be asked for by id (inner#1552).
-space_request_max_spaces: 3
+# How many nodes selected on the current canvas one message may name, by id,
+# name and type (inner#2258). The browser names the first this many and tells
+# the model how many were selected.
+selected_nodes_max_items: 100
+
+# How many canvas nodes one requested Space may be asked for by id (inner#1552).
 space_request_max_node_ids: 100
 
 # How long the browser waits for a requested Space it has not opened to sync,

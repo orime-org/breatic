@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 
 import { runGracefulShutdown } from "@core/infra/graceful-shutdown.js";
 
@@ -50,5 +50,72 @@ describe("runGracefulShutdown", () => {
       deadlineMs: 1000,
     });
     expect(done).toContain("b");
+  });
+});
+
+describe("runGracefulShutdown atDeadline (inner#2287)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("calls atDeadline exactly once when the deadline wins, and returns only after it settles", async () => {
+    let finishHandover!: () => void;
+    const atDeadline = vi.fn(() => new Promise<void>((resolve) => {
+      finishHandover = resolve;
+    }));
+    let returned = false;
+    const done = runGracefulShutdown({
+      releaseListenSocket: () => {},
+      drains: [() => new Promise<void>(() => {})],
+      deadlineMs: 4000,
+      atDeadline,
+    }).then(() => {
+      returned = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(atDeadline).toHaveBeenCalledTimes(0);
+    expect(returned).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(atDeadline).toHaveBeenCalledTimes(1);
+    expect(returned).toBe(false);
+
+    finishHandover();
+    await done;
+    expect(returned).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(atDeadline).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call atDeadline when every drain finishes before the deadline", async () => {
+    const atDeadline = vi.fn(async () => {});
+    await runGracefulShutdown({
+      releaseListenSocket: () => {},
+      drains: [async () => {}],
+      deadlineMs: 4000,
+      atDeadline,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(atDeadline).toHaveBeenCalledTimes(0);
+  });
+
+  it("without atDeadline still returns at the deadline and not before", async () => {
+    let returned = false;
+    const done = runGracefulShutdown({
+      releaseListenSocket: () => {},
+      drains: [() => new Promise<void>(() => {})],
+      deadlineMs: 4000,
+    }).then(() => {
+      returned = true;
+    });
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(returned).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await done;
+    expect(returned).toBe(true);
   });
 });

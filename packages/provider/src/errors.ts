@@ -2,18 +2,31 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { Cost } from "@provider/cost.js";
+import { snippetOf } from "@provider/http/errors.js";
 import type { RejectedInput } from "@provider/pricing/estimate.js";
 import type { AccountKeyFailureKind, AccountKeyFailureReason } from "@provider/routing/decide.js";
 
 /** Why one upstream could not serve a call. */
 export type UnavailableReason =
   | { upstream: string; kind: "missing_key"; envVar: string }
+  /** The upstream a stored ticket or a route names no longer runs the model in this deployment. */
+  | { upstream: string; kind: "not_offered" }
+  /** The model of a stored ticket is in no binding of this deployment any more: it left the catalog. */
+  | { upstream: string; kind: "model_withdrawn" }
   /**
    * The run sets a param to a value this upstream cannot take, is outside one of its own input limits (in its words),
    * or could not be checked or priced there (`evaluationError` then holds the evaluator's message).
    */
   | ({ upstream: string; kind: "unsupported_input" } & RejectedInput)
-  | { upstream: string; kind: "failed"; failure: string; /** The status, for an `http_status` failure. */ status?: number };
+  | {
+    upstream: string;
+    kind: "failed";
+    failure: string;
+    /** The status, for an `http_status` failure. */
+    status?: number;
+    /** The start of the upstream's own answer, for a failure read from one: what it said, for the log. */
+    said?: string;
+  };
 
 /** No upstream of a model could serve the call; each one says why. */
 export class NoUpstreamAvailable extends Error {
@@ -63,7 +76,8 @@ export class UpstreamRequestRejected extends Error {
    * @param refusal.reason - What the refusal was about, when the upstream said.
    */
   constructor(model: string, upstream: string, message: string, costs: Cost[] = [], refusal: { status?: number; cause?: unknown; reason?: "content_blocked" } = {}) {
-    super(message, refusal.cause === undefined ? undefined : { cause: refusal.cause });
+    // The message often carries the upstream's own words, which the application stores as text.
+    super(snippetOf(message), refusal.cause === undefined ? undefined : { cause: refusal.cause });
     this.name = "UpstreamRequestRejected";
     this.model = model;
     this.upstream = upstream;
@@ -99,7 +113,7 @@ export class UnderstandInterrupted extends Error {
 
 /**
  * Every cost an error and its causes carry, in order from the outermost: the way to account
- * for a thrown understand call or describe step whatever it ended with.
+ * for a thrown understand call whatever it ended with.
  * @param error - What was thrown.
  * @returns The costs found.
  */
@@ -178,7 +192,7 @@ export class SendNotAccepted extends Error {
 /** The upstream ran the work and said it failed. */
 export class UpstreamTaskFailed extends Error {
   readonly upstream: string;
-  /** The upstream's own words. */
+  /** The start of the upstream's own words, storable as text or jsonb (`snippetOf`). */
   readonly upstreamError: string;
 
   /** The upstream's own error fields (such as its code and error), when it answered any; declared so an error without one has no such own property. */
@@ -191,10 +205,11 @@ export class UpstreamTaskFailed extends Error {
    * @param detail - Its own error fields, when it answered any.
    */
   constructor(upstream: string, upstreamError: string, detail?: unknown) {
-    super(`${upstream} failed the task: ${upstreamError}`);
+    const said = snippetOf(upstreamError);
+    super(`${upstream} failed the task: ${said}`);
     this.name = "UpstreamTaskFailed";
     this.upstream = upstream;
-    this.upstreamError = upstreamError;
+    this.upstreamError = said;
     if (detail !== undefined) this.detail = detail;
   }
 }

@@ -25,7 +25,7 @@ import {
   type CanvasCapabilities,
 } from "../mode-catalog.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
   useFullCatalog,
@@ -51,14 +51,14 @@ describe("usableModes", () => {
   });
 
   it("drops a mode models back that the panel does not offer", () => {
-    // `edit` / `upscale` / `remove_bg` have models and are mini-tool
+    // `upscale` / `remove_bg` have models and are mini-tool
     // operations: selecting one on a generation node is not something the
     // picker allows, and the backend source gate rejects the submit.
     expect(usableModes(["t2i"], [{ mode: "t2i" }, { mode: "upscale" }])).toEqual(["t2i"]);
   });
 
   it("counts every mode a multi-mode model declares", () => {
-    expect(usableModes(["t2i", "i2i"], [{ mode: ["i2i", "edit"] }])).toEqual(["i2i"]);
+    expect(usableModes(["t2i", "i2i"], [{ mode: ["i2i", "relight"] }])).toEqual(["i2i"]);
   });
 
   it("keeps the panel's order rather than the catalog's", () => {
@@ -109,14 +109,14 @@ describe("getCanvasCapabilities", () => {
   it("names the keys a model lacks once its only upstream's key is gone, and none while it is set", () => {
     // A subset assertion against the full answer holds even for code that
     // ignores keys entirely, so this subtracts the key and names what changes.
-    useEnvWithKeys(allProviderKeyNames().filter((name) => name !== "WAVESPEED_API_KEY"));
+    useEnvWithKeys(directProviderKeyNames().filter((name) => name !== "WAVESPEED_API_KEY"));
     const without = modelsForMode("audio", "tts");
     if (!without.available) throw new Error("tts is offered without its key");
     expect(without.models.find((model) => model.name === "realtime-tts-2")?.missingKeys, "tts runs on WaveSpeed alone").toEqual([
       "WAVESPEED_API_KEY",
     ]);
 
-    useEnvWithKeys(allProviderKeyNames());
+    useEnvWithKeys(directProviderKeyNames());
     const withKey = modelsForMode("audio", "tts");
     if (!withKey.available) throw new Error("tts is offered with its key");
     expect(withKey.models.find((model) => model.name === "realtime-tts-2")?.missingKeys).toBeUndefined();

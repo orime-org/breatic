@@ -6,17 +6,17 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fieldFits, missingRequired, snapshotOf, type SchemaSnapshot } from "@provider/config/upstream-schema.js";
 
-/** fal's published OpenAPI documents, as fetched from `fal.ai/api/openapi/queue/openapi.json?endpoint_id=...`. */
+/** Published OpenAPI documents of three media endpoints, kept as samples of the format the snapshot reader takes. */
 const openapi = (name: string): { components: { schemas: Record<string, unknown> } } =>
   JSON.parse(readFileSync(resolve(__dirname, "samples", `${name}.json`), "utf8")) as { components: { schemas: Record<string, unknown> } };
 
 /**
- * The snapshot of one input schema of a fal document.
+ * The snapshot of one input schema of a sample document.
  * @param name - The sample.
  * @param input - The input schema's name.
  * @returns The snapshot.
  */
-function falInput(name: string, input: string): SchemaSnapshot {
+function sampleInput(name: string, input: string): SchemaSnapshot {
   const doc = openapi(name);
   return snapshotOf(doc.components.schemas[input], { root: doc, source: `sample:${name}` });
 }
@@ -31,7 +31,7 @@ describe("snapshotOf", () => {
   });
 
   it("keeps every branch of a union and expands an object branch into dotted fields", () => {
-    const snap = falInput("fal-ai_flux_dev", "FluxDevInput");
+    const snap = sampleInput("fal-ai_flux_dev", "FluxDevInput");
     expect(snap.source).toBe("sample:fal-ai_flux_dev");
     expect(snap.required).toEqual(["prompt"]);
     const imageSize = snap.fields["image_size"];
@@ -42,12 +42,12 @@ describe("snapshotOf", () => {
   });
 
   it("records a null branch as one more accepted shape", () => {
-    const snap = falInput("fal-ai_flux_dev", "FluxDevInput");
+    const snap = sampleInput("fal-ai_flux_dev", "FluxDevInput");
     expect(snap.fields["seed"]?.map((leaf) => leaf.type).sort()).toEqual(["integer", "null"]);
   });
 
   it("resolves references and expands nested objects of a reference", () => {
-    const snap = falInput("fal-ai_minimax_speech-2.8-hd", "MinimaxSpeech28HdInput");
+    const snap = sampleInput("fal-ai_minimax_speech-2.8-hd", "MinimaxSpeech28HdInput");
     expect(snap.fields["voice_setting"]?.map((leaf) => leaf.type)).toEqual(["object"]);
     expect(snap.fields["voice_setting.voice_id"]).toEqual([expect.objectContaining({ type: "string" })]);
     expect(snap.fields["voice_setting.pitch"]).toEqual([expect.objectContaining({ type: "integer", minimum: -12, maximum: 12 })]);
@@ -58,7 +58,7 @@ describe("snapshotOf", () => {
   });
 
   it("records each item of an array union with its own fields and required ones", () => {
-    const snap = falInput("fal-ai_gemini-tts", "GeminiTtsInput");
+    const snap = sampleInput("fal-ai_gemini-tts", "GeminiTtsInput");
     const speakers = snap.fields["speakers"];
     expect(speakers?.map((leaf) => leaf.type).sort()).toEqual(["array", "null"]);
     const list = speakers?.find((leaf) => leaf.type === "array");
@@ -75,12 +75,12 @@ describe("snapshotOf", () => {
   });
 
   it("survives a JSON round trip unchanged", () => {
-    const snap = falInput("fal-ai_gemini-tts", "GeminiTtsInput");
+    const snap = sampleInput("fal-ai_gemini-tts", "GeminiTtsInput");
     expect(JSON.parse(JSON.stringify(snap))).toEqual(snap);
   });
 
   it("records the value the upstream uses for a field a request leaves out", () => {
-    const snap = falInput("fal-ai_flux_dev", "FluxDevInput");
+    const snap = sampleInput("fal-ai_flux_dev", "FluxDevInput");
     expect(snap.fields["guidance_scale"]).toEqual([expect.objectContaining({ default: 3.5 })]);
     expect(snap.fields["enable_safety_checker"]).toEqual([expect.objectContaining({ type: "boolean", default: true })]);
     expect(snap.fields["image_size"]?.every((leaf) => leaf.default === "landscape_4_3")).toBe(true);
@@ -88,7 +88,7 @@ describe("snapshotOf", () => {
   });
 
   it("records a string's length bounds and pattern, in a list item too", () => {
-    const snap = falInput("fal-ai_gemini-tts", "GeminiTtsInput");
+    const snap = sampleInput("fal-ai_gemini-tts", "GeminiTtsInput");
     expect(snap.fields["prompt"]).toEqual([expect.objectContaining({ type: "string", minLength: 1, maxLength: 50000 })]);
     const list = snap.fields["speakers"]?.find((leaf) => leaf.type === "array");
     expect(list?.items?.fields["speaker_id"]).toEqual([expect.objectContaining({ type: "string", pattern: "^\\w+$" })]);
@@ -122,9 +122,9 @@ describe("snapshotOf on an object whose anyOf names alternative required fields"
 });
 
 describe("fieldFits", () => {
-  const flux = (): SchemaSnapshot => falInput("fal-ai_flux_dev", "FluxDevInput");
-  const speech = (): SchemaSnapshot => falInput("fal-ai_minimax_speech-2.8-hd", "MinimaxSpeech28HdInput");
-  const tts = (): SchemaSnapshot => falInput("fal-ai_gemini-tts", "GeminiTtsInput");
+  const flux = (): SchemaSnapshot => sampleInput("fal-ai_flux_dev", "FluxDevInput");
+  const speech = (): SchemaSnapshot => sampleInput("fal-ai_minimax_speech-2.8-hd", "MinimaxSpeech28HdInput");
+  const tts = (): SchemaSnapshot => sampleInput("fal-ai_gemini-tts", "GeminiTtsInput");
 
   it("takes a value any branch accepts", () => {
     expect(fieldFits(flux(), "image_size", "square_hd")).toBe(true);

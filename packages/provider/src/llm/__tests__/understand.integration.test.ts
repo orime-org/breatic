@@ -532,10 +532,10 @@ describe("understand in cheapest mode", () => {
   };
   const quantizations = ["int8", "fp8", "mxfp8", "fp16", "bf16", "fp32", "unknown"];
 
-  it("asks OpenRouter for the pinned backend's cheapest endpoint at a quantization a cheapest call takes", async () => {
+  it("asks OpenRouter for the pinned backend's cheapest endpoint, at whatever quantization the pinned backend serves (inner#2345)", async () => {
     const answer = await cheaperOnOpenRouter().llm.understand(question(), { mode: "cheapest" });
     expect(answer.upstream).toBe("openrouter");
-    expect(posted(fakes.openrouter)[0]?.provider).toEqual({ only: ["google-vertex"], allow_fallbacks: false, sort: "price", quantizations });
+    expect(posted(fakes.openrouter)[0]?.provider).toEqual({ only: ["google-vertex"], allow_fallbacks: false, sort: "price" });
   });
 
   it("asks OpenRouter for the cheapest endpoint of an unpinned model", async () => {

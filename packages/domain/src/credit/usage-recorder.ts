@@ -57,6 +57,8 @@ export interface UsageRow {
   reasoningTokens: number | null;
   requestCount: number | null;
   costUsd: number;
+  /** What the upstream itself charged, before our top-up fee raised `costUsd`; equal to it where no fee applied (inner#2160). */
+  upstreamCostUsd: number;
   costSource: CostSource;
   credits: number;
   /** The call's stable identity, when it has one; a second row with the same identity is never written. */
@@ -199,7 +201,7 @@ const SOURCE_OF: Readonly<Record<Extract<Cost, { state: "known" }>["source"], Co
 
 /**
  * Whether a call's cost is the account's: marked so, or unmarked in an operation that runs on an account key row.
- * Provider marks a deployment-paid cost `deployment` whenever it sits beside an account's.
+ * A cost marked `deployment` is never the account's.
  * @param keyId - The operation's account key row; null or undefined on the deployment's keys.
  * @param payer - The payer the cost carries.
  * @returns True when no credits are charged for it and its row names the key row.
@@ -266,6 +268,7 @@ export function createUsageRecorder(options: UsageRecorderOptions): UsageRecorde
       reasoningTokens: cost.tokens?.reasoning ?? null,
       requestCount,
       costUsd,
+      upstreamCostUsd: cost.state === "known" ? (cost.upstreamUsd ?? cost.usd) : 0,
       costSource: cost.state === "known" ? SOURCE_OF[cost.source] : "missing",
       credits: onAccount ? 0 : creditsForUsd(costUsd, multiplier),
       costIdentity,
@@ -296,6 +299,7 @@ export function createUsageRecorder(options: UsageRecorderOptions): UsageRecorde
         reasoningTokens: null,
         requestCount: call.requests,
         costUsd: cost.costUsd,
+        upstreamCostUsd: cost.costUsd,
         costSource: cost.costSource,
         credits: creditsForUsd(cost.costUsd, multiplier),
         costIdentity: null,

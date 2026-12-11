@@ -22,7 +22,7 @@ vi.mock("@breatic/domain", async () => ({
   provider: () => ({ cost: { lookup: h.lookup } }),
 }));
 
-import { billedCredits, lookUp, openWait, pricedCosts, type WaitingCost } from "@worker/handlers/cost-wait.js";
+import { billedCredits, keyRowOf, lookUp, openWait, partOf, pricedCosts, type WaitingCost } from "@worker/handlers/cost-wait.js";
 
 const MEDIA: KeySet = { owner: "account", keyOf: (u: string) => (u === "wavespeed" ? "acct-ws" : undefined) };
 const LLM: KeySet = { owner: "account", keyOf: (u: string) => (u === "openrouter" ? "acct-or" : undefined) };
@@ -83,5 +83,42 @@ describe("lookUp", () => {
     await expect((lookUp as unknown as LookUpWithKeys)(entries, false, { media: MEDIA })).resolves.toEqual([
       { lookup: { upstream: "wavespeed", predictionId: "p-ws" }, cost: { state: "missing", reason: expect.stringMatching(/replaced or deleted/), payer: "account" } },
     ]);
+  });
+});
+
+describe("a cost of a media model on the account's OpenRouter key (inner#2160)", () => {
+  const MEDIA_OR: KeySet = { owner: "account", keyOf: (u: string) => (u === "openrouter" ? "acct-or-media" : undefined) };
+  const mediaLookup = { upstream: "openrouter", generationId: "g-media", payer: "account", part: "media" };
+
+  it("is looked up with the media key, though OpenRouter also runs language models", async () => {
+    h.lookup.mockResolvedValue(known(0.2, "account"));
+    const entries: WaitingCost[] = [{ lookup: mediaLookup, cost: { state: "pending", lookup: mediaLookup, payer: "account", part: "media" } }];
+
+    await (lookUp as unknown as LookUpWithKeys)(entries, false, { media: MEDIA_OR });
+
+    expect((h.lookup.mock.calls[0]![1] as { keys?: KeySet }).keys).toBe(MEDIA_OR);
+  });
+
+  it("is looked up by the part its lookup records when the stored cost is gone", async () => {
+    h.lookup.mockResolvedValue(known(0.2, "account"));
+    await (lookUp as unknown as LookUpWithKeys)([{ lookup: mediaLookup }], false, { media: MEDIA_OR, llm: LLM });
+    expect((h.lookup.mock.calls[0]![1] as { keys?: KeySet }).keys).toBe(MEDIA_OR);
+  });
+
+  it("is recorded under the media key row, and a description's under the language-model row", () => {
+    const recordAs = { feature: "canvas_generation" as const, model: "nano-banana-2", keyId: "row-media", llmKeyId: "row-llm" };
+    expect(keyRowOf(recordAs, "account", "openrouter", "media")).toBe("row-media");
+    expect(keyRowOf(recordAs, "account", "openrouter", "llm")).toBe("row-llm");
+    // Written before costs named their part: told by the upstream, as before.
+    expect(keyRowOf(recordAs, "account", "openrouter")).toBe("row-llm");
+    expect(keyRowOf(recordAs, "account", "wavespeed")).toBe("row-media");
+    expect(keyRowOf(recordAs, "deployment", "openrouter", "media")).toBeUndefined();
+  });
+
+  it("reads the part from the cost, else from its lookup", () => {
+    expect(partOf({ state: "known", usd: 1, source: "billing", part: "llm" }, mediaLookup)).toBe("llm");
+    expect(partOf(undefined, mediaLookup)).toBe("media");
+    expect(partOf(undefined, { upstream: "openrouter", part: "video" })).toBeUndefined();
+    expect(partOf(undefined, { upstream: "openrouter" })).toBeUndefined();
   });
 });

@@ -324,9 +324,8 @@ describe('what is left for the user', () => {
 });
 
 describe('where each generation\'s prompt is found (#289)', () => {
-  // The prompt the agent wrote lives in the generation panel, and a user
-  // new to the canvas does not know a right-click opens it. Every generation
-  // says so under its own name, last, after whatever the agent asked of them.
+  // The prompt the agent wrote shows in the node's generation panel. Every
+  // generation says so under its own name, last, after whatever the agent asked of them.
   it('tells the user a written prompt is waiting in the panel', () => {
     const proposal = flow([empty('Your photo'), generates('On white')], [[0, 1]]);
 

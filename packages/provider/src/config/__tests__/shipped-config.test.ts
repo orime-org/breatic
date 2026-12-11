@@ -6,18 +6,42 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OFF_WAVESPEED } from "../../media/wavespeed/__tests__/departures.js";
 import { createProvider } from "../../provider.js";
-import { assess } from "../../pricing/estimate.js";
+import { assess, type UpstreamPricing } from "../../pricing/estimate.js";
 import { assertBindsCatalog, parseProviderConfig } from "../schema.js";
-import { catalog, ROOT, shipped, yaml } from "./shipped.js";
+import { catalog, ROOT, shipped, yaml, directKeys } from "./shipped.js";
 
 describe("the shipped provider configuration", () => {
-  it("keeps the default agent model off OpenRouter's OpenInference backend, which answered it with looping output (inner#2217)", () => {
-    expect(parseProviderConfig(shipped()).llm.openrouter_ignore["deepseek/deepseek-v4.1-flash-1017"]).toContain("open-inference");
+  it.each([
+    ["deepseek/deepseek-v4.1-flash-1017", "deepseek"],
+    ["minimax/minimax-m4", "minimax"],
+  ])("holds the open-weight model %s to its maker's own OpenRouter backend, never another's quantized one (inner#2345)", (model, maker) => {
+    expect(parseProviderConfig(shipped()).llm.openrouter_backends[model]).toEqual({ only: [maker], allow_fallbacks: false });
   });
 
   it("loads, and binds every catalog model and param", () => {
     const config = parseProviderConfig(shipped());
     expect(() => assertBindsCatalog(config, catalog())).not.toThrow();
+  });
+
+  it.each(["fal", "sandbase"])("declares no %s upstream and binds no model on one (inner#2312)", (gone) => {
+    const { upstreams, models } = parseProviderConfig(shipped());
+    expect(Object.entries(upstreams).filter(([name, decl]) => name === gone || decl.kind === gone).map(([name]) => name)).toEqual([]);
+    expect(Object.entries(models).filter(([, bindings]) => bindings.some((b) => b.upstream === gone)).map(([name]) => name)).toEqual([]);
+  });
+
+  it("offers only values some bound upstream takes: each value of a param that lists its values passes some binding's limits (inner#2312)", () => {
+    const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
+    const unserved = catalog().models.flatMap((model) => {
+      const upstreams = provider.pricingRules(model.name).upstreams;
+      if (upstreams.length === 0) return [];
+      return Object.entries(model.params as Record<string, { values?: unknown[] }>).flatMap(([param, spec]) =>
+        (spec.values ?? []).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
+          const limit = u.limits?.[param];
+          const voices = u.voices?.[param];
+          return (limit === undefined || (limit as unknown[]).includes(value)) && (voices === undefined || voices.includes(String(value)));
+        })).map((value) => `${model.name} ${param}=${String(value)}`));
+    });
+    expect(unserved).toEqual([]);
   });
 
   it("puts every catalog model WaveSpeed still serves on WaveSpeed at weight 1", () => {
@@ -31,7 +55,6 @@ describe("the shipped provider configuration", () => {
     const at = (name: string): string[] =>
       (models[name]?.find((b) => b.upstream === "wavespeed")?.extra_steps ?? []).map((step) => `${step.endpoint}@${step.at}`);
     expect(at("minimax-voice-clone")).toEqual(["minimax/speech-2.8-hd@after"]);
-    expect(at("kling-video-o3-4k-image-to-video")).toEqual(["kwaivgi/kling-elements@before"]);
     for (const tripo of ["tripo-h3.1-t23d", "tripo-h3.1-i23d", "tripo-h3.1-multiview"]) expect(at(tripo), tripo).toEqual(["tripo3d/rig@after"]);
     expect(at("mureka-v9.5-generate-song")).toEqual([
       "mureka-ai/create-upload-id@before",
@@ -86,16 +109,11 @@ describe("the shipped provider configuration", () => {
     expect(llm?.understand_routes?.find((r) => r.prefix === "google/")?.upstreams).toEqual([{ upstream: "google", weight: 0 }, { upstream: "openrouter", weight: 1 }]);
   });
 
-  it("prices every model a full deployment reaches directly: the agent's and the element descriptions'", () => {
+  it("prices every model a full deployment reaches directly: the agent's", () => {
     const keys = Object.fromEntries(Object.values(shipped().upstreams).map((u) => [u.key_env, "k"]));
     const provider = createProvider({ config: shipped(), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
     const agent = yaml<{ default_model: string; consolidation_model: string }>("agent.yaml");
-    const describers = Object.values(parseProviderConfig(shipped()).models)
-      .flat()
-      .flatMap((b) => b.extra_steps ?? [])
-      .flatMap((step) => (step.describe === undefined ? [] : [step.describe.model]));
-    expect(describers.length).toBeGreaterThan(0);
-    expect(() => provider.llm.assertModelsPriced([agent.default_model, agent.consolidation_model, ...describers])).not.toThrow();
+    expect(() => provider.llm.assertModelsPriced([agent.default_model, agent.consolidation_model])).not.toThrow();
   });
 
   it("states OpenRouter's unit price beside each direct price, for cheapest calls to rank both", () => {
@@ -133,15 +151,13 @@ describe("the shipped provider configuration", () => {
       expect(leaked).toEqual([]);
     });
 
-    it.each(TRIPO)("%s takes a run asking for a skeleton only on WaveSpeed, the one upstream that rigs", async (model) => {
-      const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    it.each(TRIPO)("%s takes a run asking for a skeleton on WaveSpeed, its one upstream", async (model) => {
+      const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
       const rules = provider.pricingRules(model);
       const run = (rig: boolean) => ({ params: { rig_skeleton: rig }, prompt: "a knight", durations: {}, placeholders: [], durationsMissing: [] });
-      for (const upstream of ["fal", "sandbase"]) {
-        expect(await assess(rules, upstream, run(true)), upstream).toHaveProperty("rejected");
-        expect(await assess(rules, upstream, run(false)), upstream).toHaveProperty("estimate");
-      }
+      expect((rules.upstreams as UpstreamPricing[]).map((u) => u.upstream)).toEqual(["wavespeed"]);
       expect(await assess(rules, "wavespeed", run(true))).toHaveProperty("estimate");
+      expect(await assess(rules, "wavespeed", run(false))).toHaveProperty("estimate");
     });
 
     it.each(TRIPO)("%s estimates the rig only when rig_skeleton is on", async (model) => {

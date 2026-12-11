@@ -44,13 +44,14 @@ const querySchema = z.object({
  * "deleted account" placeholder UI).
  *
  * Returned shape strips sensitive fields — only id, email, username
- * (display name from the personal studio), avatar are returned. Credits
+ * (display name from the personal studio), avatar and handle (the personal
+ * studio's slug, shown as `@handle`) are returned. Credits
  * / emailVerified / googleId are NOT exposed via this endpoint. The
  * `username` wire field name is kept for frontend back-compat; its value
  * is now the personal studio `name` (or `null` when the user has not
  * finished onboarding).
  * @returns `200` with
- *   `{ data: Array<{ id, email, username, avatar_url }> }`
+ *   `{ data: Array<{ id, email, username, avatar_url, handle }> }`
  */
 users.get("/", validate("query", querySchema), async (c) => {
   const { ids: rawIds } = c.req.valid("query");
@@ -72,6 +73,7 @@ users.get("/", validate("query", querySchema), async (c) => {
         email: u.email,
         username: identity?.name ?? null,
         avatar_url: identity?.avatarUrl ?? null,
+        handle: identity?.slug ?? null,
       };
     }),
   });

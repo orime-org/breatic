@@ -3,8 +3,9 @@
 
 import type {
   AgentModelChoice,
+  AgentRole,
   ChatQueueRemoveAnswer,
-  ChatRunningAnswer,
+  ChatAgentStatusAnswer,
   ChatSendAnswer,
   ChatStopAnswer,
   ChatSyncAnswer,
@@ -53,6 +54,46 @@ export type ConversationOnTheWire = Omit<
 };
 
 /**
+ * What the create dialog chooses for a new Agent (inner#2250); each part may
+ * be left out, and the server decides the rest.
+ */
+export interface AgentDraft {
+  /** Left out to let the first message name it. */
+  title?: string;
+  avatarEmoji?: string;
+  role?: AgentRole;
+}
+
+/** What one change to an Agent carries; a null emoji puts the default avatar back (inner#2250). */
+export interface AgentPatch {
+  title?: string;
+  avatarEmoji?: string | null;
+  role?: AgentRole;
+}
+
+/** The body fields an Agent's name, emoji and role are sent under. */
+interface AgentFieldsBody {
+  title?: string;
+  avatar_emoji?: string | null;
+  role?: AgentRole;
+}
+
+/**
+ * Spell an Agent's chosen fields the way the server reads them, leaving out
+ * the ones not chosen.
+ * @param fields - The name, emoji and role, any of them absent.
+ * @returns The body fields.
+ */
+function agentFields(fields: AgentPatch): AgentFieldsBody {
+  return {
+    ...(fields.title !== undefined && { title: fields.title }),
+    ...(fields.avatarEmoji !== undefined && { avatar_emoji: fields.avatarEmoji }),
+    ...(fields.role !== undefined && { role: fields.role }),
+  };
+}
+
+
+/**
  * A conversation as the open, read and create calls hand it over: with the
  * model it is answered by (#1363). The list's rows carry the stored pick only.
  */
@@ -91,7 +132,7 @@ export interface ConversationListPage {
 
 /** Everything the panel needs to render, from one call. */
 export interface OpenChatResult {
-  /** The first page of this user's conversations here, most recently used first. */
+  /** The first page of this user's conversations here, in their own order. */
   conversations: ConversationOnTheWire[];
   /** The list goes on past that page, and the next one is a request away. */
   hasMoreConversations: boolean;
@@ -112,10 +153,12 @@ export interface StreamConfig {
   attachmentMaxChars: number;
   /** How many items one message may carry. */
   attachmentMaxItems: number;
-  /** How long the open Space's content one message carries may be, in characters. */
-  currentSpaceMaxChars: number;
+  /** How long everything one read of Spaces may hold, all its Spaces together, in characters (inner#2258). */
+  spaceReadMaxChars: number;
   /** How many of the project's Spaces one message may list. */
   spaceListMaxItems: number;
+  /** How many nodes selected on the current canvas one message may name (inner#2258). */
+  selectedNodesMaxItems: number;
   /** How long one requested Space may take to sync before it is given up on, in milliseconds. */
   spaceReadTimeoutMs: number;
   /** How often an open conversation list asks which conversations are running, in milliseconds (#1394). */
@@ -194,7 +237,7 @@ export const chatApi = {
     });
   },
   /**
-   * One page of this project's conversations, most recently used first.
+   * One page of this project's conversations, in the user's own order (inner#2250).
    *
    * `project_id` is the name the server reads. Spelling it any other way is
    * not rejected -- the filter simply goes missing, and the answer becomes
@@ -204,34 +247,36 @@ export const chatApi = {
    * one. Naming a size here would be a second answer to that question.
    * @param projectId - The project to list.
    * @param after - The last row already held, or nothing for the first page.
-   * @param after.updatedAt - When that row was last used.
-   * @param after.id - Which row it is, for the rows that share an instant.
+   * @param after.sortOrder - Its place in the order.
+   * @param after.id - Which row it is, for the rows that share a place.
    * @param signal - Raised when the user leaves the project.
    * @returns The page, and whether the list goes on past it.
    */
   listConversations(
     projectId: string,
-    after?: { updatedAt: string; id: string },
+    after?: { sortOrder: number; id: string },
     signal?: AbortSignal,
   ): Promise<ConversationListPage> {
     return apiGet<ConversationListPage>('/chat/conversations', {
       params: {
         project_id: projectId,
-        ...(after ? { before_updated_at: after.updatedAt, before_id: after.id } : {}),
+        ...(after ? { after_sort_order: after.sortOrder, after_id: after.id } : {}),
       },
       signal,
     });
   },
   /**
-   * The user's conversations in a project with an Agent turn running now, on
-   * this page or any other tab or device (#1394).
+   * The user's conversations in a project by what their Agent is doing, on
+   * this page or any other tab or device (#1394, inner#2250): running, waiting
+   * for the user, or holding a result the user has not seen; and those whose
+   * turn is paused at a read of Spaces, which the page answers by itself
+   * (inner#2258). Each caller reads the groups it needs.
    * @param projectId - The project.
    * @param signal - Aborts the request.
-   * @returns Their ids, each once.
+   * @returns The groups of ids.
    */
-  async running(projectId: string, signal?: AbortSignal): Promise<string[]> {
-    const answer = await apiGet<ChatRunningAnswer>('/chat/running', { params: { project_id: projectId }, signal });
-    return answer.conversation_ids;
+  agentStatus(projectId: string, signal?: AbortSignal): Promise<ChatAgentStatusAnswer> {
+    return apiGet<ChatAgentStatusAnswer>('/chat/agent-status', { params: { project_id: projectId }, signal });
   },
   /**
    * Read one conversation with the newest page of its messages.
@@ -254,31 +299,41 @@ export const chatApi = {
    * exactly what pressing "new conversation" is refusing.
    * @param projectId - Project the new conversation belongs to
    * @param key - The press's `Idempotency-Key`; a re-send with it makes nothing new
+   * @param draft - The name, emoji and role chosen for the new Agent (inner#2250)
    * @returns The conversation that was just created
    */
-  createConversation(projectId: string, key: string): Promise<ChatConversationOnTheWire> {
-    return apiPost<ChatConversationOnTheWire, { project_id: string }>(
+  createConversation(projectId: string, key: string, draft: AgentDraft = {}): Promise<ChatConversationOnTheWire> {
+    return apiPost<ChatConversationOnTheWire, AgentFieldsBody & { project_id: string }>(
       '/chat/conversations',
-      { project_id: projectId },
+      { project_id: projectId, ...agentFields(draft) },
       runOnceRequest(key),
     );
   },
   /**
-   * Give a conversation a name.
-   * @param id - The conversation being named
+   * Change an Agent: its name, its emoji or its role (inner#2250).
+   * @param id - The conversation
    * @param projectId - Project it lives in; the server checks this before
    *   writing, because the id came from here
-   * @param title - The new name
+   * @param patch - What changes; a null emoji puts the default avatar back
    * @returns The conversation as it now stands
    */
-  renameConversation(
-    id: string,
-    projectId: string,
-    title: string,
-  ): Promise<ConversationOnTheWire> {
-    return apiPatch<ConversationOnTheWire, { project_id: string; title: string }>(
+  updateConversation(id: string, projectId: string, patch: AgentPatch): Promise<ConversationOnTheWire> {
+    return apiPatch<ConversationOnTheWire, AgentFieldsBody & { project_id: string }>(
       `/chat/conversations/${id}`,
-      { project_id: projectId, title },
+      { project_id: projectId, ...agentFields(patch) },
+    );
+  },
+  /**
+   * Move an Agent on the rail (inner#2250).
+   * @param id - The conversation that moved
+   * @param projectId - Project it lives in
+   * @param beforeId - The one it now sits above, or null for the bottom
+   * @returns When the server has saved the order
+   */
+  moveConversation(id: string, projectId: string, beforeId: string | null): Promise<void> {
+    return apiPost<void, { project_id: string; before_id: string | null }>(
+      `/chat/conversations/${id}/move`,
+      { project_id: projectId, before_id: beforeId },
     );
   },
   /**

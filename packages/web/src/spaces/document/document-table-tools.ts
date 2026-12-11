@@ -9,6 +9,7 @@
 import { CellSelection } from '@tiptap/pm/tables';
 import { TableCellsMerge } from 'lucide-react';
 
+import { settingCardAround } from '@web/spaces/document/document-table-nodes';
 import { canMergeCells, mergeSelectedCells } from '@web/spaces/document/document-table-run';
 import type { ToolDef, ToolEditor } from '@web/spaces/document/document-tool-button';
 
@@ -21,9 +22,10 @@ export const mergeCellsTool: ToolDef = {
   /**
    * Whether a merge would do something here.
    * @param editor - The editor.
-   * @returns True over two cells or more that can be merged.
+   * @returns True over two cells or more that can be merged, outside a setting card.
    */
-  canRun: (editor: ToolEditor): boolean => canMergeCells(editor.prosemirrorState),
+  canRun: (editor: ToolEditor): boolean =>
+    canMergeCells(editor.prosemirrorState) && settingCardAround(editor.prosemirrorState.selection.$from) === null,
 
   /**
    * Never pressed: merging is an action, not a state cells are in.
@@ -36,14 +38,14 @@ export const mergeCellsTool: ToolDef = {
    * @param editor - The editor.
    */
   run: (editor: ToolEditor): void => {
-    mergeSelectedCells(editor as never);
+    mergeSelectedCells(editor);
   },
 
   /**
    * On the bar while cells are selected.
    * @param editor - The editor.
-   * @returns True over a selection of cells.
+   * @returns True over a selection of cells outside a setting card, whose cells keep their layout (inner#2142).
    */
   shownWhen: (editor: ToolEditor): boolean =>
-    editor.prosemirrorState.selection instanceof CellSelection,
+    editor.prosemirrorState.selection instanceof CellSelection && settingCardAround(editor.prosemirrorState.selection.$from) === null,
 };

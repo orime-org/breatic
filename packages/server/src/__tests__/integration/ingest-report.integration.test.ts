@@ -537,6 +537,17 @@ describe("a Document body upload (breatic#1574)", () => {
     expect(res.status).toBe(422);
   });
 
+  // inner#2222: the markup tool is retired; its id still names old records but no longer admits an export.
+  it("refuses an export from a retired mini-tool and admits one from a live tool", async () => {
+    const seed = await seedEditor();
+    const ask = (toolName: string): ReturnType<typeof askTicket> => askTicket(seed.cookie, {
+      filename: "x.png", content_type: "image/png", project_id: seed.projectId, space_id: seed.spaceId,
+      size: 4096, client_hash: crypto.randomBytes(32).toString("hex"), node_id: crypto.randomUUID(), source: "mini_tool", tool_name: toolName,
+    });
+    expect((await ask("image.mark")).status).toBe(422);
+    expect((await ask("image.crop")).status).toBe(201);
+  });
+
   it("refuses an upload id on a studio avatar", async () => {
     const seed = await seedEditor();
     const res = await askTicket(seed.cookie, {
@@ -2719,13 +2730,13 @@ describe("POST /assets/uploads/:uploadId/complete", () => {
     expect(grants[0]!.failure_reason).toBe("not_started");
   });
 
-  it("refuses a caller with no session", async () => {
+  it("finishes an already accepted upload using its original session token without a login cookie", async () => {
     const seed = await seedEditor();
     const key = await mintTicket(seed);
 
     const res = await finish(await tokenFor(key));
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(202);
   });
 
   /**

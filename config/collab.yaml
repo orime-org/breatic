@@ -257,3 +257,9 @@ retired_model_migrate_lock_ms: 300000
 # canvas prompt's plain style paragraph as that style (inner#2196). The lock is
 # never released, only expires; it has to outlast store_interval_ms by far.
 template_style_upgrade_lock_ms: 300000
+
+# How long one instance holds the per-document lock under which it gives a
+# canvas image, video or audio node saved before annotations its empty thread
+# map (inner#2222). The lock is never released, only expires; it has to
+# outlast store_interval_ms by far.
+media_annotation_seed_lock_ms: 300000

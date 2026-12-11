@@ -6,6 +6,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import type * as ReactRouter from 'react-router-dom';
 
 import { BellMenu } from '@web/features/notifications/BellMenu';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -16,7 +17,7 @@ import { useCurrentUserStore } from '@web/stores';
 const navigateMock = vi.fn();
 vi.mock('react-router-dom', async () => {
   const actual =
-    await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+    await vi.importActual<typeof ReactRouter>('react-router-dom');
   return { ...actual, useNavigate: () => navigateMock };
 });
 
@@ -264,11 +265,14 @@ describe('BellMenu — every waiting request is a link, not a decision', () => {
       'project.join_approved',
       'project.join_rejected',
       'membership.ended',
+      'membership.subscription_settled',
       'membership.upgrade_incomplete',
       'storage.quota_exceeded',
       'credit.refund_completed',
       'credit.refund_rejected',
       'credit.refund_restored',
+      'annotation.mention',
+      'annotation.reply',
     ] as const satisfies readonly NotifType[];
     // A list written by hand can fall behind the union it claims to cover, so
     // the gap is a type error rather than a quieter run of this test: leaving a
@@ -356,7 +360,7 @@ describe('BellMenu — a credit refund outcome is one sentence and mark-read (in
     },
     {
       id: 'n-rs',
-      type: 'credit.refund_restored' as NotifType,
+      type: 'credit.refund_restored',
       payload: { lotId: 'lot-3', credits: '880.000000' },
     },
   ];

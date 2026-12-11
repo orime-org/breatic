@@ -58,8 +58,6 @@ export interface ItemField {
   readonly type?: "text";
   readonly values?: readonly (string | number | boolean)[];
   readonly default?: unknown;
-  /** The most characters a text field takes, counted on the cleaned text. */
-  readonly max_chars?: number;
 }
 
 /**
@@ -186,17 +184,16 @@ export interface ParamDescriptor {
   /**
    * For an `items` list the endpoint has no field for: each entry is written
    * into the prompt with this template instead (`{n}` its place from 1,
-   * `{start}`/`{end}` its running seconds, `{prompt}` its text), one per line.
+   * `{start}`/`{end}` its running seconds, `{at}` its start as minutes:seconds.milliseconds,
+   * `{prompt}` its text), one per line.
    */
   into_prompt?: string;
-  /**
-   * Marks a `true`/`false` switch that lets the model plan its own shots (Kling's
-   * `auto_shots`): the panel draws it in the Shots control as Auto multi-shot,
-   * in the modes the model takes shots in, never among the other settings.
-   */
-  shots_auto?: boolean;
+  /** The template the first entry is written with, where the model reads its opening entry apart. */
+  first_into_prompt?: string;
   /** Marks a control only this model has; its name on screen comes from the locales. */
   label?: string;
+  /** A switch that runs another model while on: the panel says what it does under it and names it after the model. */
+  switches_model?: boolean;
   /** How a value of `values` reads on screen, when its spelling is not that; English. */
   value_labels?: Readonly<Record<string, string>>;
   /** The BCP-47 tag each value of `values` is, by position, so the panel names it in the user's language. */
@@ -214,10 +211,13 @@ export interface ParamDescriptor {
 
 /**
  * Which of a model's upstreams this deployment can reach, in effective weight order: one with `configured` false
- * names the environment variable its key is missing from.
+ * names the environment variable its key is missing from, and `fee` is the top-up fee (a fraction) our keys pay on an
+ * upstream's credits, which the browser's estimate adds as the server's does; absent when the keys pay none.
  */
 export interface ModelAvailability {
-  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string }[];
+  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string; fee?: number }[];
+  /** The deployment's own gateway, when every run on its keys goes there alone (inner#2339). */
+  exclusive?: string;
 }
 
 /** A kind of node a source slot takes. */
@@ -257,6 +257,11 @@ export interface ModelEntry {
   params: Record<string, ParamDescriptor>;
   /** Which upstreams can serve the model here; a model none can serve is still listed. */
   availability: ModelAvailability;
+  /**
+   * Every upstream the model is bound to, the ones a user's own key can run it on (the BYOK dialog lists them), apart
+   * from where the deployment's own keys run it.
+   */
+  bound_upstreams?: string[];
   /**
    * The model's pricing on each upstream, opaque here: the panel, the proposal card and the balance gate estimate a
    * run with it through `@breatic/provider/pricing` (`parsePricingRules`, `estimateCost`).
@@ -363,10 +368,9 @@ export interface ModelCatalog {
 /**
  * Image model `mode` values that make a model generatable: text-to-image and
  * image-to-image. A model qualifies when ANY of its modes is one of these, so
- * an edit model tagged `["i2i", "edit"]` qualifies via its `i2i` capability.
- * `edit` is NOT itself a generation mode: pure tools (`remove_bg` / `upscale`)
- * and any hypothetical edit-only model do not qualify — they belong in the
- * mini-tool system.
+ * a model tagged with another mode as well qualifies through its `t2i` or
+ * `i2i` one. Pure tools (`remove_bg` / `upscale`) do not qualify — they belong
+ * in the mini-tool system.
  */
 export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
 
@@ -375,9 +379,8 @@ export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
  * panel (#1896). A model qualifies when ANY of its modes is one of these, so a
  * model tagged with several offerable modes qualifies through any of them.
  *
- * `first_last` is declared by the two image-to-video models whose vendor takes
- * an end frame — `kling-o3-pro-i2v` and `seedance-1.5-pro-i2v`, both
- * `mode: ["i2v", "first_last"]` (#1904); `veo-3.1-i2v` stays plain `i2v`. A
+ * `first_last` is declared by the image-to-video models whose vendor takes an
+ * end frame, as `mode: ["i2v", "first_last"]` (#1904). A
  * model gaining a mode gains it in `config/models/modes.yaml` too, where what
  * that mode needs is declared: the catalog refuses to load a model naming a
  * mode with no row there.
@@ -386,7 +389,7 @@ export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
  * these seven go in the Generate panel and `extend` / `edit` / `motion` /
  * `upscale` / `interpolate` go to the mini-tool system. Four of those five do
  * work on a video that already exists, which is the shape of the decision —
- * but `motion` does not: `kling-v3-pro-motion` takes a character image, and it
+ * but `motion` does not: `seedance-2.5-flash-motion-control` takes a character image, and it
  * is out because the user put it out. Do not re-derive the list from a rule;
  * the list IS the rule.
  *
@@ -501,7 +504,6 @@ const itemFieldSchema = z.object({
   type: z.literal("text").optional(),
   values: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
   default: z.unknown().optional(),
-  max_chars: z.number().optional(),
 });
 
 const paramScalarSchema = z.union([z.string(), z.number(), z.boolean()]);
@@ -545,8 +547,11 @@ const paramDescriptorSchema = z
     replaces: z.string().optional().catch(undefined),
     fields: z.record(z.string(), itemFieldSchema).optional().catch(undefined),
     into_prompt: z.string().optional().catch(undefined),
-    shots_auto: z.boolean().optional().catch(undefined),
+    first_into_prompt: z.string().optional().catch(undefined),
     label: z.string().optional().catch(undefined),
+    // A switch that runs another model while on (HappyWan's Prime): the panel says what it does under it and names it
+    // after the model's name.
+    switches_model: z.boolean().optional().catch(undefined),
     value_labels: z.record(z.string(), z.string()).optional().catch(undefined),
     value_locales: z.array(z.string()).optional().catch(undefined),
     // An unrecognised name would send the panel looking for a picker that does
@@ -577,7 +582,8 @@ const SAFE_DESCRIPTOR: z.infer<typeof paramDescriptorSchema> = {
 };
 
 const modelAvailabilitySchema = z.object({
-  upstreams: z.array(z.object({ upstream: z.string(), weight: z.number(), configured: z.boolean(), envVar: z.string() })),
+  upstreams: z.array(z.object({ upstream: z.string(), weight: z.number(), configured: z.boolean(), envVar: z.string(), fee: z.number().nonnegative().optional() })),
+  exclusive: z.string().optional(),
 });
 
 const modelEntrySchema = z.object({
@@ -610,6 +616,8 @@ const modelEntrySchema = z.object({
     }),
   // A malformed availability degrades to none configured: the panel then names no upstream it cannot vouch for.
   availability: modelAvailabilitySchema.catch({ upstreams: [] }),
+  // Read by the BYOK dialog; a malformed list names no upstream.
+  bound_upstreams: z.array(z.string()).optional().catch(undefined),
   // Read by `parsePricingRules` where an estimate is made; one that does not parse states no price.
   pricing_rules: z.unknown().optional(),
   // Whether the model consumes the user's text (#1966). The backend refuses to

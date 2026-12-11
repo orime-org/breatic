@@ -43,11 +43,14 @@ export type NotificationType =
   | "project.join_approved"
   | "project.join_rejected"
   | "membership.ended"
+  | "membership.subscription_settled"
   | "membership.upgrade_incomplete"
   | "storage.quota_exceeded"
   | "credit.refund_completed"
   | "credit.refund_rejected"
-  | "credit.refund_restored";
+  | "credit.refund_restored"
+  | "annotation.mention"
+  | "annotation.reply";
 
 REQUEST_NOTIFICATION_TYPES satisfies readonly NotificationType[];
 

@@ -22,6 +22,7 @@ import { z } from "zod";
 import { getAgentConfig, getMiniToolsConfig, getSceneConfig } from "@breatic/core";
 import {
   AGENT_INSTRUCTIONS_MAX_CHARS,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
   CHAT_MESSAGE_MAX_CHARS,
   MAX_SPACES_PER_PROJECT,
   SCENE_LOOK_MAX_PARTS,
@@ -32,9 +33,10 @@ import {
   t,
   templateGoalsFor,
   type GenerationNodeType,
+  type GenerationTemplate,
   type NodeType,
 } from "@breatic/shared";
-import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
+import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 
@@ -48,7 +50,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
   {
     group: "Everywhere in a Project",
     sections: [
-      ["The top bar", "the project name, members, sharing, credits and the account menu"],
+      ["The top bar", "the project name, members, sharing, credits, the bell and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
@@ -59,8 +61,8 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
-      ["Node menus", "a node's right-click menu and toolbar, and the menus for a group or several nodes"],
-      ["Notes", "sticky notes on the canvas"],
+      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
@@ -77,10 +79,12 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Document spaces", "writing, formatting, pasting and media in a document"],
       ["Document formulas", "typing, inserting and editing LaTeX formulas in a document"],
-      ["Document comments", "leaving, answering, resolving and deleting comments in a document"],
+      ["Document comments", "leaving, answering, resolving and deleting comments in a document, and mentioning members in them"],
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
+      ["Document opening files", "opening a PDF, Word, Markdown, TXT or HTML file into a document, at the end or over the whole body"],
+      ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at the end of that document or another one, editing them, the Project's style settings and each card's generation prompt"],
     ],
   },
   { group: "Timeline", sections: [["Timeline spaces", "adding videos, pictures, sounds, texts and copies of web animations made in Motion to a timeline and arranging them"]] },
@@ -108,6 +112,24 @@ const inputSchema = z
 export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies readonly NodeType[];
 
 type Creatable = (typeof CREATABLE)[number];
+
+/**
+ * How @ mentions a member and whom an annotation's notices reach (inner#2342), said of one kind of annotation, as
+ * the notice rules in `annotation-notices.service.ts` and web `notice-recipients.ts` decide them.
+ * @param where - The boxes that offer @, as the section names them.
+ * @param thing - What the annotation is called where it is described: a note, a comment.
+ * @param rewritable - Whether its words can be rewritten after posting.
+ * @returns The sentences.
+ * @throws {never} Never.
+ */
+function mentionsReach(where: string, thing: string, rewritable: boolean): string {
+  return `Typing @ in ${where} lists the Project's members, viewers included, and typing on narrows the list by name; ` +
+    `picking one puts @ and their name in the words. Once the ${thing} or reply is posted, each Project member it ` +
+    "mentions gets a notice in their bell, the writer excepted" +
+    (rewritable ? "; rewriting it tells only those newly mentioned. " : ". ") +
+    `Whoever wrote the ${thing}, replied to it or was mentioned in it is told in their bell of every reply someone ` +
+    "else posts later, once each: someone that reply mentions gets only the mention. ";
+}
 
 /**
  * A message as the user's screen shows it, quoted.
@@ -273,7 +295,7 @@ const BILLED_BY_RUN_TIME = "billed by how long it runs";
 function miniToolLines(): string[] {
   return MINI_TOOL_SOURCES.flatMap(([source, name]) => [
     `- ${name}:`,
-    ...MINI_TOOLS.filter((tool) => tool.source === source).map(
+    ...miniToolsFor(source).map(
       (tool) =>
         `  - ${quoted(t(tool.labelKey))}: ${tool.guide}${tool.run.kind === "container" ? ` (${BILLED_BY_RUN_TIME})` : ""}.`,
     ),
@@ -285,7 +307,8 @@ const ALL_OF = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * One node type's template menu, read off the registry: each goal the menu
- * lists and the templates it holds, by the names and lines the rows show.
+ * lists and the templates it holds, by the names and lines the rows show; a
+ * goal holding one template is that template itself, so it shows only its line.
  * The registry's own copy check holds every one of these ids against every
  * locale, as it does a mini-tool's name.
  * @param type - The generate node type.
@@ -297,10 +320,17 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
   const goals = templateGoalsFor(type);
   if (goals.length === 0) return `${node} shows ${quoted(t("canvas.template.empty"))}.`;
   const rows = goals.map(({ goal, templates }) => {
-    const named = templates.map(
-      (template) => `${quoted(t(`canvas.template.${template.id}.name`))} (${quoted(t(`canvas.template.${template.id}.description`))})`,
-    );
-    return `${quoted(t(`canvas.template.goal.${goal}`))}, holding ${ALL_OF.format(named)}`;
+    const name = quoted(t(`canvas.template.goal.${goal}`));
+    /**
+     * A template's line, as its row or its goal's row shows it.
+     * @param template - The template.
+     * @returns The quoted line.
+     */
+    const line = (template: GenerationTemplate): string => quoted(t(`canvas.template.${template.id}.description`));
+    const [only] = templates;
+    if (templates.length === 1 && only !== undefined) return `${name} (${line(only)})`;
+    const named = templates.map((template) => `${quoted(t(`canvas.template.${template.id}.name`))} (${line(template)})`);
+    return `${name}, holding ${ALL_OF.format(named)}`;
   });
   return `${node} lists ${rows.join("; then ")}.`;
 }
@@ -370,16 +400,28 @@ export function renderProductGuide(): string {
       "until they are charged (a grey bar while it loads, a dash when it " +
       "cannot be loaded); it only shows the balance, and topping up is not done here. The owner also has a " +
       "person icon with a plus, which opens " +
-      `${quoted(t("share.inviteSection"))}: type an address in ${quoted(t("share.invitePlaceholder"))}, pick ` +
-      `${quoted(t("share.role.view"))} or ${quoted(t("share.role.edit"))} and press ` +
-      `${quoted(t("share.inviteButton"))}; an address that is not one shows ${quoted(t("share.invalidEmail"))} ` +
+      `${quoted(t("share.inviteSection"))}: a box ${quoted(t("share.invitePlaceholder"))} with ` +
+      `${quoted(t("share.role.view"))} or ${quoted(t("share.role.edit"))} beside it, and under it every member of the ` +
+      "studio this project belongs to, with their name and email. Clicking a member ticks or unticks them, and several " +
+      "can be ticked to invite them together. Someone already on the project is marked as already in the project with " +
+      `their role, and someone already invited shows ` +
+      `${quoted(t("share.alreadyInvited"))}; neither can be ticked, and revoking an invitation makes that person tickable again. ` +
+      `Typing in the box narrows the list by name or email, showing ${quoted(t("share.noMatch"))} when nobody matches; a ` +
+      `studio with nobody else in it shows ${quoted(t("share.noOtherMembers"))}. To invite someone outside the studio, type ` +
+      "their full address: a row inviting that address appears on top, with an envelope where a member's picture would " +
+      "be, and the button sends to it whether or not its row is ticked. The button sits under the list and stays at the " +
+      "bottom edge of the popover while a long list scrolls; it reads " +
+      `${quoted(t("share.inviteButton"))}, or ${quoted(t("share.inviteButtonCount", { count: 2 }))} with the number of people ` +
+      `it will invite; pressing it with only text that is not an address shows ${quoted(t("share.invalidEmail"))} ` +
+      "When every invitation goes out the popover closes; when some are refused it stays open, the refused people stay " +
+      "ticked with the reason under their row, and the others are sent. " +
       "Someone who already has an account receives an invitation in their bell and, when email is enabled, " +
       "by email. An unregistered address receives an email linking to registration; after that same address " +
       "is verified, its invitations appear in the new account's bell. Registration from the email pre-fills " +
       "the address and leads to the invitation's decision page. Neither path adds a member until they accept. " +
       "Below the form, " +
       `${quoted(t("share.pendingTitle"))} lists outstanding invitations: a registered person's name and email ` +
-      "with a role and an awaiting-response badge, or an unregistered address with its role and " +
+      "with a role and an awaiting-response badge, or an unregistered address, shown with an envelope, with its role and " +
       `${quoted(t("share.awaitingSignup"))}. Each row has ${quoted(t("share.revoke"))}, which withdraws ` +
       "that invitation. Hover the recipient identity or focus it with Tab to read the full email address; " +
       "Tab then reaches that row's withdraw button. The list disappears when no invitations remain. Email invitations expire after " +
@@ -398,10 +440,19 @@ export function renderProductGuide(): string {
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +
-      `goes once it is answered or runs out. Any other item shows ${quoted(t("notifications.markRead"))}, ` +
-      "which takes it off the list. While any such item is there, the header has " +
-      `${quoted(t("notifications.markAllRead"))} beside the count, which takes all of them off at once and leaves ` +
-      "the items someone is waiting on.",
+      `goes once it is answered or runs out. Someone mentioning the user in an annotation, or replying to one ` +
+      `the user wrote, replied to or was mentioned in, shows who and in which Space, the words written, and ` +
+      `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
+      `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))}, ` +
+      `${quoted(t("annotation.mention.threadGone"))} or, for a document comment, ` +
+      `${quoted(t("annotation.mention.commentGone"))} says when it is gone, ` +
+      `${quoted(t("annotation.mention.contentGone"))} when the words or media block a document comment was on were ` +
+      `deleted (the comment comes back with them), and ${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video ` +
+      `or sound its node no longer shows, where someone who can only view is told ` +
+      `${quoted(t("annotation.mention.earlierMediaReadOnly"))}; opening one also takes it off the list. ` +
+      `Any other item shows ${quoted(t("notifications.markRead"))}, which takes it off the list. While any item no one ` +
+      `is waiting on is there, the header has ${quoted(t("notifications.markAllRead"))} beside the count, which takes ` +
+      "all of those off at once, annotation notices included, and leaves the items someone is waiting on.",
     `When a new version of the site is out, ${quoted(t("project.update.title"))} opens by itself with ` +
       `${quoted(t("project.update.description"))} (${quoted(t("project.update.busy"))} while an upload runs) ` +
       `and asks whether to refresh now (${quoted(t("project.update.refresh"))}) or ` +
@@ -484,17 +535,61 @@ export function renderProductGuide(): string {
     "## The chat panel",
     "This chat panel sits to the left of whichever space is open. The first button at the far left of the tab " +
       "bar, a panel icon, hides or shows it; dragging the line between it and the space makes it wider or " +
-      "narrower. At its top, left to right: two speech bubbles, which open " +
-      `${quoted(t("chat.history.title"))}, the earlier conversations, most recently used first; the ` +
-      `conversation's name, ${quoted(t("chat.conversation.untitled"))} until it has one, which double-clicking ` +
-      "renames; a scroll icon (hovering it shows " +
-      `${quoted(t("chat.instructions.open"))}), which opens the Project instructions; and a plus sign, which ` +
-      "starts a new conversation. In the list, click a conversation to switch to " +
-      "it; hovering one shows three dots with " +
-      `${quoted(t("chat.conversation.rename"))} and ${quoted(t("chat.conversation.delete"))}, which asks first. ` +
-      "Each conversation in the list has a small dot before its name; while the Agent is still answering in a " +
-      "conversation, on this page or in another tab or on another device of the same user, its dot turns into a small " +
-      "spinning circle, which turns back into the dot when the answer ends.",
+      "narrower. Each conversation is an Agent of its own, with its own name, avatar, role and chat history, and " +
+      "only the user who made it sees it; what the user's Agents remember about the Project is shared by all of " +
+      "that user's Agents in it. A narrow column of round avatars runs down the panel's " +
+      "left edge, one per Agent, in the order the user arranges. At its top a plus sign (hovering it shows " +
+      `${quoted(t("chat.agent.new"))}) opens the dialog of that name: a name, which can stay empty until the ` +
+      "first message names the Agent; an avatar with a small pencil at its bottom right, which dims on hover and " +
+      `shows ${quoted(t("chat.agent.avatar.change"))}, and opens the avatar choices when clicked; and a role, ` +
+      "picked from six templates, two cards to a row, " +
+      `${quoted(t("chat.agent.role.general"))}, ${quoted(t("chat.agent.role.screenwriter"))}, ` +
+      `${quoted(t("chat.agent.role.director"))}, ${quoted(t("chat.agent.role.art_director"))}, ` +
+      `${quoted(t("chat.agent.role.storyboard_artist"))} and ${quoted(t("chat.agent.role.character"))}, each card ` +
+      "with a line on what that role is good at. " +
+      `${quoted(t("chat.agent.role.character"))} makes the Agent the actor for one character in the user's work: ` +
+      "the user writes the character's name into its text where it asks for it, and talks the part through with it. " +
+      "Below the cards a box always shows the role's text: the picked template's full text in the interface " +
+      "language, which the new Agent keeps as its own copy and which can be changed, added to or emptied before " +
+      "creating. Someone who wants a role in their own words picks " +
+      `${quoted(t("chat.agent.role.general"))} and rewrites the text. Picking another template shows its text, and ` +
+      `what was typed under each template stays while the dialog is open. Above the box, beside ${quoted(t("chat.agent.roleEditor.content"))}, ` +
+      `${quoted(t("chat.agent.roleEditor.restore"))} puts the picked template's text back; it is greyed while the box ` +
+      `already holds it. Under the box a counter shows how many of the ${AGENT_ROLE_PROMPT_MAX_CHARS.toLocaleString("en")} ` +
+      "characters are used. " +
+      `${quoted(t("chat.agent.dialog.create"))} puts the new Agent at the top and switches to it. Click an avatar ` +
+      "to switch to that Agent; a bar beside it and a ring around it mark the one on screen. Hovering an avatar " +
+      `shows its name (${quoted(t("chat.agent.untitled"))} while it has none), what it is doing and its role. ` +
+      "A small mark at the bottom right of an avatar says what that Agent is doing, whether on this page or in " +
+      "another tab or on another device: a spinning green circle while it works " +
+      `(${quoted(t("chat.agent.status.running"))} on hover), an orange dot while it waits for the user to ` +
+      `answer a questionnaire or a Space request (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
+      `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
+      "goes once the user opens that Agent. At the top of the chat, left to right: the Agent's small avatar; its " +
+      "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
+      `from; and a scroll icon (hovering it shows ${quoted(t("chat.instructions.open"))}), which opens the Project ` +
+      "instructions.",
+    "Drag an avatar up or down to change the order, which is kept the same on every device; when the order " +
+      "cannot be saved it goes back, and a short message at the top of the screen says " +
+      `${quoted(t("chat.agent.moveFailed"))}`,
+    "Right-click an avatar, or click the three dots that show at its corner on hover, for " +
+      `${quoted(t("chat.agent.menu.edit"))}, ${quoted(t("chat.agent.menu.avatar"))} and ` +
+      `${quoted(t("chat.agent.menu.delete"))}. ${quoted(t("chat.agent.menu.edit"))} opens the same dialog as the plus sign, ` +
+      `titled ${quoted(t("chat.agent.edit"))}, filled with this Agent's name, avatar and role and saved with ` +
+      `${quoted(t("chat.agent.dialog.save"))}; this is where an Agent's role is changed. The role box holds this ` +
+      "Agent's own copy of the role, kept for this Agent alone from its next answer on; the templates and other " +
+      "Agents stay as they are. An emptied text leaves the Agent with no role of its own. A copy made in another " +
+      `interface language stays in that language, and ${quoted(t("chat.agent.roleEditor.restore"))} then replaces ` +
+      "it with the template in the current one. When the Agent cannot be saved, a short message says so and the " +
+      "dialog stays open with what was typed. Changing the avatar, here " +
+      `or in the dialog, offers ${quoted(t("chat.agent.avatar.pickEmoji"))} over a grid of emoji, ` +
+      `${quoted(t("chat.agent.avatar.random"))}, ${quoted(t("chat.agent.avatar.reset"))} and ` +
+      `${quoted(t("chat.agent.avatar.upload"))}, which opens ${quoted(t("studio.container.settings.avatarCropTitle"))}: ` +
+      "drag the square to choose the part to keep, then " +
+      `${quoted(t("studio.container.settings.avatarCropConfirm"))} or ${quoted(t("studio.container.dialog.cancel"))}, ` +
+      "and a spinner covers the avatar until the picture is in place. A default avatar shows the name's first " +
+      "character, or a robot icon while the Agent has no name, on a colour of its own. When a picture cannot be " +
+      `uploaded the avatar stays as it was and a short message says ${quoted(t("chat.agent.avatar.uploadFailed"))}`,
     "The Project instructions are one plain text per Project that the Agent receives with every message in " +
       "every conversation of that Project, from every member: standing requirements such as the language to " +
       "reply in, a style to keep or how prompts are written. The Owner and every Editor can change them. The " +
@@ -505,7 +600,9 @@ export function renderProductGuide(): string {
       "removes them. While the Project has instructions the scroll icon carries a small dot. They apply from " +
       "the next message on, in every conversation, new or old.",
     `A new conversation shows a greeting, ${quoted(t("chat.empty.capabilities"))} and five suggestions; ` +
-      "clicking one puts its words in the message box without sending them. The empty box reads " +
+      "an Agent whose role came from another template shows instead a line on that template's work and four " +
+      "suggestions of its own. " +
+      "Clicking a suggestion puts its words in the message box without sending them. The empty box reads " +
       `${quoted(t("chat.composer.placeholder"))}. Enter sends the message and Shift+Enter starts a new line. The ` +
       `dark square button with an upward arrow at the right of the box (hovering it shows ` +
       `${quoted(t("chat.composer.send"))}) sends too. A message goes only when the box has some words and every ` +
@@ -519,7 +616,7 @@ export function renderProductGuide(): string {
       `waits in a list above the box headed ${quoted(t("chat.waiting.title", { count: 1 }))}, the same on every ` +
       "tab and device; hovering the two buttons on its row shows " +
       `${quoted(t("chat.waiting.retract"))}, which puts its words and attachments back in the box, and ` +
-      `${quoted(t("chat.waiting.delete"))}. While a questionnaire or Space request waits for an answer the list ` +
+      `${quoted(t("chat.waiting.delete"))}. While a questionnaire waits for an answer the list ` +
       `adds ${quoted(t("chat.waiting.awaitingCard"))} The messages go on once it is answered. With no ` +
       `credits the list adds ${quoted(t("chat.waiting.blocked"))} The messages go on once credits are added. ` +
       "Switching to another conversation or " +
@@ -560,23 +657,25 @@ export function renderProductGuide(): string {
       "Pasting canvas nodes copied on the canvas, or a picture copied in this chat, into the box " +
       "attaches them too. A sent message cannot be edited and a " +
       "reply cannot be regenerated: to ask again, send another message.",
-    "Right of that plus sign, a chip shows the icon and name of the Space whose tab is active; with no tab " +
-      "open there is none. Pressing it turns it off and on, and it stays as left for this account in this " +
-      "project. While it is on, each message the user sends carries that Space's content to the Agent -- a " +
-      "document's text, or a canvas's nodes and the links between them -- and hovering it shows " +
-      `${quoted(t("chat.composer.spaceContextOn"))}. Off, the Agent is not told which Space is open or what is ` +
-      "in it; the chip has a dashed border and grey words, and hovering it shows " +
-      `${quoted(t("chat.composer.spaceContextOff"))}. A Timeline's, a Motion Space's or a 3D Space's content cannot be read: with one ` +
-      "open and the chip on, the Agent is told it is open but not what is in it, and hovering shows " +
-      `${quoted(t("chat.composer.spaceContextOnUnreadable"))}; off, hovering shows ` +
-      `${quoted(t("chat.composer.spaceContextOffUnreadable"))}. On or off, every message tells the Agent the ` +
-      `name and type of the ${String(getAgentConfig().space_list_max_items)} newest Spaces in the project, and ` +
-      "how many more there are. Each message carries at most " +
-      `${getAgentConfig().current_space_max_chars.toLocaleString("en")} characters of the open Space's content: a ` +
-      "longer document goes as its start, and a larger canvas goes in less detail -- nodes without their other " +
-      "settings, then with their texts cut short, then by name only, then without their links, and on the largest " +
-      "canvases some nodes are left out, earliest first -- and the nodes the user has selected go last at every " +
-      "step, except those an attachment on the same message already holds as they are. " +
+    "Each message the user sends tells the Agent which Spaces the project has -- the current Space, the one " +
+      `whose tab is showing, first, then the newest others, ${String(getAgentConfig().space_list_max_items)} in ` +
+      "all, and how many more there are -- which one is current, and, when the current Space is a Canvas, the " +
+      "name and type of each node selected on it (a selected group brings its members). It carries none of " +
+      "their content: when the Agent needs what a Canvas or a Document holds, it reads it itself, whether its tab " +
+      "is open or not and without asking the user, and the tabs stay as they are. It can read a whole Space, a " +
+      "range of a Document's blocks or some of a Canvas's nodes; while it reads, the reply shows a line reading " +
+      `${quoted(t("chat.tool.step.requestSpace"))}. A Timeline's, a Motion Space's or a 3D Space's content ` +
+      "cannot be read, and the Agent is told so. One read takes at most " +
+      `${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all: a longer document goes as ` +
+      "its start, a larger canvas goes in less detail -- nodes without their other settings, then with their " +
+      "texts cut short, then by name only, then without their links, and on the largest canvases some nodes are " +
+      "left out, earliest first, the nodes the user has selected going last at every step -- and the Agent is " +
+      "told where it was cut, so it can read the rest. When the " +
+      "Project page is closed or in a background browser tab while the Agent reads, the reply waits there and " +
+      "goes on once the user opens the Project again or comes back to its tab. When the page cannot read or send what the Agent asked for -- out of credits, the server " +
+      "restarting, the connection dropping -- the line then reads " +
+      `${quoted(t("chat.tool.readGaveUp"))} and the reply goes on once the user sends another message; a toast ` +
+      "says why only if that conversation was on screen at the time. " +
       `To show the Agent some nodes in full, the user adds them with ${quoted(t("canvas.contextMenu.addToAgent"))}.`,
     "Typing @ in the box opens a list, just above the @, of the attachments that have finished uploading; it " +
       `reads ${quoted(t("chat.composer.atEmpty"))} when there are none. Typing narrows it and the list goes away ` +
@@ -636,22 +735,6 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.questionnaire.skipped"))} for one left alone. A short ` +
       `message says ${quoted(t("server.chat.answer_mismatch"))} when the answers do not fit the questions, and ` +
       `${quoted(t("server.chat.ask_not_found"))} when the card is no longer in the conversation.`,
-    "A reply can also end with a card asking to look at Spaces other than the open one, headed " +
-      `${quoted(t("chat.spaceRequest.title"))}, with why the assistant asks and one line per Space: its icon and ` +
-      "name, and the part asked for when it asks for only part: a range of a Document's blocks, such as " +
-      `${quoted(t("chat.spaceRequest.partBlocks", { from: 3, to: 7 }))} or one running from a block to the end, ` +
-      `or some of a Canvas's nodes, such as ${quoted(t("chat.spaceRequest.partNodes", { count: 3 }))}; a Space ` +
-      "no longer in the Project reads " +
-      `${quoted(t("chat.spaceRequest.state.gone"))}. Two buttons sit under it: ` +
-      `${quoted(t("chat.spaceRequest.decline"))} on the left and ${quoted(t("chat.spaceRequest.allow"))} on the ` +
-      "right. Allowing reads those Spaces, including ones not open in a tab, and the assistant goes on with what " +
-      "they hold; nothing is read until it is pressed, every time. While it reads and sends, neither button can be " +
-      `pressed. The card then reads ${quoted(t("chat.spaceRequest.shared"))} and lists the Spaces, marking each ` +
-      `one that could not be read: ${quoted(t("chat.spaceRequest.state.unreadable"))} (a Timeline, Motion or 3D Space), ` +
-      `${quoted(t("chat.spaceRequest.state.gone"))}, ${quoted(t("chat.spaceRequest.state.timedOut"))} or ` +
-      `${quoted(t("chat.spaceRequest.state.failed"))}. Declining reads ` +
-      `${quoted(t("chat.spaceRequest.declined"))}. Typing a message in the box instead also closes the card, ` +
-      `which then reads ${quoted(t("chat.questionnaire.replied"))}.`,
     `When the conversation has older messages, ${quoted(t("chat.loadEarlier"))} at the top shows them. After ` +
       "scrolling up, a round button with a downward arrow at the bottom goes back to the latest. A message that " +
       "cannot reach the server is sent again by itself until it does; when that never gets an answer, a short " +
@@ -671,12 +754,11 @@ export function renderProductGuide(): string {
       `${quoted(t("promoter.heading"))} opens a dialog with ${quoted(t("promoter.apply"))} and, once approved, ` +
       `the promoter's own code and link; while applications are closed it only says ${quoted(t("promoter.closed"))} ` +
       `to an account that has not applied. The sign-up form also has an optional ${quoted(t("auth.referral.label"))} field.`,
-    `In ${quoted(t("chat.history.title"))}, ${quoted(t("chat.conversation.rename"))} turns the name into a box ` +
-      `(${quoted(t("chat.conversation.renamePlaceholder"))} when empty); ` +
-      `${quoted(t("chat.conversation.delete"))} asks ${quoted(t("chat.conversation.deleteTitle"))} with ` +
+    `${quoted(t("chat.agent.menu.delete"))} asks whether to delete the Agent, by its name, with ` +
       `${quoted(t("chat.conversation.deleteBody"))} and ${quoted(t("chat.conversation.deleteCancel"))} or ` +
-      `${quoted(t("chat.conversation.deleteConfirm"))}. With none it shows ${quoted(t("chat.history.empty"))}; ` +
-      `if older ones cannot be loaded, a short message says ${quoted(t("chat.history.moreFailed"))}`,
+      `${quoted(t("chat.conversation.deleteConfirm"))}; deleting the Agent on screen moves to the one below it, or ` +
+      "the one above when it was the last, and deleting the only one starts a fresh Agent. More avatars load as " +
+      `the column is scrolled to its end; if they cannot be loaded, a short message says ${quoted(t("chat.history.moreFailed"))}`,
     "",
     "## Making nodes",
     "- Right-click an empty spot on the canvas (inside a group's box you get the group's menu instead) and pick " +
@@ -791,6 +873,17 @@ export function renderProductGuide(): string {
       "On a picture, video, sound or text node the rows are, top to bottom:",
     `- ${quoted(t("canvas.nodeMenu.generate"))}${generateNotOffered()} and ` +
       `${quoted(t("canvas.nodeMenu.upload"))}.`,
+    `- ${quoted(t("canvas.nodeMenu.replace"))}: puts the content of another node on the canvas into this one. A bar ` +
+      `at the top of the canvas says ${quoted(t("canvas.replaceContent.pickBanner"))}; nodes of the same kind that ` +
+      "hold something different stay bright and glow under the pointer, and every other node, this one included, " +
+      "fades. Clicking a bright one gives this node its content (on a picture, video or sound node, together with " +
+      `its row of results; until the new content lands, the node's bottom edge says ` +
+      `${quoted(t("canvas.replaceContent.pending"))}); this node keeps its name, place, links, group and the @ ` +
+      "references to it, and the other " +
+      `node does not change. Esc or ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar cancels. The old ` +
+      "content and the new one both go into the node's history, from which the old one can be put back (its row is " +
+      `described further down this list). A locked node refuses it, and a replacement that does not go through says ` +
+      `${quoted(t("canvas.replaceContent.failed"))}`,
     `- On a picture node, ${quoted(t("canvas.nodeMenu.resetEmpty"))}: a panel under the node, headed ` +
       `${quoted(t("canvas.emptyImage.title"))}, has ${quoted(t("canvas.emptyImage.sections.ratio"))}, ` +
       `${quoted(t("canvas.emptyImage.sections.resolution"))} (width ${quoted(t("canvas.emptyImage.width"))} and ` +
@@ -805,7 +898,8 @@ export function renderProductGuide(): string {
       `an earlier one back, and a failed attempt shows ${quoted(t("canvas.history.failed"))}. The panel is headed ` +
       `${quoted(t("canvas.history.title"))} with the number of entries, closes with its X, and ends with ` +
       `${quoted(t("canvas.history.end"))} once everything is loaded. A pasted or duplicated picture, video or ` +
-      `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry, and a text ` +
+      `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry for it and one ` +
+      `for each other finished result in its row of results, and a text ` +
       `node with words in it with one ` +
       `${quoted(t("canvas.history.typeSnapshot"))} entry. A node with none shows ` +
       `${quoted(t("canvas.history.empty.title"))} and ${quoted(t("canvas.history.empty.hint"))} If it cannot ` +
@@ -856,6 +950,38 @@ export function renderProductGuide(): string {
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
+    `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.annotate"))}, which everyone on the project ` +
+      "sees, viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
+      `screen, headed with the word for annotations and the node's name, and a list down ` +
+      `the right with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
+      "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
+      `filmstrip under it; a sound shows its time large, with ${quoted(t("canvas.mediaAnnotation.audioHint"))} under it ` +
+      "for anyone who can write there, and its waveform below. Each note with a time shows on that strip as a mark, a " +
+      "range as a band (over a video's filmstrip, as a thin bar just above it), with a small tab at the top edge of the strip over where it starts that names the note on hover. " +
+      "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
+      "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
+      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
+      mentionsReach("a box there", "note", true) +
+      "Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
+      `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
+      "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
+      "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +
+      "again puts it back. The left and right arrow keys move the playhead by one frame on a video and a " +
+      `hundredth of a second on a sound. On a picture or video, ${quoted(t("canvas.mediaAnnotation.pin"))} above ` +
+      `the picture places a numbered pin where the picture is pressed, and ${quoted(t("canvas.mediaAnnotation.draw"))} ` +
+      `offers ${quoted(t("canvas.miniTool.mark.select"))}, ${quoted(t("canvas.miniTool.mark.arrow"))}, ` +
+      `${quoted(t("canvas.miniTool.mark.rect"))}, ${quoted(t("canvas.miniTool.mark.ellipse"))}, ` +
+      `${quoted(t("canvas.miniTool.mark.line"))}, ${quoted(t("canvas.miniTool.mark.pen"))} and ` +
+      `${quoted(t("canvas.miniTool.mark.text"))} with a size slider and colour dots, plus undo, redo and clear, in the same row; ` +
+      "while drawing, Delete or Backspace deletes the selected shape and Cmd+Z or Ctrl+Z steps through the drawing. " +
+      "On a video a pin and drawing belong to the frame on screen when the note is sent and show only on that frame or while " +
+      "their note is selected. Notes belong to what the node shows: a node given a new picture, video or sound " +
+      "lists that one's notes, and the earlier ones come back when it is restored from History. Notes go with " +
+      "the node when it is deleted, come back when that is undone, and are not copied with it. A node with open notes on " +
+      "what it shows carries a small speech-bubble mark with their count at its top right, above the full-screen button " +
+      "on a picture or video; with none open the mark has no number and shows only while the pointer is on the node. " +
+      "Pressing it opens the annotations, so anyone on the project can reach them without the node menu. Closing with words " +
+      `not yet sent asks ${quoted(t("canvas.mediaAnnotation.discardTitle"))}`,
     `- ${quoted(t("canvas.contextMenu.copy"))} (Cmd/Ctrl+C) and ${quoted(t("canvas.contextMenu.duplicate"))} ` +
       "(Cmd/Ctrl+D), which places a copy slightly below and to the right, a step further while another node " +
       "already starts there. A copy, pasted or duplicated, carries the original's content but not its history, " +
@@ -901,7 +1027,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))} under the box; ` +
       `${quoted(t("canvas.annotation.save"))} or Enter posts it, Shift+Enter starts a new line. With words in the ` +
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
-      "opened again. The note and each " +
+      "opened again. " +
+      mentionsReach("the box that writes a note, a reply or a rewrite", "note", true) +
+      "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))}, and ` +
@@ -915,7 +1043,10 @@ export function renderProductGuide(): string {
       "list of the canvas's keyboard shortcuts and pointer gestures in groups: editing, grouping, selecting and " +
       "moving, the view, drawing tools, and leaving a mode. Each entry names an action and its keys, two entries " +
       "to a line, with the ⌘ and ⇧ symbols on a Mac and Ctrl+ and Shift+ elsewhere. A viewer can open it too and " +
-      "sees only the entries that work for them.",
+      "sees only the entries that work for them. Below a line at its bottom, " +
+      `${quoted(t("canvas.shortcuts.onSelect"))} has two switches, ${quoted(t("canvas.shortcuts.generateBelow"))} and ` +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))}, both on until turned off; each account keeps them in its own ` +
+      "browser, and a viewer does not see them.",
     "",
     "## Moving around the canvas",
     "At the bottom right of a canvas is a bar, left to right: " +
@@ -953,25 +1084,44 @@ export function renderProductGuide(): string {
     "## Generating",
     generatingLine(),
     `Right-click such a node and choose ${quoted(t("canvas.nodeMenu.generate"))}: the ` +
-      "generation panel opens just below the node. Clicking a node selects it without opening the " +
-      "panel. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
+      "generation panel opens just below the node. A click that leaves a picture, video or sound node the only " +
+      "one selected (sticky notes beside it do not count) opens it too, unless " +
+      `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the shortcuts list; dragging a node, drawing a box ` +
+      "or clicking with Cmd/Ctrl or Shift held selects without opening it. The canvas does not move when it opens: " +
+      "if part of it is out of view, drag the canvas. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
       "panel opens on the canvas, or when the node stops being selected; while you are picking nodes for it, " +
       "clicking other nodes keeps it open. Esc inside the panel does not close it; right after the node itself " +
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
+    "In a picture, video, music or sound-effect panel's bottom row a pill shows a number, 1 unless changed; it opens " +
+      "1, 2 and 4, how many results the run makes as one task; speech and voice cloning make one result each run, with " +
+      "no such pill. The price is " +
+      "that many times one result's; a failed result is not charged. After a run of more than one, the node shows the " +
+      "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
+      "failed one marked and saying why when pointed at; pointing at one previews it, a video or sound playable, and " +
+      "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
+      "to click, and hides while a panel is open on the node. With two or more that succeeded, the last square, whose " +
+      `tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with that number, puts each successful result ` +
+      "in a node of its own to the right, named such as SPLIT-1- and the node's name, in a new group named SPLIT- and " +
+      "the node's name, with a line from the node to each. Each press makes another such group further right; one " +
+      "undo takes a split back.",
     `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
       "shown while the panel has a prompt box: it opens the prompt box on show (the open shot, or the lyrics or style " +
       "box) in a large window over the page, where it is typed in as in the panel, @ included, while the box in the " +
       `panel reads ${quoted(t("canvas.textFullscreen.inProgress"))}; ${quoted(t("canvas.textFullscreen.exit"))} at the ` +
       "window's top right, Esc or clicking outside it closes it.",
     `Left of that is a button with a layout icon whose tip reads ${quoted(t("canvas.template.title"))}. It ` +
-      "opens a list under that heading of creative goals; pointing at a goal opens the templates for it, each a " +
-      `name with a line under it. ${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
-      `${templateMenuLine("audio", "A sound node")} A template whose model this ` +
+      "opens a list under that heading of creative goals; a goal holding several templates shows how many and, pointed at, " +
+      "opens them, each a name with a line under it; a goal holding one is that template itself, its line under the " +
+      "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
+      `${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
+      `${templateMenuLine("audio", "A sound node")} Film styles are text to image only: picking one sets the node to ` +
+      "Text to Image and draws from the prompt's words alone, with no picture of the user's. A template whose model this " +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
-      "is not picked itself: pointing at it opens one more list, its styles, under headings with a small picture for each " +
-      `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
+      "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
+      `buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first) that filters the list, and a set with pictures ` +
+      `shows a small picture for each style, four to a row; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
       "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
@@ -979,14 +1129,14 @@ export function renderProductGuide(): string {
       "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
       "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
       "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
-      "them as one line. Clicking the picture opens the set's styles under " +
-      `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
-      `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
-      "paragraph out of all of them; one undo brings either back. " +
+      "them as one line. Clicking the picture opens the set's styles under an item that removes it, " +
+      `${quoted(t("canvas.template.styleRemove.film-styles"))} for a film style and ${quoted(t("canvas.template.styleRemove.impact-accents"))} ` +
+      "for an impact accent: picking a style there changes that node's style, keeping the rest of its words, and the " +
+      "removing item takes the style's paragraph out; one undo brings either back. " +
       `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list picks " +
-      `${quoted(t("canvas.generatePanel.storyboard.multi"))} in a video node's Shots pill ` +
+      `${quoted(t("canvas.generatePanel.storyboard.multi"))} under ${quoted(t("canvas.generatePanel.storyboard.shots"))} in a video node's settings pill ` +
       "and writes the shots in place of the prompt, each with its seconds and its words. A dialogue template " +
       "writes its lines in place of the prompt, each for its speaker. The pictures it needs are " +
       "@'d in the prompt: a picture already " +
@@ -1038,7 +1188,6 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} ` +
       "(the Inside the generation panel section), the shots take the prompt's place, and pressing it may say " +
       `${quoted(t("canvas.generatePanel.refuseStoryboardShotEmpty", { shot: 2 }))}, ` +
-      `${quoted(t("canvas.generatePanel.refuseStoryboardShotTooLong", { shot: 2, limit: 512 }))}, ` +
       `${quoted(t("canvas.generatePanel.refuseStoryboardDurationMismatch", { shots: 6, total: 5 }))} or ` +
       `${quoted(t("canvas.generatePanel.refuseStoryboardTooMany", { limit: 6 }))}. Each model also caps how long its text ` +
       "may be; past that, pressing it says the limit, and the panel shows no counter.",
@@ -1055,7 +1204,8 @@ export function renderProductGuide(): string {
     "  - a sentence naming the model and, when a count says it, the limit the run breaks there, such as how many " +
       "characters or lines its text may have; otherwise it says the model can't take the run as set up and to change " +
       "the settings or pick another model",
-    "When the run finishes, its result replaces what the node held. A run makes one result; there is no count. " +
+    "When the run finishes, its result replaces what the node held. A run makes one result unless the panel's " +
+      "count pill asks for more. " +
       "To get another, open the panel again and press the arrow: it can start while an earlier task is still " +
       "running, each finished result replaces what the node holds in turn, and the earlier ones stay in its " +
       `${quoted(t("canvas.nodeMenu.history"))}.`,
@@ -1105,29 +1255,28 @@ export function renderProductGuide(): string {
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
       "and folds the open one. The style box is the open one when the panel opens.",
     "The bottom row, left to right: the mode, named in English on every screen (for example Text to Image); the " +
-      "model's maker icon and name; a pill showing the current settings (for example 1k · 1:1 · Medium, or " +
+      "model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · Medium, or " +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
-      "when there is nothing to list yet); then at the right end the credit " +
+      "when there is nothing to list yet; when the model's name or the pill is cut short, hovering it shows the " +
+      "whole name or every setting); then at the right end the credit " +
       "estimate, a star with a number that may read ≥ or ≤ a number, or so much per 1K characters, and is missing " +
       "when no estimate is available; and the round button with an upward arrow. On the picture panel a model " +
       `with no settings shows the pill as ${quoted(t("canvas.generatePanel.imageParams"))}; on the video and ` +
       "sound panels such a model shows no pill. When the studio runs the model on a key its payer brought, the " +
       `estimate shows a key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} for the payer and ` +
       `${quoted(t("canvas.generatePanel.studioKeyLabel"))} for everyone else, and the run takes no credits; hovering it ` +
-      `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}. A run that ` +
-      "first describes its elements on a language model (Kling O3 with elements) pays for that description in credits " +
-      `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
-      `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
-      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}. ` +
+      `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}. ` +
       "A video tool that runs a model (removing a background, erasing, expanding, lip sync) still takes credits for processing the video " +
       "when the model runs on such a key: its footer, and the estimate beside " +
       `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
       `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
       `${quoted(t("canvas.generatePanel.usesOwnKeyProcessing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyProcessing"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
-      "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
-      "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +
-      "with a key runs it. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
+      "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
+      "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
+      "OpenRouter serves; the key of each other upstream runs the picture, video, sound and 3D models it serves. An " +
+      "OpenRouter key also shows what is left on it and how much it has spent, in all and this month. The dialog's " +
+      "other tab picks, model by model, which upstream holding a key runs it, OpenRouter included. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
       "studio, the Studio Admin's on a team studio. A run on such a key takes no credits for its model calls, but an " +
       "Agent message or a web animation run still needs credits above zero, since web search, image search and page " +
       "reading, and a web animation's rendering, are paid in credits; with none the message or run is turned away " +
@@ -1187,9 +1336,13 @@ export function renderProductGuide(): string {
       "will not run without one still needs it mentioned with @. The " +
       "settings pill shows values such as 16:9 · 720p · 8s; clicking it opens " +
       `${quoted(t("canvas.generatePanel.ratio"))}, ${quoted(t("canvas.generatePanel.resolution"))}, ` +
-      `${quoted(t("canvas.generatePanel.duration"))}, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
+      `${quoted(t("canvas.generatePanel.duration"))} (one button per length, or a slider showing the seconds beside ` +
+      "it when the model offers more than eight lengths), " +
+      `${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
+      `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
-      "out.",
+      "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
+      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
       "axis, named in English as the model reads them (for example Truck left, Pan right, Push in, Static shot); " +
@@ -1204,11 +1357,12 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} it goes into the open shot. The bracket is ordinary text ` +
       "that can be edited or deleted. Inserting again adds another bracket, and separate brackets run in the order " +
       "they appear in the prompt.",
-    "- Shots, a pill right of the settings pill in the video panel, shown where the model takes shots in the mode: " +
+    `- Shots, the ${quoted(t("canvas.generatePanel.storyboard.shots"))} row in the video panel's settings pill, under ` +
+      `${quoted(t("canvas.generatePanel.duration"))}, shown where the model takes shots in the mode: ` +
       "text to video, image to video and reference to video on the models that take shots, never in first-last frame, " +
-      `image animation or talking head. It reads ${quoted(t("canvas.generatePanel.storyboard.single"))}, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.multi"))} or, on the Kling models, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.auto"))}, and is outlined while it is not ` +
+      `image animation or talking head. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))} ` +
+      `and ${quoted(t("canvas.generatePanel.storyboard.multi"))}, with Multi-shot's description under the row while it is picked; the settings ` +
+      `pill adds the picked one's name (16:9 · 720p · 8s · ${t("canvas.generatePanel.storyboard.multi")}) while it is not ` +
       `${quoted(t("canvas.generatePanel.storyboard.single"))}, which sends the prompt box as one shot. ` +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} (${t("canvas.generatePanel.storyboard.multiHint")}): ` +
       "the prompt box gives way to one card per shot, and " +
@@ -1226,7 +1380,7 @@ export function renderProductGuide(): string {
       "adding up to the video's length: the plus takes a second from another shot and the minus gives one to " +
       "the shot after it, or to the one before it on the last shot, so the minus is greyed at one second or " +
       "when there is only one shot, and the plus is greyed when no other shot has a second to spare. In the " +
-      "settings pill a duration shorter than the number of shots is greyed, and picking another one, or another " +
+      "settings pill a duration shorter than the number of shots is greyed, or out of the duration slider's reach, and picking another one, or another " +
       "model, re-splits the shots. A duration shortened while the shots were not showing can leave fewer seconds than shots; " +
       "they then stay as they were and pressing generate says they do not add up: remove shots until there are " +
       "no more shots than seconds, and the rest are re-split, or pick a duration at least as long as the number " +
@@ -1238,12 +1392,13 @@ export function renderProductGuide(): string {
       "An image-to-video model also shows its first frame slot here, and a reference model takes the nodes the " +
       "shots mention. The run sends the shots and the nodes mentioned in them. Picking " +
       `${quoted(t("canvas.generatePanel.storyboard.single"))} brings the prompt box back with its words, and the ` +
-      "shots are kept for next time; a mode or model that takes no shots hides the pill and the shots, and one " +
-      `that takes them shows them again. ${quoted(t("canvas.generatePanel.storyboard.auto"))} ` +
-      `(${t("canvas.generatePanel.storyboard.autoHint")}) keeps the prompt box, and the model splits the prompt into shots itself.`,
-    `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. Here only a ` +
-      "connected text node can be mentioned; a connected sound, video or picture shows as a faded chip; these go in " +
-      "through a slot where the model has one. On a model with voices the settings pill shows a speaker icon and the current voice and " +
+      "shots are kept for next time; a mode or model that takes no shots hides the Shots row and the shots, and one " +
+      "that takes them shows them again.",
+    `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. In the prompt a ` +
+      "connected text node can be mentioned, and on a model that takes reference pictures or sounds a connected one " +
+      "of the kinds it takes as well: Seed Audio 1.5 in Text to Speech takes connected pictures and sounds, and Seed " +
+      "Audio 1.5 Video to Audio takes connected sounds only; anything else connected shows as a faded chip and goes in through a slot " +
+      "where the model has one. The lyrics box mentions text only. On a model with voices the settings pill shows a speaker icon and the current voice and " +
       "settings, for example Alex · 1.00x, or " +
       `${quoted(t("canvas.generatePanel.voicePlaceholder"))} until a voice is picked; clicking it opens rows such ` +
       `as ${quoted(t("canvas.generatePanel.audioVoice"))}, which opens the voice list beside it with ` +
@@ -1332,9 +1487,10 @@ export function renderProductGuide(): string {
       "first node then shows as a chip in the second node's generation panel. A pair that is not allowed snaps " +
       "back with a message naming the two kinds. What may connect into each node:",
     ...connectionLines(),
-    "A text node does not generate, so nothing uses what is connected into it; into a sound node only a " +
-      "connected text node can be @'d. A video or picture connected into a sound node shows faded in the strip " +
-      "above the prompt and is never @'d; a model that reads one takes it in its own slot, picked there. A node's connections have a limit; past it a " +
+    "A text node does not generate, so nothing uses what is connected into it; into a sound node a connected text " +
+      "node can be @'d, and a connected picture or sound too on a model that takes them as references. Anything " +
+      "else connected into a sound node shows faded in the strip above the prompt; a model that reads one takes it " +
+      "in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
     `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
@@ -1460,6 +1616,12 @@ export function renderProductGuide(): string {
       "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
       `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
       `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
+    "A click that leaves a picture, video or sound node the only one selected also shows a bar of these tools above " +
+      "it: the first five tools of the right-click list, and " +
+      `${quoted(t("canvas.toolsBar.more"))} for a menu of the rest. The bar does not show ` +
+      "while the node holds nothing yet or while one of its tools is open on it, and not when " +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))} is off in the shortcuts list. It follows the node; if part of it is ` +
+      "out of view, drag the canvas.",
     "Choosing a tool opens its panel under the node, in the place the generation panel opens; the two never show " +
       "together. The panel is headed with the tool's name and holds that tool's settings, a box to pick a second " +
       "piece of media from the canvas when the tool needs one (picking works as in the generation panel, and a " +
@@ -1487,21 +1649,7 @@ export function renderProductGuide(): string {
       "the picture. A rectangle or ellipse fills on a mask and is an outline on a sketch; the eraser removes only " +
       "what was drawn. While the panel is open, Cmd+Z or Ctrl+Z and the undo and redo in the view bar step through " +
       "the drawing, and the arrow stays greyed out until something is drawn. " +
-      `${quoted(t("canvas.miniTool.image.mark.label"))} writes notes on the picture for people to read: its panel ` +
-      `starts with ${quoted(t("canvas.miniTool.mark.select"))}, ${quoted(t("canvas.miniTool.mark.arrow"))}, ` +
-      `${quoted(t("canvas.miniTool.mark.rect"))}, ${quoted(t("canvas.miniTool.mark.ellipse"))}, ` +
-      `${quoted(t("canvas.miniTool.mark.line"))}, ${quoted(t("canvas.miniTool.mark.pen"))} and ` +
-      `${quoted(t("canvas.miniTool.mark.text"))}, then undo, redo and clear, with the same size slider and colour ` +
-      "dots below. A shape or text drawn goes back to selecting; until the arrow is pressed, anything drawn can be " +
-      "selected, moved, resized, restyled or deleted with Delete or Backspace, which then deletes that object and " +
-      "not the node. Shapes, lines and pen strokes are picked by pressing on or right beside their line, and a " +
-      "press inside an outlined shape reaches what is under it, except that the selected one can be dragged from " +
-      "anywhere inside its frame, unless the press lands on something drawn above it, which is picked instead; a " +
-      "text is picked anywhere in its box. While the panel is open, Cmd+Z or Ctrl+Z and the view bar's undo and redo step through the " +
-      "markup as a whole, and the [ and ] keys step the size of the selected object, or of the next one drawn when " +
-      "none is selected; while a text is being typed, these keys act on the text itself. " +
-      "The arrow stays greyed out until something is drawn or written, and the result is a plain " +
-      `picture. ${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
+      `${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
       "picture: drag them out past its edges, and once the frame is larger the picture can be dragged inside it. " +
       `The panel's ${quoted(t("canvas.miniTool.param.aspect.label"))} offers Free, 1:1, 2:3, 3:2, 3:4, 4:3, ` +
       "9:16 and 16:9; picking a ratio reshapes the frame around the picture and puts the picture back where it " +
@@ -1542,7 +1690,13 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.param.quality"))}. ${quoted(t("canvas.miniTool.image.quickEdit.label"))} has ` +
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
-      `can be left empty. ${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
+      `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
+      "Vocals / Instrumental makes two new nodes and Speech / Effects / Music three, a line under the choice naming them; " +
+      "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
+      `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
+      "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
+      `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +
+      `${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
       "sounds on a sound node. Opened from the menu of several selected clips (see the Node menus section), it lists " +
       "them as they lie on the canvas, left to right and, in one column, top to bottom; opened from one node's " +
       "tools, it starts with that clip alone. The panel stays under the node it was opened on and shows the clips " +
@@ -1553,13 +1707,12 @@ export function renderProductGuide(): string {
       "Once every clip's length is known, the bottom line starts with how long the joined result runs, which follows the crossfade. " +
       `With one clip the panel says ${quoted(t("canvas.miniTool.panel.joinNeedsClip"))} and the arrow stays greyed out. ` +
       `Opened on more clips than a join takes, it says how many it takes, such as ${quoted(t("canvas.miniTool.panel.joinTooMany", { n: joinCap }))}, under the row and again on pressing the arrow, until clips are taken out. The result is ` +
-      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust, markup and " +
+      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
       `grid split are free, ${quoted(t("canvas.miniTool.video.extract-frames.label"))} uses no credits and its bottom line shows ` +
       `${quoted(t("canvas.miniTool.panel.free"))}, the tools marked (${BILLED_BY_RUN_TIME}) in this section's list are billed that way, ` +
-      "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel; in " +
-      `${quoted(t("canvas.miniTool.image.mark.label"))}, Esc first leaves the text being typed, then lets go of ` +
-      "the selected object, and only then closes the panel. While a tool that draws on the picture itself is open " +
-      "(a crop box, an expand frame, the grid's lines and tiles, markup or a drawing), the " +
+      "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel. " +
+      "While a tool that draws on the picture itself is open " +
+      "(a crop box, an expand frame, the grid's lines and tiles or a drawing), the " +
       "arrow keys pressed on the node and Cmd or Ctrl with C, V or D do nothing, so the node stays put and the panel " +
       "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it. " +
       "Pressing the arrow puts the result in new nodes to " +
@@ -1578,7 +1731,8 @@ export function renderProductGuide(): string {
       "anything drawn or written on it is cleared.",
     "",
     "## Mentions",
-    "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
+    "Mentioning a Project member in a note or a comment: see the Notes section, the Node menus section and the Document comments section. " +
+      "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
       "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
       "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
       "up to eight rows and goes away while they match none; the arrow keys move through it, Enter picks and Esc closes it. Only choosing a row makes " +
@@ -1650,25 +1804,48 @@ export function renderProductGuide(): string {
       "its steps is stacked in the step before the node it explains); any finished text in full under its " +
       "node's name; when every generating node uses the same model and you gave a model note, a line with " +
       "that model's name and the note; the list of what is left for the user; a template's steps in full " +
-      "under that text node's name; and a " +
-      `${quoted(t("chat.proposal.use"))} button. The card shows no credits and no run time; the credit ` +
-      "estimate is in each node's generation panel.",
+      "under that text node's name; and a line such as " +
+      `${quoted(t("chat.proposal.total", { credits: 42 }))}, marked with the credits star, followed by two buttons, ${quoted(t("chat.proposal.run"))} ` +
+      `then ${quoted(t("chat.proposal.place"))}. The line is what the generations Run starts cost together at the settings ` +
+      "the proposal chose: said as at least when it can only be more (some runs have no price, or a price is a " +
+      "floor), up to when it can only be less, and, when it holds a run that may cost less as well as runs with no " +
+      "price, as about the figure followed by how many runs have no price. The card shows no run time; each " +
+      "node's own estimate is in its generation panel.",
     "The list of what is left is headed by node names when the proposal places more than one node; nodes with " +
       "the same list share one heading, joined by ·. Each generating node's list ends with one of these two " +
       "lines, the second where the model has no prompt box: " +
       `${quoted(t("chat.proposal.promptReady"))} ${quoted(t("chat.proposal.settingsReady"))}`,
-    `Pressing ${quoted(t("chat.proposal.use"))} places the nodes in the middle of the user's view or, when ` +
+    `Pressing ${quoted(t("chat.proposal.place"))} or ${quoted(t("chat.proposal.run"))} opens a list headed ` +
+      `${quoted(t("chat.proposal.pickCanvas"))}: the canvas in front first, marked ${quoted(t("chat.proposal.currentCanvas"))}, ` +
+      `then the Project's other canvases, and ${quoted(t("chat.proposal.newCanvas"))} last, which makes a canvas named Canvas ` +
+      "(when the Project already has as many Spaces as it can hold that row is dimmed and pressing it says so). " +
+      "Picking one opens that canvas and places the nodes there, in the middle of the user's view or, when " +
       "something is already there, at the first spot to its right where they cover nothing already on the canvas, joined " +
       "by the proposal's edges (a node filling a slot through fills gets no line) and grouped when there are two or more, as one step undo reverses; " +
-      "the view then moves to centre them, zooming out only as far as it takes to show all of them. The button reads " +
-      `${quoted(t("chat.proposal.building"))} meanwhile, and a short message says ` +
-      `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. A proposal kept from before its shape changed shows ` +
-      `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. A canvas has to be open: ` +
-      `anywhere else pressing it shows the message ${quoted(t("chat.proposal.needCanvas"))} and places nothing. ` +
-      "With one generating node its panel opens by itself, and the view instead moves once to show the nodes, " +
+      "the view then moves to centre them, zooming out only as far as it takes to show all of them. The pressed " +
+      "button shows it is waiting while this happens and the other cannot be pressed, and a short message says " +
+      `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. Both can be pressed again: each press asks ` +
+      "which canvas again and places another group. A proposal kept from before its shape changed shows " +
+      `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. ` +
+      `After ${quoted(t("chat.proposal.place"))} with one generating node its panel opens by itself, and the view instead moves once to show the nodes, ` +
       "their names and the panel clear of the left menu, the toolbar at the bottom right and the minimap, " +
-      "zooming out only as far as that takes; with several, the group is selected and the user " +
-      `right-clicks each node and chooses ${quoted(t("canvas.nodeMenu.generate"))}.`,
+      `zooming out only as far as that takes; after ${quoted(t("chat.proposal.run"))} that node is selected and no panel opens; ` +
+      "with several, the group is selected. After " +
+      `${quoted(t("chat.proposal.place"))} the user generates each node by right-clicking it and choosing ` +
+      `${quoted(t("canvas.nodeMenu.generate"))}.`,
+    `${quoted(t("chat.proposal.run"))} then generates every generating node of the group it placed, on the server, ` +
+      "in the order they feed each other: a node that takes another's result starts once that result is in, with " +
+      "that result in the slot or reference list the proposal wired it into, nodes that need nothing from each " +
+      "other run at the same time, and it carries on when the user closes the page. After Run the user picks, " +
+      "fills and presses nothing for those nodes. A node the proposal left empty for the user's own material " +
+      "is not filled by Run: a generation that cannot go without it ends saying it had no source, and one that " +
+      "can goes ahead without it. " +
+      "Each node shows its progress in its task count; a node waiting for the step before it is counted as waiting, " +
+      `and its row in the task list reads ${quoted(t("canvas.task.waitUpstream"))} A step that fails, or that has no ` +
+      "credits when its turn comes, says why on its node as any generation does; the nodes that need its result do " +
+      `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
+      "not need the failed one carry on. Each press of Run charges for the generations it runs, so pressing it again " +
+      "runs and charges the group again.",
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +
@@ -1680,7 +1857,7 @@ export function renderProductGuide(): string {
       `${SAVE_IMAGE} -- arrives with it in, and a slot the proposal filled from such a node already holds it in ` +
       "the panel, so there is nothing to pick there; one wired into the reference pool is already @'d in its prompt, " +
       `or in its shot on a node on ${quoted(t("canvas.generatePanel.storyboard.multi"))}. ` +
-      "The user generates the nodes in the order the card's arrows run, and waits for each to show its result " +
+      `After ${quoted(t("chat.proposal.place"))}, the user generates the nodes in the order the card's arrows run, and waits for each to show its result ` +
       "before generating the node it feeds: a node still generating lends nothing, or its previous result, and " +
       "where that source is optional the run goes ahead without it.",
     "A proposal @s for the user every node it wires into the reference list: its prompt or shot arrives with " +
@@ -1714,7 +1891,7 @@ export function renderProductGuide(): string {
       "already @'d; it is not @'d in the style prompt above it.",
     "",
     "## Document proposal cards",
-    "A comment, a rewrite or an insert you propose for the document the user has open appears in this chat as " +
+    "A comment, a rewrite or an insert you propose for a document you read appears in this chat as " +
       "a card: its title; a line naming the document, which for an insert says the content goes into it, " +
       "followed after a · by the nearest heading at or above the passage, or " +
       `${quoted(t("chat.documentProposal.end"))} for an insert at the end; then the passage. Its row of buttons ` +
@@ -1730,7 +1907,12 @@ export function renderProductGuide(): string {
       "An insert card that goes after a passage first shows that passage under " +
       `${quoted(t("chat.documentProposal.insertAfter"))}, naming a passage with no words by its kind, such as ` +
       `${quoted(t("spaces.document.media.image"))} or ${quoted(t("chat.documentProposal.headingBlock"))}; it ` +
-      `shows the new content drawn from its Markdown, tables included, with ${quoted(t("chat.documentProposal.insert"))}.`,
+      `shows the new content drawn from its Markdown, tables included, with ${quoted(t("chat.documentProposal.insert"))}. ` +
+      "A setting card proposal is an insert of one character, scene, prop or shot card: it shows the card's kind, " +
+      "the Space its content came from and the scenes, its name, then each field, an empty one reading " +
+      `${quoted(t("spaces.document.settings.notFilled"))} with the suggestion and its basis, and ` +
+      `${quoted(t("chat.documentProposal.insert"))} writes it in, the same card the extract buttons make, ` +
+      "with the Project's default style, as one Cmd/Ctrl+Z.",
     `Pressing ${quoted(t("chat.documentProposal.locate"))} opens the document, or switches to its tab, and ` +
       "scrolls to and outlines for a moment what the proposal points at, writing nothing: a comment's quoted " +
       "words, with a wide table scrolled sideways to them; the passage a rewrite replaces; the passage an insert " +
@@ -2224,11 +2406,11 @@ export function renderProductGuide(): string {
       "block the bold, italic, strikethrough, underline, code, link and colour buttons are greyed, and a code " +
       "block cannot be aligned. On inline code the same buttons are greyed except code, which shows as on; " +
       "pressing it turns the inline code back into plain text. On an empty line the colour menu is greyed.",
-    `- The AI menu has three groups divided by lines: ` +
+    `- The AI menu has two groups divided by a line: ` +
       `${quoted(t("spaces.document.commands.ai_refine"))}, ${quoted(t("spaces.document.commands.ai_expand"))}, ` +
       `${quoted(t("spaces.document.commands.ai_shorten"))}, ${quoted(t("spaces.document.commands.ai_translate"))} ` +
-      `and ${quoted(t("spaces.document.commands.ai_tone"))}; ${quoted(t("spaces.document.commands.ai_storyboard"))}; ` +
-      `and ${quoted(t("spaces.document.commands.ai_custom"))}. Hovering ` +
+      `and ${quoted(t("spaces.document.commands.ai_tone"))}; then ` +
+      `${quoted(t("spaces.document.commands.ai_custom"))}. Shots come from shot extraction (see Document setting cards). Hovering ` +
       `${quoted(t("spaces.document.commands.ai_translate"))} opens a list on its right of the five interface ` +
       "languages, each written in its own language; hovering " +
       `${quoted(t("spaces.document.commands.ai_tone"))} opens ${quoted(t("spaces.document.ai.tone.professional"))}, ` +
@@ -2248,11 +2430,7 @@ export function renderProductGuide(): string {
       `block stay. ${quoted(t("spaces.document.commands.ai_refine"))}, ${quoted(t("spaces.document.commands.ai_expand"))}, ` +
       `${quoted(t("spaces.document.commands.ai_shorten"))}, ${quoted(t("spaces.document.commands.ai_translate"))} and ` +
       `${quoted(t("spaces.document.commands.ai_tone"))} keep the structure (headings, lists, code blocks); expand may turn a ` +
-      `paragraph into several. ${quoted(t("spaces.document.commands.ai_storyboard"))} turns the selection into a ` +
-      "shot list: one table with a header row and a row per shot, its columns shot number, shot size, camera " +
-      "angle, camera movement, what is on screen, dialogue and sound, duration in seconds and notes, written in " +
-      "the selection's language; to draft it from the whole text, press Cmd+A twice first to select the whole " +
-      "body. A custom instruction can change the structure, such as turning the words into a " +
+      "paragraph into several. A custom instruction can change the structure, such as turning the words into a " +
       "list or merging paragraphs into one. Either is one step Cmd+Z takes " +
       "back. If the selected words are deleted while the panel is open, " +
       `${quoted(t("spaces.document.ai.replace"))} is greyed and hovering it shows ` +
@@ -2472,21 +2650,21 @@ export function renderProductGuide(): string {
       `after the colour menu, named ${quoted(t("spaces.document.table.mergeCells"))} on hover, that merges them ` +
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
-    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. Three dots at the top right open a ` +
-      `menu: ${quoted(t("spaces.document.docMenu.comments"))}, which ends in ` +
-      `${quoted(t("spaces.document.docMenu.commentsUnresolved", { count: 2 }))} or ` +
-      `${quoted(t("spaces.document.docMenu.commentsNone"))} and opens the comments panel, then ` +
-      `${quoted(t("spaces.document.docMenu.saveSnapshot"))} (not shown to a Viewer) and ` +
-      `${quoted(t("spaces.document.docMenu.restoreSnapshot"))}. The three dots are hidden while the comments panel or the ` +
-      "snapshots panel is open; its X brings them back. A dot on the three dots means some comments are " +
-      "unresolved. Other people in the document show as coloured carets " +
+    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
+      "stands a column of buttons, each showing only its name on hover. First, for those who can edit, is an open-folder " +
+      "button (see the Document opening files section), then a line, then a speech bubble, " +
+      `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
+      "opens the comments panel. Then come a clock button (see Document snapshots), " +
+      "four extract buttons and a palette button (see Document setting cards). " +
+      "The column is hidden while the comments panel or the " +
+      "snapshots panel is open; that panel's X brings it back. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
-    "- Snapshots: saving, comparing and restoring snapshots of the body are in the Document snapshots section.",
+    "- Opening a file: putting a PDF, Word, Markdown, TXT or HTML file at the end of the body or over it is in the Document opening files section.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
-    "- The heading outline: an icon at the top left of the body, level with the three dots, opens and shuts " +
+    "- The heading outline: an icon at the top left of the body, level with the first button of the column at the top right, opens and shuts " +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
       "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for an " +
@@ -2515,7 +2693,9 @@ export function renderProductGuide(): string {
       `a highlight, and a box, ${quoted(t("spaces.document.comment.placeholder"))}, waits next to them. Enter ` +
       `or ${quoted(t("spaces.document.comment.save"))} posts it, Shift+Enter starts a new line, and Esc or ` +
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
-      "With nothing typed yet, clicking anywhere outside its card also drops it. A comment holds up to 300 " +
+      "With nothing typed yet, clicking anywhere outside its card also drops it. " +
+      mentionsReach("the box that writes a comment or a reply", "comment", false) +
+      "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +
       `${quoted(t("spaces.document.comment.cannotWrite"))} The panel's header has ` +
@@ -2541,8 +2721,8 @@ export function renderProductGuide(): string {
       `writer or an owner. ${quoted(t("spaces.document.comment.resolve"))} takes the highlight away and moves ` +
       `the card under ${quoted(t("spaces.document.comment.filterAll"))}, where ` +
       `${quoted(t("spaces.document.comment.reopen"))} brings it back; a resolved card takes no replies until it is reopened. Viewers can open the panel and read, but ` +
-      "not comment, answer, resolve or delete. A card whose words are all deleted leaves the panel until undo " +
-      `brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
+      "not comment, answer, resolve or delete. A card whose words or media block are all deleted leaves the panel " +
+      `until undo brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
       `was typed is kept. With no comments the panel shows ${quoted(t("spaces.document.comment.empty"))} ` +
       `With only resolved ones, ${quoted(t("spaces.document.comment.filterOpen"))} shows ` +
       `${quoted(t("spaces.document.comment.nothingUnresolved"))}`,
@@ -2568,10 +2748,11 @@ export function renderProductGuide(): string {
       `since Markdown has no columns, and its card adds ${quoted(t("chat.documentProposal.lossy"))}`,
     "",
     "## Document snapshots",
-    `${quoted(t("spaces.document.docMenu.saveSnapshot"))} in the document's three-dot menu asks for an optional name and keeps the body ` +
+    `A camera button at the top right of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Viewer), or ` +
+      `${quoted(t("spaces.document.versions.saveSnapshot"))} in the panel while it has no snapshots, asks for an optional name and keeps the body ` +
       "as it is; media not finished uploading is left out and a notice says how many. When snapshots are " +
       "full, a notice says to delete old ones first. " +
-      `${quoted(t("spaces.document.docMenu.restoreSnapshot"))} opens the ${quoted(t("spaces.document.versions.title"))} ` +
+      `The clock button in the column at the top right of the body, ${quoted(t("spaces.document.rail.snapshots"))} on hover, opens the ${quoted(t("spaces.document.versions.title"))} ` +
       `panel on the right: ${quoted(t("spaces.document.versions.current"))} on top, then each ` +
       "snapshot, newest first, by its name (or save time) and who saved it, and " +
       `${quoted(t("spaces.document.versions.loadMore"))} at the end if there are more. Clicking one shows it in ` +
@@ -2588,6 +2769,69 @@ export function renderProductGuide(): string {
       "for everyone at once; Cmd/Ctrl+Z takes it back. Comments are kept: those the snapshot had go back where they " +
       "were; later ones lose their place as if their text were deleted. " +
       "Deleting a snapshot asks first and cannot be undone.",
+    "",
+    "## Document opening files",
+    `The open-folder button at the top of the column at the top right of the body, ${quoted(t("spaces.document.rail.open"))} on hover (not for a Viewer), opens the computer's file ` +
+      "picker for a PDF, a Word file (.docx), Markdown, TXT or HTML; the button spins while the file is read in the browser. " +
+      "Headings, lists, tables, links and a Word file's pictures come in as they are, and a PDF or a TXT as paragraphs; a " +
+      "scanned PDF has no words to read, and pictures a Markdown or HTML file points to on the computer are left out with a " +
+      "notice saying how many. A dialog named after the file asks where it goes: " +
+      `${quoted(t("spaces.document.open.insert"))} puts it after the last block and scrolls to the first new block, marking it; ` +
+      `${quoted(t("spaces.document.open.replace"))} replaces the whole body with the file's content for everyone at once and marks its first block the same way. ` +
+      "Either is one Cmd/Ctrl+Z. A file of another kind, one with neither words nor a picture that can come in, or one that is damaged or has a password is not " +
+      "opened, and a message says which.",
+    "",
+    "## Document setting cards",
+    "The four extract buttons in the column at the top right of the body (a person, a clapperboard, a box and a film " +
+      "strip, not shown to a Viewer), named on hover " +
+      `${quoted(t("spaces.document.rail.extract.character"))}, ${quoted(t("spaces.document.rail.extract.scene"))}, ` +
+      `${quoted(t("spaces.document.rail.extract.prop"))} and ${quoted(t("spaces.document.rail.extract.shot"))}, read the whole ` +
+      "document with AI and list in a panel above the text, under the button's name, every character, scene or prop that " +
+      "appears in it, however often, or, for shots, the whole document broken into shots in story order. An X at the top right " +
+      "of the extract panel, or Esc, closes it. " +
+      "Each item arrives as it is found with a check box, already checked, its scenes and its fields, an empty one marked " +
+      `${quoted(t("spaces.document.settings.missing"))}. ${quoted(t("spaces.document.extract.stop"))} ends the reading early and ` +
+      `${quoted(t("spaces.document.extract.retry"))} reads the document again. ` +
+      `${quoted(t("spaces.document.extract.applyStyle"))} picks one of the Project's styles, or ` +
+      `${quoted(t("spaces.document.extract.noStyle"))}, written into every card inserted; ` +
+      `${quoted(t("spaces.document.extract.editStyles"))} at the foot of that list opens the style settings. ` +
+      `${quoted(t("spaces.document.extract.insert"))} puts the checked items at ${quoted(t("spaces.document.extract.insertHere"))} ` +
+      `or at the end of another document listed under ${quoted(t("spaces.document.extract.insertOther"))}: every checked item ` +
+      "becomes a new card, and the new cards go at the end under a heading and a line saying where they were extracted from. " +
+      "The cards already in the document are left as they are, so extracting again after the script changed adds a fresh " +
+      "set at the end and the user edits or deletes whatever does not suit. The whole insert is one Cmd/Ctrl+Z.",
+    "- A setting card is a two-column table: the name across the top, then the fields. Its header shows the kind, the " +
+      `scenes and ${quoted(t("spaces.document.settings.missingCount", { count: 2 }))} when fields are empty, and ` +
+      `${quoted(t("spaces.document.settings.delete"))} on hover, which removes the card. Each field is edited like a table cell; its name is above it, ` +
+      `with ${quoted(t("spaces.document.settings.missing"))} while it is empty; an empty field is tinted orange and shows ` +
+      `${quoted(t("spaces.document.settings.notFilled"))} where the user types. ` +
+      `An empty field shows the AI's suggestion and ${quoted(t("spaces.document.settings.adopt"))}, which writes it in, or a line ` +
+      "saying the script does not say. A card's rows and columns " +
+      "cannot be changed: it has no row or column handles, no cell menu and no full screen, and a table pasted into a " +
+      "field goes in as its words.",
+    `- A shot card, tagged ${quoted(t("spaces.document.settings.kind.shot"))}, is one shot: its name is the shot number and a ` +
+      `one-line summary, and its fields are ${quoted(t("spaces.document.settings.field.shotSize"))}, ` +
+      `${quoted(t("spaces.document.settings.field.angle"))}, ${quoted(t("spaces.document.settings.field.movement"))}, ` +
+      `${quoted(t("spaces.document.settings.field.picture"))}, ${quoted(t("spaces.document.settings.field.sound"))}, ` +
+      `${quoted(t("spaces.document.settings.field.duration"))} and ${quoted(t("spaces.document.settings.field.notes"))}. ` +
+      "Its generation prompt is made from the first four, then the style; otherwise it works like every other card.",
+    `- Below the fields, ${quoted(t("spaces.document.settings.style"))} shows the style chosen when the card was extracted, and ` +
+      `${quoted(t("spaces.document.settings.prompt"))} a generation prompt made from the fields a picture shows, never the ` +
+      "name, then the style; an empty field stands in it as its name in brackets. " +
+      `${quoted(t("spaces.document.settings.copy"))} copies the prompt without the empty fields.`,
+    `- The palette button below them, ${quoted(t("spaces.document.rail.styles"))} on hover, opens the Project's style settings, ` +
+      `${quoted(t("spaces.document.styles.title"))}, shared by every document: up to four styles, each a ` +
+      `film style, shown by its picture, or one the user writes, shown as ${quoted(t("spaces.document.styles.custom"))}, beside a box ` +
+      "for its name and a larger one for its description, both editable. One is " +
+      `marked ${quoted(t("spaces.document.styles.default"))} and the others offer ${quoted(t("spaces.document.styles.makeDefault"))}; ` +
+      `${quoted(t("spaces.document.styles.remove"))} removes one. ` +
+      `${quoted(t("spaces.document.styles.add", { count: 1, max: 4 }))} opens ${quoted(t("spaces.document.styles.picker.title"))}, ` +
+      `the same set as canvas templates, with category buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first); a style ` +
+      `already added is greyed and marked ${quoted(t("spaces.document.styles.picker.added"))}. ` +
+      `${quoted(t("spaces.document.styles.picker.write"))} at its foot adds a style the user names and describes. ` +
+      "If someone else deletes a style while the user is editing it, the row goes and what was typed is not kept; " +
+      `the settings say ${quoted(t("spaces.document.styles.deleted"))} until dismissed. ` +
+      `${quoted(t("spaces.document.styles.done"))} closes the settings. A Viewer can only look.`,
     "",
     "## When something is wrong",
     "- A monthly spend limit is reached, the person's own or the Studio's total: for the person's own limit the " +
@@ -2612,9 +2856,9 @@ export function renderProductGuide(): string {
       `${quoted(t("studio.topBar.logoutOthers"))}, which signs out every device except the one it is pressed on, and ` +
       `${quoted(t("studio.topBar.notices"))}, which opens ${quoted(t("studio.topBar.noticesLicense"))}, ` +
       `${quoted(t("studio.topBar.noticesTrademarks"))} and ${quoted(t("studio.topBar.noticesThirdParty"))} in a new tab -- ` +
-      "and also when the user was " +
-      "removed from the project: if signing in again does not let them back in, they were removed, and the " +
-      "project's owner can say why. With a document open, " +
+      "and also when the user was removed from the project or account access was restricted. " +
+      "If signing in again does not let them back in, ask the project's owner about Project access " +
+      "or the operator about an account restriction. With a document open, " +
       `${quoted(t("spaces.document.refusedNotice"))} also shows for a moment; nothing typed after it is saved, ` +
       "but the keyboard still reaches the document: press Cmd/Ctrl+A twice, then Cmd/Ctrl+C, to copy it out " +
       "before signing in again or reloading.",

@@ -9,8 +9,8 @@
  * via deletedAt — records stay in DB, files stay in storage forever.
  */
 
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { db } from "@breatic/core";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { db, type DbTx } from "@breatic/core";
 import { conversationAttachments } from "@breatic/core";
 import type { ConversationAttachmentEntity, AssetKind } from "@breatic/shared";
 
@@ -159,4 +159,28 @@ export async function sumActiveSize(conversationId: string): Promise<number> {
       ),
     );
   return Number(result[0]?.total ?? 0);
+}
+
+/**
+ * Soft-delete the attachments of conversations that are being deleted,
+ * leaving rows already deleted as they are.
+ * @param tx - The deleting transaction
+ * @param conversationIds - The conversations (non-empty)
+ * @param now - The deletion time the cascade stamps
+ * @throws {Error} When the database rejects the write.
+ */
+export async function softDeleteByConversations(
+  tx: DbTx,
+  conversationIds: readonly string[],
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(conversationAttachments)
+    .set({ deletedAt: now })
+    .where(
+      and(
+        inArray(conversationAttachments.conversationId, [...conversationIds]),
+        isNull(conversationAttachments.deletedAt),
+      ),
+    );
 }

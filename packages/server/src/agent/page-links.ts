@@ -13,7 +13,7 @@
  *
  * Every place a link is taken from is a structured field, with one exception:
  * a user row's `forModel` text. That text is built only from the user's side
- * (the clock, the Space list, the open Space's body, attachments, the typed
+ * (the clock, the Space list, attachments, the typed
  * words and the language note), so reading all of it is reading the user.
  */
 import type { ModelMessage } from "ai";
