@@ -1524,9 +1524,9 @@ const RUNS: Record<string, Run> = {
         'Scene 3: Mia puts down her bag and sits beside him. Mia: "Then we fight for it together."',
       ].join('\n'),
     },
-    first: ['cast'],
+    first: [],
     then: ['scene-2', 'scene-3'],
-    fills: { cast: [], anchor: [] },
+    fills: { anchor: [] },
   },
   'twist-comedy-skit': {
     type: 'video',
