@@ -24,6 +24,8 @@ export interface ProposalPlacement {
   /** The canvas that takes it; null while the canvas the card asked to be made does not exist yet. */
   spaceId: string | null;
   proposal: CanvasProposal;
+  /** The card, by its tool call. */
+  card: string;
   /** Which of the card's buttons posted it: after Run the server generates, so no generation panel opens. */
   kind: 'place' | 'run';
   /** The card's answer, called once; it also tells one placement from another, as the store copies the rest. */

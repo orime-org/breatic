@@ -120,6 +120,7 @@ import {
   readTextBodies,
   readEdges,
   readNodePlacements,
+  nodesLandedBy,
   readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
@@ -2574,7 +2575,7 @@ function CanvasSpaceInner({
     if (!synced || pendingProposal?.spaceId !== spaceId) return;
     const placement = useCanvasStore.getState().takeProposalPlacement(spaceId);
     if (placement === null) return;
-    const { proposal: posted, kind, settle } = placement;
+    const { proposal: posted, card, kind, settle } = placement;
     const rect = containerRef.current?.getBoundingClientRect();
     if (readOnly || !rect) {
       // The card is waiting on an answer, and its button stays busy until one comes.
@@ -2593,8 +2594,20 @@ function CanvasSpaceInner({
       if (proposal.spaceId !== undefined && models !== undefined) {
         const doc = getDoc(docName.canvasSpace(projectId, spaceId));
         const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(queryClient, models, doc) });
-        if (conflicts.length > 0) {
-          const said = conflicts.map((one) => t(`chat.proposal.conflict.${one.reason}`, { name: one.name }));
+        // A card pressed again finds the nodes it has landed on as it left them, or as the user has changed them since:
+        // nothing is written over those, and Run runs them as they stand. Nodes it deleted are gone as it meant.
+        const landed = nodesLandedBy(projectId, spaceId, card);
+        const own = new Set(landed.values());
+        const deleted = new Set(proposal.nodes.flatMap((node) => (node.remove === true && node.existing !== undefined ? [node.existing] : [])));
+        const stopped = own.size === 0
+          ? conflicts
+          : conflicts.filter(({ nodeId, reason }) => !((reason === 'changed' || reason === 'model') && own.has(nodeId)) && !(reason === 'gone' && deleted.has(nodeId)));
+        if (own.size > 0 && stopped.length === 0) {
+          settle({ placed: proposal.nodes.map((node, at) => landed.get(at) ?? node.existing ?? '') });
+          return;
+        }
+        if (stopped.length > 0) {
+          const said = stopped.map((one) => t(`chat.proposal.conflict.${one.reason}`, { name: one.name }));
           toast.warning(t('chat.proposal.conflicted', { list: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(said) }));
           settle('conflict');
           return;
@@ -2605,7 +2618,7 @@ function CanvasSpaceInner({
         // canvas's measurements together.
         const occupied = occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf);
         // The card reports a refusal by the size cap itself, so no toast here.
-        const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false);
+        const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false, card);
         if ('ok' in placed) {
           settle(placed);
           return;

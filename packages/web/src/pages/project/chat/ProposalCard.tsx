@@ -185,7 +185,7 @@ export const ProposalCard = React.memo(function ProposalCard({
         // The canvas named the nodes that changed since the Agent read them (inner#2039).
       } else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
     };
-    const placement: ProposalPlacement = { spaceId: target, proposal, kind, settle };
+    const placement: ProposalPlacement = { spaceId: target, proposal, card: toolCallId, kind, settle };
     requestProposalPlacement(placement);
     // The canvas this press's request opens, or makes, is the one the group goes to. A request that ends, or is
     // overtaken by another, before it opened a canvas leaves the group with nowhere to land.
@@ -206,7 +206,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       useCanvasStore.getState().dropProposalPlacement(placement);
     });
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request });
-  }), [proposal, requestProposalPlacement, t]);
+  }), [proposal, toolCallId, requestProposalPlacement, t]);
 
   const press = React.useCallback((kind: PressKind, canvas: PickedCanvas): void => {
     if (kind === 'place') {
@@ -573,7 +573,7 @@ const NodeChanges = React.memo(function NodeChanges({
    */
   const wordsLabel = ({ field, seconds }: ChangedWords): string => {
     if (typeof field === 'string') return t(`chat.proposal.field.${field}`);
-    return seconds?.before != null && seconds.after != null
+    return seconds !== undefined
       ? t('chat.proposal.field.shotSeconds', { n: field.shot, before: seconds.before, after: seconds.after })
       : t('chat.proposal.field.shot', { n: field.shot });
   };

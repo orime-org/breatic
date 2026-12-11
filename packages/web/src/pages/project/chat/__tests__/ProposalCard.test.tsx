@@ -472,7 +472,7 @@ describe('Place', () => {
     await userEvent.click(screen.getByTestId('proposal-place'));
     await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
     expect(useSpaceOpenRequestStore.getState().state).toEqual({ status: 'requesting', request: { type: 'canvas', spaceId: 'c1' } });
-    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: PAIR, kind: 'place', settle: expect.any(Function) });
+    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: PAIR, card: 'call-1', kind: 'place', settle: expect.any(Function) });
   });
 
   it('asks for a new canvas and leaves the group for it', async () => {
@@ -691,7 +691,7 @@ describe('a press another press overtakes', () => {
     renderCard();
     await userEvent.click(screen.getByTestId('proposal-place'));
     await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
-    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: 'c2', proposal: PAIR, kind: 'place', settle: vi.fn() }));
+    act(() => useCanvasStore.getState().requestProposalPlacement({ card: 'call-1', spaceId: 'c2', proposal: PAIR, kind: 'place', settle: vi.fn() }));
     await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
   });
@@ -1000,7 +1000,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
 
     expect(screen.queryAllByTestId(/^proposal-canvas-/)).toHaveLength(0);
     expect(useSpaceOpenRequestStore.getState().state).toEqual({ status: 'requesting', request: { type: 'canvas', spaceId: 'c1' } });
-    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: EDIT, kind: 'place', settle: expect.any(Function) });
+    expect(useCanvasStore.getState().pendingProposalPlacement).toEqual({ spaceId: 'c1', proposal: EDIT, card: 'call-1', kind: 'place', settle: expect.any(Function) });
     expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBe('true');
   });
 

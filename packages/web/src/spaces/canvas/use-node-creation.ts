@@ -29,7 +29,6 @@ import {
   getLyricsFragment,
   getPromptFragment,
   ensureTextBody,
-  getTextBody,
   CANVAS_ROLLED_BACK,
   readCanvasGraph,
   readNodePlacements,
@@ -43,6 +42,7 @@ import {
   setNodeOutputCount,
   setNodeParent,
   setNodeShots,
+  setNodeLandedBy,
   setNodeTemplateNode,
   writeSnapshotNodes,
   type CanvasNodeView,
@@ -189,7 +189,8 @@ export interface NodeCreation {
    * undo history, and the error is rethrown. The whole flow is one `add` for
    * the size cap (inner#1790): when it does not fit nothing is written and the
    * refusal is returned, with its toast unless `notify` is false (an Agent
-   * proposal reports it through its card instead).
+   * proposal reports it through its card instead). `card` is the Agent's card
+   * that places it, by its tool call.
    * @throws {Error} When a write fails part way; nothing is left on the canvas
    *   or in undo history.
    */
@@ -200,6 +201,7 @@ export interface NodeCreation {
     existing?: ReadonlyMap<number, ExistingNode>,
     order?: readonly number[],
     notify?: boolean,
+    card?: string,
   ) => PlacedProposal | SpaceRefusal;
 }
 
@@ -367,11 +369,11 @@ function fetchTemplateResources(
 
 /** What a placed proposal left on the canvas. */
 export interface PlacedProposal {
-  /** The new node ids, in the proposal's own order. */
+  /** Each node's id, new or already there, in the proposal's own order. */
   nodeIds: string[];
   /** The group this press made for the new nodes, when it made one; unset when they joined a group already there. */
   groupId?: string;
-  /** Where a proposal placed on its own landed: its group's rect, or the one node's; unset for a template built on nodes already there. */
+  /** Where a proposal placed on its own landed: its group's rect, or the one node's; unset when any of its nodes was already there. */
   bounds?: Rect;
   /** Each node's rect as laid out, in the proposal's own order; a node already on the canvas is not moved, and its entry is where the layout would put it. */
   rects: Rect[];
@@ -560,6 +562,7 @@ export function useNodeCreation(
       given: ReadonlyMap<number, ExistingNode> = new Map(),
       order?: readonly number[],
       notify = true,
+      card?: string,
     ): PlacedProposal | SpaceRefusal => {
       // A proposal kept in the chat history may name a model since retired; it
       // lands on the replacement, whose entry decides the dialogue side (#1521).
@@ -717,9 +720,10 @@ export function useNodeCreation(
             proposal.nodes.forEach((node, i) => {
               const id = nodeIds[i];
               if (!id || removed.has(i)) return;
-              // A text node already there takes the words the proposal rewrites it with.
-              if (named.has(i) && node.role === 'written') {
-                const body = node.prompt ? ensureTextBody(projectId, spaceId, id) : null;
+              // A written node's words are its body, not a prompt: nothing generates there, and the body is what
+              // the user reads and edits. One a template lands on keeps its own.
+              if (node.role === 'written') {
+                const body = node.prompt && (fresh[i] || named.has(i)) ? ensureTextBody(projectId, spaceId, id) : null;
                 if (body && node.prompt) writePlainTextIntoBody(body, promptPlainText(node.prompt));
                 return;
               }
@@ -730,13 +734,6 @@ export function useNodeCreation(
               // A template landing on a node keeps what the user picked into its slots.
               const into = named.has(i) ? slotEdgesInto(proposal.edges, i).map((edge) => edge.into) : [];
               writeProposalSlots(projectId, spaceId, id, node, sources, into);
-              if (node.role === 'written') {
-                // A written node's words are its body, not a prompt: nothing
-                // generates there, and the body is what the user reads and edits.
-                const body = getTextBody(projectId, spaceId, id);
-                if (body && node.prompt) writePlainTextIntoBody(body, promptPlainText(node.prompt));
-                return;
-              }
               // A node already there that runs nothing keeps its mode; lyrics wired into it go into that mode's box.
               const liveMode = (live.nodes.find((one) => one.id === id)?.data as ContentNodeView | undefined)?.mode;
               const mode = node.mode ?? (fresh[i] ? undefined : liveMode);
@@ -770,6 +767,13 @@ export function useNodeCreation(
                 });
               }
             });
+            // A card that changes nodes already here marks what it landed on, so pressed again it finds it.
+            if (card !== undefined && named.size > 0) {
+              proposal.nodes.forEach((node, at) => {
+                const id = nodeIds[at];
+                if (id && !removed.has(at) && (fresh[at] || node.before !== undefined)) setNodeLandedBy(projectId, spaceId, id, { card, at });
+              });
+            }
             // Edges and nodes the proposal deletes go last, a deleted node with
             // every edge it has, as the canvas's own delete takes them (inner#2039).
             const unwired = new Set(live.edges.filter((edge) => gone.has(edge.source) || gone.has(edge.target)).map((edge) => edge.id));

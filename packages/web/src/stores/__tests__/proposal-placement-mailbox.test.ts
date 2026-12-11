@@ -25,7 +25,7 @@ const PROPOSAL: CanvasProposal = {
  * @returns The placement, with its own answer.
  */
 function placement(spaceId: string | null): ProposalPlacement {
-  return { spaceId, proposal: PROPOSAL, kind: 'place', settle: vi.fn() };
+  return { spaceId, proposal: PROPOSAL, card: 'call-1', kind: 'place', settle: vi.fn() };
 }
 
 beforeEach(() => {

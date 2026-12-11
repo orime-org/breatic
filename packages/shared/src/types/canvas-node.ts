@@ -303,6 +303,13 @@ export interface CanvasNodeFields {
      */
     templateNode?: { template: string; key: string; anchor?: string; input?: true };
 
+    /**
+     * The Agent's card that last changed or placed this node among nodes
+     * already on the canvas (inner#2039): its tool call, and the node's place
+     * in the proposal. The card pressed again finds by it what it has landed.
+     */
+    landedBy?: { card: string; at: number };
+
     // ─── Data node fields ───────────────────────────────────
     /**
      * Primary result: URL (image/video/audio/3D) or text (web). Retired for a
