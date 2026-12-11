@@ -44,7 +44,7 @@ import { WebAnimationSpace } from '@web/spaces/web-animation/WebAnimationSpace';
 import { useCurrentUserStore } from '@web/stores';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
-import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 
 vi.mock('@web/data/api/timeline', async (importOriginal) => {
   const actual = await importOriginal<typeof TimelineApiModule>();
@@ -541,6 +541,29 @@ describe('switching result while an annotation is being added', () => {
     act(() => useSpaceOpenRequestStore.setState({ state: { status: 'opened', request: { type: 'web_animation', select: OLDER }, spaceId: SPACE } }));
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', OLDER));
     expect(screen.queryByTestId('motion-annotation-draft')).toBeNull();
+  });
+});
+
+describe('the annotation box while collab is writing it (inner#2291)', () => {
+  it('holds still until collab answers: Save loading, Cancel disabled, typing changes nothing', async () => {
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    show();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('motion-action-add-annotation'));
+    const box = await screen.findByTestId('doc-comment-motion-annotation-input');
+    await writeIn(user, box, 'Logo too small');
+    fakeCollab.holding = true;
+    await user.click(screen.getByTestId('doc-comment-motion-annotation-save'));
+    expect(screen.getByTestId('doc-comment-motion-annotation-save')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId('doc-comment-motion-annotation-cancel')).toBeDisabled();
+    act(() => {
+      const { view } = mentionBoxEditor(box);
+      view.dispatch(view.state.tr.insertText('!'));
+    });
+    expect(mentionBoxText(box)).toBe('Logo too small');
+    fakeCollab.release();
+    await waitFor(() => expect(screen.queryByTestId('motion-annotation-draft')).toBeNull());
   });
 });
 
