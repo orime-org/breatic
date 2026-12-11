@@ -567,6 +567,7 @@ export function useNodeCreation(
       const arrangement = arrangeProposal(projectId, spaceId, proposal, start, occupied, existing, order, removed);
       const { spots, bounds, aimedGroup, joinGroup } = arrangement;
       const nodeIds: string[] = proposal.nodes.map((_, i) => existing.get(i)?.nodeId ?? '');
+      const gone = new Set([...removed].map((i) => nodeIds[i] ?? ''));
       let groupId: string | undefined;
       // Takes back everything this press writes when a write fails part way.
       // The failed transaction is marked so the canvas undo manager skips it,
@@ -720,7 +721,9 @@ export function useNodeCreation(
               if (!fresh[i] && node.role !== 'generate') return;
               // A reused generation takes its fills too: a template input already
               // holding material lands in its slot this way (inner#1825 §4.1).
-              writeProposalSlots(projectId, spaceId, id, node, sources, slotEdgesInto(proposal.edges, i).map((edge) => edge.into));
+              // A template landing on a node keeps what the user picked into its slots.
+              const into = named.has(i) ? slotEdgesInto(proposal.edges, i).map((edge) => edge.into) : [];
+              writeProposalSlots(projectId, spaceId, id, node, sources, into);
               if (node.role === 'written') {
                 // A written node's words are its body, not a prompt: nothing
                 // generates there, and the body is what the user reads and edits.
@@ -763,7 +766,6 @@ export function useNodeCreation(
             });
             // Edges and nodes the proposal deletes go last, a deleted node with
             // every edge it has, as the canvas's own delete takes them (inner#2039).
-            const gone = new Set([...removed].flatMap((i) => (nodeIds[i] ? [nodeIds[i]] : [])));
             const unwired = new Set(live.edges.filter((edge) => gone.has(edge.source) || gone.has(edge.target)).map((edge) => edge.id));
             for (const { fromIndex, toIndex } of proposal.removeEdges ?? []) {
               const edge = live.edges.find((one) => one.source === nodeIds[fromIndex] && one.target === nodeIds[toIndex]);
@@ -799,7 +801,7 @@ export function useNodeCreation(
       }
       if (!written.ok) return written;
       // The deletion ran, so what the removed nodes held is reported as deleted (inner#1790), silently, as the canvas does.
-      const deleted = live.nodes.filter((view) => [...removed].some((i) => nodeIds[i] === view.id));
+      const deleted = live.nodes.filter((view) => gone.has(view.id));
       /**
        * A node as the deleted-asset report reads it.
        * @param view - The node.

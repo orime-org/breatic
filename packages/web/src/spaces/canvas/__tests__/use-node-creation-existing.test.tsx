@@ -293,6 +293,18 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     expect(viewOf(hero).styleImageUrls).toEqual([PHOTO_URL]);
   });
 
+  it('empties an existing node\'s slot the proposal fills with nothing', () => {
+    const hero = seedHero();
+    canvasSpace.setNodeSlotValue(PID, SID, hero, 'styleImageUrls', [PORTRAIT]);
+    const { result } = renderHook(() => useNodeCreation(PID, SID));
+
+    land(result.current, proposalOf([
+      { existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 't2i', model: 'paint', takesPrompt: true, fills: { style_images: [] } } as Node,
+    ]));
+
+    expect(viewOf(hero).styleImageUrls).toBeUndefined();
+  });
+
   it('empties an existing node\'s slot that an edge from a step goes into, as a new node\'s slot starts', () => {
     const hero = seedHero();
     canvasSpace.setNodeSlotValue(PID, SID, hero, 'styleImageUrls', [PORTRAIT]);

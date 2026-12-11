@@ -41,8 +41,9 @@ vi.mock('@web/data/api', () => ({
 }));
 
 const listVoices = vi.fn();
+const getVoice = vi.fn();
 vi.mock('@web/data/api/voices', () => ({
-  voicesApi: { list: (...args: unknown[]) => listVoices(...args) },
+  voicesApi: { list: (...args: unknown[]) => listVoices(...args), get: (...args: unknown[]) => getVoice(...args) },
 }));
 
 const runStepsFor = vi.fn();
@@ -1040,6 +1041,64 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
 
     const rows = screen.getAllByTestId('proposal-change-row').map((row) => row.firstElementChild?.textContent);
     expect(rows).toEqual([t('chat.proposal.field.name'), t('canvas.generatePanel.ratio')]);
+  });
+
+  it('names each value as the generation panel does: a mode, a choice, a voice', async () => {
+    const speech = {
+      name: 'speech', display_name: 'Speech', modality: 'audio', mode: ['tts'], takes_prompt: true,
+      params: {
+        voice_id: { type: 'enum', remote_source: 'voices' },
+        emotion: { type: 'enum', values: ['calm', 'angry'], value_labels: { calm: 'Calm and slow' } },
+        instructions: { type: 'text' },
+      },
+      generation_time: 5,
+    };
+    listModels.mockResolvedValue({ ...CATALOG, audio: [speech] });
+    getVoice.mockImplementation((_model: string, id: string) => Promise.resolve({ id, name: id === 'v-1' ? 'Aria' : 'Bruno' }));
+    renderCard({
+      ...EDIT,
+      nodes: [
+        {
+          existing: 'n-line', role: 'generate', type: 'audio', name: 'Line', mode: 'tts', model: 'speech', takesPrompt: true,
+          params: { voice_id: 'v-2', emotion: 'angry', instructions: 'speak up' },
+          before: { name: 'Line', generation: { mode: 'sfx', model: 'speech', params: { voice_id: 'v-1', emotion: 'calm', instructions: 'whisper' } } },
+        },
+        {
+          existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true, rerun: true,
+          params: { speakers: [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }] },
+          before: { name: 'Hero', generation: { mode: 't2i', model: 'some-model', params: { speakers: [] } } },
+        },
+      ] as Node[],
+    } as CanvasProposal);
+
+    await waitFor(() => expect(screen.getByText('Bruno')).toBeTruthy());
+    const rows = screen.getAllByTestId('proposal-change-row').map((row) => [
+      row.querySelector('[data-testid="proposal-change-old"]')?.textContent,
+      row.querySelector('[data-testid="proposal-change-new"]')?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ['Sound Effects', 'Text to Speech'],
+      ['Aria', 'Bruno'],
+      ['Calm and slow', 'Angry'],
+      ['whisper', 'speak up'],
+      ['Text to Image', 'Image to Image'],
+      ['—', 'Ava · Kore, Leo · Puck'],
+    ]);
+  });
+
+  it('shows a slot the proposal empties as held, then nothing', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({
+      ...EDIT,
+      nodes: [{
+        existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true, fills: { style_images: [] },
+        before: { name: 'Hero', generation: { mode: 'i2i', model: 'some-model', params: {}, slots: { i2i: { style_images: ['https://ours.example/image/old-style.png'] } } } },
+      }] as Node[],
+    } as CanvasProposal);
+
+    const row = screen.getByTestId('proposal-change-row');
+    expect(row.querySelector('[data-testid="proposal-change-old"]')?.textContent).toBe('old-style.png');
+    expect(row.querySelector('[data-testid="proposal-change-new"]')?.textContent).toBe('—');
   });
 
   it('shows the prompt as a word diff, the removed words struck and the new ones added', () => {

@@ -250,7 +250,7 @@ export function todosOf(proposal: CanvasProposal, lines: PanelLines): NodeTodos[
  * @returns Its entry, or undefined when the catalog does not carry it.
  * @throws {never} Never.
  */
-function entryOf(
+export function entryOf(
   catalog: ModelCatalog | undefined,
   model: string | undefined,
 ): ModelCatalog['image'][number] | undefined {
@@ -314,6 +314,8 @@ export interface ChangedWords {
 export interface NodeEdit {
   nodeId: string;
   name: string;
+  /** The model it ran and the one it ends on, which name the values of its params. */
+  models: { before?: string; after?: string };
   settings: ChangedSetting[];
   words: ChangedWords[];
 }
@@ -329,13 +331,20 @@ export interface CanvasEdits {
   removedEdges: Array<{ from: string; to: string }>;
 }
 
+/** What the card shows for a setting that holds nothing. */
+export const NOTHING = '—';
+
 /**
- * A value as the card shows it.
+ * A value as the card shows it: a list entry by entry, an entry of several
+ * fields (a speaker and their voice) with its fields side by side.
  * @param value - Anything a setting holds.
  * @returns Its text; a dash for nothing.
  */
 function shown(value: unknown): string {
-  if (value === undefined || value === null || value === '') return '—';
+  if (value === undefined || value === null || value === '') return NOTHING;
+  if (Array.isArray(value)) {
+    return value.map((one: unknown) => (typeof one === 'object' && one !== null ? Object.values(one).map(shown).join(' · ') : shown(one))).join(', ') || NOTHING;
+  }
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
@@ -349,7 +358,7 @@ function shownSlot(value: unknown): string {
     const url = typeof one === 'string' ? one : typeof one === 'object' && one !== null && typeof (one as { url?: unknown }).url === 'string' ? (one as { url: string }).url : '';
     return url === '' ? [] : [url.split('/').pop() ?? url];
   });
-  return addresses.length === 0 ? '—' : addresses.join(', ');
+  return addresses.length === 0 ? NOTHING : addresses.join(', ');
 }
 
 /**
@@ -408,7 +417,7 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     const endsOn = node.mode ?? was?.mode ?? '';
     for (const [param, after] of slotsPut) {
       const slot = slotForParam(node.type, endsOn, param);
-      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[endsOn]?.[param]), after: after.join(', ') });
+      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[endsOn]?.[param]), after: after.join(', ') || NOTHING });
     }
     if (node.outputCount !== undefined && was?.outputCount !== node.outputCount) settings.push({ field: 'outputCount', before: shown(was?.outputCount), after: shown(node.outputCount) });
     // One prompt or shots sent to a clip turn Multi-shot off or on.
@@ -443,10 +452,9 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     }
     const lyrics = lyricsInto(index);
     if (lyrics !== undefined) {
-      const mode = node.mode ?? was?.mode ?? '';
-      words.push({ field: 'lyrics', before: was?.lyricsByMode?.[mode] ?? '', after: lyrics });
+      words.push({ field: 'lyrics', before: was?.lyricsByMode?.[endsOn] ?? '', after: lyrics });
     }
-    if (settings.length > 0 || words.length > 0) changes.push({ nodeId: node.existing, name: node.name, settings, words });
+    if (settings.length > 0 || words.length > 0) changes.push({ nodeId: node.existing, name: node.name, models: { before: was?.model, after: node.model ?? was?.model }, settings, words });
     // A node that runs with nothing shown changed is still generated again, so the card says so.
     else if (runsOnRun(node)) reruns.push({ nodeId: node.existing, name: node.name });
   }

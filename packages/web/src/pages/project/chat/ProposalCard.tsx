@@ -12,6 +12,7 @@ import { Button } from '@web/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { canvasApi } from '@web/data/api';
+import { voicesApi } from '@web/data/api/voices';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
@@ -27,9 +28,11 @@ import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { cn } from '@web/lib/utils';
 import {
   editsOf,
+  entryOf,
   guidesOf,
   modelOf,
   nameOf,
+  NOTHING,
   shapeOf,
   todosOf,
   writtenOf,
@@ -38,7 +41,11 @@ import {
   type NodeEdit,
 } from '@web/pages/project/chat/proposal-card';
 import { WordDiff } from '@web/pages/project/chat/WordDiff';
+import { AUDIO_MODE_OPTIONS } from '@web/spaces/canvas/generate/audio-mode-options';
+import { choiceLabel } from '@web/spaces/canvas/generate/audio-settings';
+import { IMAGE_MODE_OPTIONS } from '@web/spaces/canvas/generate/image-mode-selection';
 import { paramLabelKey } from '@web/spaces/canvas/generate/model-controls';
+import { VIDEO_MODE_OPTIONS } from '@web/spaces/canvas/generate/video-mode-options';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useCanvasStore, type ProposalOutcome, type ProposalPlacement } from '@web/stores';
@@ -496,6 +503,34 @@ const LocateButton = React.memo(function LocateButton({ nodeId, onLocate }: { no
   );
 });
 
+/** Every mode a generation panel offers, whichever kind of node it is for. */
+const MODE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [...IMAGE_MODE_OPTIONS, ...VIDEO_MODE_OPTIONS, ...AUDIO_MODE_OPTIONS];
+
+/**
+ * One value of a changed setting, named as the generation panel names it: a
+ * mode, a model, a choice, or a voice.
+ * @param root0 - The component props.
+ * @param root0.field - The setting.
+ * @param root0.value - The value.
+ * @param root0.model - The model the node runs with it.
+ * @param root0.catalog - The model catalog.
+ * @returns The value's name.
+ */
+function SettingValue({ field, value, model, catalog }: { field: ChangedSetting['field']; value: string; model: string | undefined; catalog: ModelCatalog | undefined }): React.JSX.Element {
+  const t = useTranslation();
+  const spec = typeof field === 'string' || field.labelKey !== undefined ? undefined : entryOf(catalog, model)?.params[field.param];
+  const { data: voice } = useQuery({
+    queryKey: ['voice', model, value],
+    queryFn: () => voicesApi.get(model ?? '', value),
+    enabled: spec?.remote_source === 'voices' && value !== NOTHING,
+  });
+  if (field === 'mode') return <>{MODE_OPTIONS.find((option) => option.value === value)?.label ?? value}</>;
+  if (field === 'model') return <>{nameOf(catalog, value, undefined) ?? value}</>;
+  if (field === 'multiShot') return <>{t(`canvas.generatePanel.storyboard.${value}`)}</>;
+  if (spec?.remote_source === 'voices') return <>{voice?.name ?? value}</>;
+  return <>{spec?.values === undefined && spec?.value_labels === undefined ? value : choiceLabel(spec, value, getLocale())}</>;
+}
+
 /**
  * What a proposal changes on one node already on the canvas (inner#2039): each
  * setting as its old value then its new one, and words rewritten word by word.
@@ -530,16 +565,6 @@ const NodeChanges = React.memo(function NodeChanges({
     return t(`chat.proposal.field.${field}`);
   };
   /**
-   * How a setting's value reads: a model by its name.
-   * @param setting - The setting.
-   * @param value - One of its values.
-   * @returns The text.
-   */
-  const valueOf = (setting: ChangedSetting, value: string): string =>
-    setting.field === 'model'
-      ? nameOf(catalog, value, undefined) ?? value
-      : setting.field === 'multiShot' ? t(`canvas.generatePanel.storyboard.${value}`) : value;
-  /**
    * What rewritten words are called on the card: a shot whose seconds change says so.
    * @param root0 - The words.
    * @param root0.field - Which words they are.
@@ -561,9 +586,9 @@ const NodeChanges = React.memo(function NodeChanges({
       {edit.settings.map((setting, i) => (
         <div key={`setting-${String(i)}`} data-testid='proposal-change-row' className='flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground'>
           <span>{settingLabel(setting.field)}</span>
-          <span data-testid='proposal-change-old' className='line-through'>{valueOf(setting, setting.before)}</span>
+          <span data-testid='proposal-change-old' className='line-through'><SettingValue field={setting.field} value={setting.before} model={edit.models.before} catalog={catalog} /></span>
           <ArrowRight className='size-3 self-center' aria-hidden='true' />
-          <span data-testid='proposal-change-new' className='text-foreground'>{valueOf(setting, setting.after)}</span>
+          <span data-testid='proposal-change-new' className='text-foreground'><SettingValue field={setting.field} value={setting.after} model={edit.models.after} catalog={catalog} /></span>
         </div>
       ))}
       {edit.words.map((words, i) => (
