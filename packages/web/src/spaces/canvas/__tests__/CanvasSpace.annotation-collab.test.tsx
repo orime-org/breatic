@@ -68,7 +68,7 @@ import { useCanvasStore, useUIStore } from '@web/stores';
 import { canvasGraphs } from '@web/stores/canvas-graph';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { useCurrentUserStore } from '@web/stores/current-user';
-import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { fillMentionBox } from '@web/test-utils/mention-box';
 
 const mockUseCanvasSpace = vi.mocked(canvasSpace.useCanvasSpace);
 const ME = 'u-1';
@@ -221,7 +221,7 @@ describe.each(['editor', 'commenter'] as const)('a %s creating a note goes throu
     );
   });
 
-  it('sends no notice, says why and keeps the words in the box when collab refuses the note', async () => {
+  it('sends no notice and says why when collab refuses the note', async () => {
     const warning = vi.spyOn(toast, 'warning');
     mount(role);
     armAndClick();
@@ -232,7 +232,8 @@ describe.each(['editor', 'commenter'] as const)('a %s creating a note goes throu
     });
     await waitFor(() => expect(warning).toHaveBeenCalledTimes(1));
     expect(notify).not.toHaveBeenCalled();
-    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
+    // What becomes of its words is `CanvasSpace.annotation-sending.test.tsx`'s (A13).
+    expect(screen.queryByTestId('annotation-composer')).toBeNull();
   });
 });
 

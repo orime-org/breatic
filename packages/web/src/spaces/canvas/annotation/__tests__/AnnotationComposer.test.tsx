@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 import { AnnotationComposer } from '@web/spaces/canvas/annotation/AnnotationComposer';
 import { CanvasContext, type CanvasContextValue } from '@web/spaces/canvas/canvas-context';
 
 import { NOTE_BOX_MAX_HEIGHT } from '@web/spaces/canvas/annotation/caps';
-import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 /** A canvas on Space `s1`, the outlet these cases put on the page. */
 const CANVAS: CanvasContextValue = {
@@ -36,13 +36,13 @@ describe('the box that opens at the drop point', () => {
     vi.clearAllMocks();
   });
 
-  it('hands the words over on Enter and closes', async () => {
+  it('hands the words over on Enter and closes at once', () => {
     const box = open();
     fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).toHaveBeenCalledWith('a cooler shot here');
-    // The note is written by collab (inner#2291), so the box closes once the write has answered.
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    // Collab writes the note (inner#2291); the box waits for no answer, and the send queue shows the note meanwhile.
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the box and its words when the Space has no room for the note', async () => {
@@ -55,6 +55,18 @@ describe('the box that opens at the drop point', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onClose).not.toHaveBeenCalled();
     expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
+  });
+
+  it('takes another Enter right after a full Space, and closes once the note has gone', () => {
+    onCommit.mockReturnValueOnce(false);
+    const box = open();
+    fillMentionBox(box, 'a cooler shot here');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onCommit).toHaveBeenCalledTimes(2);
+    expect(onCommit).toHaveBeenLastCalledWith('a cooler shot here');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the Enter that confirms an IME candidate to itself', () => {
@@ -246,69 +258,5 @@ describe('the box that opens at the drop point', () => {
     expect(
       screen.getByTestId('annotation-composer-scroller').className,
     ).toContain('nowheel');
-  });
-});
-
-describe('the box while collab is writing its note (inner#2291)', () => {
-  /** What collab's answer to the write resolves. */
-  let answer: (written: boolean) => Promise<void>;
-  const onSend = vi.fn((_content: string): Promise<boolean> => Promise.resolve(false));
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  /**
-   * Open the box, write in it and press Enter, collab not having answered yet.
-   * @returns The write box's editable element.
-   */
-  function send(): HTMLElement {
-    onSend.mockImplementation(() => new Promise<boolean>((resolve) => {
-      answer = async (written) => {
-        await act(async () => {
-          resolve(written);
-          await new Promise((done) => setTimeout(done, 0));
-        });
-      };
-    }));
-    render(<AnnotationComposer onCommit={onSend} onClose={onClose} />);
-    const box = screen.getByTestId('annotation-composer-input');
-    fillMentionBox(box, 'a cooler shot here');
-    fireEvent.keyDown(box, { key: 'Enter' });
-    return box;
-  }
-
-  it.each([
-    ['another Enter', (box: HTMLElement) => { fireEvent.keyDown(box, { key: 'Enter' }); }],
-    ['Escape', (box: HTMLElement) => { fireEvent.keyDown(box, { key: 'Escape' }); }],
-    ['losing focus', (box: HTMLElement) => { fireEvent.focusOut(box); }],
-    ['typing', (box: HTMLElement) => {
-      act(() => {
-        const { view } = mentionBoxEditor(box);
-        view.dispatch(view.state.tr.insertText('much '));
-      });
-    }],
-  ])('is not moved by %s, and closes once the note is written', async (_what, doIt) => {
-    const box = send();
-    doIt(box);
-    await act(async () => { await Promise.resolve(); });
-    expect(onSend).toHaveBeenCalledTimes(1);
-    expect(onClose).not.toHaveBeenCalled();
-    expect(mentionBoxText(box)).toBe('a cooler shot here');
-    await answer(true);
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('can be sent again, words and all, when the note was not written', async () => {
-    const box = send();
-    fireEvent.keyDown(box, { key: 'Enter' });
-    await answer(false);
-    expect(onClose).not.toHaveBeenCalled();
-    expect(mentionBoxText(box)).toBe('a cooler shot here');
-    fireEvent.keyDown(box, { key: 'Enter' });
-    expect(onSend).toHaveBeenCalledTimes(2);
-    expect(onSend).toHaveBeenLastCalledWith('a cooler shot here');
-    await answer(true);
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
