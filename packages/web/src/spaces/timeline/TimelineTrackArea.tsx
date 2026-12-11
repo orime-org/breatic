@@ -345,7 +345,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
     : <div className={cn('pointer-events-none absolute inset-x-0 flex', className)}>
       <span className='shrink-0' style={ghostSpacer} />
       <span data-testid='timeline-ghost-label' className='sticky right-0 shrink-0 whitespace-nowrap rounded-chrome border border-border bg-background px-1 text-2xs tabular-nums text-foreground' style={BESIDE_HEADERS}>
-        {t('timeline.clipFrames', { start: preview.startFrame, duration: preview.durationFrames })}
+        {t('timeline.clipFrames', { start: Math.max(0, preview.startFrame), duration: preview.durationFrames })}
         {gesture?.mode === 'move' && preview.trackId !== null && ` · ${t(preview.trackId === TIMELINE_MAIN_TRACK_ID && placement.magnet ? 'timeline.edit.ghostInsert' : 'timeline.edit.ghostOverwrite')}`}
       </span>
     </div>;

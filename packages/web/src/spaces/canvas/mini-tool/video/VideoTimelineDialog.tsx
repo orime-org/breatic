@@ -21,7 +21,7 @@ import { VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoToolC
 import {
   TRANSITION_TRACK_IDS, transitionTimelineDocument, VideoTimelinePreview, type VideoTimelineFormat,
 } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
-import { gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
+import { gridSeconds, hundredths } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { TIMELINE_TRACK_HEADER_PX } from '@web/spaces/timeline/timeline-zoom';
 import { TimelineTrackArea } from '@web/spaces/timeline/TimelineTrackArea';
 import { useCanvasStore } from '@web/stores/canvas';
@@ -73,17 +73,6 @@ const PLACEMENT = { magnet: false, linkage: false };
  */
 function fpsText(fps: FrameRate): string {
   return String(Number((fps.numerator / fps.denominator).toFixed(2)));
-}
-
-/**
- * Seconds at two decimals, rounded the given way; the tolerance keeps an exact hundredth from moving to the next one.
- * @param seconds - The seconds.
- * @param round - `Math.ceil` or `Math.floor`.
- * @returns The text.
- * @throws {never} Never.
- */
-function hundredths(seconds: number, round: (value: number) => number): string {
-  return (round(seconds * 100 + (round === Math.ceil ? -1e-9 : 1e-9)) / 100).toFixed(2);
 }
 
 /**
