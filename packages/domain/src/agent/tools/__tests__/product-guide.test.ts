@@ -657,6 +657,13 @@ describe("what the guide says", () => {
     expect(section("When something is wrong")).toContain(`"${t("spaces.readOnlyNotice")}"`);
   });
 
+  it("names the notice a space with annotations shows when only they are saved", () => {
+    const sentence = t("spaces.annotatedReadOnlyNotice");
+    // A missing message comes back as its own id.
+    expect(sentence).not.toBe("spaces.annotatedReadOnlyNotice");
+    expect(section("When something is wrong")).toContain(`"${sentence}"`);
+  });
+
   it("says only the owner can invite", () => {
     expect(webSource("pages/project/chrome/top-bar/TopBar.tsx")).toContain("role === 'owner' ? <ShareDialog");
     const bar = section("The top bar");
