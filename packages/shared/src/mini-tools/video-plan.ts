@@ -268,8 +268,9 @@ export function fitTransitions(clips: readonly VideoToolTimelineClip[], rates: V
 
 /**
  * The clips after an edit inside the timeline Dialog (canvas design §4 transitions row): each junction keeps its type with
- * its seconds held within {@link transitionDurationBounds} of the two clips it joins; a junction no transition fits becomes
- * a Cut, and the last clip carries no transition.
+ * its seconds held within {@link transitionDurationBounds} of the two clips it joins, at the nearest whole hundredth inside
+ * them or at the bound itself when they hold none; a junction no transition fits becomes a Cut, and the last clip carries
+ * no transition.
  * @param clips - The ordered clips.
  * @param rates - Each input's grid rate.
  * @returns The clips, each junction held or made a Cut.
@@ -279,7 +280,12 @@ export function fitTransitions(clips: readonly VideoToolTimelineClip[], rates: V
 export function clampTransitions(clips: readonly VideoToolTimelineClip[], rates: VideoClipRates): VideoToolTimelineClip[] {
   return junctions(clips, rates, (clip, bounds) => {
     if (bounds === null) return CUT;
-    const duration = Math.min(bounds.max, Math.max(bounds.min, clip.transition.duration));
-    return duration === clip.transition.duration ? clip.transition : { kind: clip.transition.kind, duration };
+    const { min, max } = bounds;
+    const { kind, duration } = clip.transition;
+    if (duration >= min && duration <= max) return clip.transition;
+    const over = duration > max;
+    // The tolerance keeps a bound on an exact hundredth from moving to the next one.
+    const held = (over ? Math.floor(max * 100 + 1e-9) : Math.ceil(min * 100 - 1e-9)) / 100;
+    return { kind, duration: held >= min && held <= max ? held : over ? max : min };
   });
 }
