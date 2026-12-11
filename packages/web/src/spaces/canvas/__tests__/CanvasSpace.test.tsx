@@ -4569,7 +4569,7 @@ describe('how the camera follows a landed proposal', () => {
   // With a panel opening on it, the landing is framed once with the panel
   // (inner#1345); `viewportToShowPlaced` has its own tests.
   it('frames a landing whose panel opens together with that panel, in one move', () => {
-    expect(follow).toContain('showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS)');
+    expect(follow).toContain('showPlaced(left, focus.panel.nodeId, PROPOSAL_FRAME_MS)');
   });
 });
 

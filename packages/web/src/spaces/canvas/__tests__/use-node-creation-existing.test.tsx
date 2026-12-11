@@ -249,6 +249,31 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     expect(viewOf(voice).paramsByModel?.gemini).toMatchObject({ speakers: pair, [STAND_IN_ON]: true });
   });
 
+  it('switches the dialogue off when the proposal takes an existing voice node\'s speakers away', () => {
+    const gemini = {
+      name: 'gemini', modality: 'audio', mode: ['tts'],
+      params: {
+        speakers: { fill: 'panel', type: 'items', default: null, min_items: 2, max_items: 2, replaces: 'voice_id', fields: { speaker: { type: 'text' }, voice: { values: ['Kore', 'Puck'] } } },
+        voice_id: { fill: 'remote', remote_source: 'voices', default: 'Kore' },
+      },
+    };
+    const catalog = { image: [], video: [], audio: [gemini], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as unknown as ModelCatalog;
+    const pair = [{ speaker: 'Ada', voice: 'Kore' }, { speaker: 'Bo', voice: 'Puck' }];
+    const record = { gemini: { voice_id: 'Kore', speakers: pair, [STAND_IN_ON]: true } };
+    const voice = seed('audio', { name: 'Voice' });
+    canvasSpace.setNodeMode(PID, SID, voice, 'tts', 'gemini', record);
+    canvasSpace.setNodeModel(PID, SID, voice, 'tts', 'gemini', record);
+    const { result } = renderHook(() => useNodeCreation(PID, SID, catalog));
+
+    land(result.current, proposalOf([{
+      existing: voice, role: 'generate', type: 'audio', name: 'Voice', mode: 'tts', model: 'gemini', takesPrompt: true,
+      params: { speakers: [] }, prompt: [{ text: 'One voice.' }],
+      before: { name: 'Voice', generation: { mode: 'tts', model: 'gemini', params: { speakers: pair } } },
+    } as Node]));
+
+    expect(viewOf(voice).paramsByModel?.gemini).toEqual({ voice_id: 'Kore', speakers: [] });
+  });
+
   it('takes a clip of shots back to Single shot when the proposal gives it one prompt', () => {
     const clip = seed('video', { name: 'Clip' });
     canvasSpace.setNodeMode(PID, SID, clip, 't2v', 'paint', { paint: {} });

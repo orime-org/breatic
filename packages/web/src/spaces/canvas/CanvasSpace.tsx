@@ -2615,11 +2615,15 @@ function CanvasSpaceInner({
         // A Space opened empty and never framed still has its opening fit
         // queued for the first nodes to arrive; the framing below is that one.
         if (placed.bounds) clearOpeningFit();
+        // What the press leaves on the canvas, and the first node it put there.
+        const stays = proposal.nodes.flatMap((node, i) => (node.remove === true ? [] : [i]));
+        const left = { ...placed, nodeIds: stays.map((i) => placed.nodeIds[i] as string), rects: stays.map((i) => placed.rects[i] as Rect) };
+        const added = placed.nodeIds[proposal.nodes.findIndex((node) => node.existing === undefined)];
         if (focus.panel) {
           // The panel that opens under one of them is framed with them once
           // it has landed, in one move.
           openGeneratePanel(focus.panel.nodeId, focus.panel.type);
-          showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS);
+          showPlaced(left, focus.panel.nodeId, PROPOSAL_FRAME_MS);
         } else if (placed.bounds) {
           // The camera follows what landed: centred on it, zoomed out only as
           // far as it takes to show all of it (inner#1443 A4).
@@ -2630,6 +2634,8 @@ function CanvasSpaceInner({
             // out on the way and back in.
             interpolate: 'linear',
           });
+        } else if (added !== undefined) {
+          showPlaced(left, added, PROPOSAL_FRAME_MS);
         }
         if (focus.select.length > 0) setSelectAfterCreate(focus.select);
         settle({ placed: placed.nodeIds });

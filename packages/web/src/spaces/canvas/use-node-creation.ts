@@ -13,6 +13,8 @@ import {
   promptPlainText,
   proposalMarkSegments,
   slotEdgesInto,
+  STAND_IN_ON,
+  standInOf,
   type CanvasProposal,
   type ModelCatalog,
 } from '@breatic/shared';
@@ -394,13 +396,17 @@ function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[
     const data = view.data as ContentNodeView;
     const records: Record<string, Record<string, unknown>> = { ...(data.paramsByModel ?? {}) };
     // The params as the check judged them: on the same model laid over its record, on another model on their own, as a
-    // new node's are (a model's old record was never read, so it was never checked or priced); a dialogue's speakers
-    // switch the dialogue on, as the panel does.
-    const proposed = withStandInOn(catalog && catalogEntryOf(catalog, node.model ?? ''), node.params ?? {});
+    // new node's are (a model's old record was never read, so it was never checked or priced). The speakers proposed
+    // say which side a dialogue model is on: its switch is on with complete speakers and off without.
+    const entry = catalog && catalogEntryOf(catalog, node.model ?? '');
+    const proposed = withStandInOn(entry, node.params ?? {});
+    const speakers = standInOf(entry)?.name;
+    const { [STAND_IN_ON]: side, ...record } = records[node.model ?? ''] ?? {};
+    const held = side === undefined || (speakers !== undefined && speakers in proposed) ? record : { ...record, [STAND_IN_ON]: side };
     // The model the node was read on, which the press check has just found it still runs: its stored model field can be
     // empty (a node never moved off its default model), and its params live under the model it runs.
     const sameModel = node.model === (node.before?.generation?.model ?? data.model);
-    const paramsByModel = node.model === undefined ? undefined : { ...records, [node.model]: sameModel ? { ...records[node.model], ...proposed } : proposed };
+    const paramsByModel = node.model === undefined ? undefined : { ...records, [node.model]: sameModel ? { ...held, ...proposed } : proposed };
     // A node the card acts on is @'d by the name it ends with, as the card shows it; one only referenced keeps its own.
     const label = node.before !== undefined ? node.name : typeof data.name === 'string' && data.name !== '' ? data.name : node.name;
     return [[i, { nodeId: view.id, mention: { sourceNodeId: view.id, label, kind: node.type }, ...(paramsByModel === undefined ? {} : { paramsByModel }) }]];

@@ -336,14 +336,15 @@ export const NOTHING = '—';
 
 /**
  * A value as the card shows it: a list entry by entry, an entry of several
- * fields (a speaker and their voice) with its fields side by side.
+ * fields (a speaker and their voice) with its fields side by side by name,
+ * since a stored card comes back with its keys reordered.
  * @param value - Anything a setting holds.
  * @returns Its text; a dash for nothing.
  */
 function shown(value: unknown): string {
   if (value === undefined || value === null || value === '') return NOTHING;
   if (Array.isArray(value)) {
-    return value.map((one: unknown) => (typeof one === 'object' && one !== null ? Object.values(one).map(shown).join(' · ') : shown(one))).join(', ') || NOTHING;
+    return value.map((one: unknown) => (typeof one === 'object' && one !== null ? Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, field]) => shown(field)).join(' · ') : shown(one))).join(', ') || NOTHING;
   }
   return typeof value === 'string' ? value : JSON.stringify(value);
 }

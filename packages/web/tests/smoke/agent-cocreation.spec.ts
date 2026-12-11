@@ -299,7 +299,7 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
             ? { part: { node_ids: asked.node_ids }, nodes_missing: asked.node_ids.filter((id) => !(recorded?.nodes ?? []).some((node) => node.id === id)).length }
             : {};
         // The read record of the canvas, as the page sends it beside the content (inner#2039 design 5.1): only the
-        // nodes a part was read for, and the edges between them.
+        // nodes a part was read for, and every edge into them.
         const kept = (recorded?.nodes ?? []).filter((node) => asked?.node_ids?.includes(node.id) ?? true);
         const canvasRecord = recorded === undefined
           ? {}
@@ -308,7 +308,7 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
               spaceId: space.id,
               spaceName: space.name,
               nodes: kept,
-              edges: recorded.edges.filter((edge) => kept.some((node) => node.id === edge.source) && kept.some((node) => node.id === edge.target)),
+              edges: recorded.edges.filter((edge) => kept.some((node) => node.id === edge.target)),
             },
           };
         answered.set(pending.toolCallId ?? '', readable ? `shared the Space: ${content}` : 'shared the Space, which cannot be read');

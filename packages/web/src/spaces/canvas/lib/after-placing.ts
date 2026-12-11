@@ -9,7 +9,7 @@
  * flow in `CanvasSpace` (`frameProposal`, inner#1443).
  */
 
-import type { CanvasProposal, GenerationNodeType } from '@breatic/shared';
+import { runsOnRun, type CanvasProposal, type GenerationNodeType } from '@breatic/shared';
 
 import type { PlacedProposal } from '@web/spaces/canvas/use-node-creation';
 
@@ -44,7 +44,7 @@ export interface Focus {
 export function whatToFocus(proposal: CanvasProposal, placed: Pick<PlacedProposal, 'nodeIds' | 'groupId'>, run = false): Focus {
   const generates = proposal.nodes
     .map((node, index) => ({ node, index }))
-    .filter(({ node }) => node.role === 'generate');
+    .filter(({ node }) => runsOnRun(node));
   const only = generates.length === 1 ? generates[0] : undefined;
   if (only) {
     const nodeId = placed.nodeIds[only.index];

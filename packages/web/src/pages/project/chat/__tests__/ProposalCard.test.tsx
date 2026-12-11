@@ -1065,7 +1065,8 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
         },
         {
           existing: 'n-hero', role: 'generate', type: 'image', name: 'Hero', mode: 'i2i', model: 'some-model', takesPrompt: true, rerun: true,
-          params: { speakers: [{ speaker: 'Ava', voice: 'Kore' }, { speaker: 'Leo', voice: 'Puck' }] },
+          // As a stored card comes back: the database keeps an object's shorter keys first.
+          params: { speakers: [{ voice: 'Kore', speaker: 'Ava' }, { voice: 'Puck', speaker: 'Leo' }] },
           before: { name: 'Hero', generation: { mode: 't2i', model: 'some-model', params: { speakers: [] } } },
         },
       ] as Node[],

@@ -102,13 +102,12 @@ export function editConflicts(proposal: CanvasProposal, canvas: CanvasNow): Edit
     const view = byId.get(id);
     if (view === undefined) return stops('gone');
     if (view.type !== node.type) return stops('type');
-    const acts = node.before !== undefined || node.rerun === true || node.remove === true;
-    if (!acts) return [];
+    // A node the proposal acts on carries what it read of it.
+    if (node.before === undefined) return [];
     // A removal is held by a locked group too; a change follows the node's own lock (Group lock scope).
     const locked = node.remove === true ? frozen.has(id) : evaluateNodeGate({ locked: (view.data as { locked?: unknown }).locked === true }) !== null;
     if (locked) return stops('locked');
     if (node.remove === true && running.has(id)) return stops('running');
-    if (node.before === undefined) return [];
     // Its words are read by the names the Agent read them by: another node's rename is not its change.
     const entry = snapshotOfPick(canvas.graph, [id], canvas.readers, node.before.mentions)?.nodes.find((one) => one.id === id);
     if (entry === undefined) return stops('gone');

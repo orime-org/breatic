@@ -50,8 +50,9 @@ interface CanvasModule {
  * @param id - Its id.
  * @param name - Its name.
  * @param x - Where it sits across.
+ * @param onScreen - Whether it sits where the user is looking.
  */
-async function addText(id: string, name: string, x: number): Promise<void> {
+async function addText(id: string, name: string, x: number, onScreen = true): Promise<void> {
   const url = await liveModuleUrl(page, CANVAS_SPACE);
   await page.evaluate(
     async ([pid, sid, at, nodeId, nodeName, left]: [string, string, string, string, string, number]) => {
@@ -65,7 +66,7 @@ async function addText(id: string, name: string, x: number): Promise<void> {
     },
     [projectIdOf(page.url()), spaceId, url, id, name, x] as [string, string, string, string, string, number],
   );
-  await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`)).toBeVisible({ timeout: 20_000 });
+  if (onScreen) await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`)).toBeVisible({ timeout: 20_000 });
 }
 
 /**
@@ -161,6 +162,22 @@ test('Apply deletes the node it lists under Delete', async () => {
   await card.getByTestId('proposal-apply').click();
 
   await expect.poll(nodesNow, { timeout: 10_000 }).toEqual([{ id: 'n-keep', name: 'Keep' }]);
+});
+
+test('a new node placed beside one out of sight is brought into view with its panel open', async () => {
+  await addText('n-here', 'Here', 0);
+  await addText('n-far', 'Script', 9000, false);
+  const card = await cardFor([
+    { existing: 'n-far', role: 'written', type: 'text', name: 'Script' },
+    { role: 'generate', type: 'image', name: 'Poster', mode: 't2i', model: 'nano-banana-2', takesPrompt: true, prompt: [{ text: 'A poster.' }] },
+  ]);
+
+  await card.getByTestId('proposal-apply').click();
+
+  await expect.poll(nodesNow, { timeout: 10_000 }).toHaveLength(3);
+  const added = (await nodesNow()).find((node) => node.name === 'Poster')?.id ?? '';
+  await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${added}"]`)).toBeInViewport({ timeout: 10_000 });
+  await expect(visibleSpace(page).locator('[data-canvas-panel]')).toBeInViewport();
 });
 
 test('Locate selects the node on its canvas and writes nothing', async () => {
