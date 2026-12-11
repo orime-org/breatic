@@ -344,7 +344,7 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
       type: 'text',
       name: 'Script',
       prompt: [{ text: 'Welcome to the party' }],
-      before: { text: 'Welcome to the launch' },
+      before: { name: 'Script', text: 'Welcome to the launch' },
     } as Node]));
 
     expect(canvasSpace.readCanvasGraph(PID, SID).nodes.map((n) => n.id)).toEqual([script]);

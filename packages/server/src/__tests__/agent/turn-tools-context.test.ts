@@ -253,23 +253,23 @@ describe("readCanvasesOf (inner#2039 design 5.1)", () => {
 
   it("keeps a node a proposal only refers to, a node of another canvas and a read made after the proposal", () => {
     const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [] };
-    expect(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a" }]), proposedOn("c2", [{ existing: "b", before: {} }])])).toEqual([cast]);
+    expect(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a" }]), proposedOn("c2", [{ existing: "b", before: { name: "b" } }])])).toEqual([cast]);
     const again: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "3")], edges: [] };
-    expect(sorted(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a", before: {} }]), attached(again)]))).toEqual(
+    expect(sorted(readCanvasesOf([reply({ r1: [cast] }), proposedOn("c1", [{ existing: "a", before: { name: "a" } }]), attached(again)]))).toEqual(
       sorted([{ spaceId: "c1", spaceName: "Cast", nodes: [node("a", "3"), node("b", "2")], edges: [] }]),
     );
   });
 
   it("forgets a node a reply changed after it read it in the same reply", () => {
     const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1")], edges: [] };
-    expect(readCanvasesOf([proposedOn("c1", [{ existing: "a", before: {} }], { r1: [cast] })])).toEqual([
+    expect(readCanvasesOf([proposedOn("c1", [{ existing: "a", before: { name: "a" } }], { r1: [cast] })])).toEqual([
       { spaceId: "c1", spaceName: "Cast", nodes: [], edges: [] },
     ]);
   });
 
   it("forgets, within a turn, the nodes an answer of the proposal tool changes", () => {
     const cast: Canvas = { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1"), node("b", "2")], edges: [] };
-    expect(withoutProposed([cast] as never, { placed: true, spaceId: "c1", nodes: [{ existing: "b", before: {} }, { name: "new" }], edges: [] })).toEqual([
+    expect(withoutProposed([cast] as never, { placed: true, spaceId: "c1", nodes: [{ existing: "b", before: { name: "b" } }, { name: "new" }], edges: [] })).toEqual([
       { spaceId: "c1", spaceName: "Cast", nodes: [node("a", "1")], edges: [] },
     ]);
     expect(withoutProposed([cast] as never, "not an answer")).toEqual([cast]);

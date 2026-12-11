@@ -237,8 +237,8 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     const proposal = {
       nodes: [
         { existing: renamed, role: 'generate', type: 'image', name: 'Red fox', before: { name: 'Fox' } },
-        { existing: changed, role: 'generate', type: 'image', name: 'Owl', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a snowy owl' }], before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: 'an owl' } } } },
-        { existing: rerun, role: 'generate', type: 'image', name: 'Bear', rerun: true, before: { generation: { mode: 't2i', model: 'paint', params: { aspect_ratio: '1:1' }, prompt: 'a bear' } } },
+        { existing: changed, role: 'generate', type: 'image', name: 'Owl', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a snowy owl' }], before: { name: 'Owl', generation: { mode: 't2i', model: 'paint', params: {}, promptsByMode: { t2i: 'an owl' } } } },
+        { existing: rerun, role: 'generate', type: 'image', name: 'Bear', rerun: true, before: { name: 'Bear', generation: { mode: 't2i', model: 'paint', params: { aspect_ratio: '1:1' }, prompt: 'a bear' } } },
         { role: 'generate', type: 'image', name: 'Deer', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'a deer' }] },
       ] as Node[],
       edges: [],
@@ -259,8 +259,8 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     canvasSpace.addEdge('p', 's', { id: `${fox}->${night}`, source: fox, target: night });
     const proposal = {
       nodes: [
-        { existing: fox, role: 'generate', type: 'image', name: 'Fox', rerun: true, before: { generation: { mode: 't2i', model: 'paint', prompt: 'a red fox' } } },
-        { existing: night, role: 'generate', type: 'image', name: 'Night', rerun: true, before: { generation: { mode: 'i2i', model: 'edit', prompt: 'make it night @Fox' } } },
+        { existing: fox, role: 'generate', type: 'image', name: 'Fox', rerun: true, before: { name: 'Fox', generation: { mode: 't2i', model: 'paint', params: {}, prompt: 'a red fox' } } },
+        { existing: night, role: 'generate', type: 'image', name: 'Night', rerun: true, before: { name: 'Night', generation: { mode: 'i2i', model: 'edit', params: {}, prompt: 'make it night @Fox' } } },
       ] as Node[],
       edges: [],
       rationale: '',
@@ -288,8 +288,8 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     canvasSpace.addEdge('p', 's', { id: `${fox}->${head.id}`, source: fox, target: head.id });
     const proposal = {
       nodes: [
-        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: 'a red fox' } } } },
-        { existing: head.id, role: 'generate', type: 'video', name: 'Head', rerun: true, before: { generation: { mode: 'talking_head', model: 'talk', params: {} } } },
+        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { name: 'Fox', generation: { mode: 't2i', model: 'paint', params: {}, promptsByMode: { t2i: 'a red fox' } } } },
+        { existing: head.id, role: 'generate', type: 'video', name: 'Head', rerun: true, before: { name: 'Head', generation: { mode: 'talking_head', model: 'talk', params: {} } } },
       ] as Node[],
       edges: [],
       rationale: '',
@@ -315,8 +315,8 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     canvasSpace.setNodeModel('p', 's', head.id, 'talking_head', 'talk', { talk: {} });
     const proposal = {
       nodes: [
-        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { generation: { mode: 't2i', model: 'paint', promptsByMode: { t2i: 'a red fox' } } } },
-        { existing: head.id, role: 'generate', type: 'video', name: 'Head', rerun: true, before: { generation: { mode: 'talking_head', model: 'talk', params: {} } } },
+        { existing: fox, role: 'generate', type: 'image', name: 'Fox', prompt: [{ text: 'a fox with short fur' }], before: { name: 'Fox', generation: { mode: 't2i', model: 'paint', params: {}, promptsByMode: { t2i: 'a red fox' } } } },
+        { existing: head.id, role: 'generate', type: 'video', name: 'Head', rerun: true, before: { name: 'Head', generation: { mode: 'talking_head', model: 'talk', params: {} } } },
       ] as Node[],
       edges: [],
       rationale: '',

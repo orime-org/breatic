@@ -885,7 +885,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
   /** A text node's words rewritten. */
   const REWORD = {
     nodes: [
-      { existing: 'n-script', role: 'written', type: 'text', name: 'Script', prompt: [{ text: 'Welcome to the party' }], before: { text: 'Welcome to the launch' } },
+      { existing: 'n-script', role: 'written', type: 'text', name: 'Script', prompt: [{ text: 'Welcome to the party' }], before: { name: 'Script', text: 'Welcome to the launch' } },
     ] as Node[],
     edges: [],
     rationale: 'Make the line warmer',
@@ -1060,6 +1060,7 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     const block = screen.getByTestId('proposal-change');
     expect(textsIn(block, 'proposal-removed')).toEqual(['launch']);
     expect(textsIn(block, 'proposal-added')).toEqual(['party']);
+    expect(screen.queryAllByTestId('proposal-change-row')).toEqual([]);
   });
 
   it('locates a changed node: asks its canvas to show and select it', async () => {
