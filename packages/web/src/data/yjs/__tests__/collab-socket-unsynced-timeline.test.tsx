@@ -103,17 +103,17 @@ describe('timeline takes no receipts (design 6, inner#1790)', () => {
   });
 });
 
-describe('a Motion Space\'s annotations are edits the page waits for (#1490 design §3.3)', () => {
-  it('asks collab to confirm an annotation write and blocks leaving until it does', async () => {
+describe('a Motion Space\'s document takes no receipts (inner#2291)', () => {
+  it('sends no sync:confirm for a change of a Motion document and never blocks leaving', async () => {
     const motion = content('web_animation', MOTION_SID);
     await handshake(motion.name, motion.provider);
     const { result } = renderHook(() => useProjectUnsyncedEdits(PID));
 
     act(() => { getDoc(motion.name).getMap('webAnimationAnnotationThreads').set('t1', 1); });
     await runTimers();
-    expect(confirmRequests(motion.provider)).toHaveLength(1);
-    expect(hasProjectUnsyncedEdits(PID)).toBe(true);
-    expect(result.current).toBe(true);
-    expect(blocked()).toBe(true);
+    expect(confirmRequests(motion.provider)).toHaveLength(0);
+    expect(hasProjectUnsyncedEdits(PID)).toBe(false);
+    expect(result.current).toBe(false);
+    expect(blocked()).toBe(false);
   });
 });
