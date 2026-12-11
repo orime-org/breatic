@@ -88,7 +88,7 @@ export async function runMiniToolTransitions(execution: Transitions, userId: str
     const clip = clips[window.end <= boundary ? 0 : 1]!;
     // The clip's own display size and plan matrix: the container fits it into the profile (`transitionFitRect`).
     return { window, step: work((attempt) => ({ kind: "run-chunk", taskId, output: 0, chunk: k, attempt }), () => ({
-      recipe: { kind: "chunk_encode", ...windowOf(clip.input, window, { ...segmentTarget(clip.version, profile.encode), format: undefined }), profile, placement: clip.placement },
+      recipe: { kind: "chunk_encode", ...windowOf(clip.input, window, segmentTarget(clip.version, profile.encode)), profile, placement: clip.placement },
       inputs: clip.input.inputs.slice(0, 1) }), false) };
   });
   const window = timeline.window;
