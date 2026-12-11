@@ -142,6 +142,22 @@ test('Apply renames the node in place, with no canvas menu and nothing new place
   await expect(card.getByTestId('proposal-apply')).not.toHaveAttribute('aria-busy', 'true');
 });
 
+test('a card pressed again after a reload knows what it landed, and says nothing was edited since', async () => {
+  const nodes = [{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }];
+  await addNode('text', 'n-notes', 'Notes', 0);
+  await (await cardFor(nodes)).getByTestId('proposal-apply').click();
+  await expect.poll(nodesNow, { timeout: 10_000 }).toEqual([{ id: 'n-notes', name: 'Shot notes' }]);
+
+  await page.reload();
+  await expect(visibleSpace(page).locator('.react-flow__node[data-id="n-notes"]')).toBeVisible({ timeout: 30_000 });
+  const again = await cardFor(nodes);
+  await again.getByTestId('proposal-apply').click();
+
+  await expect(again.getByTestId('proposal-apply')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'was edited' })).toHaveCount(0);
+  expect(await nodesNow()).toEqual([{ id: 'n-notes', name: 'Shot notes' }]);
+});
+
 test('a node locked since the Agent read it stops Apply with a warning naming it, and nothing is written', async () => {
   await addNode('text', 'n-notes', 'Notes', 0);
   const card = await cardFor([{ existing: 'n-notes', role: 'written', type: 'text', name: 'Shot notes', before: { name: 'Notes', text: 'Notes for the shoot' } }]);
