@@ -193,6 +193,35 @@ describe('SceneCreationMenu read-only warning names the archive in an archived p
   });
 });
 
+describe('SceneCreationMenu once the user may no longer edit (inner#2291)', () => {
+  // An archived project reaches the rail as a viewer whatever the member's real role (ProjectPage).
+  it.each<[string, ProjectRole, boolean]>([
+    ['a role lowered to Commenter', 'commenter', false],
+    ['the project archived', 'viewer', true],
+  ])('closes the generation dialog on %s, and does not bring it back with the right', async (_why, lowered, archived) => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const as = (myRole: ProjectRole, isArchived = false): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} archived={isArchived} canEdit={myRole === 'editor'} onAdd={vi.fn()} onImport={vi.fn()} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(as('editor'));
+    await user.click(screen.getByRole('button', { name: 'AI generation' }));
+    const dialog = await screen.findByRole('dialog', { name: 'AI generation' });
+    await user.type(await within(dialog).findByTestId('scene-generate-prompt'), 'A stone lion');
+
+    rerender(as(lowered, archived));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'AI generation' })).toBeNull());
+    rerender(as('editor'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'AI generation' })).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.queryByRole('dialog', { name: 'AI generation' })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+});
+
 describe('SceneCreationMenu receiving Agent proposals (inner#1691 design 6.2, 8.5)', () => {
   /**
    * The proposal mailbox, imported by a runtime path so the store's absence
