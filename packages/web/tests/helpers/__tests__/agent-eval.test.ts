@@ -244,6 +244,10 @@ describe('forJudge', () => {
 
   const sent = { kind: 'video', params: { resolution: '1080p', duration: 10, quality: 'high' } };
 
+  it('shows a skill as the agent read it', () => {
+    expect(forJudge('get_skill', { name: 'film' }, 'SKILL-TEXT')).toBe('SKILL-TEXT');
+  });
+
   it('keeps each model\'s name, what, seconds, price with the settings it is at, rejected, lowestAt and each param\'s values and default', () => {
     expect(forJudge('list_generation_models', sent, full)).toEqual({
       available: true,
