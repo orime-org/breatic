@@ -123,7 +123,7 @@ function failureMessage(reason: Error, displayName: string): string {
   // An account's own key failed or is gone (inner#1953): the row names the key's code, the model, the upstream and why.
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
-  if (reason instanceof UpstreamTaskFailed || (reason instanceof UpstreamRequestRejected && reason.upstreamError !== undefined)) {
+  if (reason instanceof UpstreamTaskFailed || reason instanceof UpstreamRequestRejected) {
     return redactText(reason.upstreamError === undefined ? `${reason.upstream} task failed` : `${reason.upstream} task failed: ${reason.upstreamError}`);
   }
   if (reason instanceof ToolNotOffered) return encodeTaskFailure("tool_not_offered");
