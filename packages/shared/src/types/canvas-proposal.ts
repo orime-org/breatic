@@ -17,7 +17,7 @@ import { z } from "zod";
 import { t, tInEveryLocale } from "@shared/i18n/index.js";
 import { isGenerationNodeType, type GenerationNodeType } from "@shared/types/model-catalog.js";
 import type { TemplateStyleIdentity } from "@shared/canvas/template-styles.js";
-import { readRecordSchema, type ReadRecord } from "@shared/types/read-canvas.js";
+import { readRecordSchema } from "@shared/types/read-canvas.js";
 import { PANEL_EDITOR_PARAM } from "@shared/types/generate-panel.js";
 
 /**
@@ -357,9 +357,6 @@ const proposalLineSchema = z.object({
 
 /** One line, as {@link proposalLineSchema} describes it. */
 export type ProposalLine = z.infer<typeof proposalLineSchema>;
-
-/** An existing node's fields as read, as {@link readRecordSchema} describes them. */
-export type ProposalBefore = ReadRecord;
 
 /** One node of a proposal, before anything is placed. */
 const proposalNodeSchema = z.object({

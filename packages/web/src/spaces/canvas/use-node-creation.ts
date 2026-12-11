@@ -377,8 +377,9 @@ export interface PlacedProposal {
 
 /**
  * The canvas nodes an Agent proposal names with `existing` (inner#2039), each
- * as the landing takes it: mentioned by its name on the canvas, and, where the
- * proposal sets a model, with that model's record laid under the proposed
+ * as the landing takes it: mentioned by the card's name where the card acts on
+ * it and by its name on the canvas where the card only refers to it, and, where
+ * the proposal sets a model, with that model's record laid under the proposed
  * params and its records for other models kept.
  * @param proposal - The proposal.
  * @param views - The canvas's nodes.

@@ -13,7 +13,7 @@ import { z } from "zod";
  * mode's model and params, and its words written as text with each @ as the
  * node's name (`serializePromptFragment`).
  */
-export const readGenerationSchema = z.object({
+const readGenerationSchema = z.object({
   mode: z.string(),
   model: z.string(),
   params: z.record(z.string(), z.json()),
@@ -48,7 +48,7 @@ export type ReadGeneration = z.infer<typeof readGenerationSchema>;
  * alone, `cut` names the fields whose words reached the model cut short; the
  * values here are whole either way.
  */
-export const readCanvasNodeSchema = z.object({
+const readCanvasNodeSchema = z.object({
   id: z.string().min(1),
   type: z.string().min(1),
   name: z.string(),

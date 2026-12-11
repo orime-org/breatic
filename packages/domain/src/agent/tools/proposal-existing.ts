@@ -24,10 +24,10 @@ import {
   runsOnRun,
   slotEdgesInto,
   type CanvasProposal,
-  type ProposalBefore,
   type ProposalNode,
   type ReadCanvas,
   type ReadCanvasNode,
+  type ReadRecord,
 } from "@breatic/shared";
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
@@ -54,8 +54,8 @@ export interface ExistingView {
   runs: ReadonlySet<number>;
   /**
    * An existing node as the answer carries it, from the node as resolved and the
-   * answer's routed edges: its changes, what it changes from and what it stands
-   * for; undefined for a new node.
+   * answer's routed edges: its changes, the node as read (`before`) and what it
+   * stands for; undefined for a new node.
    */
   answerNode: (index: number, resolved: ProposalNode, edges: CanvasProposal["edges"]) => ProposalNode | undefined;
   /** The canvas the proposal goes to. */
@@ -206,7 +206,7 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
  * @returns The node as read, or undefined for a node only referenced.
  * @throws {never} Never.
  */
-function beforeOf(node: SentNode, read: ReadCanvasNode, writtenInto: boolean): ProposalBefore | undefined {
+function beforeOf(node: SentNode, read: ReadCanvasNode, writtenInto: boolean): ReadRecord | undefined {
   if (!changesAnything(node) && node.rerun !== true && node.remove !== true && !writtenInto) return undefined;
   return readRecordOf(read);
 }

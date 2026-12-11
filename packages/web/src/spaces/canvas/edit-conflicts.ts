@@ -10,7 +10,7 @@
  * and nothing is written.
  */
 
-import { readRecordOf, type CanvasProposal, type ProposalBefore } from '@breatic/shared';
+import { readRecordOf, type CanvasProposal, type ReadRecord } from '@breatic/shared';
 
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { snapshotOfPick, type NodeReaders } from '@web/spaces/canvas/attach-nodes';
@@ -67,7 +67,7 @@ function same(a: unknown, b: unknown): boolean {
  * @param now - The node as it reads now.
  * @returns Why it no longer does (another mode or model, or changed), or null.
  */
-function driftOf(before: ProposalBefore, now: NodeFields): EditConflictReason | null {
+function driftOf(before: ReadRecord, now: NodeFields): EditConflictReason | null {
   const was = before.generation;
   const is = now.generation;
   if (was !== undefined && (was.mode !== is?.mode || was.model !== is?.model)) return 'model';
